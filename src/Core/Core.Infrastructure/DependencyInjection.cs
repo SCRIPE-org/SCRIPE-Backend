@@ -162,6 +162,10 @@ public static class DependencyInjection
         services.Configure<Application.Settings.BrandingSettings>(
             configuration.GetSection(Application.Settings.BrandingSettings.SectionName));
 
+        // Register Signup Settings (self-service signup saga: TTLs, sweep cadence, frontend origin)
+        services.Configure<Application.Settings.SignupSettings>(
+            configuration.GetSection(Application.Settings.SignupSettings.SectionName));
+
         // Register Cache Service (Memory by default, Redis optional)
         services.Configure<CacheSettings>(configuration.GetSection(CacheSettings.SectionName));
         var cacheMode = configuration[$"{CacheSettings.SectionName}:Mode"] ?? "Memory";

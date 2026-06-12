@@ -21,21 +21,24 @@ namespace Identity.Application.Commands.Signup;
 
 /// <summary>
 /// Handler for RegisterTenantSelfServiceCommand.
-/// Orchestrates the full self-service tenant provisioning flow:
-///   Phase 1 (Identity — single transaction):
-///     1. Validate email verification token (HMAC-signed, 15-min TTL)
-///     2. Validate subdomain (format + reserved + uniqueness)
-///     3. Hash password (Argon2id)
-///     4. Create Tenant + TenantSettings (eager — GAP-C3)
-///     5. Create Super Admin role (0 permissions — populated by edition bridge)
-///     6. Create Default role (0 permissions)
-///     7. Create Admin (owner) with activated account
-///   Phase 2 (Saga — separate Entitlements transaction):
-///     8. AssignEditionCommand → SubscriptionChangedEvent → SyncPermissionsForModulesAsync
-///     9. TenantPermissions populated → SyncSuperAdminRolePermissionsAsync
-///   Phase 3:
-///     10. Issue JWT + refresh token
-///     11. Send welcome email (fire-and-forget)
+///
+/// Orchestrates Phase 1 of the self-service signup saga (Identity-only transaction):
+///   1. Validate email verification token (HMAC-signed, 15-min TTL)
+///   2. Validate subdomain (format + reserved + uniqueness)
+///   3. Hash password (Argon2id)
+///   4. Create Tenant + TenantSettings (eager — GAP-C3)
+///   5. Create Super Admin role (0 permissions — populated by edition bridge)
+///   6. Create Default role (0 permissions)
+///   7. Create Admin (owner) with activated account
+///   8a. FREE edition  → issue JWT immediately; Mode = "active"
+///   8b. TRIAL/PAID    → create SignupSession (AwaitingPayment); Mode = "checkout"
+///       Host controller dispatches AssignEditionSelfServiceCommand (Entitlements Phase 2)
+///       which creates the Stripe Checkout session and updates SignupSession.
+///
+/// Clean Architecture note: this handler lives in Identity.Application and CANNOT
+/// reference Entitlements types. The "checkout" path returns TenantId and EditionId
+/// so the Host controller can dispatch AssignEditionSelfServiceCommand cross-module.
+///
 /// GAP-M1 FIX: Removed GetAllAsync permission grant — permissions come from edition features.
 /// </summary>
 public sealed class RegisterTenantSelfServiceCommandHandler
@@ -45,6 +48,7 @@ public sealed class RegisterTenantSelfServiceCommandHandler
     private readonly IRoleRepository _roleRepository;
     private readonly IAdminRepository _adminRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
+    private readonly ISignupSessionRepository _signupSessionRepository;
     private readonly IJwtService _jwtService;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IIdentityUnitOfWork _unitOfWork;
@@ -64,6 +68,7 @@ public sealed class RegisterTenantSelfServiceCommandHandler
         IRoleRepository roleRepository,
         IAdminRepository adminRepository,
         IRefreshTokenRepository refreshTokenRepository,
+        ISignupSessionRepository signupSessionRepository,
         IJwtService jwtService,
         IPasswordHasher passwordHasher,
         IIdentityUnitOfWork unitOfWork,
@@ -82,6 +87,7 @@ public sealed class RegisterTenantSelfServiceCommandHandler
         _roleRepository = roleRepository;
         _adminRepository = adminRepository;
         _refreshTokenRepository = refreshTokenRepository;
+        _signupSessionRepository = signupSessionRepository;
         _jwtService = jwtService;
         _passwordHasher = passwordHasher;
         _unitOfWork = unitOfWork;
@@ -132,24 +138,19 @@ public sealed class RegisterTenantSelfServiceCommandHandler
         }
 
         // ═══════════════════════════════════════════════════════════════════
-        // Step 3: Check email not already registered (Removed for multi-tenant same-email support)
-        // ═══════════════════════════════════════════════════════════════════
-
-
-        // ═══════════════════════════════════════════════════════════════════
-        // Step 4: Hash password (Argon2id)
+        // Step 3: Hash password (Argon2id)
         // ═══════════════════════════════════════════════════════════════════
         var passwordHash = _passwordHasher.Hash(request.Password);
 
         // ═══════════════════════════════════════════════════════════════════
-        // Step 5: Parse full name
+        // Step 4: Parse full name
         // ═══════════════════════════════════════════════════════════════════
         var nameParts = request.FullName.Trim().Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
         var firstName = nameParts.Length > 0 ? nameParts[0] : "Admin";
         var lastName = nameParts.Length > 1 ? nameParts[1] : string.Empty;
 
         // ═══════════════════════════════════════════════════════════════════
-        // Step 6–14: Create all entities in a transaction
+        // Step 5–13: Create all entities in a transaction
         // ═══════════════════════════════════════════════════════════════════
         var tenantId = Guid.NewGuid();
         var adminId = Guid.NewGuid();
@@ -199,9 +200,6 @@ public sealed class RegisterTenantSelfServiceCommandHandler
             // Permissions come exclusively from the edition's features via the SubscriptionChangedEvent bridge.
 
             // ── Create Super Admin Role (0 permissions — populated by edition bridge) ──
-            // GAP-M1 FIX: Super admin role starts empty. After the Saga step (AssignEditionCommand),
-            // SubscriptionChangedEventHandler syncs permissions from edition features and calls
-            // SyncSuperAdminRolePermissionsAsync to populate this role's RolePermissions.
             var superAdminRole = new Identity.Domain.Entities.Role
             {
                 Id = superAdminRoleId,
@@ -216,7 +214,6 @@ public sealed class RegisterTenantSelfServiceCommandHandler
                 IsTenantSuperAdmin = true,
                 IsPermissionLocked = false, // UNLOCKED so permission inserts work after bridge sync
             };
-            // No RolePermissions added here — SubscriptionChangedEventHandler will populate them.
 
             await _roleRepository.AddAsync(superAdminRole, cancellationToken);
 
@@ -274,30 +271,86 @@ public sealed class RegisterTenantSelfServiceCommandHandler
 
             // Save Phase 1 (Identity entities, no permissions yet)
             await _unitOfWork.SaveChangesAsync(cancellationToken);
-
-            // NOTE: IsPermissionLocked stays false until SubscriptionChangedEventHandler populates
-            // permissions and then the bridge's SyncSuperAdminRolePermissionsAsync locks the role.
         }, ct);
 
-        // NOTE: Edition assignment (AssignEditionCommand) is handled by SelfServiceSignupController
-        // at the Host layer after this handler returns. This handler cannot reference
-        // Entitlements.Application due to Clean Architecture module boundaries.
-        // The controller reads TenantId from the result and dispatches AssignEditionCommand.
-        if (string.IsNullOrEmpty(request.EditionId))
+        // ═══════════════════════════════════════════════════════════════════
+        // Step 14: Determine checkout mode from checkoutMode hint (set by Host controller)
+        //
+        // The handler receives checkoutMode as part of the command (set by the controller
+        // after it resolved the edition). This avoids a cross-module dependency on
+        // IPublicEditionProvider from within Identity.Application.
+        // ═══════════════════════════════════════════════════════════════════
+        var checkoutMode = (request.CheckoutMode ?? "free").ToLowerInvariant();
+
+        // ── TRIAL / PAID path: Create SignupSession and return checkout mode ──
+        if (checkoutMode is "trial" or "checkout")
         {
-            _logger.LogWarning(
-                "Self-service signup: tenant {TenantId} ({Subdomain}) created without an EditionId. " +
-                "No permissions will be available until an edition is assigned.",
-                tenantId, subdomain);
+            // Create a signed ref for the frontend to poll
+            var sessionRef = GenerateSignupRef(email, _configuration);
+
+            var pendingTtlHours = _configuration.GetValue<int>("Signup:PendingTtlHours", 24);
+
+            // EditionId arrives encrypted from the public API — decrypt for the opaque snapshot
+            var editionGuid = _idEncryption.TryDecrypt(request.EditionId ?? string.Empty) ?? Guid.Empty;
+
+            // Opaque snapshot of Entitlements' BillingCycle enum (Monthly=1, Yearly=2) — no cross-module reference
+            var billingCycle = string.Equals(request.BillingCycle, "yearly", StringComparison.OrdinalIgnoreCase)
+                ? 2
+                : 1;
+            var currency = Enum.TryParse<Core.Domain.Enums.Currency>(request.Currency, true, out var cur)
+                ? (int)cur
+                : (int)Core.Domain.Enums.Currency.USD;
+
+            var session = new SignupSession
+            {
+                Id = Guid.NewGuid(),
+                Ref = sessionRef,
+                TenantId = tenantId,
+                Email = email,
+                EditionId = editionGuid,
+                BillingCycle = billingCycle,
+                Currency = currency,
+                DefaultLocale = request.DefaultLocale ?? "en",
+                Status = SignupSessionStatus.Pending,
+                ExpiresAt = DateTime.UtcNow.AddHours(pendingTtlHours),
+                CreatedAt = DateTime.UtcNow,
+            };
+
+            await _signupSessionRepository.AddAsync(session, ct);
+            await _unitOfWork.SaveChangesAsync(ct);
+
+            _logger.LogInformation(
+                "Self-service signup Phase 1 complete (checkout mode). TenantId: {TenantId}, " +
+                "AdminId: {AdminId}, Subdomain: {Subdomain}, Mode: {Mode}",
+                tenantId, adminId, subdomain, checkoutMode);
+
+            _ = _auditService.LogSecurityEventAsync(
+                "tenant.self_service_phase1_complete",
+                $"Tenant '{request.WorkspaceName}' ({subdomain}) Phase 1 complete — awaiting Stripe checkout",
+                CancellationToken.None);
+
+            return new SelfServiceSignupResult(
+                Mode: "checkout",
+                AccessToken: null,
+                RefreshToken: null,
+                ExpiresAt: null,
+                TenantId: _idEncryption.Encrypt(tenantId),
+                TenantCode: tenantCode,
+                TenantName: request.WorkspaceName.Trim(),
+                RedirectUrl: null,
+                UserProfile: null,
+                CheckoutUrl: null, // Populated by Host after AssignEditionSelfServiceCommand
+                SignupRef: sessionRef
+            );
         }
 
-        // ═══════════════════════════════════════════════════════════════════
-        // Step 15: Issue JWT + Refresh Token
-        // ═══════════════════════════════════════════════════════════════════
+        // ── FREE path: Issue JWT immediately ──
         var adminWithRoles = await _adminRepository.GetWithRolesAsync(adminId, ct);
         if (adminWithRoles == null)
         {
-            _logger.LogError("Self-service signup: failed to load admin with roles after creation. AdminId: {AdminId}", adminId);
+            _logger.LogError(
+                "Self-service signup: failed to load admin with roles after creation. AdminId: {AdminId}",
+                adminId);
             return Error.Problem("signup_failed", "An error occurred during signup. Please try again.");
         }
 
@@ -339,12 +392,10 @@ public sealed class RegisterTenantSelfServiceCommandHandler
         superAdminUser.LastLoginAt = DateTime.UtcNow;
         await _unitOfWork.SaveChangesAsync(ct);
 
-        // ═══════════════════════════════════════════════════════════════════
-        // Step 16: Audit + Welcome Email (fire-and-forget)
-        // ═══════════════════════════════════════════════════════════════════
+        // ── Audit + Welcome Email (fire-and-forget) ──
         _ = _auditService.LogSecurityEventAsync(
             "tenant.self_service_created",
-            $"Tenant '{request.WorkspaceName}' ({subdomain}) created via self-service signup",
+            $"Tenant '{request.WorkspaceName}' ({subdomain}) created via self-service signup (free edition)",
             CancellationToken.None);
 
         _ = Task.Run(async () =>
@@ -365,20 +416,18 @@ public sealed class RegisterTenantSelfServiceCommandHandler
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "Failed to send welcome email for self-service signup: {Email}", email);
+                _logger.LogWarning(ex, "Failed to send welcome email for self-service signup: {Email}", email.GetHashCode());
             }
         }, CancellationToken.None);
 
         _logger.LogInformation(
-            "Self-service signup completed. TenantId: {TenantId}, AdminId: {AdminId}, Subdomain: {Subdomain}",
+            "Self-service signup completed (free). TenantId: {TenantId}, AdminId: {AdminId}, Subdomain: {Subdomain}",
             tenantId, adminId, subdomain);
 
-        // ═══════════════════════════════════════════════════════════════════
-        // Step 17: Build response
-        // ═══════════════════════════════════════════════════════════════════
         var userProfile = _mapper.Map<Identity.Application.DTOs.Admin.AdminResponse>(adminWithRoles);
 
         return new SelfServiceSignupResult(
+            Mode: "active",
             AccessToken: accessToken,
             RefreshToken: refreshTokenValue,
             ExpiresAt: DateTime.UtcNow.AddHours(1),
@@ -386,7 +435,32 @@ public sealed class RegisterTenantSelfServiceCommandHandler
             TenantCode: tenantCode,
             TenantName: request.WorkspaceName.Trim(),
             RedirectUrl: "/",
-            UserProfile: userProfile
+            UserProfile: userProfile,
+            CheckoutUrl: null,
+            SignupRef: null
         );
+    }
+
+    /// <summary>
+    /// Generates a signed, opaque signup reference for the frontend to poll.
+    /// Format: base64url(32 random bytes) + "." + base64url(HMAC-SHA256 signature)
+    /// The HMAC key is from SignupSecurity:HmacKey (falls back to Jwt:Secret).
+    /// </summary>
+    private static string GenerateSignupRef(string email, IConfiguration configuration)
+    {
+        var hmacKey = configuration["SignupSecurity:HmacKey"]
+            ?? configuration["Jwt:Secret"]
+            ?? throw new InvalidOperationException("Neither SignupSecurity:HmacKey nor Jwt:Secret is configured");
+
+        var randomBytes = RandomNumberGenerator.GetBytes(32);
+        var payload = Convert.ToBase64String(randomBytes)
+            .Replace('+', '-').Replace('/', '_').TrimEnd('=');
+
+        var keyBytes = Encoding.UTF8.GetBytes(hmacKey);
+        var msgBytes = Encoding.UTF8.GetBytes($"{payload}:{email}");
+        var sig = Convert.ToBase64String(HMACSHA256.HashData(keyBytes, msgBytes))
+            .Replace('+', '-').Replace('/', '_').TrimEnd('=');
+
+        return $"{payload}.{sig}";
     }
 }

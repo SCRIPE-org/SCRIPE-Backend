@@ -38,20 +38,180 @@ public sealed record SubdomainCheckResult(
 
 /// <summary>
 /// Result of successful self-service tenant registration.
-/// Contains everything the frontend needs to start the authenticated session.
+///
+/// Mode = "active"  → free edition: tenant + JWT issued immediately.
+///   AccessToken, RefreshToken, ExpiresAt, TenantId, TenantCode, TenantName, RedirectUrl, UserProfile populated.
+///   CheckoutUrl and SignupRef are null.
+///
+/// Mode = "checkout" → trial/paid edition: Stripe Checkout session created.
+///   CheckoutUrl (Stripe-hosted URL) and SignupRef (poll token) populated.
+///   AccessToken, RefreshToken, ExpiresAt, UserProfile are null (no JWT yet).
 /// </summary>
 public sealed record SelfServiceSignupResult(
+    /// <summary>"active" (free) | "checkout" (trial/paid)</summary>
+    string Mode,
+    // ── active mode fields ──
+    string? AccessToken,
+    string? RefreshToken,
+    DateTime? ExpiresAt,
+    /// <summary>Encrypted tenant ID</summary>
+    string? TenantId,
+    string? TenantCode,
+    string? TenantName,
+    /// <summary>Redirect URL after signup — defaults to "/" (root/hub page)</summary>
+    string? RedirectUrl,
+    /// <summary>The user profile of the newly created admin</summary>
+    Identity.Application.DTOs.Admin.AdminResponse? UserProfile,
+    // ── checkout mode fields ──
+    /// <summary>Stripe-hosted Checkout URL. Frontend redirects here for payment/trial.</summary>
+    string? CheckoutUrl,
+    /// <summary>
+    /// Opaque polling token (base64url signed ref).
+    /// Frontend stores in sessionStorage and polls GET /signup/status?ref=X.
+    /// </summary>
+    string? SignupRef
+);
+
+/// <summary>
+/// Result of GET /signup/status — frontend polling response.
+/// </summary>
+public sealed record SignupStatusResult(
+    /// <summary>"pending" | "awaiting_payment" | "active" | "failed" | "consumed" | "abandoned" | "unknown"</summary>
+    string Status,
+    /// <summary>
+    /// Human-readable status description — shown in the finalize/slow degrade UI (U13).
+    /// </summary>
+    string? StatusMessage,
+    /// <summary>
+    /// UTC expiry of the session. Null for unknown refs.
+    /// Frontend can show countdown / "link expired" when now > ExpiresAt.
+    /// </summary>
+    DateTime? ExpiresAt
+);
+
+/// <summary>
+/// Result of POST /signup/complete-session — JWT issuance after successful payment.
+/// </summary>
+public sealed record SignupCompleteResult(
     string AccessToken,
     string RefreshToken,
     DateTime ExpiresAt,
-    /// <summary>Encrypted tenant ID</summary>
     string TenantId,
     string TenantCode,
     string TenantName,
-    /// <summary>Redirect URL after signup — defaults to "/" (root/hub page)</summary>
     string RedirectUrl,
-    /// <summary>The user profile of the newly created admin</summary>
     Identity.Application.DTOs.Admin.AdminResponse? UserProfile
+);
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Self-Service Signup Request DTOs (for controller body deserialization)
+// ═══════════════════════════════════════════════════════════════════════════
+
+/// <summary>Request body for POST /signup/send-otp</summary>
+public sealed record SendSignupOtpRequest(string Email);
+
+/// <summary>Request body for POST /signup/verify-otp</summary>
+public sealed record VerifySignupOtpRequest(string Email, string Code);
+
+/// <summary>Request body for POST /signup/register</summary>
+public sealed record SelfServiceSignupRequest(
+    // Plan selection (Step 1)
+    string? EditionId,
+    string? BillingCycle,
+    string? Currency,
+    // Account (Step 2)
+    string FullName,
+    string Email,
+    string Password,
+    bool AcceptTerms,
+    bool MarketingOptIn,
+    // Verification (Step 3)
+    string EmailVerificationToken,
+    // Workspace (Step 4)
+    string WorkspaceName,
+    string Subdomain,
+    string? Username,
+    string? Region,
+    string? DefaultLocale,
+    string? Timezone,
+    // Discovery Intelligence from wizard Q1/Q2/Q3 (all optional)
+    string? BusinessType = null,
+    string? TeamSize = null,
+    string? PrimaryPriority = null
+);
+
+
+/// <summary>Request body for POST /signup/complete-session</summary>
+public sealed record CompleteSignupSessionRequest(
+    /// <summary>The signupRef returned during registration (from sessionStorage).</summary>
+    string SignupRef
+);
+
+/// <summary>Request body for POST /signup/resume</summary>
+public sealed record ResumeSignupSessionRequest(
+    /// <summary>Resume token (from query param or email link).</summary>
+    string ResumeToken
+);
+
+/// <summary>Request body for POST /signup/abandon</summary>
+public sealed record AbandonSignupSessionRequest(
+    string SignupRef
+);
+
+/// <summary>Request body for POST /signup/change-plan</summary>
+public sealed record ChangePlanRequest(
+    string SignupRef,
+    string NewEditionId,
+    string? BillingCycle,
+    string? Currency
+);
+
+/// <summary>Request body for POST /signup/contact-sales (Phase 5).</summary>
+public sealed record ContactSalesRequest(
+    string CompanyName,
+    string ContactName,
+    string Email,
+    string? Phone,
+    /// <summary>Edition key slug the prospect expressed interest in (e.g. "enterprise").</summary>
+    string? EditionKey,
+    string? Message,
+    // Discovery Intelligence from wizard Q1/Q2/Q3 (all optional)
+    string? BusinessType = null,
+    string? TeamSize = null,
+    string? PrimaryPriority = null
+);
+
+
+/// <summary>
+/// Result of POST /signup/resume — validates and returns plan snapshot for UI restore.
+/// Null is returned by the handler when the ref is unknown / hard-deleted.
+/// </summary>
+public sealed record ResumeSessionResult(
+    /// <summary>"pending" | "awaiting_payment" | "active" | "failed" | "consumed" | "abandoned" | "unknown"</summary>
+    string Status,
+    /// <summary>Encrypted edition ID (null if session never had a plan attached).</summary>
+    string? EditionId,
+    /// <summary>"monthly" | "yearly"</summary>
+    string? BillingCycle,
+    /// <summary>"USD" | "EUR" | "SAR" etc.</summary>
+    string? Currency,
+    DateTime? ExpiresAt
+);
+
+/// <summary>
+/// Internal-only result returned by PrepareChangePlanCommand.
+/// Consumed by the Host controller to (a) cancel old Entitlements state
+/// and (b) create a new checkout session with the existing tenant.
+/// </summary>
+public sealed record PrepareChangePlanResult(
+    /// <summary>Encrypted Identity tenant ID — passed to AssignEditionSelfServiceCommand.</summary>
+    string TenantId,
+    /// <summary>Encrypted Entitlements subscription ID to cancel (null if session never reached AwaitingPayment).</summary>
+    string? SubscriptionId,
+    /// <summary>Stripe checkout session ID to expire (null if never created).</summary>
+    string? OldCheckoutSessionId,
+    /// <summary>Signup email address — for the new Stripe checkout customer email field.</summary>
+    string CustomerEmail
 );
 
 /// <summary>
@@ -83,38 +243,4 @@ public sealed record PublicEditionResponse(
     string CheckoutMode,
     /// <summary>Whether this is the recommended/default plan</summary>
     bool IsRecommended
-);
-
-// ═══════════════════════════════════════════════════════════════════════════
-// Self-Service Signup Request DTOs (for controller body deserialization)
-// ═══════════════════════════════════════════════════════════════════════════
-
-/// <summary>Request body for POST /signup/send-otp</summary>
-public sealed record SendSignupOtpRequest(string Email);
-
-/// <summary>Request body for POST /signup/verify-otp</summary>
-public sealed record VerifySignupOtpRequest(string Email, string Code);
-
-/// <summary>Request body for POST /signup/register</summary>
-public sealed record SelfServiceSignupRequest(
-    // Plan selection (Step 1)
-    string? EditionId,
-    string? BillingCycle,
-    string? Currency,
-    string? PromoCode,
-    // Account (Step 2)
-    string FullName,
-    string Email,
-    string Password,
-    bool AcceptTerms,
-    bool MarketingOptIn,
-    // Verification (Step 3)
-    string EmailVerificationToken,
-    // Workspace (Step 4)
-    string WorkspaceName,
-    string Subdomain,
-    string? Username,
-    string? Region,
-    string? DefaultLocale,
-    string? Timezone
 );

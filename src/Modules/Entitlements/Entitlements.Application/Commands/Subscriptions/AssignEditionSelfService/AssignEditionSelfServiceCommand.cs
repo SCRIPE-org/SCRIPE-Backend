@@ -1,26 +1,53 @@
-using Entitlements.Application.Commands.Subscriptions.AssignEdition;
-using Entitlements.Application.Commands.Subscriptions.AssignEditionSelfService;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
-using AstraFlow.Mediator;
 using Core.Domain.Enums;
-using Entitlements.Domain.Entities;
-using Core.Application.Common;
 
 namespace Entitlements.Application.Commands.Subscriptions.AssignEditionSelfService;
 
 /// <summary>
-/// Assign an edition to a self-service tenant during signup.
-/// Same business logic as AssignEditionCommand but WITHOUT IRequireFeature,
-/// since the tenant has no subscription yet (chicken-and-egg).
+/// Phase 2 of the self-service signup saga (Entitlements side, Host-orchestrated).
+///
+/// FREE editions     → delegates to the core AssignEdition path (subscription Active immediately,
+///                     permission sync fires).
+/// TRIAL/PAID        → creates a PendingPayment subscription + a Stripe Checkout Session
+///                     (mode=subscription, pre-synced StripePriceId, allow_promotion_codes=true,
+///                     trial_period_days for trials) and returns the hosted checkout URL.
+///                     NOTHING activates until the webhook confirms (R1) — trials collect a card.
+/// CONTACT-SALES     → rejected; leads go through POST /signup/contact-sales.
+///
+/// Does NOT implement IRequireFeature — the tenant has no subscription yet (chicken-and-egg).
+/// The signupRef is NEVER part of this command or the Stripe metadata (R9); the Host attaches
+/// the returned CheckoutSessionId to the SignupSession for webhook correlation.
 /// </summary>
 public sealed record AssignEditionSelfServiceCommand(
     string TenantId,
     string EditionId,
     Currency Currency = Currency.USD,
-    string? PromoCode = null
-) : ICommand<string>, IInvalidatesCache, IWebhookEmitter
+    /// <summary>"monthly" | "yearly" — post-trial billing cycle chosen in the wizard.</summary>
+    string? BillingCycle = "monthly",
+    /// <summary>"free" | "trial" | "checkout" — resolved server-side by the Host controller.</summary>
+    string? CheckoutMode = "free",
+    /// <summary>Signup email — becomes the Stripe customer email on the hosted page.</summary>
+    string? CustomerEmail = null
+) : ICommand<SelfServiceAssignResult>, IInvalidatesCache, IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
     public string WebhookEventType => "subscription.created";
 }
+
+/// <summary>
+/// Result of the self-service edition assignment.
+/// Free mode: only SubscriptionId is set. Trial/paid: checkout fields are populated and the
+/// Host must (a) attach CheckoutSessionId to the SignupSession and (b) return CheckoutUrl
+/// to the frontend for redirect.
+/// </summary>
+public sealed record SelfServiceAssignResult(
+    /// <summary>Encrypted TenantSubscription ID.</summary>
+    string SubscriptionId,
+    /// <summary>Stripe-hosted checkout URL (null for free editions).</summary>
+    string? CheckoutUrl,
+    /// <summary>Stripe checkout session ID — the R9-compliant correlation key (null for free).</summary>
+    string? CheckoutSessionId,
+    /// <summary>UTC expiry of the hosted checkout session (frontend countdown).</summary>
+    DateTime? CheckoutExpiresAt
+);

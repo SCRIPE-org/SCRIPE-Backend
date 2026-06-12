@@ -113,6 +113,21 @@ public class TenantSubscription : AuditableEntity<Guid>
     public string? GatewaySubscriptionId { get; set; }
 
     /// <summary>
+    /// The hosted checkout session ID (e.g., Stripe cs_xxx) that is expected to pay for
+    /// this subscription while it is PendingPayment.
+    ///
+    /// Self-service signup correlation key (R9): the signupRef is NEVER sent to the gateway;
+    /// the webhook matches the incoming session ID against this value instead. Also the
+    /// stale-session guard (R3): a completed session that does NOT match is a stray —
+    /// its gateway subscription is canceled and an alert raised.
+    ///
+    /// Cleared once the subscription activates. Used by the reconciliation sweep to
+    /// recover completed checkouts when webhooks were down (R1).
+    /// </summary>
+    [MaxLength(255)]
+    public string? GatewayCheckoutSessionId { get; set; }
+
+    /// <summary>
     /// A1: When the promotional discount expires (calculated from DurationDays at assignment time).
     /// Null = promotion lasts forever (DurationDays=0 or no promo applied).
     /// After this date, renewals should NOT carry forward the discount.

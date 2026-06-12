@@ -34,6 +34,17 @@ public class EditionPrice : Entity<Guid>
     [Range(0, 999_999_999)]
     public decimal Amount { get; set; }
 
+    // ── Stripe Catalog Sync ──
+
+    /// <summary>
+    /// Stripe Price ID after catalog sync (e.g. "price_Xxx").
+    /// Null until synced. One Stripe Price per (EditionId, Currency, BillingCycle).
+    /// Price changes archive-and-create: old StripePriceId set to inactive, new one stored here.
+    /// Lifetime prices are never synced and keep this null.
+    /// </summary>
+    [MaxLength(255)]
+    public string? StripePriceId { get; set; }
+
     // ── Navigation ──
     public Edition Edition { get; set; } = null!;
 }

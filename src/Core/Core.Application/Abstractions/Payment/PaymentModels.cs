@@ -60,6 +60,26 @@ public record CheckoutRequest
 
     /// <summary>Arbitrary key-value metadata to attach to the checkout session.</summary>
     public Dictionary<string, string> Metadata { get; init; } = new();
+
+    /// <summary>
+    /// Pre-synced gateway Price ID (e.g., Stripe price_xxx from the catalog sync).
+    /// When set, the gateway references this Price instead of building ad-hoc price data —
+    /// required for promotion codes scoped via coupon applies_to.products.
+    /// </summary>
+    public string? GatewayPriceId { get; init; }
+
+    /// <summary>
+    /// Free-trial length in days. When set (self-service trial signups), the gateway
+    /// creates the subscription with a trial period — card collected, no charge until trial end.
+    /// </summary>
+    public int? TrialPeriodDays { get; init; }
+
+    /// <summary>
+    /// Whether the hosted checkout page shows a promotion-code input.
+    /// True for self-service signup (promo codes are entered ONLY on the gateway page);
+    /// false for admin payment links whose amount already bakes in a discount.
+    /// </summary>
+    public bool AllowPromotionCodes { get; init; }
 }
 
 /// <summary>
@@ -150,6 +170,53 @@ public record CreateCustomerResult
 {
     /// <summary>Gateway customer identifier (e.g., Stripe cus_xxx).</summary>
     public string CustomerId { get; init; } = string.Empty;
+}
+
+#endregion
+
+#region Gateway Read-Back (Reconciliation)
+
+/// <summary>
+/// Snapshot of a hosted checkout session read back from the gateway.
+/// Used by the signup reconciliation sweep and resume flows.
+/// </summary>
+public record GatewayCheckoutSessionInfo
+{
+    /// <summary>Gateway session identifier.</summary>
+    public string SessionId { get; init; } = string.Empty;
+
+    /// <summary>"open" | "complete" | "expired" (gateway-normalized).</summary>
+    public string Status { get; init; } = string.Empty;
+
+    /// <summary>"paid" | "unpaid" | "no_payment_required".</summary>
+    public string? PaymentStatus { get; init; }
+
+    /// <summary>The hosted page URL (only valid while status is "open").</summary>
+    public string? Url { get; init; }
+
+    /// <summary>Gateway subscription ID created by this session, if any.</summary>
+    public string? GatewaySubscriptionId { get; init; }
+
+    /// <summary>Gateway customer ID, if any.</summary>
+    public string? GatewayCustomerId { get; init; }
+}
+
+/// <summary>
+/// Snapshot of a gateway subscription read back from the gateway.
+/// </summary>
+public record GatewaySubscriptionInfo
+{
+    /// <summary>Gateway subscription identifier.</summary>
+    public string SubscriptionId { get; init; } = string.Empty;
+
+    /// <summary>Gateway-native status (e.g., "trialing", "active", "past_due", "canceled").</summary>
+    public string Status { get; init; } = string.Empty;
+
+    /// <summary>UTC end of the trial period, when trialing.</summary>
+    public DateTime? TrialEnd { get; init; }
+
+    /// <summary>UTC end of the current billing period.</summary>
+    public DateTime? CurrentPeriodEnd { get; init; }
 }
 
 #endregion

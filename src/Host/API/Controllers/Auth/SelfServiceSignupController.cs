@@ -1,6 +1,9 @@
 using Entitlements.Application.Commands.Subscriptions.AssignEdition;
 using Entitlements.Application.Commands.Subscriptions.AssignEditionSelfService;
+using Entitlements.Application.Commands.Subscriptions.CancelPendingSignupCheckout;
+using Entitlements.Application.Commands.Leads.SubmitContactSalesLead;
 using Asp.Versioning;
+using API.Helpers;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Domain.Enums;
@@ -21,16 +24,24 @@ namespace API.Controllers;
 /// Self-service tenant signup endpoints.
 ///
 /// Flow:
-///   1. GET  /editions           → List public plans for the plan picker
-///   2. POST /send-otp           → Send 6-digit code to verify email
-///   3. POST /verify-otp         → Verify code, get signed verification token
-///   4. GET  /check-subdomain    → Check if subdomain is available
-///   5. POST /register           → Create tenant + admin + subscription + issue JWT
+///   1. GET  /categories         → List vertical categories for the category picker
+///   2. GET  /editions           → List public plans for the plan picker (filtered by category)
+///   3. POST /send-otp           → Send 6-digit code to verify email
+///   4. POST /verify-otp         → Verify code, get signed verification token
+///   5. GET  /check-subdomain    → Check if subdomain is available
+///   6. POST /register           → Create tenant + admin + subscription + issue JWT (or checkout URL)
+///   7. GET  /status             → Poll SignupSession state (Phase 3)
+///   8. POST /complete-session   → Atomic consume of completed session → issue JWT (Phase 3)
+///   9. POST /resume             → Resume pending session via resume token (Phase 3)
+///  10. POST /abandon            → Abandon a pending session (Phase 3)
+///  11. POST /change-plan        → Swap edition/cycle while AwaitingPayment (Phase 3)
+///  12. POST /contact-sales      → Submit lead form (Phase 5)
 ///
 /// All endpoints are public (AllowAnonymous). Rate limits:
-///   - send-otp: 3/15 min per email (Login policy)
-///   - verify-otp: 5/15 min (Login policy)
-///   - register: 5/min per IP (Login policy)
+///   - send-otp: Login policy (3/15 min per email)
+///   - verify-otp: Login policy (5/15 min)
+///   - register: signup policy (5/min per IP)
+///   - categories/editions/check-subdomain: global fallthrough
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -40,30 +51,114 @@ public class SelfServiceSignupController : ControllerBase
 {
     private readonly ISender _mediator;
     private readonly IPublicEditionProvider _editionProvider;
+    private readonly ICurrencyExchangeService _exchangeService;
     private readonly ILogger<SelfServiceSignupController> _logger;
 
     public SelfServiceSignupController(
         ISender mediator,
         IPublicEditionProvider editionProvider,
+        ICurrencyExchangeService exchangeService,
         ILogger<SelfServiceSignupController> logger)
     {
         _mediator = mediator;
         _editionProvider = editionProvider;
+        _exchangeService = exchangeService;
         _logger = logger;
     }
 
+    // ── Pricing context ────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Returns the visitor's detected country (from Cloudflare/proxy headers),
+    /// the recommended currency for that country, real-time exchange rates from USD
+    /// for all supported currencies (cached 24h via ICurrencyExchangeService / open.er-api.com),
+    /// and whether the detected country has a custom price set for any plan.
+    ///
+    /// Used by the signup plan-picker to auto-select and display pricing in the
+    /// visitor's local currency — exactly as Google Play / Apple App Store do.
+    ///
+    /// ⚠️ UX only — the backend re-validates currency on every checkout.
+    /// </summary>
+    [HttpGet("pricing-context")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(PricingContextResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetPricingContext(CancellationToken ct)
+    {
+        var countryCode = GeoIpHelper.DetectCountry(Request);
+        var detectedCurrency = CountryCurrencyMap.Resolve(countryCode);
+
+        // Fetch real-time exchange rates from USD → all supported currencies (cached 24h)
+        Dictionary<Currency, decimal> ratesFromUsd;
+        try
+        {
+            ratesFromUsd = await _exchangeService.GetAllRatesAsync(Currency.USD);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to fetch exchange rates for pricing-context; using 1:1 fallback");
+            ratesFromUsd = [];
+        }
+
+        var supportedCurrencies = CurrencyMeta.All.Select(c =>
+        {
+            var currencyEnum = Enum.TryParse<Currency>(c.Code, out var e) ? e : Currency.USD;
+            var rateFromUsd = ratesFromUsd.TryGetValue(currencyEnum, out var r) ? r : 1m;
+            return new SupportedCurrencyDto(
+                Code: c.Code,
+                Symbol: c.Symbol,
+                NameEn: c.NameEn,
+                NameAr: c.NameAr,
+                RateFromUsd: rateFromUsd
+            );
+        }).ToList();
+
+        return Ok(new PricingContextResponse(
+            DetectedCountry: countryCode,
+            RecommendedCurrency: detectedCurrency.ToString(),
+            SupportedCurrencies: supportedCurrencies
+        ));
+    }
+
+    // ── Step 1a: Category picker ──────────────────────────────────────────────
+
+    /// <summary>
+    /// List available vertical categories for the signup category picker.
+    /// Returns system categories with a "from price" signal in the requested currency.
+    /// </summary>
+    [HttpGet("categories")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(IReadOnlyList<PublicCategoryDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetCategories(
+        [FromQuery] string currency = "USD",
+        [FromQuery] string lang = "en",
+        CancellationToken ct = default)
+    {
+        var categories = await _editionProvider.GetPublicCategoriesAsync(currency, lang, ct);
+        return Ok(categories);
+    }
+
+    // ── Step 1b: Plan picker ──────────────────────────────────────────────────
+
     /// <summary>
     /// List public editions (plans) for the signup plan picker.
-    /// Returns self-service-enabled system editions with pricing info.
+    /// Returns self-service-enabled system editions filtered by category and currency.
     /// </summary>
     [HttpGet("editions")]
     [AllowAnonymous]
     [ProducesResponseType(typeof(IReadOnlyList<PublicEditionDto>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetEditions(CancellationToken ct)
+    public async Task<IActionResult> GetEditions(
+        [FromQuery] string? categoryId = null,
+        [FromQuery] string currency = "USD",
+        [FromQuery] string lang = "en",
+        CancellationToken ct = default)
     {
-        var editions = await _editionProvider.GetPublicEditionsAsync(ct);
+        // Note: categoryId here is the category KEY slug (e.g. "general"),
+        // not the encrypted ID. The category picker sends the key.
+        var editions = await _editionProvider.GetPublicEditionsAsync(categoryId, currency, lang, ct);
         return Ok(editions);
     }
+
+    // ── Step 2: Email verification ────────────────────────────────────────────
 
     /// <summary>
     /// Send signup email verification OTP. Always returns 200 (enumeration-safe).
@@ -106,6 +201,8 @@ public class SelfServiceSignupController : ControllerBase
         return Ok(result.Value);
     }
 
+    // ── Step 3: Subdomain check ───────────────────────────────────────────────
+
     /// <summary>
     /// Check if a subdomain is available for registration.
     /// </summary>
@@ -123,9 +220,20 @@ public class SelfServiceSignupController : ControllerBase
         return Ok(result);
     }
 
+    // ── Step 4: Register ──────────────────────────────────────────────────────
+
     /// <summary>
     /// Register a new tenant via self-service signup.
-    /// Creates tenant, admin, subscription, issues JWT.
+    ///
+    /// Free editions:  Creates tenant, admin, subscription, issues JWT immediately.
+    ///                 Returns { mode: "active", accessToken, ... }
+    ///
+    /// Trial/Paid:     Creates tenant + admin (Identity tx), then creates PendingPayment
+    ///                 subscription + Stripe Checkout Session (Entitlements tx).
+    ///                 Returns { mode: "checkout", checkoutUrl, signupRef }
+    ///                 On Phase-2 failure the Phase-1 tenant is compensated (soft-deleted).
+    ///
+    /// Contact-sales:  Returns 400 — must use POST /contact-sales instead.
     /// </summary>
     [HttpPost("register")]
     [AllowAnonymous]
@@ -136,13 +244,41 @@ public class SelfServiceSignupController : ControllerBase
         [FromBody] SelfServiceSignupRequest body,
         CancellationToken ct)
     {
+        // ── Resolve checkout mode from the edition (Host layer can reference both modules) ──
+        var checkoutMode = "free";
+        if (!string.IsNullOrWhiteSpace(body.EditionId))
+        {
+            try
+            {
+                var currency = body.Currency ?? "USD";
+                var lang = body.DefaultLocale ?? "en";
+                var editions = await _editionProvider.GetPublicEditionsAsync(null, currency, lang, ct);
+                var matchingEdition = editions?.FirstOrDefault(e =>
+                    e.Id.Equals(body.EditionId, StringComparison.OrdinalIgnoreCase));
+
+                if (matchingEdition != null)
+                {
+                    checkoutMode = matchingEdition.CheckoutMode?.ToLowerInvariant() ?? "free";
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Register: failed to resolve checkout mode for EditionId {EditionId}; defaulting to 'free'", body.EditionId);
+            }
+        }
+
+        // Reject contact-sales editions early
+        if (checkoutMode == "contact-sales")
+        {
+            return BadRequest(new { error = "contact_sales_required", message = "This edition requires a sales conversation. Use POST /auth/signup/contact-sales instead." });
+        }
+
         var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
         var result = await _mediator.Send(
             new RegisterTenantSelfServiceCommand(
                 EditionId: body.EditionId,
                 BillingCycle: body.BillingCycle,
                 Currency: body.Currency,
-                PromoCode: body.PromoCode,
                 FullName: body.FullName,
                 Email: body.Email,
                 Password: body.Password,
@@ -156,7 +292,11 @@ public class SelfServiceSignupController : ControllerBase
                 DefaultLocale: body.DefaultLocale,
                 Timezone: body.Timezone,
                 DeviceInfo: Request.Headers.UserAgent.ToString(),
-                IpAddress: ip
+                IpAddress: ip,
+                CheckoutMode: checkoutMode,
+                BusinessType: body.BusinessType,
+                TeamSize: body.TeamSize,
+                PrimaryPriority: body.PrimaryPriority
             ),
             ct);
 
@@ -165,10 +305,11 @@ public class SelfServiceSignupController : ControllerBase
 
         // ── Saga Phase 2: Assign Edition (Entitlements) ──────────────────────────
         // The handler created Tenant + Roles + Admin (Identity-only, clean architecture).
-        // Now we dispatch AssignEditionCommand from the Host layer (which can reference both modules).
-        // AssignEditionCommand → SubscriptionChangedEvent → SyncPermissionsForModulesAsync
-        // → TenantPermissions populated from edition features → SyncSuperAdminRolePermissionsAsync
-        // Non-fatal: if this fails, the JWT is still returned and user can retry from account settings.
+        // Free mode: activates the subscription immediately.
+        // Trial/checkout mode: creates a PendingPayment subscription + Stripe Checkout Session;
+        //   the Host then attaches the checkout session ID to the SignupSession (R9 correlation —
+        //   the signupRef itself never goes to Stripe) and returns the checkout URL.
+        // Phase-2 failure in trial/checkout mode → compensate Phase 1 (abandon = soft-delete tenant, R2).
         if (!string.IsNullOrWhiteSpace(body.EditionId))
         {
             try
@@ -178,29 +319,368 @@ public class SelfServiceSignupController : ControllerBase
 
                 var assignResult = await _mediator.Send(
                     new AssignEditionSelfServiceCommand(
-                        TenantId: result.Value.TenantId,   // Already encrypted from handler
+                        TenantId: result.Value.TenantId!,   // Already encrypted from handler
                         EditionId: body.EditionId,
                         Currency: currency,
-                        PromoCode: body.PromoCode
+                        BillingCycle: body.BillingCycle,
+                        CheckoutMode: checkoutMode,
+                        CustomerEmail: body.Email
                     ), ct);
 
                 if (!assignResult.IsSuccess)
                 {
                     _logger.LogWarning(
                         "Self-service: edition assignment failed for tenant {TenantId}: {Error}. " +
-                        "JWT issued. User can retry subscription from account settings.",
-                        result.Value.TenantId, assignResult.Error.Message);
+                        "Mode: {Mode}",
+                        result.Value.TenantId, assignResult.Error.Message, result.Value.Mode);
+
+                    // Trial/checkout cannot proceed without a Stripe session — compensate Phase 1
+                    if (result.Value.Mode == "checkout")
+                    {
+                        await CompensatePhase1Async(result.Value.SignupRef, ct);
+                        return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                            new { error = "checkout_init_failed", message = "Unable to initialize checkout. Please try again in a few moments." });
+                    }
+                }
+                else if (result.Value.Mode == "checkout")
+                {
+                    var assign = assignResult.Value;
+                    if (string.IsNullOrEmpty(assign.CheckoutUrl) || string.IsNullOrEmpty(assign.CheckoutSessionId))
+                    {
+                        _logger.LogError(
+                            "Self-service: assign succeeded but returned no checkout URL for tenant {TenantId}.",
+                            result.Value.TenantId);
+                        await CompensatePhase1Async(result.Value.SignupRef, ct);
+                        return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                            new { error = "checkout_init_failed", message = "Unable to initialize checkout. Please try again in a few moments." });
+                    }
+
+                    // Wire the correlation key into the SignupSession (Pending → AwaitingPayment)
+                    var attachResult = await _mediator.Send(
+                        new AttachCheckoutToSignupSessionCommand(
+                            SignupRef: result.Value.SignupRef!,
+                            CheckoutSessionId: assign.CheckoutSessionId,
+                            SubscriptionId: assign.SubscriptionId,
+                            BillingCycle: body.BillingCycle,
+                            Currency: body.Currency
+                        ), ct);
+
+                    if (!attachResult.IsSuccess)
+                    {
+                        // Without the attach, the webhook can never activate this signup — abort cleanly
+                        _logger.LogError(
+                            "Self-service: failed to attach checkout {SessionId} to signup session: {Error}",
+                            assign.CheckoutSessionId, attachResult.Error.Message);
+                        await CompensatePhase1Async(result.Value.SignupRef, ct);
+                        return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                            new { error = "checkout_init_failed", message = "Unable to initialize checkout. Please try again in a few moments." });
+                    }
+
+                    return Ok(result.Value with { CheckoutUrl = assign.CheckoutUrl });
                 }
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex,
-                    "Self-service: edition assignment threw an exception for tenant {TenantId}. " +
-                    "JWT issued anyway — user can retry subscription from account settings.",
-                    result.Value.TenantId);
+                    "Self-service: edition assignment threw an exception for tenant {TenantId}. Mode: {Mode}",
+                    result.Value.TenantId, result.Value.Mode);
+
+                if (result.Value.Mode == "checkout")
+                {
+                    await CompensatePhase1Async(result.Value.SignupRef, ct);
+                    return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                        new { error = "checkout_init_failed", message = "Unable to initialize checkout. Please try again." });
+                }
             }
         }
-        // ────────────────────────────────────────────────────────────────────────
+
+        return Ok(result.Value);
+    }
+
+    /// <summary>
+    /// Compensates saga Phase 1 when Phase 2 (checkout creation) fails:
+    /// abandons the SignupSession and soft-deletes the just-created tenant (R2),
+    /// releasing the subdomain for a clean retry. Best-effort — failures are logged,
+    /// the reaper job is the backstop.
+    /// </summary>
+    private async Task CompensatePhase1Async(string? signupRef, CancellationToken ct)
+    {
+        if (string.IsNullOrEmpty(signupRef))
+            return;
+
+        try
+        {
+            await _mediator.Send(new AbandonSignupSessionCommand(signupRef), ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex,
+                "Self-service: Phase-1 compensation failed for ref hash {RefHash} — reaper job will reclaim.",
+                signupRef.GetHashCode());
+        }
+    }
+
+    // ── Phase 3: Session Management ───────────────────────────────────────────
+
+    /// <summary>
+    /// Poll the SignupSession state by signupRef.
+    /// Frontend polls every 3s → 10s after 60s (G7).
+    /// Returns: "pending" | "awaiting_payment" | "active" | "failed" | "consumed" | "abandoned" | "unknown"
+    /// </summary>
+    [HttpGet("status")]
+    [AllowAnonymous]
+    [EnableRateLimiting("signup-status")]
+    [ProducesResponseType(typeof(SignupStatusResult), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetStatus(
+        [FromQuery] string @ref,
+        CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(@ref))
+            return BadRequest(new { error = "ref_required" });
+
+        var result = await _mediator.Send(new GetSignupStatusQuery(@ref), ct);
+        return Ok(result);
+    }
+
+    /// <summary>
+    /// Atomic single-use session consumption — issues JWT after successful Stripe payment.
+    /// Returns 409 if already consumed (idempotent — client should redirect to login).
+    /// </summary>
+    [HttpPost("complete-session")]
+    [AllowAnonymous]
+    [EnableRateLimiting("signup")]
+    [ProducesResponseType(typeof(SignupCompleteResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> CompleteSession(
+        [FromBody] CompleteSignupSessionRequest body,
+        CancellationToken ct)
+    {
+        var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
+        var result = await _mediator.Send(
+            new ConsumeSignupSessionCommand(body.SignupRef, Request.Headers.UserAgent.ToString(), ip),
+            ct);
+
+        if (!result.IsSuccess)
+        {
+            if (result.Error.Code == "already_consumed")
+                return Conflict(result.Error);
+            return BadRequest(result.Error);
+        }
+
+        return Ok(result.Value);
+    }
+
+    /// <summary>
+    /// Abandon a pending signup session.
+    /// Soft-deletes the tenant and marks the Stripe Checkout Session as expired.
+    /// </summary>
+    [HttpPost("abandon")]
+    [AllowAnonymous]
+    [EnableRateLimiting("signup")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> Abandon(
+        [FromBody] AbandonSignupSessionRequest body,
+        CancellationToken ct)
+    {
+        var result = await _mediator.Send(new AbandonSignupSessionCommand(body.SignupRef), ct);
+        if (!result.IsSuccess)
+            return BadRequest(result.Error);
+        return Ok(new { success = true });
+    }
+
+    // ── Phase 3b: Resume ─────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Validate a signup session by its ref and return the stored plan snapshot.
+    /// Used by the signup wizard to show a "Resume your signup?" modal when the
+    /// user returns to /signup with an existing ref in sessionStorage.
+    ///
+    /// Returns 200 with the session info for Pending/AwaitingPayment states.
+    /// Returns 404 when the ref is unknown, hard-deleted, or in a terminal state.
+    /// </summary>
+    [HttpPost("resume")]
+    [AllowAnonymous]
+    [EnableRateLimiting("signup-status")]
+    [ProducesResponseType(typeof(ResumeSessionResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Resume(
+        [FromBody] ResumeSignupSessionRequest body,
+        CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(body.ResumeToken))
+            return BadRequest(new { error = "ref_required" });
+
+        var result = await _mediator.Send(new ResumeSignupSessionQuery(body.ResumeToken), ct);
+        if (result == null)
+            return NotFound(new { error = "session_not_found" });
+
+        return Ok(result);
+    }
+
+    // ── Phase 3c: Change Plan ─────────────────────────────────────────────────
+
+    /// <summary>
+    /// Change the selected plan while a signup session is still awaiting payment.
+    ///
+    /// Orchestration (mirrors POST /register saga):
+    ///   1. Identity:     PrepareChangePlan    — resets session to Pending, captures old IDs.
+    ///   2. Entitlements: CancelPendingSignupCheckout — soft-deletes old sub + expires Stripe session.
+    ///   3. Entitlements: AssignEditionSelfService    — creates new PendingPayment sub + Stripe session.
+    ///   4. Identity:     AttachCheckoutToSignupSession — re-attaches new checkout to the session.
+    ///
+    /// The signupRef is unchanged — the finalize page continues polling the same ref.
+    /// Returns the new Stripe checkout URL for the frontend to redirect to.
+    /// </summary>
+    [HttpPost("change-plan")]
+    [AllowAnonymous]
+    [EnableRateLimiting("signup")]
+    [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> ChangePlan(
+        [FromBody] ChangePlanRequest body,
+        CancellationToken ct)
+    {
+        // ── 1. Reset the Identity session ──
+        var prepareResult = await _mediator.Send(
+            new PrepareChangePlanCommand(body.SignupRef), ct);
+
+        if (!prepareResult.IsSuccess)
+            return BadRequest(prepareResult.Error);
+
+        var prep = prepareResult.Value;
+
+        // ── 2. Cancel old Entitlements sub + Stripe session (best-effort) ──
+        if (!string.IsNullOrEmpty(prep.SubscriptionId) || !string.IsNullOrEmpty(prep.OldCheckoutSessionId))
+        {
+            await _mediator.Send(
+                new CancelPendingSignupCheckoutCommand(prep.SubscriptionId, prep.OldCheckoutSessionId),
+                ct);
+        }
+
+        // ── 3. Resolve checkout mode for the new edition ──
+        var checkoutMode = "checkout";
+        try
+        {
+            var edCurrency = body.Currency ?? "USD";
+            var editions = await _editionProvider.GetPublicEditionsAsync(null, edCurrency, "en", ct);
+            var matchingEdition = editions?.FirstOrDefault(e =>
+                e.Id.Equals(body.NewEditionId, StringComparison.OrdinalIgnoreCase));
+            if (matchingEdition != null)
+                checkoutMode = matchingEdition.CheckoutMode?.ToLowerInvariant() ?? "checkout";
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex,
+                "ChangePlan: failed to resolve checkout mode for edition {EditionId}; defaulting to 'checkout'",
+                body.NewEditionId);
+        }
+
+        if (checkoutMode is "free" or "contact-sales")
+            return BadRequest(new { error = "invalid_edition",
+                message = "This edition cannot be selected via change-plan. Use register or contact-sales." });
+
+        // ── 4. Create new Entitlements subscription + Stripe session ──
+        var currency = Enum.TryParse<Currency>(body.Currency, true, out var cur) ? cur : Currency.USD;
+
+        var assignResult = await _mediator.Send(
+            new AssignEditionSelfServiceCommand(
+                TenantId: prep.TenantId,
+                EditionId: body.NewEditionId,
+                Currency: currency,
+                BillingCycle: body.BillingCycle,
+                CheckoutMode: checkoutMode,
+                CustomerEmail: prep.CustomerEmail
+            ), ct);
+
+        if (!assignResult.IsSuccess)
+        {
+            _logger.LogError(
+                "ChangePlan: edition assignment failed for tenant {TenantId}: {Error}",
+                prep.TenantId, assignResult.Error.Message);
+            return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                new { error = "checkout_init_failed",
+                    message = "Unable to initialize checkout. Please try again in a few moments." });
+        }
+
+        var assign = assignResult.Value;
+        if (string.IsNullOrEmpty(assign.CheckoutUrl) || string.IsNullOrEmpty(assign.CheckoutSessionId))
+        {
+            _logger.LogError(
+                "ChangePlan: assign succeeded but returned no checkout URL for tenant {TenantId}.",
+                prep.TenantId);
+            return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                new { error = "checkout_init_failed", message = "Unable to initialize checkout." });
+        }
+
+        // ── 5. Attach new checkout to the SignupSession ──
+        var attachResult = await _mediator.Send(
+            new AttachCheckoutToSignupSessionCommand(
+                SignupRef: body.SignupRef,
+                CheckoutSessionId: assign.CheckoutSessionId,
+                SubscriptionId: assign.SubscriptionId,
+                BillingCycle: body.BillingCycle,
+                Currency: body.Currency
+            ), ct);
+
+        if (!attachResult.IsSuccess)
+        {
+            _logger.LogError(
+                "ChangePlan: failed to attach checkout {SessionId} to session: {Error}",
+                assign.CheckoutSessionId, attachResult.Error.Message);
+
+            // Compensate: cancel the just-created subscription + session
+            await _mediator.Send(
+                new CancelPendingSignupCheckoutCommand(assign.SubscriptionId, assign.CheckoutSessionId),
+                ct);
+
+            return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                new { error = "checkout_init_failed",
+                    message = "Unable to complete plan change. Please try again." });
+        }
+
+        return Ok(new { checkoutUrl = assign.CheckoutUrl });
+    }
+
+    // ── Phase 5: Contact-sales lead ──────────────────────────────────────────
+
+    /// <summary>
+    /// Submit a contact-sales lead for a prospect interested in an enterprise edition.
+    ///
+    /// Deduplication: same email+company within 7 days returns existing lead ID (200, isDuplicate=true).
+    /// Daily cap:     1 000 system-wide leads/day — returns 429 when exceeded.
+    /// </summary>
+    [HttpPost("contact-sales")]
+    [AllowAnonymous]
+    [EnableRateLimiting("Login")]
+    [ProducesResponseType(typeof(SubmitContactSalesLeadResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
+    public async Task<IActionResult> ContactSales(
+        [FromBody] ContactSalesRequest body,
+        CancellationToken ct)
+    {
+        var result = await _mediator.Send(
+            new SubmitContactSalesLeadCommand(
+                CompanyName: body.CompanyName,
+                ContactName: body.ContactName,
+                Email: body.Email,
+                Phone: body.Phone,
+                EditionKey: body.EditionKey,
+                Message: body.Message,
+                BusinessType: body.BusinessType,
+                TeamSize: body.TeamSize,
+                PrimaryPriority: body.PrimaryPriority
+            ), ct);
+
+        if (!result.IsSuccess)
+        {
+            if (result.Error.Code == "daily_cap_exceeded")
+                return StatusCode(StatusCodes.Status429TooManyRequests, result.Error);
+            return BadRequest(result.Error);
+        }
 
         return Ok(result.Value);
     }

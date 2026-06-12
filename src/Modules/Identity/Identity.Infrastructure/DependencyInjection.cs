@@ -98,6 +98,9 @@ public static class DependencyInjection
         services.AddScoped<IWebAuthnChallengeRepository, WebAuthnChallengeRepository>();
         services.AddScoped<IQrLoginSessionRepository, QrLoginSessionRepository>();
 
+        // Self-Service Signup Sessions (Phase 3)
+        services.AddScoped<ISignupSessionRepository, SignupSessionRepository>();
+
 
         // Messaging & Communication Center (Phase 10)
         services.AddScoped<IMessageTemplateRepository, MessageTemplateRepository>();
@@ -312,6 +315,14 @@ public static class DependencyInjection
         services.AddScoped<AuthSessionCleanupJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
             sp.GetRequiredService<AuthSessionCleanupJob>());
+
+        // Self-Service Signup Session jobs (Phase 3)
+        services.AddScoped<SignupSessionCleanupJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<SignupSessionCleanupJob>());
+        services.AddScoped<PendingSignupReaperJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<PendingSignupReaperJob>());
 
 
         // ── Compliance: Cross-module DSR providers (Phase 14) ───────────────────────

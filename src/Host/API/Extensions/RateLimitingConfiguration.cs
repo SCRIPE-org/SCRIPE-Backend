@@ -280,6 +280,28 @@ public static class RateLimitingConfiguration
                 }
             );
 
+            // ─── Signup status poll policy: bounded finalize-page polling ───
+            // 60 checks per minute per IP — generous for the 3s→10s polling
+            // cadence of /signup/finalize but prevents ref enumeration abuse.
+            options.AddPolicy(
+                "signup-status",
+                context =>
+                {
+                    var clientIp = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+                    return RateLimitPartition.GetSlidingWindowLimiter(
+                        $"signup-status:{clientIp}",
+                        _ => new SlidingWindowRateLimiterOptions
+                        {
+                            PermitLimit = 60,
+                            Window = TimeSpan.FromMinutes(1),
+                            SegmentsPerWindow = 6,
+                            QueueLimit = 0,
+                        }
+                    );
+                }
+            );
+
             // ─── Phone OTP send policy: prevents SMS bombing ────────────────
             // 3 SMS sends per 15 min per IP — stops attackers from running up
             // SMS provider bills.

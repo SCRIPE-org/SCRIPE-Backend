@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Entitlements.Domain.Entities;
 
@@ -165,11 +166,22 @@ public class Edition : AuditableEntity<Guid>
     /// Null = use global default from appsettings.
     /// Resolution chain: TenantOverride → EditionRate → GlobalDefault.
     /// </summary>
-    [System.ComponentModel.DataAnnotations.Schema.Column(TypeName = "decimal(5,4)")]
+    [Column(TypeName = "decimal(5,4)")]
     public decimal? ConnectCommissionRate { get; set; }
 
     /// <summary>Current published version number. Starts at 1.</summary>
     public int CurrentVersion { get; set; } = 1;
+
+    // ── Stripe Catalog Sync ──
+
+    /// <summary>
+    /// Stripe Product ID from the catalog sync (e.g. "prod_Xxx").
+    /// Null until first successful sync via IStripeCatalogSyncService.
+    /// Free and Ultimate editions are never synced and keep this null.
+    /// Keyed on metadata.scripe_edition_key = Edition.Name for stable reseed behaviour.
+    /// </summary>
+    [MaxLength(255)]
+    public string? StripeProductId { get; set; }
 
     // ── Navigation ──
     public Edition? FallbackEdition { get; set; }

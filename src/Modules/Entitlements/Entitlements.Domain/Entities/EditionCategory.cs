@@ -29,10 +29,24 @@ public class EditionCategory : AuditableEntity<Guid>
     public string? DisplayNameAr { get; set; }
 
     /// <summary>
-    /// Optional description of the category.
+    /// Optional description of the category (English).
     /// </summary>
     [MaxLength(500)]
     public string? Description { get; set; }
+
+    /// <summary>
+    /// Arabic description of the category for bilingual onboarding UI.
+    /// </summary>
+    [MaxLength(500)]
+    public string? DescriptionAr { get; set; }
+
+    /// <summary>
+    /// Lucide icon name for this category (e.g. "building-2", "heart-pulse", "factory").
+    /// The frontend uses this to render a dynamic icon without hardcoding by slug.
+    /// See: https://lucide.dev/icons/
+    /// </summary>
+    [MaxLength(50)]
+    public string? IconKey { get; set; }
 
     /// <summary>
     /// Custom sort order when displaying groups.

@@ -48,6 +48,33 @@ public class StripePaymentGateway : IPaymentGateway
 
         var isLifetime = request.BillingInterval.Equals("lifetime", StringComparison.OrdinalIgnoreCase);
 
+        // Self-service signup path (R9-compliant): reference the pre-synced catalog Price
+        // so coupon applies_to.products scoping works. Legacy/admin path: ad-hoc price data.
+        var lineItem = !string.IsNullOrEmpty(request.GatewayPriceId)
+            ? new Stripe.Checkout.SessionLineItemOptions
+            {
+                Price = request.GatewayPriceId,
+                Quantity = 1,
+            }
+            : new Stripe.Checkout.SessionLineItemOptions
+            {
+                PriceData = new Stripe.Checkout.SessionLineItemPriceDataOptions
+                {
+                    Currency = request.Currency.ToLowerInvariant(),
+                    ProductData = new Stripe.Checkout.SessionLineItemPriceDataProductDataOptions
+                    {
+                        Name = request.EditionName,
+                        Description = $"{_branding.PlatformName} {request.EditionName} Subscription",
+                    },
+                    UnitAmount = request.AmountInSmallestUnit,
+                    Recurring = isLifetime ? null : new Stripe.Checkout.SessionLineItemPriceDataRecurringOptions
+                    {
+                        Interval = request.BillingInterval.ToLowerInvariant(),
+                    }
+                },
+                Quantity = 1,
+            };
+
         var options = new Stripe.Checkout.SessionCreateOptions
         {
             Mode = isLifetime ? "payment" : "subscription",
@@ -57,27 +84,7 @@ public class StripePaymentGateway : IPaymentGateway
             Customer = !string.IsNullOrEmpty(request.GatewayCustomerId)
                 ? request.GatewayCustomerId
                 : null,
-            LineItems = new List<Stripe.Checkout.SessionLineItemOptions>
-            {
-                new()
-                {
-                    PriceData = new Stripe.Checkout.SessionLineItemPriceDataOptions
-                    {
-                        Currency = request.Currency.ToLowerInvariant(),
-                        ProductData = new Stripe.Checkout.SessionLineItemPriceDataProductDataOptions
-                        {
-                            Name = request.EditionName,
-                            Description = $"{_branding.PlatformName} {request.EditionName} Subscription",
-                        },
-                        UnitAmount = request.AmountInSmallestUnit,
-                        Recurring = isLifetime ? null : new Stripe.Checkout.SessionLineItemPriceDataRecurringOptions
-                        {
-                            Interval = request.BillingInterval.ToLowerInvariant(),
-                        }
-                    },
-                    Quantity = 1,
-                }
-            },
+            LineItems = new List<Stripe.Checkout.SessionLineItemOptions> { lineItem },
             SuccessUrl = !string.IsNullOrEmpty(request.SuccessUrl)
                 ? request.SuccessUrl
                 : _settings.SuccessUrl,
@@ -92,6 +99,23 @@ public class StripePaymentGateway : IPaymentGateway
             },
         };
 
+        // Self-service trial: card collected now, first charge at trial end (Stripe-native trial).
+        if (request.TrialPeriodDays is > 0 && !isLifetime)
+        {
+            options.SubscriptionData = new Stripe.Checkout.SessionSubscriptionDataOptions
+            {
+                TrialPeriodDays = request.TrialPeriodDays.Value,
+            };
+        }
+
+        // Self-service signup: promo codes are entered ONLY on the Stripe page.
+        // Admin payment links keep this false (their amount already bakes in a discount —
+        // enabling it would allow stacking a second discount on top).
+        if (request.AllowPromotionCodes)
+        {
+            options.AllowPromotionCodes = true;
+        }
+
         // For "payment" mode (Lifetime), we want to generate an invoice automatically
         if (isLifetime)
         {
@@ -100,11 +124,6 @@ public class StripePaymentGateway : IPaymentGateway
                 Enabled = true
             };
         }
-
-        // NOTE: Promo discounts are pre-applied to the amount (via subscription.TotalAmount).
-        // We do NOT set AllowPromotionCodes = true because the price already
-        // reflects the discount — enabling it would allow stacking an extra
-        // Stripe-side promo code on top (double discount).
 
         try
         {
@@ -322,6 +341,16 @@ public class StripePaymentGateway : IPaymentGateway
                         metadata[kvp.Key] = kvp.Value;
                 }
                 // Extract Stripe IDs from the Session object properties
+                // The session ID itself is the correlation key for self-service signups (R9):
+                // it is matched against TenantSubscription.GatewayCheckoutSessionId server-side.
+                if (!string.IsNullOrEmpty(session.Id))
+                    metadata["stripe_checkout_session_id"] = session.Id;
+                if (!string.IsNullOrEmpty(session.Mode))
+                    metadata["stripe_session_mode"] = session.Mode;
+                if (session.TotalDetails?.AmountDiscount > 0)
+                    metadata["amount_discount"] = (session.TotalDetails.AmountDiscount / 100m).ToString("F2");
+                if (session.AmountTotal.HasValue)
+                    metadata["amount_total"] = (session.AmountTotal.Value / 100m).ToString("F2");
                 if (!string.IsNullOrEmpty(session.CustomerId))
                     metadata["stripe_customer_id"] = session.CustomerId;
                 if (session.Subscription is Stripe.Subscription sessionSub)
@@ -462,6 +491,100 @@ public class StripePaymentGateway : IPaymentGateway
         catch (StripeException ex)
         {
             _logger.LogWarning(ex, "Stripe connection verification failed: {Message}", ex.Message);
+            return false;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<GatewayCheckoutSessionInfo?> GetCheckoutSessionAsync(
+        string sessionId, CancellationToken ct = default)
+    {
+        EnsureEnabled();
+
+        if (string.IsNullOrWhiteSpace(sessionId))
+            return null;
+
+        try
+        {
+            var service = new Stripe.Checkout.SessionService();
+            var session = await service.GetAsync(sessionId, cancellationToken: ct);
+            if (session == null)
+                return null;
+
+            return new GatewayCheckoutSessionInfo
+            {
+                SessionId = session.Id,
+                Status = session.Status ?? string.Empty,           // open | complete | expired
+                PaymentStatus = session.PaymentStatus,             // paid | unpaid | no_payment_required
+                Url = session.Url,                                 // null once not open
+                GatewaySubscriptionId = session.SubscriptionId,
+                GatewayCustomerId = session.CustomerId,
+            };
+        }
+        catch (StripeException ex)
+        {
+            _logger.LogWarning(ex,
+                "Stripe checkout session read-back failed for {SessionId}: {Message}",
+                sessionId, ex.Message);
+            return null;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<GatewaySubscriptionInfo?> GetSubscriptionAsync(
+        string gatewaySubscriptionId, CancellationToken ct = default)
+    {
+        EnsureEnabled();
+
+        if (string.IsNullOrWhiteSpace(gatewaySubscriptionId))
+            return null;
+
+        try
+        {
+            var service = new SubscriptionService();
+            var sub = await service.GetAsync(gatewaySubscriptionId, cancellationToken: ct);
+            if (sub == null)
+                return null;
+
+            return new GatewaySubscriptionInfo
+            {
+                SubscriptionId = sub.Id,
+                Status = sub.Status ?? string.Empty,
+                TrialEnd = sub.TrialEnd,
+                CurrentPeriodEnd = sub.Items?.Data?.FirstOrDefault()?.CurrentPeriodEnd,
+            };
+        }
+        catch (StripeException ex)
+        {
+            _logger.LogWarning(ex,
+                "Stripe subscription read-back failed for {SubscriptionId}: {Message}",
+                gatewaySubscriptionId, ex.Message);
+            return null;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> ExpireCheckoutSessionAsync(
+        string sessionId, CancellationToken ct = default)
+    {
+        EnsureEnabled();
+
+        if (string.IsNullOrWhiteSpace(sessionId))
+            return false;
+
+        try
+        {
+            var service = new Stripe.Checkout.SessionService();
+            await service.ExpireAsync(sessionId, cancellationToken: ct);
+            _logger.LogInformation("Stripe checkout session {SessionId} expired", sessionId);
+            return true;
+        }
+        catch (StripeException ex)
+        {
+            // Already expired/complete sessions throw — treat as best-effort success for cleanup flows
+            _logger.LogWarning(ex,
+                "Stripe checkout session expiry failed for {SessionId}: {Message}",
+                sessionId, ex.Message);
             return false;
         }
     }

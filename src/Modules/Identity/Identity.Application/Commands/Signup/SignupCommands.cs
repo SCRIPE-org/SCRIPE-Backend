@@ -35,7 +35,6 @@ public sealed record RegisterTenantSelfServiceCommand(
     string? EditionId,
     string? BillingCycle,
     string? Currency,
-    string? PromoCode,
     // Account (Step 2)
     string FullName,
     string Email,
@@ -53,5 +52,22 @@ public sealed record RegisterTenantSelfServiceCommand(
     string? Timezone,
     // Meta (populated by controller)
     string? DeviceInfo,
-    string? IpAddress
+    string? IpAddress,
+    /// <summary>
+    /// Checkout mode resolved by the Host controller before dispatching this command.
+    /// "free" | "trial" | "checkout" | "contact-sales"
+    /// Set by SelfServiceSignupController after calling IPublicEditionProvider.
+    /// Avoids a cross-module dependency from Identity.Application to Entitlements.
+    /// </summary>
+    string? CheckoutMode,
+    // Discovery Intelligence — captured from the onboarding wizard (optional)
+    // Used for CRM lead tracking only — NEVER for pricing or access control.
+    /// <summary>Category key from Discovery Q1 (e.g. "general", "erp"). Null = skipped.</summary>
+    string? BusinessType = null,
+    /// <summary>Team size band from Discovery Q2 (e.g. "solo", "2-10", "11-50"). Null = skipped.</summary>
+    string? TeamSize = null,
+    /// <summary>Primary priority from Discovery Q3 (e.g. "analytics", "security"). Null = skipped.</summary>
+    string? PrimaryPriority = null
 ) : ICommand<SelfServiceSignupResult>;
+
+

@@ -214,6 +214,13 @@ public sealed class SmtpEmailSender : IEmailSender
             ),
             "MagicLinkLogin" => BuildMagicLinkTemplate(data),
             "PasswordResetMagicLink" => BuildPasswordResetMagicLinkTemplate(data),
+
+            // ── Self-Service Signup Templates ──
+            "WelcomeSelfService"       => BuildWelcomeSelfServiceTemplate(data),
+            "SignupCheckoutCreated"    => BuildSignupCheckoutCreatedTemplate(data),
+            "SignupCheckoutCompleted"  => BuildSignupCheckoutCompletedTemplate(data),
+            "SignupContactSales"       => BuildSignupContactSalesTemplate(data),
+
             _ => (
                 "Notification — SCRIPE",
                 Page(
@@ -343,6 +350,170 @@ public sealed class SmtpEmailSender : IEmailSender
                     + Muted("Contact your administrator to upgrade your plan."),
                 _logoUrl,
                 preheader: $"{editionName}: {daysRemaining} day(s) remaining in your trial."
+            )
+        );
+    }
+
+    // ════════════════════════════════════════════════════════════════════════
+    //  SELF-SERVICE SIGNUP TEMPLATES
+    // ════════════════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// WelcomeSelfService — Free edition activation.
+    /// Sent immediately after RegisterTenantSelfServiceCommand completes for FREE editions.
+    /// Data keys: TenantName, AdminName, Subdomain, LoginUrl
+    /// </summary>
+    private (string Subject, string Body) BuildWelcomeSelfServiceTemplate(IDictionary<string, string> data)
+    {
+        var tenantName   = data.TryGetValue("TenantName", out var tn) ? tn : "Your Workspace";
+        var adminName    = data.TryGetValue("AdminName",  out var an) ? an : "there";
+        var subdomain    = data.TryGetValue("Subdomain",  out var sd) ? sd : "";
+        var loginUrl     = data.TryGetValue("LoginUrl",   out var lu) ? lu : "#";
+        var editionName  = data.TryGetValue("EditionName", out var en) ? en : "Free";
+
+        return (
+            $"Your {tenantName} workspace is live! 🎉",
+            Page(
+                $"Welcome to SCRIPE! 🎉",
+                "Your workspace is live — let's get started",
+                P($"Hi {Strong(adminName)},")
+                    + P($"Your workspace {Em(tenantName)} is ready. You're on the {Em(editionName)} plan — no credit card required.")
+                    + Card(
+                        Rows(
+                            Row("Workspace", tenantName),
+                            Row("Subdomain", subdomain),
+                            Row("Plan", editionName)
+                        ),
+                        "Workspace Details"
+                    )
+                    + Button(loginUrl, "Go to My Workspace →", EmailTone.Brand)
+                    + LinkFallback(loginUrl)
+                    + Steps(
+                        ("Sign in", "Use your email and password to log in."),
+                        ("Explore", "Tour the dashboard and discover what SCRIPE can do."),
+                        ("Invite your team", "Add teammates from the Admin panel.")
+                    )
+                    + Muted("Need help? Reply to this email or visit our support centre."),
+                _logoUrl,
+                preheader: $"Your SCRIPE workspace '{tenantName}' is live — log in now."
+            )
+        );
+    }
+
+    /// <summary>
+    /// SignupCheckoutCreated — Checkout/Trial path: Stripe session created, awaiting payment.
+    /// Sent by the host controller after AssignEditionSelfServiceCommand returns a checkout URL.
+    /// Data keys: AdminName, TenantName, EditionName, CheckoutUrl, BillingCycle
+    /// </summary>
+    private (string Subject, string Body) BuildSignupCheckoutCreatedTemplate(IDictionary<string, string> data)
+    {
+        var adminName    = data.TryGetValue("AdminName",    out var an) ? an : "there";
+        var tenantName   = data.TryGetValue("TenantName",   out var tn) ? tn : "Your Workspace";
+        var editionName  = data.TryGetValue("EditionName",  out var en) ? en : "Subscription";
+        var checkoutUrl  = data.TryGetValue("CheckoutUrl",  out var cu) ? cu : "#";
+        var billingCycle = data.TryGetValue("BillingCycle", out var bc) ? bc : "Monthly";
+        var amount       = data.TryGetValue("Amount",       out var am) ? am : "—";
+        var currency     = data.TryGetValue("Currency",     out var cr) ? cr : "USD";
+
+        return (
+            $"Complete your {editionName} subscription — SCRIPE",
+            Page(
+                "You're almost there! 💳",
+                "One step away from your workspace",
+                P($"Hi {Strong(adminName)},")
+                    + P($"Your workspace {Em(tenantName)} has been created. Complete the payment below to activate your {Em(editionName)} subscription:")
+                    + Card(
+                        Rows(
+                            Row("Workspace", tenantName),
+                            Row("Plan", editionName),
+                            Row("Billing", billingCycle),
+                            Row("Amount", $"{amount} {currency}", highlight: true)
+                        ),
+                        "Order Summary"
+                    )
+                    + Button(checkoutUrl, "Complete Payment →", EmailTone.Brand)
+                    + LinkFallback(checkoutUrl)
+                    + Callout("⏳ Your checkout link is valid for 24 hours. If it expires, you can return to the signup page to generate a new one.", EmailTone.Warning)
+                    + Muted("Questions about your order? Contact our sales team."),
+                _logoUrl,
+                preheader: $"Complete your {editionName} payment to activate your SCRIPE workspace."
+            )
+        );
+    }
+
+    /// <summary>
+    /// SignupCheckoutCompleted — Payment confirmed, workspace fully activated.
+    /// Sent by SignupCheckoutCompletedEventHandler after Stripe checkout.session.completed.
+    /// Data keys: AdminName, TenantName, EditionName, LoginUrl, Subdomain
+    /// </summary>
+    private (string Subject, string Body) BuildSignupCheckoutCompletedTemplate(IDictionary<string, string> data)
+    {
+        var adminName   = data.TryGetValue("AdminName",   out var an) ? an : "there";
+        var tenantName  = data.TryGetValue("TenantName",  out var tn) ? tn : "Your Workspace";
+        var editionName = data.TryGetValue("EditionName", out var en) ? en : "Subscription";
+        var loginUrl    = data.TryGetValue("LoginUrl",    out var lu) ? lu : "#";
+        var subdomain   = data.TryGetValue("Subdomain",   out var sd) ? sd : "";
+
+        return (
+            $"Payment confirmed — your {tenantName} workspace is live! 🎉",
+            Page(
+                "You're in! Your workspace is live 🚀",
+                "Payment confirmed — everything is ready",
+                P($"Hi {Strong(adminName)},")
+                    + P($"Great news! Your payment was confirmed and your {Em(editionName)} workspace {Em(tenantName)} is now fully active.")
+                    + Card(
+                        Rows(
+                            Row("Workspace", tenantName),
+                            Row("Subdomain", subdomain),
+                            Row("Plan", editionName, highlight: true)
+                        ),
+                        "Workspace Summary"
+                    )
+                    + Button(loginUrl, "Go to My Workspace →", EmailTone.Success)
+                    + LinkFallback(loginUrl)
+                    + Steps(
+                        ("Sign in", "Use the credentials you created during signup."),
+                        ("Configure", "Set up your workspace profile and branding."),
+                        ("Invite", "Add your team members from the Admin panel.")
+                    )
+                    + Muted("A payment receipt will be emailed separately. Need help? We're here."),
+                _logoUrl,
+                preheader: $"Payment confirmed — your SCRIPE workspace '{tenantName}' is live."
+            )
+        );
+    }
+
+    /// <summary>
+    /// SignupContactSales — Contact-sales path: request submitted.
+    /// Sent when user selects a plan that requires sales contact.
+    /// Data keys: AdminName, TenantName, EditionName, Email
+    /// </summary>
+    private (string Subject, string Body) BuildSignupContactSalesTemplate(IDictionary<string, string> data)
+    {
+        var adminName   = data.TryGetValue("AdminName",   out var an) ? an : "there";
+        var tenantName  = data.TryGetValue("TenantName",  out var tn) ? tn : "Your Organization";
+        var editionName = data.TryGetValue("EditionName", out var en) ? en : "Enterprise";
+        var email       = data.TryGetValue("Email",       out var em) ? em : "";
+
+        return (
+            $"We received your {editionName} request — SCRIPE",
+            Page(
+                "We'll be in touch soon! 📬",
+                "Our sales team has your request",
+                P($"Hi {Strong(adminName)},")
+                    + P($"Thanks for your interest in {Em(editionName)} for {Em(tenantName)}. Our sales team will reach out to {Em(email)} within 1–2 business days to discuss your requirements.")
+                    + Card(
+                        Rows(
+                            Row("Organization", tenantName),
+                            Row("Plan Requested", editionName),
+                            Row("Contact Email", email)
+                        ),
+                        "Request Summary"
+                    )
+                    + Callout("While you wait, your workspace has been created and will be activated once your plan is confirmed. You can check your signup status at any time.", EmailTone.Info)
+                    + Muted("Didn't submit this request? Please contact us immediately so we can verify your account."),
+                _logoUrl,
+                preheader: $"We received your {editionName} request for {tenantName} — we'll be in touch soon."
             )
         );
     }

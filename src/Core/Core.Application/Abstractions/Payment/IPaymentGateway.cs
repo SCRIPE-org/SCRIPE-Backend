@@ -76,6 +76,32 @@ public interface IPaymentGateway
         CancellationToken ct = default);
 
     /// <summary>
+    /// Reads back a hosted checkout session's current state from the gateway.
+    /// Used by the signup reconciliation sweep (webhook-outage recovery) and resume flows.
+    /// Default: not supported by this gateway.
+    /// </summary>
+    Task<GatewayCheckoutSessionInfo?> GetCheckoutSessionAsync(
+        string sessionId, CancellationToken ct = default)
+        => throw new NotSupportedException($"{GatewayName} does not support checkout session read-back.");
+
+    /// <summary>
+    /// Reads back a gateway subscription's current state (status, trial end).
+    /// Default: not supported by this gateway.
+    /// </summary>
+    Task<GatewaySubscriptionInfo?> GetSubscriptionAsync(
+        string gatewaySubscriptionId, CancellationToken ct = default)
+        => throw new NotSupportedException($"{GatewayName} does not support subscription read-back.");
+
+    /// <summary>
+    /// Expires an open hosted checkout session so it can no longer be completed.
+    /// Used when a pending signup is abandoned, resumed with a fresh session, or changes plan (R3).
+    /// Default: not supported by this gateway.
+    /// </summary>
+    Task<bool> ExpireCheckoutSessionAsync(
+        string sessionId, CancellationToken ct = default)
+        => throw new NotSupportedException($"{GatewayName} does not support checkout session expiry.");
+
+    /// <summary>
     /// The name of this payment gateway (e.g., "Stripe", "PayPal", "Paymob").
     /// Used for logging and PaymentTransaction.Gateway field.
     /// </summary>

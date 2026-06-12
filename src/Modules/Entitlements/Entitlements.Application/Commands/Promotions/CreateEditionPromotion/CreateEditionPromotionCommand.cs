@@ -13,7 +13,11 @@ public sealed record CreateEditionPromotionCommand(
     string Type, // "Percentage" or "FixedAmount"
     decimal DiscountValue,
     string? DiscountCurrency, // Required for FixedAmount
-    int DurationDays,
+    /// <summary>How long the discount lasts. Defaults to "Once" if omitted.</summary>
+    string? DurationType,     // "Once" | "Forever" | "Months" — maps to PromotionDurationType
+    /// <summary>Required when DurationType="Months". Number of months the discount repeats.</summary>
+    int? DurationMonths,
+    int DurationDays,         // Legacy — kept for backward compatibility; ignored when DurationType is set
     string? ApplicableCycle, // "Monthly", "Yearly", etc. or null for all
     string? PromoCode,
     bool RequiresCode,

@@ -99,6 +99,9 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
     public DbSet<WebAuthnChallenge> WebAuthnChallenges => Set<WebAuthnChallenge>();
     public DbSet<QrLoginSession> QrLoginSessions => Set<QrLoginSession>();
 
+    // Self-Service Signup Sessions (Phase 3)
+    public DbSet<SignupSession> SignupSessions => Set<SignupSession>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

@@ -72,6 +72,8 @@ public static class DependencyInjection
         services.AddScoped<IEditionPromotionRepository, EditionPromotionRepository>();
         services.AddScoped<IInvoiceRepository, InvoiceRepository>();
         services.AddScoped<IPaymentTransactionRepository, PaymentTransactionRepository>();
+        services.AddScoped<IOperationalAlertRepository, OperationalAlertRepository>();
+        services.AddScoped<IPlatformLeadRepository, PlatformLeadRepository>();
 
         // ── Tier 2: User Subscription System ──
         services.AddScoped<ITenantPlanRepository, TenantPlanRepository>();
@@ -101,6 +103,8 @@ public static class DependencyInjection
         // UserFeatureChecker: Scoped — resolves Tier 2 feature access per request.
         // Replaces the Core NoOpUserFeatureChecker when Entitlements module is loaded.
         services.AddScoped<IUserFeatureChecker, UserFeatureCheckerService>();
+
+
 
         // ── Services ──
         // FeatureCache: Singleton (same lifetime as AdminPermissionCache)
@@ -164,6 +168,16 @@ public static class DependencyInjection
         services.AddScoped<EditionRolloutJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
             sp.GetRequiredService<EditionRolloutJob>());
+
+        // Register promo reconcile background job — nightly 02:30 UTC, syncs Pending/Failed promos to Stripe
+        services.AddScoped<PromoReconcileJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<PromoReconcileJob>());
+
+        // Register signup reconciliation sweep — every 15 min, recovers paid signups missed by webhooks (R1)
+        services.AddScoped<SignupReconciliationSweepJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<SignupReconciliationSweepJob>());
 
         // Register Tier 2 user subscription reconciliation job (IAutoRegisteredJob — managed by BackgroundJobsConfiguration)
         services.AddScoped<UserSubscriptionReconciliationJob>();
@@ -243,6 +257,9 @@ public static class DependencyInjection
 
         // Stripe Platform service (platform account mirror dashboard)
         services.AddScoped<IStripePlatformService, StripePlatformService>();
+
+        // Stripe Catalog Sync service — syncs promotions to Stripe Coupons + Promotion Codes (R12)
+        services.AddScoped<IStripeCatalogSyncService, StripeCatalogSyncService>();
 
         // M-05: Set Stripe API key once at startup (thread-safe) instead of per-instance in constructor
         var stripeKey = configuration.GetSection(StripeSettings.SectionName)["SecretKey"];

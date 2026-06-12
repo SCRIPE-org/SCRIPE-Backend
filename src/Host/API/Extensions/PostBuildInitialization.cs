@@ -47,6 +47,10 @@ public static class PostBuildInitialization
 
         AstraFlowStartupDiagnostics.RunAndLog(app.Services, diagnosticsOptions);
 
+        var startupLogger = app.Services
+            .GetRequiredService<ILoggerFactory>()
+            .CreateLogger("SCRIPE.Startup");
+
         // ═══════════════════════════════════════════════════════════
         // Entitlements safety check: warn if NoOpFeatureChecker is active
         // NoOp makes ALL features appear enabled/unlimited — dangerous if
@@ -55,16 +59,79 @@ public static class PostBuildInitialization
         var featureChecker = app.Services.GetService<IFeatureChecker>();
         if (featureChecker is NoOpFeatureChecker)
         {
-            var startupLogger = app.Services
-                .GetRequiredService<ILoggerFactory>()
-                .CreateLogger("SCRIPE.Startup");
-
             startupLogger.LogCritical(
                 "ENTITLEMENTS SAFETY: IFeatureChecker is NoOpFeatureChecker. " +
                 "All features appear ENABLED and all quotas are UNLIMITED for every tenant. " +
                 "If the Entitlements module should be active, verify module loading, DB configuration, and DI registration. " +
                 "This is a production risk — subscriptions will NOT be enforced."
             );
+        }
+
+        // ═══════════════════════════════════════════════════════════
+        // Self-service signup guard (§3.10):
+        // The signup flow (RegisterTenantSelfServiceCommand + SelfServiceSignupController)
+        // calls IPublicEditionProvider to resolve which editions the user can select.
+        //
+        // ═══════════════════════════════════════════════════════════
+        // Scoped-service advisory checks:
+        // Both IPublicEditionProvider and ISignupSessionRepository are registered
+        // as *scoped* services, so they MUST be resolved from a temporary scope —
+        // resolving from the root provider throws InvalidOperationException.
+        // ═══════════════════════════════════════════════════════════
+        using (var scope = app.Services.CreateScope())
+        {
+            var sp = scope.ServiceProvider;
+
+            var publicEditionProvider = sp.GetService<IPublicEditionProvider>();
+            if (publicEditionProvider is NoOpPublicEditionProvider)
+            {
+                startupLogger.LogCritical(
+                    "SIGNUP SAFETY: IPublicEditionProvider is NoOpPublicEditionProvider. " +
+                    "The self-service signup flow (/api/signup/*) will return an empty editions list — " +
+                    "users cannot select a subscription plan and signup will silently fail. " +
+                    "Load the Entitlements module (MODULE_NAME=\"\" or MODULE_NAME=\"Entitlements\") " +
+                    "or register a custom IPublicEditionProvider implementation."
+                );
+            }
+
+            var stripeSecret = app.Configuration["Stripe:WebhookSecret"];
+            if (!string.IsNullOrWhiteSpace(stripeSecret))
+            {
+                var signupSessionRepo = sp.GetService<Identity.Domain.Interfaces.ISignupSessionRepository>();
+                if (signupSessionRepo is null)
+                {
+                    startupLogger.LogWarning(
+                        "SIGNUP SAFETY: Stripe webhooks are enabled (Stripe:WebhookSecret is set) " +
+                        "but ISignupSessionRepository is not registered. " +
+                        "Stripe checkout.session.completed events will be published as " +
+                        "SignupCheckoutCompletedEvent but no handler will activate the SignupSession. " +
+                        "Load the Identity module to enable the full self-service signup flow."
+                    );
+                }
+            }
+        }
+
+
+        // ═══════════════════════════════════════════════════════════
+        // G15 monolith guard (HARD STOP):
+        // The self-service signup saga depends on in-process cross-module events
+        // (SignupCheckoutCompletedEvent: Entitlements → Identity; SubscriptionChangedEvent
+        // for permission sync). In single-module (microservice) deployment those events
+        // are silently LOST — paid tenants would never activate and would have zero
+        // permissions. Refuse to start rather than corrupt signups.
+        // v2 fix path: outbox + message bus at this exact event seam.
+        // ═══════════════════════════════════════════════════════════
+        var moduleName = Environment.GetEnvironmentVariable("MODULE_NAME");
+        var signupEnabled = app.Configuration.GetValue<bool>("Signup:Enabled", true);
+        if (signupEnabled &&
+            !string.IsNullOrWhiteSpace(moduleName) &&
+            !moduleName.Equals("Gateway", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException(
+                $"Self-service signup requires monolith deployment (in-process SignupCheckoutCompletedEvent / " +
+                $"SubscriptionChangedEvent between Entitlements and Identity). " +
+                $"Current MODULE_NAME=\"{moduleName}\". " +
+                "Either set Signup:Enabled=false for this service or run as monolith (MODULE_NAME=\"\").");
         }
     }
 }

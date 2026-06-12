@@ -343,5 +343,17 @@ public sealed class EntitlementsPermissionProvider : IModulePermissionProvider
                 "عرض لوحة تحكم حساب Stripe الخاص بالمنصة (الأرصدة والمعاملات والتحويلات وملخص Connect).",
                 "View Platform Stripe Dashboard", "عرض لوحة تحكم Stripe للمنصة",
                 "Platform Stripe", "Entitlements", "Entitlements.StripeConnect.Enabled"),
+
+            // ═══ PLATFORM LEADS (CRM) — Phase 5 ═══
+            new("leads", "view",
+                "View the list of platform sales leads and their details.",
+                "عرض قائمة عملاء المبيعات المحتملين وتفاصيلهم.",
+                "View Leads", "عرض العملاء المحتملين",
+                "Leads Management", "Entitlements", null),
+            new("leads", "update",
+                "Update the CRM status and internal notes of a sales lead.",
+                "تحديث حالة CRM والملاحظات الداخلية للعميل المحتمل.",
+                "Update Lead", "تعديل العميل المحتمل",
+                "Leads Management", "Entitlements", null),
         }.AsReadOnly();
 }

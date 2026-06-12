@@ -16,6 +16,8 @@ public class EditionCategoryConfiguration : IEntityTypeConfiguration<EditionCate
         builder.Property(c => c.DisplayNameEn).IsRequired().HasMaxLength(200);
         builder.Property(c => c.DisplayNameAr).HasMaxLength(200);
         builder.Property(c => c.Description).HasMaxLength(500);
+        builder.Property(c => c.DescriptionAr).HasMaxLength(500);
+        builder.Property(c => c.IconKey).HasMaxLength(50);
 
         builder.HasIndex(c => c.Name).IsUnique();
         builder.HasIndex(c => c.IsDeleted);

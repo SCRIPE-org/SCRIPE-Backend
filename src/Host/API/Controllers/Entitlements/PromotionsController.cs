@@ -62,6 +62,8 @@ public class PromotionsController : ControllerBase
             Type: request.Type,
             DiscountValue: request.DiscountValue,
             DiscountCurrency: request.DiscountCurrency,
+            DurationType: request.DurationType,
+            DurationMonths: request.DurationMonths,
             DurationDays: request.DurationDays,
             ApplicableCycle: request.ApplicableCycle,
             PromoCode: request.PromoCode,
@@ -143,7 +145,11 @@ public sealed record CreatePromotionRequest(
     string Type,
     decimal DiscountValue,
     string? DiscountCurrency,
-    int DurationDays,
+    /// <summary>How long the discount lasts: "Once" | "Forever" | "Months". Defaults to "Once".</summary>
+    string? DurationType,
+    /// <summary>Required when DurationType="Months". Number of repeating months.</summary>
+    int? DurationMonths,
+    int DurationDays,   // Legacy
     string? ApplicableCycle,
     string? PromoCode,
     bool RequiresCode,

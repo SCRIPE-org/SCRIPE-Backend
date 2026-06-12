@@ -23,9 +23,5 @@ public sealed class AssignEditionSelfServiceCommandValidator
         RuleFor(x => x.Currency)
             .IsInEnum()
             .WithMessage(l["validation.invalidEnum", new { field = l["fields.currency"] }]);
-
-        RuleFor(x => x.PromoCode)
-            .MaximumLength(50)
-            .WithMessage(l["validation.maxLength", new { field = l["fields.promoCode"], max = 50 }]);
     }
 }

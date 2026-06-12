@@ -113,10 +113,12 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
             return verification.EventType switch
             {
                 "checkout.session.completed" => await HandleCheckoutCompleted(verification, ct),
+                "checkout.session.expired" => await HandleCheckoutExpired(verification, ct),
                 "invoice.paid" => await HandleInvoicePaid(verification, ct),
                 "invoice.payment_failed" => await HandlePaymentFailed(verification, ct),
                 "customer.subscription.deleted" => await HandleSubscriptionDeleted(verification, ct),
                 "customer.subscription.updated" => await HandleSubscriptionUpdated(verification, ct),
+                "customer.subscription.trial_will_end" => await HandleTrialWillEnd(verification, ct),
                 "charge.refunded" => await HandleChargeRefunded(verification, ct),
                 "payment_intent.succeeded" => await HandlePaymentIntentSucceeded(verification, ct),
                 _ => HandleUnknownEvent(verification)
@@ -141,6 +143,8 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
     /// checkout.session.completed
     /// Tenant completed Stripe Checkout. Activate subscription, create first Invoice.
     /// GAP-B fix: Fire SubscriptionChangedEvent to GRANT permissions.
+    /// Signup path: if signup_ref is in metadata, fire SignupCheckoutCompletedEvent
+    ///              for Identity to activate the SignupSession (§3.7 / G23).
     /// </summary>
     private async Task<Result> HandleCheckoutCompleted(
         WebhookVerificationResult verification, CancellationToken ct)
@@ -175,32 +179,119 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
             return Result.Success();
         }
 
+        var incomingSessionId = verification.Metadata.GetValueOrDefault("stripe_checkout_session_id");
+        var stripeSubIdStr = verification.Metadata.GetValueOrDefault("stripe_subscription_id");
+
+        // ── R3 stale-session guard ──
+        // Only the checkout session we are currently expecting may activate the subscription.
+        // A completed session that does not match (user paid an old session after change-plan/resume)
+        // is a stray: cancel its gateway subscription immediately so no orphan billing exists.
+        var isSelfServiceSignup = !string.IsNullOrEmpty(subscription.GatewayCheckoutSessionId);
+        if (isSelfServiceSignup &&
+            !string.IsNullOrEmpty(incomingSessionId) &&
+            !string.Equals(subscription.GatewayCheckoutSessionId, incomingSessionId, StringComparison.Ordinal))
+        {
+            _logger.LogCritical(
+                "STALE checkout session {IncomingSessionId} completed for Subscription {SubscriptionId} " +
+                "(expected {ExpectedSessionId}). Canceling stray gateway subscription {StripeSubId}. " +
+                "OPS: verify the customer was refunded for the stray payment.",
+                incomingSessionId, subscription.Id, subscription.GatewayCheckoutSessionId, stripeSubIdStr);
+
+            if (!string.IsNullOrEmpty(stripeSubIdStr))
+            {
+                try { await _paymentGateway.CancelSubscriptionAsync(stripeSubIdStr, immediately: true, ct); }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex,
+                        "Failed to cancel stray Stripe subscription {StripeSubId} — cancel manually in the Dashboard.",
+                        stripeSubIdStr);
+                }
+            }
+            return Result.Success();
+        }
+
         // Update Stripe customer/subscription IDs
         if (verification.Metadata.TryGetValue("stripe_customer_id", out var customerId))
             subscription.GatewayCustomerId = customerId;
-        if (verification.Metadata.TryGetValue("stripe_subscription_id", out var stripeSubId))
-            subscription.GatewaySubscriptionId = stripeSubId;
+        if (!string.IsNullOrEmpty(stripeSubIdStr))
+            subscription.GatewaySubscriptionId = stripeSubIdStr;
+
+        // ── Trial detection: read the Stripe subscription back (authoritative) ──
+        // Self-service trials are created with subscription_data.trial_period_days —
+        // the Stripe subscription starts "trialing" and the first invoice is $0.
+        var isTrialing = false;
+        DateTime? trialEndsAt = null;
+        if (!string.IsNullOrEmpty(stripeSubIdStr))
+        {
+            try
+            {
+                var gatewaySub = await _paymentGateway.GetSubscriptionAsync(stripeSubIdStr, ct);
+                if (gatewaySub != null &&
+                    string.Equals(gatewaySub.Status, "trialing", StringComparison.OrdinalIgnoreCase))
+                {
+                    isTrialing = true;
+                    trialEndsAt = gatewaySub.TrialEnd;
+                }
+            }
+            catch (NotSupportedException) { /* non-Stripe gateway — no trial read-back */ }
+        }
 
         // ── GAP-B: Activate + grant permissions if still pending ──
         var wasActivated = false;
         if (subscription.Status == SubscriptionStatus.PendingPayment)
         {
-            subscription.Status = SubscriptionStatus.Active;
+            subscription.Status = isTrialing ? SubscriptionStatus.Trialing : SubscriptionStatus.Active;
             subscription.IsActive = true; // M-03 fix: Ensure IsActive is set
             subscription.StartDate = DateTime.UtcNow;
+            if (isTrialing)
+                subscription.TrialEndsAt = trialEndsAt;
+            subscription.GatewayCheckoutSessionId = null; // correlation key is spent
             wasActivated = true;
             _logger.LogInformation(
-                "Subscription {SubscriptionId} activated for Tenant {TenantId}",
-                subscription.Id, subscription.TenantId);
+                "Subscription {SubscriptionId} activated ({Status}) for Tenant {TenantId}",
+                subscription.Id, subscription.Status, subscription.TenantId);
         }
 
-        var stripeInvoiceId = verification.Metadata.GetValueOrDefault("stripe_invoice_id");
+        // ── Discount audit (promo applied on the Stripe page) ──
+        if (verification.Metadata.TryGetValue("amount_discount", out var discountStr) &&
+            decimal.TryParse(discountStr, out var discountAmount) && discountAmount > 0)
+        {
+            subscription.PromotionDiscount = discountAmount;
+        }
 
-        var invoice = await CreateInvoiceAsync(subscription, InvoiceStatus.Paid, stripeInvoiceId, ct);
-        invoice.PaidAt = DateTime.UtcNow;
+        // ── Invoice policy (R6/R7): invoice.paid is the SOLE invoice-creation path for
+        // subscription-mode checkouts — Stripe always issues an invoice for them ($0 for
+        // trial starts), and only invoice.paid carries the Stripe-actual amount.
+        // Payment-mode (lifetime) keeps creating the local invoice here.
+        var sessionMode = verification.Metadata.GetValueOrDefault("stripe_session_mode") ?? "subscription";
+        if (!string.Equals(sessionMode, "subscription", StringComparison.OrdinalIgnoreCase))
+        {
+            var stripeInvoiceId = verification.Metadata.GetValueOrDefault("stripe_invoice_id");
+            var invoice = await CreateInvoiceAsync(subscription, InvoiceStatus.Paid, stripeInvoiceId, ct);
+            invoice.PaidAt = DateTime.UtcNow;
 
-        await CreateTransactionAsync(invoice, subscription.TenantId,
-            TransactionStatus.Succeeded, verification, ct);
+            await CreateTransactionAsync(invoice, subscription.TenantId,
+                TransactionStatus.Succeeded, verification, ct);
+
+            await _publisher.Publish(
+                new DomainEventNotification<InvoicePaidEvent>(
+                    new InvoicePaidEvent(
+                        InvoiceId: invoice.Id,
+                        TenantId: subscription.TenantId,
+                        Amount: invoice.Total,
+                        GatewayTransactionId: verification.Metadata.GetValueOrDefault("stripe_transaction_id"),
+                        InvoiceNumber: invoice.InvoiceNumber
+                    )
+                ),
+                ct
+            );
+        }
+        else
+        {
+            // Still record the event for idempotency (the dedup check at the top keys on EventId)
+            await CreateStandaloneTransactionAsync(subscription.TenantId,
+                TransactionStatus.Succeeded, verification, ct);
+        }
 
         await _unitOfWork.SaveChangesAsync(ct);
 
@@ -208,22 +299,158 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
         if (wasActivated)
         {
             _featureCache.InvalidateTenant(subscription.TenantId);
-            await PublishSubscriptionChangedAsync(subscription, "Active", ct);
+            await PublishSubscriptionChangedAsync(
+                subscription, isTrialing ? "Trialing" : "Active", ct);
         }
 
-        // ── Fire InvoicePaidEvent → triggers welcome email with PDF invoice ──
-        await _publisher.Publish(
-            new DomainEventNotification<InvoicePaidEvent>(
-                new InvoicePaidEvent(
-                    InvoiceId: invoice.Id,
+        // ── Self-service signup: notify Identity to flip the SignupSession (R9-compliant) ──
+        // Correlation key is the checkout session ID — the signupRef never touched Stripe.
+        // Identity matches SignupSession.ActiveCheckoutSessionId and sets Status=Active;
+        // the finalize page then consumes the ref via POST /signup/complete-session.
+        if (wasActivated && isSelfServiceSignup && !string.IsNullOrEmpty(incomingSessionId))
+        {
+            await _publisher.Publish(
+                new Core.Domain.Events.SignupCheckoutCompletedEvent(
                     TenantId: subscription.TenantId,
-                    Amount: invoice.Total,
-                    GatewayTransactionId: verification.Metadata.GetValueOrDefault("stripe_transaction_id"),
-                    InvoiceNumber: invoice.InvoiceNumber
-                )
-            ),
-            ct
-        );
+                    CheckoutSessionId: incomingSessionId,
+                    StripeSubscriptionId: stripeSubIdStr,
+                    StripeCustomerId: verification.Metadata.GetValueOrDefault("stripe_customer_id"),
+                    IsTrialing: isTrialing,
+                    TrialEndsAt: trialEndsAt
+                ),
+                ct
+            );
+        }
+
+        return Result.Success();
+    }
+
+
+    /// <summary>
+    /// checkout.session.expired — A hosted checkout session timed out (24h Stripe TTL)
+    /// or was explicitly expired (abandon / change-plan / resume).
+    /// Self-service signups: notify Identity so the SignupSession flips to Failed and the
+    /// finalize page can show "Your card was not charged." The pending tenant is reclaimed
+    /// by the reaper job, not here.
+    /// </summary>
+    private async Task<Result> HandleCheckoutExpired(
+        WebhookVerificationResult verification, CancellationToken ct)
+    {
+        var expiredSessionId = verification.Metadata.GetValueOrDefault("stripe_checkout_session_id");
+        if (string.IsNullOrEmpty(expiredSessionId))
+            return Result.Success();
+
+        // Clear the expectation on the local subscription if it still points at this session
+        var subscriptionKey = StripeMetadataKeys.SubscriptionId(_branding.MetricsPrefix);
+        if (verification.Metadata.TryGetValue(subscriptionKey, out var subIdStr) &&
+            Guid.TryParse(subIdStr, out var subscriptionId))
+        {
+            var subscription = await _subscriptionRepo.GetByIdAsync(subscriptionId, ct);
+            if (subscription != null &&
+                subscription.Status == SubscriptionStatus.PendingPayment &&
+                string.Equals(subscription.GatewayCheckoutSessionId, expiredSessionId, StringComparison.Ordinal))
+            {
+                subscription.GatewayCheckoutSessionId = null;
+                await _unitOfWork.SaveChangesAsync(ct);
+            }
+        }
+
+        await _publisher.Publish(
+            new Core.Domain.Events.SignupCheckoutExpiredEvent(expiredSessionId), ct);
+
+        _logger.LogInformation(
+            "checkout.session.expired processed for session {SessionId}", expiredSessionId);
+
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// customer.subscription.trial_will_end — fires ~3 days before a trial converts to paid.
+    /// Sends OUR reminder email: the exact price, the exact charge date, and a billing link
+    /// so canceling stays ≤2 clicks (R18/U3). Stripe's own emails are disabled in the Dashboard.
+    /// </summary>
+    private async Task<Result> HandleTrialWillEnd(
+        WebhookVerificationResult verification, CancellationToken ct)
+    {
+        if (!verification.Metadata.TryGetValue("stripe_subscription_id", out var stripeSubId) ||
+            string.IsNullOrEmpty(stripeSubId))
+            return Result.Success();
+
+        var subscription = await _subscriptionRepo.GetByGatewaySubscriptionIdAsync(stripeSubId, ct);
+        if (subscription == null)
+        {
+            _logger.LogWarning(
+                "trial_will_end: no local subscription for Stripe sub {StripeSubId}", stripeSubId);
+            return Result.Success();
+        }
+
+        // Dedup: one reminder per subscription (Stripe retries + repeated events)
+        var alreadySent = await _dunningRepo.ExistsAsync(subscription.Id, "TrialWillEnd", ct);
+        if (alreadySent)
+            return Result.Success();
+
+        try
+        {
+            var tenantInfo = await _tenantInfoResolver.GetByIdAsync(subscription.TenantId, ct);
+            var contact = await _contactResolver.ResolveAsync(subscription.TenantId, ct);
+            if (tenantInfo == null || contact == null || string.IsNullOrWhiteSpace(contact.Email))
+                return Result.Success();
+
+            var editionName = subscription.Edition?.DisplayNameEn ?? subscription.Edition?.Name ?? "Your Plan";
+            var chargeDate = subscription.TrialEndsAt ?? DateTime.UtcNow.AddDays(3);
+            var cycleLabel = subscription.Type == SubscriptionType.Yearly ? "year" : "month";
+            var price = $"{subscription.TotalAmount:N2} {subscription.Currency}";
+            var billingUrl = await _urlResolver.GetTenantUrlAsync(
+                subscription.TenantId, tenantInfo.Code, "entitlements/billing-dashboard", ct);
+
+            var logoUrl = ScripeEmailTheme.LogoUrl(_urlResolver.GetPlatformUrl(""));
+            var content =
+                P($"Hi {Strong(contact.DisplayName)},")
+                + P($"Your free trial of {Em(editionName)} for {Strong(tenantInfo.Name)} ends in 3 days.")
+                + Card(
+                    $"<table style=\"width:100%;border-collapse:collapse;font-family:{FontStack};font-size:13px;\">"
+                    + $"<tr><td style=\"color:{TextBody};padding:4px 0;\">First charge</td><td style=\"color:{TextPrimary};font-weight:600;text-align:right;\">{price} / {cycleLabel}</td></tr>"
+                    + $"<tr><td style=\"color:{TextBody};padding:4px 0;\">Charge date</td><td style=\"color:{TextPrimary};font-weight:600;text-align:right;\">{chargeDate:MMMM d, yyyy}</td></tr>"
+                    + "</table>",
+                    "What happens next")
+                + P("If you keep your subscription, no action is needed — everything continues seamlessly.")
+                + Button(billingUrl, "Manage subscription →")
+                + Muted("You can cancel anytime before the charge date and you won't be billed.");
+
+            var body = Page(
+                "Your trial ends in 3 days",
+                $"Then {price}/{cycleLabel} — cancel anytime before",
+                content,
+                logoUrl,
+                preheader: $"Your {editionName} trial ends {chargeDate:MMMM d} — then {price}/{cycleLabel}.");
+
+            await _emailSender.SendEmailAsync(
+                contact.Email,
+                $"Your {editionName} trial ends in 3 days",
+                body,
+                ct);
+
+            await _dunningRepo.AddAsync(new DunningNotification
+            {
+                Id = Guid.NewGuid(),
+                SubscriptionId = subscription.Id,
+                TenantId = subscription.TenantId,
+                Stage = "TrialWillEnd",
+                SentAt = DateTime.UtcNow,
+                SentToEmail = contact.Email
+            }, ct);
+            await _unitOfWork.SaveChangesAsync(ct);
+
+            _logger.LogInformation(
+                "Trial-will-end reminder sent for Subscription {SubId} (Tenant: {TenantId})",
+                subscription.Id, subscription.TenantId);
+        }
+        catch (Exception ex)
+        {
+            // Reminder failure must not trigger Stripe retries of an otherwise-fine event
+            _logger.LogWarning(ex,
+                "Failed to send trial-will-end reminder for Stripe sub {StripeSubId}", stripeSubId);
+        }
 
         return Result.Success();
     }
@@ -276,7 +503,25 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
                 subscription.Id, subscription.TenantId);
         }
 
-        var invoice = await CreateInvoiceAsync(subscription, InvoiceStatus.Paid, stripeInvoiceId, ct);
+        // R6: invoice totals come from Stripe's ACTUAL amount_paid — a trial-start invoice
+        // is $0 and must be recorded as $0, never as the subscription's list price.
+        decimal? stripeAmountPaid = null;
+        try
+        {
+            using var jsonDoc = System.Text.Json.JsonDocument.Parse(verification.RawJson);
+            if (jsonDoc.RootElement.TryGetProperty("data", out var data) &&
+                data.TryGetProperty("object", out var obj) &&
+                obj.TryGetProperty("amount_paid", out var amountPaidProp))
+            {
+                stripeAmountPaid = amountPaidProp.GetInt64() / 100m;
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "invoice.paid: could not parse amount_paid from raw JSON");
+        }
+
+        var invoice = await CreateInvoiceAsync(subscription, InvoiceStatus.Paid, stripeInvoiceId, ct, stripeAmountPaid);
         invoice.PaidAt = DateTime.UtcNow;
 
         await CreateTransactionAsync(invoice, subscription.TenantId,
@@ -497,6 +742,27 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
                 if (subscription.Status is SubscriptionStatus.PastDue or SubscriptionStatus.Suspended)
                 {
                     subscription.Status = SubscriptionStatus.Active;
+                    subscription.IsActive = true;
+                    statusChanged = true;
+                }
+                else if (subscription.Status == SubscriptionStatus.Trialing)
+                {
+                    // Trial converted to paid — Stripe charged the saved card at trial end.
+                    subscription.Status = SubscriptionStatus.Active;
+                    subscription.IsActive = true;
+                    subscription.TrialEndsAt = null;
+                    statusChanged = true;
+                    _logger.LogInformation(
+                        "Subscription {SubId} trial converted to Active (Tenant: {TenantId})",
+                        subscription.Id, subscription.TenantId);
+                }
+                break;
+
+            case "trialing":
+                // Defensive sync — normally set during checkout.session.completed
+                if (subscription.Status == SubscriptionStatus.PendingPayment)
+                {
+                    subscription.Status = SubscriptionStatus.Trialing;
                     subscription.IsActive = true;
                     statusChanged = true;
                 }
@@ -827,10 +1093,16 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
         TenantSubscription subscription,
         InvoiceStatus status,
         string? stripeInvoiceId,
-        CancellationToken ct)
+        CancellationToken ct,
+        decimal? gatewayActualTotal = null)
     {
         var seq = await _invoiceRepo.GetNextSequenceNumberAsync(ct);
         var invoiceNumber = $"INV-{DateTime.UtcNow:yyyy}-{seq:D5}";
+
+        // R6: when the gateway reports the actual charged amount (invoice.paid), it wins —
+        // a $0 trial-start invoice must be recorded as $0, not the subscription list price.
+        var subTotal = gatewayActualTotal ?? subscription.TotalAmount;
+        var discount = gatewayActualTotal.HasValue ? 0m : subscription.PromotionDiscount;
 
         var invoice = new Invoice
         {
@@ -839,10 +1111,10 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
             SubscriptionId = subscription.Id,
             InvoiceNumber = invoiceNumber,
             Currency = subscription.Currency,
-            SubTotal = subscription.TotalAmount,
-            DiscountAmount = subscription.PromotionDiscount,
+            SubTotal = subTotal,
+            DiscountAmount = discount,
             TaxAmount = 0m,
-            Total = Math.Max(0m, subscription.TotalAmount - subscription.PromotionDiscount), // L-02: Guard against negative totals
+            Total = Math.Max(0m, subTotal - discount), // L-02: Guard against negative totals
             Status = status,
             BillingCycle = BillingCycleHelper.ToBillingCycle(subscription.Type),
             StripeInvoiceId = stripeInvoiceId,
@@ -853,8 +1125,8 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
                     Id = Guid.NewGuid(),
                     Description = $"{subscription.Edition?.Name ?? "Subscription"} — {subscription.Type}",
                     Quantity = 1,
-                    UnitPrice = subscription.TotalAmount,
-                    Total = subscription.TotalAmount,
+                    UnitPrice = subTotal,
+                    Total = subTotal,
                 }
             }
         };
@@ -890,6 +1162,42 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
         };
 
         await _transactionRepo.AddAsync(tx, ct);
+    }
+
+    /// <summary>
+    /// Records a webhook event as a PaymentTransaction WITHOUT a local invoice —
+    /// used for subscription-mode checkout completions where invoice.paid is the
+    /// sole invoice-creation path (R6/R7) but the event must still be idempotency-keyed.
+    /// </summary>
+    private async Task CreateStandaloneTransactionAsync(
+        Guid tenantId,
+        TransactionStatus status,
+        WebhookVerificationResult verification,
+        CancellationToken ct)
+    {
+        decimal amount = 0m;
+        if (verification.Metadata.TryGetValue("amount_total", out var totalStr))
+            decimal.TryParse(totalStr, out amount);
+
+        var currencyStr = verification.Metadata.GetValueOrDefault("currency") ?? "usd";
+        _ = Enum.TryParse<Currency>(currencyStr, ignoreCase: true, out var parsedCurrency);
+        if (parsedCurrency == 0) parsedCurrency = Currency.USD;
+
+        var rawJson = verification.RawJson;
+        await _transactionRepo.AddAsync(new PaymentTransaction
+        {
+            Id = Guid.NewGuid(),
+            InvoiceId = null,
+            TenantId = tenantId,
+            Gateway = PaymentGatewayType.Stripe,
+            GatewayTransactionId = verification.EventId,
+            GatewayCustomerId = verification.Metadata.GetValueOrDefault("stripe_customer_id"),
+            Amount = amount,
+            Currency = parsedCurrency,
+            Status = status,
+            GatewayResponse = rawJson?.Length > 3900 ? rawJson[..3900] : rawJson,
+            ProcessedAt = DateTime.UtcNow,
+        }, ct);
     }
 
     // ────────────────────────────────────────────────────────────────────────────

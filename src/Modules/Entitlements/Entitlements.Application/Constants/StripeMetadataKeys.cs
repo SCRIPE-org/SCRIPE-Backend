@@ -50,4 +50,8 @@ public static class StripeMetadataKeys
     /// The VALUE should be <see cref="BrandingSettings.PlatformName"/>.ToLowerInvariant().
     /// </summary>
     public const string PlatformKey = "platform";
+
+    // NOTE (R9): the self-service signupRef is NEVER sent to or read from Stripe.
+    // Signup correlation uses the checkout session ID matched against
+    // TenantSubscription.GatewayCheckoutSessionId / SignupSession.ActiveCheckoutSessionId.
 }

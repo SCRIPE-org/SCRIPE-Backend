@@ -20,15 +20,30 @@ public class EditionPromotionConfiguration : IEntityTypeConfiguration<EditionPro
         builder.Property(p => p.ApplicableCycle).HasConversion<string>().HasMaxLength(20);
         builder.Property(p => p.PromoCode).HasMaxLength(50);
 
+        // ── Stripe sync fields ──
+        builder.Property(p => p.DurationType).HasConversion<string>().HasMaxLength(20);
+        builder.Property(p => p.StripeCouponId).HasMaxLength(255);
+        builder.Property(p => p.StripePromotionCodeId).HasMaxLength(255);
+        builder.Property(p => p.SyncStatus).HasConversion<string>().HasMaxLength(20);
+        builder.Property(p => p.SyncError).HasMaxLength(500);
+
         builder
             .HasOne(p => p.Edition)
             .WithMany(e => e.Promotions)
             .HasForeignKey(p => p.EditionId)
             .OnDelete(DeleteBehavior.Cascade);
 
+        builder
+            .HasMany(p => p.Redemptions)
+            .WithOne(r => r.Promotion)
+            .HasForeignKey(r => r.PromotionId)
+            .OnDelete(DeleteBehavior.Cascade);
+
         builder.HasIndex(p => p.EditionId);
         builder.HasIndex(p => p.IsActive);
         builder.HasIndex(p => p.IsDeleted);
+        builder.HasIndex(p => p.SyncStatus);
+        builder.HasIndex(p => p.StripeCouponId);
 
         // Unique promo code per edition.
         // Note: No HasFilter — cross-DB safe (Oracle doesn't support filtered indexes).
