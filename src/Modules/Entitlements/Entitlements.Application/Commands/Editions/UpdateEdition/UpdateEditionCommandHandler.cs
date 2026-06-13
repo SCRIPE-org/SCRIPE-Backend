@@ -47,6 +47,43 @@ public sealed class UpdateEditionCommandHandler : IRequestHandler<UpdateEditionC
         if (await _editionRepo.NameExistsAsync(request.Name, id, ct))
             return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("edition"));
 
+        // ── Free Edition Invariants ────────────────────────────────────────────
+        // Compute the FINAL billing state after the update (patch semantics).
+        var willAllowMonthly  = request.AllowMonthly  ?? edition.AllowMonthly;
+        var willAllowYearly   = request.AllowYearly   ?? edition.AllowYearly;
+        var willAllowLifetime = request.AllowLifetime ?? edition.AllowLifetime;
+        var willAllowTrial    = request.AllowTrial    ?? edition.AllowTrial;
+        var willBeFree        = !willAllowMonthly && !willAllowYearly && !willAllowLifetime && !willAllowTrial;
+
+        // Resolve the final category ID (patch semantics).
+        Guid? effectiveCategoryId = edition.EditionCategoryId;
+        if (request.EditionCategoryId != null)
+        {
+            effectiveCategoryId = string.IsNullOrEmpty(request.EditionCategoryId)
+                ? null
+                : (_idEncryption.Decrypt(request.EditionCategoryId) is var cid && cid != Guid.Empty ? cid : null);
+        }
+
+        if (willBeFree && effectiveCategoryId.HasValue)
+        {
+            // Rule 1: Only one free edition per category (exclude self from count).
+            var existingFreeCount = await _editionRepo.CountFreeEditionsByCategoryAsync(
+                effectiveCategoryId.Value, excludeEditionId: id, ct);
+            if (existingFreeCount > 0)
+                return Error.Conflict("free_edition_exists",
+                    "A free edition already exists in this category. Only one free edition per category is allowed.");
+
+            // Rule 2: Free tier auto-corrected to sit below the lowest paid tier.
+            var finalTier    = request.TierLevel ?? edition.TierLevel;
+            var minPaidTier  = await _editionRepo.GetMinPaidTierLevelByCategoryAsync(
+                effectiveCategoryId.Value, excludeEditionId: id, ct);
+            if (minPaidTier.HasValue && finalTier >= minPaidTier.Value)
+            {
+                // Silently override: force free to TierLevel = minPaidTier - 1 (minimum 0).
+                request = request with { TierLevel = Math.Max(0, minPaidTier.Value - 1) };
+            }
+        }
+
         edition.Name = request.Name;
         edition.DisplayNameEn = request.DisplayNameEn;
         edition.DisplayNameAr = request.DisplayNameAr;

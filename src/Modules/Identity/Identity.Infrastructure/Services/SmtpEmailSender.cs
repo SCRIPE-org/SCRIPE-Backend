@@ -12,6 +12,19 @@ namespace Identity.Infrastructure.Services;
 
 /// <summary>
 /// SMTP email sender implementation.
+///
+/// Enterprise Named Sender Pattern:
+/// All email is authenticated via a single SMTP credential (admin-seif@scripe.org).
+/// Each <see cref="EmailSenderRole"/> overrides only the <c>From:</c> address to the
+/// appropriate Google Workspace group alias (noreply@, sales@, ops@, billing@, hello@).
+/// Google Workspace "Send As" delegation makes this work transparently.
+///
+/// Call <see cref="ForRole"/> to get a role-scoped sender:
+/// <code>
+/// _emailSender.ForRole(EmailSenderRole.Auth).SendEmailAsync(recipient, subject, body);
+/// _emailSender.ForRole(EmailSenderRole.Sales).SendTemplatedEmailAsync(...);
+/// </code>
+///
 /// Built-in templates use the SCRIPE brand design system (<see cref="ScripeEmailTheme"/>):
 /// deep-space dark canvas, neon violet→blue gradient accents, and the SCRIPE logo
 /// served from the configured frontend ({FrontendBaseUrl}/app-logo.png).
@@ -21,6 +34,8 @@ public sealed class SmtpEmailSender : IEmailSender
     private readonly EmailSettings _settings;
     private readonly ILogger<SmtpEmailSender> _logger;
     private readonly string? _logoUrl;
+    // Active role override (null = use primary FromEmail/FromName)
+    private readonly (string Email, string Name)? _fromOverride;
 
     public SmtpEmailSender(
         IOptions<EmailSettings> settings,
@@ -31,6 +46,32 @@ public sealed class SmtpEmailSender : IEmailSender
         _settings = settings.Value;
         _logger = logger;
         _logoUrl = ScripeEmailTheme.LogoUrl(tenancySettings.Value.FrontendBaseUrl);
+        _fromOverride = null;
+    }
+
+    /// <summary>
+    /// Private constructor for role-scoped instances created by <see cref="ForRole"/>.
+    /// Reuses the same settings/logger/logoUrl but overrides the From: address.
+    /// </summary>
+    private SmtpEmailSender(
+        EmailSettings settings,
+        string? logoUrl,
+        ILogger<SmtpEmailSender> logger,
+        (string Email, string Name) fromOverride
+    )
+    {
+        _settings = settings;
+        _logger = logger;
+        _logoUrl = logoUrl;
+        _fromOverride = fromOverride;
+    }
+
+    /// <inheritdoc />
+    public IEmailSender ForRole(EmailSenderRole role)
+    {
+        var roleName = role.ToString();
+        var resolved = _settings.ResolveFrom(roleName);
+        return new SmtpEmailSender(_settings, _logoUrl, _logger, resolved);
     }
 
     public async Task SendEmailAsync(
@@ -59,9 +100,12 @@ public sealed class SmtpEmailSender : IEmailSender
             Credentials = new NetworkCredential(_settings.User, _settings.Pass),
         };
 
+        // Resolve From: address — role override takes precedence over primary config
+        var (fromEmail, fromName) = _fromOverride ?? (_settings.FromEmail, _settings.FromName);
+
         var message = new MailMessage
         {
-            From = new MailAddress(_settings.FromEmail, _settings.FromName),
+            From = new MailAddress(fromEmail, fromName),
             Subject = subject,
             Body = body,
             IsBodyHtml = true,
@@ -102,8 +146,9 @@ public sealed class SmtpEmailSender : IEmailSender
         {
             await client.SendMailAsync(message, cancellationToken);
             _logger.LogInformation(
-                "Email sent to {To} (CC: {CcCount}, BCC: {BccCount}, Attachments: {AttCount}) with subject: {Subject}",
+                "Email sent to {To} from {From} (CC: {CcCount}, BCC: {BccCount}, Attachments: {AttCount}) with subject: {Subject}",
                 recipient,
+                fromEmail,
                 message.CC.Count,
                 message.Bcc.Count,
                 message.Attachments.Count,

@@ -12,7 +12,7 @@ namespace Entitlements.Infrastructure.Providers;
 /// Queries the Entitlements database for public-facing, self-service-enabled editions
 /// with full pricing and feature data for the signup plan picker + comparison table.
 ///
-/// Filters: IsSystem=true, !IsRetired, !IsDeleted, IsSelfServiceEnabled=true.
+/// Filters: IsSystem=true, !IsRetired, !IsDeleted, IsSelfServiceEnabled=true OR IsContactSalesOnly=true.
 /// Returns editions ordered by TierLevel, features ordered by Category then SortOrder.
 ///
 /// Pricing resolution (per currency param):
@@ -45,7 +45,7 @@ public sealed class PublicEditionProvider : IPublicEditionProvider
         IQueryable<Edition> query = _editionRepo.AsNoTracking()
             .Where(e => !e.IsDeleted)
             .Where(e => !e.IsRetired)
-            .Where(e => e.IsSelfServiceEnabled)
+            .Where(e => e.IsSelfServiceEnabled || e.IsContactSalesOnly)
             .Include(e => e.EditionCategory)
             .Include(e => e.Prices)
             .Include(e => e.Features)
@@ -78,7 +78,7 @@ public sealed class PublicEditionProvider : IPublicEditionProvider
         var categories = await _categoryRepo.AsNoTracking()
             .Where(c => !c.IsDeleted)
             .Where(c => c.IsSystem)
-            .Include(c => c.Editions.Where(e => !e.IsDeleted && !e.IsRetired && e.IsSelfServiceEnabled))
+            .Include(c => c.Editions.Where(e => !e.IsDeleted && !e.IsRetired && (e.IsSelfServiceEnabled || e.IsContactSalesOnly)))
                 .ThenInclude(e => e.Prices)
             .OrderBy(c => c.SortOrder)
             .ToListAsync(ct);

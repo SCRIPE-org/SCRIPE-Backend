@@ -82,7 +82,22 @@ public class TenantSubscription : AuditableEntity<Guid>
     [Column(TypeName = "decimal(18,6)")]
     public decimal ExchangeRateToUsd { get; set; } = 1.0m;
 
-    // ── Promotion Tracking ──
+    // ── Custom / Negotiated Pricing ──
+
+    /// <summary>
+    /// True when an admin set a custom negotiated price at lead conversion (enterprise deal).
+    /// When true, TotalAmount reflects the negotiated amount, not the standard catalog price.
+    /// </summary>
+    public bool IsCustomPrice { get; set; }
+
+    /// <summary>
+    /// The admin-negotiated deal amount in the subscription currency.
+    /// Null = not a custom-priced deal (standard catalog pricing applies).
+    /// Only meaningful when IsCustomPrice = true.
+    /// </summary>
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal? NegotiatedAmount { get; set; }
+
 
     /// <summary>ID of the promotion applied at subscription time (null = no promotion).</summary>
     public Guid? AppliedPromotionId { get; set; }

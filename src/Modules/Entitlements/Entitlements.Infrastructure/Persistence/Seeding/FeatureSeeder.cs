@@ -54,9 +54,18 @@ public static class FeatureSeeder
 
         foreach (var def in featureDefs)
         {
+            var isInternal = def.Key == "Identity.AdminPoolMode" || def.Key == "Identity.TotalAdminPool" || def.Key == "Identity.TotalTenantPool";
             var existing = await repo.GetByNameAsync(def.Key);
             if (existing != null)
+            {
+                if (isInternal && existing.IsVisibleInUI)
+                {
+                    existing.IsVisibleInUI = false;
+                    repo.Update(existing);
+                    created++;
+                }
                 continue;
+            }
 
             await repo.AddAsync(new Feature
             {
@@ -70,7 +79,7 @@ public static class FeatureSeeder
                 Module = DeriveModule(def.Key),
                 Category = def.Category,
                 SortOrder = def.SortOrder,
-                IsVisibleInUI = true,
+                IsVisibleInUI = !isInternal,
                 IsSystem = true,
                 IsActive = true,
                 IsMarketingOnly = def.IsMarketingOnly,

@@ -684,4 +684,186 @@ public class SelfServiceSignupController : ControllerBase
 
         return Ok(result.Value);
     }
+
+    // ── Discovery Recommendation Engine ──────────────────────────────────────
+
+    /// <summary>
+    /// Returns the recommended edition tier for a signup prospect based on
+    /// Discovery Q1 (vertical), Q2 (team size), and Q3 (priorities).
+    ///
+    /// Server-side scorer — reads the live edition catalog so recommendations
+    /// automatically reflect new editions added to the seeder without any frontend code change.
+    ///
+    /// Scoring algorithm:
+    ///   Base score: 100 per tier level (0=Free, 1=Pro, 2=Ultra, 3=Enterprise)
+    ///   +80–350 for team size bands (larger = higher tier gravity)
+    ///   +100 per matched priority keyword found in edition feature names/labels
+    ///   +100 if vertical (category) matches the edition category exactly
+    ///   Contact-sales editions (CheckoutMode=contact-sales) excluded from scoring.
+    ///
+    /// Returns: { recommendedTier: "free"|"standard"|"enterprise"|"ultimate",
+    ///            recommendedEditionName: string, score: int }
+    /// </summary>
+    [HttpGet("recommendation")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(SignupRecommendationResult), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetRecommendation(
+        [FromQuery] string? vertical = null,
+        [FromQuery] string? teamSize = null,
+        [FromQuery] string? priorities = null,
+        [FromQuery] string currency = "USD",
+        [FromQuery] string lang = "en",
+        CancellationToken ct = default)
+    {
+        // Load live edition catalog — filter by vertical if provided to scope scoring
+        var editions = await _editionProvider.GetPublicEditionsAsync(
+            categoryKey: vertical,
+            currency: currency,
+            lang: lang,
+            ct: ct);
+
+        if (editions == null || editions.Count == 0)
+        {
+            // Fallback: suggest Pro (tier 1) when catalog is empty
+            return Ok(new SignupRecommendationResult(
+                RecommendedTier: "standard",
+                RecommendedEditionName: "Pro",
+                Score: 0,
+                Reason: "catalog_empty",
+                Reasons: ["recommendation.reason.catalog_empty"]));
+        }
+
+        // Exclude contact-sales editions — self-service discovery never recommends them
+        var scorable = editions
+            .Where(e => !string.Equals(e.CheckoutMode, "contact-sales", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        if (scorable.Count == 0)
+            scorable = editions.ToList(); // all are enterprise — score them anyway
+
+        // Parse priorities list (comma-delimited, e.g. "security,scale")
+        var priorityList = string.IsNullOrWhiteSpace(priorities)
+            ? (HashSet<string>)[]
+            : priorities.Split(',', StringSplitOptions.RemoveEmptyEntries)
+                        .Select(p => p.Trim().ToLowerInvariant())
+                        .ToHashSet();
+
+        // ── Score each edition ──────────────────────────────────────────────
+        var scores = new List<(PublicEditionDto Edition, int Score)>();
+
+        foreach (var edition in scorable)
+        {
+            int score = edition.Tier * 100;
+
+            // Team size → tier gravity
+            score += teamSize switch
+            {
+                "2-10"   => edition.Tier >= 1 ? 80 : 0,
+                "11-50"  => edition.Tier >= 1 ? 120 : 0,
+                "51-200" => edition.Tier >= 2 ? 200 : (edition.Tier == 1 ? 100 : 0),
+                "200+"   => edition.Tier >= 2 ? 350 : 0,
+                _        => 0,
+            };
+
+            // Priority keyword matching against feature names + badge
+            if (priorityList.Count > 0)
+            {
+                var featureText = string.Join(" ",
+                    edition.AllFeatures.Select(f => $"{f.Name} {f.DisplayLabelEn ?? ""}"))
+                    .ToLowerInvariant();
+
+                var badgeText = (edition.Badge ?? string.Empty).ToLowerInvariant();
+
+                foreach (var priority in priorityList)
+                {
+                    if (featureText.Contains(priority, StringComparison.Ordinal) ||
+                        badgeText.Contains(priority, StringComparison.Ordinal))
+                        score += 100;
+                }
+
+                // Specific priority → tier boost
+                if (priorityList.Contains("security") || priorityList.Contains("compliance"))
+                    score += edition.Tier >= 2 ? 150 : 0;
+
+                if (priorityList.Contains("scale") || priorityList.Contains("api"))
+                    score += edition.Tier >= 1 ? 80 : 0;
+
+                if (priorityList.Contains("support"))
+                    score += edition.Tier >= 2 ? 120 : 0;
+            }
+
+            // Vertical match bonus
+            if (!string.IsNullOrWhiteSpace(vertical) &&
+                string.Equals(edition.CategoryKey, vertical, StringComparison.OrdinalIgnoreCase))
+                score += 100;
+
+            scores.Add((edition, score));
+        }
+
+        var best = scores.MaxBy(s => s.Score);
+
+        // Map tier level to tier label
+        var tierLabel = best.Edition.Tier switch
+        {
+            0 => "free",
+            1 => "standard",
+            2 => "enterprise",
+            3 => "ultimate",
+            _ => "standard",
+        };
+
+        // Build translatable reasons[] — locale keys rendered by the frontend
+        var reasons = new List<string> { "recommendation.reason.scored" };
+
+        if (!string.IsNullOrWhiteSpace(teamSize))
+        {
+            reasons.Add(teamSize switch
+            {
+                "solo"    => "recommendation.reason.team.solo",
+                "2-10"    => "recommendation.reason.team.small",
+                "11-50"   => "recommendation.reason.team.medium",
+                "51-200"  => "recommendation.reason.team.large",
+                "200+"    => "recommendation.reason.team.enterprise",
+                _         => "recommendation.reason.team.unknown",
+            });
+        }
+
+        if (priorityList.Contains("security") || priorityList.Contains("compliance"))
+            reasons.Add("recommendation.reason.priority.security");
+
+        if (priorityList.Contains("scale") || priorityList.Contains("api"))
+            reasons.Add("recommendation.reason.priority.scale");
+
+        if (priorityList.Contains("support"))
+            reasons.Add("recommendation.reason.priority.support");
+
+        if (!string.IsNullOrWhiteSpace(vertical) &&
+            string.Equals(best.Edition.CategoryKey, vertical, StringComparison.OrdinalIgnoreCase))
+            reasons.Add("recommendation.reason.vertical_match");
+
+        return Ok(new SignupRecommendationResult(
+            RecommendedTier: tierLabel,
+            RecommendedEditionName: best.Edition.Name,
+            Score: best.Score,
+            Reason: "scored",
+            Reasons: [.. reasons]));
+    }
 }
+
+/// <summary>Result of GET /auth/signup/recommendation.</summary>
+public sealed record SignupRecommendationResult(
+    /// <summary>Tier key: "free" | "standard" | "enterprise" | "ultimate"</summary>
+    string RecommendedTier,
+    /// <summary>Human-readable edition name (e.g. "Pro", "Ultra").</summary>
+    string RecommendedEditionName,
+    /// <summary>Raw score — higher = stronger match.</summary>
+    int Score,
+    /// <summary>Legacy single diagnostic code: "scored" | "catalog_empty".</summary>
+    string Reason,
+    /// <summary>
+    /// Translatable locale-key array explaining WHY this tier was recommended.
+    /// Frontend renders these via t(key) to produce human-readable "why" copy.
+    /// e.g. ["recommendation.reason.scored", "recommendation.reason.team.large",
+    ///        "recommendation.reason.priority.security"]
+    /// </summary>
+    string[] Reasons);

@@ -1878,6 +1878,61 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.ToTable("InvoiceLineItems", (string)null);
                 });
 
+            modelBuilder.Entity("Entitlements.Domain.Entities.LeadActivity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
+
+                    b.Property<string>("ActorAdminId")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("ActorAdminId");
+
+                    b.Property<string>("ActorName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("ActorName");
+
+                    b.Property<int?>("FromStatus")
+                        .HasColumnType("int")
+                        .HasColumnName("FromStatus");
+
+                    b.Property<Guid>("LeadId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("LeadId");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)")
+                        .HasColumnName("Note");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("OccurredAt");
+
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("Summary");
+
+                    b.Property<int?>("ToStatus")
+                        .HasColumnType("int")
+                        .HasColumnName("ToStatus");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("int")
+                        .HasColumnName("Type");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LeadId", "OccurredAt");
+
+                    b.ToTable("LeadActivities", (string)null);
+                });
+
             modelBuilder.Entity("Entitlements.Domain.Entities.OperationalAlert", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3601,6 +3656,10 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnType("bit")
                         .HasColumnName("IsActive");
 
+                    b.Property<bool>("IsCustomPrice")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsCustomPrice");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit")
                         .HasColumnName("IsDeleted");
@@ -3612,6 +3671,10 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("ModifiedBy");
+
+                    b.Property<decimal?>("NegotiatedAmount")
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("NegotiatedAmount");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -4124,6 +4187,17 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .IsRequired();
 
                     b.Navigation("Invoice");
+                });
+
+            modelBuilder.Entity("Entitlements.Domain.Entities.LeadActivity", b =>
+                {
+                    b.HasOne("Entitlements.Domain.Entities.PlatformLead", "Lead")
+                        .WithMany()
+                        .HasForeignKey("LeadId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Lead");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.OverrideCostAdjustment", b =>

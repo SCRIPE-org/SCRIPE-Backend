@@ -285,6 +285,10 @@ public static class DependencyInjection
         // Cross-module overflow deactivation (used by Entitlements for edition downgrade overflow policies)
         services.AddScoped<IOverflowResourceDeactivator, OverflowResourceDeactivator>();
 
+        // Cross-module tenant provisioning (used by Entitlements ConvertLeadToTenantCommandHandler)
+        // ITenantProvisioner dispatches CreateTenantCommand via ISender — no direct Assembly reference.
+        services.AddScoped<ITenantProvisioner, TenantProvisioner>();
+
         // Register admin security service for token generation
         services.AddScoped<IAdminSecurityService, AdminSecurityService>();
 

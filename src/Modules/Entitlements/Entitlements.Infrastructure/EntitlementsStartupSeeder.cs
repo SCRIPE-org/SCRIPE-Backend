@@ -32,9 +32,6 @@ public class EntitlementsStartupSeeder : IHostedService
         _logger.LogInformation("Entitlements module startup: Seeding default editions...");
         await EditionSeeder.SeedAsync(_serviceProvider);
 
-        _logger.LogInformation("Entitlements module startup: Seeding mock category editions (ERP, Healthcare)...");
-        await MockCategoryEditionSeeder.SeedAsync(_serviceProvider);
-
         _logger.LogInformation("Entitlements module startup: Seeding Connect platform settings...");
         await ConnectSettingsSeeder.SeedAsync(_serviceProvider);
 

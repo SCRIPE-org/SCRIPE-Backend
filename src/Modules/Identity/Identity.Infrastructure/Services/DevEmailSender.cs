@@ -4,16 +4,29 @@ using Microsoft.Extensions.Logging;
 namespace Identity.Infrastructure.Services;
 
 /// <summary>
-/// Development email sender - logs emails instead of sending.
+/// Development email sender — logs emails instead of sending them.
+/// ForRole() returns self (no actual address differentiation in dev mode,
+/// but the role and From address are logged for traceability).
 /// </summary>
 public sealed class DevEmailSender : IEmailSender
 {
     private readonly ILogger<DevEmailSender> _logger;
+    private readonly EmailSenderRole _role;
 
     public DevEmailSender(ILogger<DevEmailSender> logger)
     {
         _logger = logger;
+        _role = EmailSenderRole.Default;
     }
+
+    private DevEmailSender(ILogger<DevEmailSender> logger, EmailSenderRole role)
+    {
+        _logger = logger;
+        _role = role;
+    }
+
+    /// <inheritdoc />
+    public IEmailSender ForRole(EmailSenderRole role) => new DevEmailSender(_logger, role);
 
     public Task SendEmailAsync(
         string recipient,
@@ -36,7 +49,8 @@ public sealed class DevEmailSender : IEmailSender
     )
     {
         _logger.LogInformation(
-            "[DEV EMAIL] To: {To}, CC: {Cc}, BCC: {Bcc}, Attachments: {AttCount}, Subject: {Subject}, Body: {Body}",
+            "[DEV EMAIL] Role: {Role} | To: {To}, CC: {Cc}, BCC: {Bcc}, Attachments: {AttCount}, Subject: {Subject}, Body: {Body}",
+            _role,
             recipient,
             cc != null ? string.Join(", ", cc) : "(none)",
             bcc != null ? string.Join(", ", bcc) : "(none)",
@@ -55,7 +69,8 @@ public sealed class DevEmailSender : IEmailSender
     )
     {
         _logger.LogInformation(
-            "[DEV EMAIL] To: {To}, Template: {Template}, Data: {Data}",
+            "[DEV EMAIL] Role: {Role} | To: {To}, Template: {Template}, Data: {Data}",
+            _role,
             recipient,
             templateName,
             string.Join(", ", templateData.Select(kv => $"{kv.Key}={kv.Value}"))

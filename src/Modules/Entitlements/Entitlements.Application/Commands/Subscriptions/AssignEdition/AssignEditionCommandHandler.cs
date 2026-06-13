@@ -334,20 +334,52 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
             promo.CurrentRedemptions++;
         }
 
+        // ── RESOLVE PRICING (catalog or admin-negotiated) ──────────────────────────
+        // If admin set a custom deal price → bypass catalog pricing entirely.
+        bool hasNegotiatedPrice = request.NegotiatedAmount.HasValue && request.NegotiatedAmount.Value > 0;
+
+        decimal finalBaseAmount;
+        decimal finalTotalAmount;
+        decimal finalTotalAmountUsd;
+        decimal finalExchangeRate;
+        Currency finalCurrency = pricing.Currency;
+
+        if (hasNegotiatedPrice)
+        {
+            // Admin-negotiated enterprise deal — override catalog pricing
+            // NegotiatedCurrency takes priority; falls back to standard Currency field
+            var negotiatedCurrencyStr = request.NegotiatedCurrency ?? request.Currency.ToString();
+            if (Enum.TryParse<Currency>(negotiatedCurrencyStr, ignoreCase: true, out var parsedCurrency))
+                finalCurrency = parsedCurrency;
+
+            finalBaseAmount     = request.NegotiatedAmount!.Value;
+            finalTotalAmount    = request.NegotiatedAmount.Value;
+            finalExchangeRate   = pricing.ExchangeRateToUsd; // best available rate for USD normalization
+            finalTotalAmountUsd = Math.Round(finalTotalAmount * finalExchangeRate, 2);
+        }
+        else
+        {
+            // Standard catalog pricing
+            finalBaseAmount     = pricing.BaseAmount;
+            finalTotalAmount    = pricing.TotalAmount - promoDiscount;
+            finalTotalAmountUsd = pricing.TotalAmountUsd - (promoDiscount * pricing.ExchangeRateToUsd);
+            finalExchangeRate   = pricing.ExchangeRateToUsd;
+        }
+
         var subscription = new TenantSubscription
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
             EditionId = editionId,
             Type = finalType,
-            // Ã¢â€â‚¬Ã¢â€â‚¬ GAP-03: Payment-gated subscription status Ã¢â€â‚¬Ã¢â€â‚¬
-            // Trial Ã¢â€ â€™ Trialing (no payment needed)
-            // Paid + SkipPayment Ã¢â€ â€™ Active (admin override for demos/manual billing)
-            // Paid + pricing > 0 Ã¢â€ â€™ PendingPayment (requires checkout completion)
-            // Paid + pricing = 0 (free edition) Ã¢â€ â€™ Active
+            // ── GAP-03: Payment-gated subscription status ──
+            // Trial          → Trialing (no payment needed)
+            // Paid + SkipPayment OR NegotiatedPrice → Active (admin override / deal billing)
+            // Paid + pricing > 0 → PendingPayment (requires checkout completion)
+            // Paid + pricing = 0 (free edition) → Active
             Status =
                 finalType == SubscriptionType.Trial ? SubscriptionStatus.Trialing
-                : (pricing.TotalAmount > 0 && !request.SkipPayment)
+                : (finalTotalAmount > 0 && !request.SkipPayment && !hasNegotiatedPrice)
                     ? SubscriptionStatus.PendingPayment
                 : SubscriptionStatus.Active,
             StartDate = DateTime.UtcNow,
@@ -357,27 +389,30 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
                 calculatedEndDate.HasValue && edition.GracePeriodDays > 0
                     ? calculatedEndDate.Value.AddDays(edition.GracePeriodDays)
                     : null,
-            // C-2 FIX: Only immediately active for Active/Trialing â€ PendingPayment must wait for webhook
+            // Active when: trial, free, skip-payment, or negotiated custom price
             IsActive =
                 (finalType == SubscriptionType.Trial)
-                || (pricing.TotalAmount <= 0)
-                || request.SkipPayment,
+                || (finalTotalAmount <= 0)
+                || request.SkipPayment
+                || hasNegotiatedPrice,
             ExpiryBehavior = request.ExpiryBehavior,
-            // Ã¢â€â‚¬Ã¢â€â‚¬ Pricing fields Ã¢â€â‚¬Ã¢â€â‚¬
-            Currency = pricing.Currency,
-            BaseAmount = pricing.BaseAmount,
-            AdjustmentAmount = pricing.AdjustmentAmount,
-            TotalAmount = pricing.TotalAmount - promoDiscount,
-            TotalAmountUsd = pricing.TotalAmountUsd - (promoDiscount * pricing.ExchangeRateToUsd),
-            ExchangeRateToUsd = pricing.ExchangeRateToUsd,
-            // Ã¢â€â‚¬Ã¢â€â‚¬ Promotion tracking Ã¢â€â‚¬Ã¢â€â‚¬
+            // ── Pricing fields ──
+            Currency = finalCurrency,
+            BaseAmount = finalBaseAmount,
+            AdjustmentAmount = hasNegotiatedPrice ? 0 : pricing.AdjustmentAmount,
+            TotalAmount = finalTotalAmount,
+            TotalAmountUsd = finalTotalAmountUsd,
+            ExchangeRateToUsd = finalExchangeRate,
+            // ── Custom negotiated price stamp ──
+            IsCustomPrice = hasNegotiatedPrice,
+            NegotiatedAmount = hasNegotiatedPrice ? request.NegotiatedAmount : null,
+            // ── Promotion tracking ──
             AppliedPromotionId = appliedPromoId,
             AppliedPromoCode = promo?.PromoCode,
             AppliedPromotionName = appliedPromotionName,
-            PromotionDiscount = promoDiscount,
-            // A1: Track when promo expires (based on DurationDays)
+            PromotionDiscount = hasNegotiatedPrice ? 0 : promoDiscount,
             PromotionExpiresAt =
-                promo != null && promo.DurationDays > 0
+                !hasNegotiatedPrice && promo != null && promo.DurationDays > 0
                     ? DateTime.UtcNow.AddDays(promo.DurationDays)
                     : null,
         };

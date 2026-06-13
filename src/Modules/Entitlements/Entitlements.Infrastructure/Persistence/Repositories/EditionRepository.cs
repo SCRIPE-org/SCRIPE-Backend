@@ -211,4 +211,42 @@ public class EditionRepository : Repository<Edition, Guid>, IEditionRepository
         var context = (EntitlementsDbContext)Context;
         await context.EditionVersions.AddAsync(version, ct);
     }
+
+    public async Task<int> CountFreeEditionsByCategoryAsync(
+        Guid categoryId,
+        Guid? excludeEditionId = null,
+        CancellationToken ct = default)
+    {
+        // A "free" edition has all billing toggles disabled.
+        return await AsNoTracking()
+            .Where(e =>
+                e.EditionCategoryId == categoryId
+                && !e.IsDeleted
+                && !e.IsRetired
+                && !e.AllowTrial
+                && !e.AllowMonthly
+                && !e.AllowYearly
+                && !e.AllowLifetime
+                && (!excludeEditionId.HasValue || e.Id != excludeEditionId.Value))
+            .CountAsync(ct);
+    }
+
+    public async Task<int?> GetMinPaidTierLevelByCategoryAsync(
+        Guid categoryId,
+        Guid? excludeEditionId = null,
+        CancellationToken ct = default)
+    {
+        // Paid editions = any that have at least one billing type enabled.
+        var query = AsNoTracking()
+            .Where(e =>
+                e.EditionCategoryId == categoryId
+                && !e.IsDeleted
+                && !e.IsRetired
+                && (e.AllowTrial || e.AllowMonthly || e.AllowYearly || e.AllowLifetime)
+                && (!excludeEditionId.HasValue || e.Id != excludeEditionId.Value));
+
+        return await query.AnyAsync(ct)
+            ? await query.MinAsync(e => e.TierLevel, ct)
+            : (int?)null;
+    }
 }

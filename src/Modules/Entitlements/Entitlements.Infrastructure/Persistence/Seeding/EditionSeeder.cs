@@ -12,21 +12,26 @@ namespace Entitlements.Infrastructure.Persistence.Seeding;
 /// Seeds the 12 system editions (4 tiers × 3 categories) on application startup.
 /// Uses upsert-by-stable-Name-key — safe to run multiple times (idempotent).
 ///
-/// Key format: "{category}-{tier}"
-///   general-free  | general-standard  | general-enterprise  | general-ultimate
-///   erp-free      | erp-standard      | erp-enterprise      | erp-ultimate
-///   healthcare-free | healthcare-standard | healthcare-enterprise | healthcare-ultimate
+/// IMPORTANT — Internal Name key ≠ Display name (historical naming):
+///   Name key              DisplayNameEn   TierLevel   Notes
+///   ─────────────────     ─────────────   ─────────   ──────────────────────────────────────
+///   {cat}-free            Free            0           Always-on, no billing
+///   {cat}-standard        Pro             1           Monthly + yearly + 14-day trial
+///   {cat}-enterprise      Ultra           2           Monthly + yearly + lifetime, no trial
+///   {cat}-ultimate        Enterprise      3           Contact-sales only, no public price
+///
+/// Categories: general | erp | healthcare
 ///
 /// Legacy editions (Name="Free", "Standard", "Enterprise") are soft-retired on first run.
 ///
 /// Feature names MUST match exactly those in FeatureSeeder.
 ///
 /// ┌──────────────────────────────────────────────────────────────────────────────┐
-/// │  TIER MATRIX                                                                  │
-/// │  Free       → always-on, no billing, self-service, no trial                  │
-/// │  Standard   → monthly + yearly + trial (14d), Stripe syncable                │
-/// │  Enterprise → monthly + yearly + lifetime + NO trial, Stripe syncable        │
-/// │  Ultimate   → contact-sales-only, no prices, not self-service-enabled        │
+/// │  TIER MATRIX (by TierLevel)                                                   │
+/// │  0 (Free)       → always-on, no billing, self-service, no trial              │
+/// │  1 (Pro)        → monthly + yearly + trial (14d), Stripe syncable            │
+/// │  2 (Ultra)      → monthly + yearly + lifetime + NO trial, Stripe syncable    │
+/// │  3 (Enterprise) → contact-sales-only, no prices, not self-service-enabled    │
 /// └──────────────────────────────────────────────────────────────────────────────┘
 /// </summary>
 public static class EditionSeeder
@@ -71,9 +76,9 @@ public static class EditionSeeder
         if (c0) created++; else updated++;
 
         var (gStandard, c1) = await UpsertEditionAsync(editionRepo, unitOfWork,
-            name: "general-standard", displayNameEn: "Standard", displayNameAr: "قياسي",
+            name: "general-standard", displayNameEn: "Pro", displayNameAr: "برو",
             tagline: "Scale your business",
-            description: "Standard plan with generous quotas and most features enabled.",
+            description: "Pro plan with generous quotas and most features enabled.",
             tierLevel: 1, category: generalCategory,
             allowMonthly: true, allowYearly: true, allowLifetime: false, allowTrial: true,
             isSelfService: true, isContactSalesOnly: false,
@@ -82,9 +87,9 @@ public static class EditionSeeder
         if (c1) created++; else updated++;
 
         var (gEnterprise, c2) = await UpsertEditionAsync(editionRepo, unitOfWork,
-            name: "general-enterprise", displayNameEn: "Enterprise", displayNameAr: "المؤسسات",
+            name: "general-enterprise", displayNameEn: "Ultra", displayNameAr: "الترا",
             tagline: "Unlimited power for enterprises",
-            description: "Full-featured enterprise plan with unlimited quotas, all modules, all security, and multi-level tenancy.",
+            description: "Full-featured business plan with unlimited quotas, all modules, all security, and multi-level tenancy.",
             tierLevel: 2, category: generalCategory,
             allowMonthly: true, allowYearly: true, allowLifetime: true, allowTrial: false,
             isSelfService: true, isContactSalesOnly: false,
@@ -93,7 +98,7 @@ public static class EditionSeeder
         if (c2) created++; else updated++;
 
         var (gUltimate, c3) = await UpsertEditionAsync(editionRepo, unitOfWork,
-            name: "general-ultimate", displayNameEn: "Ultimate", displayNameAr: "نخبة",
+            name: "general-ultimate", displayNameEn: "Enterprise", displayNameAr: "المؤسسات المتميزة",
             tagline: "Custom solutions for large organisations",
             description: "Fully customised — contact sales for a tailored package.",
             tierLevel: 3, category: generalCategory,
@@ -116,9 +121,9 @@ public static class EditionSeeder
         if (c4) created++; else updated++;
 
         var (eStandard, c5) = await UpsertEditionAsync(editionRepo, unitOfWork,
-            name: "erp-standard", displayNameEn: "ERP Standard", displayNameAr: "ERP قياسي",
+            name: "erp-standard", displayNameEn: "ERP Pro", displayNameAr: "ERP برو",
             tagline: "Full ERP for growing businesses",
-            description: "ERP plan with finance, HR, inventory, and payroll.",
+            description: "ERP Pro plan with finance, HR, inventory, and payroll.",
             tierLevel: 1, category: erpCategory,
             allowMonthly: true, allowYearly: true, allowLifetime: false, allowTrial: true,
             isSelfService: true, isContactSalesOnly: false,
@@ -127,8 +132,8 @@ public static class EditionSeeder
         if (c5) created++; else updated++;
 
         var (eEnterprise, c6) = await UpsertEditionAsync(editionRepo, unitOfWork,
-            name: "erp-enterprise", displayNameEn: "ERP Enterprise", displayNameAr: "ERP المؤسسات",
-            tagline: "Enterprise ERP with unlimited scale",
+            name: "erp-enterprise", displayNameEn: "ERP Ultra", displayNameAr: "ERP الترا",
+            tagline: "Business ERP with unlimited scale",
             description: "Full ERP suite — unlimited employees, unlimited payroll, advanced reporting.",
             tierLevel: 2, category: erpCategory,
             allowMonthly: true, allowYearly: true, allowLifetime: true, allowTrial: false,
@@ -138,7 +143,7 @@ public static class EditionSeeder
         if (c6) created++; else updated++;
 
         var (eUltimate, c7) = await UpsertEditionAsync(editionRepo, unitOfWork,
-            name: "erp-ultimate", displayNameEn: "ERP Ultimate", displayNameAr: "ERP نخبة",
+            name: "erp-ultimate", displayNameEn: "ERP Enterprise", displayNameAr: "ERP المؤسسات المتميزة",
             tagline: "Custom ERP for enterprises",
             description: "Contact sales for a fully tailored ERP package.",
             tierLevel: 3, category: erpCategory,
@@ -161,9 +166,9 @@ public static class EditionSeeder
         if (c8) created++; else updated++;
 
         var (hStandard, c9) = await UpsertEditionAsync(editionRepo, unitOfWork,
-            name: "healthcare-standard", displayNameEn: "Healthcare Standard", displayNameAr: "رعاية صحية قياسية",
+            name: "healthcare-standard", displayNameEn: "Healthcare Pro", displayNameAr: "رعاية صحية برو",
             tagline: "Full-featured healthcare platform",
-            description: "Healthcare plan with clinical, compliance, and patient management modules.",
+            description: "Healthcare Pro plan with clinical, compliance, and patient management modules.",
             tierLevel: 1, category: healthcareCategory,
             allowMonthly: true, allowYearly: true, allowLifetime: false, allowTrial: true,
             isSelfService: true, isContactSalesOnly: false,
@@ -172,8 +177,8 @@ public static class EditionSeeder
         if (c9) created++; else updated++;
 
         var (hEnterprise, c10) = await UpsertEditionAsync(editionRepo, unitOfWork,
-            name: "healthcare-enterprise", displayNameEn: "Healthcare Enterprise", displayNameAr: "رعاية صحية للمؤسسات",
-            tagline: "Enterprise healthcare with unlimited scale",
+            name: "healthcare-enterprise", displayNameEn: "Healthcare Ultra", displayNameAr: "رعاية صحية الترا",
+            tagline: "Business healthcare with unlimited scale",
             description: "Unlimited scale healthcare — multi-clinic tenancy, full compliance, audit.",
             tierLevel: 2, category: healthcareCategory,
             allowMonthly: true, allowYearly: true, allowLifetime: true, allowTrial: false,
@@ -183,7 +188,7 @@ public static class EditionSeeder
         if (c10) created++; else updated++;
 
         var (hUltimate, c11) = await UpsertEditionAsync(editionRepo, unitOfWork,
-            name: "healthcare-ultimate", displayNameEn: "Healthcare Ultimate", displayNameAr: "رعاية صحية نخبة",
+            name: "healthcare-ultimate", displayNameEn: "Healthcare Enterprise", displayNameAr: "رعاية صحية للمؤسسات المتميزة",
             tagline: "Custom healthcare solutions",
             description: "Contact sales for a tailored healthcare package.",
             tierLevel: 3, category: healthcareCategory,
@@ -212,17 +217,17 @@ public static class EditionSeeder
         var pricedEditions = new[]
         {
             // General
-            (Edition: gStandard,   Monthly_USD: 49m,  Yearly_USD: 490m,  Lifetime_USD: (decimal?)null, Monthly_EUR: 45m,  Yearly_EUR: 450m,  Lifetime_EUR: (decimal?)null, Monthly_SAR: 184m,  Yearly_SAR: 1840m,  Lifetime_SAR: (decimal?)null),
-            (Edition: gEnterprise, Monthly_USD: 99m,  Yearly_USD: 990m,  Lifetime_USD: 1990m,           Monthly_EUR: 89m,  Yearly_EUR: 890m,  Lifetime_EUR: 1790m,          Monthly_SAR: 371m,  Yearly_SAR: 3710m,  Lifetime_SAR: 7460m),
+            (Edition: gStandard,   Monthly_USD: 49m,  Yearly_USD: 490m,  Lifetime_USD: (decimal?)null, Monthly_EUR: 45m,  Yearly_EUR: 450m,  Lifetime_EUR: (decimal?)null, Monthly_SAR: 184m,  Yearly_SAR: 1840m,  Lifetime_SAR: (decimal?)null,  Monthly_EGP: 2490m,  Yearly_EGP: 24900m,  Lifetime_EGP: (decimal?)null),
+            (Edition: gEnterprise, Monthly_USD: 99m,  Yearly_USD: 990m,  Lifetime_USD: 1990m,           Monthly_EUR: 89m,  Yearly_EUR: 890m,  Lifetime_EUR: 1790m,          Monthly_SAR: 371m,  Yearly_SAR: 3710m,  Lifetime_SAR: 7460m,           Monthly_EGP: 4990m,  Yearly_EGP: 49900m,  Lifetime_EGP: 99900m),
             // ERP
-            (Edition: eStandard,   Monthly_USD: 79m,  Yearly_USD: 790m,  Lifetime_USD: (decimal?)null, Monthly_EUR: 72m,  Yearly_EUR: 720m,  Lifetime_EUR: (decimal?)null, Monthly_SAR: 296m,  Yearly_SAR: 2960m,  Lifetime_SAR: (decimal?)null),
-            (Edition: eEnterprise, Monthly_USD: 149m, Yearly_USD: 1490m, Lifetime_USD: 2990m,           Monthly_EUR: 135m, Yearly_EUR: 1350m, Lifetime_EUR: 2700m,          Monthly_SAR: 559m,  Yearly_SAR: 5590m,  Lifetime_SAR: 11200m),
+            (Edition: eStandard,   Monthly_USD: 79m,  Yearly_USD: 790m,  Lifetime_USD: (decimal?)null, Monthly_EUR: 72m,  Yearly_EUR: 720m,  Lifetime_EUR: (decimal?)null, Monthly_SAR: 296m,  Yearly_SAR: 2960m,  Lifetime_SAR: (decimal?)null,  Monthly_EGP: 3990m,  Yearly_EGP: 39900m,  Lifetime_EGP: (decimal?)null),
+            (Edition: eEnterprise, Monthly_USD: 149m, Yearly_USD: 1490m, Lifetime_USD: 2990m,           Monthly_EUR: 135m, Yearly_EUR: 1350m, Lifetime_EUR: 2700m,          Monthly_SAR: 559m,  Yearly_SAR: 5590m,  Lifetime_SAR: 11200m,          Monthly_EGP: 7490m,  Yearly_EGP: 74900m,  Lifetime_EGP: 149900m),
             // Healthcare
-            (Edition: hStandard,   Monthly_USD: 89m,  Yearly_USD: 890m,  Lifetime_USD: (decimal?)null, Monthly_EUR: 81m,  Yearly_EUR: 810m,  Lifetime_EUR: (decimal?)null, Monthly_SAR: 334m,  Yearly_SAR: 3340m,  Lifetime_SAR: (decimal?)null),
-            (Edition: hEnterprise, Monthly_USD: 169m, Yearly_USD: 1690m, Lifetime_USD: 3390m,           Monthly_EUR: 154m, Yearly_EUR: 1540m, Lifetime_EUR: 3080m,          Monthly_SAR: 634m,  Yearly_SAR: 6340m,  Lifetime_SAR: 12700m),
+            (Edition: hStandard,   Monthly_USD: 89m,  Yearly_USD: 890m,  Lifetime_USD: (decimal?)null, Monthly_EUR: 81m,  Yearly_EUR: 810m,  Lifetime_EUR: (decimal?)null, Monthly_SAR: 334m,  Yearly_SAR: 3340m,  Lifetime_SAR: (decimal?)null,  Monthly_EGP: 4490m,  Yearly_EGP: 44900m,  Lifetime_EGP: (decimal?)null),
+            (Edition: hEnterprise, Monthly_USD: 169m, Yearly_USD: 1690m, Lifetime_USD: 3390m,           Monthly_EUR: 154m, Yearly_EUR: 1540m, Lifetime_EUR: 3080m,          Monthly_SAR: 634m,  Yearly_SAR: 6340m,  Lifetime_SAR: 12700m,          Monthly_EGP: 8490m,  Yearly_EGP: 84900m,  Lifetime_EGP: 169900m),
         };
 
-        foreach (var (edition, mUSD, yUSD, lUSD, mEUR, yEUR, lEUR, mSAR, ySAR, lSAR) in pricedEditions)
+        foreach (var (edition, mUSD, yUSD, lUSD, mEUR, yEUR, lEUR, mSAR, ySAR, lSAR, mEGP, yEGP, lEGP) in pricedEditions)
         {
             await priceRepo.UpsertAsync(MakePrice(edition.Id, Currency.USD, BillingCycle.Monthly,  mUSD));
             await priceRepo.UpsertAsync(MakePrice(edition.Id, Currency.USD, BillingCycle.Yearly,   yUSD));
@@ -230,16 +235,20 @@ public static class EditionSeeder
             await priceRepo.UpsertAsync(MakePrice(edition.Id, Currency.EUR, BillingCycle.Yearly,   yEUR));
             await priceRepo.UpsertAsync(MakePrice(edition.Id, Currency.SAR, BillingCycle.Monthly,  mSAR));
             await priceRepo.UpsertAsync(MakePrice(edition.Id, Currency.SAR, BillingCycle.Yearly,   ySAR));
+            await priceRepo.UpsertAsync(MakePrice(edition.Id, Currency.EGP, BillingCycle.Monthly,  mEGP));
+            await priceRepo.UpsertAsync(MakePrice(edition.Id, Currency.EGP, BillingCycle.Yearly,   yEGP));
             if (lUSD.HasValue) await priceRepo.UpsertAsync(MakePrice(edition.Id, Currency.USD, BillingCycle.Lifetime, lUSD.Value));
             if (lEUR.HasValue) await priceRepo.UpsertAsync(MakePrice(edition.Id, Currency.EUR, BillingCycle.Lifetime, lEUR.Value));
             if (lSAR.HasValue) await priceRepo.UpsertAsync(MakePrice(edition.Id, Currency.SAR, BillingCycle.Lifetime, lSAR.Value));
+            if (lEGP.HasValue) await priceRepo.UpsertAsync(MakePrice(edition.Id, Currency.EGP, BillingCycle.Lifetime, lEGP.Value));
         }
 
         await unitOfWork.SaveChangesAsync();
 
         logger.LogInformation(
             "EditionSeeder: complete — {Created} created, {Updated} updated (12 editions across 3 categories). " +
-            "General: Free/Standard/Enterprise/Ultimate; ERP: Free/Standard/Enterprise/Ultimate; Healthcare: Free/Standard/Enterprise/Ultimate.",
+            "General: Free/Pro/Ultra/Enterprise; ERP: Free/Pro/Ultra/Enterprise; Healthcare: Free/Pro/Ultra/Enterprise. " +
+            "Prices seeded: USD, EUR, SAR, EGP (strategic hand-set).",
             created, updated);
     }
 

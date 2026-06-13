@@ -1878,6 +1878,61 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.ToTable("InvoiceLineItems", (string)null);
                 });
 
+            modelBuilder.Entity("Entitlements.Domain.Entities.LeadActivity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<string>("ActorAdminId")
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("ACTORADMINID");
+
+                    b.Property<string>("ActorName")
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("ACTORNAME");
+
+                    b.Property<int?>("FromStatus")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("FROMSTATUS");
+
+                    b.Property<Guid>("LeadId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("LEADID");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(4000)
+                        .HasColumnType("VARCHAR2(4000)")
+                        .HasColumnName("NOTE");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("OCCURREDAT");
+
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("SUMMARY");
+
+                    b.Property<int?>("ToStatus")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("TOSTATUS");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("TYPE");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LeadId", "OccurredAt");
+
+                    b.ToTable("LeadActivities", (string)null);
+                });
+
             modelBuilder.Entity("Entitlements.Domain.Entities.OperationalAlert", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3601,6 +3656,10 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ISACTIVE");
 
+                    b.Property<bool>("IsCustomPrice")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISCUSTOMPRICE");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ISDELETED");
@@ -3612,6 +3671,10 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("MODIFIEDBY");
+
+                    b.Property<decimal?>("NegotiatedAmount")
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("NEGOTIATEDAMOUNT");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -4124,6 +4187,17 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .IsRequired();
 
                     b.Navigation("Invoice");
+                });
+
+            modelBuilder.Entity("Entitlements.Domain.Entities.LeadActivity", b =>
+                {
+                    b.HasOne("Entitlements.Domain.Entities.PlatformLead", "Lead")
+                        .WithMany()
+                        .HasForeignKey("LeadId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Lead");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.OverrideCostAdjustment", b =>

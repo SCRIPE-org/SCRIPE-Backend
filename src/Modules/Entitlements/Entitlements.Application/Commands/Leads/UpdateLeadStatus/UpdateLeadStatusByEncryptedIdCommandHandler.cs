@@ -12,17 +12,23 @@ public sealed class UpdateLeadStatusByEncryptedIdCommandHandler
     : IRequestHandler<UpdateLeadStatusByEncryptedIdCommand, Result>
 {
     private readonly IPlatformLeadRepository _leadRepository;
+    private readonly ILeadActivityRepository _activityRepository;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ICurrentUser _currentUser;
 
     public UpdateLeadStatusByEncryptedIdCommandHandler(
         IPlatformLeadRepository leadRepository,
+        ILeadActivityRepository activityRepository,
         IEntitlementsUnitOfWork unitOfWork,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption,
+        ICurrentUser currentUser)
     {
         _leadRepository = leadRepository;
+        _activityRepository = activityRepository;
         _unitOfWork = unitOfWork;
         _idEncryption = idEncryption;
+        _currentUser = currentUser;
     }
 
     public async Task<Result> Handle(UpdateLeadStatusByEncryptedIdCommand request, CancellationToken ct)
@@ -35,6 +41,8 @@ public sealed class UpdateLeadStatusByEncryptedIdCommandHandler
         if (lead == null)
             return Error.NotFound("lead_not_found", "Lead not found.");
 
+        var previousStatus = lead.Status;
+
         lead.Status = request.NewStatus;
         lead.UpdatedAt = DateTime.UtcNow;
 
@@ -44,6 +52,27 @@ public sealed class UpdateLeadStatusByEncryptedIdCommandHandler
         if (request.NewStatus == LeadStatus.Converted)
             lead.ConvertedAt ??= DateTime.UtcNow;
 
+        // ── Log Activity ─────────────────────────────────────────────────────
+        var activityType = request.NewStatus == LeadStatus.Closed
+            ? LeadActivityType.Closed
+            : LeadActivityType.StatusChanged;
+
+        await _activityRepository.AddAsync(new LeadActivity
+        {
+            LeadId = rawId.Value,
+            Type = activityType,
+            Summary = $"Status changed from {previousStatus} to {request.NewStatus}",
+            Note = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim(),
+            FromStatus = previousStatus,
+            ToStatus = request.NewStatus,
+            ActorAdminId = (_currentUser.IsAuthenticated && _currentUser.Id.HasValue)
+                ? _idEncryption.Encrypt(_currentUser.Id.Value)
+                : null,
+            ActorName = _currentUser.IsAuthenticated ? (_currentUser.Username ?? "Admin") : "System",
+            OccurredAt = DateTime.UtcNow,
+        }, ct);
+
+        // ── Save all in one transaction ───────────────────────────────────────
         await _leadRepository.UpdateAsync(lead, ct);
         await _unitOfWork.SaveChangesAsync(ct);
 

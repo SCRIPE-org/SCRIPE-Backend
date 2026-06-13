@@ -42,6 +42,7 @@ public abstract class EntitlementsDbContext : BaseDbContext
     public DbSet<PromotionRedemption> PromotionRedemptions => Set<PromotionRedemption>();
     public DbSet<OperationalAlert> OperationalAlerts => Set<OperationalAlert>();
     public DbSet<PlatformLead> PlatformLeads => Set<PlatformLead>();
+    public DbSet<LeadActivity> LeadActivities => Set<LeadActivity>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<InvoiceLineItem> InvoiceLineItems => Set<InvoiceLineItem>();
     public DbSet<PaymentTransaction> PaymentTransactions => Set<PaymentTransaction>();

@@ -18,7 +18,11 @@ public sealed record PlatformLeadResponse(
     DateTime? ConvertedAt,
     string? ConvertedToTenantId,
     Guid? AssignedToAdminId,
-    string? Notes
+    string? Notes,
+    // ── Discovery Intelligence ──────────────────────────────────────────────
+    string? BusinessType,
+    string? TeamSize,
+    string? PrimaryPriority
 );
 
 /// <summary>Lightweight list item for the admin lead table.</summary>
@@ -27,8 +31,13 @@ public sealed record PlatformLeadListResponse(
     string CompanyName,
     string ContactName,
     string Email,
+    string? Phone,
     string? EditionKey,
     string Status,
     string Source,
-    DateTime RequestedAt
+    DateTime RequestedAt,
+    // ── Discovery Intelligence (for table tags) ─────────────────────────────
+    string? BusinessType,
+    string? TeamSize,
+    string? PrimaryPriority
 );

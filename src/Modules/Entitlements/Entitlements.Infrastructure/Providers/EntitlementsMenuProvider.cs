@@ -205,5 +205,31 @@ public sealed class EntitlementsMenuProvider : IModuleMenuProvider
                     ),
                 }.AsReadOnly()
             ),
+            // ═══════════════════════════════════════════════════
+            //  GROUP 5: Sales CRM
+            //  Platform-only: leads pipeline, contact sales management.
+            //  Route must match the Next.js page at:
+            //    src/app/(modules)/(entitlements)/entitlements/leads/page.tsx
+            // ═══════════════════════════════════════════════════
+            new(
+                Slug: "sales-crm-group",
+                NameEn: "Sales CRM",
+                NameAr: "إدارة المبيعات",
+                Icon: "Users2",
+                SortOrder: 5,
+                Children: new List<MenuItemDefinition>
+                {
+                    new(
+                        Slug: "leads",
+                        NameEn: "Leads",
+                        NameAr: "العملاء المحتملون",
+                        Route: "/entitlements/leads",
+                        Icon: "UserPlus",
+                        SortOrder: 1,
+                        Resource: "leads",
+                        RequiresPlatformContext: true
+                    ),
+                }.AsReadOnly()
+            ),
         }.AsReadOnly();
 }

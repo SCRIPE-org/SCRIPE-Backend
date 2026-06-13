@@ -56,4 +56,24 @@ public interface IEditionRepository : IRepository<Edition, Guid>
 
     /// <summary>Add a new EditionVersion directly (avoids AsNoTracking navigation issues).</summary>
     Task AddVersionAsync(EditionVersion version, CancellationToken ct = default);
+
+    /// <summary>
+    /// Count how many non-deleted, non-retired "free" editions exist in a given category.
+    /// A free edition is one where all billing toggles are false (IsFree computed property).
+    /// Used to enforce the "only 1 free per category" rule.
+    /// </summary>
+    Task<int> CountFreeEditionsByCategoryAsync(
+        Guid categoryId,
+        Guid? excludeEditionId = null,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Get the minimum TierLevel of any non-deleted, non-retired, non-free edition in a given category.
+    /// Used to enforce the "free must be lowest tier" invariant when setting TierLevel.
+    /// Returns null when no paid editions exist in the category yet.
+    /// </summary>
+    Task<int?> GetMinPaidTierLevelByCategoryAsync(
+        Guid categoryId,
+        Guid? excludeEditionId = null,
+        CancellationToken ct = default);
 }

@@ -30,14 +30,18 @@ public sealed class GetLeadsQueryHandler
             request.Page, pageSize, request.Status, request.Search, ct);
 
         var dtos = items.Select(l => new PlatformLeadListResponse(
-            Id: _idEncryption.Encrypt(l.Id),
-            CompanyName: l.CompanyName,
-            ContactName: l.ContactName,
-            Email: l.Email,
-            EditionKey: l.EditionKey,
-            Status: l.Status.ToString(),
-            Source: l.Source.ToString(),
-            RequestedAt: l.RequestedAt
+            Id:              _idEncryption.Encrypt(l.Id),
+            CompanyName:     l.CompanyName,
+            ContactName:     l.ContactName,
+            Email:           l.Email,
+            Phone:           l.Phone,
+            EditionKey:      l.EditionKey,
+            Status:          l.Status.ToString(),
+            Source:          l.Source.ToString(),
+            RequestedAt:     l.RequestedAt,
+            BusinessType:    l.BusinessType,
+            TeamSize:        l.TeamSize,
+            PrimaryPriority: l.PrimaryPriority
         )).ToList();
 
         return new PagedResult<PlatformLeadListResponse>(dtos, total, request.Page, pageSize);
@@ -72,21 +76,24 @@ public sealed class GetLeadByIdQueryHandler
             return Error.NotFound("lead_not_found", "Lead not found.");
 
         return new PlatformLeadResponse(
-            Id: _idEncryption.Encrypt(lead.Id),
-            CompanyName: lead.CompanyName,
-            ContactName: lead.ContactName,
-            Email: lead.Email,
-            Phone: lead.Phone,
-            EditionKey: lead.EditionKey,
-            Message: lead.Message,
-            Status: lead.Status.ToString(),
-            Source: lead.Source.ToString(),
-            RequestedAt: lead.RequestedAt,
-            UpdatedAt: lead.UpdatedAt,
-            ConvertedAt: lead.ConvertedAt,
+            Id:                  _idEncryption.Encrypt(lead.Id),
+            CompanyName:         lead.CompanyName,
+            ContactName:         lead.ContactName,
+            Email:               lead.Email,
+            Phone:               lead.Phone,
+            EditionKey:          lead.EditionKey,
+            Message:             lead.Message,
+            Status:              lead.Status.ToString(),
+            Source:              lead.Source.ToString(),
+            RequestedAt:         lead.RequestedAt,
+            UpdatedAt:           lead.UpdatedAt,
+            ConvertedAt:         lead.ConvertedAt,
             ConvertedToTenantId: lead.ConvertedToTenantId,
-            AssignedToAdminId: lead.AssignedToAdminId,
-            Notes: lead.Notes
+            AssignedToAdminId:   lead.AssignedToAdminId,
+            Notes:               lead.Notes,
+            BusinessType:        lead.BusinessType,
+            TeamSize:            lead.TeamSize,
+            PrimaryPriority:     lead.PrimaryPriority
         );
     }
 }

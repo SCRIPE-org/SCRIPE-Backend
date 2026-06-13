@@ -96,6 +96,33 @@ public sealed class CreateEditionCommandHandler : IRequestHandler<CreateEditionC
         if (await _editionRepo.NameExistsAsync(request.Name, null, ct))
             return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("edition"));
 
+        // ── Free Edition Invariants ────────────────────────────────────────────
+        // Resolve CategoryId from encrypted request before we apply rules.
+        Guid? resolvedCategoryId = null;
+        if (!string.IsNullOrEmpty(request.EditionCategoryId))
+        {
+            var resolvedCatId = _idEncryption.Decrypt(request.EditionCategoryId);
+            if (resolvedCatId != Guid.Empty) resolvedCategoryId = resolvedCatId;
+        }
+
+        // Detect whether the new edition is free (all billing off).
+        var isFreeEdition = !request.AllowTrial && !request.AllowMonthly && !request.AllowYearly && !request.AllowLifetime;
+
+        if (isFreeEdition && resolvedCategoryId.HasValue)
+        {
+            // Rule 1: Only one free edition per category.
+            var existingFreeCount = await _editionRepo.CountFreeEditionsByCategoryAsync(resolvedCategoryId.Value, null, ct);
+            if (existingFreeCount > 0)
+                return Error.Conflict("free_edition_exists",
+                    "A free edition already exists in this category. Only one free edition per category is allowed.");
+
+            // Rule 2: Free tier auto-corrected to sit below the lowest paid tier.
+            var minPaidTier = await _editionRepo.GetMinPaidTierLevelByCategoryAsync(resolvedCategoryId.Value, null, ct);
+            if (minPaidTier.HasValue && request.TierLevel >= minPaidTier.Value)
+                // Override: free edition is always forced to TierLevel = minPaidTier - 1 (minimum 0).
+                request = request with { TierLevel = Math.Max(0, minPaidTier.Value - 1) };
+        }
+
         var edition = new Edition
         {
             Id = Guid.NewGuid(),

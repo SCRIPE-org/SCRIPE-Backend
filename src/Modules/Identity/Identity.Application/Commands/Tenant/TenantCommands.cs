@@ -28,7 +28,11 @@ public sealed record CreateTenantCommand(
     string? Currency,                // USD, EUR, etc. (null = USD)
     string? PromotionId,             // Encrypted promotion ID
     string? PromoCode,               // Promo code string
-    bool SkipPayment = false         // Admin override — activates subscription without payment
+    bool SkipPayment = false,        // Admin override — activates subscription without payment
+
+    // Step 4: Custom Negotiated Price (enterprise/contact-sales deals)
+    decimal? NegotiatedAmount = null,   // Custom deal price; null = use standard edition price
+    string? NegotiatedCurrency = null   // Currency for the negotiated amount; null = falls back to Currency
 ) : ICommand<CreateTenantResult>, IWebhookEmitter
 {
     public string WebhookEventType => "tenant.created";

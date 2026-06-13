@@ -23,10 +23,22 @@ public sealed record AssignEditionCommand(
     /// Use for admin-assisted billing, demos, or manual payment reconciliation.
     /// Default false — paid editions require checkout completion (GAP-03).
     /// </summary>
-    bool SkipPayment = false
+    bool SkipPayment = false,
+    /// <summary>
+    /// Admin-negotiated custom price for this subscription (enterprise/contact-sales deal).
+    /// When set, overrides the standard edition catalog price.
+    /// The subscription is stamped with IsCustomPrice = true and this amount stored.
+    /// Null = use standard edition pricing.
+    /// </summary>
+    decimal? NegotiatedAmount = null,
+    /// <summary>
+    /// Currency for the negotiated amount. Null = falls back to Currency field.
+    /// </summary>
+    string? NegotiatedCurrency = null
 ) : ICommand<string>, IInvalidatesCache, IRequireFeature, IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
     public string RequiredFeatureName => "Entitlements.Subscriptions.Enabled";
     public string WebhookEventType => "subscription.created";
 }
+

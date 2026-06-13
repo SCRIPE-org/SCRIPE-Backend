@@ -15,7 +15,7 @@ namespace Entitlements.Infrastructure.Providers;
 ///   transactions, billing, tenant_plans, user_subscriptions,
 ///   tenant_feature_definitions, tenant_plan_promotions, stripe_connect,
 ///   tenant_stripe_connect, commissions, revenue_analytics,
-///   tenant_payment_gateways, platform_stripe, payment_gateways
+///   tenant_payment_gateways, platform_stripe, payment_gateways, leads
 /// </summary>
 public sealed class EntitlementsPermissionProvider : IModulePermissionProvider
 {
@@ -344,7 +344,7 @@ public sealed class EntitlementsPermissionProvider : IModulePermissionProvider
                 "View Platform Stripe Dashboard", "عرض لوحة تحكم Stripe للمنصة",
                 "Platform Stripe", "Entitlements", "Entitlements.StripeConnect.Enabled"),
 
-            // ═══ PLATFORM LEADS (CRM) — Phase 5 ═══
+            // ═══ PLATFORM LEADS (CRM) ═══
             new("leads", "view",
                 "View the list of platform sales leads and their details.",
                 "عرض قائمة عملاء المبيعات المحتملين وتفاصيلهم.",
@@ -354,6 +354,26 @@ public sealed class EntitlementsPermissionProvider : IModulePermissionProvider
                 "Update the CRM status and internal notes of a sales lead.",
                 "تحديث حالة CRM والملاحظات الداخلية للعميل المحتمل.",
                 "Update Lead", "تعديل العميل المحتمل",
+                "Leads Management", "Entitlements", null),
+            new("leads", "convert",
+                "Convert a qualified sales lead into a live tenant and assign an edition.",
+                "تحويل عميل محتمل مؤهل إلى مستأجر نشط وتعيين إصدار له.",
+                "Convert Lead to Tenant", "تحويل عميل محتمل إلى مستأجر",
+                "Leads Management", "Entitlements", null),
+            new("leads", "delete",
+                "Soft-delete (close) a sales lead from the CRM pipeline.",
+                "حذف (إغلاق) عميل محتمل من خط أنابيب CRM.",
+                "Delete Lead", "حذف العميل المحتمل",
+                "Leads Management", "Entitlements", null),
+            new("leads", "create",
+                "Manually create a new sales lead from the admin CRM panel.",
+                "إنشاء عميل محتمل جديد يدوياً من لوحة تحكم CRM.",
+                "Create Lead", "إنشاء عميل محتمل",
+                "Leads Management", "Entitlements", null),
+            new("leads", "assign",
+                "Assign or reassign a lead to a specific admin for follow-up.",
+                "تعيين أو إعادة تعيين عميل محتمل لمسؤول معين للمتابعة.",
+                "Assign Lead", "تعيين العميل المحتمل",
                 "Leads Management", "Entitlements", null),
         }.AsReadOnly();
 }

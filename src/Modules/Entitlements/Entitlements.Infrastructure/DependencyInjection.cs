@@ -74,6 +74,7 @@ public static class DependencyInjection
         services.AddScoped<IPaymentTransactionRepository, PaymentTransactionRepository>();
         services.AddScoped<IOperationalAlertRepository, OperationalAlertRepository>();
         services.AddScoped<IPlatformLeadRepository, PlatformLeadRepository>();
+        services.AddScoped<ILeadActivityRepository, LeadActivityRepository>();
 
         // ── Tier 2: User Subscription System ──
         services.AddScoped<ITenantPlanRepository, TenantPlanRepository>();

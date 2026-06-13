@@ -3,8 +3,13 @@ using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
+using Entitlements.Application.Commands.Leads.AssignLead;
+using Entitlements.Application.Commands.Leads.BulkUpdateLeadStatus;
+using Entitlements.Application.Commands.Leads.ConvertLeadToTenant;
+using Entitlements.Application.Commands.Leads.CreateLead;
 using Entitlements.Application.Commands.Leads.UpdateLeadStatus;
 using Entitlements.Application.Queries.Leads;
+using Entitlements.Application.Queries.Leads.GetLeadActivity;
 using Entitlements.Domain.Entities;
 using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
@@ -14,12 +19,18 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace API.Controllers;
 
 /// <summary>
-/// Admin API for managing platform sales leads (Phase 5).
+/// Admin API for managing platform sales leads.
 ///
 /// Endpoints:
-///   GET    /api/v1/leads              → Paginated list with filter/search
-///   GET    /api/v1/leads/{id}         → Full lead detail
-///   PUT    /api/v1/leads/{id}/status  → Transition CRM status
+///   GET    /api/v1/leads                        → Paginated list with filter/search
+///   GET    /api/v1/leads/{id}                   → Full lead detail
+///   GET    /api/v1/leads/{id}/activity          → Ordered activity timeline
+///   POST   /api/v1/leads                        → Admin-created lead (Source=Admin)
+///   POST   /api/v1/leads/bulk-status            → Bulk update status on multiple leads
+///   PUT    /api/v1/leads/{id}/status            → Transition CRM status
+///   PUT    /api/v1/leads/{id}/assign            → Assign lead to an admin
+///   POST   /api/v1/leads/{id}/convert-to-tenant → Convert lead into live tenant
+///   DELETE /api/v1/leads/{id}                   → Soft-delete a lead
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -34,6 +45,39 @@ public class LeadsController : ControllerBase
     public LeadsController(ISender mediator)
     {
         _mediator = mediator;
+    }
+
+    // ── Admin Create Lead ─────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Create a new sales lead from the admin CRM panel.
+    /// Sets Source = Admin. Skips daily cap and deduplication checks.
+    /// </summary>
+    [HttpPost]
+    [AdminOnly]
+    [PermissionRequired("leads.create")]
+    public async Task<IActionResult> CreateLead(
+        [FromBody] CreateLeadRequest body,
+        CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(
+            new CreateLeadCommand(
+                CompanyName:     body.CompanyName,
+                ContactName:     body.ContactName,
+                Email:           body.Email,
+                Phone:           body.Phone,
+                EditionKey:      body.EditionKey,
+                Message:         body.Message,
+                Notes:           body.Notes,
+                BusinessType:    body.BusinessType,
+                TeamSize:        body.TeamSize,
+                PrimaryPriority: body.PrimaryPriority
+            ), ct);
+
+        if (!result.IsSuccess)
+            return BadRequest(result.Error);
+
+        return Created($"api/v1/leads/{result.Value}", new { id = result.Value });
     }
 
     // ── List ──────────────────────────────────────────────────────────────────
@@ -131,11 +175,211 @@ public class LeadsController : ControllerBase
 
         return Ok(new { success = true });
     }
+
+    // ── Assign Lead ───────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Assign a lead to a specific admin (or unassign by passing null adminId).
+    /// Logs an Assigned activity entry on the lead.
+    /// </summary>
+    [HttpPut("{id}/assign")]
+    [AdminOnly]
+    [PermissionRequired("leads.assign")]
+    public async Task<IActionResult> AssignLead(
+        string id,
+        [FromBody] AssignLeadRequest body,
+        CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(
+            new AssignLeadCommand(id, body.AdminId, body.Note), ct);
+
+        if (!result.IsSuccess)
+        {
+            if (result.Error?.Code == "lead_not_found")
+                return NotFound(result.Error);
+            return BadRequest(result.Error);
+        }
+
+        return Ok(new { success = true });
+    }
+
+    // ── Convert to Tenant ─────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Convert a qualified lead into a live tenant + admin user.
+    ///
+    /// Returns the tenant ID, admin setup URL, and subscription ID on success.
+    /// The admin should share the setup URL with the prospect so they can set their password.
+    /// </summary>
+    [HttpPost("{id}/convert-to-tenant")]
+    [AdminOnly]
+    [PermissionRequired("leads.convert")]      // CRM: can view/manage leads
+    [PermissionRequired("tenants.create")]     // security: also requires tenant-creation privilege
+    public async Task<IActionResult> ConvertToTenant(
+        string id,
+        [FromBody] ConvertLeadToTenantRequest body,
+        CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(
+            new ConvertLeadToTenantCommand(
+                LeadId: id,
+                EditionId: body.EditionId,
+                TenantCode: body.TenantCode,
+                AdminEmail: body.AdminEmail,
+                SubscriptionType: body.SubscriptionType,
+                Currency: body.Currency,
+                ConversionNote: body.ConversionNote,
+                NegotiatedAmount: body.NegotiatedAmount,
+                NegotiatedCurrency: body.NegotiatedCurrency
+            ), ct);
+
+        if (!result.IsSuccess)
+        {
+            return result.Error?.Code switch
+            {
+                "lead_not_found"       => NotFound(result.Error),
+                "lead_already_converted" => Conflict(result.Error),
+                "lead_is_closed"       => Conflict(result.Error),
+                _                      => BadRequest(result.Error),
+            };
+        }
+
+        return Ok(result.Value);
+    }
+
+    // ── Soft Delete ───────────────────────────────────────────────────────────
+
+    /// <summary>Soft-delete a lead (moves to recycle bin / hidden from list).</summary>
+    [HttpDelete("{id}")]
+    [AdminOnly]
+    [PermissionRequired("leads.delete")]
+    public async Task<IActionResult> DeleteLead(
+        string id,
+        CancellationToken ct = default)
+    {
+        // For now dispatch UpdateStatus to Closed to simulate soft delete
+        // TODO: Add a dedicated SoftDeleteLeadCommand when lead_recycle_bin feature is built
+        var result = await _mediator.Send(
+            new UpdateLeadStatusByEncryptedIdCommand(id, LeadStatus.Closed, "Deleted by admin."), ct);
+
+        if (!result.IsSuccess)
+        {
+            if (result.Error?.Code == "lead_not_found")
+                return NotFound(result.Error);
+            return BadRequest(result.Error);
+        }
+
+        return Ok(new { success = true });
+    }
+
+    // ── Bulk Status Update ──────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Bulk-update the CRM status of multiple leads in one request.
+    /// Returns a summary of updated / not-found / skipped counts.
+    /// Converted leads are protected and will be counted as skipped.
+    /// Max 100 lead IDs per call.
+    /// </summary>
+    [HttpPost("bulk-status")]
+    [AdminOnly]
+    [PermissionRequired("leads.update")]
+    public async Task<IActionResult> BulkUpdateStatus(
+        [FromBody] BulkLeadsStatusRequest body,
+        CancellationToken ct = default)
+    {
+        if (body.LeadIds == null || body.LeadIds.Count == 0)
+            return BadRequest(new { error = "no_ids", message = "At least one lead ID is required." });
+
+        if (!Enum.TryParse<LeadStatus>(body.Status, ignoreCase: true, out var newStatus))
+            return BadRequest(new { error = "invalid_status", message = $"Status '{body.Status}' is not valid." });
+
+        var result = await _mediator.Send(
+            new BulkUpdateLeadStatusCommand(body.LeadIds, newStatus, body.Notes), ct);
+
+        if (!result.IsSuccess)
+            return BadRequest(result.Error);
+
+        return Ok(result.Value);
+    }
+
+    // ── Activity Timeline ─────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Get the ordered activity timeline for a lead (oldest first).
+    /// Each entry records a status change, note, assignment, or conversion.
+    /// </summary>
+    [HttpGet("{id}/activity")]
+    [AdminOnly]
+    [PermissionRequired("leads.view")]
+    public async Task<IActionResult> GetActivity(string id, CancellationToken ct)
+    {
+        var result = await _mediator.Send(new GetLeadActivityQuery(id), ct);
+
+        if (!result.IsSuccess)
+        {
+            if (result.Error?.Code == "lead_not_found")
+                return NotFound(result.Error);
+            return BadRequest(result.Error);
+        }
+
+        return Ok(result.Value);
+    }
 }
 
 /// <summary>Request body for PUT /leads/{id}/status.</summary>
 public sealed record UpdateLeadStatusRequest(
-    /// <summary>One of: New, Contacted, Qualified, Converted, Closed</summary>
+    // One of: New, Contacted, Qualified, Converted, Closed
     string Status,
+    string? Notes = null
+);
+
+/// <summary>Request body for POST /leads/{id}/convert-to-tenant.</summary>
+public sealed record ConvertLeadToTenantRequest(
+    // Encrypted edition ID to assign. Null = resolve from lead's EditionKey.
+    string? EditionId = null,
+    // Tenant slug. Null = auto-generated from company name.
+    string? TenantCode = null,
+    // Admin email. Null = use lead email.
+    string? AdminEmail = null,
+    // Monthly | Yearly | Lifetime. Null = edition default.
+    string? SubscriptionType = null,
+    // Currency code (e.g. USD). Null = USD.
+    string? Currency = null,
+    // Optional note logged on the lead upon conversion.
+    string? ConversionNote = null,
+    // Enterprise custom price (e.g. 12000). Null = standard edition price.
+    decimal? NegotiatedAmount = null,
+    // Currency for the negotiated amount (e.g. "USD", "EUR"). Null = falls back to Currency.
+    string? NegotiatedCurrency = null
+);
+
+/// <summary>Request body for POST /leads (admin-created lead).</summary>
+public sealed record CreateLeadRequest(
+    string CompanyName,
+    string ContactName,
+    string Email,
+    string? Phone = null,
+    string? EditionKey = null,
+    string? Message = null,
+    string? Notes = null,
+    string? BusinessType = null,
+    string? TeamSize = null,
+    string? PrimaryPriority = null
+);
+
+/// <summary>Request body for PUT /leads/{id}/assign.</summary>
+public sealed record AssignLeadRequest(
+    // Encrypted admin ID. Null = unassign.
+    string? AdminId = null,
+    string? Note = null
+);
+
+/// <summary>Request body for POST /leads/bulk-status.</summary>
+public sealed record BulkLeadsStatusRequest(
+    // List of encrypted lead IDs (max 100).
+    IReadOnlyList<string> LeadIds,
+    // Target status: New | Contacted | Qualified | Closed
+    string Status,
+    // Optional note appended to each lead's activity log.
     string? Notes = null
 );

@@ -16,6 +16,10 @@ public sealed class NullEmailSender : IEmailSender
         _logger = logger;
     }
 
+    /// <inheritdoc />
+    /// <remarks>Returns self — NullEmailSender discards all email regardless of role.</remarks>
+    public IEmailSender ForRole(EmailSenderRole role) => this;
+
     public Task SendEmailAsync(
         string recipient,
         string subject,
