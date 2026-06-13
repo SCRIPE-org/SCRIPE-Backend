@@ -63,20 +63,20 @@ public sealed class CreateLeadCommandHandler
         // ── Create lead ────────────────────────────────────────────────────────
         var lead = new PlatformLead
         {
-            Id              = Guid.NewGuid(),
-            CompanyName     = company,
-            ContactName     = request.ContactName.Trim(),
-            Email           = email,
-            Phone           = request.Phone?.Trim(),
-            EditionKey      = request.EditionKey?.Trim().ToLowerInvariant(),
-            Message         = request.Message?.Trim(),
-            Notes           = request.Notes?.Trim(),
-            Status          = LeadStatus.New,
-            Source          = LeadSource.Admin,
-            RequestedAt     = DateTime.UtcNow,
-            UpdatedAt       = DateTime.UtcNow,
-            BusinessType    = request.BusinessType?.Trim().ToLowerInvariant(),
-            TeamSize        = request.TeamSize?.Trim(),
+            Id = Guid.NewGuid(),
+            CompanyName = company,
+            ContactName = request.ContactName.Trim(),
+            Email = email,
+            Phone = request.Phone?.Trim(),
+            EditionKey = request.EditionKey?.Trim().ToLowerInvariant(),
+            Message = request.Message?.Trim(),
+            Notes = request.Notes?.Trim(),
+            Status = LeadStatus.New,
+            Source = LeadSource.Admin,
+            RequestedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow,
+            BusinessType = request.BusinessType?.Trim().ToLowerInvariant(),
+            TeamSize = request.TeamSize?.Trim(),
             PrimaryPriority = request.PrimaryPriority?.Trim().ToLowerInvariant(),
         };
 
@@ -89,10 +89,10 @@ public sealed class CreateLeadCommandHandler
 
         await _activityRepository.AddAsync(new LeadActivity
         {
-            LeadId    = lead.Id,
-            Type      = LeadActivityType.Submitted,
-            Summary   = $"Lead created manually by admin ({actorName})",
-            ToStatus  = LeadStatus.New,
+            LeadId = lead.Id,
+            Type = LeadActivityType.Submitted,
+            Summary = $"Lead created manually by admin ({actorName})",
+            ToStatus = LeadStatus.New,
             ActorName = actorName,
             ActorAdminId = (_currentUser.IsAuthenticated && _currentUser.Id.HasValue)
                 ? _idEncryption.Encrypt(_currentUser.Id.Value)

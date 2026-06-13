@@ -62,15 +62,15 @@ public class LeadsController : ControllerBase
     {
         var result = await _mediator.Send(
             new CreateLeadCommand(
-                CompanyName:     body.CompanyName,
-                ContactName:     body.ContactName,
-                Email:           body.Email,
-                Phone:           body.Phone,
-                EditionKey:      body.EditionKey,
-                Message:         body.Message,
-                Notes:           body.Notes,
-                BusinessType:    body.BusinessType,
-                TeamSize:        body.TeamSize,
+                CompanyName: body.CompanyName,
+                ContactName: body.ContactName,
+                Email: body.Email,
+                Phone: body.Phone,
+                EditionKey: body.EditionKey,
+                Message: body.Message,
+                Notes: body.Notes,
+                BusinessType: body.BusinessType,
+                TeamSize: body.TeamSize,
                 PrimaryPriority: body.PrimaryPriority
             ), ct);
 
@@ -237,10 +237,10 @@ public class LeadsController : ControllerBase
         {
             return result.Error?.Code switch
             {
-                "lead_not_found"       => NotFound(result.Error),
+                "lead_not_found" => NotFound(result.Error),
                 "lead_already_converted" => Conflict(result.Error),
-                "lead_is_closed"       => Conflict(result.Error),
-                _                      => BadRequest(result.Error),
+                "lead_is_closed" => Conflict(result.Error),
+                _ => BadRequest(result.Error),
             };
         }
 

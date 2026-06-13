@@ -115,8 +115,14 @@ public sealed class AssignEditionSelfServiceCommandHandler(
         var billingCycle = subType == SubscriptionType.Yearly ? BillingCycle.Yearly : BillingCycle.Monthly;
         var editionPrice = await priceRepo.GetAsync(editionId, request.Currency, billingCycle, ct);
         if (editionPrice == null)
+        {
+            // Fall back to USD price
+            editionPrice = await priceRepo.GetAsync(editionId, Currency.USD, billingCycle, ct);
+        }
+
+        if (editionPrice == null)
             return Error.NotFound("price_not_found",
-                $"No {request.Currency} {billingCycle} price configured for this edition.");
+                $"No price configured for this edition (not even USD).");
 
         var pricing = await pricingService.CalculateAsync(editionId, request.Currency, subType, tenantId, ct);
 
@@ -157,11 +163,11 @@ public sealed class AssignEditionSelfServiceCommandHandler(
                 SubscriptionId = subscription.Id,
                 EditionName = edition.DisplayNameEn ?? edition.Name,
                 AmountInSmallestUnit = CurrencyHelper.ToSmallestUnit(
-                    editionPrice.Amount, pricing.Currency.ToString()),
+                    pricing.TotalAmount, pricing.Currency.ToString()),
                 Currency = pricing.Currency.ToString().ToLowerInvariant(),
                 BillingInterval = subType == SubscriptionType.Yearly ? "year" : "month",
                 CustomerEmail = request.CustomerEmail,
-                GatewayPriceId = editionPrice.StripePriceId,   // pre-synced catalog Price (§2.2)
+                GatewayPriceId = request.Currency == editionPrice.Currency ? editionPrice.StripePriceId : null,   // pre-synced catalog Price (§2.2)
                 TrialPeriodDays = isTrial ? edition.TrialDurationDays : null,
                 AllowPromotionCodes = true,                    // promo codes ONLY on Stripe's page
                 SuccessUrl = $"{fe}/signup/finalize?session_id={{CHECKOUT_SESSION_ID}}",

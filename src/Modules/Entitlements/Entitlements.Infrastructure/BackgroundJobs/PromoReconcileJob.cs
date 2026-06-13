@@ -30,10 +30,10 @@ public sealed class PromoReconcileJob : IAutoRegisteredJob
         ILogger<PromoReconcileJob> logger)
     {
         _serviceProvider = serviceProvider;
-        _logger          = logger;
+        _logger = logger;
     }
 
-    public string JobId         => "entitlements-promo-reconcile";
+    public string JobId => "entitlements-promo-reconcile";
     public string CronExpression => "30 2 * * *";    // 02:30 UTC daily
 
     public async Task ExecuteAsync(CancellationToken ct = default)

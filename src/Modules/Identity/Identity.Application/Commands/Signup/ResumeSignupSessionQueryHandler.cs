@@ -37,13 +37,13 @@ public sealed class ResumeSignupSessionQueryHandler
         // Map status enum to the canonical lowercase strings the frontend expects
         var statusStr = session.Status switch
         {
-            SignupSessionStatus.Pending         => "pending",
+            SignupSessionStatus.Pending => "pending",
             SignupSessionStatus.AwaitingPayment => "awaiting_payment",
-            SignupSessionStatus.Active          => "active",
-            SignupSessionStatus.Consumed        => "consumed",
-            SignupSessionStatus.Failed          => "failed",
-            SignupSessionStatus.Abandoned       => "abandoned",
-            _                                  => "unknown",
+            SignupSessionStatus.Active => "active",
+            SignupSessionStatus.Consumed => "consumed",
+            SignupSessionStatus.Failed => "failed",
+            SignupSessionStatus.Abandoned => "abandoned",
+            _ => "unknown",
         };
 
         // BillingCycle stored as opaque int: 2 = Yearly, anything else = Monthly

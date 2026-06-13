@@ -42,7 +42,8 @@ public static class ModuleRegistration
         var isMonolith = string.IsNullOrEmpty(moduleName);
 
         // Collect mediator assembly markers for active modules
-        var mediatorAssemblies = new List<Type>();
+        var mediatorAssemblies = new List<Type> { typeof(ModuleRegistration) };
+
 
         if (isMonolith || moduleName.Equals("Identity", StringComparison.OrdinalIgnoreCase))
         {

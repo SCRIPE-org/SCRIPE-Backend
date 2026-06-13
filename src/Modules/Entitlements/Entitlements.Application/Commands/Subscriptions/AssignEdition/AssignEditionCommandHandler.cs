@@ -352,18 +352,18 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
             if (Enum.TryParse<Currency>(negotiatedCurrencyStr, ignoreCase: true, out var parsedCurrency))
                 finalCurrency = parsedCurrency;
 
-            finalBaseAmount     = request.NegotiatedAmount!.Value;
-            finalTotalAmount    = request.NegotiatedAmount.Value;
-            finalExchangeRate   = pricing.ExchangeRateToUsd; // best available rate for USD normalization
+            finalBaseAmount = request.NegotiatedAmount!.Value;
+            finalTotalAmount = request.NegotiatedAmount.Value;
+            finalExchangeRate = pricing.ExchangeRateToUsd; // best available rate for USD normalization
             finalTotalAmountUsd = Math.Round(finalTotalAmount * finalExchangeRate, 2);
         }
         else
         {
             // Standard catalog pricing
-            finalBaseAmount     = pricing.BaseAmount;
-            finalTotalAmount    = pricing.TotalAmount - promoDiscount;
+            finalBaseAmount = pricing.BaseAmount;
+            finalTotalAmount = pricing.TotalAmount - promoDiscount;
             finalTotalAmountUsd = pricing.TotalAmountUsd - (promoDiscount * pricing.ExchangeRateToUsd);
-            finalExchangeRate   = pricing.ExchangeRateToUsd;
+            finalExchangeRate = pricing.ExchangeRateToUsd;
         }
 
         var subscription = new TenantSubscription

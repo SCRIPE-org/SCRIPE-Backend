@@ -38,10 +38,10 @@ public sealed class StripeCatalogSyncService : IStripeCatalogSyncService
         ILogger<StripeCatalogSyncService> logger)
     {
         _promotionRepo = promotionRepo;
-        _editionRepo   = editionRepo;
-        _unitOfWork    = unitOfWork;
-        _stripe        = stripe.Value;
-        _logger        = logger;
+        _editionRepo = editionRepo;
+        _unitOfWork = unitOfWork;
+        _stripe = stripe.Value;
+        _logger = logger;
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -187,8 +187,8 @@ public sealed class StripeCatalogSyncService : IStripeCatalogSyncService
             }
 
             // ── Step 3: Mark synced ──
-            promotion.SyncStatus   = PromoSyncStatus.Synced;
-            promotion.SyncError    = null;
+            promotion.SyncStatus = PromoSyncStatus.Synced;
+            promotion.SyncError = null;
             promotion.LastSyncedAt = DateTime.UtcNow;
 
             _logger.LogInformation(
@@ -198,14 +198,14 @@ public sealed class StripeCatalogSyncService : IStripeCatalogSyncService
         catch (StripeException ex)
         {
             promotion.SyncStatus = PromoSyncStatus.Failed;
-            promotion.SyncError  = $"Stripe error {ex.StripeError?.Code}: {ex.Message}";
+            promotion.SyncError = $"Stripe error {ex.StripeError?.Code}: {ex.Message}";
             _logger.LogError(ex,
                 "[StripeCatalogSync] Stripe error syncing promotion {PromoId}", promotion.Id);
         }
         catch (Exception ex)
         {
             promotion.SyncStatus = PromoSyncStatus.Failed;
-            promotion.SyncError  = ex.Message;
+            promotion.SyncError = ex.Message;
             _logger.LogError(ex,
                 "[StripeCatalogSync] Unexpected error syncing promotion {PromoId}", promotion.Id);
         }
@@ -224,31 +224,31 @@ public sealed class StripeCatalogSyncService : IStripeCatalogSyncService
 
         var options = new CouponCreateOptions
         {
-            Name     = promotion.Name,
+            Name = promotion.Name,
             Currency = promotion.Type == PromotionType.FixedAmount
                 ? promotion.DiscountCurrency!.Value.ToString().ToLowerInvariant()
                 : null,
-            AmountOff      = promotion.Type == PromotionType.FixedAmount
+            AmountOff = promotion.Type == PromotionType.FixedAmount
                 ? (long)(promotion.DiscountValue * 100)
                 : null,
-            PercentOff     = promotion.Type == PromotionType.Percentage
+            PercentOff = promotion.Type == PromotionType.Percentage
                 ? promotion.DiscountValue
                 : null,
-            Duration       = MapDuration(promotion.DurationType),
+            Duration = MapDuration(promotion.DurationType),
             DurationInMonths = promotion.DurationType == PromotionDurationType.Months
                 ? promotion.DurationMonths
                 : null,
             MaxRedemptions = promotion.MaxRedemptions,
-            RedeemBy       = promotion.ValidUntil,
+            RedeemBy = promotion.ValidUntil,
             Metadata = new Dictionary<string, string>
             {
                 ["scripe_promotion_id"] = promotion.Id.ToString(),
-                ["edition_id"]          = promotion.EditionId.ToString(),
+                ["edition_id"] = promotion.EditionId.ToString(),
             },
         };
 
         var service = new CouponService();
-        var coupon  = await service.CreateAsync(options, cancellationToken: ct);
+        var coupon = await service.CreateAsync(options, cancellationToken: ct);
         return coupon.Id;
     }
 
@@ -266,8 +266,8 @@ public sealed class StripeCatalogSyncService : IStripeCatalogSyncService
 
         var options = new PromotionCodeCreateOptions
         {
-            Code     = promotion.PromoCode,
-            Active   = promotion.IsActive,
+            Code = promotion.PromoCode,
+            Active = promotion.IsActive,
             MaxRedemptions = promotion.MaxRedemptions,
             ExpiresAt = promotion.ValidUntil,
             Metadata = new Dictionary<string, string>
@@ -278,7 +278,7 @@ public sealed class StripeCatalogSyncService : IStripeCatalogSyncService
         // The "coupon" parameter must be set — use AddExtraParam for SDK version compatibility
         options.AddExtraParam("coupon", couponId);
 
-        var service   = new PromotionCodeService();
+        var service = new PromotionCodeService();
         var promoCode = await service.CreateAsync(options, cancellationToken: ct);
         return promoCode.Id;
     }
@@ -292,14 +292,14 @@ public sealed class StripeCatalogSyncService : IStripeCatalogSyncService
     private static void MarkNotSyncable(EditionPromotion promotion, string reason)
     {
         promotion.SyncStatus = PromoSyncStatus.NotSyncable;
-        promotion.SyncError  = reason;
+        promotion.SyncError = reason;
     }
 
     private static string MapDuration(PromotionDurationType type) => type switch
     {
-        PromotionDurationType.Once    => "once",
+        PromotionDurationType.Once => "once",
         PromotionDurationType.Forever => "forever",
-        PromotionDurationType.Months  => "repeating",
-        _                             => "once",
+        PromotionDurationType.Months => "repeating",
+        _ => "once",
     };
 }

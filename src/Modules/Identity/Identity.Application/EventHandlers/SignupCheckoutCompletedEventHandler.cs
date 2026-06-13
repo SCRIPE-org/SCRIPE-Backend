@@ -109,8 +109,8 @@ public sealed class SignupCheckoutCompletedEventHandler
                     tenant = await _tenantRepository.GetByIdAsync(sessionTenantId.Value, CancellationToken.None);
 
                 var tenantName = tenant?.Name ?? sessionEmail;
-                var subdomain  = tenant?.Code?.ToLowerInvariant() ?? string.Empty;
-                var loginUrl   = string.IsNullOrWhiteSpace(subdomain) || string.IsNullOrWhiteSpace(_tenancySettings.PlatformDomain)
+                var subdomain = tenant?.Code?.ToLowerInvariant() ?? string.Empty;
+                var loginUrl = string.IsNullOrWhiteSpace(subdomain) || string.IsNullOrWhiteSpace(_tenancySettings.PlatformDomain)
                     ? $"https://app.{_tenancySettings.PlatformDomain ?? "scripe.io"}"
                     : $"https://{subdomain}.{_tenancySettings.PlatformDomain}";
 

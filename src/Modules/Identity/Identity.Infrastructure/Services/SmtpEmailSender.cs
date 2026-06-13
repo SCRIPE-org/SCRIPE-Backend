@@ -261,10 +261,10 @@ public sealed class SmtpEmailSender : IEmailSender
             "PasswordResetMagicLink" => BuildPasswordResetMagicLinkTemplate(data),
 
             // ── Self-Service Signup Templates ──
-            "WelcomeSelfService"       => BuildWelcomeSelfServiceTemplate(data),
-            "SignupCheckoutCreated"    => BuildSignupCheckoutCreatedTemplate(data),
-            "SignupCheckoutCompleted"  => BuildSignupCheckoutCompletedTemplate(data),
-            "SignupContactSales"       => BuildSignupContactSalesTemplate(data),
+            "WelcomeSelfService" => BuildWelcomeSelfServiceTemplate(data),
+            "SignupCheckoutCreated" => BuildSignupCheckoutCreatedTemplate(data),
+            "SignupCheckoutCompleted" => BuildSignupCheckoutCompletedTemplate(data),
+            "SignupContactSales" => BuildSignupContactSalesTemplate(data),
 
             _ => (
                 "Notification — SCRIPE",
@@ -410,11 +410,11 @@ public sealed class SmtpEmailSender : IEmailSender
     /// </summary>
     private (string Subject, string Body) BuildWelcomeSelfServiceTemplate(IDictionary<string, string> data)
     {
-        var tenantName   = data.TryGetValue("TenantName", out var tn) ? tn : "Your Workspace";
-        var adminName    = data.TryGetValue("AdminName",  out var an) ? an : "there";
-        var subdomain    = data.TryGetValue("Subdomain",  out var sd) ? sd : "";
-        var loginUrl     = data.TryGetValue("LoginUrl",   out var lu) ? lu : "#";
-        var editionName  = data.TryGetValue("EditionName", out var en) ? en : "Free";
+        var tenantName = data.TryGetValue("TenantName", out var tn) ? tn : "Your Workspace";
+        var adminName = data.TryGetValue("AdminName", out var an) ? an : "there";
+        var subdomain = data.TryGetValue("Subdomain", out var sd) ? sd : "";
+        var loginUrl = data.TryGetValue("LoginUrl", out var lu) ? lu : "#";
+        var editionName = data.TryGetValue("EditionName", out var en) ? en : "Free";
 
         return (
             $"Your {tenantName} workspace is live! 🎉",
@@ -452,13 +452,13 @@ public sealed class SmtpEmailSender : IEmailSender
     /// </summary>
     private (string Subject, string Body) BuildSignupCheckoutCreatedTemplate(IDictionary<string, string> data)
     {
-        var adminName    = data.TryGetValue("AdminName",    out var an) ? an : "there";
-        var tenantName   = data.TryGetValue("TenantName",   out var tn) ? tn : "Your Workspace";
-        var editionName  = data.TryGetValue("EditionName",  out var en) ? en : "Subscription";
-        var checkoutUrl  = data.TryGetValue("CheckoutUrl",  out var cu) ? cu : "#";
+        var adminName = data.TryGetValue("AdminName", out var an) ? an : "there";
+        var tenantName = data.TryGetValue("TenantName", out var tn) ? tn : "Your Workspace";
+        var editionName = data.TryGetValue("EditionName", out var en) ? en : "Subscription";
+        var checkoutUrl = data.TryGetValue("CheckoutUrl", out var cu) ? cu : "#";
         var billingCycle = data.TryGetValue("BillingCycle", out var bc) ? bc : "Monthly";
-        var amount       = data.TryGetValue("Amount",       out var am) ? am : "—";
-        var currency     = data.TryGetValue("Currency",     out var cr) ? cr : "USD";
+        var amount = data.TryGetValue("Amount", out var am) ? am : "—";
+        var currency = data.TryGetValue("Currency", out var cr) ? cr : "USD";
 
         return (
             $"Complete your {editionName} subscription — SCRIPE",
@@ -493,11 +493,11 @@ public sealed class SmtpEmailSender : IEmailSender
     /// </summary>
     private (string Subject, string Body) BuildSignupCheckoutCompletedTemplate(IDictionary<string, string> data)
     {
-        var adminName   = data.TryGetValue("AdminName",   out var an) ? an : "there";
-        var tenantName  = data.TryGetValue("TenantName",  out var tn) ? tn : "Your Workspace";
+        var adminName = data.TryGetValue("AdminName", out var an) ? an : "there";
+        var tenantName = data.TryGetValue("TenantName", out var tn) ? tn : "Your Workspace";
         var editionName = data.TryGetValue("EditionName", out var en) ? en : "Subscription";
-        var loginUrl    = data.TryGetValue("LoginUrl",    out var lu) ? lu : "#";
-        var subdomain   = data.TryGetValue("Subdomain",   out var sd) ? sd : "";
+        var loginUrl = data.TryGetValue("LoginUrl", out var lu) ? lu : "#";
+        var subdomain = data.TryGetValue("Subdomain", out var sd) ? sd : "";
 
         return (
             $"Payment confirmed — your {tenantName} workspace is live! 🎉",
@@ -535,10 +535,10 @@ public sealed class SmtpEmailSender : IEmailSender
     /// </summary>
     private (string Subject, string Body) BuildSignupContactSalesTemplate(IDictionary<string, string> data)
     {
-        var adminName   = data.TryGetValue("AdminName",   out var an) ? an : "there";
-        var tenantName  = data.TryGetValue("TenantName",  out var tn) ? tn : "Your Organization";
+        var adminName = data.TryGetValue("AdminName", out var an) ? an : "there";
+        var tenantName = data.TryGetValue("TenantName", out var tn) ? tn : "Your Organization";
         var editionName = data.TryGetValue("EditionName", out var en) ? en : "Enterprise";
-        var email       = data.TryGetValue("Email",       out var em) ? em : "";
+        var email = data.TryGetValue("Email", out var em) ? em : "";
 
         return (
             $"We received your {editionName} request — SCRIPE",

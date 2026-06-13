@@ -2,8 +2,10 @@ using Entitlements.Application.Commands.Subscriptions.AssignEdition;
 using Entitlements.Application.Commands.Subscriptions.AssignEditionSelfService;
 using Entitlements.Application.Commands.Subscriptions.CancelPendingSignupCheckout;
 using Entitlements.Application.Commands.Leads.SubmitContactSalesLead;
+using Entitlements.Application.Queries.Editions.GetSignupRecommendation;
 using Asp.Versioning;
 using API.Helpers;
+using API.Handlers;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Domain.Enums;
@@ -244,180 +246,27 @@ public class SelfServiceSignupController : ControllerBase
         [FromBody] SelfServiceSignupRequest body,
         CancellationToken ct)
     {
-        // ── Resolve checkout mode from the edition (Host layer can reference both modules) ──
-        var checkoutMode = "free";
-        if (!string.IsNullOrWhiteSpace(body.EditionId))
-        {
-            try
-            {
-                var currency = body.Currency ?? "USD";
-                var lang = body.DefaultLocale ?? "en";
-                var editions = await _editionProvider.GetPublicEditionsAsync(null, currency, lang, ct);
-                var matchingEdition = editions?.FirstOrDefault(e =>
-                    e.Id.Equals(body.EditionId, StringComparison.OrdinalIgnoreCase));
-
-                if (matchingEdition != null)
-                {
-                    checkoutMode = matchingEdition.CheckoutMode?.ToLowerInvariant() ?? "free";
-                }
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Register: failed to resolve checkout mode for EditionId {EditionId}; defaulting to 'free'", body.EditionId);
-            }
-        }
-
-        // Reject contact-sales editions early
-        if (checkoutMode == "contact-sales")
-        {
-            return BadRequest(new { error = "contact_sales_required", message = "This edition requires a sales conversation. Use POST /auth/signup/contact-sales instead." });
-        }
-
-        var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
-        var result = await _mediator.Send(
-            new RegisterTenantSelfServiceCommand(
-                EditionId: body.EditionId,
-                BillingCycle: body.BillingCycle,
-                Currency: body.Currency,
-                FullName: body.FullName,
-                Email: body.Email,
-                Password: body.Password,
-                AcceptTerms: body.AcceptTerms,
-                MarketingOptIn: body.MarketingOptIn,
-                EmailVerificationToken: body.EmailVerificationToken,
-                WorkspaceName: body.WorkspaceName,
-                Subdomain: body.Subdomain,
-                Username: body.Username,
-                Region: body.Region,
-                DefaultLocale: body.DefaultLocale,
-                Timezone: body.Timezone,
-                DeviceInfo: Request.Headers.UserAgent.ToString(),
-                IpAddress: ip,
-                CheckoutMode: checkoutMode,
-                BusinessType: body.BusinessType,
-                TeamSize: body.TeamSize,
-                PrimaryPriority: body.PrimaryPriority
-            ),
-            ct);
+        var result = await _mediator.Send(new RegisterSelfServiceSagaCommand(
+            Request: body,
+            IpAddress: HttpContext.Connection.RemoteIpAddress?.ToString(),
+            UserAgent: Request.Headers.UserAgent.ToString(),
+            GeoIpCountry: GeoIpHelper.DetectCountry(Request)
+        ), ct);
 
         if (!result.IsSuccess)
-            return BadRequest(result.Error);
-
-        // ── Saga Phase 2: Assign Edition (Entitlements) ──────────────────────────
-        // The handler created Tenant + Roles + Admin (Identity-only, clean architecture).
-        // Free mode: activates the subscription immediately.
-        // Trial/checkout mode: creates a PendingPayment subscription + Stripe Checkout Session;
-        //   the Host then attaches the checkout session ID to the SignupSession (R9 correlation —
-        //   the signupRef itself never goes to Stripe) and returns the checkout URL.
-        // Phase-2 failure in trial/checkout mode → compensate Phase 1 (abandon = soft-delete tenant, R2).
-        if (!string.IsNullOrWhiteSpace(body.EditionId))
         {
-            try
+            if (result.Error.Code == "contact_sales_required")
             {
-                var currency = Enum.TryParse<Currency>(body.Currency, true, out var cur)
-                    ? cur : Currency.USD;
-
-                var assignResult = await _mediator.Send(
-                    new AssignEditionSelfServiceCommand(
-                        TenantId: result.Value.TenantId!,   // Already encrypted from handler
-                        EditionId: body.EditionId,
-                        Currency: currency,
-                        BillingCycle: body.BillingCycle,
-                        CheckoutMode: checkoutMode,
-                        CustomerEmail: body.Email
-                    ), ct);
-
-                if (!assignResult.IsSuccess)
-                {
-                    _logger.LogWarning(
-                        "Self-service: edition assignment failed for tenant {TenantId}: {Error}. " +
-                        "Mode: {Mode}",
-                        result.Value.TenantId, assignResult.Error.Message, result.Value.Mode);
-
-                    // Trial/checkout cannot proceed without a Stripe session — compensate Phase 1
-                    if (result.Value.Mode == "checkout")
-                    {
-                        await CompensatePhase1Async(result.Value.SignupRef, ct);
-                        return StatusCode(StatusCodes.Status503ServiceUnavailable,
-                            new { error = "checkout_init_failed", message = "Unable to initialize checkout. Please try again in a few moments." });
-                    }
-                }
-                else if (result.Value.Mode == "checkout")
-                {
-                    var assign = assignResult.Value;
-                    if (string.IsNullOrEmpty(assign.CheckoutUrl) || string.IsNullOrEmpty(assign.CheckoutSessionId))
-                    {
-                        _logger.LogError(
-                            "Self-service: assign succeeded but returned no checkout URL for tenant {TenantId}.",
-                            result.Value.TenantId);
-                        await CompensatePhase1Async(result.Value.SignupRef, ct);
-                        return StatusCode(StatusCodes.Status503ServiceUnavailable,
-                            new { error = "checkout_init_failed", message = "Unable to initialize checkout. Please try again in a few moments." });
-                    }
-
-                    // Wire the correlation key into the SignupSession (Pending → AwaitingPayment)
-                    var attachResult = await _mediator.Send(
-                        new AttachCheckoutToSignupSessionCommand(
-                            SignupRef: result.Value.SignupRef!,
-                            CheckoutSessionId: assign.CheckoutSessionId,
-                            SubscriptionId: assign.SubscriptionId,
-                            BillingCycle: body.BillingCycle,
-                            Currency: body.Currency
-                        ), ct);
-
-                    if (!attachResult.IsSuccess)
-                    {
-                        // Without the attach, the webhook can never activate this signup — abort cleanly
-                        _logger.LogError(
-                            "Self-service: failed to attach checkout {SessionId} to signup session: {Error}",
-                            assign.CheckoutSessionId, attachResult.Error.Message);
-                        await CompensatePhase1Async(result.Value.SignupRef, ct);
-                        return StatusCode(StatusCodes.Status503ServiceUnavailable,
-                            new { error = "checkout_init_failed", message = "Unable to initialize checkout. Please try again in a few moments." });
-                    }
-
-                    return Ok(result.Value with { CheckoutUrl = assign.CheckoutUrl });
-                }
+                return BadRequest(new { error = "contact_sales_required", message = result.Error.Message });
             }
-            catch (Exception ex)
+            if (result.Error.Code == "checkout_init_failed")
             {
-                _logger.LogError(ex,
-                    "Self-service: edition assignment threw an exception for tenant {TenantId}. Mode: {Mode}",
-                    result.Value.TenantId, result.Value.Mode);
-
-                if (result.Value.Mode == "checkout")
-                {
-                    await CompensatePhase1Async(result.Value.SignupRef, ct);
-                    return StatusCode(StatusCodes.Status503ServiceUnavailable,
-                        new { error = "checkout_init_failed", message = "Unable to initialize checkout. Please try again." });
-                }
+                return StatusCode(StatusCodes.Status503ServiceUnavailable, new { error = "checkout_init_failed", message = result.Error.Message });
             }
+            return BadRequest(result.Error);
         }
 
         return Ok(result.Value);
-    }
-
-    /// <summary>
-    /// Compensates saga Phase 1 when Phase 2 (checkout creation) fails:
-    /// abandons the SignupSession and soft-deletes the just-created tenant (R2),
-    /// releasing the subdomain for a clean retry. Best-effort — failures are logged,
-    /// the reaper job is the backstop.
-    /// </summary>
-    private async Task CompensatePhase1Async(string? signupRef, CancellationToken ct)
-    {
-        if (string.IsNullOrEmpty(signupRef))
-            return;
-
-        try
-        {
-            await _mediator.Send(new AbandonSignupSessionCommand(signupRef), ct);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex,
-                "Self-service: Phase-1 compensation failed for ref hash {RefHash} — reaper job will reclaim.",
-                signupRef.GetHashCode());
-        }
     }
 
     // ── Phase 3: Session Management ───────────────────────────────────────────
@@ -562,10 +411,18 @@ public class SelfServiceSignupController : ControllerBase
 
         // ── 3. Resolve checkout mode for the new edition ──
         var checkoutMode = "checkout";
+        var country = GeoIpHelper.DetectCountry(Request);
+        var expectedCurrency = CountryCurrencyMap.Resolve(country);
+        var currency = expectedCurrency.ToString();
+
+        if (!string.IsNullOrWhiteSpace(body.Currency) && !string.Equals(body.Currency, currency, StringComparison.OrdinalIgnoreCase))
+        {
+            _logger.LogWarning("ChangePlan: Currency mismatch. Submitted: {Submitted}, Locked: {Locked} for Country: {Country}. Enforcing locked currency.", body.Currency, currency, country);
+        }
+
         try
         {
-            var edCurrency = body.Currency ?? "USD";
-            var editions = await _editionProvider.GetPublicEditionsAsync(null, edCurrency, "en", ct);
+            var editions = await _editionProvider.GetPublicEditionsAsync(null, currency, "en", ct);
             var matchingEdition = editions?.FirstOrDefault(e =>
                 e.Id.Equals(body.NewEditionId, StringComparison.OrdinalIgnoreCase));
             if (matchingEdition != null)
@@ -579,17 +436,18 @@ public class SelfServiceSignupController : ControllerBase
         }
 
         if (checkoutMode is "free" or "contact-sales")
-            return BadRequest(new { error = "invalid_edition",
-                message = "This edition cannot be selected via change-plan. Use register or contact-sales." });
+            return BadRequest(new
+            {
+                error = "invalid_edition",
+                message = "This edition cannot be selected via change-plan. Use register or contact-sales."
+            });
 
         // ── 4. Create new Entitlements subscription + Stripe session ──
-        var currency = Enum.TryParse<Currency>(body.Currency, true, out var cur) ? cur : Currency.USD;
-
         var assignResult = await _mediator.Send(
             new AssignEditionSelfServiceCommand(
                 TenantId: prep.TenantId,
                 EditionId: body.NewEditionId,
-                Currency: currency,
+                Currency: expectedCurrency,
                 BillingCycle: body.BillingCycle,
                 CheckoutMode: checkoutMode,
                 CustomerEmail: prep.CustomerEmail
@@ -601,8 +459,11 @@ public class SelfServiceSignupController : ControllerBase
                 "ChangePlan: edition assignment failed for tenant {TenantId}: {Error}",
                 prep.TenantId, assignResult.Error.Message);
             return StatusCode(StatusCodes.Status503ServiceUnavailable,
-                new { error = "checkout_init_failed",
-                    message = "Unable to initialize checkout. Please try again in a few moments." });
+                new
+                {
+                    error = "checkout_init_failed",
+                    message = "Unable to initialize checkout. Please try again in a few moments."
+                });
         }
 
         var assign = assignResult.Value;
@@ -622,7 +483,7 @@ public class SelfServiceSignupController : ControllerBase
                 CheckoutSessionId: assign.CheckoutSessionId,
                 SubscriptionId: assign.SubscriptionId,
                 BillingCycle: body.BillingCycle,
-                Currency: body.Currency
+                Currency: currency
             ), ct);
 
         if (!attachResult.IsSuccess)
@@ -637,8 +498,11 @@ public class SelfServiceSignupController : ControllerBase
                 ct);
 
             return StatusCode(StatusCodes.Status503ServiceUnavailable,
-                new { error = "checkout_init_failed",
-                    message = "Unable to complete plan change. Please try again." });
+                new
+                {
+                    error = "checkout_init_failed",
+                    message = "Unable to complete plan change. Please try again."
+                });
         }
 
         return Ok(new { checkoutUrl = assign.CheckoutUrl });
@@ -715,155 +579,13 @@ public class SelfServiceSignupController : ControllerBase
         [FromQuery] string lang = "en",
         CancellationToken ct = default)
     {
-        // Load live edition catalog — filter by vertical if provided to scope scoring
-        var editions = await _editionProvider.GetPublicEditionsAsync(
-            categoryKey: vertical,
-            currency: currency,
-            lang: lang,
-            ct: ct);
+        var result = await _mediator.Send(
+            new GetSignupRecommendationQuery(vertical, teamSize, priorities, currency, lang),
+            ct);
 
-        if (editions == null || editions.Count == 0)
-        {
-            // Fallback: suggest Pro (tier 1) when catalog is empty
-            return Ok(new SignupRecommendationResult(
-                RecommendedTier: "standard",
-                RecommendedEditionName: "Pro",
-                Score: 0,
-                Reason: "catalog_empty",
-                Reasons: ["recommendation.reason.catalog_empty"]));
-        }
+        if (!result.IsSuccess)
+            return BadRequest(result.Error);
 
-        // Exclude contact-sales editions — self-service discovery never recommends them
-        var scorable = editions
-            .Where(e => !string.Equals(e.CheckoutMode, "contact-sales", StringComparison.OrdinalIgnoreCase))
-            .ToList();
-
-        if (scorable.Count == 0)
-            scorable = editions.ToList(); // all are enterprise — score them anyway
-
-        // Parse priorities list (comma-delimited, e.g. "security,scale")
-        var priorityList = string.IsNullOrWhiteSpace(priorities)
-            ? (HashSet<string>)[]
-            : priorities.Split(',', StringSplitOptions.RemoveEmptyEntries)
-                        .Select(p => p.Trim().ToLowerInvariant())
-                        .ToHashSet();
-
-        // ── Score each edition ──────────────────────────────────────────────
-        var scores = new List<(PublicEditionDto Edition, int Score)>();
-
-        foreach (var edition in scorable)
-        {
-            int score = edition.Tier * 100;
-
-            // Team size → tier gravity
-            score += teamSize switch
-            {
-                "2-10"   => edition.Tier >= 1 ? 80 : 0,
-                "11-50"  => edition.Tier >= 1 ? 120 : 0,
-                "51-200" => edition.Tier >= 2 ? 200 : (edition.Tier == 1 ? 100 : 0),
-                "200+"   => edition.Tier >= 2 ? 350 : 0,
-                _        => 0,
-            };
-
-            // Priority keyword matching against feature names + badge
-            if (priorityList.Count > 0)
-            {
-                var featureText = string.Join(" ",
-                    edition.AllFeatures.Select(f => $"{f.Name} {f.DisplayLabelEn ?? ""}"))
-                    .ToLowerInvariant();
-
-                var badgeText = (edition.Badge ?? string.Empty).ToLowerInvariant();
-
-                foreach (var priority in priorityList)
-                {
-                    if (featureText.Contains(priority, StringComparison.Ordinal) ||
-                        badgeText.Contains(priority, StringComparison.Ordinal))
-                        score += 100;
-                }
-
-                // Specific priority → tier boost
-                if (priorityList.Contains("security") || priorityList.Contains("compliance"))
-                    score += edition.Tier >= 2 ? 150 : 0;
-
-                if (priorityList.Contains("scale") || priorityList.Contains("api"))
-                    score += edition.Tier >= 1 ? 80 : 0;
-
-                if (priorityList.Contains("support"))
-                    score += edition.Tier >= 2 ? 120 : 0;
-            }
-
-            // Vertical match bonus
-            if (!string.IsNullOrWhiteSpace(vertical) &&
-                string.Equals(edition.CategoryKey, vertical, StringComparison.OrdinalIgnoreCase))
-                score += 100;
-
-            scores.Add((edition, score));
-        }
-
-        var best = scores.MaxBy(s => s.Score);
-
-        // Map tier level to tier label
-        var tierLabel = best.Edition.Tier switch
-        {
-            0 => "free",
-            1 => "standard",
-            2 => "enterprise",
-            3 => "ultimate",
-            _ => "standard",
-        };
-
-        // Build translatable reasons[] — locale keys rendered by the frontend
-        var reasons = new List<string> { "recommendation.reason.scored" };
-
-        if (!string.IsNullOrWhiteSpace(teamSize))
-        {
-            reasons.Add(teamSize switch
-            {
-                "solo"    => "recommendation.reason.team.solo",
-                "2-10"    => "recommendation.reason.team.small",
-                "11-50"   => "recommendation.reason.team.medium",
-                "51-200"  => "recommendation.reason.team.large",
-                "200+"    => "recommendation.reason.team.enterprise",
-                _         => "recommendation.reason.team.unknown",
-            });
-        }
-
-        if (priorityList.Contains("security") || priorityList.Contains("compliance"))
-            reasons.Add("recommendation.reason.priority.security");
-
-        if (priorityList.Contains("scale") || priorityList.Contains("api"))
-            reasons.Add("recommendation.reason.priority.scale");
-
-        if (priorityList.Contains("support"))
-            reasons.Add("recommendation.reason.priority.support");
-
-        if (!string.IsNullOrWhiteSpace(vertical) &&
-            string.Equals(best.Edition.CategoryKey, vertical, StringComparison.OrdinalIgnoreCase))
-            reasons.Add("recommendation.reason.vertical_match");
-
-        return Ok(new SignupRecommendationResult(
-            RecommendedTier: tierLabel,
-            RecommendedEditionName: best.Edition.Name,
-            Score: best.Score,
-            Reason: "scored",
-            Reasons: [.. reasons]));
+        return Ok(result.Value);
     }
 }
-
-/// <summary>Result of GET /auth/signup/recommendation.</summary>
-public sealed record SignupRecommendationResult(
-    /// <summary>Tier key: "free" | "standard" | "enterprise" | "ultimate"</summary>
-    string RecommendedTier,
-    /// <summary>Human-readable edition name (e.g. "Pro", "Ultra").</summary>
-    string RecommendedEditionName,
-    /// <summary>Raw score — higher = stronger match.</summary>
-    int Score,
-    /// <summary>Legacy single diagnostic code: "scored" | "catalog_empty".</summary>
-    string Reason,
-    /// <summary>
-    /// Translatable locale-key array explaining WHY this tier was recommended.
-    /// Frontend renders these via t(key) to produce human-readable "why" copy.
-    /// e.g. ["recommendation.reason.scored", "recommendation.reason.team.large",
-    ///        "recommendation.reason.priority.security"]
-    /// </summary>
-    string[] Reasons);

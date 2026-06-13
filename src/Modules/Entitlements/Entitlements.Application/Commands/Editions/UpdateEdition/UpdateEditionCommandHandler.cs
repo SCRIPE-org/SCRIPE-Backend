@@ -49,11 +49,11 @@ public sealed class UpdateEditionCommandHandler : IRequestHandler<UpdateEditionC
 
         // ── Free Edition Invariants ────────────────────────────────────────────
         // Compute the FINAL billing state after the update (patch semantics).
-        var willAllowMonthly  = request.AllowMonthly  ?? edition.AllowMonthly;
-        var willAllowYearly   = request.AllowYearly   ?? edition.AllowYearly;
+        var willAllowMonthly = request.AllowMonthly ?? edition.AllowMonthly;
+        var willAllowYearly = request.AllowYearly ?? edition.AllowYearly;
         var willAllowLifetime = request.AllowLifetime ?? edition.AllowLifetime;
-        var willAllowTrial    = request.AllowTrial    ?? edition.AllowTrial;
-        var willBeFree        = !willAllowMonthly && !willAllowYearly && !willAllowLifetime && !willAllowTrial;
+        var willAllowTrial = request.AllowTrial ?? edition.AllowTrial;
+        var willBeFree = !willAllowMonthly && !willAllowYearly && !willAllowLifetime && !willAllowTrial;
 
         // Resolve the final category ID (patch semantics).
         Guid? effectiveCategoryId = edition.EditionCategoryId;
@@ -74,8 +74,8 @@ public sealed class UpdateEditionCommandHandler : IRequestHandler<UpdateEditionC
                     "A free edition already exists in this category. Only one free edition per category is allowed.");
 
             // Rule 2: Free tier auto-corrected to sit below the lowest paid tier.
-            var finalTier    = request.TierLevel ?? edition.TierLevel;
-            var minPaidTier  = await _editionRepo.GetMinPaidTierLevelByCategoryAsync(
+            var finalTier = request.TierLevel ?? edition.TierLevel;
+            var minPaidTier = await _editionRepo.GetMinPaidTierLevelByCategoryAsync(
                 effectiveCategoryId.Value, excludeEditionId: id, ct);
             if (minPaidTier.HasValue && finalTier >= minPaidTier.Value)
             {

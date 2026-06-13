@@ -98,8 +98,8 @@ public sealed class SubmitContactSalesLeadCommandHandler
             RequestedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow,
             // Discovery intelligence — CRM data only, never affects pricing/access
-            BusinessType    = request.BusinessType?.Trim().ToLowerInvariant(),
-            TeamSize        = request.TeamSize?.Trim(),
+            BusinessType = request.BusinessType?.Trim().ToLowerInvariant(),
+            TeamSize = request.TeamSize?.Trim(),
             PrimaryPriority = request.PrimaryPriority?.Trim().ToLowerInvariant(),
         };
 
@@ -182,7 +182,7 @@ public sealed class SubmitContactSalesLeadCommandHandler
         string contactName, string companyName, string? editionKey)
     {
         // security: encode all user-supplied values before interpolating into HTML
-        var safeName    = WebUtility.HtmlEncode(contactName);
+        var safeName = WebUtility.HtmlEncode(contactName);
         var safeCompany = WebUtility.HtmlEncode(companyName);
         var editionNote = string.IsNullOrWhiteSpace(editionKey)
             ? "our platform"
@@ -231,18 +231,18 @@ public sealed class SubmitContactSalesLeadCommandHandler
     private static string BuildSalesTeamAlertEmail(PlatformLead lead)
     {
         // security: encode all user-supplied values; cap free-text message length
-        var safeName     = WebUtility.HtmlEncode(lead.ContactName);
-        var safeCompany  = WebUtility.HtmlEncode(lead.CompanyName);
-        var safeEdition  = WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(lead.EditionKey)    ? "Not specified" : lead.EditionKey);
-        var safeTeam     = WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(lead.TeamSize)      ? "Not specified" : lead.TeamSize);
+        var safeName = WebUtility.HtmlEncode(lead.ContactName);
+        var safeCompany = WebUtility.HtmlEncode(lead.CompanyName);
+        var safeEdition = WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(lead.EditionKey) ? "Not specified" : lead.EditionKey);
+        var safeTeam = WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(lead.TeamSize) ? "Not specified" : lead.TeamSize);
         var safePriority = WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(lead.PrimaryPriority) ? "Not specified" : lead.PrimaryPriority);
-        var safeBusiness = WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(lead.BusinessType)  ? "Not specified" : lead.BusinessType);
-        var safePhone    = WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(lead.Phone) ? "—" : lead.Phone);
+        var safeBusiness = WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(lead.BusinessType) ? "Not specified" : lead.BusinessType);
+        var safePhone = WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(lead.Phone) ? "—" : lead.Phone);
 
         // security: encode email separately — used in both href and link text
         var safeEmailDisplay = WebUtility.HtmlEncode(lead.Email);
         // security: uri-encode the mailto href so injected characters can't break out of the attribute
-        var safeEmailHref    = Uri.EscapeDataString(lead.Email);
+        var safeEmailHref = Uri.EscapeDataString(lead.Email);
 
         // security: truncate + encode free-text message to prevent oversized or injected content
         string messageDisplay;

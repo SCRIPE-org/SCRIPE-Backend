@@ -17,11 +17,11 @@ namespace Entitlements.Application.Commands.Leads.BulkUpdateLeadStatus;
 public sealed class BulkUpdateLeadStatusCommandHandler
     : IRequestHandler<BulkUpdateLeadStatusCommand, Result<BulkUpdateLeadStatusResult>>
 {
-    private readonly IPlatformLeadRepository  _leadRepository;
-    private readonly ILeadActivityRepository  _activityRepository;
-    private readonly IEntitlementsUnitOfWork  _unitOfWork;
-    private readonly IIdEncryptionService     _idEncryption;
-    private readonly ICurrentUser             _currentUser;
+    private readonly IPlatformLeadRepository _leadRepository;
+    private readonly ILeadActivityRepository _activityRepository;
+    private readonly IEntitlementsUnitOfWork _unitOfWork;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly ICurrentUser _currentUser;
 
     public BulkUpdateLeadStatusCommandHandler(
         IPlatformLeadRepository leadRepository,
@@ -30,11 +30,11 @@ public sealed class BulkUpdateLeadStatusCommandHandler
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser)
     {
-        _leadRepository    = leadRepository;
+        _leadRepository = leadRepository;
         _activityRepository = activityRepository;
-        _unitOfWork        = unitOfWork;
-        _idEncryption      = idEncryption;
-        _currentUser       = currentUser;
+        _unitOfWork = unitOfWork;
+        _idEncryption = idEncryption;
+        _currentUser = currentUser;
     }
 
     public async Task<Result<BulkUpdateLeadStatusResult>> Handle(
@@ -47,9 +47,9 @@ public sealed class BulkUpdateLeadStatusCommandHandler
         if (request.LeadIds.Count > 100)
             return Error.Validation("too_many_ids", "A maximum of 100 leads can be updated in a single bulk operation.");
 
-        int updated  = 0;
+        int updated = 0;
         int notFound = 0;
-        int skipped  = 0;
+        int skipped = 0;
         var failedIds = new List<string>();
 
         var actorAdminId = (_currentUser.IsAuthenticated && _currentUser.Id.HasValue)
@@ -91,7 +91,7 @@ public sealed class BulkUpdateLeadStatusCommandHandler
             }
 
             var previousStatus = lead.Status;
-            lead.Status    = request.NewStatus;
+            lead.Status = request.NewStatus;
             lead.UpdatedAt = DateTime.UtcNow;
 
             if (!string.IsNullOrWhiteSpace(request.Notes))
@@ -107,15 +107,15 @@ public sealed class BulkUpdateLeadStatusCommandHandler
 
             await _activityRepository.AddAsync(new LeadActivity
             {
-                LeadId      = rawId.Value,
-                Type        = activityType,
-                Summary     = $"[Bulk] Status changed from {previousStatus} to {request.NewStatus}",
-                Note        = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim(),
-                FromStatus  = previousStatus,
-                ToStatus    = request.NewStatus,
+                LeadId = rawId.Value,
+                Type = activityType,
+                Summary = $"[Bulk] Status changed from {previousStatus} to {request.NewStatus}",
+                Note = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim(),
+                FromStatus = previousStatus,
+                ToStatus = request.NewStatus,
                 ActorAdminId = actorAdminId,
-                ActorName   = actorName,
-                OccurredAt  = DateTime.UtcNow,
+                ActorName = actorName,
+                OccurredAt = DateTime.UtcNow,
             }, ct);
 
             await _leadRepository.UpdateAsync(lead, ct);

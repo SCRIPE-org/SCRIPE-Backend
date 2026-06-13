@@ -93,6 +93,7 @@ public class ProcessStripeWebhookCommandHandlerTests
             ["scr_subscription_id"] = subscription.Id.ToString(),
             ["stripe_customer_id"] = "cus_test",
             ["stripe_subscription_id"] = "sub_test",
+            ["stripe_session_mode"] = "payment",
         });
 
         _paymentGateway.VerifyWebhookAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())

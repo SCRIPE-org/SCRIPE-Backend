@@ -23,13 +23,16 @@ public sealed class PublicEditionProvider : IPublicEditionProvider
 {
     private readonly IEditionRepository _editionRepo;
     private readonly IEditionCategoryRepository _categoryRepo;
+    private readonly ICurrencyExchangeService _exchangeService;
 
     public PublicEditionProvider(
         IEditionRepository editionRepo,
-        IEditionCategoryRepository categoryRepo)
+        IEditionCategoryRepository categoryRepo,
+        ICurrencyExchangeService exchangeService)
     {
         _editionRepo = editionRepo;
         _categoryRepo = categoryRepo;
+        _exchangeService = exchangeService;
     }
 
     // ── GetPublicEditionsAsync ─────────────────────────────────────────────────
@@ -63,7 +66,12 @@ public sealed class PublicEditionProvider : IPublicEditionProvider
             .ThenBy(e => e.Name)
             .ToListAsync(ct);
 
-        return editions.Select(e => MapEditionToDto(e, requestedCurrency, lang)).ToList();
+        var dtos = new List<PublicEditionDto>();
+        foreach (var e in editions)
+        {
+            dtos.Add(await MapEditionToDtoAsync(e, requestedCurrency, lang));
+        }
+        return dtos;
     }
 
     // ── GetPublicCategoriesAsync ───────────────────────────────────────────────
@@ -83,19 +91,23 @@ public sealed class PublicEditionProvider : IPublicEditionProvider
             .OrderBy(c => c.SortOrder)
             .ToListAsync(ct);
 
-        return categories.Select(c => MapCategoryToDto(c, requestedCurrency, lang)).ToList();
+        var dtos = new List<PublicCategoryDto>();
+        foreach (var c in categories)
+        {
+            dtos.Add(await MapCategoryToDtoAsync(c, requestedCurrency, lang));
+        }
+        return dtos;
     }
 
     // ── Mappers ───────────────────────────────────────────────────────────────
 
-    private static PublicEditionDto MapEditionToDto(Edition e, Currency requestedCurrency, string lang)
+    private async Task<PublicEditionDto> MapEditionToDtoAsync(Edition e, Currency requestedCurrency, string lang)
     {
         var isAr = lang.StartsWith("ar", StringComparison.OrdinalIgnoreCase);
 
         // ── Pricing (currency-aware) ─────────────────────────────────────────
-        var monthly = ResolvePrice(e.Prices, BillingCycle.Monthly, requestedCurrency);
-        var yearly  = ResolvePrice(e.Prices, BillingCycle.Yearly,  requestedCurrency);
-        var resolvedCurrency = (monthly ?? yearly)?.Currency ?? requestedCurrency;
+        var monthlyPrice = await ResolvePriceAmountAsync(e.Prices, BillingCycle.Monthly, requestedCurrency);
+        var yearlyPrice = await ResolvePriceAmountAsync(e.Prices, BillingCycle.Yearly, requestedCurrency);
 
         // ── Features ─────────────────────────────────────────────────────────
         var orderedFeatures = e.Features
@@ -105,7 +117,7 @@ public sealed class PublicEditionProvider : IPublicEditionProvider
             .ThenBy(ef => ef.Feature.DisplayNameEn ?? ef.Feature.Name)
             .ToList();
 
-        var allFeatures  = orderedFeatures.Select(ef => MapFeature(ef, isAr)).ToList();
+        var allFeatures = orderedFeatures.Select(ef => MapFeature(ef, isAr)).ToList();
         var highlightFeatures = orderedFeatures
             .Where(ef => ef.IsHighlight)
             .OrderBy(ef => ef.HighlightOrder)
@@ -132,9 +144,9 @@ public sealed class PublicEditionProvider : IPublicEditionProvider
         }
 
         // ── Checkout mode (server-authoritative — never inferred on frontend) ──
-        var hasPricedPlans = e.Prices.Any(p => p.Amount > 0);
+        var hasPricedPlans = (monthlyPrice ?? 0m) > 0m || (yearlyPrice ?? 0m) > 0m;
         string checkoutMode = e.IsContactSalesOnly ? "contact-sales"
-            : !hasPricedPlans               ? "free"
+            : !hasPricedPlans ? "free"
             : e.AllowTrial && e.TrialDurationDays > 0 ? "trial"
             : "checkout";
 
@@ -144,88 +156,94 @@ public sealed class PublicEditionProvider : IPublicEditionProvider
             : "amount";
 
         return new PublicEditionDto(
-            Id:                 EncryptId(e.Id),
-            Name:               (isAr ? e.DisplayNameAr : e.DisplayNameEn) ?? e.DisplayNameEn ?? e.Name,
-            Tagline:            e.Tagline,
-            Tier:               e.TierLevel,
-            CategoryKey:        e.EditionCategory?.Name,
+            Id: EncryptId(e.Id),
+            Name: (isAr ? e.DisplayNameAr : e.DisplayNameEn) ?? e.DisplayNameEn ?? e.Name,
+            Tagline: e.Tagline,
+            Tier: e.TierLevel,
+            CategoryKey: e.EditionCategory?.Name,
             CategoryDisplayName: isAr
                 ? e.EditionCategory?.DisplayNameAr ?? e.EditionCategory?.DisplayNameEn
                 : e.EditionCategory?.DisplayNameEn,
-            MonthlyPrice:       monthly?.Amount,
-            AnnualPrice:        yearly?.Amount,
-            Currency:           resolvedCurrency.ToString(),
-            PriceDisplay:       priceDisplay,
-            TrialDays:          e.AllowTrial ? e.TrialDurationDays : 0,
-            Badge:              badge,
-            TopFeatures:        topFeatures,
-            AllFeatures:        allFeatures,
-            CheckoutMode:       checkoutMode,
-            IsRecommended:      isRecommended
+            MonthlyPrice: monthlyPrice,
+            AnnualPrice: yearlyPrice,
+            Currency: requestedCurrency.ToString(),
+            PriceDisplay: priceDisplay,
+            TrialDays: e.AllowTrial ? e.TrialDurationDays : 0,
+            Badge: badge,
+            TopFeatures: topFeatures,
+            AllFeatures: allFeatures,
+            CheckoutMode: checkoutMode,
+            IsRecommended: isRecommended
         );
     }
 
-    private static PublicCategoryDto MapCategoryToDto(EditionCategory c, Currency requestedCurrency, string lang)
+    private async Task<PublicCategoryDto> MapCategoryToDtoAsync(EditionCategory c, Currency requestedCurrency, string lang)
     {
         var isAr = lang.StartsWith("ar", StringComparison.OrdinalIgnoreCase);
 
         // "from price" = lowest monthly price in this category for the requested currency
         decimal? fromPrice = null;
-        Currency resolvedCurrency = requestedCurrency;
 
         foreach (var edition in c.Editions)
         {
             if (edition.IsContactSalesOnly) continue;
-            var price = ResolvePrice(edition.Prices, BillingCycle.Monthly, requestedCurrency);
-            if (price is null) continue;
-            if (fromPrice is null || price.Amount < fromPrice)
+            var priceAmount = await ResolvePriceAmountAsync(edition.Prices, BillingCycle.Monthly, requestedCurrency);
+            if (priceAmount is null) continue;
+            if (fromPrice is null || priceAmount.Value < fromPrice)
             {
-                fromPrice = price.Amount;
-                resolvedCurrency = price.Currency;
+                fromPrice = priceAmount.Value;
             }
         }
 
         return new PublicCategoryDto(
-            Id:               EncryptId(c.Id),
-            Key:              c.Name,
-            DisplayName:      (isAr ? c.DisplayNameAr : c.DisplayNameEn) ?? c.DisplayNameEn,
-            Description:      c.Description,
-            DescriptionAr:    c.DescriptionAr,
-            IconKey:          c.IconKey,
+            Id: EncryptId(c.Id),
+            Key: c.Name,
+            DisplayName: (isAr ? c.DisplayNameAr : c.DisplayNameEn) ?? c.DisplayNameEn,
+            Description: c.Description,
+            DescriptionAr: c.DescriptionAr,
+            IconKey: c.IconKey,
             FromPriceMonthly: fromPrice == 0 ? null : fromPrice,  // $0 = free tier, suppress it
-            Currency:         resolvedCurrency.ToString(),
-            SortOrder:        c.SortOrder
+            Currency: requestedCurrency.ToString(),
+            SortOrder: c.SortOrder
         );
     }
 
     private static PublicFeatureDto MapFeature(EditionFeature ef, bool isAr) => new(
-        Name:            (isAr ? ef.Feature.DisplayNameAr : ef.Feature.DisplayNameEn) ?? ef.Feature.DisplayNameEn ?? ef.Feature.Name,
-        NameAr:          ef.Feature.DisplayNameAr,
-        Description:     ef.Feature.Description,
-        Category:        ef.Feature.Category ?? "General",
-        ValueType:       ef.Feature.ValueType.ToString(),
-        Value:           ef.Value,
-        SortOrder:       ef.Feature.SortOrder,
-        DisplayLabelEn:  ef.DisplayLabelEn,
-        DisplayLabelAr:  ef.DisplayLabelAr,
+        Name: (isAr ? ef.Feature.DisplayNameAr : ef.Feature.DisplayNameEn) ?? ef.Feature.DisplayNameEn ?? ef.Feature.Name,
+        NameAr: ef.Feature.DisplayNameAr,
+        Description: ef.Feature.Description,
+        Category: ef.Feature.Category ?? "General",
+        ValueType: ef.Feature.ValueType.ToString(),
+        Value: ef.Value,
+        SortOrder: ef.Feature.SortOrder,
+        DisplayLabelEn: ef.DisplayLabelEn,
+        DisplayLabelAr: ef.DisplayLabelAr,
         IsMarketingOnly: ef.Feature.IsMarketingOnly
     );
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Resolve price for (billingCycle, currency): prefer exact match, fall back to USD.
+    /// Resolve price for (billingCycle, currency): prefer exact match, fall back to USD + live conversion.
     /// </summary>
-    private static EditionPrice? ResolvePrice(
+    private async Task<decimal?> ResolvePriceAmountAsync(
         IEnumerable<EditionPrice> prices,
         BillingCycle cycle,
-        Currency currency)
+        Currency requestedCurrency)
     {
-        var exact = prices.FirstOrDefault(p => p.BillingCycle == cycle && p.Currency == currency);
-        if (exact is not null) return exact;
-        // Fallback to USD only (no live conversion in v1 per G8)
-        if (currency != Currency.USD)
-            return prices.FirstOrDefault(p => p.BillingCycle == cycle && p.Currency == Currency.USD);
+        var exact = prices.FirstOrDefault(p => p.BillingCycle == cycle && p.Currency == requestedCurrency);
+        if (exact is not null) return exact.Amount;
+
+        // Try fallback to USD + live convert
+        var usdPrice = prices.FirstOrDefault(p => p.BillingCycle == cycle && p.Currency == Currency.USD);
+        if (usdPrice is not null)
+        {
+            if (requestedCurrency == Currency.USD)
+                return usdPrice.Amount;
+
+            return await _exchangeService.ConvertAsync(usdPrice.Amount, Currency.USD, requestedCurrency);
+        }
+
         return null;
     }
 

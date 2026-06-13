@@ -39,25 +39,25 @@ public static class EditionSeeder
     public static async Task SeedAsync(IServiceProvider serviceProvider)
     {
         using var scope = serviceProvider.CreateScope();
-        var editionRepo  = scope.ServiceProvider.GetRequiredService<IEditionRepository>();
-        var featureRepo  = scope.ServiceProvider.GetRequiredService<IFeatureRepository>();
-        var priceRepo    = scope.ServiceProvider.GetRequiredService<IEditionPriceRepository>();
+        var editionRepo = scope.ServiceProvider.GetRequiredService<IEditionRepository>();
+        var featureRepo = scope.ServiceProvider.GetRequiredService<IFeatureRepository>();
+        var priceRepo = scope.ServiceProvider.GetRequiredService<IEditionPriceRepository>();
         var categoryRepo = scope.ServiceProvider.GetRequiredService<IEditionCategoryRepository>();
-        var unitOfWork   = scope.ServiceProvider.GetRequiredService<IEntitlementsUnitOfWork>();
+        var unitOfWork = scope.ServiceProvider.GetRequiredService<IEntitlementsUnitOfWork>();
         var loggerFactory = scope.ServiceProvider.GetRequiredService<ILoggerFactory>();
         var logger = loggerFactory.CreateLogger("EditionSeeder");
 
         // ── 1. Upsert Categories ──────────────────────────────────────────────
-        var generalCategory    = await UpsertCategoryAsync(categoryRepo, "general",    "General",    "عام",                   iconKey: "building-2",   "General-purpose SaaS platform.",               descriptionAr: "منصة SaaS متعددة الأغراض.",                         sortOrder: 1);
-        var erpCategory        = await UpsertCategoryAsync(categoryRepo, "erp",        "ERP Suite",  "مجموعة تخطيط الموارد", iconKey: "factory",       "End-to-end ERP with finance, HR, and inventory.", descriptionAr: "نظام ERP متكامل مع التمويل والموارد البشرية والمخزون.", sortOrder: 2);
-        var healthcareCategory = await UpsertCategoryAsync(categoryRepo, "healthcare", "Healthcare", "الرعاية الصحية",         iconKey: "heart-pulse",  "Clinical, compliance, and patient management.",   descriptionAr: "إدارة عيادية ومتوافقة ورعاية المرضى.",               sortOrder: 3);
+        var generalCategory = await UpsertCategoryAsync(categoryRepo, "general", "General", "عام", iconKey: "building-2", "General-purpose SaaS platform.", descriptionAr: "منصة SaaS متعددة الأغراض.", sortOrder: 1);
+        var erpCategory = await UpsertCategoryAsync(categoryRepo, "erp", "ERP Suite", "مجموعة تخطيط الموارد", iconKey: "factory", "End-to-end ERP with finance, HR, and inventory.", descriptionAr: "نظام ERP متكامل مع التمويل والموارد البشرية والمخزون.", sortOrder: 2);
+        var healthcareCategory = await UpsertCategoryAsync(categoryRepo, "healthcare", "Healthcare", "الرعاية الصحية", iconKey: "heart-pulse", "Clinical, compliance, and patient management.", descriptionAr: "إدارة عيادية ومتوافقة ورعاية المرضى.", sortOrder: 3);
         await unitOfWork.SaveChangesAsync();
 
         // ── 2. Retire legacy editions (Free / Standard / Enterprise) ─────────
         await RetireLegacyEditionsAsync(editionRepo, unitOfWork, logger);
 
         // ── 3. Load feature catalog ───────────────────────────────────────────
-        var allFeatures   = await featureRepo.GetAllAsync();
+        var allFeatures = await featureRepo.GetAllAsync();
         var featureByName = allFeatures.Where(f => !f.IsDeleted).ToDictionary(f => f.Name, f => f);
 
         // ── 4. Upsert all 12 system editions ──────────────────────────────────
@@ -199,15 +199,15 @@ public static class EditionSeeder
         if (c11) created++; else updated++;
 
         // ── 5. Set FallbackEditionId (Standard/Enterprise/Ultimate → Free within each category) ──
-        await SetFallbackAsync(editionRepo, unitOfWork, gStandard,   gFree);
-        await SetFallbackAsync(editionRepo, unitOfWork, gEnterprise,  gFree);
-        await SetFallbackAsync(editionRepo, unitOfWork, gUltimate,    gFree);
-        await SetFallbackAsync(editionRepo, unitOfWork, eStandard,    eFree);
-        await SetFallbackAsync(editionRepo, unitOfWork, eEnterprise,  eFree);
-        await SetFallbackAsync(editionRepo, unitOfWork, eUltimate,    eFree);
-        await SetFallbackAsync(editionRepo, unitOfWork, hStandard,    hFree);
-        await SetFallbackAsync(editionRepo, unitOfWork, hEnterprise,  hFree);
-        await SetFallbackAsync(editionRepo, unitOfWork, hUltimate,    hFree);
+        await SetFallbackAsync(editionRepo, unitOfWork, gStandard, gFree);
+        await SetFallbackAsync(editionRepo, unitOfWork, gEnterprise, gFree);
+        await SetFallbackAsync(editionRepo, unitOfWork, gUltimate, gFree);
+        await SetFallbackAsync(editionRepo, unitOfWork, eStandard, eFree);
+        await SetFallbackAsync(editionRepo, unitOfWork, eEnterprise, eFree);
+        await SetFallbackAsync(editionRepo, unitOfWork, eUltimate, eFree);
+        await SetFallbackAsync(editionRepo, unitOfWork, hStandard, hFree);
+        await SetFallbackAsync(editionRepo, unitOfWork, hEnterprise, hFree);
+        await SetFallbackAsync(editionRepo, unitOfWork, hUltimate, hFree);
 
         // ── 6. Upsert prices (Standard + Enterprise × 3 currencies × Monthly + Yearly) ──
         // Prices: keyed on (EditionId, Currency, BillingCycle) — upserted, not duplicated.
@@ -229,14 +229,14 @@ public static class EditionSeeder
 
         foreach (var (edition, mUSD, yUSD, lUSD, mEUR, yEUR, lEUR, mSAR, ySAR, lSAR, mEGP, yEGP, lEGP) in pricedEditions)
         {
-            await priceRepo.UpsertAsync(MakePrice(edition.Id, Currency.USD, BillingCycle.Monthly,  mUSD));
-            await priceRepo.UpsertAsync(MakePrice(edition.Id, Currency.USD, BillingCycle.Yearly,   yUSD));
-            await priceRepo.UpsertAsync(MakePrice(edition.Id, Currency.EUR, BillingCycle.Monthly,  mEUR));
-            await priceRepo.UpsertAsync(MakePrice(edition.Id, Currency.EUR, BillingCycle.Yearly,   yEUR));
-            await priceRepo.UpsertAsync(MakePrice(edition.Id, Currency.SAR, BillingCycle.Monthly,  mSAR));
-            await priceRepo.UpsertAsync(MakePrice(edition.Id, Currency.SAR, BillingCycle.Yearly,   ySAR));
-            await priceRepo.UpsertAsync(MakePrice(edition.Id, Currency.EGP, BillingCycle.Monthly,  mEGP));
-            await priceRepo.UpsertAsync(MakePrice(edition.Id, Currency.EGP, BillingCycle.Yearly,   yEGP));
+            await priceRepo.UpsertAsync(MakePrice(edition.Id, Currency.USD, BillingCycle.Monthly, mUSD));
+            await priceRepo.UpsertAsync(MakePrice(edition.Id, Currency.USD, BillingCycle.Yearly, yUSD));
+            await priceRepo.UpsertAsync(MakePrice(edition.Id, Currency.EUR, BillingCycle.Monthly, mEUR));
+            await priceRepo.UpsertAsync(MakePrice(edition.Id, Currency.EUR, BillingCycle.Yearly, yEUR));
+            await priceRepo.UpsertAsync(MakePrice(edition.Id, Currency.SAR, BillingCycle.Monthly, mSAR));
+            await priceRepo.UpsertAsync(MakePrice(edition.Id, Currency.SAR, BillingCycle.Yearly, ySAR));
+            await priceRepo.UpsertAsync(MakePrice(edition.Id, Currency.EGP, BillingCycle.Monthly, mEGP));
+            await priceRepo.UpsertAsync(MakePrice(edition.Id, Currency.EGP, BillingCycle.Yearly, yEGP));
             if (lUSD.HasValue) await priceRepo.UpsertAsync(MakePrice(edition.Id, Currency.USD, BillingCycle.Lifetime, lUSD.Value));
             if (lEUR.HasValue) await priceRepo.UpsertAsync(MakePrice(edition.Id, Currency.EUR, BillingCycle.Lifetime, lEUR.Value));
             if (lSAR.HasValue) await priceRepo.UpsertAsync(MakePrice(edition.Id, Currency.SAR, BillingCycle.Lifetime, lSAR.Value));
@@ -265,27 +265,27 @@ public static class EditionSeeder
             // Update all mutable fields in case of text/icon change
             existing.DisplayNameEn = displayNameEn;
             existing.DisplayNameAr = displayNameAr;
-            existing.Description   = description;
+            existing.Description = description;
             existing.DescriptionAr = descriptionAr;
-            existing.IconKey       = iconKey;
-            existing.SortOrder     = sortOrder;
-            existing.IsSystem      = true;
+            existing.IconKey = iconKey;
+            existing.SortOrder = sortOrder;
+            existing.IsSystem = true;
             repo.Update(existing);
             return existing;
         }
 
         var category = new EditionCategory
         {
-            Id            = Guid.NewGuid(),
-            Name          = name,
+            Id = Guid.NewGuid(),
+            Name = name,
             DisplayNameEn = displayNameEn,
             DisplayNameAr = displayNameAr,
-            Description   = description,
+            Description = description,
             DescriptionAr = descriptionAr,
-            IconKey       = iconKey,
-            SortOrder     = sortOrder,
-            IsSystem      = true,
-            IsActive      = true,
+            IconKey = iconKey,
+            SortOrder = sortOrder,
+            IsSystem = true,
+            IsActive = true,
         };
         await repo.AddAsync(category);
         return category;
@@ -304,7 +304,7 @@ public static class EditionSeeder
             var items = await repo.FindAsync(e => e.Name == name && e.IsSystem && !e.IsRetired);
             foreach (var edition in items)
             {
-                edition.IsRetired            = true;
+                edition.IsRetired = true;
                 edition.IsSelfServiceEnabled = false;
                 repo.Update(edition);
                 logger.LogInformation("EditionSeeder: Retired legacy edition '{Name}' (Id={Id})", name, edition.Id);
@@ -332,21 +332,21 @@ public static class EditionSeeder
         if (existing is not null)
         {
             // Update mutable fields (never change the Name key or Id)
-            existing.DisplayNameEn        = displayNameEn;
-            existing.DisplayNameAr        = displayNameAr;
-            existing.Tagline              = tagline;
-            existing.Description          = description;
-            existing.TierLevel            = tierLevel;
-            existing.AllowMonthly         = allowMonthly;
-            existing.AllowYearly          = allowYearly;
-            existing.AllowLifetime        = allowLifetime;
-            existing.AllowTrial           = allowTrial;
-            existing.TrialDurationDays    = allowTrial ? 14 : 0;
+            existing.DisplayNameEn = displayNameEn;
+            existing.DisplayNameAr = displayNameAr;
+            existing.Tagline = tagline;
+            existing.Description = description;
+            existing.TierLevel = tierLevel;
+            existing.AllowMonthly = allowMonthly;
+            existing.AllowYearly = allowYearly;
+            existing.AllowLifetime = allowLifetime;
+            existing.AllowTrial = allowTrial;
+            existing.TrialDurationDays = allowTrial ? 14 : 0;
             existing.IsSelfServiceEnabled = isSelfService;
-            existing.IsContactSalesOnly   = isContactSalesOnly;
-            existing.IsRetired            = false;   // Re-activate if it was accidentally retired
+            existing.IsContactSalesOnly = isContactSalesOnly;
+            existing.IsRetired = false;   // Re-activate if it was accidentally retired
             existing.RecommendationLabels = recommendationLabels;
-            existing.EditionCategoryId    = category.Id;
+            existing.EditionCategoryId = category.Id;
             repo.Update(existing);
             return (existing, false);
         }
@@ -357,27 +357,27 @@ public static class EditionSeeder
 
         var edition = new Edition
         {
-            Id                    = id,
-            Name                  = name,
-            DisplayNameEn         = displayNameEn,
-            DisplayNameAr         = displayNameAr,
-            Tagline               = tagline,
-            Description           = description,
-            TierLevel             = tierLevel,
-            AllowMonthly          = allowMonthly,
-            AllowYearly           = allowYearly,
-            AllowLifetime         = allowLifetime,
-            AllowTrial            = allowTrial,
-            TrialDurationDays     = allowTrial ? 14 : 0,
-            TrialIsFree           = true,
-            TrialDiscountPercent  = 100,
-            IsSystem              = true,
-            IsRetired             = false,
-            IsSelfServiceEnabled  = isSelfService,
-            IsContactSalesOnly    = isContactSalesOnly,
-            RecommendationLabels  = recommendationLabels,
-            EditionCategoryId     = category.Id,
-            Features              = features,
+            Id = id,
+            Name = name,
+            DisplayNameEn = displayNameEn,
+            DisplayNameAr = displayNameAr,
+            Tagline = tagline,
+            Description = description,
+            TierLevel = tierLevel,
+            AllowMonthly = allowMonthly,
+            AllowYearly = allowYearly,
+            AllowLifetime = allowLifetime,
+            AllowTrial = allowTrial,
+            TrialDurationDays = allowTrial ? 14 : 0,
+            TrialIsFree = true,
+            TrialDiscountPercent = 100,
+            IsSystem = true,
+            IsRetired = false,
+            IsSelfServiceEnabled = isSelfService,
+            IsContactSalesOnly = isContactSalesOnly,
+            RecommendationLabels = recommendationLabels,
+            EditionCategoryId = category.Id,
+            Features = features,
         };
         await repo.AddAsync(edition);
         await unitOfWork.SaveChangesAsync();
@@ -399,11 +399,11 @@ public static class EditionSeeder
     private static EditionPrice MakePrice(Guid editionId, Currency currency, BillingCycle cycle, decimal amount) =>
         new()
         {
-            Id           = Guid.NewGuid(),
-            EditionId    = editionId,
-            Currency     = currency,
+            Id = Guid.NewGuid(),
+            EditionId = editionId,
+            Currency = currency,
             BillingCycle = cycle,
-            Amount       = amount,
+            Amount = amount,
         };
 
     // ── ERP-specific feature overrides ────────────────────────────────────────
@@ -1528,10 +1528,10 @@ public static class EditionSeeder
 
             var ef = new EditionFeature
             {
-                Id        = Guid.NewGuid(),
+                Id = Guid.NewGuid(),
                 FeatureId = feature.Id,
-                Value     = value,
-                IsActive  = true,
+                Value = value,
+                IsActive = true,
             };
 
             if (displayLabels != null && displayLabels.TryGetValue(name, out var label))
@@ -1542,7 +1542,7 @@ public static class EditionSeeder
 
             if (highlights != null && highlights.TryGetValue(name, out var order))
             {
-                ef.IsHighlight    = true;
+                ef.IsHighlight = true;
                 ef.HighlightOrder = order;
             }
 
@@ -1561,6 +1561,6 @@ public static class EditionSeeder
         {
             FeatureValueType.Boolean => "false",
             FeatureValueType.Numeric => "0",
-            _                        => "",
+            _ => "",
         };
 }

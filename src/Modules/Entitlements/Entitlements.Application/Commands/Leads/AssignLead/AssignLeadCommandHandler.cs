@@ -85,15 +85,15 @@ public sealed class AssignLeadCommandHandler
 
         await _activityRepository.AddAsync(new LeadActivity
         {
-            LeadId       = leadId,
-            Type         = LeadActivityType.Assigned,
-            Summary      = summary,
-            Note         = request.Note?.Trim(),
-            ActorName    = actorName,
+            LeadId = leadId,
+            Type = LeadActivityType.Assigned,
+            Summary = summary,
+            Note = request.Note?.Trim(),
+            ActorName = actorName,
             ActorAdminId = (_currentUser.IsAuthenticated && _currentUser.Id.HasValue)
                 ? _idEncryption.Encrypt(_currentUser.Id.Value)
                 : null,
-            OccurredAt   = DateTime.UtcNow,
+            OccurredAt = DateTime.UtcNow,
         }, ct);
 
         await _unitOfWork.SaveChangesAsync(ct);
