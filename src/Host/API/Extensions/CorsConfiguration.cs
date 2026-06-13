@@ -77,36 +77,12 @@ public static class CorsConfiguration
                     if (corsSettings.AllowedOrigins?.Length > 0)
                     {
                         builder
+                            // S0.14+: hardened, lookalike-safe matcher — https-only, label-boundary
+                            // wildcard subdomains, no embedded credentials. Rejects e.g.
+                            // https://admin.scripe.org.evil.com and https://evil-admin.scripe.org.
+                            // See API.Security.CorsOriginValidator (unit-tested).
                             .SetIsOriginAllowed(origin =>
-                            {
-                                // Check exact origins first
-                                if (origin != null && corsSettings.AllowedOrigins.Contains(origin, StringComparer.OrdinalIgnoreCase))
-                                {
-                                    return true;
-                                }
-
-                                // Check wildcard patterns (e.g., https://*.admin.scripe.org)
-                                foreach (var allowed in corsSettings.AllowedOrigins)
-                                {
-                                    if (origin != null && !string.IsNullOrEmpty(allowed) && allowed.Contains('*'))
-                                    {
-                                        var parts = allowed.Split('*');
-                                        if (parts.Length == 2)
-                                        {
-                                            var prefix = parts[0]; // e.g., "https://"
-                                            var suffix = parts[1]; // e.g., ".admin.scripe.org"
-                                            if (origin.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
-                                                && origin.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)
-                                                && origin.Length > prefix.Length + suffix.Length)
-                                            {
-                                                return true;
-                                            }
-                                        }
-                                    }
-                                }
-
-                                return false;
-                            })
+                                API.Security.CorsOriginValidator.IsAllowed(origin, corsSettings.AllowedOrigins))
                             .AllowAnyMethod()
                             .AllowAnyHeader()
                             // P1.10: Cache preflight for 1 hour

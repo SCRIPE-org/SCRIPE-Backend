@@ -1,38 +1,71 @@
+using Core.Application.Abstractions;
+
 namespace API.Helpers;
 
 /// <summary>
-/// Extracts the visitor's country code from the incoming HTTP request.
+/// Extracts the visitor's country code from request headers.
 ///
-/// Detection chain (first wins):
-///   1. CF-IPCountry      — Cloudflare header (free, injected at edge, not spoofable)
-///   2. X-Country-Code    — custom header set by a trusted reverse-proxy / load balancer
-///   3. X-Forwarded-For   — first IP in the chain (may be spoofed — UX only, not security)
-///   4. RemoteIpAddress   — direct connection (development / no proxy)
+/// Detection precedence (first wins):
+///   0. debugCountry          — ?debugCountry=EG / X-Debug-Country  (only if GeoIp:AllowDebugCountryOverride)
+///   1. CF-IPCountry          — Cloudflare edge header              (only if origin verification succeeded)
+///   2. X-Country-Code        — trusted reverse-proxy header        (only if verified AND GeoIp:TrustProxyHeaders)
 ///
-/// Returns null if no country can be determined.
-/// This is used ONLY for the signup plan-picker currency hint — it has no
-/// security implications. The backend validates currency on checkout regardless.
+/// 🔒 CF / proxy headers are trusted ONLY when the request passed Cloudflare origin
+/// verification (see <c>CloudflareOriginVerificationMiddleware</c>). A request that did not
+/// transit Cloudflare cannot spoof its country via these headers. When header detection
+/// returns null, the caller falls back to <see cref="IGeoLocationService"/> (IP-geo on the
+/// connection IP), then to USD.
+///
+/// This is a UX hint only — the billing currency is always re-derived + validated
+/// server-side at checkout, so a wrong/spoofed result can never change what is charged.
 /// </summary>
 public static class GeoIpHelper
 {
     /// <summary>
-    /// Attempts to detect the ISO 3166-1 alpha-2 country code from the request.
+    /// Header-based country detection. <paramref name="originVerified"/> MUST be true for
+    /// CF/proxy headers to be honored (pass <c>HttpContext.IsCloudflareOriginVerified()</c>).
     /// </summary>
-    public static string? DetectCountry(HttpRequest request)
+    public static string? DetectCountryFromHeaders(HttpRequest request, GeoIpOptions options, bool originVerified)
     {
-        // 1. Cloudflare free header (most reliable behind CF)
+        // 0. Debug override — local dev / QA only; highest priority so QA can force a country.
+        if (options.AllowDebugCountryOverride)
+        {
+            var debugCountry = request.Query["debugCountry"].FirstOrDefault()
+                               ?? request.Headers["X-Debug-Country"].FirstOrDefault();
+            if (IsValidCountry(debugCountry))
+                return debugCountry!.ToUpperInvariant();
+        }
+
+        // CF / proxy headers are spoofable unless the request provably came through Cloudflare.
+        if (!originVerified)
+            return null;
+
+        // 1. Cloudflare edge header (CF strips any client-supplied value at the edge).
         var cfCountry = request.Headers["CF-IPCountry"].FirstOrDefault();
-        if (!string.IsNullOrWhiteSpace(cfCountry) && cfCountry != "XX" && cfCountry != "T1")
-            return cfCountry.ToUpperInvariant();
+        if (IsValidCountry(cfCountry))
+            return cfCountry!.ToUpperInvariant();
 
-        // 2. Custom proxy header (trusted internal header)
-        var proxyCountry = request.Headers["X-Country-Code"].FirstOrDefault();
-        if (!string.IsNullOrWhiteSpace(proxyCountry))
-            return proxyCountry.ToUpperInvariant();
+        // 2. Trusted reverse-proxy header.
+        if (options.TrustProxyHeaders)
+        {
+            var proxyCountry = request.Headers["X-Country-Code"].FirstOrDefault();
+            if (IsValidCountry(proxyCountry))
+                return proxyCountry!.ToUpperInvariant();
+        }
 
-        // 3. X-Forwarded-For — first (leftmost) IP — may be spoofed
-        // We deliberately do NOT do a DB geo-IP lookup here (no library dependency).
-        // This path returns null; the caller defaults to USD.
         return null;
     }
+
+    /// <summary>
+    /// Client IP for the IP-geo fallback. The ForwardedHeaders middleware has already
+    /// resolved X-Forwarded-For into RemoteIpAddress, so we return that directly.
+    /// </summary>
+    public static string? GetClientIp(HttpRequest request) =>
+        request.HttpContext.Connection.RemoteIpAddress?.ToString();
+
+    private static bool IsValidCountry(string? code) =>
+        !string.IsNullOrWhiteSpace(code)
+        && code.Length == 2
+        && code != "XX"   // Cloudflare "unknown"
+        && code != "T1";  // Cloudflare "Tor"
 }

@@ -142,6 +142,12 @@ public static class MiddlewarePipeline
         // Use environment-aware CORS policy
         app.UseCorsConfiguration(app.Environment);
 
+        // Cloudflare origin verification — runs AFTER CORS (so preflights are handled) and
+        // BEFORE rate limiting / auth / controllers. In production, rejects any non-health
+        // request that did not transit Cloudflare (missing/invalid origin secret → 403).
+        // Marks verified requests so the geo resolver may trust CF/proxy headers. Fail-closed.
+        app.UseCloudflareOriginVerification();
+
         // Background Jobs Dashboard (accessible at /hangfire)
         app.UseBackgroundJobsConfiguration(configuration);
 

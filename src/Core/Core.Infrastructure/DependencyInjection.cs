@@ -123,6 +123,14 @@ public static class DependencyInjection
             .AddHttpClient<ICurrencyExchangeService, CurrencyExchangeService>()
             .ConfigureHttpClient(c => c.Timeout = TimeSpan.FromSeconds(10));
 
+        // Register Geo-IP country detection (free no-key IP-geolocation fallback).
+        // Drives the signup plan-picker currency localization — UX only; checkout re-validates.
+        services.Configure<GeoIpOptions>(configuration.GetSection(GeoIpOptions.SectionName));
+        services
+            .AddHttpClient<IGeoLocationService, GeoLocationService>()
+            // Hard ceiling; the effective per-request timeout is GeoIp:RequestTimeoutSeconds (linked CTS).
+            .ConfigureHttpClient(c => c.Timeout = TimeSpan.FromSeconds(15));
+
         // Register default (no-op) Subscription Pricing Summary.
         // The Entitlements module overrides this with the real implementation.
         services.AddScoped<ISubscriptionPricingSummary, NoOpSubscriptionPricingSummary>();

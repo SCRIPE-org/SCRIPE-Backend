@@ -6,6 +6,7 @@ using Entitlements.Application.Queries.Editions.GetSignupRecommendation;
 using Asp.Versioning;
 using API.Helpers;
 using API.Handlers;
+using API.Middleware;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Domain.Enums;
@@ -19,6 +20,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace API.Controllers;
 
@@ -54,18 +56,42 @@ public class SelfServiceSignupController : ControllerBase
     private readonly ISender _mediator;
     private readonly IPublicEditionProvider _editionProvider;
     private readonly ICurrencyExchangeService _exchangeService;
+    private readonly IGeoLocationService _geoLocation;
+    private readonly GeoIpOptions _geoOptions;
     private readonly ILogger<SelfServiceSignupController> _logger;
 
     public SelfServiceSignupController(
         ISender mediator,
         IPublicEditionProvider editionProvider,
         ICurrencyExchangeService exchangeService,
+        IGeoLocationService geoLocation,
+        IOptions<GeoIpOptions> geoOptions,
         ILogger<SelfServiceSignupController> logger)
     {
         _mediator = mediator;
         _editionProvider = editionProvider;
         _exchangeService = exchangeService;
+        _geoLocation = geoLocation;
+        _geoOptions = geoOptions.Value;
         _logger = logger;
+    }
+
+    /// <summary>
+    /// Resolve the visitor's ISO-3166 country — trusted headers first (Cloudflare edge,
+    /// then proxy / debug override when enabled), then a free IP-geolocation fallback.
+    /// UX-only: the billing currency is always re-derived + validated server-side at checkout.
+    /// </summary>
+    private async Task<string?> ResolveCountryAsync(CancellationToken ct)
+    {
+        // CF/proxy headers are only trusted when the request passed Cloudflare origin verification.
+        var originVerified = HttpContext.IsCloudflareOriginVerified();
+
+        var fromHeaders = GeoIpHelper.DetectCountryFromHeaders(Request, _geoOptions, originVerified);
+        if (!string.IsNullOrWhiteSpace(fromHeaders))
+            return fromHeaders;
+
+        var clientIp = GeoIpHelper.GetClientIp(Request);
+        return await _geoLocation.GetCountryFromIpAsync(clientIp, ct);
     }
 
     // ── Pricing context ────────────────────────────────────────────────────────
@@ -86,7 +112,7 @@ public class SelfServiceSignupController : ControllerBase
     [ProducesResponseType(typeof(PricingContextResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetPricingContext(CancellationToken ct)
     {
-        var countryCode = GeoIpHelper.DetectCountry(Request);
+        var countryCode = await ResolveCountryAsync(ct);
         var detectedCurrency = CountryCurrencyMap.Resolve(countryCode);
 
         // Fetch real-time exchange rates from USD → all supported currencies (cached 24h)
@@ -250,7 +276,7 @@ public class SelfServiceSignupController : ControllerBase
             Request: body,
             IpAddress: HttpContext.Connection.RemoteIpAddress?.ToString(),
             UserAgent: Request.Headers.UserAgent.ToString(),
-            GeoIpCountry: GeoIpHelper.DetectCountry(Request)
+            GeoIpCountry: await ResolveCountryAsync(ct)
         ), ct);
 
         if (!result.IsSuccess)
@@ -411,7 +437,7 @@ public class SelfServiceSignupController : ControllerBase
 
         // ── 3. Resolve checkout mode for the new edition ──
         var checkoutMode = "checkout";
-        var country = GeoIpHelper.DetectCountry(Request);
+        var country = await ResolveCountryAsync(ct);
         var expectedCurrency = CountryCurrencyMap.Resolve(country);
         var currency = expectedCurrency.ToString();
 

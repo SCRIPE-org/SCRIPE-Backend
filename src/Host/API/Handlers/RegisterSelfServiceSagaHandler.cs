@@ -33,8 +33,12 @@ public sealed class RegisterSelfServiceSagaCommandHandler(
         var body = command.Request;
 
         // ── Resolve checkout mode from the edition ──
+        // SECURITY: the billing currency is derived from the SERVER-detected country only.
+        // The client-submitted body.Region is NOT trusted here — otherwise a caller could
+        // submit any region to obtain a cheaper hand-set local price (currency arbitrage).
+        // body.Region is still persisted as tenant metadata, but never drives money.
         var checkoutMode = "free";
-        var country = !string.IsNullOrWhiteSpace(body.Region) ? body.Region : command.GeoIpCountry;
+        var country = command.GeoIpCountry;
         var expectedCurrency = CountryCurrencyMap.Resolve(country);
         var currency = expectedCurrency.ToString();
 
