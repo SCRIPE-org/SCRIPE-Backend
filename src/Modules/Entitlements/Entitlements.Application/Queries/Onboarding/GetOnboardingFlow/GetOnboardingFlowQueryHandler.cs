@@ -37,7 +37,15 @@ public sealed class GetOnboardingFlowQueryHandler(
                     Label: request.Lang == "ar" ? o.LabelAr : o.LabelEn,
                     Sublabel: request.Lang == "ar" ? o.SublabelAr : o.SublabelEn,
                     IconKey: o.IconKey,
-                    SortOrder: o.SortOrder
+                    SortOrder: o.SortOrder,
+                    RelevanceBoost: o.RelevanceBoost,
+                    Conditions: o.Conditions
+                        .Select(c => new OnboardingAnswerOptionConditionDto(
+                            DependsOnQuestionKey: c.DependsOnQuestionKey,
+                            MatchValues: c.MatchValues,
+                            MatchMode: c.MatchMode.ToString()
+                        ))
+                        .ToList()
                 ))
                 .ToList()
         )).ToList();

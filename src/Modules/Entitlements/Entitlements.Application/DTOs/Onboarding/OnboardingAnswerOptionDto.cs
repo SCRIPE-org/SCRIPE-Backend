@@ -10,5 +10,7 @@ public sealed record OnboardingAnswerOptionDto(
     string Label,
     string? Sublabel,
     string? IconKey,
-    int SortOrder
+    int SortOrder,
+    int RelevanceBoost,
+    IReadOnlyList<OnboardingAnswerOptionConditionDto> Conditions
 );
