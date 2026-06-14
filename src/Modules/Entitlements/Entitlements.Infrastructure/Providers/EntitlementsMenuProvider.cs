@@ -231,5 +231,39 @@ public sealed class EntitlementsMenuProvider : IModuleMenuProvider
                     ),
                 }.AsReadOnly()
             ),
+            // ═══════════════════════════════════════════════════
+            //  GROUP 6: Onboarding & Plans
+            //  Platform-only: Intelligence Engine question and rule management.
+            // ═══════════════════════════════════════════════════
+            new(
+                Slug: "onboarding-group",
+                NameEn: "Onboarding & Plans",
+                NameAr: "الإعداد والخطط",
+                Icon: "Sparkles",
+                SortOrder: 6,
+                Children: new List<MenuItemDefinition>
+                {
+                    new(
+                        Slug: "onboarding-questions",
+                        NameEn: "Onboarding Questions",
+                        NameAr: "أسئلة الإعداد",
+                        Route: "/entitlements/onboarding/questions",
+                        Icon: "MessageCircleQuestion",
+                        SortOrder: 1,
+                        Resource: "onboarding_questions",
+                        RequiresPlatformContext: true
+                    ),
+                    new(
+                        Slug: "recommendation-rules",
+                        NameEn: "Recommendation Rules",
+                        NameAr: "قواعد التوصية",
+                        Route: "/entitlements/onboarding/rules",
+                        Icon: "Wand2",
+                        SortOrder: 2,
+                        Resource: "onboarding_rules",
+                        RequiresPlatformContext: true
+                    ),
+                }.AsReadOnly()
+            ),
         }.AsReadOnly();
 }
