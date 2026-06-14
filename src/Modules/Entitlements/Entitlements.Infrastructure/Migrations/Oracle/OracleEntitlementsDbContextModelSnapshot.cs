@@ -1933,6 +1933,238 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.ToTable("LeadActivities", (string)null);
                 });
 
+            modelBuilder.Entity("Entitlements.Domain.Entities.OnboardingAnswerOption", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATEDAT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATEDBY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETEDAT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETEDBY");
+
+                    b.Property<string>("IconKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("ICONKEY");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISDELETED");
+
+                    b.Property<string>("LabelAr")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("LABELAR");
+
+                    b.Property<string>("LabelEn")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("LABELEN");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIEDAT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIEDBY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<Guid>("OnboardingQuestionId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ONBOARDINGQUESTIONID");
+
+                    b.Property<int>("SignalWeight")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("SIGNALWEIGHT");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("SORTORDER");
+
+                    b.Property<string>("SublabelAr")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("SUBLABELAR");
+
+                    b.Property<string>("SublabelEn")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("SUBLABELEN");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("VALUE");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsDeleted");
+
+                    b.HasIndex("SortOrder");
+
+                    b.HasIndex("OnboardingQuestionId", "Value")
+                        .IsUnique();
+
+                    b.ToTable("OnboardingAnswerOptions", (string)null);
+                });
+
+            modelBuilder.Entity("Entitlements.Domain.Entities.OnboardingQuestion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATEDAT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATEDBY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETEDAT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETEDBY");
+
+                    b.Property<string>("DependsOnAnswerValue")
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("DEPENDSONANSWERVALUE");
+
+                    b.Property<string>("DependsOnQuestionKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("DEPENDSONQUESTIONKEY");
+
+                    b.Property<Guid?>("EditionCategoryId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("EDITIONCATEGORYID");
+
+                    b.Property<string>("HintAr")
+                        .HasMaxLength(1000)
+                        .HasColumnType("VARCHAR2(1000)")
+                        .HasColumnName("HINTAR");
+
+                    b.Property<string>("HintEn")
+                        .HasMaxLength(1000)
+                        .HasColumnType("VARCHAR2(1000)")
+                        .HasColumnName("HINTEN");
+
+                    b.Property<string>("IconKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("ICONKEY");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISDELETED");
+
+                    b.Property<bool>("IsRequired")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISREQUIRED");
+
+                    b.Property<bool>("IsSystem")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISSYSTEM");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("KEY");
+
+                    b.Property<string>("LabelAr")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("LABELAR");
+
+                    b.Property<string>("LabelEn")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("LABELEN");
+
+                    b.Property<int>("MaxSelections")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("MAXSELECTIONS");
+
+                    b.Property<int>("MinSelections")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("MINSELECTIONS");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIEDAT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIEDBY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<string>("QuestionType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)")
+                        .HasColumnName("QUESTIONTYPE");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("SORTORDER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EditionCategoryId");
+
+                    b.HasIndex("IsDeleted");
+
+                    b.HasIndex("Key")
+                        .IsUnique();
+
+                    b.HasIndex("SortOrder");
+
+                    b.ToTable("OnboardingQuestions", (string)null);
+                });
+
             modelBuilder.Entity("Entitlements.Domain.Entities.OperationalAlert", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2608,6 +2840,173 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.HasIndex("PoolRootTenantId", "ResourceType", "IsDeleted");
 
                     b.ToTable("QuotaCounters", (string)null);
+                });
+
+            modelBuilder.Entity("Entitlements.Domain.Entities.RecommendationRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<string>("ConditionJson")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("VARCHAR2(4000)")
+                        .HasColumnName("CONDITIONJSON");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATEDAT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATEDBY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETEDAT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETEDBY");
+
+                    b.Property<Guid?>("EditionCategoryId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("EDITIONCATEGORYID");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISDELETED");
+
+                    b.Property<bool>("IsSystem")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISSYSTEM");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIEDAT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIEDBY");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("NAME");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<int>("Priority")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("PRIORITY");
+
+                    b.Property<string>("ReasonAr")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("VARCHAR2(1000)")
+                        .HasColumnName("REASONAR");
+
+                    b.Property<string>("ReasonEn")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("VARCHAR2(1000)")
+                        .HasColumnName("REASONEN");
+
+                    b.Property<Guid?>("RecommendedEditionId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("RECOMMENDEDEDITIONID");
+
+                    b.Property<int?>("RecommendedTierLevel")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("RECOMMENDEDTIERLEVEL");
+
+                    b.Property<int>("ScoreBonus")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("SCOREBONUS");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EditionCategoryId");
+
+                    b.HasIndex("IsDeleted");
+
+                    b.HasIndex("Priority");
+
+                    b.HasIndex("RecommendedEditionId");
+
+                    b.ToTable("RecommendationRules", (string)null);
+                });
+
+            modelBuilder.Entity("Entitlements.Domain.Entities.SignupSessionAnswer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<DateTime>("AnsweredAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("ANSWEREDAT");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETEDAT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETEDBY");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISDELETED");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<string>("QuestionKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("QUESTIONKEY");
+
+                    b.Property<string>("SignupSessionRef")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("VARCHAR2(256)")
+                        .HasColumnName("SIGNUPSESSIONREF");
+
+                    b.Property<string>("ValueJson")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("VARCHAR2(4000)")
+                        .HasColumnName("VALUEJSON");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsDeleted");
+
+                    b.HasIndex("SignupSessionRef");
+
+                    b.HasIndex("SignupSessionRef", "QuestionKey")
+                        .IsUnique();
+
+                    b.ToTable("SignupSessionAnswers", (string)null);
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantFeatureDefinition", b =>
@@ -4200,6 +4599,27 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.Navigation("Lead");
                 });
 
+            modelBuilder.Entity("Entitlements.Domain.Entities.OnboardingAnswerOption", b =>
+                {
+                    b.HasOne("Entitlements.Domain.Entities.OnboardingQuestion", "Question")
+                        .WithMany("Options")
+                        .HasForeignKey("OnboardingQuestionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Question");
+                });
+
+            modelBuilder.Entity("Entitlements.Domain.Entities.OnboardingQuestion", b =>
+                {
+                    b.HasOne("Entitlements.Domain.Entities.EditionCategory", "EditionCategory")
+                        .WithMany("OnboardingQuestions")
+                        .HasForeignKey("EditionCategoryId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("EditionCategory");
+                });
+
             modelBuilder.Entity("Entitlements.Domain.Entities.OverrideCostAdjustment", b =>
                 {
                     b.HasOne("Entitlements.Domain.Entities.TenantFeatureOverride", "Override")
@@ -4248,6 +4668,23 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .IsRequired();
 
                     b.Navigation("Promotion");
+                });
+
+            modelBuilder.Entity("Entitlements.Domain.Entities.RecommendationRule", b =>
+                {
+                    b.HasOne("Entitlements.Domain.Entities.EditionCategory", "EditionCategory")
+                        .WithMany()
+                        .HasForeignKey("EditionCategoryId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Entitlements.Domain.Entities.Edition", "RecommendedEdition")
+                        .WithMany()
+                        .HasForeignKey("RecommendedEditionId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("EditionCategory");
+
+                    b.Navigation("RecommendedEdition");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantFeatureOverride", b =>
@@ -4390,6 +4827,8 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
             modelBuilder.Entity("Entitlements.Domain.Entities.EditionCategory", b =>
                 {
                     b.Navigation("Editions");
+
+                    b.Navigation("OnboardingQuestions");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.EditionPromotion", b =>
@@ -4407,6 +4846,11 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.Navigation("LineItems");
 
                     b.Navigation("Transactions");
+                });
+
+            modelBuilder.Entity("Entitlements.Domain.Entities.OnboardingQuestion", b =>
+                {
+                    b.Navigation("Options");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantFeatureDefinition", b =>
