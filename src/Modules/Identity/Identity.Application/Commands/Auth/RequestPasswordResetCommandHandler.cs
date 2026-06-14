@@ -66,7 +66,7 @@ public sealed class RequestPasswordResetCommandHandler
 
         try
         {
-            await _emailSender.SendTemplatedEmailAsync(
+            await _emailSender.ForRole(EmailSenderRole.Auth).SendTemplatedEmailAsync(
                 request.Email,
                 "PasswordReset",
                 new Dictionary<string, string>

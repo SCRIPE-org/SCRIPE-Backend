@@ -130,7 +130,7 @@ public sealed class SignupCheckoutCompletedEventHandler
                 if (notification.IsTrialing && notification.TrialEndsAt.HasValue)
                     data["TrialEndsOn"] = notification.TrialEndsAt.Value.ToString("MMMM d, yyyy");
 
-                await _emailSender.SendTemplatedEmailAsync(
+                await _emailSender.ForRole(EmailSenderRole.Billing).SendTemplatedEmailAsync(
                     sessionEmail,
                     "SignupCheckoutCompleted",
                     data,

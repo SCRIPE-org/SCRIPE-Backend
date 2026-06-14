@@ -100,7 +100,7 @@ public sealed class AnalyticsReportJob : IAutoRegisteredJob
 
                 // Send email
                 var cadenceLabel = pref.Cadence.ToString();
-                var email = string.IsNullOrWhiteSpace(pref.Email) ? "admin@scripe.org" : pref.Email;
+                var email = string.IsNullOrWhiteSpace(pref.Email) ? "ops@scripe.org" : pref.Email;
                 var subject = $"SCRIPE {cadenceLabel} Analytics Report — {now:dd MMM yyyy}";
                 var body = Page(
                     $"{cadenceLabel} analytics report 📊",
@@ -120,7 +120,7 @@ public sealed class AnalyticsReportJob : IAutoRegisteredJob
                     pdfBytes,
                     "application/pdf");
 
-                await emailSender.SendEmailAsync(
+                await emailSender.ForRole(EmailSenderRole.Ops).SendEmailAsync(
                     email, subject, body,
                     cc: null, bcc: null,
                     attachments: [attachment],

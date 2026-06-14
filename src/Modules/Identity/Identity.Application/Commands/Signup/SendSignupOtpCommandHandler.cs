@@ -63,7 +63,7 @@ public sealed class SendSignupOtpCommandHandler
 
         try
         {
-            await _emailSender.SendTemplatedEmailAsync(
+            await _emailSender.ForRole(EmailSenderRole.Auth).SendTemplatedEmailAsync(
                 email,
                 "SignupVerification",
                 new Dictionary<string, string>

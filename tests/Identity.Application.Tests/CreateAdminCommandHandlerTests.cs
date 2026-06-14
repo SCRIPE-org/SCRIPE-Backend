@@ -35,6 +35,11 @@ public sealed class CreateAdminCommandHandlerTests
         Substitute.For<ILogger<CreateAdminCommandHandler>>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
 
+    public CreateAdminCommandHandlerTests()
+    {
+        _emailSender.ForRole(Arg.Any<EmailSenderRole>()).Returns(_emailSender);
+    }
+
     [Fact]
     public async Task Handle_ShouldBatchValidateRolesAndGroupsAndCollapseDuplicateAssignments()
     {

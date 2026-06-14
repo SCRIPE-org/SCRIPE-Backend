@@ -343,7 +343,7 @@ public sealed class CreateAdminCommandHandler : IRequestHandler<CreateAdminComma
                     }
 
                     var tenantName = resolvedTenant?.Name ?? "SCRIPE Platform";
-                    await _emailSender.SendTemplatedEmailAsync(
+                    await _emailSender.ForRole(EmailSenderRole.Support).SendTemplatedEmailAsync(
                         request.Email.Trim().ToLowerInvariant(),
                         "AccountSetup",
                         new Dictionary<string, string>

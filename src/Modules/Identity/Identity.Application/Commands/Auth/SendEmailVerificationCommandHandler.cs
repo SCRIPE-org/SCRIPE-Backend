@@ -75,7 +75,7 @@ public sealed class SendEmailVerificationCommandHandler
         );
 
         // Send email
-        await _emailSender.SendTemplatedEmailAsync(
+        await _emailSender.ForRole(EmailSenderRole.Auth).SendTemplatedEmailAsync(
             request.Email,
             "EmailVerification",
             new Dictionary<string, string>

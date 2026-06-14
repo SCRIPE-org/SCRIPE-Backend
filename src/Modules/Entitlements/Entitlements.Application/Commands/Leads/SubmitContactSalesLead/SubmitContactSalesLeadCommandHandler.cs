@@ -147,7 +147,7 @@ public sealed class SubmitContactSalesLeadCommandHandler
         {
             var subject = $"We received your request — {lead.CompanyName}";
             var body = BuildProspectConfirmationEmail(lead.ContactName, lead.CompanyName, lead.EditionKey);
-            await _emailSender.SendEmailAsync(lead.Email, subject, body);
+            await _emailSender.ForRole(EmailSenderRole.Sales).SendEmailAsync(lead.Email, subject, body);
             _logger.LogInformation("Sent prospect confirmation email to {Email}", lead.Email);
         }
         catch (Exception ex)
@@ -169,7 +169,7 @@ public sealed class SubmitContactSalesLeadCommandHandler
 
             var subject = $"🔔 New Lead: {lead.CompanyName} ({lead.ContactName})";
             var body = BuildSalesTeamAlertEmail(lead);
-            await _emailSender.SendEmailAsync(salesEmail, subject, body);
+            await _emailSender.ForRole(EmailSenderRole.Sales).SendEmailAsync(salesEmail, subject, body);
             _logger.LogInformation("Sent sales team alert to {SalesEmail} for lead {LeadId}", salesEmail, lead.Id);
         }
         catch (Exception ex)

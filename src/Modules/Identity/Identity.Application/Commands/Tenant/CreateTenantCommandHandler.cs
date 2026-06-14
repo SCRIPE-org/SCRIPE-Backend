@@ -354,7 +354,7 @@ public sealed class CreateTenantCommandHandler : IRequestHandler<CreateTenantCom
         {
             try
             {
-                await _emailSender.SendTemplatedEmailAsync(
+                await _emailSender.ForRole(EmailSenderRole.Support).SendTemplatedEmailAsync(
                     request.AdminEmail.Trim().ToLowerInvariant(),
                     "AccountSetup",
                     new Dictionary<string, string>

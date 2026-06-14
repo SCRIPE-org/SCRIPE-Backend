@@ -163,7 +163,7 @@ public sealed class InvoicePaidEventHandler
                 }
                 : Array.Empty<EmailAttachment>();
 
-            await _emailSender.SendEmailAsync(
+            await _emailSender.ForRole(EmailSenderRole.Billing).SendEmailAsync(
                 recipient: adminEmail,
                 subject: subject,
                 body: body,

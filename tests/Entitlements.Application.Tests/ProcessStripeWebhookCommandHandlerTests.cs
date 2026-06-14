@@ -52,6 +52,8 @@ public class ProcessStripeWebhookCommandHandlerTests
         var brandingOptions = Options.Create(new BrandingSettings { MetricsPrefix = "scr" });
         _invoiceRepo.GetNextSequenceNumberAsync(Arg.Any<CancellationToken>()).Returns(1);
 
+        _emailSender.ForRole(Arg.Any<EmailSenderRole>()).Returns(_emailSender);
+
         _sut = new ProcessStripeWebhookCommandHandler(
             _paymentGateway, _subscriptionRepo, _invoiceRepo, _transactionRepo,
             _editionRepo, _userSubRepo, _unitOfWork, _publisher, _featureCache,

@@ -402,7 +402,7 @@ public sealed class RegisterTenantSelfServiceCommandHandler
         {
             try
             {
-                await _emailSender.SendTemplatedEmailAsync(
+                await _emailSender.ForRole(EmailSenderRole.Support).SendTemplatedEmailAsync(
                     email,
                     "WelcomeSelfService",
                     new Dictionary<string, string>

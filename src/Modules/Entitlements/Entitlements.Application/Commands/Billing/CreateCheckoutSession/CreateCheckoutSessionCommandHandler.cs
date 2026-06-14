@@ -258,7 +258,7 @@ public sealed class CreateCheckoutSessionCommandHandler
                     templateData["QrCodeDataUri"] = qrCodeBase64;
                 }
 
-                await _emailSender.SendTemplatedEmailAsync(
+                await _emailSender.ForRole(EmailSenderRole.Billing).SendTemplatedEmailAsync(
                     request.SendToEmail.Trim(),
                     "PaymentLink",
                     templateData,

@@ -145,7 +145,7 @@ public sealed class DunningNotificationJob : IAutoRegisteredJob
 
         if (string.IsNullOrEmpty(subject)) return false;
 
-        await emailSender.SendEmailAsync(adminEmail, subject, body, ct);
+        await emailSender.ForRole(EmailSenderRole.Billing).SendEmailAsync(adminEmail, subject, body, ct);
 
         // Record the notification
         await dunningRepo.AddAsync(new DunningNotification

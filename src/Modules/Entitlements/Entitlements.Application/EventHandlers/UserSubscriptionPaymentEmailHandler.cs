@@ -148,7 +148,7 @@ public sealed class UserSubscriptionPaymentEmailHandler
                 ? new[] { new EmailAttachment($"{brandName}-Receipt-{receiptNumber}.pdf", pdfBytes, "application/pdf") }
                 : Array.Empty<EmailAttachment>();
 
-            await _emailSender.SendEmailAsync(
+            await _emailSender.ForRole(EmailSenderRole.Billing).SendEmailAsync(
                 recipient: userInfo.Email, subject: subject, body: body,
                 cc: null, bcc: null, attachments: attachments, cancellationToken: ct);
 

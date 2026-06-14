@@ -132,7 +132,7 @@ public sealed class RequestMagicLinkLoginCommandHandler
 
         try
         {
-            await _emailSender.SendTemplatedEmailAsync(
+            await _emailSender.ForRole(EmailSenderRole.Auth).SendTemplatedEmailAsync(
                 normalizedEmail,
                 "MagicLinkLogin",
                 new Dictionary<string, string>

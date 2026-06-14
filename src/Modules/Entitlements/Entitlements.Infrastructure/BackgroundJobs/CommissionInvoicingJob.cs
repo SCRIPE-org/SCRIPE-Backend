@@ -299,7 +299,7 @@ public sealed class CommissionInvoicingJob : IAutoRegisteredJob
             };
 
             if (!string.IsNullOrEmpty(subject))
-                await emailSender.SendEmailAsync(contact.Email, subject, body, ct);
+                await emailSender.ForRole(EmailSenderRole.Billing).SendEmailAsync(contact.Email, subject, body, ct);
         }
         catch (Exception ex)
         {

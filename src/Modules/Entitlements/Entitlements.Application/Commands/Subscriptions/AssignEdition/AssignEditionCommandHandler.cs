@@ -537,7 +537,7 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
                 trialEndDate?.ToString("MMMM d, yyyy") ?? "N/A"
             );
 
-            await _emailSender.SendEmailAsync(contact.Email, subject, body);
+            await _emailSender.ForRole(EmailSenderRole.Billing).SendEmailAsync(contact.Email, subject, body);
 
             _logger.LogInformation(
                 "Sent immediate trial activation email to {Email} for tenant {TenantId} (Edition: {Edition}, Days: {Days})",

@@ -101,7 +101,7 @@ public sealed class AdminRequestPasswordResetCommandHandler
 
             try
             {
-                await _emailSender.SendTemplatedEmailAsync(
+                await _emailSender.ForRole(EmailSenderRole.Auth).SendTemplatedEmailAsync(
                     request.Email,
                     "PasswordResetMagicLink",
                     new Dictionary<string, string>
@@ -132,7 +132,7 @@ public sealed class AdminRequestPasswordResetCommandHandler
 
             try
             {
-                await _emailSender.SendTemplatedEmailAsync(
+                await _emailSender.ForRole(EmailSenderRole.Auth).SendTemplatedEmailAsync(
                     request.Email,
                     "PasswordReset",
                     new Dictionary<string, string>

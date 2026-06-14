@@ -424,7 +424,7 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
                 logoUrl,
                 preheader: $"Your {editionName} trial ends {chargeDate:MMMM d} — then {price}/{cycleLabel}.");
 
-            await _emailSender.SendEmailAsync(
+            await _emailSender.ForRole(EmailSenderRole.Billing).SendEmailAsync(
                 contact.Email,
                 $"Your {editionName} trial ends in 3 days",
                 body,
@@ -1234,7 +1234,7 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
             var body = BuildPaymentFailedEmailBody(
                 adminName, tenantInfo.Name, editionName, failureReason, graceDays, billingUrl, logoUrl);
 
-            await _emailSender.SendEmailAsync(contact.Email, subject, body, ct);
+            await _emailSender.ForRole(EmailSenderRole.Billing).SendEmailAsync(contact.Email, subject, body, ct);
 
             // Track notification to prevent duplicate sends on Stripe retries
             await _dunningRepo.AddAsync(new DunningNotification

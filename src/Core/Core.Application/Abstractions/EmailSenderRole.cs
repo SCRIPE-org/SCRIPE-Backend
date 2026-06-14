@@ -60,4 +60,22 @@ public enum EmailSenderRole
     /// Alias: support@scripe.org
     /// </summary>
     Support = 6,
+
+    /// <summary>
+    /// Security notifications, responsible disclosure, and vulnerability reports.
+    /// Alias: security@scripe.org
+    /// </summary>
+    Security = 7,
+
+    /// <summary>
+    /// Privacy inquiries, data access, erasure/DSR, and GDPR/CCPA requests.
+    /// Alias: privacy@scripe.org
+    /// </summary>
+    Privacy = 8,
+
+    /// <summary>
+    /// Regulatory compliance, audits, certifications, and enterprise assurance.
+    /// Alias: compliance@scripe.org
+    /// </summary>
+    Compliance = 9,
 }

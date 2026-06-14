@@ -168,7 +168,7 @@ public sealed class TrialNotificationJob : IAutoRegisteredJob
 
                 var templateName = GetEmailTemplate(stage);
 
-                await emailSender.SendTemplatedEmailAsync(
+                await emailSender.ForRole(EmailSenderRole.Billing).SendTemplatedEmailAsync(
                     adminEmail,
                     templateName,
                     new Dictionary<string, string>

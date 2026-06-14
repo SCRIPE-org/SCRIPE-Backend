@@ -34,6 +34,9 @@ public sealed class EmailSenderProfile
 ///   Billing  → billing@scripe.org       (invoices, dunning, payment confirmations)
 ///   Marketing→ hello@scripe.org         (trial welcome, re-engagement)
 ///   Support  → support@scripe.org  (onboarding, helpdesk)
+///   Security → security@scripe.org (vulnerabilities, incidents)
+///   Privacy  → privacy@scripe.org  (GDPR/CCPA, DSR requests)
+///   Compliance→ compliance@scripe.org (audits, regulations)
 ///   Default  → support@scripe.org  (fallback)
 /// </summary>
 public sealed class EmailSettings

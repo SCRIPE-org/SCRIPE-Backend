@@ -525,7 +525,7 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
             var logoUrl = ScripeEmailTheme.LogoUrl(urlResolver.GetPlatformUrl(""));
             var body = BuildExpiredEmailBody(contact.DisplayName, contact.TenantName, editionName, fallbackEditionName, billingUrl, logoUrl);
 
-            await emailSender.SendEmailAsync(contact.Email, subject, body, ct);
+            await emailSender.ForRole(EmailSenderRole.Billing).SendEmailAsync(contact.Email, subject, body, ct);
 
             // Track notification
             await dunningRepo.AddAsync(new DunningNotification

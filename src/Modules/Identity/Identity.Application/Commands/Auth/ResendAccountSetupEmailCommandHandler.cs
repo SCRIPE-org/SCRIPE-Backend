@@ -116,7 +116,7 @@ public sealed class ResendAccountSetupEmailCommandHandler : IRequestHandler<Rese
         {
             try
             {
-                await _emailSender.SendTemplatedEmailAsync(
+                await _emailSender.ForRole(EmailSenderRole.Support).SendTemplatedEmailAsync(
                     admin.Email.Trim().ToLowerInvariant(),
                     "AccountSetup",
                     new Dictionary<string, string>
