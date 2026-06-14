@@ -72,6 +72,12 @@ public abstract class EntitlementsDbContext : BaseDbContext
     public DbSet<CommissionInvoice> CommissionInvoices => Set<CommissionInvoice>();
     public DbSet<GatewayPriceMapping> GatewayPriceMappings => Set<GatewayPriceMapping>();
 
+    // ── Onboarding Engine ──
+    public DbSet<OnboardingQuestion> OnboardingQuestions => Set<OnboardingQuestion>();
+    public DbSet<OnboardingAnswerOption> OnboardingAnswerOptions => Set<OnboardingAnswerOption>();
+    public DbSet<RecommendationRule> RecommendationRules => Set<RecommendationRule>();
+    public DbSet<SignupSessionAnswer> SignupSessionAnswers => Set<SignupSessionAnswer>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
