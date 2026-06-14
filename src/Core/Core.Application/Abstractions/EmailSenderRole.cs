@@ -15,7 +15,7 @@ public enum EmailSenderRole
 {
     /// <summary>
     /// Default sender. Used when no specific role is required.
-    /// Maps to the primary <c>Email:FromEmail</c> config (support-team@scripe.org).
+    /// Maps to the primary <c>Email:FromEmail</c> config (support@scripe.org).
     /// </summary>
     Default = 0,
 
@@ -57,7 +57,7 @@ public enum EmailSenderRole
     /// <summary>
     /// Support and onboarding replies: account setup, helpdesk tickets,
     /// general "reply-to-us" emails.
-    /// Alias: support-team@scripe.org
+    /// Alias: support@scripe.org
     /// </summary>
     Support = 6,
 }

@@ -33,8 +33,8 @@ public sealed class EmailSenderProfile
 ///   Ops      → ops@scripe.org           (platform alerts, health checks)
 ///   Billing  → billing@scripe.org       (invoices, dunning, payment confirmations)
 ///   Marketing→ hello@scripe.org         (trial welcome, re-engagement)
-///   Support  → support-team@scripe.org  (onboarding, helpdesk)
-///   Default  → support-team@scripe.org  (fallback)
+///   Support  → support@scripe.org  (onboarding, helpdesk)
+///   Default  → support@scripe.org  (fallback)
 /// </summary>
 public sealed class EmailSettings
 {
