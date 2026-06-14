@@ -4,6 +4,7 @@ using Entitlements.Application.Commands.Onboarding.SubmitOnboardingAnswer;
 using Entitlements.Application.DTOs.Onboarding;
 using Entitlements.Application.Queries.Onboarding.GetOnboardingFlow;
 using Entitlements.Application.Queries.Onboarding.GetOnboardingRecommendation;
+using Entitlements.Application.Queries.Onboarding.GetSignupWelcomeContent;
 using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -65,6 +66,40 @@ public class OnboardingController : ControllerBase
         var result = await _mediator.Send(
             new GetOnboardingFlowQuery(categoryId, lang, includeAllCategories), ct);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // WELCOME + TRUST CONTENT
+    // ═══════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Returns the localized welcome + trust content for the signup welcome screen:
+    /// headline, subcopy, primary CTA label, the "trusted by" counter, the compliance
+    /// trust marks, and the customer-logo strip.
+    ///
+    /// Localized by the optional <paramref name="lang"/> query param ("en" | "ar");
+    /// falls back to the Accept-Language header when not supplied. The set of trust
+    /// marks/logos returned honors the Signup:TrustSignals:Mode flag (Seeded | Live).
+    /// Anonymous + cacheable.
+    /// </summary>
+    [HttpGet("welcome-content")]
+    [ResponseCache(Duration = 300, VaryByQueryKeys = new[] { "lang" }, VaryByHeader = "Accept-Language")]
+    [ProducesResponseType(typeof(SignupWelcomeContentDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetWelcomeContent(
+        [FromQuery] string? lang,
+        CancellationToken ct = default)
+    {
+        // Explicit ?lang= wins; otherwise resolve from Accept-Language.
+        var resolvedLang = string.IsNullOrWhiteSpace(lang)
+            ? GetLang()
+            : (lang.StartsWith("ar", StringComparison.OrdinalIgnoreCase) ? "ar" : "en");
+
+        var result = await _mediator.Send(new GetSignupWelcomeContentQuery(resolvedLang), ct);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : NotFound(new { error = result.Error.Message });
     }
 
     // ═══════════════════════════════════════════════════════════════

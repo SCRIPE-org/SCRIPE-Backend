@@ -80,6 +80,11 @@ public abstract class EntitlementsDbContext : BaseDbContext
     public DbSet<RecommendationRule> RecommendationRules => Set<RecommendationRule>();
     public DbSet<SignupSessionAnswer> SignupSessionAnswers => Set<SignupSessionAnswer>();
 
+    // ── Signup Welcome + Trust Content ──
+    public DbSet<SignupWelcomeContent> SignupWelcomeContents => Set<SignupWelcomeContent>();
+    public DbSet<SignupTrustMark> SignupTrustMarks => Set<SignupTrustMark>();
+    public DbSet<SignupCustomerLogo> SignupCustomerLogos => Set<SignupCustomerLogo>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

@@ -81,6 +81,11 @@ public static class DependencyInjection
         services.AddScoped<IRecommendationRuleRepository, RecommendationRuleRepository>();
         services.AddScoped<ISignupSessionAnswerRepository, SignupSessionAnswerRepository>();
 
+        // ── Signup Welcome + Trust Content ──
+        services.AddScoped<ISignupWelcomeContentRepository, SignupWelcomeContentRepository>();
+        services.AddScoped<ISignupTrustMarkRepository, SignupTrustMarkRepository>();
+        services.AddScoped<ISignupCustomerLogoRepository, SignupCustomerLogoRepository>();
+
         // ── Tier 2: User Subscription System ──
         services.AddScoped<ITenantPlanRepository, TenantPlanRepository>();
         services.AddScoped<IUserSubscriptionRepository, UserSubscriptionRepository>();
