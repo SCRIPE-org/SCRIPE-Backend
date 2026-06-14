@@ -76,6 +76,11 @@ public static class DependencyInjection
         services.AddScoped<IPlatformLeadRepository, PlatformLeadRepository>();
         services.AddScoped<ILeadActivityRepository, LeadActivityRepository>();
 
+        // ── Onboarding Engine ──
+        services.AddScoped<IOnboardingQuestionRepository, OnboardingQuestionRepository>();
+        services.AddScoped<IRecommendationRuleRepository, RecommendationRuleRepository>();
+        services.AddScoped<ISignupSessionAnswerRepository, SignupSessionAnswerRepository>();
+
         // ── Tier 2: User Subscription System ──
         services.AddScoped<ITenantPlanRepository, TenantPlanRepository>();
         services.AddScoped<IUserSubscriptionRepository, UserSubscriptionRepository>();
