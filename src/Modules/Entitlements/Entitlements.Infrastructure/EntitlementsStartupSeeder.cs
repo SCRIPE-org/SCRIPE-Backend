@@ -32,6 +32,12 @@ public class EntitlementsStartupSeeder : IHostedService
         _logger.LogInformation("Entitlements module startup: Seeding default editions...");
         await EditionSeeder.SeedAsync(_serviceProvider);
 
+        _logger.LogInformation("Entitlements module startup: Seeding onboarding questions...");
+        await OnboardingQuestionSeeder.SeedAsync(_serviceProvider);
+
+        _logger.LogInformation("Entitlements module startup: Seeding onboarding recommendation rules...");
+        await OnboardingRecommendationRuleSeeder.SeedAsync(_serviceProvider);
+
         _logger.LogInformation("Entitlements module startup: Seeding Connect platform settings...");
         await ConnectSettingsSeeder.SeedAsync(_serviceProvider);
 
