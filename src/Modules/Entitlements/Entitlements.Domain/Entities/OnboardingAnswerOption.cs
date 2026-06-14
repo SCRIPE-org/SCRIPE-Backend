@@ -67,10 +67,24 @@ public class OnboardingAnswerOption : AuditableEntity<Guid>
     /// </summary>
     public int SignalWeight { get; set; } = 0;
 
+    /// <summary>
+    /// Integer boost applied to this option's ranking when its visibility conditions are
+    /// satisfied (e.g. scale-relevant priorities rank higher). Default 0 (neutral).
+    /// </summary>
+    public int RelevanceBoost { get; set; } = 0;
+
     // ── Navigation ──
 
     /// <summary>
     /// Navigation property back to the parent question.
     /// </summary>
     public virtual OnboardingQuestion Question { get; set; } = null!;
+
+    /// <summary>
+    /// Option-level visibility conditions. When present, the option is shown/hidden client-side
+    /// based on the answers given to the questions referenced by these conditions.
+    /// Empty = always visible (no condition).
+    /// </summary>
+    public virtual ICollection<OnboardingAnswerOptionCondition> Conditions { get; set; } =
+        new List<OnboardingAnswerOptionCondition>();
 }

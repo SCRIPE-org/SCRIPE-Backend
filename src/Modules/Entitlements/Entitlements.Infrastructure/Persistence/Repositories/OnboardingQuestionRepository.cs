@@ -23,6 +23,7 @@ public class OnboardingQuestionRepository : Repository<OnboardingQuestion, Guid>
             .Where(new NotDeletedSpec<OnboardingQuestion>())
             .Where(q => q.IsActive && (categoryId == null ? q.EditionCategoryId == null : q.EditionCategoryId == categoryId))
             .Include(q => q.Options.Where(o => o.IsActive && !o.IsDeleted).OrderBy(o => o.SortOrder))
+                .ThenInclude(o => o.Conditions.Where(c => c.IsActive && !c.IsDeleted))
             .OrderBy(q => q.SortOrder)
             .ToListAsync(ct);
     }

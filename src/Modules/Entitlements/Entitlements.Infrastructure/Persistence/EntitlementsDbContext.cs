@@ -75,6 +75,8 @@ public abstract class EntitlementsDbContext : BaseDbContext
     // ── Onboarding Engine ──
     public DbSet<OnboardingQuestion> OnboardingQuestions => Set<OnboardingQuestion>();
     public DbSet<OnboardingAnswerOption> OnboardingAnswerOptions => Set<OnboardingAnswerOption>();
+    public DbSet<OnboardingAnswerOptionCondition> OnboardingAnswerOptionConditions =>
+        Set<OnboardingAnswerOptionCondition>();
     public DbSet<RecommendationRule> RecommendationRules => Set<RecommendationRule>();
     public DbSet<SignupSessionAnswer> SignupSessionAnswers => Set<SignupSessionAnswer>();
 

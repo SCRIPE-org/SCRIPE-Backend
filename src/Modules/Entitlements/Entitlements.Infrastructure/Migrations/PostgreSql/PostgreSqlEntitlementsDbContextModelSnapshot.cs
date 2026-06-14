@@ -1997,6 +1997,10 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("onboarding_question_id");
 
+                    b.Property<int>("RelevanceBoost")
+                        .HasColumnType("integer")
+                        .HasColumnName("relevance_boost");
+
                     b.Property<int>("SignalWeight")
                         .HasColumnType("integer")
                         .HasColumnName("signal_weight");
@@ -2031,6 +2035,83 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .IsUnique();
 
                     b.ToTable("OnboardingAnswerOptions", (string)null);
+                });
+
+            modelBuilder.Entity("Entitlements.Domain.Entities.OnboardingAnswerOptionCondition", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AnswerOptionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("answer_option_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<string>("DependsOnQuestionKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("depends_on_question_key");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<string>("MatchMode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("match_mode");
+
+                    b.Property<string>("MatchValuesRaw")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("match_values_raw");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AnswerOptionId");
+
+                    b.HasIndex("DependsOnQuestionKey");
+
+                    b.HasIndex("IsDeleted");
+
+                    b.ToTable("OnboardingAnswerOptionConditions", (string)null);
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.OnboardingQuestion", b =>
@@ -4609,6 +4690,17 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.Navigation("Question");
                 });
 
+            modelBuilder.Entity("Entitlements.Domain.Entities.OnboardingAnswerOptionCondition", b =>
+                {
+                    b.HasOne("Entitlements.Domain.Entities.OnboardingAnswerOption", "AnswerOption")
+                        .WithMany("Conditions")
+                        .HasForeignKey("AnswerOptionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("AnswerOption");
+                });
+
             modelBuilder.Entity("Entitlements.Domain.Entities.OnboardingQuestion", b =>
                 {
                     b.HasOne("Entitlements.Domain.Entities.EditionCategory", "EditionCategory")
@@ -4845,6 +4937,11 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.Navigation("LineItems");
 
                     b.Navigation("Transactions");
+                });
+
+            modelBuilder.Entity("Entitlements.Domain.Entities.OnboardingAnswerOption", b =>
+                {
+                    b.Navigation("Conditions");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.OnboardingQuestion", b =>

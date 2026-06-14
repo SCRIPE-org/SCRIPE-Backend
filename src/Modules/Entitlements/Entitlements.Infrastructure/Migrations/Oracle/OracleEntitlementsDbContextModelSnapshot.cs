@@ -1998,6 +1998,10 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("ONBOARDINGQUESTIONID");
 
+                    b.Property<int>("RelevanceBoost")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("RELEVANCEBOOST");
+
                     b.Property<int>("SignalWeight")
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("SIGNALWEIGHT");
@@ -2032,6 +2036,83 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .IsUnique();
 
                     b.ToTable("OnboardingAnswerOptions", (string)null);
+                });
+
+            modelBuilder.Entity("Entitlements.Domain.Entities.OnboardingAnswerOptionCondition", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<Guid>("AnswerOptionId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ANSWEROPTIONID");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATEDAT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATEDBY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETEDAT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETEDBY");
+
+                    b.Property<string>("DependsOnQuestionKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("DEPENDSONQUESTIONKEY");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISDELETED");
+
+                    b.Property<string>("MatchMode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)")
+                        .HasColumnName("MATCHMODE");
+
+                    b.Property<string>("MatchValuesRaw")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("VARCHAR2(1000)")
+                        .HasColumnName("MATCHVALUESRAW");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIEDAT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIEDBY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AnswerOptionId");
+
+                    b.HasIndex("DependsOnQuestionKey");
+
+                    b.HasIndex("IsDeleted");
+
+                    b.ToTable("OnboardingAnswerOptionConditions", (string)null);
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.OnboardingQuestion", b =>
@@ -4610,6 +4691,17 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.Navigation("Question");
                 });
 
+            modelBuilder.Entity("Entitlements.Domain.Entities.OnboardingAnswerOptionCondition", b =>
+                {
+                    b.HasOne("Entitlements.Domain.Entities.OnboardingAnswerOption", "AnswerOption")
+                        .WithMany("Conditions")
+                        .HasForeignKey("AnswerOptionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("AnswerOption");
+                });
+
             modelBuilder.Entity("Entitlements.Domain.Entities.OnboardingQuestion", b =>
                 {
                     b.HasOne("Entitlements.Domain.Entities.EditionCategory", "EditionCategory")
@@ -4846,6 +4938,11 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.Navigation("LineItems");
 
                     b.Navigation("Transactions");
+                });
+
+            modelBuilder.Entity("Entitlements.Domain.Entities.OnboardingAnswerOption", b =>
+                {
+                    b.Navigation("Conditions");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.OnboardingQuestion", b =>

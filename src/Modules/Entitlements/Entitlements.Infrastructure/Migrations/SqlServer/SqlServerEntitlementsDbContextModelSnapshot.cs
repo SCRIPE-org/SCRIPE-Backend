@@ -1998,6 +1998,10 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("OnboardingQuestionId");
 
+                    b.Property<int>("RelevanceBoost")
+                        .HasColumnType("int")
+                        .HasColumnName("RelevanceBoost");
+
                     b.Property<int>("SignalWeight")
                         .HasColumnType("int")
                         .HasColumnName("SignalWeight");
@@ -2032,6 +2036,83 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .IsUnique();
 
                     b.ToTable("OnboardingAnswerOptions", (string)null);
+                });
+
+            modelBuilder.Entity("Entitlements.Domain.Entities.OnboardingAnswerOptionCondition", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
+
+                    b.Property<Guid>("AnswerOptionId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("AnswerOptionId");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("CreatedAt");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("CreatedBy");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("DeletedAt");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("DeletedBy");
+
+                    b.Property<string>("DependsOnQuestionKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("DependsOnQuestionKey");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsActive");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsDeleted");
+
+                    b.Property<string>("MatchMode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("MatchMode");
+
+                    b.Property<string>("MatchValuesRaw")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("MatchValuesRaw");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("ModifiedAt");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("ModifiedBy");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("Notes");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AnswerOptionId");
+
+                    b.HasIndex("DependsOnQuestionKey");
+
+                    b.HasIndex("IsDeleted");
+
+                    b.ToTable("OnboardingAnswerOptionConditions", (string)null);
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.OnboardingQuestion", b =>
@@ -4610,6 +4691,17 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.Navigation("Question");
                 });
 
+            modelBuilder.Entity("Entitlements.Domain.Entities.OnboardingAnswerOptionCondition", b =>
+                {
+                    b.HasOne("Entitlements.Domain.Entities.OnboardingAnswerOption", "AnswerOption")
+                        .WithMany("Conditions")
+                        .HasForeignKey("AnswerOptionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("AnswerOption");
+                });
+
             modelBuilder.Entity("Entitlements.Domain.Entities.OnboardingQuestion", b =>
                 {
                     b.HasOne("Entitlements.Domain.Entities.EditionCategory", "EditionCategory")
@@ -4846,6 +4938,11 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.Navigation("LineItems");
 
                     b.Navigation("Transactions");
+                });
+
+            modelBuilder.Entity("Entitlements.Domain.Entities.OnboardingAnswerOption", b =>
+                {
+                    b.Navigation("Conditions");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.OnboardingQuestion", b =>
