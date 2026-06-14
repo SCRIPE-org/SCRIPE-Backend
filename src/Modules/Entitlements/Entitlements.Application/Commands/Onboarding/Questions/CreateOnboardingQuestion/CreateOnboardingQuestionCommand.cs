@@ -1,0 +1,31 @@
+using AstraFlow.Mediator;
+using Core.Application.Caching;
+using Core.Application.Common;
+using Entitlements.Application.DTOs.Onboarding;
+
+namespace Entitlements.Application.Commands.Onboarding.Questions.CreateOnboardingQuestion;
+
+/// <summary>
+/// Command to create a new OnboardingQuestion with its answer options.
+/// </summary>
+public sealed record CreateOnboardingQuestionCommand(
+    string Key,
+    string? EditionCategoryId,
+    string QuestionType,
+    int MinSelections,
+    int MaxSelections,
+    bool IsRequired,
+    int SortOrder,
+    string? DependsOnQuestionKey,
+    string? DependsOnAnswerValue,
+    string LabelEn,
+    string LabelAr,
+    string? HintEn,
+    string? HintAr,
+    string? IconKey,
+    IReadOnlyList<AdminAnswerOptionRequest> Options
+) : ICommand<string>, IInvalidatesCache, IWebhookEmitter
+{
+    public string[] CachePrefixesToInvalidate => ["OnboardingQuestions:"];
+    public string WebhookEventType => "onboarding_question.created";
+}
