@@ -81,5 +81,8 @@ public sealed class EntitlementsFeatureProvider : IModuleFeatureProvider
 
         new("Entitlements.UserSubscriptions.MaxPerTenant", "Max User Subscriptions", "الحد الأقصى لاشتراكات المستخدمين",
             "Maximum user subscriptions per tenant (-1 = unlimited, 0 = none)", null, "Numeric", "0", "Quotas", 416),
+
+        new("Entitlements.OnboardingEngine.Enabled", "Onboarding Engine", "محرك الإعداد",
+            "Enable the Intelligence Engine onboarding question and recommendation rule management", null, "Boolean", "false", "Modules", 417),
     ];
 }
