@@ -28,6 +28,21 @@ public class OnboardingQuestionRepository : Repository<OnboardingQuestion, Guid>
             .ToListAsync(ct);
     }
 
+    public async Task<IReadOnlyList<OnboardingQuestion>> GetFullFlowAsync(
+        CancellationToken ct = default)
+    {
+        // Full-graph signup mode: every active question across ALL verticals (globals +
+        // every category) in ONE round-trip. No category filter — only IsActive + not-deleted.
+        // Same eager includes as GetFlowAsync so options + conditions load without an N+1.
+        return await AsNoTracking()
+            .Where(new NotDeletedSpec<OnboardingQuestion>())
+            .Where(q => q.IsActive)
+            .Include(q => q.Options.Where(o => o.IsActive && !o.IsDeleted).OrderBy(o => o.SortOrder))
+                .ThenInclude(o => o.Conditions.Where(c => c.IsActive && !c.IsDeleted))
+            .OrderBy(q => q.SortOrder)
+            .ToListAsync(ct);
+    }
+
     public async Task<OnboardingQuestion?> GetByKeyAsync(string key, CancellationToken ct = default)
     {
         return await AsNoTracking()

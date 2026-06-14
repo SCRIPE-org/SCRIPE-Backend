@@ -14,6 +14,17 @@ public interface IOnboardingQuestionRepository : IRepository<OnboardingQuestion,
         CancellationToken ct = default
     );
 
+    /// <summary>
+    /// Get the COMPLETE active onboarding graph in one query: every active question across
+    /// ALL verticals (globals + every category), with Options and their visibility Conditions
+    /// eagerly loaded, ordered by SortOrder. Used by the signup wizard so it can evaluate all
+    /// branching (DependsOnQuestionKey/Value + option conditions) client-side with zero refetch.
+    /// Reuses the same eager includes as <see cref="GetFlowAsync"/> (no N+1).
+    /// </summary>
+    Task<IReadOnlyList<OnboardingQuestion>> GetFullFlowAsync(
+        CancellationToken ct = default
+    );
+
     /// <summary>Find a question by its stable Key slug. Returns null if not found.</summary>
     Task<OnboardingQuestion?> GetByKeyAsync(string key, CancellationToken ct = default);
 

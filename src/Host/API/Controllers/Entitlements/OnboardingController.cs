@@ -40,18 +40,30 @@ public class OnboardingController : ControllerBase
 
     /// <summary>
     /// Returns the onboarding question flow.
-    /// Without categoryId: returns Q1 = list of industry categories as question options.
-    /// With categoryId: returns follow-up questions for that industry.
+    ///
+    /// Signup wizard (default): with no categoryId, returns the COMPLETE active graph —
+    /// every vertical's questions (Q1 industry picker + all scale + all priority questions)
+    /// with their options and visibility conditions in ONE payload, so the wizard evaluates
+    /// all branching client-side with zero refetch.
+    ///
+    /// Category-scoped (admin/preview): pass categoryId to get only that category's questions.
+    /// Pass full=false with no categoryId to get the legacy globals-only (Q1) payload.
     /// </summary>
     [HttpGet("flow")]
     [ProducesResponseType(typeof(OnboardingFlowDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> GetFlow(
         [FromQuery] Guid? categoryId,
+        [FromQuery] bool full = true,
         CancellationToken ct = default)
     {
         var lang = GetLang();
-        var result = await _mediator.Send(new GetOnboardingFlowQuery(categoryId, lang), ct);
+
+        // Full-graph signup mode applies only when no specific category was requested.
+        var includeAllCategories = full && categoryId is null;
+
+        var result = await _mediator.Send(
+            new GetOnboardingFlowQuery(categoryId, lang, includeAllCategories), ct);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
     }
 

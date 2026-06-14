@@ -8,15 +8,25 @@ using Microsoft.Extensions.Logging;
 namespace Entitlements.Infrastructure.Persistence.Seeding;
 
 /// <summary>
-/// Seeds the initial Intelligence Engine recommendation rules on application startup.
+/// Seeds the admin-manageable Intelligence Engine recommendation rules on application startup.
 /// Safe to run multiple times (idempotent).
 ///
-/// Upsert strategy: rules are identified by stable Name slug + IsSystem.
-/// On update: all mutable fields are overwritten.
-/// On insert: a new rule is created.
+/// As of the signup redesign (task B5) the primary recommendation path is the data-driven
+/// <c>OnboardingRecommendationScorer</c> (score = scaleFit + priorityCoverage, reading the
+/// seeded option SignalWeights + edition features). These rules remain as an admin-editable
+/// catalog and are realigned here to the NEW question keys so nothing references the retired
+/// <c>team_size</c> / <c>priorities</c> keys:
+///   • scale_{vertical}      values: general(solo,2_10,11_50,51_200,200_plus),
+///                                    erp(lt_100,100_1k,1k_5k,5k_plus),
+///                                    healthcare(clinic,beds_lt_50,beds_50_200,beds_200_plus,network)
+///   • priorities_{vertical} values: the per-vertical priority slugs seeded in OnboardingQuestionSeeder
 ///
-/// NOTE: RecommendedEditionId is intentionally NOT set here — edition IDs are
+/// Upsert strategy: rules are identified by stable Name slug + IsSystem; mutable fields are
+/// overwritten on update. RecommendedEditionId is intentionally NOT set — edition IDs are
 /// environment-specific encrypted values; use RecommendedTierLevel instead.
+///
+/// On first run this also deactivates the obsolete pre-redesign system rules that referenced
+/// the old team_size / priorities keys.
 /// </summary>
 public static class OnboardingRecommendationRuleSeeder
 {
@@ -30,97 +40,133 @@ public static class OnboardingRecommendationRuleSeeder
 
         int created = 0, updated = 0;
 
-        // ── Rule 1: solo users → Free ─────────────────────────────────────────
+        // ═══════════════════════════════════════════════════════════════════════
+        //  Scale → tier rules (per vertical, using scale_{vertical} keys)
+        // ═══════════════════════════════════════════════════════════════════════
+
+        // ── General ──────────────────────────────────────────────────────────
         (created, updated) = await UpsertRuleAsync(ruleRepo, unitOfWork,
-            name: "solo-free",
-            conditionJson: """{"team_size":"solo"}""",
-            recommendedTierLevel: 0,
-            scoreBonus: 50,
-            priority: 10,
-            reasonEn: "Solo users get everything they need with our Free plan — no card required.",
-            reasonAr: "المستخدمون المنفردون يحصلون على كل ما يحتاجونه مع خطة مجانية — بدون بطاقة.",
+            name: "general-solo-free",
+            conditionJson: """{"scale_general":"solo"}""",
+            recommendedTierLevel: 0, scoreBonus: 50, priority: 10,
+            reasonEn: "Solo users get everything they need on the Free plan — no card required.",
+            reasonAr: "المستخدمون المنفردون يحصلون على كل ما يحتاجونه مع الخطة المجانية — بدون بطاقة.",
             created, updated);
 
-        // ── Rule 2: small team → Pro ──────────────────────────────────────────
         (created, updated) = await UpsertRuleAsync(ruleRepo, unitOfWork,
-            name: "small-team-pro",
-            conditionJson: """{"team_size":"small"}""",
-            recommendedTierLevel: 1,
-            scoreBonus: 40,
-            priority: 10,
-            reasonEn: "The Pro plan covers small teams with generous quotas and all core features.",
-            reasonAr: "تغطي خطة برو الفرق الصغيرة بحصص سخية وجميع الميزات الأساسية.",
+            name: "general-small-pro",
+            conditionJson: """{"scale_general":["2_10","11_50"]}""",
+            recommendedTierLevel: 1, scoreBonus: 40, priority: 10,
+            reasonEn: "Small and growing teams scale well on Pro — all core features included.",
+            reasonAr: "الفرق الصغيرة والمتنامية تعمل بشكل جيد مع برو — جميع الميزات الأساسية مشمولة.",
             created, updated);
 
-        // ── Rule 3: medium team → Pro ─────────────────────────────────────────
         (created, updated) = await UpsertRuleAsync(ruleRepo, unitOfWork,
-            name: "medium-team-pro",
-            conditionJson: """{"team_size":"medium"}""",
-            recommendedTierLevel: 1,
-            scoreBonus: 30,
-            priority: 9,
-            reasonEn: "Teams of 11–50 scale well on Pro — most features included.",
-            reasonAr: "فرق من ١١ إلى ٥٠ تنمو بشكل جيد مع برو — معظم الميزات مدرجة.",
+            name: "general-large-ultra",
+            conditionJson: """{"scale_general":"51_200"}""",
+            recommendedTierLevel: 2, scoreBonus: 50, priority: 10,
+            reasonEn: "Teams of 51–200 benefit from Ultra's higher quotas and advanced security.",
+            reasonAr: "الفرق من ٥١ إلى ٢٠٠ تستفيد من حصص الترا الأعلى والأمان المتقدم.",
             created, updated);
 
-        // ── Rule 4: large team → Ultra ────────────────────────────────────────
         (created, updated) = await UpsertRuleAsync(ruleRepo, unitOfWork,
-            name: "large-team-ultra",
-            conditionJson: """{"team_size":"large"}""",
-            recommendedTierLevel: 2,
-            scoreBonus: 50,
-            priority: 10,
-            reasonEn: "Teams of 51–200 benefit from Ultra's unlimited quotas and advanced security.",
-            reasonAr: "الفرق من ٥١ إلى ٢٠٠ تستفيد من حصص الترا غير المحدودة والأمان المتقدم.",
+            name: "general-enterprise",
+            conditionJson: """{"scale_general":"200_plus"}""",
+            recommendedTierLevel: 3, scoreBonus: 80, priority: 10,
+            reasonEn: "For 200+ people, Enterprise offers custom SLAs, dedicated support, and full control.",
+            reasonAr: "لأكثر من ٢٠٠ شخص، تقدّم خطة المؤسسات اتفاقيات مستوى خدمة مخصصة ودعماً مخصصاً وتحكماً كاملاً.",
             created, updated);
 
-        // ── Rule 5: enterprise team → Enterprise ──────────────────────────────
+        // ── ERP ──────────────────────────────────────────────────────────────
         (created, updated) = await UpsertRuleAsync(ruleRepo, unitOfWork,
-            name: "enterprise-team-enterprise",
-            conditionJson: """{"team_size":"enterprise"}""",
-            recommendedTierLevel: 3,
-            scoreBonus: 80,
-            priority: 10,
-            reasonEn: "For 200+ people, our Enterprise plan offers custom SLAs, dedicated support, and full control.",
-            reasonAr: "لأكثر من ٢٠٠ شخص، تقدم خطة المؤسسات اتفاقيات SLA مخصصة ودعماً مخصصاً وتحكماً كاملاً.",
+            name: "erp-small-pro",
+            conditionJson: """{"scale_erp":"lt_100"}""",
+            recommendedTierLevel: 1, scoreBonus: 40, priority: 10,
+            reasonEn: "Single-site operations under 100 staff run comfortably on Pro.",
+            reasonAr: "العمليات أحادية الموقع بأقل من ١٠٠ موظف تعمل بسلاسة مع برو.",
             created, updated);
 
-        // ── Rule 6: compliance/security priority → Ultra ──────────────────────
         (created, updated) = await UpsertRuleAsync(ruleRepo, unitOfWork,
-            name: "compliance-priority-ultra",
-            conditionJson: """{"priorities":["compliance","security"]}""",
-            recommendedTierLevel: 2,
-            scoreBonus: 60,
-            priority: 8,
-            reasonEn: "Compliance and security needs are fully covered by Ultra's audit logs, RBAC, and data residency.",
-            reasonAr: "احتياجات الامتثال والأمان مشمولة بالكامل في الترا من خلال سجلات التدقيق والصلاحيات وإقامة البيانات.",
+            name: "erp-mid-ultra",
+            conditionJson: """{"scale_erp":["100_1k","1k_5k"]}""",
+            recommendedTierLevel: 2, scoreBonus: 55, priority: 10,
+            reasonEn: "Multi-site operations need Ultra's higher quotas and consolidation features.",
+            reasonAr: "العمليات متعددة المواقع تحتاج إلى حصص الترا الأعلى وميزات التوحيد.",
             created, updated);
 
-        // ── Rule 7: solo + compliance → Pro ──────────────────────────────────
         (created, updated) = await UpsertRuleAsync(ruleRepo, unitOfWork,
-            name: "compliance-small-team-pro",
-            conditionJson: """{"team_size":"solo","priorities":["compliance"]}""",
-            recommendedTierLevel: 1,
-            scoreBonus: 20,
-            priority: 7,
-            reasonEn: "Even solo users with compliance needs will find Pro's audit and permission tools sufficient.",
-            reasonAr: "حتى المستخدمون المنفردون ذوو متطلبات الامتثال سيجدون أدوات برو كافية.",
+            name: "erp-large-enterprise",
+            conditionJson: """{"scale_erp":"5k_plus"}""",
+            recommendedTierLevel: 3, scoreBonus: 85, priority: 10,
+            reasonEn: "Multi-entity groups of 5,000+ staff are best served by Enterprise.",
+            reasonAr: "المجموعات متعددة الكيانات بأكثر من ٥٬٠٠٠ موظف تُخدَم على أفضل وجه بخطة المؤسسات.",
             created, updated);
 
-        // ── Rule 8: analytics priority → Pro ─────────────────────────────────
+        // ── Healthcare ─────────────────────────────────────────────────────────
         (created, updated) = await UpsertRuleAsync(ruleRepo, unitOfWork,
-            name: "analytics-priority-pro",
-            conditionJson: """{"priorities":["analytics"]}""",
-            recommendedTierLevel: 1,
-            scoreBonus: 25,
-            priority: 6,
-            reasonEn: "Pro unlocks custom reports and real-time dashboards for data-driven teams.",
-            reasonAr: "برو يفتح التقارير المخصصة ولوحات البيانات الفورية للفرق المعتمدة على البيانات.",
+            name: "healthcare-clinic-pro",
+            conditionJson: """{"scale_healthcare":["clinic","beds_lt_50"]}""",
+            recommendedTierLevel: 1, scoreBonus: 40, priority: 10,
+            reasonEn: "Single clinics and small practices have everything they need on Pro.",
+            reasonAr: "العيادات الفردية والمنشآت الصغيرة تجد كل ما تحتاجه في برو.",
             created, updated);
+
+        (created, updated) = await UpsertRuleAsync(ruleRepo, unitOfWork,
+            name: "healthcare-mid-ultra",
+            conditionJson: """{"scale_healthcare":["beds_50_200","beds_200_plus"]}""",
+            recommendedTierLevel: 2, scoreBonus: 55, priority: 10,
+            reasonEn: "Larger practices benefit from Ultra's capacity and compliance tooling.",
+            reasonAr: "المنشآت الأكبر تستفيد من سعة الترا وأدوات الامتثال.",
+            created, updated);
+
+        (created, updated) = await UpsertRuleAsync(ruleRepo, unitOfWork,
+            name: "healthcare-network-enterprise",
+            conditionJson: """{"scale_healthcare":"network"}""",
+            recommendedTierLevel: 3, scoreBonus: 85, priority: 10,
+            reasonEn: "Multi-site networks need Enterprise for centralized control and custom SLAs.",
+            reasonAr: "الشبكات متعددة المواقع تحتاج إلى خطة المؤسسات للتحكم المركزي واتفاقيات مستوى الخدمة المخصصة.",
+            created, updated);
+
+        // ═══════════════════════════════════════════════════════════════════════
+        //  Priority → tier rules (per vertical, using priorities_{vertical} keys)
+        // ═══════════════════════════════════════════════════════════════════════
+
+        (created, updated) = await UpsertRuleAsync(ruleRepo, unitOfWork,
+            name: "general-security-ultra",
+            conditionJson: """{"priorities_general":["security","sso","support_sla"]}""",
+            recommendedTierLevel: 2, scoreBonus: 45, priority: 8,
+            reasonEn: "Security, SSO, and SLA needs are covered by Ultra's access controls and priority support.",
+            reasonAr: "احتياجات الأمان والدخول الموحّد واتفاقية الخدمة مغطّاة بضوابط وصول الترا والدعم ذي الأولوية.",
+            created, updated);
+
+        (created, updated) = await UpsertRuleAsync(ruleRepo, unitOfWork,
+            name: "erp-compliance-ultra",
+            conditionJson: """{"priorities_erp":["compliance","multi_entity","dedicated_support"]}""",
+            recommendedTierLevel: 2, scoreBonus: 50, priority: 8,
+            reasonEn: "Compliance, multi-entity consolidation, and dedicated support point to Ultra or above.",
+            reasonAr: "الامتثال وتوحيد الكيانات المتعددة والدعم المخصّص تشير إلى الترا أو أعلى.",
+            created, updated);
+
+        (created, updated) = await UpsertRuleAsync(ruleRepo, unitOfWork,
+            name: "healthcare-compliance-ultra",
+            conditionJson: """{"priorities_healthcare":["compliance_hipaa","audit_logs","interoperability","dedicated_sla"]}""",
+            recommendedTierLevel: 2, scoreBonus: 60, priority: 8,
+            reasonEn: "HIPAA compliance, audit logs, and interoperability are fully covered from Ultra upward.",
+            reasonAr: "امتثال HIPAA وسجلات التدقيق وقابلية التشغيل البيني مغطّاة بالكامل من الترا فما فوق.",
+            created, updated);
+
+        // ═══════════════════════════════════════════════════════════════════════
+        //  Deactivate obsolete pre-redesign rules (old team_size / priorities keys)
+        // ═══════════════════════════════════════════════════════════════════════
+        var deactivated = await DeactivateObsoleteRulesAsync(
+            ruleRepo, unitOfWork, logger,
+            "solo-free", "small-team-pro", "medium-team-pro", "large-team-ultra",
+            "enterprise-team-enterprise", "compliance-priority-ultra",
+            "compliance-small-team-pro", "analytics-priority-pro");
 
         logger.LogInformation(
-            "OnboardingRecommendationRuleSeeder: complete — {Created} created, {Updated} updated.",
-            created, updated);
+            "OnboardingRecommendationRuleSeeder: complete — {Created} created, {Updated} updated, {Deactivated} obsolete rules deactivated.",
+            created, updated, deactivated);
     }
 
     // ── Private helpers ────────────────────────────────────────────────────────
@@ -177,5 +223,36 @@ public static class OnboardingRecommendationRuleSeeder
         await ruleRepo.AddAsync(rule);
         await unitOfWork.SaveChangesAsync();
         return (created + 1, updated);
+    }
+
+    /// <summary>
+    /// Deactivates obsolete system rules by Name (soft — IsActive=false, no hard delete) so
+    /// rules referencing the retired team_size / priorities keys never participate in scoring.
+    /// </summary>
+    private static async Task<int> DeactivateObsoleteRulesAsync(
+        IRecommendationRuleRepository ruleRepo,
+        IEntitlementsUnitOfWork unitOfWork,
+        ILogger logger,
+        params string[] obsoleteNames)
+    {
+        int deactivated = 0;
+
+        foreach (var name in obsoleteNames)
+        {
+            var items = await ruleRepo.FindAsync(r => r.Name == name && r.IsSystem);
+            var rule = items.FirstOrDefault();
+            if (rule is null || !rule.IsActive)
+                continue;
+
+            rule.IsActive = false;
+            ruleRepo.Update(rule);
+            await unitOfWork.SaveChangesAsync();
+            deactivated++;
+            logger.LogInformation(
+                "OnboardingRecommendationRuleSeeder: deactivated obsolete system rule '{Name}' (Id={Id}).",
+                name, rule.Id);
+        }
+
+        return deactivated;
     }
 }

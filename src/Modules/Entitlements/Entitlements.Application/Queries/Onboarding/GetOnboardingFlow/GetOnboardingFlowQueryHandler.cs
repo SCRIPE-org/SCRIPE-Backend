@@ -14,7 +14,11 @@ public sealed class GetOnboardingFlowQueryHandler(
 {
     public async Task<Result<OnboardingFlowDto>> Handle(GetOnboardingFlowQuery request, CancellationToken ct)
     {
-        var questions = await questionRepository.GetFlowAsync(request.CategoryId, ct);
+        // Full-graph signup mode returns every vertical's questions in one payload;
+        // otherwise fall back to the category-scoped (or globals-only) behaviour.
+        var questions = request.IncludeAllCategories
+            ? await questionRepository.GetFullFlowAsync(ct)
+            : await questionRepository.GetFlowAsync(request.CategoryId, ct);
 
         var dtos = questions.Select(q => new OnboardingQuestionDto(
             Id: q.Id,

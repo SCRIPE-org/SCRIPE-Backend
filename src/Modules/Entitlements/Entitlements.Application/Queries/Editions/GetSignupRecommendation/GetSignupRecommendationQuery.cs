@@ -72,13 +72,25 @@ public sealed class GetSignupRecommendationQueryHandler(
         {
             int score = edition.Tier * 100;
 
-            // Team size → tier gravity
+            // Scale → tier gravity. Accepts the new post-B4 scale_{vertical} option values
+            // (general / erp / healthcare). Larger org → stronger pull toward higher tiers.
             score += request.TeamSize switch
             {
-                "2-10" => edition.Tier >= 1 ? 80 : 0,
-                "11-50" => edition.Tier >= 1 ? 120 : 0,
-                "51-200" => edition.Tier >= 2 ? 200 : (edition.Tier == 1 ? 100 : 0),
-                "200+" => edition.Tier >= 2 ? 350 : 0,
+                // ── general: solo, 2_10, 11_50, 51_200, 200_plus ──
+                "2_10" => edition.Tier >= 1 ? 80 : 0,
+                "11_50" => edition.Tier >= 1 ? 120 : 0,
+                "51_200" => edition.Tier >= 2 ? 200 : (edition.Tier == 1 ? 100 : 0),
+                "200_plus" => edition.Tier >= 2 ? 350 : 0,
+                // ── erp: lt_100, 100_1k, 1k_5k, 5k_plus ──
+                "lt_100" => edition.Tier >= 1 ? 80 : 0,
+                "100_1k" => edition.Tier >= 1 ? 120 : 0,
+                "1k_5k" => edition.Tier >= 2 ? 200 : (edition.Tier == 1 ? 100 : 0),
+                "5k_plus" => edition.Tier >= 2 ? 350 : 0,
+                // ── healthcare: clinic, beds_lt_50, beds_50_200, beds_200_plus, network ──
+                "beds_lt_50" => edition.Tier >= 1 ? 80 : 0,
+                "beds_50_200" => edition.Tier >= 1 ? 120 : 0,
+                "beds_200_plus" => edition.Tier >= 2 ? 200 : (edition.Tier == 1 ? 100 : 0),
+                "network" => edition.Tier >= 2 ? 350 : 0,
                 _ => 0,
             };
 
@@ -136,11 +148,11 @@ public sealed class GetSignupRecommendationQueryHandler(
         {
             reasons.Add(request.TeamSize switch
             {
-                "solo" => "recommendation.reason.team.solo",
-                "2-10" => "recommendation.reason.team.small",
-                "11-50" => "recommendation.reason.team.medium",
-                "51-200" => "recommendation.reason.team.large",
-                "200+" => "recommendation.reason.team.enterprise",
+                "solo" or "clinic" => "recommendation.reason.team.solo",
+                "2_10" or "lt_100" or "beds_lt_50" => "recommendation.reason.team.small",
+                "11_50" or "100_1k" or "beds_50_200" => "recommendation.reason.team.medium",
+                "51_200" or "1k_5k" or "beds_200_plus" => "recommendation.reason.team.large",
+                "200_plus" or "5k_plus" or "network" => "recommendation.reason.team.enterprise",
                 _ => "recommendation.reason.team.unknown",
             });
         }

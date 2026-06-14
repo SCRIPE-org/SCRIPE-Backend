@@ -64,5 +64,15 @@
     "commissionRateOutOfRange": "Commission rate must be between 0.00 and 1.00.",
     "globalCommissionRateOutOfRange": "Commission rate must be between 0% and 50%.",
     "invalidWebhookSignature": "Invalid webhook signature."
+  },
+  "onboarding": {
+    "recommendation": {
+      "reason": {
+        "scale": "{edition} is sized right for {scale}",
+        "covers": "{edition} covers {priority}",
+        "contact_sales": "{edition} is a custom plan — our team will tailor it with you",
+        "general": "{edition} is the best overall fit for your answers"
+      }
+    }
   }
 }

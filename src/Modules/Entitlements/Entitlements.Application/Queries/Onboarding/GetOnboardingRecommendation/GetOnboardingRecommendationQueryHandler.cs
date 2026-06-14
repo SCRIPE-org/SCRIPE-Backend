@@ -1,104 +1,162 @@
+using Core.Application.Abstractions;
+using Core.Application.Localization;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.DTOs.Onboarding;
+using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Onboarding.GetOnboardingRecommendation;
 
 /// <summary>
-/// Evaluates all active <see cref="Entitlements.Domain.Entities.RecommendationRule"/> records
-/// for the requested category against the user's submitted answers, scores each eligible edition,
-/// and returns the highest-scoring edition as the recommendation.
+/// Data-driven onboarding recommendation engine, aligned to the post-B4 question graph
+/// (business_type, scale_{vertical}, priorities_{vertical}).
 ///
-/// Scoring formula per edition:
-///   base   = edition.Tier * 100
-///   bonus  = sum of ScoreBonus from rules whose condition matches AND whose optional
-///            edition/tier targeting includes this edition
+/// Flow:
+///   1. Resolve the user's answers (business type, chosen scale, priorities, top priority)
+///      from the submitted answer map using the NEW question keys.
+///   2. Load the seeded option catalog (for SignalWeight + localized labels) and the live
+///      public editions for the chosen vertical.
+///   3. Hand the structured input to <see cref="IOnboardingRecommendationScorer"/> which
+///      computes score = scaleFit + priorityCoverage and returns the best self-service
+///      edition (or a flagged contact-sales edition).
+///   4. Localize the scorer's reason codes into honest, answer-referencing strings.
 ///
-/// Rules with a pinned RecommendedEditionId are excluded from scoring because the
-/// PublicEditionProvider exposes only AES-encrypted opaque string IDs — the raw Guid
-/// is intentionally unavailable at this layer. Those rules are authored for future
-/// admin-facing tooling that works with raw IDs.
-///
-/// IsFallback is set to true when zero rules matched across all editions,
-/// indicating the result is purely tier-order-based.
+/// Performance: reads the cached/seeded catalog only; no per-edition DB calls.
 /// </summary>
 public sealed class GetOnboardingRecommendationQueryHandler(
-    IRecommendationRuleRepository ruleRepository,
+    IOnboardingQuestionRepository questionRepository,
     IPublicEditionProvider editionProvider,
-    IConditionMatcher conditionMatcher
+    IOnboardingRecommendationScorer scorer,
+    ILocalizer localizer
 ) : IRequestHandler<GetOnboardingRecommendationQuery, Result<OnboardingRecommendationDto>>
 {
     public async Task<Result<OnboardingRecommendationDto>> Handle(
         GetOnboardingRecommendationQuery request, CancellationToken ct)
     {
-        // 1. Load rules and editions sequentially to avoid tuple-WhenAll complexity
-        var rules = await ruleRepository.GetRulesForScoringAsync(request.CategoryId, ct);
+        // ── 1. Answer map (new keys) ────────────────────────────────────────────────
+        var answerMap = request.Answers.ToDictionary(
+            a => a.QuestionKey,
+            a => a.SelectedValues,
+            StringComparer.OrdinalIgnoreCase);
 
-        var categoryIdStr = request.CategoryId.HasValue
-            ? request.CategoryId.Value.ToString()
-            : null;
+        var businessType = FirstValue(answerMap, "business_type");
 
+        // ── 2. Load the seeded graph (SignalWeight + localized labels) ──────────────
+        var questions = await questionRepository.GetFullFlowAsync(ct);
+
+        // Resolve the chosen scale option (scale_{vertical}) and priority options
+        // (priorities_{vertical}) against the seeded catalog.
+        var scaleKey = businessType is not null ? $"scale_{businessType}" : null;
+        var prioritiesKey = businessType is not null ? $"priorities_{businessType}" : null;
+
+        var scale = ResolveSingle(questions, answerMap, scaleKey, request.Lang);
+        var priorities = ResolveMany(questions, answerMap, prioritiesKey, request.Lang);
+        var topPriority = priorities.Count > 0 ? priorities[0] : null;
+
+        // ── 3. Load editions for the chosen vertical (slug == category key) ─────────
         var editions = await editionProvider.GetPublicEditionsAsync(
-            categoryKey: categoryIdStr,
+            categoryKey: businessType,   // null = score across all verticals
             currency: "USD",
             lang: request.Lang,
             ct: ct);
 
-        if (editions == null || editions.Count == 0)
+        if (editions is null || editions.Count == 0)
             return Result.Failure<OnboardingRecommendationDto>(
-                Error.NotFound("onboarding.recommendation.no_editions", "No editions are available for the requested category."));
+                Error.NotFound(
+                    "onboarding.recommendation.no_editions",
+                    "No editions are available for the requested vertical."));
 
-        // 2. Build answer map: QuestionKey → selected values
-        var answerMap = request.Answers
-            .ToDictionary(
-                a => a.QuestionKey,
-                a => (IReadOnlyList<string>)a.SelectedValues);
+        // ── 4. Score ────────────────────────────────────────────────────────────────
+        var result = scorer.Score(new OnboardingScoringInput(
+            BusinessType: businessType,
+            Scale: scale,
+            Priorities: priorities,
+            TopPriority: topPriority,
+            Editions: editions,
+            Lang: request.Lang));
 
-        // 3. Rules that pin to a specific edition by raw Guid cannot be resolved against
-        //    the encrypted IDs returned by IPublicEditionProvider. Exclude them from
-        //    general scoring — only tier-targeted or general (null/null) rules apply here.
-        var applicableRules = rules
-            .Where(r => r.RecommendedEditionId == null)
+        // ── 5. Localize reasons (honest, referencing the user's own answers) ────────
+        var reasons = result.Reasons
+            .Select(r => r.Args is null ? localizer[r.Key] : localizer[r.Key, r.Args])
             .ToList();
 
-        // 4. Score each edition
-        var scores = new List<(PublicEditionDto Edition, int Score, List<RecommendationReasonDto> Reasons)>();
-        bool anyRuleMatched = false;
-
-        foreach (var edition in editions)
-        {
-            int score = edition.Tier * 100;
-            var reasons = new List<RecommendationReasonDto>();
-
-            foreach (var rule in applicableRules)
-            {
-                // Tier targeting: if the rule specifies a tier level, it only applies to editions at that tier
-                bool targetsThisTier = rule.RecommendedTierLevel == null
-                    || rule.RecommendedTierLevel == edition.Tier;
-
-                if (!targetsThisTier)
-                    continue;
-
-                if (conditionMatcher.Matches(rule.ConditionJson, answerMap))
-                {
-                    score += rule.ScoreBonus;
-                    anyRuleMatched = true;
-                    reasons.Add(new RecommendationReasonDto(rule.ReasonEn, rule.ReasonAr));
-                }
-            }
-
-            scores.Add((edition, score, reasons));
-        }
-
-        // 5. Pick the highest-scoring edition (stable: first wins on tie, matching priority order)
-        var best = scores.MaxBy(s => s.Score)!;
-
         return Result<OnboardingRecommendationDto>.Success(new OnboardingRecommendationDto(
-            RecommendedEditionId: best.Edition.Id,
-            RecommendedEditionName: best.Edition.Name,
-            RecommendedTierLevel: best.Edition.Tier,
-            Score: best.Score,
-            Reasons: best.Reasons,
-            IsFallback: !anyRuleMatched));
+            RecommendedEditionId: result.Edition.Id,
+            RecommendedEditionName: result.Edition.Name,
+            Score: result.Score,
+            Reasons: reasons,
+            TierKey: TierKeyFor(result.Edition.Tier),
+            IsSelfService: result.IsSelfService));
     }
+
+    // ── Helpers ──────────────────────────────────────────────────────────────────
+
+    private static string? FirstValue(
+        IReadOnlyDictionary<string, IReadOnlyList<string>> answers, string key) =>
+        answers.TryGetValue(key, out var values) && values.Count > 0
+            ? values[0]
+            : null;
+
+    /// <summary>Resolve the single chosen option for a single-select question into a ScoringOption.</summary>
+    private static ScoringOption? ResolveSingle(
+        IReadOnlyList<OnboardingQuestion> questions,
+        IReadOnlyDictionary<string, IReadOnlyList<string>> answers,
+        string? questionKey,
+        string lang)
+    {
+        if (questionKey is null
+            || !answers.TryGetValue(questionKey, out var selected)
+            || selected.Count == 0)
+            return null;
+
+        var question = questions.FirstOrDefault(q =>
+            string.Equals(q.Key, questionKey, StringComparison.OrdinalIgnoreCase));
+        if (question is null) return null;
+
+        return MapOption(question, selected[0], lang);
+    }
+
+    /// <summary>Resolve the chosen options for a multi-select question, preserving pick order.</summary>
+    private static IReadOnlyList<ScoringOption> ResolveMany(
+        IReadOnlyList<OnboardingQuestion> questions,
+        IReadOnlyDictionary<string, IReadOnlyList<string>> answers,
+        string? questionKey,
+        string lang)
+    {
+        if (questionKey is null
+            || !answers.TryGetValue(questionKey, out var selected)
+            || selected.Count == 0)
+            return [];
+
+        var question = questions.FirstOrDefault(q =>
+            string.Equals(q.Key, questionKey, StringComparison.OrdinalIgnoreCase));
+        if (question is null) return [];
+
+        return selected
+            .Select(v => MapOption(question, v, lang))
+            .Where(o => o is not null)
+            .Select(o => o!)
+            .ToList();
+    }
+
+    private static ScoringOption? MapOption(OnboardingQuestion question, string value, string lang)
+    {
+        var option = question.Options.FirstOrDefault(o =>
+            string.Equals(o.Value, value, StringComparison.OrdinalIgnoreCase));
+        if (option is null) return null;
+
+        var label = string.Equals(lang, "ar", StringComparison.OrdinalIgnoreCase)
+            ? option.LabelAr
+            : option.LabelEn;
+
+        return new ScoringOption(option.Value, label, option.SignalWeight);
+    }
+
+    private static string TierKeyFor(int tier) => tier switch
+    {
+        0 => "free",
+        1 => "pro",
+        2 => "ultra",
+        _ => "enterprise",
+    };
 }

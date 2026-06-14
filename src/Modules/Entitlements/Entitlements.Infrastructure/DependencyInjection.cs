@@ -114,8 +114,12 @@ public static class DependencyInjection
 
         // ── Services ──
         // ConditionMatcher: Singleton — pure stateless service, no infrastructure dependencies.
-        // Used by the scoring engine (Task 9) to evaluate RecommendationRule.ConditionJson.
+        // Used by admin recommendation rules to evaluate RecommendationRule.ConditionJson.
         services.AddSingleton<IConditionMatcher, ConditionMatcherService>();
+
+        // OnboardingRecommendationScorer: Singleton — pure, stateless, data-driven scorer.
+        // Computes score = scaleFit + priorityCoverage from the seeded catalog (no DB access).
+        services.AddSingleton<IOnboardingRecommendationScorer, OnboardingRecommendationScorer>();
 
         // FeatureCache: Singleton (same lifetime as AdminPermissionCache)
         services.AddSingleton<FeatureCache>();
