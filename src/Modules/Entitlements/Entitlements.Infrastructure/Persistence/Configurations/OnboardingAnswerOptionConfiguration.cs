@@ -19,9 +19,8 @@ public class OnboardingAnswerOptionConfiguration : IEntityTypeConfiguration<Onbo
         builder.Property(o => o.SublabelAr).HasMaxLength(500);
         builder.Property(o => o.IconKey).HasMaxLength(100);
 
-        // No duplicate values within the same question
+        // No duplicate values within the same question — composite index also covers FK lookups
         builder.HasIndex(o => new { o.OnboardingQuestionId, o.Value }).IsUnique();
-        builder.HasIndex(o => o.OnboardingQuestionId);
         builder.HasIndex(o => o.IsDeleted);
         builder.HasIndex(o => o.SortOrder);
     }
