@@ -22,6 +22,7 @@ public sealed class SubmitContactSalesLeadCommandHandler
     private const int MaxMessageLength = 2_000;
 
     private readonly IPlatformLeadRepository _leadRepository;
+    private readonly IEditionRepository _editionRepository;
     private readonly ILeadActivityRepository _activityRepository;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _idEncryption;
@@ -32,6 +33,7 @@ public sealed class SubmitContactSalesLeadCommandHandler
 
     public SubmitContactSalesLeadCommandHandler(
         IPlatformLeadRepository leadRepository,
+        IEditionRepository editionRepository,
         ILeadActivityRepository activityRepository,
         IEntitlementsUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption,
@@ -41,6 +43,7 @@ public sealed class SubmitContactSalesLeadCommandHandler
         ILogger<SubmitContactSalesLeadCommandHandler> logger)
     {
         _leadRepository = leadRepository;
+        _editionRepository = editionRepository;
         _activityRepository = activityRepository;
         _unitOfWork = unitOfWork;
         _idEncryption = idEncryption;
@@ -61,8 +64,7 @@ public sealed class SubmitContactSalesLeadCommandHandler
         if (duplicate != null)
         {
             _logger.LogInformation(
-                "Contact-sales lead duplicate: email hash={EmailHash}, company={Company}; returning existing lead {LeadId}",
-                email.GetHashCode(), company, duplicate.Id);
+                "Contact-sales duplicate check matched lead {LeadId}", duplicate.Id);
 
             return new SubmitContactSalesLeadResult(
                 LeadId: _idEncryption.Encrypt(duplicate.Id),
@@ -81,6 +83,49 @@ public sealed class SubmitContactSalesLeadCommandHandler
                 "The system has reached its maximum lead intake for today. Please try again tomorrow.");
         }
 
+        // Resolve the edition key to store and the friendly display name for the email
+        string? editionKeyToStore = request.EditionKey?.Trim().ToLowerInvariant();
+        string displayEditionName = "SCRIPE";
+
+        if (!string.IsNullOrWhiteSpace(request.EditionKey))
+        {
+            var decrypted = _idEncryption.Decrypt(request.EditionKey);
+            if (decrypted != Guid.Empty)
+            {
+                var edition = await _editionRepository.GetByIdAsync(decrypted, ct);
+                if (edition != null)
+                {
+                    editionKeyToStore = edition.Name; // E.g., "general-ultimate"
+                    displayEditionName = edition.DisplayNameEn ?? edition.Name;
+                }
+            }
+            else
+            {
+                var (items, _) = await _editionRepository.GetPagedAsync(
+                    page: 1,
+                    pageSize: 5,
+                    search: request.EditionKey,
+                    includeRetired: false,
+                    visibleToTenantId: null,
+                    excludeSystemEditions: false,
+                    ct: ct);
+
+                var edition = items.FirstOrDefault(e =>
+                    string.Equals(e.Name, request.EditionKey, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(e.DisplayNameEn, request.EditionKey, StringComparison.OrdinalIgnoreCase));
+
+                if (edition != null)
+                {
+                    editionKeyToStore = edition.Name;
+                    displayEditionName = edition.DisplayNameEn ?? edition.Name;
+                }
+                else
+                {
+                    displayEditionName = request.EditionKey;
+                }
+            }
+        }
+
         var lead = new PlatformLead
         {
             Id = Guid.NewGuid(),
@@ -88,7 +133,7 @@ public sealed class SubmitContactSalesLeadCommandHandler
             ContactName = request.ContactName.Trim(),
             Email = email,
             Phone = request.Phone?.Trim(),
-            EditionKey = request.EditionKey?.Trim().ToLowerInvariant(),
+            EditionKey = editionKeyToStore,
             Message = request.Message?.Trim(),
             Status = LeadStatus.New,
             Source = LeadSource.Website,
@@ -117,20 +162,20 @@ public sealed class SubmitContactSalesLeadCommandHandler
             "Contact-sales lead submitted. LeadId={LeadId}, Email hash={EmailHash}, Company={Company}",
             lead.Id, email.GetHashCode(), company);
 
-        _ = SendLeadEmailsAsync(lead);
+        await SendLeadEmailsAsync(lead, displayEditionName, ct);
 
         return new SubmitContactSalesLeadResult(
             LeadId: _idEncryption.Encrypt(lead.Id),
             IsDuplicate: false);
     }
 
-    private async Task SendLeadEmailsAsync(PlatformLead lead)
+    private async Task SendLeadEmailsAsync(PlatformLead lead, string displayEditionName, CancellationToken ct)
     {
-        await SendProspectConfirmationAsync(lead);
-        await SendSalesTeamAlertAsync(lead);
+        await SendProspectConfirmationAsync(lead, displayEditionName, ct);
+        await SendSalesTeamAlertAsync(lead, ct);
     }
 
-    private async Task SendProspectConfirmationAsync(PlatformLead lead)
+    private async Task SendProspectConfirmationAsync(PlatformLead lead, string displayEditionName, CancellationToken ct)
     {
         try
         {
@@ -139,10 +184,10 @@ public sealed class SubmitContactSalesLeadCommandHandler
             var body = BuildProspectConfirmationEmail(
                 lead.ContactName,
                 lead.CompanyName,
-                lead.EditionKey,
+                displayEditionName,
                 logoUrl);
 
-            await _emailSender.ForRole(EmailSenderRole.Sales).SendEmailAsync(lead.Email, subject, body);
+            await _emailSender.ForRole(EmailSenderRole.Sales).SendEmailAsync(lead.Email, subject, body, ct);
             _logger.LogInformation("Sent prospect confirmation email to {Email}", lead.Email);
         }
         catch (Exception ex)
@@ -151,7 +196,7 @@ public sealed class SubmitContactSalesLeadCommandHandler
         }
     }
 
-    private async Task SendSalesTeamAlertAsync(PlatformLead lead)
+    private async Task SendSalesTeamAlertAsync(PlatformLead lead, CancellationToken ct)
     {
         try
         {
@@ -167,7 +212,7 @@ public sealed class SubmitContactSalesLeadCommandHandler
             var subject = $"New Lead: {lead.CompanyName} ({lead.ContactName})";
             var body = BuildSalesTeamAlertEmail(lead, leadsUrl, logoUrl);
 
-            await _emailSender.ForRole(EmailSenderRole.Sales).SendEmailAsync(salesEmail, subject, body);
+            await _emailSender.ForRole(EmailSenderRole.Sales).SendEmailAsync(salesEmail, subject, body, ct);
             _logger.LogInformation("Sent sales team alert to {SalesEmail} for lead {LeadId}", salesEmail, lead.Id);
         }
         catch (Exception ex)
