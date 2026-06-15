@@ -111,7 +111,7 @@ public sealed class ScripeLocalizer : ILocalizer
                         continue;
 
                     var localizer = _moduleLocalizers.GetOrAdd(assemblyName, name => _factory.CreateModuleLocalizer(name));
-                    
+
                     if (localizer is JsonStringLocalizer jsonLocalizer && jsonLocalizer.ContainsKey(key))
                     {
                         var result = jsonLocalizer[key];
@@ -153,7 +153,7 @@ public sealed class ScripeLocalizer : ILocalizer
                         continue;
 
                     var localizer = _moduleLocalizers.GetOrAdd(assemblyName, name => _factory.CreateModuleLocalizer(name));
-                    
+
                     if (localizer is JsonStringLocalizer jsonLocalizer && jsonLocalizer.ContainsKey(key))
                     {
                         var result = jsonLocalizer[key, args];

@@ -122,7 +122,7 @@ public record ForecastPoint(
 /// </summary>
 public record TenantHealthScoreResponse
 {
-    public string TenantId { get; init; }
+    public string? TenantId { get; init; }
     public string TenantName { get; init; } = string.Empty;
     public string TenantCode { get; init; } = string.Empty;
     public decimal HealthScore { get; init; }

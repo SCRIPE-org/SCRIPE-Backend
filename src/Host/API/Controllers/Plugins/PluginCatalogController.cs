@@ -90,7 +90,7 @@ public class PluginCatalogController(
         var tenantId = currentUser.EffectiveTenantId.Value;
         var userId = currentUser.Id ?? Guid.Empty;
         var decryptedPluginId = idEncryption.Decrypt(request.PluginDefinitionId);
-        
+
         var result = await mediator.Send(new InstallPluginCommand(decryptedPluginId, tenantId, userId, request.SettingsJson), ct);
         if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
         var encryptedId = idEncryption.Encrypt(result.Value);
