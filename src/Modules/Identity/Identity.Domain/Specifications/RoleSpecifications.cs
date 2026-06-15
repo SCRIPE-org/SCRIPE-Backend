@@ -41,10 +41,10 @@ public sealed class RoleSearchSpec : Specification<Role>
 
     public override Expression<Func<Role, bool>> ToExpression() =>
         r =>
-            r.NameEn.Contains(_search, StringComparison.OrdinalIgnoreCase)
-            || r.NameAr.Contains(_search, StringComparison.OrdinalIgnoreCase)
-            || r.Code.Contains(_search, StringComparison.OrdinalIgnoreCase)
-            || (r.DescriptionEn != null && r.DescriptionEn.Contains(_search, StringComparison.OrdinalIgnoreCase));
+            r.NameEn.Contains(_search)
+            || r.NameAr.Contains(_search)
+            || r.Code.Contains(_search)
+            || (r.DescriptionEn != null && r.DescriptionEn.Contains(_search));
 }
 
 // ─── RolePermission ─────────────────────────────────────────────

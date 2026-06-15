@@ -46,10 +46,10 @@ public sealed class UserSearchSpec : Specification<User>
 
     public override Expression<Func<User, bool>> ToExpression() =>
         u =>
-            u.Username.Contains(_search, StringComparison.OrdinalIgnoreCase)
-            || (u.FirstName != null && u.FirstName.Contains(_search, StringComparison.OrdinalIgnoreCase))
-            || (u.LastName != null && u.LastName.Contains(_search, StringComparison.OrdinalIgnoreCase))
-            || (u.Email != null && u.Email.Contains(_search, StringComparison.OrdinalIgnoreCase));
+            u.Username.Contains(_search)
+            || (u.FirstName != null && u.FirstName.Contains(_search))
+            || (u.LastName != null && u.LastName.Contains(_search))
+            || (u.Email != null && u.Email.Contains(_search));
 }
 
 // ─── Status ─────────────────────────────────────────────────────

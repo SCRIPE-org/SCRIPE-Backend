@@ -2,6 +2,7 @@ using Core.Application.Abstractions.Seeding;
 using Identity.Application.Abstractions;
 using Identity.Infrastructure.Persistence.Seeding;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -30,16 +31,19 @@ public class DatabaseSeeder : IHostedService
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<DatabaseSeeder> _logger;
     private readonly IHostEnvironment _environment;
+    private readonly IConfiguration _configuration;
 
     public DatabaseSeeder(
         IServiceProvider serviceProvider,
         ILogger<DatabaseSeeder> logger,
-        IHostEnvironment environment
+        IHostEnvironment environment,
+        IConfiguration configuration
     )
     {
         _serviceProvider = serviceProvider;
         _logger = logger;
         _environment = environment;
+        _configuration = configuration;
     }
 
     public async Task StartAsync(CancellationToken cancellationToken)
@@ -59,6 +63,13 @@ public class DatabaseSeeder : IHostedService
 
         // Apply pending migrations
         await context.Database.MigrateAsync(cancellationToken);
+
+        var isSeedingEnabled = _configuration.GetValue<bool>("SeedDatabase:Enabled", true);
+        if (!isSeedingEnabled)
+        {
+            _logger.LogInformation("Database seeding is disabled in configuration. Skipping data seed.");
+            return;
+        }
 
         _logger.LogInformation(
             "Starting database seeding... ({PermissionProviders} permission providers, {MenuProviders} menu providers)",

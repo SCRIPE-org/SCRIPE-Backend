@@ -1,5 +1,6 @@
 using Compliance.Infrastructure.Persistence.Seeding;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -12,7 +13,8 @@ namespace Compliance.Infrastructure.Persistence;
 /// </summary>
 public class ComplianceStartupSeeder(
     IServiceProvider serviceProvider,
-    ILogger<ComplianceStartupSeeder> logger
+    ILogger<ComplianceStartupSeeder> logger,
+    IConfiguration configuration
 ) : IHostedService
 {
     public async Task StartAsync(CancellationToken ct)
@@ -22,6 +24,13 @@ public class ComplianceStartupSeeder(
 
         logger.LogInformation("Applying pending Compliance migrations...");
         await context.Database.MigrateAsync(ct);
+
+        var isSeedingEnabled = configuration.GetValue<bool>("SeedDatabase:Enabled", true);
+        if (!isSeedingEnabled)
+        {
+            logger.LogInformation("Database seeding is disabled in configuration. Skipping Compliance data seed.");
+            return;
+        }
 
         logger.LogInformation("Seeding foundational Compliance metadata...");
         await SeedFoundationalDataAsync(context, ct);

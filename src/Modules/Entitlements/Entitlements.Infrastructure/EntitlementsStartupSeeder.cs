@@ -1,5 +1,6 @@
 
 using Entitlements.Infrastructure.Persistence.Seeding;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -14,18 +15,28 @@ public class EntitlementsStartupSeeder : IHostedService
 {
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<EntitlementsStartupSeeder> _logger;
+    private readonly IConfiguration _configuration;
 
     public EntitlementsStartupSeeder(
         IServiceProvider serviceProvider,
-        ILogger<EntitlementsStartupSeeder> logger
+        ILogger<EntitlementsStartupSeeder> logger,
+        IConfiguration configuration
     )
     {
         _serviceProvider = serviceProvider;
         _logger = logger;
+        _configuration = configuration;
     }
 
     public async Task StartAsync(CancellationToken cancellationToken)
     {
+        var isSeedingEnabled = _configuration.GetValue<bool>("SeedDatabase:Enabled", true);
+        if (!isSeedingEnabled)
+        {
+            _logger.LogInformation("Database seeding is disabled in configuration. Skipping Entitlements data seed.");
+            return;
+        }
+
         _logger.LogInformation("Entitlements module startup: Seeding features...");
         await FeatureSeeder.SeedAsync(_serviceProvider);
 
