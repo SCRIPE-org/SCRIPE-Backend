@@ -76,8 +76,14 @@ public sealed class GetOnboardingRecommendationQueryHandler(
             Lang: request.Lang));
 
         // ── 5. Localize reasons (honest, referencing the user's own answers) ────────
+        // localizer[key] looks up the template; InterpolateNamed replaces {name} placeholders
+        // using the anonymous-object args from the scorer (reflection on property names).
         var reasons = result.Reasons
-            .Select(r => r.Args is null ? localizer[r.Key] : localizer[r.Key, r.Args])
+            .Select(r =>
+            {
+                var template = localizer[r.Key];
+                return r.Args is null ? template : InterpolateNamed(template, r.Args);
+            })
             .ToList();
 
         return Result<OnboardingRecommendationDto>.Success(new OnboardingRecommendationDto(
@@ -159,4 +165,16 @@ public sealed class GetOnboardingRecommendationQueryHandler(
         2 => "ultra",
         _ => "enterprise",
     };
+
+    /// <summary>
+    /// Replace {propName} placeholders in a localizer template using reflection on
+    /// the anonymous-object args produced by the scorer (e.g. new { scale, edition }).
+    /// Falls back gracefully — unrecognized placeholders are left as-is.
+    /// </summary>
+    private static string InterpolateNamed(string template, object args)
+    {
+        foreach (var prop in args.GetType().GetProperties())
+            template = template.Replace($"{{{prop.Name}}}", prop.GetValue(args)?.ToString() ?? "");
+        return template;
+    }
 }

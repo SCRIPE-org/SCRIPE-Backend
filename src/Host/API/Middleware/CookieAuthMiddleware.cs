@@ -143,6 +143,15 @@ public class CookieAuthMiddleware
             {
                 var responseBody = await new StreamReader(memoryStream).ReadToEndAsync();
 
+                // Guard: empty body is valid (e.g. 200 No-Content variants or timeouts);
+                // skip JSON parsing to avoid a noisy JsonReaderException.
+                if (string.IsNullOrWhiteSpace(responseBody))
+                {
+                    memoryStream.Position = 0;
+                    await memoryStream.CopyToAsync(originalBodyStream);
+                    return;
+                }
+
                 using var doc = JsonDocument.Parse(responseBody);
                 var root = doc.RootElement;
 
