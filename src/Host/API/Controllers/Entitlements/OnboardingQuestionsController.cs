@@ -120,6 +120,19 @@ public class OnboardingQuestionsController : ControllerBase
 
     // ── Answer Options ────────────────────────────────────────────────────────
 
+    /// <summary>Get all answer options under a question.</summary>
+    [HttpGet("{questionId}/options")]
+    [PermissionRequired("onboarding_questions.view")]
+    [ProducesResponseType(typeof(IReadOnlyList<AdminAnswerOptionResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetOptions(string questionId, CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(new GetOnboardingQuestionByIdQuery(questionId), ct);
+        return result.IsSuccess
+            ? Ok(result.Value.Options)
+            : NotFound(new { error = result.Error.Message });
+    }
+
     /// <summary>Create a new answer option under a question.</summary>
     [HttpPost("{questionId}/options")]
     [PermissionRequired("onboarding_questions.update")]
