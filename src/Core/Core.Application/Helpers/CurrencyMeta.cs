@@ -1,6 +1,6 @@
 using Core.Domain.Enums;
 
-namespace API.Helpers;
+namespace Core.Application.Helpers;
 
 /// <summary>
 /// Metadata for all supported currencies.

@@ -5,6 +5,7 @@ using Entitlements.Application.Commands.Leads.SubmitContactSalesLead;
 using Entitlements.Application.Queries.Editions.GetSignupRecommendation;
 using Asp.Versioning;
 using API.Helpers;
+using Core.Application.Helpers;
 using API.Handlers;
 using API.Middleware;
 using Core.Application.Abstractions;
@@ -55,7 +56,6 @@ public class SelfServiceSignupController : ControllerBase
 {
     private readonly ISender _mediator;
     private readonly IPublicEditionProvider _editionProvider;
-    private readonly ICurrencyExchangeService _exchangeService;
     private readonly IGeoLocationService _geoLocation;
     private readonly GeoIpOptions _geoOptions;
     private readonly ILogger<SelfServiceSignupController> _logger;
@@ -63,14 +63,12 @@ public class SelfServiceSignupController : ControllerBase
     public SelfServiceSignupController(
         ISender mediator,
         IPublicEditionProvider editionProvider,
-        ICurrencyExchangeService exchangeService,
         IGeoLocationService geoLocation,
         IOptions<GeoIpOptions> geoOptions,
         ILogger<SelfServiceSignupController> logger)
     {
         _mediator = mediator;
         _editionProvider = editionProvider;
-        _exchangeService = exchangeService;
         _geoLocation = geoLocation;
         _geoOptions = geoOptions.Value;
         _logger = logger;
@@ -113,38 +111,9 @@ public class SelfServiceSignupController : ControllerBase
     public async Task<IActionResult> GetPricingContext(CancellationToken ct)
     {
         var countryCode = await ResolveCountryAsync(ct);
-        var detectedCurrency = CountryCurrencyMap.Resolve(countryCode);
-
-        // Fetch real-time exchange rates from USD → all supported currencies (cached 24h)
-        Dictionary<Currency, decimal> ratesFromUsd;
-        try
-        {
-            ratesFromUsd = await _exchangeService.GetAllRatesAsync(Currency.USD);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Failed to fetch exchange rates for pricing-context; using 1:1 fallback");
-            ratesFromUsd = [];
-        }
-
-        var supportedCurrencies = CurrencyMeta.All.Select(c =>
-        {
-            var currencyEnum = Enum.TryParse<Currency>(c.Code, out var e) ? e : Currency.USD;
-            var rateFromUsd = ratesFromUsd.TryGetValue(currencyEnum, out var r) ? r : 1m;
-            return new SupportedCurrencyDto(
-                Code: c.Code,
-                Symbol: c.Symbol,
-                NameEn: c.NameEn,
-                NameAr: c.NameAr,
-                RateFromUsd: rateFromUsd
-            );
-        }).ToList();
-
-        return Ok(new PricingContextResponse(
-            DetectedCountry: countryCode,
-            RecommendedCurrency: detectedCurrency.ToString(),
-            SupportedCurrencies: supportedCurrencies
-        ));
+        var query = new GetPricingContextQuery(countryCode);
+        var result = await _mediator.Send(query, ct);
+        return Ok(result);
     }
 
     // ── Step 1a: Category picker ──────────────────────────────────────────────

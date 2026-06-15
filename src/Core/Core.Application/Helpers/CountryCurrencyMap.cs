@@ -1,6 +1,6 @@
 using Core.Domain.Enums;
 
-namespace API.Helpers;
+namespace Core.Application.Helpers;
 
 /// <summary>
 /// Maps ISO 3166-1 alpha-2 country codes to the most-used local currency.
@@ -65,6 +65,6 @@ public static class CountryCurrencyMap
     public static Currency Resolve(string? countryCode)
         => !string.IsNullOrEmpty(countryCode)
            && _map.TryGetValue(countryCode, out var c)
-            ? c
-            : Currency.USD;
+             ? c
+             : Currency.USD;
 }

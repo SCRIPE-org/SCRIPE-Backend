@@ -244,3 +244,21 @@ public sealed record PublicEditionResponse(
     /// <summary>Whether this is the recommended/default plan</summary>
     bool IsRecommended
 );
+
+// ── Pricing Context DTOs ──────────────────────────────────────────────────────
+
+/// <summary>Full response from the pricing-context endpoint.</summary>
+public sealed record PricingContextResponse(
+    string? DetectedCountry,
+    string RecommendedCurrency,
+    IReadOnlyList<SupportedCurrencyDto> SupportedCurrencies
+);
+
+/// <summary>A single supported currency with display metadata and real-time exchange rate.</summary>
+public sealed record SupportedCurrencyDto(
+    string Code,
+    string Symbol,
+    string NameEn,
+    string NameAr,
+    decimal RateFromUsd
+);

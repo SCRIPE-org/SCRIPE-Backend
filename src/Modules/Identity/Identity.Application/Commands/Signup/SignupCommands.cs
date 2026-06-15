@@ -70,4 +70,10 @@ public sealed record RegisterTenantSelfServiceCommand(
     string? PrimaryPriority = null
 ) : ICommand<SelfServiceSignupResult>;
 
+/// <summary>
+/// Get pricing context including client's country, recommended currency, and exchange rates.
+/// </summary>
+public sealed record GetPricingContextQuery(string? CountryCode)
+    : IQuery<PricingContextResponse>;
+
 
