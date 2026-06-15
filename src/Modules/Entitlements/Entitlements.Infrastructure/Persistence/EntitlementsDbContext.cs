@@ -84,6 +84,7 @@ public abstract class EntitlementsDbContext : BaseDbContext
     public DbSet<SignupWelcomeContent> SignupWelcomeContents => Set<SignupWelcomeContent>();
     public DbSet<SignupTrustMark> SignupTrustMarks => Set<SignupTrustMark>();
     public DbSet<SignupCustomerLogo> SignupCustomerLogos => Set<SignupCustomerLogo>();
+    public DbSet<SignupContentSettings> SignupContentSettings => Set<SignupContentSettings>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

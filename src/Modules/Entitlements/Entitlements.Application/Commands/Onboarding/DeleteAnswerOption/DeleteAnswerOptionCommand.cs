@@ -1,0 +1,7 @@
+using AstraFlow.Mediator;
+using Core.Application.Common;
+
+namespace Entitlements.Application.Commands.Onboarding.DeleteAnswerOption;
+
+/// <summary>Soft-deletes a non-system answer option.</summary>
+public sealed record DeleteAnswerOptionCommand(string OptionId) : ICommand;

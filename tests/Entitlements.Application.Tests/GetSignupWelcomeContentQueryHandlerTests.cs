@@ -10,8 +10,8 @@ namespace Entitlements.Application.Tests;
 
 /// <summary>
 /// Tests for GetSignupWelcomeContentQueryHandler — verifies localization (en/ar) and the
-/// Signup:TrustSignals:Mode governance flag (Seeded shows all active marks/logos; Live shows
-/// only IsRealData=true). Repositories + IConfiguration are substituted.
+/// content mode governance (DB setting takes priority; config is the legacy fallback).
+/// Repositories + IConfiguration are substituted.
 /// </summary>
 public class GetSignupWelcomeContentQueryHandlerTests
 {
@@ -21,6 +21,8 @@ public class GetSignupWelcomeContentQueryHandlerTests
         Substitute.For<ISignupTrustMarkRepository>();
     private readonly ISignupCustomerLogoRepository _logoRepo =
         Substitute.For<ISignupCustomerLogoRepository>();
+    private readonly ISignupContentSettingsRepository _settingsRepo =
+        Substitute.For<ISignupContentSettingsRepository>();
 
     private static SignupWelcomeContent BuildContent() => new()
     {
@@ -38,18 +40,31 @@ public class GetSignupWelcomeContentQueryHandlerTests
         IsActive = true,
     };
 
-    private GetSignupWelcomeContentQueryHandler BuildSut(string? mode)
+    private GetSignupWelcomeContentQueryHandler BuildSut(
+        string? configMode,
+        string? dbMode = null)
     {
-        var configValues = mode is null
+        var configValues = configMode is null
             ? new Dictionary<string, string?>()
-            : new Dictionary<string, string?> { [GetSignupWelcomeContentQueryHandler.ModeConfigKey] = mode };
+            : new Dictionary<string, string?> { [GetSignupWelcomeContentQueryHandler.ModeConfigKey] = configMode };
 
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(configValues)
             .Build();
 
+        if (dbMode is not null)
+        {
+            _settingsRepo.GetDefaultAsync(Arg.Any<CancellationToken>())
+                .Returns(new SignupContentSettings { Key = "default", ContentMode = dbMode });
+        }
+        else
+        {
+            _settingsRepo.GetDefaultAsync(Arg.Any<CancellationToken>())
+                .Returns((SignupContentSettings?)null);
+        }
+
         return new GetSignupWelcomeContentQueryHandler(
-            _welcomeRepo, _trustMarkRepo, _logoRepo, configuration);
+            _welcomeRepo, _trustMarkRepo, _logoRepo, _settingsRepo, configuration);
     }
 
     [Fact]
@@ -110,7 +125,6 @@ public class GetSignupWelcomeContentQueryHandlerTests
         result.Value.CtaLabel.Should().Be("ابدأ الآن");
         var dto = result.Value.TrustMarks.Single();
         dto.Label.Should().Be("اعتماد SOC 2 من النوع الثاني");
-        // Kind is serialized as the enum's string name to match the frontend contract.
         dto.Kind.Should().Be("Compliance");
         dto.IconKey.Should().Be("shield-check");
     }
@@ -124,10 +138,9 @@ public class GetSignupWelcomeContentQueryHandlerTests
         _logoRepo.GetActiveAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(new List<SignupCustomerLogo>());
 
-        await BuildSut("Seeded")
+        await BuildSut(configMode: "Seeded")
             .Handle(new GetSignupWelcomeContentQuery("en"), CancellationToken.None);
 
-        // realDataOnly == false in Seeded mode → all active marks/logos returned.
         await _trustMarkRepo.Received(1).GetActiveAsync(false, Arg.Any<CancellationToken>());
         await _logoRepo.Received(1).GetActiveAsync(false, Arg.Any<CancellationToken>());
     }
@@ -141,10 +154,9 @@ public class GetSignupWelcomeContentQueryHandlerTests
         _logoRepo.GetActiveAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(new List<SignupCustomerLogo>());
 
-        await BuildSut(null)
+        await BuildSut(configMode: null)
             .Handle(new GetSignupWelcomeContentQuery("en"), CancellationToken.None);
 
-        // No flag configured → treated as Seeded (realDataOnly == false).
         await _trustMarkRepo.Received(1).GetActiveAsync(false, Arg.Any<CancellationToken>());
         await _logoRepo.Received(1).GetActiveAsync(false, Arg.Any<CancellationToken>());
     }
@@ -158,10 +170,26 @@ public class GetSignupWelcomeContentQueryHandlerTests
         _logoRepo.GetActiveAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(new List<SignupCustomerLogo>());
 
-        await BuildSut("Live")
+        await BuildSut(configMode: null, dbMode: "Live")
             .Handle(new GetSignupWelcomeContentQuery("en"), CancellationToken.None);
 
-        // realDataOnly == true in Live mode → only IsRealData marks/logos returned.
+        await _trustMarkRepo.Received(1).GetActiveAsync(true, Arg.Any<CancellationToken>());
+        await _logoRepo.Received(1).GetActiveAsync(true, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_DbModeTakesPriorityOverConfig()
+    {
+        _welcomeRepo.GetActiveAsync(Arg.Any<CancellationToken>()).Returns(BuildContent());
+        _trustMarkRepo.GetActiveAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(new List<SignupTrustMark>());
+        _logoRepo.GetActiveAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(new List<SignupCustomerLogo>());
+
+        // Config says "Seeded" but DB says "Live" — DB wins.
+        await BuildSut(configMode: "Seeded", dbMode: "Live")
+            .Handle(new GetSignupWelcomeContentQuery("en"), CancellationToken.None);
+
         await _trustMarkRepo.Received(1).GetActiveAsync(true, Arg.Any<CancellationToken>());
         await _logoRepo.Received(1).GetActiveAsync(true, Arg.Any<CancellationToken>());
     }

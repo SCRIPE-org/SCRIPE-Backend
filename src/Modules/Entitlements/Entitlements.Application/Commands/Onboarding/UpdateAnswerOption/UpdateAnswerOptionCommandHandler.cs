@@ -1,0 +1,59 @@
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Entitlements.Application.Abstractions;
+using Entitlements.Domain.Interfaces;
+
+namespace Entitlements.Application.Commands.Onboarding.UpdateAnswerOption;
+
+public sealed class UpdateAnswerOptionCommandHandler
+    : IRequestHandler<UpdateAnswerOptionCommand, Result>
+{
+    private readonly IOnboardingAnswerOptionRepository _optionRepo;
+    private readonly IEntitlementsUnitOfWork _unitOfWork;
+    private readonly IIdEncryptionService _idEncryption;
+
+    public UpdateAnswerOptionCommandHandler(
+        IOnboardingAnswerOptionRepository optionRepo,
+        IEntitlementsUnitOfWork unitOfWork,
+        IIdEncryptionService idEncryption)
+    {
+        _optionRepo = optionRepo;
+        _unitOfWork = unitOfWork;
+        _idEncryption = idEncryption;
+    }
+
+    public async Task<Result> Handle(UpdateAnswerOptionCommand request, CancellationToken ct)
+    {
+        var optionId = _idEncryption.Decrypt(request.OptionId);
+        if (optionId == Guid.Empty)
+            return Error.Validation("invalid_option_id", "Invalid option ID.");
+
+        var option = await _optionRepo.GetByIdAsync(optionId, ct);
+        if (option is null)
+            return Error.NotFound("option_not_found", "Answer option not found.");
+
+        var valueTrimmed = request.Value.Trim().ToLowerInvariant();
+
+        if (!string.Equals(option.Value, valueTrimmed, StringComparison.Ordinal))
+        {
+            var duplicate = await _optionRepo.GetByValueAsync(
+                option.OnboardingQuestionId, valueTrimmed, ct);
+            if (duplicate is not null && duplicate.Id != optionId)
+                return Error.Conflict("option_value_exists",
+                    $"Another option with value '{valueTrimmed}' already exists.");
+        }
+
+        option.Value = valueTrimmed;
+        option.LabelEn = request.LabelEn.Trim();
+        option.LabelAr = request.LabelAr.Trim();
+        option.SublabelEn = request.SublabelEn?.Trim();
+        option.SublabelAr = request.SublabelAr?.Trim();
+        option.IconKey = request.IconKey?.Trim();
+        option.SignalWeight = request.SignalWeight;
+        option.RelevanceBoost = request.RelevanceBoost;
+
+        await _unitOfWork.SaveChangesAsync(ct);
+        return Result.Success();
+    }
+}

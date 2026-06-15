@@ -1,0 +1,7 @@
+using AstraFlow.Mediator;
+using Core.Application.Common;
+
+namespace Entitlements.Application.Commands.SignupContent.DeleteSignupTrustMark;
+
+/// <summary>Soft-deletes a non-system trust mark.</summary>
+public sealed record DeleteSignupTrustMarkCommand(string Id) : ICommand;

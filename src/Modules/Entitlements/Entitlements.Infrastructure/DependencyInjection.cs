@@ -85,6 +85,10 @@ public static class DependencyInjection
         services.AddScoped<ISignupWelcomeContentRepository, SignupWelcomeContentRepository>();
         services.AddScoped<ISignupTrustMarkRepository, SignupTrustMarkRepository>();
         services.AddScoped<ISignupCustomerLogoRepository, SignupCustomerLogoRepository>();
+        services.AddScoped<ISignupContentSettingsRepository, SignupContentSettingsRepository>();
+
+        // ── Onboarding Answer Options ──
+        services.AddScoped<IOnboardingAnswerOptionRepository, OnboardingAnswerOptionRepository>();
 
         // ── Tier 2: User Subscription System ──
         services.AddScoped<ITenantPlanRepository, TenantPlanRepository>();

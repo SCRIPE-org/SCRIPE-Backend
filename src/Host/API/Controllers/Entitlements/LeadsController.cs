@@ -7,6 +7,7 @@ using Entitlements.Application.Commands.Leads.AssignLead;
 using Entitlements.Application.Commands.Leads.BulkUpdateLeadStatus;
 using Entitlements.Application.Commands.Leads.ConvertLeadToTenant;
 using Entitlements.Application.Commands.Leads.CreateLead;
+using Entitlements.Application.Commands.Leads.AddLeadNote;
 using Entitlements.Application.Commands.Leads.UpdateLeadStatus;
 using Entitlements.Application.Queries.Leads;
 using Entitlements.Application.Queries.Leads.GetLeadActivity;
@@ -247,6 +248,32 @@ public class LeadsController : ControllerBase
         return Ok(result.Value);
     }
 
+    // ── Add Note ─────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Add a standalone internal note to a lead's activity timeline
+    /// without changing its CRM status.
+    /// </summary>
+    [HttpPost("{id}/notes")]
+    [AdminOnly]
+    [PermissionRequired("leads.update")]
+    public async Task<IActionResult> AddNote(
+        string id,
+        [FromBody] AddLeadNoteRequest body,
+        CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(new AddLeadNoteCommand(id, body.Note), ct);
+
+        if (!result.IsSuccess)
+        {
+            if (result.Error?.Code == "lead_not_found")
+                return NotFound(result.Error);
+            return BadRequest(result.Error);
+        }
+
+        return Ok(new { success = true });
+    }
+
     // ── Soft Delete ───────────────────────────────────────────────────────────
 
     /// <summary>Soft-delete a lead (moves to recycle bin / hidden from list).</summary>
@@ -366,6 +393,9 @@ public sealed record CreateLeadRequest(
     string? TeamSize = null,
     string? PrimaryPriority = null
 );
+
+/// <summary>Request body for POST /leads/{id}/notes.</summary>
+public sealed record AddLeadNoteRequest(string Note);
 
 /// <summary>Request body for PUT /leads/{id}/assign.</summary>
 public sealed record AssignLeadRequest(

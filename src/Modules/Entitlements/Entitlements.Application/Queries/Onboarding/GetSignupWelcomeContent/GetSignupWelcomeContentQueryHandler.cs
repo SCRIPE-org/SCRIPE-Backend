@@ -6,20 +6,18 @@ using Microsoft.Extensions.Configuration;
 namespace Entitlements.Application.Queries.Onboarding.GetSignupWelcomeContent;
 
 /// <summary>
-/// Handler for <see cref="GetSignupWelcomeContentQuery"/>.
-///
-/// Loads the active welcome content row plus the active trust marks and customer logos,
-/// localizes labels by the requested language, and applies the Signup:TrustSignals:Mode
-/// governance flag (Seeded | Live) to decide whether seeded-preview marks/logos are shown.
+/// Loads the active welcome content + trust marks + logos.
+/// Mode priority: DB setting (SignupContentSettings) → config fallback → "Seeded".
 /// </summary>
 public sealed class GetSignupWelcomeContentQueryHandler(
     ISignupWelcomeContentRepository welcomeRepository,
     ISignupTrustMarkRepository trustMarkRepository,
     ISignupCustomerLogoRepository customerLogoRepository,
+    ISignupContentSettingsRepository settingsRepository,
     IConfiguration configuration
 ) : IRequestHandler<GetSignupWelcomeContentQuery, Result<SignupWelcomeContentDto>>
 {
-    /// <summary>Config key for the trust-signals governance flag.</summary>
+    /// <summary>Config key used as a fallback when no DB settings row exists.</summary>
     public const string ModeConfigKey = "Signup:TrustSignals:Mode";
 
     public async Task<Result<SignupWelcomeContentDto>> Handle(
@@ -35,8 +33,8 @@ public sealed class GetSignupWelcomeContentQueryHandler(
 
         var isArabic = string.Equals(request.Lang, "ar", StringComparison.OrdinalIgnoreCase);
 
-        // Live mode → only marks/logos explicitly flagged as real data; Seeded (default) → all active.
-        var realDataOnly = ResolveLiveMode(configuration);
+        // DB row takes priority; config key is the legacy fallback.
+        var realDataOnly = await ResolveLiveModeAsync(ct);
 
         var marks = await trustMarkRepository.GetActiveAsync(realDataOnly, ct);
         var logos = await customerLogoRepository.GetActiveAsync(realDataOnly, ct);
@@ -64,13 +62,13 @@ public sealed class GetSignupWelcomeContentQueryHandler(
         return Result<SignupWelcomeContentDto>.Success(dto);
     }
 
-    /// <summary>
-    /// Returns true when the trust-signals mode is "Live" (return real data only).
-    /// Any other value — including the unset default — is treated as "Seeded" (show all).
-    /// </summary>
-    private static bool ResolveLiveMode(IConfiguration configuration)
+    private async Task<bool> ResolveLiveModeAsync(CancellationToken ct)
     {
-        var mode = configuration[ModeConfigKey];
-        return string.Equals(mode, "Live", StringComparison.OrdinalIgnoreCase);
+        var settings = await settingsRepository.GetDefaultAsync(ct);
+        if (settings is not null)
+            return string.Equals(settings.ContentMode, "Live", StringComparison.OrdinalIgnoreCase);
+
+        var configMode = configuration[ModeConfigKey];
+        return string.Equals(configMode, "Live", StringComparison.OrdinalIgnoreCase);
     }
 }

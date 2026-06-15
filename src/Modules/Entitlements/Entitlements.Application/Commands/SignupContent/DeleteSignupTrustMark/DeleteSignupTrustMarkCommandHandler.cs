@@ -1,0 +1,47 @@
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Entitlements.Application.Abstractions;
+using Entitlements.Domain.Interfaces;
+
+namespace Entitlements.Application.Commands.SignupContent.DeleteSignupTrustMark;
+
+public sealed class DeleteSignupTrustMarkCommandHandler
+    : IRequestHandler<DeleteSignupTrustMarkCommand, Result>
+{
+    private readonly ISignupTrustMarkRepository _repo;
+    private readonly IEntitlementsUnitOfWork _unitOfWork;
+    private readonly IIdEncryptionService _idEncryption;
+
+    public DeleteSignupTrustMarkCommandHandler(
+        ISignupTrustMarkRepository repo,
+        IEntitlementsUnitOfWork unitOfWork,
+        IIdEncryptionService idEncryption)
+    {
+        _repo = repo;
+        _unitOfWork = unitOfWork;
+        _idEncryption = idEncryption;
+    }
+
+    public async Task<Result> Handle(DeleteSignupTrustMarkCommand request, CancellationToken ct)
+    {
+        var id = _idEncryption.Decrypt(request.Id);
+        if (id == Guid.Empty)
+            return Error.Validation("invalid_id", "Invalid trust mark ID.");
+
+        var mark = await _repo.GetByIdAsync(id, ct);
+        if (mark is null)
+            return Error.NotFound("trust_mark_not_found", "Trust mark not found.");
+
+        if (mark.IsSystem)
+            return Error.Conflict("trust_mark_system_protected",
+                "System trust marks cannot be deleted.");
+
+        mark.IsDeleted = true;
+        mark.IsActive = false;
+        _repo.Update(mark);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return Result.Success();
+    }
+}

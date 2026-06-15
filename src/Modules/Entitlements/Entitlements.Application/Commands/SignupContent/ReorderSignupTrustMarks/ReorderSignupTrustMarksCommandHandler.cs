@@ -1,0 +1,42 @@
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Entitlements.Application.Abstractions;
+using Entitlements.Domain.Interfaces;
+
+namespace Entitlements.Application.Commands.SignupContent.ReorderSignupTrustMarks;
+
+public sealed class ReorderSignupTrustMarksCommandHandler
+    : IRequestHandler<ReorderSignupTrustMarksCommand, Result>
+{
+    private readonly ISignupTrustMarkRepository _repo;
+    private readonly IEntitlementsUnitOfWork _unitOfWork;
+    private readonly IIdEncryptionService _idEncryption;
+
+    public ReorderSignupTrustMarksCommandHandler(
+        ISignupTrustMarkRepository repo,
+        IEntitlementsUnitOfWork unitOfWork,
+        IIdEncryptionService idEncryption)
+    {
+        _repo = repo;
+        _unitOfWork = unitOfWork;
+        _idEncryption = idEncryption;
+    }
+
+    public async Task<Result> Handle(ReorderSignupTrustMarksCommand request, CancellationToken ct)
+    {
+        for (var i = 0; i < request.OrderedIds.Count; i++)
+        {
+            var id = _idEncryption.Decrypt(request.OrderedIds[i]);
+            if (id == Guid.Empty) continue;
+
+            var mark = await _repo.GetByIdAsync(id, ct);
+            if (mark is null) continue;
+
+            mark.SortOrder = i;
+        }
+
+        await _unitOfWork.SaveChangesAsync(ct);
+        return Result.Success();
+    }
+}
