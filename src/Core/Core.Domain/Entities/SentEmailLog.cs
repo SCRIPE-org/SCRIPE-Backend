@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Core.Domain.Primitives;
+using Core.Domain.Enums;
 
 namespace Core.Domain.Entities;
 
@@ -99,6 +100,11 @@ public class SentEmailLog : AuditableEntity<Guid>
     /// </summary>
     [MaxLength(4000)]
     public string? Attachments { get; set; }
+
+    /// <summary>
+    /// Sender role used to route the outbound From: address.
+    /// </summary>
+    public EmailSenderRole SenderRole { get; set; } = EmailSenderRole.Default;
 }
 
 /// <summary>

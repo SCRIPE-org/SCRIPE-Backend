@@ -1,4 +1,5 @@
 using Core.Application.Common;
+using Core.Application.Abstractions;
 using Plugins.Application.DTOs;
 using Plugins.Domain.Entities;
 using AstraFlow.Mediator;
@@ -10,15 +11,16 @@ namespace Plugins.Application.Queries;
 /// Returns installation details with plugin definition metadata.
 /// </summary>
 public class GetInstalledPluginsQueryHandler(
-    IPluginInstallationRepository installationRepo
+    IPluginInstallationRepository installationRepo,
+    IIdEncryptionService idEncryption
 ) : IRequestHandler<GetInstalledPluginsQuery, Result<List<PluginInstallationResponse>>>
 {
     public async Task<Result<List<PluginInstallationResponse>>> Handle(GetInstalledPluginsQuery request, CancellationToken ct)
     {
         var installations = await installationRepo.GetByTenantAsync(request.TenantId, ct);
         var result = installations.Select(i => new PluginInstallationResponse(
-            i.Id,
-            i.PluginDefinitionId,
+            idEncryption.Encrypt(i.Id),
+            idEncryption.Encrypt(i.PluginDefinitionId),
             i.PluginDefinition?.Key ?? string.Empty,
             i.PluginDefinition?.Name ?? string.Empty,
             i.PluginDefinition?.NameAr ?? string.Empty,
@@ -41,7 +43,8 @@ public class GetInstalledPluginsQueryHandler(
 /// </summary>
 public class GetPluginCatalogQueryHandler(
     IPluginDefinitionRepository pluginRepo,
-    IPluginInstallationRepository installationRepo
+    IPluginInstallationRepository installationRepo,
+    IIdEncryptionService idEncryption
 ) : IRequestHandler<GetPluginCatalogQuery, Result<List<PluginCatalogItemResponse>>>
 {
     public async Task<Result<List<PluginCatalogItemResponse>>> Handle(GetPluginCatalogQuery request, CancellationToken ct)
@@ -51,7 +54,7 @@ public class GetPluginCatalogQueryHandler(
         var installedIds = installed.Select(i => i.PluginDefinitionId).ToHashSet();
 
         var result = published.Select(p => new PluginCatalogItemResponse(
-            p.Id,
+            idEncryption.Encrypt(p.Id),
             p.Key,
             p.Name,
             p.NameAr,
@@ -74,14 +77,15 @@ public class GetPluginCatalogQueryHandler(
 /// This is the platform-admin "definitions registry" view — NOT the tenant catalog.
 /// </summary>
 public class GetPluginDefinitionsQueryHandler(
-    IPluginDefinitionRepository pluginRepo
+    IPluginDefinitionRepository pluginRepo,
+    IIdEncryptionService idEncryption
 ) : IRequestHandler<GetPluginDefinitionsQuery, Result<List<PluginDefinitionResponse>>>
 {
     public async Task<Result<List<PluginDefinitionResponse>>> Handle(GetPluginDefinitionsQuery request, CancellationToken ct)
     {
         var definitions = await pluginRepo.GetAllReadOnlyAsync(ct);
         var result = definitions.Select(p => new PluginDefinitionResponse(
-            p.Id,
+            idEncryption.Encrypt(p.Id),
             p.Key,
             p.Name,
             p.NameAr,
@@ -108,7 +112,8 @@ public class GetPluginDefinitionsQueryHandler(
 /// Returns 404 if the plugin definition does not exist.
 /// </summary>
 public class GetPluginDetailsQueryHandler(
-    IPluginDefinitionRepository pluginRepo
+    IPluginDefinitionRepository pluginRepo,
+    IIdEncryptionService idEncryption
 ) : IRequestHandler<GetPluginDetailsQuery, Result<PluginDefinitionResponse>>
 {
     public async Task<Result<PluginDefinitionResponse>> Handle(GetPluginDetailsQuery request, CancellationToken ct)
@@ -118,7 +123,7 @@ public class GetPluginDetailsQueryHandler(
             return Result.Failure<PluginDefinitionResponse>(Error.NotFound("Plugin not found"));
 
         var response = new PluginDefinitionResponse(
-            plugin.Id,
+            idEncryption.Encrypt(plugin.Id),
             plugin.Key,
             plugin.Name,
             plugin.NameAr,
@@ -147,7 +152,8 @@ public class GetPluginDetailsQueryHandler(
 /// </summary>
 public class GetPluginExecutionLogsQueryHandler(
     IPluginInstallationRepository installationRepo,
-    IPluginExecutionLogRepository logRepo
+    IPluginExecutionLogRepository logRepo,
+    IIdEncryptionService idEncryption
 ) : IRequestHandler<GetPluginExecutionLogsQuery, Result<PagedResult<PluginExecutionLogResponse>>>
 {
     public async Task<Result<PagedResult<PluginExecutionLogResponse>>> Handle(GetPluginExecutionLogsQuery request, CancellationToken ct)
@@ -161,9 +167,9 @@ public class GetPluginExecutionLogsQueryHandler(
 
         // Map domain entities to DTOs to prevent entity leakage through the API
         var dtos = logs.Select(log => new PluginExecutionLogResponse(
-            log.Id,
-            log.PluginInstallationId,
-            log.TenantId,
+            idEncryption.Encrypt(log.Id),
+            idEncryption.Encrypt(log.PluginInstallationId),
+            idEncryption.Encrypt(log.TenantId),
             log.Endpoint,
             log.HttpMethod,
             log.HttpStatusCode,
@@ -183,7 +189,8 @@ public class GetPluginExecutionLogsQueryHandler(
 /// </summary>
 public class GetPluginDataStoreQueryHandler(
     IPluginInstallationRepository installationRepo,
-    IPluginDataStoreRepository dataStoreRepo
+    IPluginDataStoreRepository dataStoreRepo,
+    IIdEncryptionService idEncryption
 ) : IRequestHandler<GetPluginDataStoreQuery, Result<List<PluginDataEntryResponse>>>
 {
     public async Task<Result<List<PluginDataEntryResponse>>> Handle(GetPluginDataStoreQuery request, CancellationToken ct)
@@ -194,7 +201,7 @@ public class GetPluginDataStoreQueryHandler(
 
         var entries = await dataStoreRepo.GetByNamespaceAsync(request.InstallationId, request.Namespace, ct);
         var result = entries.Select(e => new PluginDataEntryResponse(
-            e.Id,
+            idEncryption.Encrypt(e.Id),
             e.Namespace,
             e.Key,
             e.ValueJson,

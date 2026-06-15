@@ -15,13 +15,16 @@ public sealed class GetTenantHealthByIdQueryHandler
 {
     private readonly IAnalyticsSnapshotRepository _snapshotRepo;
     private readonly ITenantInfoResolver _tenantInfo;
+    private readonly IIdEncryptionService _idEncryption;
 
     public GetTenantHealthByIdQueryHandler(
         IAnalyticsSnapshotRepository snapshotRepo,
-        ITenantInfoResolver tenantInfo)
+        ITenantInfoResolver tenantInfo,
+        IIdEncryptionService idEncryption)
     {
         _snapshotRepo = snapshotRepo;
         _tenantInfo = tenantInfo;
+        _idEncryption = idEncryption;
     }
 
     public async Task<Result<TenantHealthScoreResponse>> Handle(
@@ -36,7 +39,7 @@ public sealed class GetTenantHealthByIdQueryHandler
 
         return Result.Success<TenantHealthScoreResponse>(new TenantHealthScoreResponse
         {
-            TenantId = snapshot.TenantId,
+            TenantId = _idEncryption.Encrypt(snapshot.TenantId),
             TenantName = info?.Name ?? "Unknown",
             TenantCode = info?.Code ?? "",
             HealthScore = snapshot.HealthScore,

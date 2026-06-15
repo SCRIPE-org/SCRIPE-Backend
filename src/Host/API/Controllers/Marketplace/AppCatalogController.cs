@@ -2,6 +2,7 @@
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Authorization;
+using Core.Application.Abstractions;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -21,7 +22,10 @@ namespace API.Controllers.Marketplace;
 [Authorize]
 [BelongsToModule("Marketplace")]
 [EnableRateLimiting("per-user")]
-public class AppCatalogController(ISender mediator) : ControllerBase
+public class AppCatalogController(
+    ISender mediator,
+    IIdEncryptionService idEncryption
+) : ControllerBase
 {
     /// <summary>Browse published app listings with optional search and category filters</summary>
     [HttpGet]
@@ -31,12 +35,18 @@ public class AppCatalogController(ISender mediator) : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null,
-        [FromQuery] Guid? categoryId = null,
+        [FromQuery] string? categoryId = null,
         [FromQuery] bool? publishedOnly = null,
         CancellationToken ct = default)
     {
+        Guid? decryptedCategoryId = null;
+        if (!string.IsNullOrWhiteSpace(categoryId))
+        {
+            decryptedCategoryId = idEncryption.Decrypt(categoryId);
+        }
+
         var result = await mediator.Send(
-            new GetAppListingsQuery(page, Math.Min(pageSize, 100), search, categoryId, publishedOnly), ct);
+            new GetAppListingsQuery(page, Math.Min(pageSize, 100), search, decryptedCategoryId, publishedOnly), ct);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
     }
 
@@ -51,13 +61,14 @@ public class AppCatalogController(ISender mediator) : ControllerBase
     }
 
     /// <summary>Get full details of a specific app listing</summary>
-    [HttpGet("{id:guid}")]
+    [HttpGet("{id}")]
     [PermissionRequired("applistings.view")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetById(Guid id, CancellationToken ct)
+    public async Task<IActionResult> GetById(string id, CancellationToken ct)
     {
-        var result = await mediator.Send(new GetAppListingByIdQuery(id), ct);
+        var decryptedId = idEncryption.Decrypt(id);
+        var result = await mediator.Send(new GetAppListingByIdQuery(decryptedId), ct);
         if (!result.IsSuccess) return NotFound(new { error = result.Error.Message });
         return Ok(result.Value);
     }
@@ -69,25 +80,31 @@ public class AppCatalogController(ISender mediator) : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Create([FromBody] CreateAppListingRequest request, CancellationToken ct)
     {
+        var decryptedPluginId = idEncryption.Decrypt(request.PluginId);
+        var decryptedDeveloperProfileId = idEncryption.Decrypt(request.DeveloperProfileId);
+        var decryptedCategoryIds = request.CategoryIds?.Select(idEncryption.Decrypt).ToList();
+
         var command = new CreateAppListingCommand(
-            request.PluginId, request.DeveloperProfileId, request.Name,
+            decryptedPluginId, decryptedDeveloperProfileId, request.Name,
             request.Tagline, request.Description, request.IconUrl,
-            request.Version, request.CategoryIds);
+            request.Version, decryptedCategoryIds);
 
         var result = await mediator.Send(command, ct);
         if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
-        return Created($"api/v1/marketplace/catalog/{result.Value}", new { id = result.Value });
+        var encryptedId = idEncryption.Encrypt(result.Value);
+        return Created($"api/v1/marketplace/catalog/{encryptedId}", new { id = encryptedId });
     }
 
     /// <summary>Update an existing app listing's metadata</summary>
-    [HttpPut("{id:guid}")]
+    [HttpPut("{id}")]
     [PermissionRequired("applistings.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> Update(Guid id, [FromBody] UpdateAppListingRequest request, CancellationToken ct)
+    public async Task<IActionResult> Update(string id, [FromBody] UpdateAppListingRequest request, CancellationToken ct)
     {
+        var decryptedId = idEncryption.Decrypt(id);
         var command = new UpdateAppListingCommand(
-            id, request.Name, request.Tagline,
+            decryptedId, request.Name, request.Tagline,
             request.Description, request.IconUrl, request.Version);
 
         var result = await mediator.Send(command, ct);
@@ -96,69 +113,77 @@ public class AppCatalogController(ISender mediator) : ControllerBase
     }
 
     /// <summary>Publish an app listing (make it visible in the storefront)</summary>
-    [HttpPost("{id:guid}/publish")]
+    [HttpPost("{id}/publish")]
     [PermissionRequired("applistings.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> Publish(Guid id, CancellationToken ct)
+    public async Task<IActionResult> Publish(string id, CancellationToken ct)
     {
-        var result = await mediator.Send(new PublishAppListingCommand(id), ct);
+        var decryptedId = idEncryption.Decrypt(id);
+        var result = await mediator.Send(new PublishAppListingCommand(decryptedId), ct);
         if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
         return NoContent();
     }
 
     /// <summary>Unpublish an app listing (hide from storefront)</summary>
-    [HttpPost("{id:guid}/unpublish")]
+    [HttpPost("{id}/unpublish")]
     [PermissionRequired("applistings.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> Unpublish(Guid id, CancellationToken ct)
+    public async Task<IActionResult> Unpublish(string id, CancellationToken ct)
     {
-        var result = await mediator.Send(new UnpublishAppListingCommand(id), ct);
+        var decryptedId = idEncryption.Decrypt(id);
+        var result = await mediator.Send(new UnpublishAppListingCommand(decryptedId), ct);
         if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
         return NoContent();
     }
 
     /// <summary>Toggle featured status for an app listing</summary>
-    [HttpPost("{id:guid}/feature")]
+    [HttpPost("{id}/feature")]
     [PermissionRequired("applistings.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> Feature(Guid id, [FromQuery] bool isFeatured, CancellationToken ct)
+    public async Task<IActionResult> Feature(string id, [FromQuery] bool isFeatured, CancellationToken ct)
     {
-        var result = await mediator.Send(new FeatureAppListingCommand(id, isFeatured), ct);
+        var decryptedId = idEncryption.Decrypt(id);
+        var result = await mediator.Send(new FeatureAppListingCommand(decryptedId, isFeatured), ct);
         if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
         return NoContent();
     }
 
     /// <summary>Soft-delete an app listing</summary>
-    [HttpDelete("{id:guid}")]
+    [HttpDelete("{id}")]
     [PermissionRequired("applistings.delete")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
+    public async Task<IActionResult> Delete(string id, CancellationToken ct)
     {
-        var result = await mediator.Send(new DeleteAppListingCommand(id), ct);
+        var decryptedId = idEncryption.Decrypt(id);
+        var result = await mediator.Send(new DeleteAppListingCommand(decryptedId), ct);
         if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
         return NoContent();
     }
 
     /// <summary>Set or update pricing for an app listing</summary>
-    [HttpPut("{id:guid}/pricing")]
+    [HttpPut("{id}/pricing")]
     [PermissionRequired("applistings.update")]
     [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> SetPricing(Guid id, [FromBody] SetAppPricingRequest request, CancellationToken ct)
+    public async Task<IActionResult> SetPricing(string id, [FromBody] SetAppPricingRequest request, CancellationToken ct)
     {
-        if (id != request.AppListingId)
+        var decryptedId = idEncryption.Decrypt(id);
+        var decryptedAppListingId = idEncryption.Decrypt(request.AppListingId);
+
+        if (decryptedId != decryptedAppListingId)
             return BadRequest(new { error = "Route ID does not match body AppListingId." });
 
         var command = new SetAppPricingCommand(
-            request.AppListingId, request.Model,
+            decryptedAppListingId, request.Model,
             request.Price, request.Currency, request.TrialDays);
 
         var result = await mediator.Send(command, ct);
         if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
-        return Ok(new { id = result.Value });
+        var encryptedId = idEncryption.Encrypt(result.Value);
+        return Ok(new { id = encryptedId });
     }
 }

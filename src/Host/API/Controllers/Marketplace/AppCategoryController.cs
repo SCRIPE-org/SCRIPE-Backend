@@ -2,6 +2,7 @@
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Authorization;
+using Core.Application.Abstractions;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -21,7 +22,10 @@ namespace API.Controllers.Marketplace;
 [Authorize]
 [BelongsToModule("Marketplace")]
 [EnableRateLimiting("per-user")]
-public class AppCategoryController(ISender mediator) : ControllerBase
+public class AppCategoryController(
+    ISender mediator,
+    IIdEncryptionService idEncryption
+) : ControllerBase
 {
     /// <summary>List all categories with their app counts</summary>
     [HttpGet]
@@ -34,13 +38,14 @@ public class AppCategoryController(ISender mediator) : ControllerBase
     }
 
     /// <summary>Get a single category by ID</summary>
-    [HttpGet("{id:guid}")]
+    [HttpGet("{id}")]
     [PermissionRequired("applistings.view")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetById(Guid id, CancellationToken ct)
+    public async Task<IActionResult> GetById(string id, CancellationToken ct)
     {
-        var result = await mediator.Send(new GetAppCategoryByIdQuery(id), ct);
+        var decryptedId = idEncryption.Decrypt(id);
+        var result = await mediator.Send(new GetAppCategoryByIdQuery(decryptedId), ct);
         if (!result.IsSuccess) return NotFound(new { error = result.Error.Message });
         return Ok(result.Value);
     }
@@ -58,18 +63,20 @@ public class AppCategoryController(ISender mediator) : ControllerBase
 
         var result = await mediator.Send(command, ct);
         if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
-        return Created($"api/v1/marketplace/categories/{result.Value}", new { id = result.Value });
+        var encryptedId = idEncryption.Encrypt(result.Value);
+        return Created($"api/v1/marketplace/categories/{encryptedId}", new { id = encryptedId });
     }
 
     /// <summary>Update an existing category</summary>
-    [HttpPut("{id:guid}")]
+    [HttpPut("{id}")]
     [PermissionRequired("applistings.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> Update(Guid id, [FromBody] UpdateAppCategoryRequest request, CancellationToken ct)
+    public async Task<IActionResult> Update(string id, [FromBody] UpdateAppCategoryRequest request, CancellationToken ct)
     {
+        var decryptedId = idEncryption.Decrypt(id);
         var command = new UpdateAppCategoryCommand(
-            id, request.NameEn, request.NameAr, request.Slug,
+            decryptedId, request.NameEn, request.NameAr, request.Slug,
             request.Icon, request.Description, request.SortOrder);
 
         var result = await mediator.Send(command, ct);
@@ -78,13 +85,14 @@ public class AppCategoryController(ISender mediator) : ControllerBase
     }
 
     /// <summary>Delete a category</summary>
-    [HttpDelete("{id:guid}")]
+    [HttpDelete("{id}")]
     [PermissionRequired("applistings.delete")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
+    public async Task<IActionResult> Delete(string id, CancellationToken ct)
     {
-        var result = await mediator.Send(new DeleteAppCategoryCommand(id), ct);
+        var decryptedId = idEncryption.Decrypt(id);
+        var result = await mediator.Send(new DeleteAppCategoryCommand(decryptedId), ct);
         if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
         return NoContent();
     }

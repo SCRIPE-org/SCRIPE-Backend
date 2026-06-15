@@ -19,15 +19,18 @@ public sealed class ExportAnalyticsCommandHandler
     private readonly IAnalyticsSnapshotRepository _snapshotRepo;
     private readonly IAnalyticsExportService _exportService;
     private readonly ICurrentUser _currentUser;
+    private readonly IIdEncryptionService _idEncryption;
 
     public ExportAnalyticsCommandHandler(
         IAnalyticsSnapshotRepository snapshotRepo,
         IAnalyticsExportService exportService,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IIdEncryptionService idEncryption)
     {
         _snapshotRepo = snapshotRepo;
         _exportService = exportService;
         _currentUser = currentUser;
+        _idEncryption = idEncryption;
     }
 
     public async Task<Result<byte[]>> Handle(
@@ -94,7 +97,7 @@ public sealed class ExportAnalyticsCommandHandler
                 .Where(s => s.TenantId != Guid.Empty)
                 .Select(s => new TenantHealthScoreResponse
                 {
-                    TenantId = s.TenantId,
+                    TenantId = _idEncryption.Encrypt(s.TenantId),
                     TenantName = $"Tenant-{s.TenantId.ToString()[..8]}",
                     HealthScore = 0, // Populated by health job
                     CurrentMrr = s.MrrEnd,

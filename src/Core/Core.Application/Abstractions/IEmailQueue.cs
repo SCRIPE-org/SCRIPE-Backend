@@ -25,5 +25,6 @@ public sealed record EmailMessage(
     string Body,
     bool IsHtml = true,
     string? TemplateName = null,
-    IDictionary<string, string>? TemplateData = null
+    IDictionary<string, string>? TemplateData = null,
+    EmailSenderRole SenderRole = EmailSenderRole.Default
 );

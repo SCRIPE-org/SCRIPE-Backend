@@ -24,51 +24,58 @@ namespace API.Controllers.Plugins;
 [Authorize]
 [BelongsToModule("Plugins")]
 [EnableRateLimiting("per-user")]
-public class PluginDataStoreController(ISender mediator, ICurrentUser currentUser) : ControllerBase
+public class PluginDataStoreController(
+    ISender mediator,
+    ICurrentUser currentUser,
+    IIdEncryptionService idEncryption
+) : ControllerBase
 {
     /// <summary>Get all data entries in a namespace for the calling plugin. Tenant resolved from JWT.</summary>
-    [HttpGet("{installationId:guid}/{ns}")]
+    [HttpGet("{installationId}/{ns}")]
     [UserOnly]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<IActionResult> List(Guid installationId, string ns, CancellationToken ct)
+    public async Task<IActionResult> List(string installationId, string ns, CancellationToken ct)
     {
         if (currentUser.EffectiveTenantId is null)
             return BadRequest(new { error = "A tenant context is required. Please select a tenant first." });
         var tenantId = currentUser.EffectiveTenantId.Value;
-        var result = await mediator.Send(new GetPluginDataStoreQuery(installationId, tenantId, ns), ct);
+        var decryptedInstallationId = idEncryption.Decrypt(installationId);
+        var result = await mediator.Send(new GetPluginDataStoreQuery(decryptedInstallationId, tenantId, ns), ct);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
     }
 
     /// <summary>Set (upsert) a data entry. Tenant resolved from JWT.</summary>
-    [HttpPost("{installationId:guid}/{ns}/{key}")]
+    [HttpPost("{installationId}/{ns}/{key}")]
     [UserOnly]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Set(
-        Guid installationId, string ns, string key,
+        string installationId, string ns, string key,
         [FromBody] SetPluginDataRequest request,
         CancellationToken ct)
     {
         if (currentUser.EffectiveTenantId is null)
             return BadRequest(new { error = "A tenant context is required. Please select a tenant first." });
         var tenantId = currentUser.EffectiveTenantId.Value;
+        var decryptedInstallationId = idEncryption.Decrypt(installationId);
         var result = await mediator.Send(
-            new SetPluginDataCommand(installationId, tenantId, ns, key, request.ValueJson), ct);
+            new SetPluginDataCommand(decryptedInstallationId, tenantId, ns, key, request.ValueJson), ct);
         if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
         return Ok(new { message = "Data stored successfully." });
     }
 
     /// <summary>Delete a data entry. Tenant resolved from JWT.</summary>
-    [HttpDelete("{installationId:guid}/{ns}/{key}")]
+    [HttpDelete("{installationId}/{ns}/{key}")]
     [UserOnly]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> Delete(Guid installationId, string ns, string key, CancellationToken ct)
+    public async Task<IActionResult> Delete(string installationId, string ns, string key, CancellationToken ct)
     {
         if (currentUser.EffectiveTenantId is null)
             return BadRequest(new { error = "A tenant context is required. Please select a tenant first." });
         var tenantId = currentUser.EffectiveTenantId.Value;
-        var result = await mediator.Send(new DeletePluginDataCommand(installationId, tenantId, ns, key), ct);
+        var decryptedInstallationId = idEncryption.Decrypt(installationId);
+        var result = await mediator.Send(new DeletePluginDataCommand(decryptedInstallationId, tenantId, ns, key), ct);
         if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
         return NoContent();
     }

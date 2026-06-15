@@ -22,7 +22,7 @@ namespace API.Controllers.Plugins;
 [Authorize]
 [BelongsToModule("Plugins")]
 [EnableRateLimiting("per-user")]
-public class PluginWebhookController(ISender mediator, ICurrentUser currentUser) : ControllerBase
+public class PluginWebhookController(ISender mediator, ICurrentUser currentUser, IIdEncryptionService idEncryption) : ControllerBase
 {
     /// <summary>Subscribe a Tier 2 plugin to a platform event. Tenant resolved from JWT.</summary>
     [HttpPost("subscribe")]
@@ -34,24 +34,26 @@ public class PluginWebhookController(ISender mediator, ICurrentUser currentUser)
         if (currentUser.EffectiveTenantId is null)
             return BadRequest(new { error = "A tenant context is required. Please select a tenant first." });
         var tenantId = currentUser.EffectiveTenantId.Value;
+        var decryptedInstallationId = idEncryption.Decrypt(request.InstallationId);
         var command = new SubscribePluginWebhookCommand(
-            request.InstallationId, tenantId, request.EventType, request.CallbackUrl);
+            decryptedInstallationId, tenantId, request.EventType, request.CallbackUrl);
         var result = await mediator.Send(command, ct);
         if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
-        return Created(string.Empty, new { id = result.Value });
+        return Created(string.Empty, new { id = idEncryption.Encrypt(result.Value) });
     }
 
     /// <summary>Unsubscribe a Tier 2 plugin from a platform event. Tenant resolved from JWT.</summary>
-    [HttpDelete("{subscriptionId:guid}")]
+    [HttpDelete("{subscriptionId}")]
     [UserOnly]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> Unsubscribe(Guid subscriptionId, CancellationToken ct)
+    public async Task<IActionResult> Unsubscribe(string subscriptionId, CancellationToken ct)
     {
         if (currentUser.EffectiveTenantId is null)
             return BadRequest(new { error = "A tenant context is required. Please select a tenant first." });
         var tenantId = currentUser.EffectiveTenantId.Value;
-        var command = new UnsubscribePluginWebhookCommand(subscriptionId, tenantId);
+        var decryptedSubscriptionId = idEncryption.Decrypt(subscriptionId);
+        var command = new UnsubscribePluginWebhookCommand(decryptedSubscriptionId, tenantId);
         var result = await mediator.Send(command, ct);
         if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
         return NoContent();

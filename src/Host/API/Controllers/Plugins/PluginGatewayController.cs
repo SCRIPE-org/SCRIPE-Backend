@@ -29,6 +29,7 @@ namespace API.Controllers.Plugins;
 public class PluginGatewayController(
     IPluginGateway gateway,
     ICurrentUser currentUser,
+    IIdEncryptionService idEncryption,
     ILogger<PluginGatewayController> logger
 ) : ControllerBase
 {
@@ -40,18 +41,18 @@ public class PluginGatewayController(
     /// <param name="path">The relative path within the plugin API (everything after the installation segment).</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The proxied HTTP response from the plugin server.</returns>
-    [HttpGet("{installationId:guid}/{**path}")]
-    [HttpPost("{installationId:guid}/{**path}")]
-    [HttpPut("{installationId:guid}/{**path}")]
-    [HttpPatch("{installationId:guid}/{**path}")]
-    [HttpDelete("{installationId:guid}/{**path}")]
+    [HttpGet("{installationId}/{**path}")]
+    [HttpPost("{installationId}/{**path}")]
+    [HttpPut("{installationId}/{**path}")]
+    [HttpPatch("{installationId}/{**path}")]
+    [HttpDelete("{installationId}/{**path}")]
     [UserOnly]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     [ProducesResponseType(StatusCodes.Status502BadGateway)]
-    public async Task<IActionResult> Forward(Guid installationId, string path, CancellationToken ct)
+    public async Task<IActionResult> Forward(string installationId, string path, CancellationToken ct)
     {
         var tenantId = currentUser.EffectiveTenantId;
         if (tenantId is null)
@@ -59,6 +60,8 @@ public class PluginGatewayController(
             logger.LogWarning("PluginGateway: Request rejected — no effective tenant ID in JWT.");
             return Unauthorized(new { error = "Tenant context is required." });
         }
+
+        var decryptedInstallationId = idEncryption.Decrypt(installationId);
 
         // Read request body
         string? bodyJson = null;
@@ -74,7 +77,7 @@ public class PluginGatewayController(
             .ToDictionary(h => h.Key, h => h.Value.ToString());
 
         var pluginRequest = new PluginApiRequest(
-            InstallationId: installationId,
+            InstallationId: decryptedInstallationId,
             TenantId: tenantId.Value,
             Path: path ?? string.Empty,
             HttpMethod: Request.Method,
@@ -83,7 +86,7 @@ public class PluginGatewayController(
 
         logger.LogDebug(
             "Forwarding {Method} /{Path} to plugin installation {InstallationId} for tenant {TenantId}",
-            Request.Method, path, installationId, tenantId.Value);
+            Request.Method, path, decryptedInstallationId, tenantId.Value);
 
         var response = await gateway.ForwardAsync(pluginRequest, ct);
 

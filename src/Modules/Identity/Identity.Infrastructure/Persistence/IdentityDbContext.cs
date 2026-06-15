@@ -350,6 +350,12 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
             .Property(l => l.RecipientType)
             .HasConversion<string>()
             .HasMaxLength(20);
+        modelBuilder
+            .Entity<SentEmailLog>()
+            .Property(l => l.SenderRole)
+            .HasConversion<string>()
+            .HasMaxLength(30)
+            .HasDefaultValue(EmailSenderRole.Default);
 
         // ─── Webhook Subscriptions (Provider Overrides) ───────────
         if (Database.IsOracle())

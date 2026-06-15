@@ -87,7 +87,7 @@ public record LtvAnalysisResponse
 }
 
 public record EditionLtv(
-    Guid EditionId,
+    string EditionId,
     string EditionName,
     decimal AverageLtv,
     decimal AverageMonthlyRevenue,
@@ -122,7 +122,7 @@ public record ForecastPoint(
 /// </summary>
 public record TenantHealthScoreResponse
 {
-    public Guid TenantId { get; init; }
+    public string TenantId { get; init; }
     public string TenantName { get; init; } = string.Empty;
     public string TenantCode { get; init; } = string.Empty;
     public decimal HealthScore { get; init; }
@@ -191,7 +191,7 @@ public record ExportAnalyticsRequest(
     string Format,            // CSV, XLSX, PDF, JSON
     DateTime? From,
     DateTime? To,
-    Guid? TenantId,
+    string? TenantId,
     bool IncludeMrrMovement,
     bool IncludeCohort,
     bool IncludeHealth,
@@ -242,7 +242,7 @@ public class AnalyticsExportData
 public record GenerateAnalyticsReportRequest(
     DateTime? From,
     DateTime? To,
-    Guid? TenantId,
+    string? TenantId,
     string Currency
 );
 

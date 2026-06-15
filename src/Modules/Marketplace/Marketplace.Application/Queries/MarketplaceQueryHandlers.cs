@@ -1,4 +1,9 @@
 using Marketplace.Application.DTOs;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using AstraFlow.Mediator;
+using Marketplace.Domain.Entities;
+using Marketplace.Domain.Interfaces;
 
 namespace Marketplace.Application.Queries;
 
@@ -11,7 +16,8 @@ namespace Marketplace.Application.Queries;
 /// Maps the domain entity to a full-detail response DTO.
 /// </summary>
 public sealed class GetDeveloperProfileByIdQueryHandler(
-    IDeveloperProfileRepository repo
+    IDeveloperProfileRepository repo,
+    IIdEncryptionService idEncryption
 ) : IRequestHandler<GetDeveloperProfileByIdQuery, Result<DeveloperProfileResponse>>
 {
     /// <summary>Loads the profile by ID and maps to response DTO.</summary>
@@ -25,8 +31,8 @@ public sealed class GetDeveloperProfileByIdQueryHandler(
     }
 
     /// <summary>Maps a DeveloperProfile entity to its full response DTO.</summary>
-    private static DeveloperProfileResponse MapToResponse(DeveloperProfile p) => new(
-        p.Id, p.TenantId, p.DeveloperName, p.Website, p.SupportEmail, p.Bio,
+    private DeveloperProfileResponse MapToResponse(DeveloperProfile p) => new(
+        idEncryption.Encrypt(p.Id), idEncryption.Encrypt(p.TenantId), p.DeveloperName, p.Website, p.SupportEmail, p.Bio,
         p.IsVerified, p.StripeConnectAccountId, p.AppListings?.Count ?? 0, p.CreatedAt
     );
 }
@@ -36,7 +42,8 @@ public sealed class GetDeveloperProfileByIdQueryHandler(
 /// Returns lightweight list response DTOs.
 /// </summary>
 public sealed class GetDeveloperProfilesQueryHandler(
-    IDeveloperProfileRepository repo
+    IDeveloperProfileRepository repo,
+    IIdEncryptionService idEncryption
 ) : IRequestHandler<GetDeveloperProfilesQuery, Result<PagedResult<DeveloperProfileListResponse>>>
 {
     /// <summary>Fetches a page of developer profiles and maps to list DTOs.</summary>
@@ -44,7 +51,7 @@ public sealed class GetDeveloperProfilesQueryHandler(
     {
         var (profiles, total) = await repo.GetPagedAsync(request.Page, request.PageSize, request.Search, ct);
         var items = profiles.Select(p => new DeveloperProfileListResponse(
-            p.Id, p.DeveloperName, p.SupportEmail, p.IsVerified,
+            idEncryption.Encrypt(p.Id), p.DeveloperName, p.SupportEmail, p.IsVerified,
             p.AppListings?.Count ?? 0, p.CreatedAt
         )).ToList();
         return Result.Success(new PagedResult<DeveloperProfileListResponse>(items, total, request.Page, request.PageSize));
@@ -56,7 +63,8 @@ public sealed class GetDeveloperProfilesQueryHandler(
 /// Used by the "My Developer Profile" endpoint.
 /// </summary>
 public sealed class GetDeveloperProfileByTenantQueryHandler(
-    IDeveloperProfileRepository repo
+    IDeveloperProfileRepository repo,
+    IIdEncryptionService idEncryption
 ) : IRequestHandler<GetDeveloperProfileByTenantQuery, Result<DeveloperProfileResponse>>
 {
     /// <summary>Looks up the developer profile for the specified tenant.</summary>
@@ -67,7 +75,7 @@ public sealed class GetDeveloperProfileByTenantQueryHandler(
             return Result.Failure<DeveloperProfileResponse>(Error.NotFound("Developer profile not found for this tenant"));
 
         return Result.Success(new DeveloperProfileResponse(
-            profile.Id, profile.TenantId, profile.DeveloperName, profile.Website,
+            idEncryption.Encrypt(profile.Id), idEncryption.Encrypt(profile.TenantId), profile.DeveloperName, profile.Website,
             profile.SupportEmail, profile.Bio, profile.IsVerified,
             profile.StripeConnectAccountId, profile.AppListings?.Count ?? 0, profile.CreatedAt
         ));
@@ -83,7 +91,8 @@ public sealed class GetDeveloperProfileByTenantQueryHandler(
 /// (pricing, screenshots, categories, developer info).
 /// </summary>
 public sealed class GetAppListingByIdQueryHandler(
-    IAppListingRepository repo
+    IAppListingRepository repo,
+    IIdEncryptionService idEncryption
 ) : IRequestHandler<GetAppListingByIdQuery, Result<AppListingResponse>>
 {
     /// <summary>Loads the listing with eager-loaded relationships and maps to full DTO.</summary>
@@ -94,14 +103,14 @@ public sealed class GetAppListingByIdQueryHandler(
             return Result.Failure<AppListingResponse>(Error.NotFound("App listing not found"));
 
         var pricing = listing.Pricing is not null
-            ? new AppPricingResponse(listing.Pricing.Id, listing.Pricing.Model, listing.Pricing.Price, listing.Pricing.Currency, listing.Pricing.TrialDays)
+            ? new AppPricingResponse(idEncryption.Encrypt(listing.Pricing.Id), listing.Pricing.Model, listing.Pricing.Price, listing.Pricing.Currency, listing.Pricing.TrialDays)
             : null;
 
-        var screenshots = listing.Screenshots?.Select(s => new AppScreenshotResponse(s.Id, s.ImageUrl, s.Caption, s.SortOrder)).ToList() ?? [];
+        var screenshots = listing.Screenshots?.Select(s => new AppScreenshotResponse(idEncryption.Encrypt(s.Id), s.ImageUrl, s.Caption, s.SortOrder)).ToList() ?? [];
         var categoryNames = listing.CategoryMappings?.Select(cm => cm.AppCategory?.NameEn ?? "").Where(n => !string.IsNullOrEmpty(n)).ToList() ?? [];
 
         return Result.Success(new AppListingResponse(
-            listing.Id, listing.PluginId, listing.DeveloperProfileId,
+            idEncryption.Encrypt(listing.Id), idEncryption.Encrypt(listing.PluginId), idEncryption.Encrypt(listing.DeveloperProfileId),
             listing.DeveloperProfile?.DeveloperName ?? "",
             listing.Name, listing.Tagline, listing.Description, listing.IconUrl, listing.Version,
             listing.IsPublished, listing.IsFeatured, listing.AverageRating, listing.ReviewCount,
@@ -115,7 +124,8 @@ public sealed class GetAppListingByIdQueryHandler(
 /// search text, category, and publication status.
 /// </summary>
 public sealed class GetAppListingsQueryHandler(
-    IAppListingRepository repo
+    IAppListingRepository repo,
+    IIdEncryptionService idEncryption
 ) : IRequestHandler<GetAppListingsQuery, Result<PagedResult<AppListingListResponse>>>
 {
     /// <summary>Fetches a page of listings and maps to lightweight list DTOs.</summary>
@@ -123,7 +133,7 @@ public sealed class GetAppListingsQueryHandler(
     {
         var (listings, total) = await repo.GetPagedAsync(request.Page, request.PageSize, request.Search, request.CategoryId, request.PublishedOnly, ct);
         var items = listings.Select(l => new AppListingListResponse(
-            l.Id, l.Name, l.Tagline, l.IconUrl,
+            idEncryption.Encrypt(l.Id), l.Name, l.Tagline, l.IconUrl,
             l.DeveloperProfile?.DeveloperName ?? "",
             l.AverageRating, l.ReviewCount, l.TotalInstalls,
             l.IsPublished, l.IsFeatured,
@@ -139,7 +149,8 @@ public sealed class GetAppListingsQueryHandler(
 /// Returns up to the requested limit, sorted by rating.
 /// </summary>
 public sealed class GetFeaturedListingsQueryHandler(
-    IAppListingRepository repo
+    IAppListingRepository repo,
+    IIdEncryptionService idEncryption
 ) : IRequestHandler<GetFeaturedListingsQuery, Result<List<AppListingListResponse>>>
 {
     /// <summary>Loads featured listings and maps to list DTOs.</summary>
@@ -147,7 +158,7 @@ public sealed class GetFeaturedListingsQueryHandler(
     {
         var listings = await repo.GetFeaturedAsync(request.Limit, ct);
         var items = listings.Select(l => new AppListingListResponse(
-            l.Id, l.Name, l.Tagline, l.IconUrl,
+            idEncryption.Encrypt(l.Id), l.Name, l.Tagline, l.IconUrl,
             l.DeveloperProfile?.DeveloperName ?? "",
             l.AverageRating, l.ReviewCount, l.TotalInstalls,
             l.IsPublished, l.IsFeatured,
@@ -167,7 +178,8 @@ public sealed class GetFeaturedListingsQueryHandler(
 /// Used for sidebar navigation and category browse pages.
 /// </summary>
 public sealed class GetAppCategoriesQueryHandler(
-    IAppCategoryRepository repo
+    IAppCategoryRepository repo,
+    IIdEncryptionService idEncryption
 ) : IRequestHandler<GetAppCategoriesQuery, Result<List<AppCategoryResponse>>>
 {
     /// <summary>Loads all categories with computed app counts.</summary>
@@ -175,7 +187,7 @@ public sealed class GetAppCategoriesQueryHandler(
     {
         var categories = await repo.GetAllWithAppCountAsync(ct);
         var items = categories.Select(c => new AppCategoryResponse(
-            c.Category.Id, c.Category.NameEn, c.Category.NameAr, c.Category.Slug,
+            idEncryption.Encrypt(c.Category.Id), c.Category.NameEn, c.Category.NameAr, c.Category.Slug,
             c.Category.Icon, c.Category.Description, c.Category.SortOrder, c.AppCount
         )).ToList();
         return Result.Success(items);
@@ -187,7 +199,8 @@ public sealed class GetAppCategoriesQueryHandler(
 /// Computes the app count from the category's mappings.
 /// </summary>
 public sealed class GetAppCategoryByIdQueryHandler(
-    IAppCategoryRepository repo
+    IAppCategoryRepository repo,
+    IIdEncryptionService idEncryption
 ) : IRequestHandler<GetAppCategoryByIdQuery, Result<AppCategoryResponse>>
 {
     /// <summary>Loads the category and computes app count from mappings.</summary>
@@ -199,7 +212,7 @@ public sealed class GetAppCategoryByIdQueryHandler(
 
         var (category, appCount) = categoryWithCount.Value;
         return Result.Success(new AppCategoryResponse(
-            category.Id, category.NameEn, category.NameAr, category.Slug,
+            idEncryption.Encrypt(category.Id), category.NameEn, category.NameAr, category.Slug,
             category.Icon, category.Description, category.SortOrder, appCount
         ));
     }
@@ -214,7 +227,8 @@ public sealed class GetAppCategoryByIdQueryHandler(
 /// Optionally filters by submission status (Pending, Approved, Rejected, etc.).
 /// </summary>
 public sealed class GetAppSubmissionsQueryHandler(
-    IAppSubmissionRepository repo
+    IAppSubmissionRepository repo,
+    IIdEncryptionService idEncryption
 ) : IRequestHandler<GetAppSubmissionsQuery, Result<PagedResult<AppSubmissionResponse>>>
 {
     /// <summary>Fetches paginated submissions with optional status filter.</summary>
@@ -222,8 +236,8 @@ public sealed class GetAppSubmissionsQueryHandler(
     {
         var (submissions, total) = await repo.GetPagedAsync(request.Page, request.PageSize, request.Status, ct);
         var items = submissions.Select(s => new AppSubmissionResponse(
-            s.Id, s.AppListingId, s.AppListing?.Name ?? "",
-            s.PluginVersionId, s.Status, s.SubmittedAt, s.ReviewedAt,
+            idEncryption.Encrypt(s.Id), idEncryption.Encrypt(s.AppListingId), s.AppListing?.Name ?? "",
+            idEncryption.Encrypt(s.PluginVersionId), s.Status, s.SubmittedAt, s.ReviewedAt,
             s.ReviewTask?.Feedback, s.CreatedAt
         )).ToList();
         return Result.Success(new PagedResult<AppSubmissionResponse>(items, total, request.Page, request.PageSize));
@@ -234,7 +248,8 @@ public sealed class GetAppSubmissionsQueryHandler(
 /// Handles retrieval of a single app submission with eager-loaded review task details.
 /// </summary>
 public sealed class GetAppSubmissionByIdQueryHandler(
-    IAppSubmissionRepository repo
+    IAppSubmissionRepository repo,
+    IIdEncryptionService idEncryption
 ) : IRequestHandler<GetAppSubmissionByIdQuery, Result<AppSubmissionResponse>>
 {
     /// <summary>Loads the submission with review task and maps to response DTO.</summary>
@@ -245,8 +260,8 @@ public sealed class GetAppSubmissionByIdQueryHandler(
             return Result.Failure<AppSubmissionResponse>(Error.NotFound("Submission not found"));
 
         return Result.Success(new AppSubmissionResponse(
-            s.Id, s.AppListingId, s.AppListing?.Name ?? "",
-            s.PluginVersionId, s.Status, s.SubmittedAt, s.ReviewedAt,
+            idEncryption.Encrypt(s.Id), idEncryption.Encrypt(s.AppListingId), s.AppListing?.Name ?? "",
+            idEncryption.Encrypt(s.PluginVersionId), s.Status, s.SubmittedAt, s.ReviewedAt,
             s.ReviewTask?.Feedback, s.CreatedAt
         ));
     }
@@ -261,7 +276,8 @@ public sealed class GetAppSubmissionByIdQueryHandler(
 /// Includes reply presence indicator for UI badges.
 /// </summary>
 public sealed class GetAppReviewsQueryHandler(
-    IAppReviewRepository repo
+    IAppReviewRepository repo,
+    IIdEncryptionService idEncryption
 ) : IRequestHandler<GetAppReviewsQuery, Result<PagedResult<AppReviewListResponse>>>
 {
     /// <summary>Fetches paginated reviews for the listing and maps to list DTOs.</summary>
@@ -269,7 +285,7 @@ public sealed class GetAppReviewsQueryHandler(
     {
         var (reviews, total) = await repo.GetPagedByListingAsync(request.AppListingId, request.Page, request.PageSize, ct);
         var items = reviews.Select(r => new AppReviewListResponse(
-            r.Id, r.AppListingId, r.AppListing?.Name ?? "",
+            idEncryption.Encrypt(r.Id), idEncryption.Encrypt(r.AppListingId), r.AppListing?.Name ?? "",
             r.Rating, r.Title, r.Content, r.Reply is not null, r.CreatedAt
         )).ToList();
         return Result.Success(new PagedResult<AppReviewListResponse>(items, total, request.Page, request.PageSize));
@@ -285,7 +301,8 @@ public sealed class GetAppReviewsQueryHandler(
 /// Optionally filters by tenant for "My Purchases" views.
 /// </summary>
 public sealed class GetAppPurchasesQueryHandler(
-    IAppPurchaseRepository repo
+    IAppPurchaseRepository repo,
+    IIdEncryptionService idEncryption
 ) : IRequestHandler<GetAppPurchasesQuery, Result<PagedResult<AppPurchaseResponse>>>
 {
     /// <summary>Fetches paginated purchases with optional tenant filter.</summary>
@@ -293,8 +310,8 @@ public sealed class GetAppPurchasesQueryHandler(
     {
         var (purchases, total) = await repo.GetPagedAsync(request.Page, request.PageSize, request.TenantId, ct);
         var items = purchases.Select(p => new AppPurchaseResponse(
-            p.Id, p.AppListingId, p.AppListing?.Name ?? "",
-            p.TenantId, p.PurchaseDate, p.AmountPaid, p.Currency, p.Status, p.CreatedAt
+            idEncryption.Encrypt(p.Id), idEncryption.Encrypt(p.AppListingId), p.AppListing?.Name ?? "",
+            idEncryption.Encrypt(p.TenantId), p.PurchaseDate, p.AmountPaid, p.Currency, p.Status, p.CreatedAt
         )).ToList();
         return Result.Success(new PagedResult<AppPurchaseResponse>(items, total, request.Page, request.PageSize));
     }
@@ -309,7 +326,8 @@ public sealed class GetAppPurchasesQueryHandler(
 /// Scoped to a specific developer profile.
 /// </summary>
 public sealed class GetDeveloperPayoutsQueryHandler(
-    IDeveloperPayoutRepository repo
+    IDeveloperPayoutRepository repo,
+    IIdEncryptionService idEncryption
 ) : IRequestHandler<GetDeveloperPayoutsQuery, Result<PagedResult<DeveloperPayoutListResponse>>>
 {
     /// <summary>Fetches paginated payouts for the specified developer.</summary>
@@ -317,7 +335,7 @@ public sealed class GetDeveloperPayoutsQueryHandler(
     {
         var (payouts, total) = await repo.GetPagedByDeveloperAsync(request.DeveloperProfileId, request.Page, request.PageSize, ct);
         var items = payouts.Select(p => new DeveloperPayoutListResponse(
-            p.Id, p.DeveloperProfile?.DeveloperName ?? "",
+            idEncryption.Encrypt(p.Id), p.DeveloperProfile?.DeveloperName ?? "",
             p.Amount, p.Currency, p.Status, p.PeriodStart, p.PeriodEnd, p.CreatedAt
         )).ToList();
         return Result.Success(new PagedResult<DeveloperPayoutListResponse>(items, total, request.Page, request.PageSize));

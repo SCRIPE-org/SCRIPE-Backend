@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Entitlements.Application.Queries.Analytics.GetLtvByEdition;
 using Core.Application.Common;
 using AstraFlow.Mediator;
@@ -16,13 +17,16 @@ public sealed class GetLtvByEditionQueryHandler
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly IEditionRepository _editionRepo;
+    private readonly IIdEncryptionService _idEncryption;
 
     public GetLtvByEditionQueryHandler(
         ISubscriptionRepository subscriptionRepo,
-        IEditionRepository editionRepo)
+        IEditionRepository editionRepo,
+        IIdEncryptionService idEncryption)
     {
         _subscriptionRepo = subscriptionRepo;
         _editionRepo = editionRepo;
+        _idEncryption = idEncryption;
     }
 
     public async Task<Result<LtvAnalysisResponse>> Handle(
@@ -57,7 +61,7 @@ public sealed class GetLtvByEditionQueryHandler
             if (!hasEnoughData)
             {
                 editionLtvs.Add(new EditionLtv(
-                    editionId, editionName, 0, 0, 0, subsList.Count, true));
+                    _idEncryption.Encrypt(editionId), editionName, 0, 0, 0, subsList.Count, true));
                 continue;
             }
 
@@ -74,7 +78,7 @@ public sealed class GetLtvByEditionQueryHandler
             if (!hasMinDuration)
             {
                 editionLtvs.Add(new EditionLtv(
-                    editionId, editionName, 0, 0, 0, subsList.Count, true));
+                    _idEncryption.Encrypt(editionId), editionName, 0, 0, 0, subsList.Count, true));
                 continue;
             }
 
@@ -88,7 +92,7 @@ public sealed class GetLtvByEditionQueryHandler
             var avgLtv = Math.Round(avgMonthlyRevenue * avgLifetime, 2);
 
             editionLtvs.Add(new EditionLtv(
-                editionId,
+                _idEncryption.Encrypt(editionId),
                 editionName,
                 avgLtv,
                 Math.Round(avgMonthlyRevenue, 2),

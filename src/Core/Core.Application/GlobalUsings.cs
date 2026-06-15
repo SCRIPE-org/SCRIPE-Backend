@@ -6,3 +6,4 @@
 global using Core.Application.Abstractions;
 global using Core.Application.Common;
 global using AstraFlow.Mediator;
+global using Core.Domain.Enums;

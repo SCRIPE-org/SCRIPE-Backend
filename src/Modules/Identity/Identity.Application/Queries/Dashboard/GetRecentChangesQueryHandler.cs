@@ -15,14 +15,17 @@ public sealed class GetRecentChangesQueryHandler
 {
     private readonly IAuditLogRepository _auditLogRepository;
     private readonly IDataScopeService _dataScopeService;
+    private readonly IIdEncryptionService _idEncryption;
 
     public GetRecentChangesQueryHandler(
         IAuditLogRepository auditLogRepository,
-        IDataScopeService dataScopeService
+        IDataScopeService dataScopeService,
+        IIdEncryptionService idEncryption
     )
     {
         _auditLogRepository = auditLogRepository;
         _dataScopeService = dataScopeService;
+        _idEncryption = idEncryption;
     }
 
     public async Task<Result<IReadOnlyList<AuditLogListResponse>>> Handle(
@@ -35,7 +38,7 @@ public sealed class GetRecentChangesQueryHandler
 
         var dtos = items
             .Select(a => new AuditLogListResponse(
-                a.Id,
+                _idEncryption.Encrypt(a.Id),
                 a.EventType,
                 a.HttpMethod,
                 a.Endpoint,
@@ -47,7 +50,7 @@ public sealed class GetRecentChangesQueryHandler
                 a.IsSuccess,
                 a.ErrorMessage,
                 a.Timestamp,
-                a.TenantId
+                a.TenantId.HasValue ? _idEncryption.Encrypt(a.TenantId.Value) : null
             ))
             .ToList();
 

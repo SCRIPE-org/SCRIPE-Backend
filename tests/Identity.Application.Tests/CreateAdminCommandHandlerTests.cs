@@ -2,6 +2,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Domain.Enums;
 using Core.Application.Settings;
 using FluentAssertions;
 using Identity.Application.Abstractions;

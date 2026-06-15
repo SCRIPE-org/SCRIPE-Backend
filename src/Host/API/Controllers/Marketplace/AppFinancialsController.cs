@@ -1,7 +1,7 @@
-
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Authorization;
+using Core.Application.Abstractions;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -27,7 +27,10 @@ namespace API.Controllers.Marketplace;
 [Authorize]
 [BelongsToModule("Marketplace")]
 [EnableRateLimiting("per-user")]
-public class AppFinancialsController(ISender mediator) : ControllerBase
+public class AppFinancialsController(
+    ISender mediator,
+    IIdEncryptionService idEncryption
+) : ControllerBase
 {
     /// <summary>
     /// Returns a paginated list of all app purchases, optionally filtered by tenant.
@@ -39,11 +42,17 @@ public class AppFinancialsController(ISender mediator) : ControllerBase
     public async Task<IActionResult> GetPurchases(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
-        [FromQuery] Guid? tenantId = null,
+        [FromQuery] string? tenantId = null,
         CancellationToken ct = default)
     {
+        Guid? decryptedTenantId = null;
+        if (!string.IsNullOrWhiteSpace(tenantId))
+        {
+            decryptedTenantId = idEncryption.Decrypt(tenantId);
+        }
+
         var result = await mediator.Send(
-            new GetAppPurchasesQuery(page, Math.Min(pageSize, 100), tenantId), ct);
+            new GetAppPurchasesQuery(page, Math.Min(pageSize, 100), decryptedTenantId), ct);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
     }
 
@@ -58,10 +67,14 @@ public class AppFinancialsController(ISender mediator) : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Purchase([FromBody] CreateAppPurchaseRequest request, CancellationToken ct)
     {
-        var command = new PurchaseAppCommand(request.AppListingId, request.TenantId);
+        var decryptedListingId = idEncryption.Decrypt(request.AppListingId);
+        var decryptedTenantId = idEncryption.Decrypt(request.TenantId);
+
+        var command = new PurchaseAppCommand(decryptedListingId, decryptedTenantId);
         var result = await mediator.Send(command, ct);
         if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
-        return Created($"api/v1/marketplace/financials/purchases/{result.Value}", new { id = result.Value });
+        var encryptedId = idEncryption.Encrypt(result.Value);
+        return Created($"api/v1/marketplace/financials/purchases/{encryptedId}", new { id = encryptedId });
     }
 
     /// <summary>
@@ -72,13 +85,14 @@ public class AppFinancialsController(ISender mediator) : ControllerBase
     [PermissionRequired("developerpayouts.view")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetPayouts(
-        [FromQuery] Guid developerProfileId,
+        [FromQuery] string developerProfileId,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         CancellationToken ct = default)
     {
+        var decryptedDeveloperProfileId = idEncryption.Decrypt(developerProfileId);
         var result = await mediator.Send(
-            new GetDeveloperPayoutsQuery(developerProfileId, page, Math.Min(pageSize, 100)), ct);
+            new GetDeveloperPayoutsQuery(decryptedDeveloperProfileId, page, Math.Min(pageSize, 100)), ct);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
     }
 
@@ -87,14 +101,15 @@ public class AppFinancialsController(ISender mediator) : ControllerBase
     /// Transitions: Pending → Processing → Paid.
     /// Requires "developerpayouts.process" permission (platform admin only).
     /// </summary>
-    [HttpPost("payouts/{id:guid}/process")]
+    [HttpPost("payouts/{id}/process")]
     [PermissionRequired("developerpayouts.process")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> ProcessPayout(Guid id, [FromBody] ProcessPayoutRequest request, CancellationToken ct)
+    public async Task<IActionResult> ProcessPayout(string id, [FromBody] ProcessPayoutRequest request, CancellationToken ct)
     {
-        var command = new ProcessPayoutCommand(id, request.ExternalReference);
+        var decryptedId = idEncryption.Decrypt(id);
+        var command = new ProcessPayoutCommand(decryptedId, request.ExternalReference);
         var result = await mediator.Send(command, ct);
         if (!result.IsSuccess) return result.Error.Code == "NotFound"
             ? NotFound(new { error = result.Error.Message })

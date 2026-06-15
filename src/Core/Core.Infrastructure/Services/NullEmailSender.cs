@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Domain.Enums;
 using Microsoft.Extensions.Logging;
 
 namespace Core.Infrastructure.Services;

@@ -4,7 +4,7 @@ namespace Plugins.Application.DTOs;
 
 /// <summary>Full detail response for a plugin definition, including metadata and endpoint URLs.</summary>
 public record PluginDefinitionResponse(
-    Guid Id,
+    string Id,
     string Key,
     string Name,
     string NameAr,
@@ -25,8 +25,8 @@ public record PluginDefinitionResponse(
 
 /// <summary>Detailed response for a tenant's plugin installation, including health status.</summary>
 public record PluginInstallationResponse(
-    Guid Id,
-    Guid PluginDefinitionId,
+    string Id,
+    string PluginDefinitionId,
     string PluginKey,
     string PluginName,
     string PluginNameAr,
@@ -46,7 +46,7 @@ public record PluginInstallationResponse(
 
 /// <summary>Lightweight catalog item for marketplace browsing, including installation status for the requesting tenant.</summary>
 public record PluginCatalogItemResponse(
-    Guid Id,
+    string Id,
     string Key,
     string Name,
     string NameAr,
@@ -61,7 +61,32 @@ public record PluginCatalogItemResponse(
 );
 
 /// <summary>Request body for installing a plugin into a tenant.</summary>
-public record InstallPluginRequest(Guid PluginDefinitionId, string? SettingsJson);
+public record InstallPluginRequest(string PluginDefinitionId, string? SettingsJson);
+
+/// <summary>Request body for registering a new plugin definition.</summary>
+public record RegisterPluginDefinitionRequest(
+    string Key,
+    string Name,
+    string NameAr,
+    string Description,
+    string DescriptionAr,
+    PluginTier Tier,
+    PluginScope Scope,
+    string ManifestJson,
+    string? IconUrl,
+    int? ColorHue,
+    double? ColorChroma,
+    string? WorkspaceKey,
+    string? AssemblyName,
+    string? EntryPointType,
+    string? BaseUrl,
+    string? FrontendUrl,
+    string? WebhookUrl,
+    string? DeveloperTenantId
+);
+
+/// <summary>Request body for updating plugin settings.</summary>
+public record UpdatePluginSettingsRequest(string SettingsJson);
 
 /// <summary>
 /// Request body for updating all mutable fields of a plugin definition.
@@ -88,7 +113,7 @@ public record UpdatePluginDefinitionRequest(
 
 /// <summary>Response for a single data store entry within a plugin's namespace.</summary>
 public record PluginDataEntryResponse(
-    Guid Id,
+    string Id,
     string Namespace,
     string Key,
     string ValueJson,
@@ -102,9 +127,9 @@ public record PluginDataEntryResponse(
 /// Navigation properties and internal EF state are excluded.
 /// </summary>
 public record PluginExecutionLogResponse(
-    Guid Id,
-    Guid PluginInstallationId,
-    Guid TenantId,
+    string Id,
+    string PluginInstallationId,
+    string TenantId,
     string Endpoint,
     string HttpMethod,
     int? HttpStatusCode,
@@ -123,7 +148,7 @@ public record PluginExecutionLogResponse(
 /// TenantId is resolved from the JWT claim — not included in the body.
 /// </summary>
 /// <param name="NewVersionId">The target version to upgrade to.</param>
-public record UpgradePluginRequest(Guid NewVersionId);
+public record UpgradePluginRequest(string NewVersionId);
 
 /// <summary>
 /// Request body for subscribing a plugin to a platform event.
@@ -132,7 +157,7 @@ public record UpgradePluginRequest(Guid NewVersionId);
 /// <param name="InstallationId">The installation subscribing to events.</param>
 /// <param name="EventType">The event type key (from webhook catalog).</param>
 /// <param name="CallbackUrl">The URL to receive event payloads.</param>
-public record SubscribeWebhookRequest(Guid InstallationId, string EventType, string CallbackUrl);
+public record SubscribeWebhookRequest(string InstallationId, string EventType, string CallbackUrl);
 
 /// <summary>
 /// Request body for setting a data store entry.
@@ -162,6 +187,6 @@ public record TokenExchangeResponse(
     string AccessToken,
     string TokenType,
     int ExpiresIn,
-    Guid TenantId,
-    Guid InstallationId
+    string TenantId,
+    string InstallationId
 );

@@ -15,16 +15,19 @@ public sealed class GetAuditLogDetailQueryHandler
     private readonly IAuditLogRepository _auditLogRepository;
     private readonly IDataScopeService _dataScopeService;
     private readonly ICurrentUser _currentUser;
+    private readonly IIdEncryptionService _idEncryption;
 
     public GetAuditLogDetailQueryHandler(
         IAuditLogRepository auditLogRepository,
         IDataScopeService dataScopeService,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        IIdEncryptionService idEncryption
     )
     {
         _auditLogRepository = auditLogRepository;
         _dataScopeService = dataScopeService;
         _currentUser = currentUser;
+        _idEncryption = idEncryption;
     }
 
     public async Task<Result<AuditLogDetailResponse>> Handle(
@@ -53,7 +56,7 @@ public sealed class GetAuditLogDetailQueryHandler
             );
 
         return new AuditLogDetailResponse(
-            entry.Id,
+            _idEncryption.Encrypt(entry.Id),
             entry.EventType,
             entry.HttpMethod,
             entry.Endpoint,
@@ -63,7 +66,7 @@ public sealed class GetAuditLogDetailQueryHandler
             entry.NewValues,
             entry.ChangedProperties,
             entry.Username,
-            entry.UserId,
+            entry.UserId.HasValue ? _idEncryption.Encrypt(entry.UserId.Value) : null,
             entry.IsAdmin,
             entry.IpAddress,
             entry.UserAgent,
@@ -74,7 +77,7 @@ public sealed class GetAuditLogDetailQueryHandler
             entry.ErrorMessage,
             entry.Timestamp,
             entry.Metadata,
-            entry.TenantId
+            entry.TenantId.HasValue ? _idEncryption.Encrypt(entry.TenantId.Value) : null
         );
     }
 }

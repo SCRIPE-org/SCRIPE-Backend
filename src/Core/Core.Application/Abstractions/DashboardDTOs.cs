@@ -23,7 +23,7 @@ public sealed record DashboardSummaryResponse(
 /// Response for audit log list items.
 /// </summary>
 public sealed record AuditLogListResponse(
-    Guid Id,
+    string Id,
     string EventType,
     string? HttpMethod,
     string? Endpoint,
@@ -35,14 +35,14 @@ public sealed record AuditLogListResponse(
     bool IsSuccess,
     string? ErrorMessage,
     DateTime Timestamp,
-    Guid? TenantId
+    string? TenantId
 );
 
 /// <summary>
 /// Detailed audit log response (includes old/new values).
 /// </summary>
 public sealed record AuditLogDetailResponse(
-    Guid Id,
+    string Id,
     string EventType,
     string? HttpMethod,
     string? Endpoint,
@@ -52,7 +52,7 @@ public sealed record AuditLogDetailResponse(
     string? NewValues,
     string? ChangedProperties,
     string? Username,
-    Guid? UserId,
+    string? UserId,
     bool IsAdmin,
     string? IpAddress,
     string? UserAgent,
@@ -63,7 +63,7 @@ public sealed record AuditLogDetailResponse(
     string? ErrorMessage,
     DateTime Timestamp,
     string? Metadata,
-    Guid? TenantId
+    string? TenantId
 );
 
 /// <summary>

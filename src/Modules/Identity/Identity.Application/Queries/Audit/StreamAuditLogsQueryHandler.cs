@@ -20,13 +20,16 @@ public sealed class StreamAuditLogsQueryHandler
 {
     private readonly IAuditLogRepository _auditLogRepository;
     private readonly IDataScopeService _dataScopeService;
+    private readonly IIdEncryptionService _idEncryption;
 
     public StreamAuditLogsQueryHandler(
         IAuditLogRepository auditLogRepository,
-        IDataScopeService dataScopeService)
+        IDataScopeService dataScopeService,
+        IIdEncryptionService idEncryption)
     {
         _auditLogRepository = auditLogRepository;
         _dataScopeService = dataScopeService;
+        _idEncryption = idEncryption;
     }
 
     public async IAsyncEnumerable<AuditLogListResponse> Handle(
@@ -51,7 +54,7 @@ public sealed class StreamAuditLogsQueryHandler
         await foreach (var entry in _auditLogRepository.StreamAsync(filter, cancellationToken))
         {
             yield return new AuditLogListResponse(
-                entry.Id,
+                _idEncryption.Encrypt(entry.Id),
                 entry.EventType,
                 entry.HttpMethod,
                 entry.Endpoint,
@@ -63,7 +66,7 @@ public sealed class StreamAuditLogsQueryHandler
                 entry.IsSuccess,
                 entry.ErrorMessage,
                 entry.Timestamp,
-                entry.TenantId);
+                entry.TenantId.HasValue ? _idEncryption.Encrypt(entry.TenantId.Value) : null);
         }
     }
 }

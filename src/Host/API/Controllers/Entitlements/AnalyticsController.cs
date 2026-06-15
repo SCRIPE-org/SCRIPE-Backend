@@ -11,6 +11,7 @@ using Entitlements.Application.Queries.Analytics.GetTenantHealthScores;
 using Asp.Versioning;
 using Core.Application.Authorization;
 using Core.Application.Common;
+using Core.Application.Abstractions;
 using Core.Infrastructure.Architecture;
 using Entitlements.Application.DTOs;
 
@@ -32,12 +33,11 @@ namespace API.Controllers;
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]
-public class AnalyticsController : ControllerBase
+public class AnalyticsController(
+    ISender mediator,
+    IIdEncryptionService idEncryption
+) : ControllerBase
 {
-    private readonly ISender _mediator;
-
-    public AnalyticsController(ISender mediator) => _mediator = mediator;
-
     // ── Overview ────────────────────────────────────────────────
 
     /// <summary>
@@ -50,11 +50,17 @@ public class AnalyticsController : ControllerBase
     public async Task<IActionResult> GetOverview(
         [FromQuery] DateTime? from = null,
         [FromQuery] DateTime? to = null,
-        [FromQuery] Guid? tenantId = null,
+        [FromQuery] string? tenantId = null,
         CancellationToken ct = default)
     {
-        var result = await _mediator.Send(
-            new GetRevenueAnalyticsQuery(from, to, tenantId), ct);
+        Guid? decryptedTenantId = null;
+        if (!string.IsNullOrWhiteSpace(tenantId))
+        {
+            decryptedTenantId = idEncryption.Decrypt(tenantId);
+        }
+
+        var result = await mediator.Send(
+            new GetRevenueAnalyticsQuery(from, to, decryptedTenantId), ct);
 
         return result.IsSuccess
             ? Ok(result.Value)
@@ -72,11 +78,17 @@ public class AnalyticsController : ControllerBase
     public async Task<IActionResult> GetMrrMovement(
         [FromQuery] DateTime? from = null,
         [FromQuery] DateTime? to = null,
-        [FromQuery] Guid? tenantId = null,
+        [FromQuery] string? tenantId = null,
         CancellationToken ct = default)
     {
-        var result = await _mediator.Send(
-            new GetMrrMovementQuery(from, to, tenantId), ct);
+        Guid? decryptedTenantId = null;
+        if (!string.IsNullOrWhiteSpace(tenantId))
+        {
+            decryptedTenantId = idEncryption.Decrypt(tenantId);
+        }
+
+        var result = await mediator.Send(
+            new GetMrrMovementQuery(from, to, decryptedTenantId), ct);
 
         return result.IsSuccess
             ? Ok(result.Value)
@@ -94,11 +106,17 @@ public class AnalyticsController : ControllerBase
     public async Task<IActionResult> GetCohortAnalysis(
         [FromQuery] DateTime? cohortStart = null,
         [FromQuery] DateTime? cohortEnd = null,
-        [FromQuery] Guid? tenantId = null,
+        [FromQuery] string? tenantId = null,
         CancellationToken ct = default)
     {
-        var result = await _mediator.Send(
-            new GetCohortAnalysisQuery(cohortStart, cohortEnd, tenantId), ct);
+        Guid? decryptedTenantId = null;
+        if (!string.IsNullOrWhiteSpace(tenantId))
+        {
+            decryptedTenantId = idEncryption.Decrypt(tenantId);
+        }
+
+        var result = await mediator.Send(
+            new GetCohortAnalysisQuery(cohortStart, cohortEnd, decryptedTenantId), ct);
 
         return result.IsSuccess
             ? Ok(result.Value)
@@ -114,11 +132,17 @@ public class AnalyticsController : ControllerBase
     [PermissionRequired("analytics.view")]
     [ProducesResponseType(typeof(LtvAnalysisResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetLtvByEdition(
-        [FromQuery] Guid? tenantId = null,
+        [FromQuery] string? tenantId = null,
         CancellationToken ct = default)
     {
-        var result = await _mediator.Send(
-            new GetLtvByEditionQuery(tenantId), ct);
+        Guid? decryptedTenantId = null;
+        if (!string.IsNullOrWhiteSpace(tenantId))
+        {
+            decryptedTenantId = idEncryption.Decrypt(tenantId);
+        }
+
+        var result = await mediator.Send(
+            new GetLtvByEditionQuery(decryptedTenantId), ct);
 
         return result.IsSuccess
             ? Ok(result.Value)
@@ -135,11 +159,17 @@ public class AnalyticsController : ControllerBase
     [ProducesResponseType(typeof(RevenueForecastResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetForecast(
         [FromQuery] int forecastMonths = 6,
-        [FromQuery] Guid? tenantId = null,
+        [FromQuery] string? tenantId = null,
         CancellationToken ct = default)
     {
-        var result = await _mediator.Send(
-            new GetRevenueForecastQuery(forecastMonths, tenantId), ct);
+        Guid? decryptedTenantId = null;
+        if (!string.IsNullOrWhiteSpace(tenantId))
+        {
+            decryptedTenantId = idEncryption.Decrypt(tenantId);
+        }
+
+        var result = await mediator.Send(
+            new GetRevenueForecastQuery(forecastMonths, decryptedTenantId), ct);
 
         return result.IsSuccess
             ? Ok(result.Value)
@@ -164,7 +194,7 @@ public class AnalyticsController : ControllerBase
         CancellationToken ct = default)
     {
         pageSize = Math.Min(pageSize, 100);
-        var result = await _mediator.Send(
+        var result = await mediator.Send(
             new GetTenantHealthScoresQuery(page, pageSize, sortBy, sortDesc, minHealthScore, maxHealthScore), ct);
 
         return result.IsSuccess
@@ -175,16 +205,17 @@ public class AnalyticsController : ControllerBase
     /// <summary>
     /// Get detailed health breakdown for a single tenant.
     /// </summary>
-    [HttpGet("health/{tenantId:guid}")]
+    [HttpGet("health/{tenantId}")]
     [PermissionRequired("analytics.view_health")]
     [ProducesResponseType(typeof(TenantHealthScoreResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetHealthById(
-        Guid tenantId,
+        string tenantId,
         CancellationToken ct = default)
     {
-        var result = await _mediator.Send(
-            new GetTenantHealthByIdQuery(tenantId), ct);
+        var decryptedTenantId = idEncryption.Decrypt(tenantId);
+        var result = await mediator.Send(
+            new GetTenantHealthByIdQuery(decryptedTenantId), ct);
 
         return result.IsSuccess
             ? Ok(result.Value)
@@ -202,7 +233,7 @@ public class AnalyticsController : ControllerBase
     public async Task<IActionResult> GetReportPreference(
         CancellationToken ct = default)
     {
-        var result = await _mediator.Send(new GetReportPreferenceQuery(), ct);
+        var result = await mediator.Send(new GetReportPreferenceQuery(), ct);
 
         return result.IsSuccess
             ? Ok(result.Value)
@@ -220,7 +251,7 @@ public class AnalyticsController : ControllerBase
         [FromBody] UpdateReportPreferenceRequest request,
         CancellationToken ct = default)
     {
-        var result = await _mediator.Send(
+        var result = await mediator.Send(
             new UpdateReportPreferenceCommand(
                 request.Cadence,
                 request.Email,
@@ -249,12 +280,18 @@ public class AnalyticsController : ControllerBase
         [FromBody] ExportAnalyticsRequest request,
         CancellationToken ct = default)
     {
-        var result = await _mediator.Send(
+        Guid? decryptedTenantId = null;
+        if (!string.IsNullOrWhiteSpace(request.TenantId))
+        {
+            decryptedTenantId = idEncryption.Decrypt(request.TenantId);
+        }
+
+        var result = await mediator.Send(
             new ExportAnalyticsCommand(
                 request.Format,
                 request.From,
                 request.To,
-                request.TenantId,
+                decryptedTenantId,
                 request.IncludeMrrMovement,
                 request.IncludeCohort,
                 request.IncludeHealth,
@@ -287,11 +324,17 @@ public class AnalyticsController : ControllerBase
         [FromBody] GenerateAnalyticsReportRequest request,
         CancellationToken ct = default)
     {
-        var result = await _mediator.Send(
+        Guid? decryptedTenantId = null;
+        if (!string.IsNullOrWhiteSpace(request.TenantId))
+        {
+            decryptedTenantId = idEncryption.Decrypt(request.TenantId);
+        }
+
+        var result = await mediator.Send(
             new GenerateAnalyticsReportCommand(
                 request.From,
                 request.To,
-                request.TenantId,
+                decryptedTenantId,
                 request.Currency
             ), ct);
 

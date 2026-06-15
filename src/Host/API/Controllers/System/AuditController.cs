@@ -23,10 +23,12 @@ namespace API.Controllers;
 public class AuditController : ControllerBase
 {
     private readonly ISender _mediator;
+    private readonly IIdEncryptionService _idEncryption;
 
-    public AuditController(ISender mediator)
+    public AuditController(ISender mediator, IIdEncryptionService idEncryption)
     {
         _mediator = mediator;
+        _idEncryption = idEncryption;
     }
 
     /// <summary>
@@ -93,14 +95,15 @@ public class AuditController : ControllerBase
     /// <summary>
     /// Get a single audit log entry with full detail (including old/new values diff)
     /// </summary>
-    [HttpGet("logs/{id:guid}")]
+    [HttpGet("logs/{id}")]
     [PermissionRequired("audit.view")]
     [ProducesResponseType(typeof(AuditLogDetailResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> GetLogDetail(Guid id, CancellationToken ct)
+    public async Task<IActionResult> GetLogDetail(string id, CancellationToken ct)
     {
-        var result = await _mediator.Send(new GetAuditLogDetailQuery(id), ct);
+        var decryptedId = _idEncryption.Decrypt(id);
+        var result = await _mediator.Send(new GetAuditLogDetailQuery(decryptedId), ct);
         return result.IsSuccess ? Ok(result.Value)
             : result.Error.Code == "AuditLog.NotFound"
                 ? NotFound(new { error = result.Error.Message })

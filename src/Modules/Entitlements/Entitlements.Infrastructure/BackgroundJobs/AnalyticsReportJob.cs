@@ -1,6 +1,7 @@
 
 using Core.Application.Abstractions;
 using Core.Application.Emails;
+using Core.Domain.Enums;
 using Core.Infrastructure.BackgroundJobs;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.DTOs;

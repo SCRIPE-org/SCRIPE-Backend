@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
+using Core.Domain.Enums;
 using Hangfire;
 using Microsoft.Extensions.Logging;
 using Core.Application.Common;
@@ -41,9 +42,9 @@ public class EmailJobProcessor
     /// </summary>
     [AutomaticRetry(Attempts = 3, DelaysInSeconds = [10, 60, 300])]
     [JobDisplayName("Send Email: {0}")]
-    public async Task SendEmailAsync(string to, string subject, string body)
+    public async Task SendEmailAsync(string to, string subject, string body, EmailSenderRole role = EmailSenderRole.Default)
     {
-        await _emailSender.SendEmailAsync(to, subject, body);
+        await _emailSender.ForRole(role).SendEmailAsync(to, subject, body);
     }
 
     /// <summary>
@@ -54,10 +55,11 @@ public class EmailJobProcessor
     public async Task SendTemplatedEmailAsync(
         string to,
         string templateName,
-        Dictionary<string, string> placeholders
+        Dictionary<string, string> placeholders,
+        EmailSenderRole role = EmailSenderRole.Default
     )
     {
-        await _emailSender.SendTemplatedEmailAsync(to, templateName, placeholders);
+        await _emailSender.ForRole(role).SendTemplatedEmailAsync(to, templateName, placeholders);
     }
 
     /// <summary>
@@ -87,7 +89,7 @@ public class EmailJobProcessor
                     attachments = await LoadAttachmentsAsync(email.Attachments);
                 }
 
-                await _emailSender.SendEmailAsync(
+                await _emailSender.ForRole(email.SenderRole).SendEmailAsync(
                     email.To,
                     email.Subject,
                     email.Body,

@@ -1,5 +1,6 @@
 
 using Core.Application.Abstractions;
+using Core.Domain.Enums;
 using Core.Infrastructure.BackgroundJobs;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -168,7 +169,8 @@ public sealed class TrialNotificationJob : IAutoRegisteredJob
 
                 var templateName = GetEmailTemplate(stage);
 
-                await emailSender.ForRole(EmailSenderRole.Billing).SendTemplatedEmailAsync(
+                var resolvedRole = GetSenderRoleForStage(stage);
+                await emailSender.ForRole(resolvedRole).SendTemplatedEmailAsync(
                     adminEmail,
                     templateName,
                     new Dictionary<string, string>
@@ -232,5 +234,12 @@ public sealed class TrialNotificationJob : IAutoRegisteredJob
             "Expired" => "trial_expired",
             "ReEngagement" => "trial_reengagement",
             _ => "trial_generic",
+        };
+
+    private static EmailSenderRole GetSenderRoleForStage(string stage) =>
+        stage switch
+        {
+            "Welcome" or "Midpoint" or "ReEngagement" => EmailSenderRole.Marketing,
+            _ => EmailSenderRole.Billing
         };
 }

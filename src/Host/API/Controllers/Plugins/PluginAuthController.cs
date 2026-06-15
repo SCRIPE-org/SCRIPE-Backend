@@ -40,7 +40,8 @@ namespace API.Controllers.Plugins;
 public class PluginAuthController(
     IPluginApiKeyRepository apiKeyRepository,
     IPluginTokenService pluginTokenService,
-    IPluginsUnitOfWork unitOfWork
+    IPluginsUnitOfWork unitOfWork,
+    IIdEncryptionService idEncryption
 ) : ControllerBase
 {
     /// <summary>
@@ -75,8 +76,11 @@ public class PluginAuthController(
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> Exchange([FromBody] TokenExchangeRequest request, CancellationToken ct)
     {
-        if (!Guid.TryParse(request.InstallationId, out var installationId))
+        var installationIdOpt = idEncryption.TryDecrypt(request.InstallationId);
+        if (installationIdOpt == null)
             return BadRequest(new { error = "Invalid installation ID format." });
+
+        var installationId = installationIdOpt.Value;
 
         var apiKey = await apiKeyRepository.GetActiveByHashAsync(
             ComputeHash(request.ApiKey), installationId, ct);
@@ -106,8 +110,8 @@ public class PluginAuthController(
             AccessToken: accessToken,
             TokenType: "Bearer",
             ExpiresIn: 3600,
-            TenantId: apiKey.TenantId,
-            InstallationId: apiKey.PluginInstallationId
+            TenantId: idEncryption.Encrypt(apiKey.TenantId),
+            InstallationId: idEncryption.Encrypt(apiKey.PluginInstallationId)
         );
 
         return Ok(response);

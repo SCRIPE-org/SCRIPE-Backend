@@ -16,8 +16,8 @@ namespace Marketplace.Application.DTOs;
 /// <param name="AppCount">Total number of app listings by this developer.</param>
 /// <param name="CreatedAt">UTC timestamp when the profile was created.</param>
 public record DeveloperProfileResponse(
-    Guid Id,
-    Guid TenantId,
+    string Id,
+    string TenantId,
     string DeveloperName,
     string Website,
     string SupportEmail,
@@ -36,7 +36,7 @@ public record DeveloperProfileResponse(
 /// <param name="AppCount">Total published apps.</param>
 /// <param name="CreatedAt">Registration date.</param>
 public record DeveloperProfileListResponse(
-    Guid Id,
+    string Id,
     string DeveloperName,
     string SupportEmail,
     bool IsVerified,
@@ -51,7 +51,7 @@ public record DeveloperProfileListResponse(
 /// <param name="SupportEmail">Support contact email.</param>
 /// <param name="Bio">Developer biography.</param>
 public record CreateDeveloperProfileRequest(
-    Guid TenantId,
+    string TenantId,
     string DeveloperName,
     string Website,
     string SupportEmail,
@@ -95,9 +95,9 @@ public record UpdateDeveloperProfileRequest(
 /// <param name="Screenshots">Gallery screenshot images.</param>
 /// <param name="CreatedAt">UTC creation timestamp.</param>
 public record AppListingResponse(
-    Guid Id,
-    Guid PluginId,
-    Guid DeveloperProfileId,
+    string Id,
+    string PluginId,
+    string DeveloperProfileId,
     string DeveloperName,
     string Name,
     string Tagline,
@@ -131,7 +131,7 @@ public record AppListingResponse(
 /// <param name="Price">Price amount (null for free apps).</param>
 /// <param name="CreatedAt">Creation date for sorting.</param>
 public record AppListingListResponse(
-    Guid Id,
+    string Id,
     string Name,
     string Tagline,
     string IconUrl,
@@ -156,14 +156,14 @@ public record AppListingListResponse(
 /// <param name="Version">Initial version string.</param>
 /// <param name="CategoryIds">Optional list of category IDs to assign.</param>
 public record CreateAppListingRequest(
-    Guid PluginId,
-    Guid DeveloperProfileId,
+    string PluginId,
+    string DeveloperProfileId,
     string Name,
     string Tagline,
     string Description,
     string IconUrl,
     string Version,
-    List<Guid>? CategoryIds
+    List<string>? CategoryIds
 );
 
 /// <summary>Input DTO for updating an existing app listing.</summary>
@@ -191,7 +191,7 @@ public record UpdateAppListingRequest(
 /// <param name="Currency">ISO 4217 currency code.</param>
 /// <param name="TrialDays">Free trial period in days.</param>
 public record AppPricingResponse(
-    Guid Id,
+    string Id,
     PricingModel Model,
     decimal Price,
     string Currency,
@@ -205,7 +205,7 @@ public record AppPricingResponse(
 /// <param name="Currency">ISO 4217 currency code.</param>
 /// <param name="TrialDays">Trial period in days (0 = no trial).</param>
 public record SetAppPricingRequest(
-    Guid AppListingId,
+    string AppListingId,
     PricingModel Model,
     decimal Price,
     string Currency,
@@ -222,7 +222,7 @@ public record SetAppPricingRequest(
 /// <param name="Caption">Alt-text / caption for the image.</param>
 /// <param name="SortOrder">Display order in the carousel.</param>
 public record AppScreenshotResponse(
-    Guid Id,
+    string Id,
     string ImageUrl,
     string Caption,
     int SortOrder
@@ -242,7 +242,7 @@ public record AppScreenshotResponse(
 /// <param name="SortOrder">Display order in navigation.</param>
 /// <param name="AppCount">Number of app listings in this category.</param>
 public record AppCategoryResponse(
-    Guid Id,
+    string Id,
     string NameEn,
     string NameAr,
     string Slug,
@@ -299,10 +299,10 @@ public record UpdateAppCategoryRequest(
 /// <param name="ReviewFeedback">Reviewer's feedback message.</param>
 /// <param name="CreatedAt">Entity creation timestamp.</param>
 public record AppSubmissionResponse(
-    Guid Id,
-    Guid AppListingId,
+    string Id,
+    string AppListingId,
     string AppName,
-    Guid PluginVersionId,
+    string PluginVersionId,
     SubmissionStatus Status,
     DateTime SubmittedAt,
     DateTime? ReviewedAt,
@@ -314,8 +314,8 @@ public record AppSubmissionResponse(
 /// <param name="AppListingId">The listing to submit.</param>
 /// <param name="PluginVersionId">The specific plugin version to review.</param>
 public record CreateAppSubmissionRequest(
-    Guid AppListingId,
-    Guid PluginVersionId,
+    string AppListingId,
+    string PluginVersionId,
     string? ManifestJson = null
 );
 
@@ -334,10 +334,10 @@ public record CreateAppSubmissionRequest(
 /// <param name="Reply">Developer's reply (null if no reply yet).</param>
 /// <param name="CreatedAt">When the review was posted.</param>
 public record AppReviewResponse(
-    Guid Id,
-    Guid AppListingId,
-    Guid TenantId,
-    Guid UserId,
+    string Id,
+    string AppListingId,
+    string TenantId,
+    string UserId,
     int Rating,
     string Title,
     string Content,
@@ -355,8 +355,8 @@ public record AppReviewResponse(
 /// <param name="HasReply">Whether the developer has replied.</param>
 /// <param name="CreatedAt">Posted date.</param>
 public record AppReviewListResponse(
-    Guid Id,
-    Guid AppListingId,
+    string Id,
+    string AppListingId,
     string AppName,
     int Rating,
     string Title,
@@ -373,9 +373,9 @@ public record AppReviewListResponse(
 /// <param name="Title">Review headline.</param>
 /// <param name="Content">Review body text.</param>
 public record CreateAppReviewRequest(
-    Guid AppListingId,
-    Guid TenantId,
-    Guid UserId,
+    string AppListingId,
+    string TenantId,
+    string UserId,
     int Rating,
     string Title,
     string Content
@@ -386,7 +386,7 @@ public record CreateAppReviewRequest(
 /// <param name="Content">Reply text content.</param>
 /// <param name="CreatedAt">When the reply was posted.</param>
 public record AppReviewReplyResponse(
-    Guid Id,
+    string Id,
     string Content,
     DateTime CreatedAt
 );
@@ -406,10 +406,10 @@ public record AppReviewReplyResponse(
 /// <param name="Status">Payment status.</param>
 /// <param name="CreatedAt">Record creation timestamp.</param>
 public record AppPurchaseResponse(
-    Guid Id,
-    Guid AppListingId,
+    string Id,
+    string AppListingId,
     string AppName,
-    Guid TenantId,
+    string TenantId,
     DateTime PurchaseDate,
     decimal AmountPaid,
     string Currency,
@@ -421,8 +421,8 @@ public record AppPurchaseResponse(
 /// <param name="AppListingId">The listing to purchase.</param>
 /// <param name="TenantId">The tenant making the purchase.</param>
 public record CreateAppPurchaseRequest(
-    Guid AppListingId,
-    Guid TenantId
+    string AppListingId,
+    string TenantId
 );
 
 // ═══════════════════════════════════════════════════════════════
@@ -441,8 +441,8 @@ public record CreateAppPurchaseRequest(
 /// <param name="StripeTransferId">Stripe transfer ID for reconciliation.</param>
 /// <param name="CreatedAt">Record creation timestamp.</param>
 public record DeveloperPayoutResponse(
-    Guid Id,
-    Guid DeveloperProfileId,
+    string Id,
+    string DeveloperProfileId,
     string DeveloperName,
     decimal Amount,
     string Currency,
@@ -463,7 +463,7 @@ public record DeveloperPayoutResponse(
 /// <param name="PeriodEnd">Period end date.</param>
 /// <param name="CreatedAt">Record creation timestamp.</param>
 public record DeveloperPayoutListResponse(
-    Guid Id,
+    string Id,
     string DeveloperName,
     decimal Amount,
     string Currency,

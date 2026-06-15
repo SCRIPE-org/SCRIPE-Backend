@@ -2,6 +2,7 @@
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Authorization;
+using Core.Application.Abstractions;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -22,7 +23,10 @@ namespace API.Controllers.Marketplace;
 [Authorize]
 [BelongsToModule("Marketplace")]
 [EnableRateLimiting("per-user")]
-public class AppSubmissionController(ISender mediator) : ControllerBase
+public class AppSubmissionController(
+    ISender mediator,
+    IIdEncryptionService idEncryption
+) : ControllerBase
 {
     /// <summary>List all submissions with optional status filter</summary>
     [HttpGet]
@@ -40,13 +44,14 @@ public class AppSubmissionController(ISender mediator) : ControllerBase
     }
 
     /// <summary>Get a specific submission with review task details</summary>
-    [HttpGet("{id:guid}")]
+    [HttpGet("{id}")]
     [PermissionRequired("appsubmissions.view")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetById(Guid id, CancellationToken ct)
+    public async Task<IActionResult> GetById(string id, CancellationToken ct)
     {
-        var result = await mediator.Send(new GetAppSubmissionByIdQuery(id), ct);
+        var decryptedId = idEncryption.Decrypt(id);
+        var result = await mediator.Send(new GetAppSubmissionByIdQuery(decryptedId), ct);
         if (!result.IsSuccess) return NotFound(new { error = result.Error.Message });
         return Ok(result.Value);
     }
@@ -58,44 +63,51 @@ public class AppSubmissionController(ISender mediator) : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Submit([FromBody] CreateAppSubmissionRequest request, CancellationToken ct)
     {
-        var command = new SubmitAppForReviewCommand(request.AppListingId, request.PluginVersionId, request.ManifestJson);
+        var decryptedListingId = idEncryption.Decrypt(request.AppListingId);
+        var decryptedVersionId = idEncryption.Decrypt(request.PluginVersionId);
+
+        var command = new SubmitAppForReviewCommand(decryptedListingId, decryptedVersionId, request.ManifestJson);
         var result = await mediator.Send(command, ct);
         if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
-        return Created($"api/v1/marketplace/submissions/{result.Value}", new { id = result.Value });
+        var encryptedId = idEncryption.Encrypt(result.Value);
+        return Created($"api/v1/marketplace/submissions/{encryptedId}", new { id = encryptedId });
     }
 
     /// <summary>Approve a pending submission (auto-publishes the listing)</summary>
-    [HttpPost("{id:guid}/approve")]
+    [HttpPost("{id}/approve")]
     [PermissionRequired("appsubmissions.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> Approve(Guid id, [FromBody] ReviewSubmissionRequest request, CancellationToken ct)
+    public async Task<IActionResult> Approve(string id, [FromBody] ReviewSubmissionRequest request, CancellationToken ct)
     {
-        var result = await mediator.Send(new ApproveSubmissionCommand(id, request.Feedback), ct);
+        var decryptedId = idEncryption.Decrypt(id);
+        var result = await mediator.Send(new ApproveSubmissionCommand(decryptedId, request.Feedback), ct);
         if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
         return NoContent();
     }
 
     /// <summary>Reject a pending submission with mandatory feedback</summary>
-    [HttpPost("{id:guid}/reject")]
+    [HttpPost("{id}/reject")]
     [PermissionRequired("appsubmissions.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> Reject(Guid id, [FromBody] ReviewSubmissionRequest request, CancellationToken ct)
+    public async Task<IActionResult> Reject(string id, [FromBody] ReviewSubmissionRequest request, CancellationToken ct)
     {
-        var result = await mediator.Send(new RejectSubmissionCommand(id, request.Feedback), ct);
+        var decryptedId = idEncryption.Decrypt(id);
+        var result = await mediator.Send(new RejectSubmissionCommand(decryptedId, request.Feedback), ct);
         if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
         return NoContent();
     }
 
     /// <summary>Request revisions on a submission with specific feedback</summary>
-    [HttpPost("{id:guid}/request-revisions")]
+    [HttpPost("{id}/request-revisions")]
     [PermissionRequired("appsubmissions.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> RequestRevisions(Guid id, [FromBody] ReviewSubmissionRequest request, CancellationToken ct)
+    public async Task<IActionResult> RequestRevisions(string id, [FromBody] ReviewSubmissionRequest request, CancellationToken ct)
     {
-        var result = await mediator.Send(new RequestRevisionsCommand(id, request.Feedback), ct);
+        var decryptedId = idEncryption.Decrypt(id);
+        var result = await mediator.Send(new RequestRevisionsCommand(decryptedId, request.Feedback), ct);
         if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
         return NoContent();
     }

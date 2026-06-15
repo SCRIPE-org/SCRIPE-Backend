@@ -407,6 +407,14 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("SCHEDULEDAT");
 
+                    b.Property<string>("SenderRole")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("NVARCHAR2(30)")
+                        .HasDefaultValue("Default")
+                        .HasColumnName("SENDERROLE");
+
                     b.Property<DateTime?>("SentAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("SENTAT");

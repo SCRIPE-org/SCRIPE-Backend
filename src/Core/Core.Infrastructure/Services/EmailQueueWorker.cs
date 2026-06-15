@@ -64,9 +64,10 @@ public sealed class EmailQueueWorker : BackgroundService
 
         try
         {
+            var sender = emailSender.ForRole(message.SenderRole);
             if (!string.IsNullOrEmpty(message.TemplateName) && message.TemplateData is not null)
             {
-                await emailSender.SendTemplatedEmailAsync(
+                await sender.SendTemplatedEmailAsync(
                     message.To,
                     message.TemplateName,
                     message.TemplateData,
@@ -75,7 +76,7 @@ public sealed class EmailQueueWorker : BackgroundService
             }
             else
             {
-                await emailSender.SendEmailAsync(message.To, message.Subject, message.Body, ct);
+                await sender.SendEmailAsync(message.To, message.Subject, message.Body, ct);
             }
 
             _logger.LogInformation("Email sent successfully to {To}", message.To);

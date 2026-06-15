@@ -1,4 +1,4 @@
-namespace Core.Application.Abstractions;
+namespace Core.Domain.Enums;
 
 /// <summary>
 /// Defines the logical sender identity for outbound email.

@@ -2,6 +2,7 @@
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Authorization;
+using Core.Application.Abstractions;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -21,7 +22,10 @@ namespace API.Controllers.Marketplace;
 [Authorize]
 [BelongsToModule("Marketplace")]
 [EnableRateLimiting("per-user")]
-public class DeveloperProfileController(ISender mediator) : ControllerBase
+public class DeveloperProfileController(
+    ISender mediator,
+    IIdEncryptionService idEncryption
+) : ControllerBase
 {
     /// <summary>List all developer profiles with pagination and search</summary>
     [HttpGet]
@@ -39,25 +43,27 @@ public class DeveloperProfileController(ISender mediator) : ControllerBase
     }
 
     /// <summary>Get a developer profile by ID</summary>
-    [HttpGet("{id:guid}")]
+    [HttpGet("{id}")]
     [PermissionRequired("developerprofiles.view")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetById(Guid id, CancellationToken ct)
+    public async Task<IActionResult> GetById(string id, CancellationToken ct)
     {
-        var result = await mediator.Send(new GetDeveloperProfileByIdQuery(id), ct);
+        var decryptedId = idEncryption.Decrypt(id);
+        var result = await mediator.Send(new GetDeveloperProfileByIdQuery(decryptedId), ct);
         if (!result.IsSuccess) return NotFound(new { error = result.Error.Message });
         return Ok(result.Value);
     }
 
     /// <summary>Get the developer profile for a specific tenant</summary>
-    [HttpGet("by-tenant/{tenantId:guid}")]
+    [HttpGet("by-tenant/{tenantId}")]
     [PermissionRequired("developerprofiles.view")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetByTenant(Guid tenantId, CancellationToken ct)
+    public async Task<IActionResult> GetByTenant(string tenantId, CancellationToken ct)
     {
-        var result = await mediator.Send(new GetDeveloperProfileByTenantQuery(tenantId), ct);
+        var decryptedTenantId = idEncryption.Decrypt(tenantId);
+        var result = await mediator.Send(new GetDeveloperProfileByTenantQuery(decryptedTenantId), ct);
         if (!result.IsSuccess) return NotFound(new { error = result.Error.Message });
         return Ok(result.Value);
     }
@@ -69,24 +75,27 @@ public class DeveloperProfileController(ISender mediator) : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Register([FromBody] CreateDeveloperProfileRequest request, CancellationToken ct)
     {
+        var decryptedTenantId = idEncryption.Decrypt(request.TenantId);
         var command = new RegisterDeveloperProfileCommand(
-            request.TenantId, request.DeveloperName,
+            decryptedTenantId, request.DeveloperName,
             request.Website, request.SupportEmail, request.Bio);
 
         var result = await mediator.Send(command, ct);
         if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
-        return Created($"api/v1/marketplace/developers/{result.Value}", new { id = result.Value });
+        var encryptedId = idEncryption.Encrypt(result.Value);
+        return Created($"api/v1/marketplace/developers/{encryptedId}", new { id = encryptedId });
     }
 
     /// <summary>Update an existing developer profile</summary>
-    [HttpPut("{id:guid}")]
+    [HttpPut("{id}")]
     [PermissionRequired("developerprofiles.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> Update(Guid id, [FromBody] UpdateDeveloperProfileRequest request, CancellationToken ct)
+    public async Task<IActionResult> Update(string id, [FromBody] UpdateDeveloperProfileRequest request, CancellationToken ct)
     {
+        var decryptedId = idEncryption.Decrypt(id);
         var command = new UpdateDeveloperProfileCommand(
-            id, request.DeveloperName, request.Website,
+            decryptedId, request.DeveloperName, request.Website,
             request.SupportEmail, request.Bio);
 
         var result = await mediator.Send(command, ct);
@@ -95,13 +104,14 @@ public class DeveloperProfileController(ISender mediator) : ControllerBase
     }
 
     /// <summary>Verify a developer profile (platform admin action)</summary>
-    [HttpPost("{id:guid}/verify")]
+    [HttpPost("{id}/verify")]
     [PermissionRequired("developerprofiles.verify")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> Verify(Guid id, CancellationToken ct)
+    public async Task<IActionResult> Verify(string id, CancellationToken ct)
     {
-        var result = await mediator.Send(new VerifyDeveloperCommand(id), ct);
+        var decryptedId = idEncryption.Decrypt(id);
+        var result = await mediator.Send(new VerifyDeveloperCommand(decryptedId), ct);
         if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
         return NoContent();
     }

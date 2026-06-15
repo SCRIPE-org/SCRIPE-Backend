@@ -19,7 +19,8 @@ public sealed class HangfireEmailQueue : IEmailQueue
                 processor => processor.SendTemplatedEmailAsync(
                     message.To,
                     message.TemplateName,
-                    placeholders
+                    placeholders,
+                    message.SenderRole
                 )
             );
         }
@@ -29,7 +30,8 @@ public sealed class HangfireEmailQueue : IEmailQueue
                 processor => processor.SendEmailAsync(
                     message.To,
                     message.Subject,
-                    message.Body
+                    message.Body,
+                    message.SenderRole
                 )
             );
         }
