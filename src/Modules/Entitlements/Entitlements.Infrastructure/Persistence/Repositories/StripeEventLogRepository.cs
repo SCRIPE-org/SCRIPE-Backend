@@ -1,0 +1,24 @@
+using Core.Infrastructure.Persistence;
+using Entitlements.Domain.Entities;
+using Entitlements.Domain.Interfaces;
+using Microsoft.EntityFrameworkCore;
+
+namespace Entitlements.Infrastructure.Persistence.Repositories;
+
+/// <summary>
+/// Repository implementation for <see cref="StripeEventLog"/> idempotency records.
+/// </summary>
+public class StripeEventLogRepository
+    : Repository<StripeEventLog, Guid>, IStripeEventLogRepository
+{
+    public StripeEventLogRepository(EntitlementsDbContext context)
+        : base(context) { }
+
+    public async Task<bool> ExistsAsync(
+        string stripeEventId,
+        CancellationToken ct = default)
+    {
+        return await DbSet
+            .AnyAsync(e => e.StripeEventId == stripeEventId, ct);
+    }
+}

@@ -1,0 +1,32 @@
+using Core.Infrastructure.Persistence;
+using Entitlements.Domain.Entities;
+using Entitlements.Domain.Interfaces;
+using Microsoft.EntityFrameworkCore;
+
+namespace Entitlements.Infrastructure.Persistence.Repositories;
+
+/// <summary>
+/// Repository implementation for <see cref="PendingSignupSession"/>.
+/// </summary>
+public class PendingSignupSessionRepository
+    : Repository<PendingSignupSession, Guid>, IPendingSignupSessionRepository
+{
+    public PendingSignupSessionRepository(EntitlementsDbContext context)
+        : base(context) { }
+
+    public async Task<PendingSignupSession?> GetBySessionIdAsync(
+        string sessionId,
+        CancellationToken ct = default)
+    {
+        return await AsQueryable()
+            .FirstOrDefaultAsync(s => s.SessionId == sessionId, ct);
+    }
+
+    public async Task<IReadOnlyList<PendingSignupSession>> GetExpiredAsync(
+        CancellationToken ct = default)
+    {
+        return await AsQueryable()
+            .Where(s => s.Status == "Pending" && s.ExpiresAt < DateTime.UtcNow)
+            .ToListAsync(ct);
+    }
+}

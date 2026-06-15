@@ -86,6 +86,10 @@ public abstract class EntitlementsDbContext : BaseDbContext
     public DbSet<SignupCustomerLogo> SignupCustomerLogos => Set<SignupCustomerLogo>();
     public DbSet<SignupContentSettings> SignupContentSettings => Set<SignupContentSettings>();
 
+    // ── Billing Checkout ──
+    public DbSet<StripeEventLog> StripeEventLogs => Set<StripeEventLog>();
+    public DbSet<PendingSignupSession> PendingSignupSessions => Set<PendingSignupSession>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

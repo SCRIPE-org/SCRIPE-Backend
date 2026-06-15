@@ -87,6 +87,11 @@ public static class DependencyInjection
         services.AddScoped<ISignupCustomerLogoRepository, SignupCustomerLogoRepository>();
         services.AddScoped<ISignupContentSettingsRepository, SignupContentSettingsRepository>();
 
+        // ── Billing Checkout ──
+        services.AddScoped<IPendingSignupSessionRepository, PendingSignupSessionRepository>();
+        services.AddScoped<IStripeEventLogRepository, StripeEventLogRepository>();
+        services.AddScoped<IStripeCheckoutService, StripeCheckoutService>();
+
         // ── Onboarding Answer Options ──
         services.AddScoped<IOnboardingAnswerOptionRepository, OnboardingAnswerOptionRepository>();
 
