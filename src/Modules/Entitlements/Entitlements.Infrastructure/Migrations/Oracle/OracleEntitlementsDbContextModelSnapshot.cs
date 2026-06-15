@@ -3028,6 +3028,70 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.ToTable("RecommendationRules", (string)null);
                 });
 
+            modelBuilder.Entity("Entitlements.Domain.Entities.SignupContentSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<string>("ContentMode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("VARCHAR2(20)")
+                        .HasColumnName("CONTENTMODE");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATEDAT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATEDBY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETEDAT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETEDBY");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISDELETED");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("KEY");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIEDAT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIEDBY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Key")
+                        .IsUnique();
+
+                    b.ToTable("SignupContentSettings", (string)null);
+                });
+
             modelBuilder.Entity("Entitlements.Domain.Entities.SignupCustomerLogo", b =>
                 {
                     b.Property<Guid>("Id")
