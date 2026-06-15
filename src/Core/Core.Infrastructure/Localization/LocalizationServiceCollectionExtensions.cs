@@ -55,7 +55,7 @@ public static class LocalizationServiceCollectionExtensions
         {
             var factory = sp.GetRequiredService<JsonStringLocalizerFactory>();
             var sharedLocalizer = factory.CreateSharedLocalizer();
-            return new ScripeLocalizer(sharedLocalizer);
+            return new ScripeLocalizer(factory, sharedLocalizer);
         });
 
         // Keep memory cache (needed for JsonStringLocalizer)

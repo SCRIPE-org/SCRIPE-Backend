@@ -25,7 +25,8 @@ public class ComplianceStartupSeeder(
         logger.LogInformation("Applying pending Compliance migrations...");
         await context.Database.MigrateAsync(ct);
 
-        var isSeedingEnabled = configuration.GetValue<bool>("SeedDatabase:Enabled", true);
+        var isSeedingEnabled = configuration.GetValue<bool>("SeedDatabase:Enabled", true)
+            || System.Array.Exists(System.Environment.GetCommandLineArgs(), arg => arg.Equals("--seed", System.StringComparison.OrdinalIgnoreCase));
         if (!isSeedingEnabled)
         {
             logger.LogInformation("Database seeding is disabled in configuration. Skipping Compliance data seed.");

@@ -30,7 +30,8 @@ public class EntitlementsStartupSeeder : IHostedService
 
     public async Task StartAsync(CancellationToken cancellationToken)
     {
-        var isSeedingEnabled = _configuration.GetValue<bool>("SeedDatabase:Enabled", true);
+        var isSeedingEnabled = _configuration.GetValue<bool>("SeedDatabase:Enabled", true)
+            || System.Array.Exists(System.Environment.GetCommandLineArgs(), arg => arg.Equals("--seed", System.StringComparison.OrdinalIgnoreCase));
         if (!isSeedingEnabled)
         {
             _logger.LogInformation("Database seeding is disabled in configuration. Skipping Entitlements data seed.");

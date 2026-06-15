@@ -69,6 +69,49 @@ public sealed class JsonStringLocalizer : IStringLocalizer, IDisposable
         }
     }
 
+    /// <summary>
+    /// Checks if a key exists in the localized resources for the current culture,
+    /// without logging any warning or throwing exceptions.
+    /// </summary>
+    public bool ContainsKey(string key)
+    {
+        var culture = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+
+        // 1. Try current culture
+        var resources = LoadResources(culture);
+        if (resources.ContainsKey(key))
+        {
+            return true;
+        }
+
+        // 2. Try parent culture fallback
+        if (_options.FallbackToParentCulture)
+        {
+            var parentCulture = CultureInfo.CurrentUICulture.Parent;
+            while (parentCulture != CultureInfo.InvariantCulture)
+            {
+                var parentResources = LoadResources(parentCulture.TwoLetterISOLanguageName);
+                if (parentResources.ContainsKey(key))
+                {
+                    return true;
+                }
+                parentCulture = parentCulture.Parent;
+            }
+        }
+
+        // 3. Try default culture fallback
+        if (culture != _options.DefaultCulture)
+        {
+            var defaultResources = LoadResources(_options.DefaultCulture);
+            if (defaultResources.ContainsKey(key))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public IEnumerable<LocalizedString> GetAllStrings(bool includeParentCultures)
     {
         var culture = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;

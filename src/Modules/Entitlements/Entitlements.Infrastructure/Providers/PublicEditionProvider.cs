@@ -24,15 +24,18 @@ public sealed class PublicEditionProvider : IPublicEditionProvider
     private readonly IEditionRepository _editionRepo;
     private readonly IEditionCategoryRepository _categoryRepo;
     private readonly ICurrencyExchangeService _exchangeService;
+    private readonly IIdEncryptionService _idEncryption;
 
     public PublicEditionProvider(
         IEditionRepository editionRepo,
         IEditionCategoryRepository categoryRepo,
-        ICurrencyExchangeService exchangeService)
+        ICurrencyExchangeService exchangeService,
+        IIdEncryptionService idEncryption)
     {
         _editionRepo = editionRepo;
         _categoryRepo = categoryRepo;
         _exchangeService = exchangeService;
+        _idEncryption = idEncryption;
     }
 
     // ── GetPublicEditionsAsync ─────────────────────────────────────────────────
@@ -253,7 +256,5 @@ public sealed class PublicEditionProvider : IPublicEditionProvider
     /// <summary>
     /// Encrypt the ID for public-facing API responses (base64url, consistent with rest of codebase).
     /// </summary>
-    private static string EncryptId(Guid id)
-        => Convert.ToBase64String(id.ToByteArray())
-               .Replace('+', '-').Replace('/', '_').TrimEnd('=');
+    private string EncryptId(Guid id) => _idEncryption.Encrypt(id);
 }
