@@ -417,5 +417,17 @@ public sealed class EntitlementsPermissionProvider : IModulePermissionProvider
                 "حذف قاعدة توصية (محظور للقواعد النظامية).",
                 "Delete Recommendation Rule", "حذف قاعدة توصية",
                 "Onboarding Engine", "Entitlements", "Entitlements.OnboardingEngine.Enabled"),
+
+            // ═══ SIGNUP CONTENT MANAGEMENT ═══
+            new("signup_content", "view",
+                "View the signup welcome screen content, trust marks, and customer logos.",
+                "عرض محتوى شاشة الترحيب وعلامات الثقة وشعارات العملاء.",
+                "View Signup Content", "عرض محتوى الاشتراك",
+                "Signup Content", "Entitlements", null),
+            new("signup_content", "manage",
+                "Edit welcome copy, trust marks, customer logos, and toggle live/seeded content mode.",
+                "تحرير نصوص الترحيب وعلامات الثقة وشعارات العملاء وتبديل وضع المحتوى.",
+                "Manage Signup Content", "إدارة محتوى الاشتراك",
+                "Signup Content", "Entitlements", null),
         }.AsReadOnly();
 }

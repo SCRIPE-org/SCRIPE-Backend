@@ -60,6 +60,13 @@ public class EntitlementsStartupSeeder : IHostedService
         // _logger.LogInformation("Entitlements module startup: Seeding tenant subscriptions...");
         // await SubscriptionSeeder.SeedAsync(_serviceProvider);
 
+        var includeDevData = _configuration.GetValue<bool>("SeedDatabase:IncludeDevData", false);
+        if (includeDevData)
+        {
+            _logger.LogInformation("Entitlements module startup: Seeding dev sample leads (IncludeDevData=true)...");
+            await DevLeadSeeder.SeedAsync(_serviceProvider);
+        }
+
         _logger.LogInformation("Entitlements module startup complete.");
     }
 
