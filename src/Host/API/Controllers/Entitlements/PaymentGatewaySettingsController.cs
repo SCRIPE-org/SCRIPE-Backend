@@ -42,7 +42,7 @@ public class PaymentGatewaySettingsController : ControllerBase
         var defaultGateway = _resolver.DefaultGatewayType;
 
         var gateways = Enum.GetValues<PaymentGatewayType>()
-            .Where(g => g != PaymentGatewayType.Manual) // Manual is internal-only
+            .Where(g => g != PaymentGatewayType.Manual && g != PaymentGatewayType.StripeConnect) // Manual and StripeConnect are excluded from config settings
             .Select(g => new GatewayStatusDto
             {
                 Gateway = g.ToString(),

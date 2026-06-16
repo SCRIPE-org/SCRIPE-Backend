@@ -36,7 +36,8 @@ public class PendingSignupSessionRepository
         CancellationToken ct = default)
     {
         return await AsQueryable()
-            .Where(s => s.Status == "Processing" && s.ExpiresAt < cutoffUtc)
+            .Where(s => s.Status == "Processing" &&
+                        (s.ModifiedAt ?? s.CreatedAt) < cutoffUtc)
             .ToListAsync(ct);
     }
 }
