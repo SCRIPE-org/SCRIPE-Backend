@@ -126,10 +126,15 @@ public class SelfServiceSignupController : ControllerBase
     [AllowAnonymous]
     [ProducesResponseType(typeof(IReadOnlyList<PublicCategoryDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetCategories(
-        [FromQuery] string currency = "USD",
+        [FromQuery] string? currency = null,
         [FromQuery] string lang = "en",
         CancellationToken ct = default)
     {
+        if (string.IsNullOrEmpty(currency))
+        {
+            var countryCode = await ResolveCountryAsync(ct);
+            currency = CountryCurrencyMap.Resolve(countryCode).ToString();
+        }
         var categories = await _editionProvider.GetPublicCategoriesAsync(currency, lang, ct);
         return Ok(categories);
     }
@@ -145,12 +150,17 @@ public class SelfServiceSignupController : ControllerBase
     [ProducesResponseType(typeof(IReadOnlyList<PublicEditionDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetEditions(
         [FromQuery] string? categoryId = null,
-        [FromQuery] string currency = "USD",
+        [FromQuery] string? currency = null,
         [FromQuery] string lang = "en",
         CancellationToken ct = default)
     {
         // Note: categoryId here is the category KEY slug (e.g. "general"),
         // not the encrypted ID. The category picker sends the key.
+        if (string.IsNullOrEmpty(currency))
+        {
+            var countryCode = await ResolveCountryAsync(ct);
+            currency = CountryCurrencyMap.Resolve(countryCode).ToString();
+        }
         var editions = await _editionProvider.GetPublicEditionsAsync(categoryId, currency, lang, ct);
         return Ok(editions);
     }
