@@ -116,7 +116,7 @@ public sealed class ConvertLeadToTenantCommandHandler
                 encryptedEditionId: encryptedEditionId,
                 subscriptionType: request.SubscriptionType,
                 currency: request.Currency,
-                description: $"Converted from lead #{_idEncryption.Encrypt(lead.Id)} — {lead.ContactName}",
+                description: $"Converted from lead — {lead.ContactName}",
                 negotiatedAmount: request.NegotiatedAmount,
                 negotiatedCurrency: request.NegotiatedCurrency ?? request.Currency,
                 ct: ct);
