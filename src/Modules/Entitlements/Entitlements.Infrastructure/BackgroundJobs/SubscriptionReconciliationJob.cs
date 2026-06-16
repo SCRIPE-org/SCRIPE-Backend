@@ -515,7 +515,7 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
 
             var editionName = sub.Edition?.DisplayNameEn ?? sub.Edition?.Name ?? "Your Plan";
             var billingUrl = await urlResolver.GetTenantUrlAsync(
-                sub.TenantId, contact.TenantCode, "entitlements/billing-dashboard", ct);
+                sub.TenantId, contact.TenantCode, "entitlements/billing-hub", ct);
 
             var isDowngrade = !string.IsNullOrEmpty(fallbackEditionName);
             var subject = isDowngrade

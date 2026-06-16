@@ -30,7 +30,7 @@ public sealed class EntitlementsMenuProvider : IModuleMenuProvider
             ColorHue: 270,
             ColorChroma: 0.22,
             HomeRoute: "/entitlements/invoices",             // Tenant context: only invoices visible
-            PlatformHomeRoute: "/entitlements/billing-dashboard" // Platform context: revenue dashboard
+            PlatformHomeRoute: "/entitlements/billing-hub" // Platform context: billing hub
         );
 
     public IReadOnlyList<MenuItemDefinition> GetMenuItems() =>
@@ -77,17 +77,7 @@ public sealed class EntitlementsMenuProvider : IModuleMenuProvider
                         Resource: "features",
                         RequiresPlatformContext: true
                     ),
-                    // Slug "subscriptions-overview" matches the old seeder slug exactly
-                    new(
-                        Slug: "subscriptions-overview",
-                        NameEn: "Subscriptions",
-                        NameAr: "الاشتراكات",
-                        Route: "/entitlements/subscriptions",
-                        Icon: "CreditCard",
-                        SortOrder: 4,
-                        Resource: "subscriptions",
-                        RequiresPlatformContext: true
-                    ),
+
                     new(
                         Slug: "invoices",
                         NameEn: "Invoices",
@@ -98,10 +88,10 @@ public sealed class EntitlementsMenuProvider : IModuleMenuProvider
                         Resource: "invoices"
                     ),
                     new(
-                        Slug: "billing-dashboard",
-                        NameEn: "Revenue Dashboard",
-                        NameAr: "لوحة الإيرادات",
-                        Route: "/entitlements/billing-dashboard",
+                        Slug: "billing-hub",
+                        NameEn: "Billing Hub",
+                        NameAr: "مركز الفوترة والخطط",
+                        Route: "/entitlements/billing-hub",
                         Icon: "DollarSign",
                         SortOrder: 6,
                         Resource: "billing",
@@ -140,16 +130,7 @@ public sealed class EntitlementsMenuProvider : IModuleMenuProvider
                         Resource: "payment_gateways",
                         RequiresPlatformContext: true
                     ),
-                    new(
-                        Slug: "stripe-connect",
-                        NameEn: "Stripe Connect",
-                        NameAr: "Stripe Connect",
-                        Route: "/entitlements/stripe-connect",
-                        Icon: "CreditCard",
-                        SortOrder: 2,
-                        Resource: "stripe_connect",
-                        RequiresPlatformContext: true
-                    ),
+
                     new(
                         Slug: "platform-stripe",
                         NameEn: "Stripe Account",
@@ -191,18 +172,7 @@ public sealed class EntitlementsMenuProvider : IModuleMenuProvider
                         Resource: "commissions",
                         RequiresPlatformContext: true
                     ),
-                    // ── 7. Payment Hub ───────────────────────────────────────
-                    // Central hub for all payment config (gateway + Stripe + connect)
-                    new(
-                        Slug: "payment-hub",
-                        NameEn: "Payment Hub",
-                        NameAr: "مركز الدفع",
-                        Route: "/entitlements/payment-hub",
-                        Icon: "Landmark",
-                        SortOrder: 7,
-                        Resource: "payment_gateways",
-                        RequiresPlatformContext: true
-                    ),
+
                 }.AsReadOnly()
             ),
             // ═══════════════════════════════════════════════════

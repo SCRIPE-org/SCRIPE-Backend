@@ -467,7 +467,7 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
             var cycleLabel = subscription.Type == SubscriptionType.Yearly ? "year" : "month";
             var price = $"{subscription.TotalAmount:N2} {subscription.Currency}";
             var billingUrl = await _urlResolver.GetTenantUrlAsync(
-                subscription.TenantId, tenantInfo.Code, "entitlements/billing-dashboard", ct);
+                subscription.TenantId, tenantInfo.Code, "entitlements/billing-hub", ct);
 
             var logoUrl = ScripeEmailTheme.LogoUrl(_urlResolver.GetPlatformUrl(""));
             var content =
@@ -1981,7 +1981,7 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
 
             var editionName = subscription.Edition?.DisplayNameEn ?? subscription.Edition?.Name ?? "Your Plan";
             var billingUrl = await _urlResolver.GetTenantUrlAsync(
-                subscription.TenantId, tenantInfo.Code, "entitlements/billing-dashboard", ct);
+                subscription.TenantId, tenantInfo.Code, "entitlements/billing-hub", ct);
 
             var graceDays = subscription.GracePeriodEndsAt.HasValue
                 ? (int)Math.Ceiling((subscription.GracePeriodEndsAt.Value - DateTime.UtcNow).TotalDays)
