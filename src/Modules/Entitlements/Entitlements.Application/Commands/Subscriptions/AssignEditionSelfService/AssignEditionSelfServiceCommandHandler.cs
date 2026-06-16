@@ -187,7 +187,11 @@ public sealed class AssignEditionSelfServiceCommandHandler(
                     editionId);
             }
 
-            var gateway = gatewayResolver.Resolve(PaymentGatewayType.Stripe);
+            var currencyStr = pricing.Currency.ToString().ToUpperInvariant();
+            var isMena = currencyStr is "EGP" or "SAR" or "AED" or "PKR" or "OMR" or "QAR" or "KWD" or "BHD";
+
+            var gatewayType = isMena ? PaymentGatewayType.Paymob : PaymentGatewayType.Stripe;
+            var gateway = gatewayResolver.Resolve(gatewayType);
             var session = await gateway.CreateCheckoutSessionAsync(checkoutRequest, ct);
 
             // ── 3. Store the correlation key (R9) ──
