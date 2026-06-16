@@ -12,7 +12,5 @@ public sealed record CreateSignupCheckoutSessionCommand(
     string BillingCycle,
     string Currency,
     string ContactEmail,
-    string? CompanyName,
-    string SuccessUrl,
-    string CancelUrl
+    string? CompanyName
 ) : ICommand<string>;

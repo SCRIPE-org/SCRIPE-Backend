@@ -174,7 +174,7 @@ public sealed class ConsumeSignupSessionCommandHandler
             RefreshToken: refreshTokenValue,
             ExpiresAt: DateTime.UtcNow.AddHours(1),
             TenantId: _idEncryption.Encrypt(consumed.TenantId.Value),
-            TenantCode: admin.TenantId.ToString()!, // Will be resolved properly via tenant lookup
+            TenantCode: admin.Tenant?.Code ?? admin.TenantId?.ToString() ?? string.Empty,
             TenantName: string.Empty,                // Frontend can call /profile for display name
             RedirectUrl: "/",
             UserProfile: userProfile);

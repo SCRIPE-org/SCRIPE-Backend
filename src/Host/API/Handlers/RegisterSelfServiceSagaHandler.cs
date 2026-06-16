@@ -24,6 +24,7 @@ public sealed record RegisterSelfServiceSagaCommand(
 public sealed class RegisterSelfServiceSagaCommandHandler(
     ISender mediator,
     IPublicEditionProvider editionProvider,
+    IIdEncryptionService idEncryption,
     ILogger<RegisterSelfServiceSagaCommandHandler> logger
 ) : IRequestHandler<RegisterSelfServiceSagaCommand, Result<SelfServiceSignupResult>>
 {
@@ -46,14 +47,21 @@ public sealed class RegisterSelfServiceSagaCommandHandler(
         {
             try
             {
-                var lang = body.DefaultLocale ?? "en";
-                var editions = await editionProvider.GetPublicEditionsAsync(null, currency, lang, ct);
-                var matchingEdition = editions?.FirstOrDefault(e =>
-                    e.Id.Equals(body.EditionId, StringComparison.OrdinalIgnoreCase));
-
-                if (matchingEdition != null)
+                var targetEditionGuid = idEncryption.TryDecrypt(body.EditionId) ?? Guid.Empty;
+                if (targetEditionGuid != Guid.Empty)
                 {
-                    checkoutMode = matchingEdition.CheckoutMode?.ToLowerInvariant() ?? "free";
+                    var lang = body.DefaultLocale ?? "en";
+                    var editions = await editionProvider.GetPublicEditionsAsync(null, currency, lang, ct);
+                    var matchingEdition = editions?.FirstOrDefault(e =>
+                    {
+                        var guid = idEncryption.TryDecrypt(e.Id) ?? Guid.Empty;
+                        return guid == targetEditionGuid;
+                    });
+
+                    if (matchingEdition != null)
+                    {
+                        checkoutMode = matchingEdition.CheckoutMode?.ToLowerInvariant() ?? "free";
+                    }
                 }
             }
             catch (Exception ex)

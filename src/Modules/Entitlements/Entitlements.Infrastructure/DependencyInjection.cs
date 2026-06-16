@@ -207,6 +207,11 @@ public static class DependencyInjection
         services.AddScoped<IAutoRegisteredJob>(sp =>
             sp.GetRequiredService<SignupReconciliationSweepJob>());
 
+        // Register direct pending-signup checkout recovery sweep
+        services.AddScoped<PendingSignupSessionRecoveryJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<PendingSignupSessionRecoveryJob>());
+
         // Register Tier 2 user subscription reconciliation job (IAutoRegisteredJob — managed by BackgroundJobsConfiguration)
         services.AddScoped<UserSubscriptionReconciliationJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>

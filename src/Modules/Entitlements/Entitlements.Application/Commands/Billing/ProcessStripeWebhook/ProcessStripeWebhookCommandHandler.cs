@@ -1,4 +1,5 @@
 using Entitlements.Application.Commands.Billing.ProcessStripeWebhook;
+using System.Globalization;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
@@ -38,7 +39,11 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
     private readonly IInvoiceRepository _invoiceRepo;
     private readonly IPaymentTransactionRepository _transactionRepo;
     private readonly IEditionRepository _editionRepo;
+    private readonly IEditionPriceRepository _editionPriceRepo;
     private readonly IUserSubscriptionRepository _userSubRepo;
+    private readonly IPendingSignupSessionRepository _pendingSignupSessionRepo;
+    private readonly IStripeEventLogRepository _stripeEventLogRepo;
+    private readonly ITenantProvisioner _tenantProvisioner;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly IPublisher _publisher;
     private readonly IFeatureCache _featureCache;
@@ -57,7 +62,11 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
         IInvoiceRepository invoiceRepo,
         IPaymentTransactionRepository transactionRepo,
         IEditionRepository editionRepo,
+        IEditionPriceRepository editionPriceRepo,
         IUserSubscriptionRepository userSubRepo,
+        IPendingSignupSessionRepository pendingSignupSessionRepo,
+        IStripeEventLogRepository stripeEventLogRepo,
+        ITenantProvisioner tenantProvisioner,
         IEntitlementsUnitOfWork unitOfWork,
         IPublisher publisher,
         IFeatureCache featureCache,
@@ -75,7 +84,11 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
         _invoiceRepo = invoiceRepo;
         _transactionRepo = transactionRepo;
         _editionRepo = editionRepo;
+        _editionPriceRepo = editionPriceRepo;
         _userSubRepo = userSubRepo;
+        _pendingSignupSessionRepo = pendingSignupSessionRepo;
+        _stripeEventLogRepo = stripeEventLogRepo;
+        _tenantProvisioner = tenantProvisioner;
         _unitOfWork = unitOfWork;
         _publisher = publisher;
         _featureCache = featureCache;
@@ -91,7 +104,6 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
 
     public async Task<Result> Handle(ProcessStripeWebhookCommand request, CancellationToken ct)
     {
-        // ── Step 1: HMAC Verification ──────────────────────────────────────────
         var verification = await _paymentGateway.VerifyWebhookAsync(
             request.Payload, request.SignatureHeader, ct);
 
@@ -103,16 +115,21 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
                 "Invalid webhook signature"));
         }
 
+        var eventLog = await TryRegisterStripeEventAsync(verification, ct);
+        if (eventLog is null)
+            return Result.Success();
+
         _logger.LogInformation(
             "Stripe webhook received: {EventType} (EventId: {EventId})",
             verification.EventType, verification.EventId);
 
-        // ── Step 2: Route by event type ────────────────────────────────────────
         try
         {
-            return verification.EventType switch
+            var result = verification.EventType switch
             {
                 "checkout.session.completed" => await HandleCheckoutCompleted(verification, ct),
+                "checkout.session.async_payment_succeeded" => await HandleCheckoutCompleted(verification, ct),
+                "checkout.session.async_payment_failed" => await HandleCheckoutAsyncPaymentFailed(verification, ct),
                 "checkout.session.expired" => await HandleCheckoutExpired(verification, ct),
                 "invoice.paid" => await HandleInvoicePaid(verification, ct),
                 "invoice.payment_failed" => await HandlePaymentFailed(verification, ct),
@@ -123,15 +140,35 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
                 "payment_intent.succeeded" => await HandlePaymentIntentSucceeded(verification, ct),
                 _ => HandleUnknownEvent(verification)
             };
+
+            eventLog.Status = ResolveEventStatus(verification.EventType, result);
+            eventLog.ErrorMessage = result.IsFailure ? SanitizeFailure(result.Error.Message) : null;
+            eventLog.ProcessedAt = DateTime.UtcNow;
+            _stripeEventLogRepo.Update(eventLog);
+            await _unitOfWork.SaveChangesAsync(ct);
+
+            return result;
         }
         catch (Exception ex)
         {
-            // Always return 200 to Stripe — never cause retries for our own processing bugs.
-            // Logs are the alert mechanism; manual investigation resolves.
+            eventLog.Status = "Failed";
+            eventLog.ErrorMessage = SanitizeFailure(ex.Message);
+            eventLog.ProcessedAt = DateTime.UtcNow;
+            _stripeEventLogRepo.Update(eventLog);
+            try { await _unitOfWork.SaveChangesAsync(ct); }
+            catch (Exception saveEx)
+            {
+                _logger.LogError(saveEx,
+                    "Failed to persist Stripe event failure state for {EventId}",
+                    verification.EventId);
+            }
+
             _logger.LogError(ex,
                 "Unhandled error processing Stripe webhook {EventType} (EventId: {EventId}): {Message}",
                 verification.EventType, verification.EventId, ex.Message);
-            return Result.Success();
+            return Result.Failure(Error.Problem(
+                "Webhook.ProcessingFailed",
+                "Stripe webhook processing failed; retry is required."));
         }
     }
 
@@ -149,6 +186,9 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
     private async Task<Result> HandleCheckoutCompleted(
         WebhookVerificationResult verification, CancellationToken ct)
     {
+        if (IsDirectSignupCheckout(verification))
+            return await HandleDirectSignupCheckoutCompleted(verification, ct);
+
         // ── Idempotency — skip if already processed ──
         var existingTx = await _transactionRepo.GetByGatewayTransactionIdAsync(verification.EventId, ct);
         if (existingTx != null)
@@ -339,6 +379,25 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
         var expiredSessionId = verification.Metadata.GetValueOrDefault("stripe_checkout_session_id");
         if (string.IsNullOrEmpty(expiredSessionId))
             return Result.Success();
+
+        if (TryGetPendingSignupSessionId(verification, out var pendingSessionId))
+        {
+            var pendingSession = await _pendingSignupSessionRepo.GetByIdAsync(pendingSessionId, ct);
+            if (pendingSession != null &&
+                !string.Equals(pendingSession.Status, "Completed", StringComparison.OrdinalIgnoreCase))
+            {
+                pendingSession.Status = "Expired";
+                pendingSession.Notes = "Stripe checkout session expired before payment completion.";
+                _pendingSignupSessionRepo.Update(pendingSession);
+                await _unitOfWork.SaveChangesAsync(ct);
+            }
+
+            _logger.LogInformation(
+                "Direct signup checkout expired. PendingSessionId={PendingSessionId}, StripeSessionId={StripeSessionId}",
+                pendingSessionId, expiredSessionId);
+
+            return Result.Success();
+        }
 
         // Clear the expectation on the local subscription if it still points at this session
         var subscriptionKey = StripeMetadataKeys.SubscriptionId(_branding.MetricsPrefix);
@@ -1034,6 +1093,270 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
         return Result.Success();
     }
 
+    private async Task<Result> HandleDirectSignupCheckoutCompleted(
+        WebhookVerificationResult verification, CancellationToken ct)
+    {
+        if (!TryGetPendingSignupSessionId(verification, out var pendingSessionId))
+            return Error.Validation(
+                "Billing.PendingSessionMissing",
+                "Direct signup checkout metadata is missing the pending session reference.");
+
+        var pendingSession = await _pendingSignupSessionRepo.GetByIdAsync(pendingSessionId, ct);
+        if (pendingSession is null || pendingSession.IsDeleted)
+            return Error.NotFound(
+                "Billing.PendingSessionNotFound",
+                "Direct signup pending session was not found.");
+
+        if (string.Equals(pendingSession.Status, "Completed", StringComparison.OrdinalIgnoreCase))
+        {
+            _logger.LogInformation(
+                "Direct signup pending session already completed. PendingSessionId={PendingSessionId}",
+                pendingSession.Id);
+            return Result.Success();
+        }
+
+        var incomingSessionId = verification.Metadata.GetValueOrDefault("stripe_checkout_session_id");
+        if (string.IsNullOrWhiteSpace(incomingSessionId) ||
+            !string.Equals(pendingSession.SessionId, incomingSessionId, StringComparison.Ordinal))
+        {
+            return await FailPendingSignupSessionAsync(
+                pendingSession,
+                "Stripe checkout session ID did not match the pending session.",
+                ct);
+        }
+
+        if (IsExpiredForStripeEvent(pendingSession, verification))
+        {
+            return await FailPendingSignupSessionAsync(
+                pendingSession,
+                "Stripe checkout event was created after the pending session expiry.",
+                ct);
+        }
+
+        if (!IsPaidCheckoutSession(verification))
+        {
+            return await FailPendingSignupSessionAsync(
+                pendingSession,
+                "Stripe checkout session completed without a paid payment status.",
+                ct);
+        }
+
+        var metadataPrefix = _branding.MetricsPrefix;
+        var metadataEditionId = GetMetadataValue(
+            verification,
+            StripeMetadataKeys.EditionId(metadataPrefix),
+            "editionId");
+        var metadataBillingCycle = GetMetadataValue(
+            verification,
+            StripeMetadataKeys.BillingCycle(metadataPrefix),
+            "billingCycle");
+        var metadataCurrency = GetMetadataValue(
+            verification,
+            StripeMetadataKeys.Currency(metadataPrefix),
+            "currency");
+
+        if (!string.Equals(metadataEditionId, pendingSession.EditionId, StringComparison.Ordinal))
+        {
+            return await FailPendingSignupSessionAsync(
+                pendingSession,
+                "Stripe checkout edition metadata did not match the pending session.",
+                ct);
+        }
+
+        if (!string.Equals(metadataBillingCycle, pendingSession.BillingCycle, StringComparison.OrdinalIgnoreCase))
+        {
+            return await FailPendingSignupSessionAsync(
+                pendingSession,
+                "Stripe checkout billing cycle metadata did not match the pending session.",
+                ct);
+        }
+
+        if (!string.Equals(metadataCurrency, pendingSession.Currency, StringComparison.OrdinalIgnoreCase))
+        {
+            return await FailPendingSignupSessionAsync(
+                pendingSession,
+                "Stripe checkout currency metadata did not match the pending session.",
+                ct);
+        }
+
+        var editionId = _enc.TryDecrypt(pendingSession.EditionId);
+        if (editionId is null)
+        {
+            return await FailPendingSignupSessionAsync(
+                pendingSession,
+                "Pending session edition ID could not be decrypted.",
+                ct);
+        }
+
+        if (!Enum.TryParse<Currency>(pendingSession.Currency, ignoreCase: true, out var currency) ||
+            !Enum.TryParse<BillingCycle>(pendingSession.BillingCycle, ignoreCase: true, out var billingCycle))
+        {
+            return await FailPendingSignupSessionAsync(
+                pendingSession,
+                "Pending session currency or billing cycle was invalid.",
+                ct);
+        }
+
+        var editionPrice = await _editionPriceRepo.GetAsync(editionId.Value, currency, billingCycle, ct);
+        if (editionPrice is null)
+        {
+            return await FailPendingSignupSessionAsync(
+                pendingSession,
+                "No server-side price was configured for the pending session.",
+                ct);
+        }
+
+        var amountTotal = TryReadAmountTotal(verification);
+        if (amountTotal is null || Math.Abs(amountTotal.Value - editionPrice.Amount) > 0.01m)
+        {
+            return await FailPendingSignupSessionAsync(
+                pendingSession,
+                "Stripe checkout amount did not match the server-side price.",
+                ct);
+        }
+
+        pendingSession.Status = "Processing";
+        pendingSession.Notes = null;
+        _pendingSignupSessionRepo.Update(pendingSession);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        TenantProvisionResult provision;
+        try
+        {
+            provision = await _tenantProvisioner.ProvisionAsync(
+                name: ResolveTenantName(pendingSession),
+                code: null,
+                adminEmail: pendingSession.ContactEmail,
+                encryptedEditionId: pendingSession.EditionId,
+                subscriptionType: ToSubscriptionType(billingCycle).ToString(),
+                currency: currency.ToString(),
+                description: $"Direct Stripe checkout pending session {pendingSession.Id}",
+                negotiatedAmount: editionPrice.Amount,
+                negotiatedCurrency: currency.ToString(),
+                ct: ct);
+        }
+        catch (Exception ex)
+        {
+            return await FailPendingSignupSessionAsync(
+                pendingSession,
+                $"Tenant provisioning failed after payment: {SanitizeFailure(ex.Message)}",
+                ct);
+        }
+
+        if (!string.IsNullOrWhiteSpace(provision.EditionAssignmentError) ||
+            string.IsNullOrWhiteSpace(provision.SubscriptionId))
+        {
+            pendingSession.TenantId = provision.TenantId;
+            return await FailPendingSignupSessionAsync(
+                pendingSession,
+                "Tenant was created but edition assignment failed after payment.",
+                ct);
+        }
+
+        var tenantId = _enc.TryDecrypt(provision.TenantId);
+        var subscriptionId = _enc.TryDecrypt(provision.SubscriptionId);
+        if (tenantId is null || subscriptionId is null)
+        {
+            pendingSession.TenantId = provision.TenantId;
+            return await FailPendingSignupSessionAsync(
+                pendingSession,
+                "Provisioned tenant or subscription ID could not be decrypted after payment.",
+                ct);
+        }
+
+        var subscription = await _subscriptionRepo.GetByIdAsync(subscriptionId.Value, ct);
+        if (subscription is null)
+        {
+            pendingSession.TenantId = provision.TenantId;
+            return await FailPendingSignupSessionAsync(
+                pendingSession,
+                "Provisioned subscription was not found after payment.",
+                ct);
+        }
+
+        subscription.PaymentGateway = PaymentGatewayType.Stripe;
+        subscription.GatewayCustomerId = verification.Metadata.GetValueOrDefault("stripe_customer_id");
+        subscription.GatewaySubscriptionId = verification.Metadata.GetValueOrDefault("stripe_subscription_id");
+        subscription.GatewayCheckoutSessionId = null;
+        subscription.Status = SubscriptionStatus.Active;
+        subscription.IsActive = true;
+        _subscriptionRepo.Update(subscription);
+
+        var sessionMode = verification.Metadata.GetValueOrDefault("stripe_session_mode") ?? "subscription";
+        if (!string.Equals(sessionMode, "subscription", StringComparison.OrdinalIgnoreCase))
+        {
+            var stripeInvoiceId = verification.Metadata.GetValueOrDefault("stripe_invoice_id");
+            var invoice = await CreateInvoiceAsync(
+                subscription,
+                InvoiceStatus.Paid,
+                stripeInvoiceId,
+                ct,
+                gatewayActualTotal: amountTotal);
+            invoice.PaidAt = DateTime.UtcNow;
+
+            await CreateTransactionAsync(invoice, subscription.TenantId,
+                TransactionStatus.Succeeded, verification, ct);
+
+            await _publisher.Publish(
+                new DomainEventNotification<InvoicePaidEvent>(
+                    new InvoicePaidEvent(
+                        InvoiceId: invoice.Id,
+                        TenantId: subscription.TenantId,
+                        Amount: invoice.Total,
+                        GatewayTransactionId: verification.Metadata.GetValueOrDefault("stripe_payment_intent_id"),
+                        InvoiceNumber: invoice.InvoiceNumber
+                    )
+                ),
+                ct
+            );
+        }
+        else
+        {
+            await CreateStandaloneTransactionAsync(subscription.TenantId,
+                TransactionStatus.Succeeded, verification, ct);
+        }
+
+        pendingSession.Status = "Completed";
+        pendingSession.TenantId = provision.TenantId;
+        pendingSession.StripePaymentIntentId = verification.Metadata.GetValueOrDefault("stripe_payment_intent_id");
+        pendingSession.Notes = null;
+        _pendingSignupSessionRepo.Update(pendingSession);
+
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        _featureCache.InvalidateTenant(subscription.TenantId);
+        await PublishSubscriptionChangedAsync(subscription, "Active", ct);
+
+        _logger.LogInformation(
+            "Direct signup checkout fulfilled. PendingSessionId={PendingSessionId}, TenantId={TenantId}, SubscriptionId={SubscriptionId}",
+            pendingSession.Id, subscription.TenantId, subscription.Id);
+
+        return Result.Success();
+    }
+
+    private async Task<Result> HandleCheckoutAsyncPaymentFailed(
+        WebhookVerificationResult verification, CancellationToken ct)
+    {
+        if (!TryGetPendingSignupSessionId(verification, out var pendingSessionId))
+            return Result.Success();
+
+        var pendingSession = await _pendingSignupSessionRepo.GetByIdAsync(pendingSessionId, ct);
+        if (pendingSession is null ||
+            string.Equals(pendingSession.Status, "Completed", StringComparison.OrdinalIgnoreCase))
+            return Result.Success();
+
+        pendingSession.Status = "Failed";
+        pendingSession.Notes = "Stripe asynchronous payment failed.";
+        _pendingSignupSessionRepo.Update(pendingSession);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        _logger.LogWarning(
+            "Direct signup async payment failed. PendingSessionId={PendingSessionId}",
+            pendingSessionId);
+
+        return Result.Success();
+    }
+
     private Result HandleUnknownEvent(WebhookVerificationResult verification)
     {
         _logger.LogDebug(
@@ -1045,6 +1368,234 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
     // ────────────────────────────────────────────────────────────────────────────
     //  Helpers
     // ────────────────────────────────────────────────────────────────────────────
+
+    private async Task<StripeEventLog?> TryRegisterStripeEventAsync(
+        WebhookVerificationResult verification,
+        CancellationToken ct)
+    {
+        var existing = await _stripeEventLogRepo.GetByEventIdAsync(verification.EventId, ct);
+        if (existing is not null)
+        {
+            if (string.Equals(existing.Status, "Failed", StringComparison.OrdinalIgnoreCase) ||
+                IsStaleProcessingEvent(existing))
+            {
+                var previousStatus = existing.Status;
+                existing.Status = "Processing";
+                existing.ErrorMessage = null;
+                existing.ProcessedAt = DateTime.UtcNow;
+                _stripeEventLogRepo.Update(existing);
+                await _unitOfWork.SaveChangesAsync(ct);
+
+                _logger.LogWarning(
+                    "Retrying Stripe event. EventId={EventId}, PreviousStatus={Status}",
+                    verification.EventId, previousStatus);
+                return existing;
+            }
+
+            _logger.LogInformation(
+                "Duplicate Stripe event skipped. EventId={EventId}, Status={Status}",
+                verification.EventId, existing.Status);
+            return null;
+        }
+
+        var eventLog = new StripeEventLog
+        {
+            Id = Guid.NewGuid(),
+            StripeEventId = verification.EventId,
+            EventType = verification.EventType,
+            Status = "Processing",
+            ProcessedAt = DateTime.UtcNow,
+            IsActive = true,
+        };
+
+        try
+        {
+            await _stripeEventLogRepo.AddAsync(eventLog, ct);
+            await _unitOfWork.SaveChangesAsync(ct);
+            return eventLog;
+        }
+        catch (Exception ex)
+        {
+            try
+            {
+                existing = await _stripeEventLogRepo.GetByEventIdAsync(verification.EventId, ct);
+                if (existing is not null)
+                {
+                    _logger.LogInformation(
+                        "Concurrent duplicate Stripe event skipped. EventId={EventId}, Status={Status}",
+                        verification.EventId, existing.Status);
+                    return null;
+                }
+            }
+            catch
+            {
+                // Preserve the original persistence failure below.
+            }
+
+            _logger.LogError(ex,
+                "Failed to durably register Stripe event before side effects. EventId={EventId}",
+                verification.EventId);
+            throw;
+        }
+    }
+
+    private static bool IsSupportedStripeEvent(string eventType) =>
+        eventType is
+            "checkout.session.completed" or
+            "checkout.session.async_payment_succeeded" or
+            "checkout.session.async_payment_failed" or
+            "checkout.session.expired" or
+            "invoice.paid" or
+            "invoice.payment_failed" or
+            "customer.subscription.deleted" or
+            "customer.subscription.updated" or
+            "customer.subscription.trial_will_end" or
+            "charge.refunded" or
+            "payment_intent.succeeded";
+
+    private static string ResolveEventStatus(string eventType, Result result)
+    {
+        if (!result.IsFailure)
+            return IsSupportedStripeEvent(eventType) ? "Completed" : "Ignored";
+
+        return result.Error.Code == "Billing.DirectCheckoutFulfillmentFailed"
+            ? "RequiresReview"
+            : "Failed";
+    }
+
+    private static bool IsStaleProcessingEvent(StripeEventLog existing) =>
+        string.Equals(existing.Status, "Processing", StringComparison.OrdinalIgnoreCase) &&
+        existing.ProcessedAt < DateTime.UtcNow.AddMinutes(-5);
+
+    private bool IsDirectSignupCheckout(WebhookVerificationResult verification)
+    {
+        var flowKey = StripeMetadataKeys.CheckoutFlow(_branding.MetricsPrefix);
+        return string.Equals(
+                   verification.Metadata.GetValueOrDefault(flowKey),
+                   StripeMetadataKeys.DirectSignupFlow,
+                   StringComparison.OrdinalIgnoreCase) ||
+               TryGetPendingSignupSessionId(verification, out _);
+    }
+
+    private bool TryGetPendingSignupSessionId(
+        WebhookVerificationResult verification,
+        out Guid pendingSessionId)
+    {
+        pendingSessionId = Guid.Empty;
+
+        var raw = GetMetadataValue(
+            verification,
+            StripeMetadataKeys.PendingSignupSessionId(_branding.MetricsPrefix),
+            "pendingSessionId",
+            "pending_session_id");
+
+        return Guid.TryParse(raw, out pendingSessionId);
+    }
+
+    private static string? GetMetadataValue(
+        WebhookVerificationResult verification,
+        string key,
+        params string[] fallbacks)
+    {
+        if (verification.Metadata.TryGetValue(key, out var value) &&
+            !string.IsNullOrWhiteSpace(value))
+            return value;
+
+        foreach (var fallback in fallbacks)
+        {
+            if (verification.Metadata.TryGetValue(fallback, out value) &&
+                !string.IsNullOrWhiteSpace(value))
+                return value;
+        }
+
+        return null;
+    }
+
+    private static bool IsPaidCheckoutSession(WebhookVerificationResult verification)
+    {
+        var status = verification.Metadata.GetValueOrDefault("stripe_payment_status");
+        return string.Equals(status, "paid", StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(status, "no_payment_required", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool IsExpiredForStripeEvent(
+        PendingSignupSession pendingSession,
+        WebhookVerificationResult verification)
+    {
+        var rawEventCreated = verification.Metadata.GetValueOrDefault("stripe_event_created_utc");
+        if (DateTime.TryParse(
+                rawEventCreated,
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
+                out var eventCreatedUtc))
+        {
+            return eventCreatedUtc > pendingSession.ExpiresAt;
+        }
+
+        return DateTime.UtcNow > pendingSession.ExpiresAt;
+    }
+
+    private static decimal? TryReadAmountTotal(WebhookVerificationResult verification)
+    {
+        var rawAmount = verification.Metadata.GetValueOrDefault("amount_total");
+        return decimal.TryParse(
+            rawAmount,
+            NumberStyles.Number,
+            CultureInfo.InvariantCulture,
+            out var amount)
+            ? amount
+            : null;
+    }
+
+    private async Task<Result> FailPendingSignupSessionAsync(
+        PendingSignupSession pendingSession,
+        string reason,
+        CancellationToken ct)
+    {
+        pendingSession.Status = "Failed";
+        pendingSession.Notes = SanitizeFailure(reason);
+        _pendingSignupSessionRepo.Update(pendingSession);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        _logger.LogError(
+            "Direct signup checkout fulfillment failed. PendingSessionId={PendingSessionId}, Reason={Reason}",
+            pendingSession.Id, pendingSession.Notes);
+
+        return Error.Problem(
+            "Billing.DirectCheckoutFulfillmentFailed",
+            "Direct signup checkout fulfillment failed and requires review.");
+    }
+
+    private static string ResolveTenantName(PendingSignupSession pendingSession)
+    {
+        var name = string.IsNullOrWhiteSpace(pendingSession.CompanyName)
+            ? pendingSession.ContactEmail.Split('@')[0]
+            : pendingSession.CompanyName.Trim();
+
+        return name.Length <= 200 ? name : name[..200];
+    }
+
+    private static SubscriptionType ToSubscriptionType(BillingCycle billingCycle) =>
+        billingCycle switch
+        {
+            BillingCycle.Monthly => SubscriptionType.Monthly,
+            BillingCycle.Yearly => SubscriptionType.Yearly,
+            BillingCycle.Lifetime => SubscriptionType.Lifetime,
+            _ => SubscriptionType.Monthly,
+        };
+
+    private static string SanitizeFailure(string? message)
+    {
+        if (string.IsNullOrWhiteSpace(message))
+            return "Processing failed.";
+
+        var sanitized = message
+            .Replace("\r", " ")
+            .Replace("\n", " ")
+            .Trim();
+
+        return sanitized.Length <= 500 ? sanitized : sanitized[..500];
+    }
 
     /// <summary>
     /// Publishes SubscriptionChangedEvent with the subscription's edition features.

@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using Asp.Versioning;
 using Core.Infrastructure.Architecture;
 using Entitlements.Application.Commands.Billing.CreateSignupCheckoutSession;
+using Entitlements.Application.Queries.Billing.GetSignupCheckoutStatus;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -16,7 +17,7 @@ namespace API.Controllers;
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/auth/signup")]
-[EnableRateLimiting("auth")]
+[EnableRateLimiting("signup")]
 [BelongsToModule("Entitlements")]
 public class SignupCheckoutController : ControllerBase
 {
@@ -38,15 +39,30 @@ public class SignupCheckoutController : ControllerBase
             request.BillingCycle,
             request.Currency,
             request.ContactEmail,
-            request.CompanyName,
-            request.SuccessUrl,
-            request.CancelUrl);
+            request.CompanyName);
 
         var result = await _sender.Send(cmd, ct);
 
         return result.IsSuccess
             ? Ok(new { checkoutUrl = result.Value })
             : BadRequest(result.Error);
+    }
+
+    /// <summary>
+    /// Return public-safe checkout fulfillment status for the signup completion page.
+    /// Browser redirect is never treated as proof of payment.
+    /// </summary>
+    [HttpGet("checkout/status")]
+    [EnableRateLimiting("signup-status")]
+    public async Task<IActionResult> GetCheckoutStatus(
+        [FromQuery] string sessionId,
+        CancellationToken ct)
+    {
+        var result = await _sender.Send(new GetSignupCheckoutStatusQuery(sessionId), ct);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : NotFound(result.Error);
     }
 }
 
@@ -58,7 +74,5 @@ public sealed record CreateSignupCheckoutRequest(
     string BillingCycle,
     string Currency,
     string ContactEmail,
-    string? CompanyName,
-    string SuccessUrl,
-    string CancelUrl
+    string? CompanyName
 );

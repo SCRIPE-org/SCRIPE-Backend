@@ -32,6 +32,18 @@ public static class StripeMetadataKeys
     /// <summary>Billing cycle label (Monthly, Yearly, Lifetime).</summary>
     public static string BillingCycle(string prefix) => $"{prefix}_billing_cycle";
 
+    /// <summary>ISO currency code used by the server-side price resolver.</summary>
+    public static string Currency(string prefix) => $"{prefix}_currency";
+
+    /// <summary>Checkout flow marker used to route webhook fulfillment safely.</summary>
+    public static string CheckoutFlow(string prefix) => $"{prefix}_checkout_flow";
+
+    /// <summary>Maps to PendingSignupSession.Id for direct pre-registration checkout.</summary>
+    public static string PendingSignupSessionId(string prefix) => $"{prefix}_pending_signup_session_id";
+
+    /// <summary>Direct public signup checkout flow marker.</summary>
+    public const string DirectSignupFlow = "direct_signup";
+
     // ── Promotion Audit Trail ──
 
     /// <summary>Original pre-discount amount (for promo audit).</summary>

@@ -47,7 +47,7 @@ public class RateLimitingSettings
 
     // ─── Per-user ceiling ─────────────────────────────────────────────
     /// <summary>Per-user sliding-window limit: max total requests per minute per authenticated user.</summary>
-    public int PerUserLimit { get; set; } = 300;
+    public int PerUserLimit { get; set; } = 100;
 
     // ─── Export / heavy ───────────────────────────────────────────────
     /// <summary>Export limit: max export/download/report requests per minute per user.</summary>

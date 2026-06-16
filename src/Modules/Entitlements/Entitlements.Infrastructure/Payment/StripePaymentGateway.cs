@@ -1,5 +1,6 @@
 
 using Core.Application.Abstractions.Payment;
+using Core.Application.Helpers;
 using Core.Application.Settings;
 using Entitlements.Application.Constants;
 using Microsoft.Extensions.Logging;
@@ -333,6 +334,7 @@ public class StripePaymentGateway : IPaymentGateway
 
             // Extract metadata from the event data
             var metadata = new Dictionary<string, string>();
+            metadata["stripe_event_created_utc"] = stripeEvent.Created.ToUniversalTime().ToString("O");
             if (stripeEvent.Data.Object is Stripe.Checkout.Session session)
             {
                 if (session.Metadata != null)
@@ -347,12 +349,22 @@ public class StripePaymentGateway : IPaymentGateway
                     metadata["stripe_checkout_session_id"] = session.Id;
                 if (!string.IsNullOrEmpty(session.Mode))
                     metadata["stripe_session_mode"] = session.Mode;
+                if (!string.IsNullOrEmpty(session.PaymentStatus))
+                    metadata["stripe_payment_status"] = session.PaymentStatus;
+                if (!string.IsNullOrEmpty(session.Currency))
+                    metadata["currency"] = session.Currency;
                 if (session.TotalDetails?.AmountDiscount > 0)
-                    metadata["amount_discount"] = (session.TotalDetails.AmountDiscount / 100m).ToString("F2");
+                    metadata["amount_discount"] = CurrencyHelper
+                        .FromSmallestUnit(session.TotalDetails.AmountDiscount, session.Currency ?? "usd")
+                        .ToString("F2");
                 if (session.AmountTotal.HasValue)
-                    metadata["amount_total"] = (session.AmountTotal.Value / 100m).ToString("F2");
+                    metadata["amount_total"] = CurrencyHelper
+                        .FromSmallestUnit(session.AmountTotal.Value, session.Currency ?? "usd")
+                        .ToString("F2");
                 if (!string.IsNullOrEmpty(session.CustomerId))
                     metadata["stripe_customer_id"] = session.CustomerId;
+                if (!string.IsNullOrEmpty(session.PaymentIntentId))
+                    metadata["stripe_payment_intent_id"] = session.PaymentIntentId;
                 if (session.Subscription is Stripe.Subscription sessionSub)
                     metadata["stripe_subscription_id"] = sessionSub.Id;
                 else if (!string.IsNullOrEmpty(session.SubscriptionId))

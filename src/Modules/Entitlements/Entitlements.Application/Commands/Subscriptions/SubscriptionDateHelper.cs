@@ -58,9 +58,20 @@ public static class SubscriptionDateHelper
         };
     }
 
-    /// <summary>Validates that the requested billing type is allowed for this edition.</summary>
     public static Error? ValidateBillingTypeAllowed(Edition edition, SubscriptionType type)
     {
+        if (edition.IsContactSalesOnly)
+        {
+            if (type == SubscriptionType.Trial)
+            {
+                return edition.AllowTrial ? null : Error.Validation(
+                    "BILLING_TYPE_NOT_ALLOWED",
+                    "Trial subscriptions are not available for this edition."
+                );
+            }
+            return null;
+        }
+
         return type switch
         {
             SubscriptionType.Monthly when !edition.AllowMonthly => Error.Validation(

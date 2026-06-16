@@ -16,16 +16,19 @@ public class EntitlementsStartupSeeder : IHostedService
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<EntitlementsStartupSeeder> _logger;
     private readonly IConfiguration _configuration;
+    private readonly IHostEnvironment _environment;
 
     public EntitlementsStartupSeeder(
         IServiceProvider serviceProvider,
         ILogger<EntitlementsStartupSeeder> logger,
-        IConfiguration configuration
+        IConfiguration configuration,
+        IHostEnvironment environment
     )
     {
         _serviceProvider = serviceProvider;
         _logger = logger;
         _configuration = configuration;
+        _environment = environment;
     }
 
     public async Task StartAsync(CancellationToken cancellationToken)
@@ -63,8 +66,16 @@ public class EntitlementsStartupSeeder : IHostedService
         var includeDevData = _configuration.GetValue<bool>("SeedDatabase:IncludeDevData", false);
         if (includeDevData)
         {
-            _logger.LogInformation("Entitlements module startup: Seeding dev sample leads (IncludeDevData=true)...");
-            await DevLeadSeeder.SeedAsync(_serviceProvider);
+            if (_environment.IsProduction())
+            {
+                _logger.LogWarning(
+                    "SeedDatabase:IncludeDevData is true but environment is Production. Skipping dev sample leads.");
+            }
+            else
+            {
+                _logger.LogInformation("Entitlements module startup: Seeding dev sample leads (IncludeDevData=true)...");
+                await DevLeadSeeder.SeedAsync(_serviceProvider);
+            }
         }
 
         _logger.LogInformation("Entitlements module startup complete.");

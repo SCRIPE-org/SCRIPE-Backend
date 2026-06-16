@@ -12,4 +12,9 @@ public interface IPendingSignupSessionRepository : IRepository<Entities.PendingS
 
     /// <summary>Return all sessions that are still "Pending" but whose ExpiresAt has passed.</summary>
     Task<IReadOnlyList<Entities.PendingSignupSession>> GetExpiredAsync(CancellationToken ct = default);
+
+    /// <summary>Return sessions stuck in Processing after the supplied cutoff.</summary>
+    Task<IReadOnlyList<Entities.PendingSignupSession>> GetStaleProcessingAsync(
+        DateTime cutoffUtc,
+        CancellationToken ct = default);
 }

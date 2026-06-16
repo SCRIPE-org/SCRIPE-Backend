@@ -22,6 +22,16 @@ public class OnboardingAnswerOptionRepository
             .ToListAsync(ct);
     }
 
+    public async Task<IReadOnlyList<OnboardingAnswerOption>> GetTrackedByQuestionAsync(
+        Guid questionId,
+        CancellationToken ct = default)
+    {
+        return await AsQueryable()
+            .Where(o => o.OnboardingQuestionId == questionId)
+            .OrderBy(o => o.SortOrder)
+            .ToListAsync(ct);
+    }
+
     public async Task<OnboardingAnswerOption?> GetWithConditionsAsync(
         Guid optionId,
         CancellationToken ct = default)
