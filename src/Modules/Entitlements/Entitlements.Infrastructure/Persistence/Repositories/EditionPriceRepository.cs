@@ -52,14 +52,20 @@ public class EditionPriceRepository : IEditionPriceRepository
             p =>
                 p.EditionId == price.EditionId
                 && p.Currency == price.Currency
-                && p.BillingCycle == price.BillingCycle
-                && !p.IsDeleted,
+                && p.BillingCycle == price.BillingCycle,
             ct
         );
 
         if (existing != null)
         {
+            if (existing.Amount != price.Amount)
+                existing.StripePriceId = null;
+
             existing.Amount = price.Amount;
+            existing.IsDeleted = false;
+            existing.IsActive = true;
+            existing.DeletedAt = null;
+            existing.DeletedBy = null;
         }
         else
         {
@@ -73,6 +79,7 @@ public class EditionPriceRepository : IEditionPriceRepository
         var prices = await _context
             .EditionPrices
             .Where(new EditionPriceByEditionSpec(editionId))
+            .Where(p => !p.IsDeleted)
             .ToListAsync(ct);
 
         foreach (var price in prices)

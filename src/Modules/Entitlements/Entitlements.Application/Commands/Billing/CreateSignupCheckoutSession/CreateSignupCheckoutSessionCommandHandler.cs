@@ -1,48 +1,49 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Settings;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.Subscriptions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Entitlements.Application.Commands.Billing.CreateSignupCheckoutSession;
 
 /// <summary>
-/// Handles <see cref="CreateSignupCheckoutSessionCommand"/>.
-///
-/// Flow:
-///   1. Decrypt the EditionId to a Guid.
-///   2. Resolve the price for the requested currency + billing cycle.
-///   3. Persist a new PendingSignupSession (Status = "Pending").
-///   4. Create the Stripe Checkout session via IStripeCheckoutService.
-///   5. Update the session with the returned Stripe SessionId.
-///   6. Return the hosted Checkout URL.
+/// Creates a server-authoritative Stripe Checkout session for direct public signup.
 /// </summary>
 public sealed class CreateSignupCheckoutSessionCommandHandler
     : IRequestHandler<CreateSignupCheckoutSessionCommand, Result<string>>
 {
     private readonly IPendingSignupSessionRepository _sessionRepo;
+    private readonly IEditionRepository _editionRepo;
     private readonly IEditionPriceRepository _editionPriceRepo;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IStripeCheckoutService _stripeCheckout;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
+    private readonly SignupSettings _signupSettings;
     private readonly ILogger<CreateSignupCheckoutSessionCommandHandler> _logger;
 
     public CreateSignupCheckoutSessionCommandHandler(
         IPendingSignupSessionRepository sessionRepo,
+        IEditionRepository editionRepo,
         IEditionPriceRepository editionPriceRepo,
         IIdEncryptionService idEncryption,
         IStripeCheckoutService stripeCheckout,
         IEntitlementsUnitOfWork unitOfWork,
+        IOptions<SignupSettings> signupSettings,
         ILogger<CreateSignupCheckoutSessionCommandHandler> logger)
     {
         _sessionRepo = sessionRepo;
+        _editionRepo = editionRepo;
         _editionPriceRepo = editionPriceRepo;
         _idEncryption = idEncryption;
         _stripeCheckout = stripeCheckout;
         _unitOfWork = unitOfWork;
+        _signupSettings = signupSettings.Value;
         _logger = logger;
     }
 
@@ -50,81 +51,123 @@ public sealed class CreateSignupCheckoutSessionCommandHandler
         CreateSignupCheckoutSessionCommand request,
         CancellationToken ct)
     {
-        // ── 1. Decrypt EditionId ──────────────────────────────────────────────
         var editionId = _idEncryption.TryDecrypt(request.EditionId);
         if (editionId is null)
             return Error.Validation("Billing.InvalidEditionId", "The provided edition ID is invalid.");
 
-        // ── 2. Parse BillingCycle ─────────────────────────────────────────────
+        var edition = await _editionRepo.GetByIdAsync(editionId.Value, ct);
+        if (edition is null || edition.IsDeleted || edition.IsRetired || !edition.IsActive)
+            return Error.NotFound("Billing.EditionNotFound", "The selected edition is not available.");
+
+        if (!edition.IsSelfServiceEnabled || edition.IsContactSalesOnly)
+            return Error.Validation(
+                "Billing.SelfServiceUnavailable",
+                "The selected edition is not available for self-service checkout.");
+
         if (!Enum.TryParse<BillingCycle>(request.BillingCycle, ignoreCase: true, out var billingCycle))
             return Error.Validation(
                 "Billing.InvalidBillingCycle",
                 "BillingCycle must be one of: Monthly, Yearly, Lifetime.");
 
-        // ── 3. Parse Currency ─────────────────────────────────────────────────
-        if (!Enum.TryParse<Currency>(request.Currency, ignoreCase: true, out var currency))
+        var subscriptionType = ToSubscriptionType(billingCycle);
+        var billingError = SubscriptionDateHelper.ValidateBillingTypeAllowed(edition, subscriptionType);
+        if (billingError is not null)
+            return billingError;
+
+        var normalizedCurrency = request.Currency.Trim().ToUpperInvariant();
+        if (!Enum.TryParse<Currency>(normalizedCurrency, ignoreCase: true, out var currency))
             return Error.Validation("Billing.InvalidCurrency", $"Currency '{request.Currency}' is not supported.");
 
-        // ── 4. Resolve price ──────────────────────────────────────────────────
         var editionPrice = await _editionPriceRepo.GetAsync(editionId.Value, currency, billingCycle, ct);
         if (editionPrice is null)
             return Error.NotFound(
                 "Billing.PriceNotFound",
-                $"No price configured for the selected edition, currency ({request.Currency}), and billing cycle ({request.BillingCycle}).");
+                $"No price configured for the selected edition, currency ({normalizedCurrency}), and billing cycle ({billingCycle}).");
 
-        // ── 5. Persist PendingSignupSession (no SessionId yet) ────────────────
+        var frontendBaseUrl = NormalizeFrontendBaseUrl(_signupSettings.FrontendBaseUrl);
+        if (frontendBaseUrl is null)
+            return Error.Problem(
+                "Billing.InvalidFrontendBaseUrl",
+                "Signup frontend URL is not configured correctly.");
+
+        var normalizedEmail = request.ContactEmail.Trim().ToLowerInvariant();
         var session = new PendingSignupSession
         {
             Id = Guid.NewGuid(),
-            SessionId = string.Empty, // will be updated after Stripe responds
+            SessionId = string.Empty,
             EditionId = request.EditionId,
-            BillingCycle = request.BillingCycle,
-            Currency = request.Currency,
-            ContactEmail = request.ContactEmail.Trim().ToLowerInvariant(),
+            BillingCycle = billingCycle.ToString(),
+            Currency = normalizedCurrency,
+            ContactEmail = normalizedEmail,
             CompanyName = request.CompanyName?.Trim(),
             Status = "Pending",
-            ExpiresAt = DateTime.UtcNow.AddHours(24),
+            ExpiresAt = DateTime.UtcNow.AddHours(Math.Max(1, _signupSettings.PendingTtlHours)),
             IsActive = true,
         };
 
         await _sessionRepo.AddAsync(session, ct);
         await _unitOfWork.SaveChangesAsync(ct);
 
-        // ── 6. Create Stripe Checkout session ─────────────────────────────────
         StripeCheckoutResult checkoutResult;
         try
         {
             checkoutResult = await _stripeCheckout.CreateCheckoutSessionAsync(
                 editionId: request.EditionId,
-                billingCycle: request.BillingCycle,
-                currency: request.Currency,
+                billingCycle: billingCycle.ToString(),
+                currency: normalizedCurrency,
                 amount: editionPrice.Amount,
                 contactEmail: session.ContactEmail,
                 companyName: session.CompanyName,
-                successUrl: request.SuccessUrl,
-                cancelUrl: request.CancelUrl,
+                successUrl: $"{frontendBaseUrl}/signup/complete?session_id={{CHECKOUT_SESSION_ID}}",
+                cancelUrl: $"{frontendBaseUrl}/signup",
                 pendingSessionId: session.Id.ToString(),
                 ct: ct);
         }
         catch (Exception ex)
         {
+            session.Status = "Failed";
+            session.Notes = "Stripe checkout creation failed before redirect.";
+            _sessionRepo.Update(session);
+            await _unitOfWork.SaveChangesAsync(ct);
+
             _logger.LogError(ex,
-                "Failed to create Stripe Checkout session for PendingSignupSession {SessionId}",
+                "Failed to create Stripe Checkout session for PendingSignupSession {PendingSessionId}",
                 session.Id);
+
             return Error.Problem(
                 "Billing.StripeError",
                 "Unable to initiate the payment session. Please try again.");
         }
 
-        // ── 7. Update session with Stripe SessionId ───────────────────────────
         session.SessionId = checkoutResult.SessionId;
+        session.Status = "CheckoutCreated";
         _sessionRepo.Update(session);
         await _unitOfWork.SaveChangesAsync(ct);
 
         _logger.LogInformation(
-            "Stripe Checkout session created. PendingSessionId={PendingId}, StripeSessionId={StripeId}",
+            "Stripe Checkout session created. PendingSessionId={PendingSessionId}, StripeSessionId={StripeSessionId}",
             session.Id, checkoutResult.SessionId);
 
         return checkoutResult.CheckoutUrl;
+    }
+
+    private static SubscriptionType ToSubscriptionType(BillingCycle billingCycle) =>
+        billingCycle switch
+        {
+            BillingCycle.Monthly => SubscriptionType.Monthly,
+            BillingCycle.Yearly => SubscriptionType.Yearly,
+            BillingCycle.Lifetime => SubscriptionType.Lifetime,
+            _ => SubscriptionType.Monthly,
+        };
+
+    private static string? NormalizeFrontendBaseUrl(string value)
+    {
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri))
+            return null;
+
+        if (uri.Scheme is not ("http" or "https"))
+            return null;
+
+        return uri.GetLeftPart(UriPartial.Authority).TrimEnd('/');
     }
 }

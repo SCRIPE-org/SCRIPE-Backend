@@ -103,7 +103,7 @@ public class Edition : AuditableEntity<Guid>
     /// This property centralizes the free-edition detection logic that was previously
     /// scattered across AssignEdition, ChangeEdition, and RenewSubscription handlers.
     /// </summary>
-    public bool IsFree => !AllowTrial && !AllowMonthly && !AllowYearly && !AllowLifetime;
+    public bool IsFree => !AllowTrial && !AllowMonthly && !AllowYearly && !AllowLifetime && !IsContactSalesOnly;
 
     // ── Self-Service Controls ──
     // Controls how tenants can subscribe to this edition.

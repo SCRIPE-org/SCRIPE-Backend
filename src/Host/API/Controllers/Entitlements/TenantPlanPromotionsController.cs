@@ -151,7 +151,7 @@ public class TenantPlanPromotionsController : ControllerBase
     /// Rate-limited to prevent brute-force enumeration.
     /// </summary>
     [HttpPost("validate")]
-    [EnableRateLimiting("login")] // Extra rate limiting for promo validation
+    [EnableRateLimiting("Login")] // Extra rate limiting for promo validation
     [AllowAnonymous] // Override AdminOnly for this endpoint — accessible to end-users
     [ProducesResponseType(typeof(TenantPlanPromotionResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

@@ -9,4 +9,7 @@ public interface IStripeEventLogRepository : IRepository<Entities.StripeEventLog
 {
     /// <summary>Returns true if a webhook event with this Stripe event ID has already been recorded.</summary>
     Task<bool> ExistsAsync(string stripeEventId, CancellationToken ct = default);
+
+    /// <summary>Gets a webhook event log by Stripe event ID.</summary>
+    Task<Entities.StripeEventLog?> GetByEventIdAsync(string stripeEventId, CancellationToken ct = default);
 }

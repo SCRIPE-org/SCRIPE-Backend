@@ -62,4 +62,17 @@ public static class CurrencyHelper
         return !string.IsNullOrWhiteSpace(currencyCode) &&
                ZeroDecimalCurrencies.Contains(currencyCode.Trim());
     }
+
+    /// <summary>
+    /// Converts a gateway smallest-unit amount back to major currency units.
+    /// </summary>
+    public static decimal FromSmallestUnit(long amountInSmallestUnit, string currencyCode)
+    {
+        if (string.IsNullOrWhiteSpace(currencyCode))
+            throw new ArgumentException("Currency code is required.", nameof(currencyCode));
+
+        return IsZeroDecimal(currencyCode)
+            ? amountInSmallestUnit
+            : amountInSmallestUnit / 100m;
+    }
 }

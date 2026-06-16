@@ -196,22 +196,51 @@ public sealed class ConvertLeadToTenantCommandHandler
 
     /// <summary>
     /// Resolve an edition by its Name (case-insensitive) from the edition catalog.
-    /// The lead.EditionKey stores the edition name set during the contact-sales signup step.
+    /// Supports legacy keys, hyphens vs underscores, and DisplayNames.
     /// </summary>
     private async Task<Edition?> FindEditionByNameAsync(string editionKey, CancellationToken ct)
     {
-        // Use the paged query with name search — we take the first exact match.
+        if (string.IsNullOrWhiteSpace(editionKey)) return null;
+
+        var normalizedKey = editionKey.Trim().ToLowerInvariant().Replace('_', '-');
+
+        // Map legacy names to system-default categories/tiers
+        if (normalizedKey == "standard" || normalizedKey == "professional" || normalizedKey == "pro")
+            normalizedKey = "general-standard";
+        else if (normalizedKey == "enterprise" || normalizedKey == "ultra")
+            normalizedKey = "general-enterprise";
+        else if (normalizedKey == "ultimate")
+            normalizedKey = "general-ultimate";
+        else if (normalizedKey == "free")
+            normalizedKey = "general-free";
+
+        // Query the database with the normalized search key.
         var (items, _) = await _editionRepository.GetPagedAsync(
             page: 1,
-            pageSize: 5,
-            search: editionKey,
+            pageSize: 50,
+            search: normalizedKey,
             includeRetired: false,
             visibleToTenantId: null,
             excludeSystemEditions: false,
             ct: ct);
 
-        return items.FirstOrDefault(e =>
-            string.Equals(e.Name, editionKey, StringComparison.OrdinalIgnoreCase) &&
-            e.IsActive);
+        // 1. Direct Name check
+        var edition = items.FirstOrDefault(e =>
+            string.Equals(e.Name, normalizedKey, StringComparison.OrdinalIgnoreCase) && e.IsActive);
+
+        if (edition != null) return edition;
+
+        // 2. DisplayNameEn/Ar check
+        edition = items.FirstOrDefault(e =>
+            (string.Equals(e.DisplayNameEn, editionKey, StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(e.DisplayNameAr, editionKey, StringComparison.OrdinalIgnoreCase)) && e.IsActive);
+
+        if (edition != null) return edition;
+
+        // 3. Loose fallback match (contains normalized key)
+        edition = items.FirstOrDefault(e =>
+            e.Name.Contains(normalizedKey, StringComparison.OrdinalIgnoreCase) && e.IsActive);
+
+        return edition;
     }
 }

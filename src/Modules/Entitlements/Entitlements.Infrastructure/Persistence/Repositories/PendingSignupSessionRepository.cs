@@ -26,7 +26,17 @@ public class PendingSignupSessionRepository
         CancellationToken ct = default)
     {
         return await AsQueryable()
-            .Where(s => s.Status == "Pending" && s.ExpiresAt < DateTime.UtcNow)
+            .Where(s => (s.Status == "Pending" || s.Status == "CheckoutCreated") &&
+                        s.ExpiresAt < DateTime.UtcNow)
+            .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<PendingSignupSession>> GetStaleProcessingAsync(
+        DateTime cutoffUtc,
+        CancellationToken ct = default)
+    {
+        return await AsQueryable()
+            .Where(s => s.Status == "Processing" && s.ExpiresAt < cutoffUtc)
             .ToListAsync(ct);
     }
 }

@@ -25,15 +25,42 @@ public sealed class ReorderAnswerOptionsCommandHandler
 
     public async Task<Result> Handle(ReorderAnswerOptionsCommand request, CancellationToken ct)
     {
-        for (var i = 0; i < request.OrderedOptionIds.Count; i++)
+        var questionId = _idEncryption.Decrypt(request.QuestionId);
+        if (questionId == Guid.Empty)
+            return Error.Validation("invalid_question_id", "Invalid question ID.");
+
+        if (request.OrderedOptionIds.Count == 0)
+            return Error.Validation("option_order_empty", "At least one option ID is required.");
+
+        var requestedIds = new List<Guid>(request.OrderedOptionIds.Count);
+        var seen = new HashSet<Guid>();
+
+        foreach (var encryptedId in request.OrderedOptionIds)
         {
-            var optionId = _idEncryption.Decrypt(request.OrderedOptionIds[i]);
-            if (optionId == Guid.Empty) continue;
+            var optionId = _idEncryption.Decrypt(encryptedId);
+            if (optionId == Guid.Empty)
+                return Error.Validation("invalid_option_id", "One or more option IDs are invalid.");
 
-            var option = await _optionRepo.GetByIdAsync(optionId, ct);
-            if (option is null) continue;
+            if (!seen.Add(optionId))
+                return Error.Validation("duplicate_option_id", "Option order contains duplicate IDs.");
 
-            option.SortOrder = i;
+            requestedIds.Add(optionId);
+        }
+
+        var options = await _optionRepo.GetTrackedByQuestionAsync(questionId, ct);
+        if (options.Count == 0)
+            return Error.NotFound("question_options_not_found", "No active options were found for this question.");
+
+        if (options.Count != requestedIds.Count)
+            return Error.Conflict("option_order_mismatch", "Option order is stale. Refresh and retry.");
+
+        var optionsById = options.ToDictionary(o => o.Id);
+        if (requestedIds.Any(id => !optionsById.ContainsKey(id)))
+            return Error.Conflict("option_order_mismatch", "Option order contains unknown or deleted options.");
+
+        for (var i = 0; i < requestedIds.Count; i++)
+        {
+            optionsById[requestedIds[i]].SortOrder = i;
         }
 
         await _unitOfWork.SaveChangesAsync(ct);

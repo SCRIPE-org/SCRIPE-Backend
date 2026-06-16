@@ -13,6 +13,11 @@ public interface IOnboardingAnswerOptionRepository : IRepository<OnboardingAnswe
         Guid questionId,
         CancellationToken ct = default);
 
+    /// <summary>Get all active options for a question as tracked entities for mutation workflows.</summary>
+    Task<IReadOnlyList<OnboardingAnswerOption>> GetTrackedByQuestionAsync(
+        Guid questionId,
+        CancellationToken ct = default);
+
     /// <summary>Get an option with its Conditions eagerly loaded.</summary>
     Task<OnboardingAnswerOption?> GetWithConditionsAsync(
         Guid optionId,

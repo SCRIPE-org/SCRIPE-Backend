@@ -1,26 +1,30 @@
+using Core.Application.Helpers;
+using Core.Application.Settings;
+using Entitlements.Application.Constants;
 using Entitlements.Domain.Interfaces;
-using Microsoft.Extensions.Configuration;
+using Entitlements.Infrastructure.Payment;
+using Microsoft.Extensions.Options;
+using Stripe;
 using Stripe.Checkout;
 
 namespace Entitlements.Infrastructure.Services;
 
 /// <summary>
-/// Infrastructure implementation of <see cref="IStripeCheckoutService"/>.
-/// Creates a Stripe Checkout session for pre-registration platform signups.
-///
-/// Security note: The Stripe secret key is read from IConfiguration at call-time
-/// to respect the key set globally at startup in DependencyInjection.cs (M-05 pattern).
+/// Creates Stripe Checkout sessions for direct pre-registration platform signups.
 /// </summary>
 public class StripeCheckoutService : IStripeCheckoutService
 {
-    private readonly IConfiguration _config;
+    private readonly StripeSettings _settings;
+    private readonly BrandingSettings _branding;
 
-    public StripeCheckoutService(IConfiguration config)
+    public StripeCheckoutService(
+        IOptions<StripeSettings> settings,
+        IOptions<BrandingSettings> branding)
     {
-        _config = config;
+        _settings = settings.Value;
+        _branding = branding.Value;
     }
 
-    /// <inheritdoc />
     public async Task<StripeCheckoutResult> CreateCheckoutSessionAsync(
         string editionId,
         string billingCycle,
@@ -33,24 +37,40 @@ public class StripeCheckoutService : IStripeCheckoutService
         string pendingSessionId,
         CancellationToken ct = default)
     {
-        // M-05 note: ApiKey is already set globally at startup via DependencyInjection.cs.
-        // This guard is a safety net for environments where the module starts in isolation.
-        var secretKey = _config["Stripe:SecretKey"];
-        if (!string.IsNullOrWhiteSpace(secretKey))
+        if (!string.IsNullOrWhiteSpace(_settings.SecretKey))
         {
-            Stripe.StripeConfiguration.ApiKey = secretKey;
+            StripeConfiguration.ApiKey = _settings.SecretKey;
         }
 
-        if (string.IsNullOrWhiteSpace(Stripe.StripeConfiguration.ApiKey))
+        if (string.IsNullOrWhiteSpace(StripeConfiguration.ApiKey))
             throw new InvalidOperationException(
                 "Stripe:SecretKey is not configured. Add it to appsettings.json under Stripe:SecretKey.");
 
-        var lineDescription = companyName is not null ? $"For {companyName}" : null;
+        var normalizedCurrency = currency.Trim().ToLowerInvariant();
+        var normalizedBillingCycle = billingCycle.Trim();
+        var isLifetime = normalizedBillingCycle.Equals("Lifetime", StringComparison.OrdinalIgnoreCase);
+        var interval = normalizedBillingCycle.Equals("Yearly", StringComparison.OrdinalIgnoreCase)
+            ? "year"
+            : "month";
+
+        var metadataPrefix = string.IsNullOrWhiteSpace(_branding.MetricsPrefix)
+            ? "scripe"
+            : _branding.MetricsPrefix.Trim();
+
+        var metadata = new Dictionary<string, string>
+        {
+            [StripeMetadataKeys.CheckoutFlow(metadataPrefix)] = StripeMetadataKeys.DirectSignupFlow,
+            [StripeMetadataKeys.PendingSignupSessionId(metadataPrefix)] = pendingSessionId,
+            [StripeMetadataKeys.EditionId(metadataPrefix)] = editionId,
+            [StripeMetadataKeys.BillingCycle(metadataPrefix)] = normalizedBillingCycle,
+            [StripeMetadataKeys.Currency(metadataPrefix)] = normalizedCurrency.ToUpperInvariant(),
+        };
 
         var options = new SessionCreateOptions
         {
             PaymentMethodTypes = new List<string> { "card" },
-            Mode = "payment",
+            Mode = isLifetime ? "payment" : "subscription",
+            ClientReferenceId = pendingSessionId,
             CustomerEmail = contactEmail,
             LineItems = new List<SessionLineItemOptions>
             {
@@ -59,28 +79,48 @@ public class StripeCheckoutService : IStripeCheckoutService
                     Quantity = 1,
                     PriceData = new SessionLineItemPriceDataOptions
                     {
-                        Currency = currency.ToLowerInvariant(),
-                        UnitAmountDecimal = amount * 100,
+                        Currency = normalizedCurrency,
+                        UnitAmount = CurrencyHelper.ToSmallestUnit(amount, normalizedCurrency),
+                        Recurring = isLifetime
+                            ? null
+                            : new SessionLineItemPriceDataRecurringOptions
+                            {
+                                Interval = interval,
+                            },
                         ProductData = new SessionLineItemPriceDataProductDataOptions
                         {
-                            Name = $"SCRIPE {billingCycle} Plan",
-                            Description = lineDescription,
+                            Name = $"SCRIPE {normalizedBillingCycle} Plan",
+                            Description = string.IsNullOrWhiteSpace(companyName)
+                                ? null
+                                : $"For {companyName.Trim()}",
                         },
                     },
                 },
             },
             SuccessUrl = successUrl,
             CancelUrl = cancelUrl,
-            Metadata = new Dictionary<string, string>
-            {
-                ["pendingSessionId"] = pendingSessionId,
-                ["editionId"] = editionId,
-                ["billingCycle"] = billingCycle,
-            },
+            Metadata = metadata,
+            SubscriptionData = isLifetime
+                ? null
+                : new SessionSubscriptionDataOptions
+                {
+                    Metadata = metadata,
+                },
+            InvoiceCreation = isLifetime
+                ? new SessionInvoiceCreationOptions
+                {
+                    Enabled = true,
+                }
+                : null,
         };
 
         var service = new SessionService();
-        var session = await service.CreateAsync(options, cancellationToken: ct);
+        var requestOptions = new RequestOptions
+        {
+            IdempotencyKey = $"signup-checkout-{pendingSessionId}",
+        };
+
+        var session = await service.CreateAsync(options, requestOptions, cancellationToken: ct);
 
         return new StripeCheckoutResult(session.Id, session.Url);
     }

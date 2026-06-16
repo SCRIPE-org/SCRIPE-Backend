@@ -58,7 +58,14 @@ public class StripeWebhooksController : ControllerBase
         if (result.IsSuccess)
             return Ok(new { received = true });
 
-        // Return 400 only for signature failures — Stripe should not retry these
-        return BadRequest(new { error = result.Error.Message });
+        if (result.Error.Code == "Webhook.InvalidSignature")
+            return BadRequest(new { error = result.Error.Message });
+
+        if (result.Error.Code == "Billing.DirectCheckoutFulfillmentFailed")
+            return Ok(new { received = true, requiresReview = true });
+
+        return StatusCode(
+            StatusCodes.Status500InternalServerError,
+            new { error = "Webhook processing failed" });
     }
 }

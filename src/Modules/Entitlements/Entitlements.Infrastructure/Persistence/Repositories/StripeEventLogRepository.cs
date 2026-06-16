@@ -21,4 +21,12 @@ public class StripeEventLogRepository
         return await DbSet
             .AnyAsync(e => e.StripeEventId == stripeEventId, ct);
     }
+
+    public async Task<StripeEventLog?> GetByEventIdAsync(
+        string stripeEventId,
+        CancellationToken ct = default)
+    {
+        return await DbSet
+            .FirstOrDefaultAsync(e => e.StripeEventId == stripeEventId, ct);
+    }
 }

@@ -1,4 +1,5 @@
 using FluentValidation;
+using Entitlements.Application.Commands.Onboarding;
 
 namespace Entitlements.Application.Commands.Onboarding.Questions.CreateOnboardingQuestion;
 
@@ -82,6 +83,11 @@ public sealed class CreateOnboardingQuestionCommandValidator
             o.RuleFor(opt => opt.IconKey)
                 .MaximumLength(100)
                 .When(opt => opt.IconKey != null);
+
+            o.RuleFor(opt => opt.SignalWeight)
+                .InclusiveBetween(
+                    OnboardingOptionValidation.MinSignalWeight,
+                    OnboardingOptionValidation.MaxSignalWeight);
         });
     }
 }
