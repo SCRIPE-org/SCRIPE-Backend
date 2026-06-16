@@ -45,7 +45,7 @@ public class AnalyticsController(
     /// TenantId = null → platform-wide analytics.
     /// </summary>
     [HttpGet("overview")]
-    [PermissionRequired("analytics.view")]
+    [PermissionRequired("revenue_analytics.view")]
     [ProducesResponseType(typeof(AnalyticsOverviewResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetOverview(
         [FromQuery] DateTime? from = null,
@@ -73,7 +73,7 @@ public class AnalyticsController(
     /// Get MRR movement waterfall by month (new, expansion, contraction, churn, reactivation).
     /// </summary>
     [HttpGet("mrr-movement")]
-    [PermissionRequired("analytics.view")]
+    [PermissionRequired("revenue_analytics.view")]
     [ProducesResponseType(typeof(MrrMovementResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetMrrMovement(
         [FromQuery] DateTime? from = null,
@@ -101,7 +101,7 @@ public class AnalyticsController(
     /// Get tenant cohort retention matrix.
     /// </summary>
     [HttpGet("cohort")]
-    [PermissionRequired("analytics.view")]
+    [PermissionRequired("revenue_analytics.view")]
     [ProducesResponseType(typeof(CohortAnalysisResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetCohortAnalysis(
         [FromQuery] DateTime? cohortStart = null,
@@ -129,7 +129,7 @@ public class AnalyticsController(
     /// Get LTV prediction per edition.
     /// </summary>
     [HttpGet("ltv")]
-    [PermissionRequired("analytics.view")]
+    [PermissionRequired("revenue_analytics.view")]
     [ProducesResponseType(typeof(LtvAnalysisResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetLtvByEdition(
         [FromQuery] string? tenantId = null,
@@ -155,7 +155,7 @@ public class AnalyticsController(
     /// Get MRR projection (3/6/12 months) with confidence band.
     /// </summary>
     [HttpGet("forecast")]
-    [PermissionRequired("analytics.view")]
+    [PermissionRequired("revenue_analytics.view")]
     [ProducesResponseType(typeof(RevenueForecastResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetForecast(
         [FromQuery] int forecastMonths = 6,
@@ -182,7 +182,7 @@ public class AnalyticsController(
     /// Get paginated tenant health scores with risk level filtering.
     /// </summary>
     [HttpGet("health")]
-    [PermissionRequired("analytics.view_health")]
+    [PermissionRequired("revenue_analytics.view_health")]
     [ProducesResponseType(typeof(TenantHealthScoresPagedResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetHealthScores(
         [FromQuery] int page = 1,
@@ -206,7 +206,7 @@ public class AnalyticsController(
     /// Get detailed health breakdown for a single tenant.
     /// </summary>
     [HttpGet("health/{tenantId}")]
-    [PermissionRequired("analytics.view_health")]
+    [PermissionRequired("revenue_analytics.view_health")]
     [ProducesResponseType(typeof(TenantHealthScoreResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetHealthById(
@@ -228,7 +228,7 @@ public class AnalyticsController(
     /// Get the current admin's analytics report preference.
     /// </summary>
     [HttpGet("report-preference")]
-    [PermissionRequired("analytics.manage_reports")]
+    [PermissionRequired("revenue_analytics.manage_reports")]
     [ProducesResponseType(typeof(ReportPreferenceResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetReportPreference(
         CancellationToken ct = default)
@@ -244,7 +244,7 @@ public class AnalyticsController(
     /// Update the current admin's analytics report preference.
     /// </summary>
     [HttpPut("report-preference")]
-    [PermissionRequired("analytics.manage_reports")]
+    [PermissionRequired("revenue_analytics.manage_reports")]
     [ProducesResponseType(typeof(ReportPreferenceResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> UpdateReportPreference(
@@ -273,7 +273,7 @@ public class AnalyticsController(
     /// Export analytics data in requested format (CSV, Excel, PDF).
     /// </summary>
     [HttpPost("export")]
-    [PermissionRequired("analytics.export")]
+    [PermissionRequired("revenue_analytics.export")]
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Export(
@@ -318,7 +318,7 @@ public class AnalyticsController(
     /// Generate on-demand analytics PDF report.
     /// </summary>
     [HttpPost("generate-report")]
-    [PermissionRequired("analytics.manage_reports")]
+    [PermissionRequired("revenue_analytics.manage_reports")]
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
     public async Task<IActionResult> GenerateReport(
         [FromBody] GenerateAnalyticsReportRequest request,
