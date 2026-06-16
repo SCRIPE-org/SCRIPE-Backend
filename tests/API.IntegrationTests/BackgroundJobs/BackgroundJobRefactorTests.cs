@@ -250,6 +250,8 @@ public sealed class BackgroundJobRefactorTests
                 ["DistributedLock:Provider"] = "Memory",
                 ["Jwt:Secret"] = "test-secret-key-minimum-32-characters",
                 ["Email:Mode"] = "Dev",
+                ["Stripe:Enabled"] = "true",
+                ["PaymentGateways:DefaultGateway"] = "Stripe",
             })
             .Build();
     }
