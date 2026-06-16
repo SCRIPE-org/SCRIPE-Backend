@@ -314,6 +314,11 @@ public sealed class EntitlementsPermissionProvider : IModulePermissionProvider
                 "تكوين تفضيلات التقارير التحليلية المجدولة وتصدير البيانات.",
                 "Manage Analytics Reports", "إدارة تقارير التحليلات",
                 "Revenue Analytics", "Entitlements", "Entitlements.Analytics.Enabled"),
+            new("revenue_analytics", "export",
+                "Export revenue analytics reports and raw data.",
+                "تصدير تقارير تحليلات الإيرادات والبيانات الخام.",
+                "Export Analytics", "تصدير التحليلات",
+                "Revenue Analytics", "Entitlements", "Entitlements.Analytics.Enabled"),
 
             // ═══ TENANT PAYMENT GATEWAYS (self-service) ═══
             new("tenant_payment_gateways", "view",

@@ -172,6 +172,7 @@ public sealed class AssignEditionSelfServiceCommandHandler(
                 AllowPromotionCodes = true,                    // promo codes ONLY on Stripe's page
                 SuccessUrl = $"{fe}/signup/finalize?session_id={{CHECKOUT_SESSION_ID}}",
                 CancelUrl = $"{fe}/signup?canceled=1",
+                IdempotencyKey = $"self-service-checkout-{subscription.Id:N}",
                 Metadata = new Dictionary<string, string>
                 {
                     // R9: tenant + subscription correlation only — NEVER the signupRef
@@ -187,7 +188,11 @@ public sealed class AssignEditionSelfServiceCommandHandler(
                     editionId);
             }
 
-            var gateway = gatewayResolver.Resolve(PaymentGatewayType.Stripe);
+            var currencyStr = pricing.Currency.ToString().ToUpperInvariant();
+            var isMena = currencyStr is "EGP" or "SAR" or "AED" or "PKR" or "OMR" or "QAR" or "KWD" or "BHD";
+
+            var gatewayType = isMena ? PaymentGatewayType.Paymob : PaymentGatewayType.Stripe;
+            var gateway = gatewayResolver.Resolve(gatewayType);
             var session = await gateway.CreateCheckoutSessionAsync(checkoutRequest, ct);
 
             // ── 3. Store the correlation key (R9) ──

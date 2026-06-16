@@ -80,6 +80,12 @@ public record CheckoutRequest
     /// false for admin payment links whose amount already bakes in a discount.
     /// </summary>
     public bool AllowPromotionCodes { get; init; }
+
+    /// <summary>
+    /// Optional gateway request idempotency key for checkout-session creation.
+    /// Use a deterministic business key so transport retries do not create duplicate hosted sessions.
+    /// </summary>
+    public string? IdempotencyKey { get; init; }
 }
 
 /// <summary>
@@ -199,6 +205,27 @@ public record GatewayCheckoutSessionInfo
 
     /// <summary>Gateway customer ID, if any.</summary>
     public string? GatewayCustomerId { get; init; }
+
+    /// <summary>Gateway payment intent ID, if any.</summary>
+    public string? GatewayPaymentIntentId { get; init; }
+
+    /// <summary>Gateway invoice ID, if any.</summary>
+    public string? GatewayInvoiceId { get; init; }
+
+    /// <summary>Checkout mode, for example "payment" or "subscription".</summary>
+    public string? Mode { get; init; }
+
+    /// <summary>ISO 4217 currency code reported by the gateway.</summary>
+    public string? Currency { get; init; }
+
+    /// <summary>Gateway total amount converted to major units using currency rules.</summary>
+    public decimal? AmountTotal { get; init; }
+
+    /// <summary>Gateway discount amount converted to major units using currency rules.</summary>
+    public decimal? AmountDiscount { get; init; }
+
+    /// <summary>Safe metadata attached when SCRIPE created the checkout session.</summary>
+    public Dictionary<string, string> Metadata { get; init; } = new();
 }
 
 /// <summary>
