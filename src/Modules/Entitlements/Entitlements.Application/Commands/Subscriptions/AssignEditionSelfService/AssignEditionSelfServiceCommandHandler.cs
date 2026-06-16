@@ -172,6 +172,7 @@ public sealed class AssignEditionSelfServiceCommandHandler(
                 AllowPromotionCodes = true,                    // promo codes ONLY on Stripe's page
                 SuccessUrl = $"{fe}/signup/finalize?session_id={{CHECKOUT_SESSION_ID}}",
                 CancelUrl = $"{fe}/signup?canceled=1",
+                IdempotencyKey = $"self-service-checkout-{subscription.Id:N}",
                 Metadata = new Dictionary<string, string>
                 {
                     // R9: tenant + subscription correlation only — NEVER the signupRef

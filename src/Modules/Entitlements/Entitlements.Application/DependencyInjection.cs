@@ -25,6 +25,7 @@ public static class DependencyInjection
 
         // Application Services
         services.AddScoped<IEditionConstraintValidator, EditionConstraintValidator>();
+        services.AddScoped<IDirectSignupCheckoutRecoveryService, DirectSignupCheckoutRecoveryService>();
 
         // Required for AssignEditionSelfServiceCommandHandler composition pattern
         services.AddScoped<AssignEditionCommandHandler>();

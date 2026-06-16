@@ -13,6 +13,12 @@ public interface IPendingSignupSessionRepository : IRepository<Entities.PendingS
     /// <summary>Return all sessions that are still "Pending" but whose ExpiresAt has passed.</summary>
     Task<IReadOnlyList<Entities.PendingSignupSession>> GetExpiredAsync(CancellationToken ct = default);
 
+    /// <summary>Return checkout-created sessions old enough for gateway read-back reconciliation.</summary>
+    Task<IReadOnlyList<Entities.PendingSignupSession>> GetAwaitingCheckoutReadBackAsync(
+        DateTime cutoffUtc,
+        int take,
+        CancellationToken ct = default);
+
     /// <summary>Return sessions stuck in Processing after the supplied cutoff.</summary>
     Task<IReadOnlyList<Entities.PendingSignupSession>> GetStaleProcessingAsync(
         DateTime cutoffUtc,

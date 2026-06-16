@@ -4,6 +4,7 @@ using Entitlements.Application.Commands.Subscriptions.AssignEdition;
 using Entitlements.Domain.Entities;
 using Identity.Application.Commands.Tenant;
 using AstraFlow.Mediator;
+using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
 
 namespace Identity.Infrastructure.Services;
@@ -22,11 +23,19 @@ namespace Identity.Infrastructure.Services;
 public sealed class TenantProvisioner : ITenantProvisioner
 {
     private readonly ISender _mediator;
+    private readonly ITenantRepository _tenantRepository;
+    private readonly IIdEncryptionService _idEncryption;
     private readonly ILogger<TenantProvisioner> _logger;
 
-    public TenantProvisioner(ISender mediator, ILogger<TenantProvisioner> logger)
+    public TenantProvisioner(
+        ISender mediator,
+        ITenantRepository tenantRepository,
+        IIdEncryptionService idEncryption,
+        ILogger<TenantProvisioner> logger)
     {
         _mediator = mediator;
+        _tenantRepository = tenantRepository;
+        _idEncryption = idEncryption;
         _logger = logger;
     }
 
@@ -63,8 +72,24 @@ public sealed class TenantProvisioner : ITenantProvisioner
             ), ct);
 
         if (!createResult.IsSuccess)
+        {
+            var recovered = await TryRecoverDirectSignupTenantAsync(
+                name,
+                code,
+                adminEmail,
+                encryptedEditionId,
+                subscriptionType,
+                currency,
+                negotiatedAmount,
+                negotiatedCurrency,
+                ct);
+
+            if (recovered is not null)
+                return recovered;
+
             throw new InvalidOperationException(
                 $"Tenant provisioning failed (phase 1): {createResult.Error?.Message ?? "unknown error"}");
+        }
 
         var r = createResult.Value!;
 
@@ -146,5 +171,85 @@ public sealed class TenantProvisioner : ITenantProvisioner
         if (string.IsNullOrEmpty(slug)) slug = "tenant";
 
         return slug;
+    }
+
+    private async Task<TenantProvisionResult?> TryRecoverDirectSignupTenantAsync(
+        string name,
+        string? code,
+        string adminEmail,
+        string encryptedEditionId,
+        string? subscriptionType,
+        string? currency,
+        decimal? negotiatedAmount,
+        string? negotiatedCurrency,
+        CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(code) ||
+            !code.StartsWith("signup-", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var existingTenant = await _tenantRepository.GetByCodeAsync(code, ct);
+        if (existingTenant is null)
+            return null;
+
+        var encryptedTenantId = _idEncryption.Encrypt(existingTenant.Id);
+        string? subscriptionId = null;
+        string? editionAssignmentError = null;
+
+        try
+        {
+            var currency_ = Enum.TryParse<Currency>(currency ?? "USD", ignoreCase: true, out var cur)
+                ? cur : Currency.USD;
+
+            SubscriptionType? subType = null;
+            if (!string.IsNullOrWhiteSpace(subscriptionType) &&
+                Enum.TryParse<SubscriptionType>(subscriptionType, ignoreCase: true, out var parsed))
+                subType = parsed;
+
+            var assignResult = await _mediator.Send(
+                new AssignEditionCommand(
+                    TenantId: encryptedTenantId,
+                    EditionId: encryptedEditionId,
+                    Type: subType,
+                    EndDate: null,
+                    Currency: currency_,
+                    SkipPayment: true,
+                    NegotiatedAmount: negotiatedAmount,
+                    NegotiatedCurrency: negotiatedCurrency
+                ), ct);
+
+            if (assignResult.IsSuccess)
+            {
+                subscriptionId = assignResult.Value;
+            }
+            else
+            {
+                editionAssignmentError = assignResult.Error?.Message
+                    ?? "Existing direct-signup tenant recovered; subscription lookup required.";
+            }
+        }
+        catch (Exception ex)
+        {
+            editionAssignmentError = ex.Message;
+            _logger.LogWarning(ex,
+                "Recovered direct-signup tenant {TenantId} but edition assignment retry failed",
+                existingTenant.Id);
+        }
+
+        _logger.LogWarning(
+            "Recovered existing direct-signup tenant by deterministic code. TenantId={TenantId}, Code={Code}, HasSubscriptionId={HasSubscriptionId}",
+            existingTenant.Id, code, !string.IsNullOrWhiteSpace(subscriptionId));
+
+        return new TenantProvisionResult(
+            TenantId: encryptedTenantId,
+            AdminId: string.Empty,
+            AdminUsername: $"{code}_admin",
+            AdminEmail: adminEmail.Trim().ToLowerInvariant(),
+            AccountSetupUrl: string.Empty,
+            SubscriptionId: subscriptionId,
+            EditionAssignmentError: editionAssignmentError
+        );
     }
 }

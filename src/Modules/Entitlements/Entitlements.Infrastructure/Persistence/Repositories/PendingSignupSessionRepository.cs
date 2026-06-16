@@ -31,6 +31,21 @@ public class PendingSignupSessionRepository
             .ToListAsync(ct);
     }
 
+    public async Task<IReadOnlyList<PendingSignupSession>> GetAwaitingCheckoutReadBackAsync(
+        DateTime cutoffUtc,
+        int take,
+        CancellationToken ct = default)
+    {
+        return await AsQueryable()
+            .Where(s => (s.Status == "Pending" || s.Status == "CheckoutCreated") &&
+                        s.SessionId != string.Empty &&
+                        s.ExpiresAt >= DateTime.UtcNow &&
+                        (s.ModifiedAt ?? s.CreatedAt) < cutoffUtc)
+            .OrderBy(s => s.CreatedAt)
+            .Take(Math.Clamp(take, 1, 500))
+            .ToListAsync(ct);
+    }
+
     public async Task<IReadOnlyList<PendingSignupSession>> GetStaleProcessingAsync(
         DateTime cutoffUtc,
         CancellationToken ct = default)

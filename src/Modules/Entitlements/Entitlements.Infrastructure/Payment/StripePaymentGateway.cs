@@ -76,6 +76,10 @@ public class StripePaymentGateway : IPaymentGateway
                 Quantity = 1,
             };
 
+        var metadata = new Dictionary<string, string>(request.Metadata);
+        AddStandardCheckoutMetadata(metadata, _branding.MetricsPrefix, request);
+        AddStandardCheckoutMetadata(metadata, _settings.MetadataPrefix, request);
+
         var options = new Stripe.Checkout.SessionCreateOptions
         {
             Mode = isLifetime ? "payment" : "subscription",
@@ -92,12 +96,7 @@ public class StripePaymentGateway : IPaymentGateway
             CancelUrl = !string.IsNullOrEmpty(request.CancelUrl)
                 ? request.CancelUrl
                 : _settings.CancelUrl,
-            Metadata = new Dictionary<string, string>(request.Metadata)
-            {
-                [StripeMetadataKeys.SubscriptionId(_settings.MetadataPrefix)] = request.SubscriptionId.ToString(),
-                [StripeMetadataKeys.TenantId(_settings.MetadataPrefix)] = request.TenantId.ToString(),
-                [StripeMetadataKeys.EditionId(_settings.MetadataPrefix)] = request.EditionId.ToString(),
-            },
+            Metadata = metadata,
         };
 
         // Self-service trial: card collected now, first charge at trial end (Stripe-native trial).
@@ -129,7 +128,11 @@ public class StripePaymentGateway : IPaymentGateway
         try
         {
             var service = new Stripe.Checkout.SessionService();
-            var session = await service.CreateAsync(options, cancellationToken: ct);
+            var requestOptions = string.IsNullOrWhiteSpace(request.IdempotencyKey)
+                ? null
+                : new RequestOptions { IdempotencyKey = request.IdempotencyKey };
+
+            var session = await service.CreateAsync(options, requestOptions, cancellationToken: ct);
 
             _logger.LogInformation(
                 "Stripe checkout session created: {SessionId} for Subscription {SubscriptionId}",
@@ -523,6 +526,13 @@ public class StripePaymentGateway : IPaymentGateway
             if (session == null)
                 return null;
 
+            var metadata = new Dictionary<string, string>();
+            if (session.Metadata != null)
+            {
+                foreach (var kvp in session.Metadata)
+                    metadata[kvp.Key] = kvp.Value;
+            }
+
             return new GatewayCheckoutSessionInfo
             {
                 SessionId = session.Id,
@@ -531,6 +541,17 @@ public class StripePaymentGateway : IPaymentGateway
                 Url = session.Url,                                 // null once not open
                 GatewaySubscriptionId = session.SubscriptionId,
                 GatewayCustomerId = session.CustomerId,
+                GatewayPaymentIntentId = session.PaymentIntentId,
+                GatewayInvoiceId = session.InvoiceId,
+                Mode = session.Mode,
+                Currency = session.Currency,
+                AmountTotal = session.AmountTotal.HasValue
+                    ? CurrencyHelper.FromSmallestUnit(session.AmountTotal.Value, session.Currency ?? "usd")
+                    : null,
+                AmountDiscount = session.TotalDetails?.AmountDiscount > 0
+                    ? CurrencyHelper.FromSmallestUnit(session.TotalDetails.AmountDiscount, session.Currency ?? "usd")
+                    : null,
+                Metadata = metadata,
             };
         }
         catch (StripeException ex)
@@ -618,5 +639,19 @@ public class StripePaymentGateway : IPaymentGateway
             throw new InvalidOperationException(
                 "Stripe SecretKey is not configured. Set 'Stripe:SecretKey' in appsettings.json.");
         }
+    }
+
+    private static void AddStandardCheckoutMetadata(
+        Dictionary<string, string> metadata,
+        string? prefix,
+        CheckoutRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(prefix))
+            return;
+
+        var normalizedPrefix = prefix.Trim();
+        metadata[StripeMetadataKeys.SubscriptionId(normalizedPrefix)] = request.SubscriptionId.ToString();
+        metadata[StripeMetadataKeys.TenantId(normalizedPrefix)] = request.TenantId.ToString();
+        metadata[StripeMetadataKeys.EditionId(normalizedPrefix)] = request.EditionId.ToString();
     }
 }

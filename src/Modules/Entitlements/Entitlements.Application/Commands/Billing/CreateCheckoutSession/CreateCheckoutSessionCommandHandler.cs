@@ -190,6 +190,7 @@ public sealed class CreateCheckoutSessionCommandHandler
             PromotionCode = request.PromoCode,
             SuccessUrl = request.SuccessUrl,
             CancelUrl = request.CancelUrl,
+            IdempotencyKey = $"tenant-checkout-{subscription.Id:N}",
             Metadata = metadata
         };
 

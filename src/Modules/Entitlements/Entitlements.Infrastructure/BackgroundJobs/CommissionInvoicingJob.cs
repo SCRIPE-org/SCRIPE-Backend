@@ -244,7 +244,7 @@ public sealed class CommissionInvoicingJob : IAutoRegisteredJob
             if (activeSub.PaymentGateway == Core.Domain.Enums.PaymentGatewayType.Paymob)
             {
                 var paymobHttp = sp.GetRequiredService<Entitlements.Infrastructure.Payment.PaymobPlatformCharger>();
-                
+
                 // Resolve currency decimals
                 var decimals = currency is "BHD" or "KWD" or "OMR" or "JOD" ? 3 : (currency is "JPY" or "KRW" ? 0 : 2);
                 var amountCents = (long)(amount * (decimal)Math.Pow(10, decimals));
