@@ -193,57 +193,101 @@ public sealed class CommissionInvoicingJob : IAutoRegisteredJob
                 return false;
             }
 
-            // Only charge if Stripe is the payment gateway for their platform subscription
-            if (activeSub.PaymentGateway != Core.Domain.Enums.PaymentGatewayType.Stripe)
+            var amount = invoice.TotalCommission;
+            var currency = invoice.Currency.ToString().ToUpperInvariant();
+
+            // ── PATH A: Stripe Auto-Charge ──────────────────────
+            if (activeSub.PaymentGateway == Core.Domain.Enums.PaymentGatewayType.Stripe)
             {
+                var amountCents = (long)(amount * 100);
+                var piService = new PaymentIntentService();
+                var pi = await piService.CreateAsync(new PaymentIntentCreateOptions
+                {
+                    Amount = amountCents,
+                    Currency = currency.ToLowerInvariant(),
+                    Customer = activeSub.GatewayCustomerId,
+                    Description = $"Platform Commission — {invoice.InvoiceNumber} ({invoice.PeriodStart:MMM yyyy})",
+                    Metadata = new Dictionary<string, string>
+                    {
+                        ["commission_invoice_id"] = invoice.Id.ToString(),
+                        ["invoice_number"] = invoice.InvoiceNumber,
+                        ["tenant_id"] = tenantId.ToString(),
+                    },
+                    OffSession = true,
+                    Confirm = true,
+                    PaymentMethodTypes = new List<string> { "card" },
+                }, cancellationToken: ct);
+
+                if (pi.Status is "succeeded")
+                {
+                    invoice.Status = CommissionInvoiceStatus.Paid;
+                    invoice.PaidAt = DateTime.UtcNow;
+                    invoice.ChargeGatewayTxId = pi.Id;
+                    invoice.AutoChargeAttempts++;
+                    invoice.LastChargeAttemptAt = DateTime.UtcNow;
+                    invoiceRepo.Update(invoice);
+                    await uow.SaveChangesAsync(ct);
+
+                    logger.LogInformation(
+                        "Commission invoice {InvoiceNumber} auto-charged successfully via Stripe (PI: {PiId})",
+                        invoice.InvoiceNumber, pi.Id);
+
+                    return true;
+                }
                 logger.LogWarning(
-                    "Tenant {TenantId} platform subscription uses {Gateway}, not Stripe — manual invoice will be sent",
-                    tenantId, activeSub.PaymentGateway);
+                    "Stripe commission auto-charge for {InvoiceNumber} requires action (Status: {Status})",
+                    invoice.InvoiceNumber, pi.Status);
                 return false;
             }
 
-            var amountCents = (long)(invoice.TotalCommission * 100);
-            var currency = invoice.Currency.ToString().ToLowerInvariant();
-
-            var piService = new PaymentIntentService();
-            var pi = await piService.CreateAsync(new PaymentIntentCreateOptions
+            // ── PATH B: Paymob Auto-Charge ──────────────────────
+            if (activeSub.PaymentGateway == Core.Domain.Enums.PaymentGatewayType.Paymob)
             {
-                Amount = amountCents,
-                Currency = currency,
-                Customer = activeSub.GatewayCustomerId,
-                Description = $"Platform Commission — {invoice.InvoiceNumber} ({invoice.PeriodStart:MMM yyyy})",
-                Metadata = new Dictionary<string, string>
-                {
-                    ["commission_invoice_id"] = invoice.Id.ToString(),
-                    ["invoice_number"] = invoice.InvoiceNumber,
-                    ["tenant_id"] = tenantId.ToString(),
-                },
-                OffSession = true,
-                Confirm = true,
-                PaymentMethodTypes = new List<string> { "card" },
-            });
-
-            if (pi.Status is "succeeded")
-            {
-                invoice.Status = CommissionInvoiceStatus.Paid;
-                invoice.PaidAt = DateTime.UtcNow;
-                invoice.ChargeGatewayTxId = pi.Id;
-                invoice.AutoChargeAttempts++;
-                invoice.LastChargeAttemptAt = DateTime.UtcNow;
-                invoiceRepo.Update(invoice);
-                await uow.SaveChangesAsync(ct);
+                var paymobHttp = sp.GetRequiredService<Entitlements.Infrastructure.Payment.PaymobPlatformCharger>();
+                
+                // Resolve currency decimals
+                var decimals = currency is "BHD" or "KWD" or "OMR" or "JOD" ? 3 : (currency is "JPY" or "KRW" ? 0 : 2);
+                var amountCents = (long)(amount * (decimal)Math.Pow(10, decimals));
 
                 logger.LogInformation(
-                    "Commission invoice {InvoiceNumber} auto-charged successfully (PI: {PiId})",
-                    invoice.InvoiceNumber, pi.Id);
+                    "Attempting Paymob token charge for commission invoice {InvoiceNumber} (Tenant: {TenantId}, Amount: {AmountCents} {Currency})",
+                    invoice.InvoiceNumber, tenantId, amountCents, currency);
 
-                return true;
+                var result = await paymobHttp.ChargeTokenAsync(activeSub.GatewayCustomerId, amountCents, currency, ct);
+
+                if (result.Success)
+                {
+                    invoice.Status = CommissionInvoiceStatus.Paid;
+                    invoice.PaidAt = DateTime.UtcNow;
+                    invoice.ChargeGatewayTxId = result.TransactionId;
+                    invoice.AutoChargeAttempts++;
+                    invoice.LastChargeAttemptAt = DateTime.UtcNow;
+                    invoiceRepo.Update(invoice);
+                    await uow.SaveChangesAsync(ct);
+
+                    logger.LogInformation(
+                        "Commission invoice {InvoiceNumber} auto-charged successfully via Paymob (Tx: {TxId})",
+                        invoice.InvoiceNumber, result.TransactionId);
+
+                    return true;
+                }
+
+                logger.LogWarning(
+                    "Paymob commission charge failed for invoice {InvoiceNumber}: {Reason}",
+                    invoice.InvoiceNumber, result.FailureReason);
+
+                invoice.AutoChargeAttempts++;
+                invoice.LastChargeAttemptAt = DateTime.UtcNow;
+                invoice.LastChargeFailureReason = result.FailureReason;
+                invoice.NextRetryAt = DateTime.UtcNow.AddDays(3);
+                invoiceRepo.Update(invoice);
+                await uow.SaveChangesAsync(ct);
+                return false;
             }
 
-            // Payment requires further action (3DS etc) — fall to pending
             logger.LogWarning(
-                "Commission auto-charge for {InvoiceNumber} requires action (Status: {Status})",
-                invoice.InvoiceNumber, pi.Status);
+                "Tenant {TenantId} platform subscription uses unsupported auto-charge gateway: {Gateway}",
+                tenantId, activeSub.PaymentGateway);
         }
         catch (StripeException ex)
         {
