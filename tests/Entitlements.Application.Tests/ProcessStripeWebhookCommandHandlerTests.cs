@@ -1,4 +1,6 @@
 using Entitlements.Application.Commands.Billing.ProcessStripeWebhook;
+using Entitlements.Application.Commands.Billing.ProcessStripeWebhook.SubHandlers;
+using Entitlements.Application.Services;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
@@ -44,6 +46,7 @@ public class ProcessStripeWebhookCommandHandlerTests
     private readonly ITenantUrlResolver _urlResolver = Substitute.For<ITenantUrlResolver>();
     private readonly IDunningNotificationRepository _dunningRepo = Substitute.For<IDunningNotificationRepository>();
     private readonly IIdEncryptionService _enc = Substitute.For<IIdEncryptionService>();
+    private readonly ISender _mediator = Substitute.For<ISender>();
     private readonly ILogger<ProcessStripeWebhookCommandHandler> _logger =
         Substitute.For<ILogger<ProcessStripeWebhookCommandHandler>>();
 
@@ -60,17 +63,82 @@ public class ProcessStripeWebhookCommandHandlerTests
         _emailSender.ForRole(Arg.Any<EmailSenderRole>()).Returns(_emailSender);
 
         _sut = new ProcessStripeWebhookCommandHandler(
-            _paymentGateway, _subscriptionRepo, _invoiceRepo, _transactionRepo,
-            _editionRepo, _editionPriceRepo, _userSubRepo,
-            _pendingSignupSessionRepo, _stripeEventLogRepo, _tenantProvisioner,
+            _paymentGateway,
+            _stripeEventLogRepo,
+            _unitOfWork,
+            _mediator,
+            _logger);
+
+        var helper = new StripeWebhookHelper(
+            _subscriptionRepo, _invoiceRepo, _transactionRepo,
+            _editionRepo, _editionPriceRepo, _pendingSignupSessionRepo,
             _unitOfWork, _publisher, _featureCache,
             _emailSender, _contactResolver, _tenantInfoResolver, _urlResolver,
-            _dunningRepo, _enc, brandingOptions, _logger);
-    }
+            _dunningRepo, brandingOptions, Substitute.For<ILogger<StripeWebhookHelper>>());
 
-    // ═══════════════════════════════════════════════════════════════
-    //  1. Signature Verification
-    // ═══════════════════════════════════════════════════════════════
+        var checkoutHandler = new ProcessStripeCheckoutCompletedCommandHandler(
+            _paymentGateway, _subscriptionRepo, _invoiceRepo, _transactionRepo,
+            _editionRepo, _editionPriceRepo, _pendingSignupSessionRepo,
+            helper, _tenantProvisioner, _unitOfWork, _publisher,
+            _featureCache, _enc, brandingOptions, Substitute.For<ILogger<ProcessStripeCheckoutCompletedCommandHandler>>());
+
+        var asyncPaymentFailedHandler = new ProcessCheckoutAsyncPaymentFailedCommandHandler(
+            _pendingSignupSessionRepo, _unitOfWork, helper, Substitute.For<ILogger<ProcessCheckoutAsyncPaymentFailedCommandHandler>>());
+
+        var checkoutExpiredHandler = new ProcessCheckoutExpiredCommandHandler(
+            _subscriptionRepo, _pendingSignupSessionRepo, _unitOfWork, _publisher, helper, Substitute.For<ILogger<ProcessCheckoutExpiredCommandHandler>>());
+
+        var invoicePaidHandler = new ProcessInvoicePaidCommandHandler(
+            _subscriptionRepo, _invoiceRepo, helper, _unitOfWork, _publisher, _featureCache, Substitute.For<ILogger<ProcessInvoicePaidCommandHandler>>());
+
+        var paymentFailedHandler = new ProcessPaymentFailedCommandHandler(
+            _subscriptionRepo, _invoiceRepo, helper, _editionRepo, _unitOfWork, _featureCache, Substitute.For<ILogger<ProcessPaymentFailedCommandHandler>>());
+
+        var subscriptionDeletedHandler = new ProcessSubscriptionDeletedCommandHandler(
+            _subscriptionRepo, _unitOfWork, helper, _featureCache, Substitute.For<ILogger<ProcessSubscriptionDeletedCommandHandler>>());
+
+        var subscriptionUpdatedHandler = new ProcessSubscriptionUpdatedCommandHandler(
+            _subscriptionRepo, _transactionRepo, helper, _unitOfWork, _featureCache, Substitute.For<ILogger<ProcessSubscriptionUpdatedCommandHandler>>());
+
+        var trialWillEndHandler = new ProcessTrialWillEndCommandHandler(
+            _subscriptionRepo, _dunningRepo, _tenantInfoResolver, _contactResolver, _urlResolver, _emailSender, _unitOfWork, Substitute.For<ILogger<ProcessTrialWillEndCommandHandler>>());
+
+        var chargeRefundedHandler = new ProcessChargeRefundedCommandHandler(
+            _subscriptionRepo, _transactionRepo, _unitOfWork, Substitute.For<ILogger<ProcessChargeRefundedCommandHandler>>());
+
+        var paymentIntentSucceededHandler = new ProcessPaymentIntentSucceededCommandHandler(
+            _transactionRepo, _userSubRepo, _unitOfWork, _publisher, _enc, Substitute.For<ILogger<ProcessPaymentIntentSucceededCommandHandler>>());
+
+        _mediator.Send(Arg.Any<ProcessStripeCheckoutCompletedCommand>(), Arg.Any<CancellationToken>())
+            .Returns(async x => await checkoutHandler.Handle(x.Arg<ProcessStripeCheckoutCompletedCommand>(), x.Arg<CancellationToken>()));
+
+        _mediator.Send(Arg.Any<ProcessCheckoutAsyncPaymentFailedCommand>(), Arg.Any<CancellationToken>())
+            .Returns(async x => await asyncPaymentFailedHandler.Handle(x.Arg<ProcessCheckoutAsyncPaymentFailedCommand>(), x.Arg<CancellationToken>()));
+
+        _mediator.Send(Arg.Any<ProcessCheckoutExpiredCommand>(), Arg.Any<CancellationToken>())
+            .Returns(async x => await checkoutExpiredHandler.Handle(x.Arg<ProcessCheckoutExpiredCommand>(), x.Arg<CancellationToken>()));
+
+        _mediator.Send(Arg.Any<ProcessInvoicePaidCommand>(), Arg.Any<CancellationToken>())
+            .Returns(async x => await invoicePaidHandler.Handle(x.Arg<ProcessInvoicePaidCommand>(), x.Arg<CancellationToken>()));
+
+        _mediator.Send(Arg.Any<ProcessPaymentFailedCommand>(), Arg.Any<CancellationToken>())
+            .Returns(async x => await paymentFailedHandler.Handle(x.Arg<ProcessPaymentFailedCommand>(), x.Arg<CancellationToken>()));
+
+        _mediator.Send(Arg.Any<ProcessSubscriptionDeletedCommand>(), Arg.Any<CancellationToken>())
+            .Returns(async x => await subscriptionDeletedHandler.Handle(x.Arg<ProcessSubscriptionDeletedCommand>(), x.Arg<CancellationToken>()));
+
+        _mediator.Send(Arg.Any<ProcessSubscriptionUpdatedCommand>(), Arg.Any<CancellationToken>())
+            .Returns(async x => await subscriptionUpdatedHandler.Handle(x.Arg<ProcessSubscriptionUpdatedCommand>(), x.Arg<CancellationToken>()));
+
+        _mediator.Send(Arg.Any<ProcessTrialWillEndCommand>(), Arg.Any<CancellationToken>())
+            .Returns(async x => await trialWillEndHandler.Handle(x.Arg<ProcessTrialWillEndCommand>(), x.Arg<CancellationToken>()));
+
+        _mediator.Send(Arg.Any<ProcessChargeRefundedCommand>(), Arg.Any<CancellationToken>())
+            .Returns(async x => await chargeRefundedHandler.Handle(x.Arg<ProcessChargeRefundedCommand>(), x.Arg<CancellationToken>()));
+
+        _mediator.Send(Arg.Any<ProcessPaymentIntentSucceededCommand>(), Arg.Any<CancellationToken>())
+            .Returns(async x => await paymentIntentSucceededHandler.Handle(x.Arg<ProcessPaymentIntentSucceededCommand>(), x.Arg<CancellationToken>()));
+    }
 
     [Fact]
     public async Task Handle_InvalidSignature_ReturnsFailure()
