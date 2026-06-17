@@ -12,6 +12,7 @@ using Core.Application.Settings;
 using Core.Domain.Enums;
 using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.Billing.ProcessStripeWebhook;
 using Entitlements.Application.Constants;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Events;
@@ -84,6 +85,13 @@ public sealed class StripeWebhookHelper : IStripeWebhookHelper
         CancellationToken ct,
         decimal? gatewayActualTotal = null)
     {
+        if (!string.IsNullOrWhiteSpace(stripeInvoiceId))
+        {
+            var existing = await _invoiceRepo.GetByStripeInvoiceIdAsync(stripeInvoiceId, ct);
+            if (existing is not null)
+                return existing;
+        }
+
         var seq = await _invoiceRepo.GetNextSequenceNumberAsync(ct);
         var invoiceNumber = $"INV-{DateTime.UtcNow:yyyy}-{seq:D5}";
 
@@ -129,20 +137,23 @@ public sealed class StripeWebhookHelper : IStripeWebhookHelper
         CancellationToken ct,
         string? failureReason = null)
     {
-        var rawJson = verification.RawJson;
+        var gatewayTransactionId = StripeWebhookTransactionIds.Resolve(verification);
+        if (await _transactionRepo.GetByGatewayTransactionIdAsync(gatewayTransactionId, ct) is not null)
+            return;
+
         var tx = new PaymentTransaction
         {
             Id = Guid.NewGuid(),
             InvoiceId = invoice.Id,
             TenantId = tenantId,
             Gateway = PaymentGatewayType.Stripe,
-            GatewayTransactionId = verification.EventId,
+            GatewayTransactionId = gatewayTransactionId,
             GatewayCustomerId = verification.Metadata.GetValueOrDefault("stripe_customer_id"),
             Amount = invoice.Total,
             Currency = invoice.Currency,
             Status = status,
             FailureReason = failureReason,
-            GatewayResponse = rawJson?.Length > 3900 ? rawJson[..3900] : rawJson,
+            GatewayResponse = StripeWebhookAuditSummary.Build(verification),
             ProcessedAt = DateTime.UtcNow,
         };
 
@@ -155,6 +166,10 @@ public sealed class StripeWebhookHelper : IStripeWebhookHelper
         WebhookVerificationResult verification,
         CancellationToken ct)
     {
+        var gatewayTransactionId = StripeWebhookTransactionIds.Resolve(verification);
+        if (await _transactionRepo.GetByGatewayTransactionIdAsync(gatewayTransactionId, ct) is not null)
+            return;
+
         decimal amount = 0m;
         if (verification.Metadata.TryGetValue("amount_total", out var totalStr))
             decimal.TryParse(totalStr, out amount);
@@ -163,19 +178,18 @@ public sealed class StripeWebhookHelper : IStripeWebhookHelper
         _ = Enum.TryParse<Currency>(currencyStr, ignoreCase: true, out var parsedCurrency);
         if (parsedCurrency == 0) parsedCurrency = Currency.USD;
 
-        var rawJson = verification.RawJson;
         await _transactionRepo.AddAsync(new PaymentTransaction
         {
             Id = Guid.NewGuid(),
             InvoiceId = null,
             TenantId = tenantId,
             Gateway = PaymentGatewayType.Stripe,
-            GatewayTransactionId = verification.EventId,
+            GatewayTransactionId = gatewayTransactionId,
             GatewayCustomerId = verification.Metadata.GetValueOrDefault("stripe_customer_id"),
             Amount = amount,
             Currency = parsedCurrency,
             Status = status,
-            GatewayResponse = rawJson?.Length > 3900 ? rawJson[..3900] : rawJson,
+            GatewayResponse = StripeWebhookAuditSummary.Build(verification),
             ProcessedAt = DateTime.UtcNow,
         }, ct);
     }

@@ -20,6 +20,7 @@ using Identity.Infrastructure.Services;
 using Identity.Infrastructure.Settings;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -408,16 +409,16 @@ public static class DependencyInjection
 
                             using var scope = context.HttpContext.RequestServices.CreateScope();
 
+                            var dbContext = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
+
                             if (isAdmin)
                             {
-                                // Check if admin exists
-                                var adminRepo =
-                                    scope.ServiceProvider.GetRequiredService<IAdminRepository>();
-                                var admin = await adminRepo.GetByIdAsync(
-                                    id,
-                                    context.HttpContext.RequestAborted
-                                );
-                                if (admin == null || admin.IsDeleted || !admin.IsActive)
+                                // Check if admin exists (bypassing global query filters because tenantId is not resolved in HttpContext yet)
+                                var admin = await dbContext.Admins
+                                    .IgnoreQueryFilters()
+                                    .FirstOrDefaultAsync(a => a.Id == id && !a.IsDeleted, context.HttpContext.RequestAborted);
+
+                                if (admin == null || !admin.IsActive)
                                 {
                                     context.Fail("Admin no longer exists or is inactive");
                                     return;
@@ -425,14 +426,12 @@ public static class DependencyInjection
                             }
                             else
                             {
-                                // Check if user exists
-                                var userRepo =
-                                    scope.ServiceProvider.GetRequiredService<IUserRepository>();
-                                var user = await userRepo.GetByIdAsync(
-                                    id,
-                                    context.HttpContext.RequestAborted
-                                );
-                                if (user == null || user.IsDeleted || !user.IsActive)
+                                // Check if user exists (bypassing global query filters)
+                                var user = await dbContext.Users
+                                    .IgnoreQueryFilters()
+                                    .FirstOrDefaultAsync(u => u.Id == id && !u.IsDeleted, context.HttpContext.RequestAborted);
+
+                                if (user == null || !user.IsActive)
                                 {
                                     context.Fail("User no longer exists or is inactive");
                                     return;

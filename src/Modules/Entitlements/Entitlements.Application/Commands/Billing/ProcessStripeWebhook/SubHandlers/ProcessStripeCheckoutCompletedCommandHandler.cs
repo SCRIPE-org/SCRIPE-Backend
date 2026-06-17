@@ -10,6 +10,7 @@ using Core.Application.Settings;
 using Core.Domain.Events;
 using AstraFlow.Mediator;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.Billing.ProcessStripeWebhook;
 using Entitlements.Application.Constants;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Events;
@@ -83,7 +84,8 @@ public sealed class ProcessStripeCheckoutCompletedCommandHandler
         if (_helper.IsDirectSignupCheckout(verification))
             return await HandleDirectSignupCheckoutCompleted(verification, ct);
 
-        var existingTx = await _transactionRepo.GetByGatewayTransactionIdAsync(verification.EventId, ct);
+        var gatewayTransactionId = StripeWebhookTransactionIds.Resolve(verification);
+        var existingTx = await _transactionRepo.GetByGatewayTransactionIdAsync(gatewayTransactionId, ct);
         if (existingTx != null)
         {
             _logger.LogInformation(
@@ -496,7 +498,7 @@ public sealed class ProcessStripeCheckoutCompletedCommandHandler
             string.IsNullOrWhiteSpace(provision.SubscriptionId))
         {
             pendingSession.TenantId = provision.TenantId;
-            return await _helper.FailPendingSignupSessionAsync(
+            return await _helper.MarkPendingSignupSessionRecoveryPendingAsync(
                 pendingSession,
                 "Tenant was created but edition assignment failed after payment.",
                 ct);
@@ -507,7 +509,7 @@ public sealed class ProcessStripeCheckoutCompletedCommandHandler
         if (tenantId is null || subscriptionId is null)
         {
             pendingSession.TenantId = provision.TenantId;
-            return await _helper.FailPendingSignupSessionAsync(
+            return await _helper.MarkPendingSignupSessionRecoveryPendingAsync(
                 pendingSession,
                 "Provisioned tenant or subscription ID could not be decrypted after payment.",
                 ct);
@@ -521,7 +523,7 @@ public sealed class ProcessStripeCheckoutCompletedCommandHandler
         if (subscription is null)
         {
             pendingSession.TenantId = provision.TenantId;
-            return await _helper.FailPendingSignupSessionAsync(
+            return await _helper.MarkPendingSignupSessionRecoveryPendingAsync(
                 pendingSession,
                 "Provisioned subscription was not found after payment.",
                 ct);
@@ -617,7 +619,7 @@ public sealed class ProcessStripeCheckoutCompletedCommandHandler
         var subscription = await _subscriptionRepo.GetActiveBaseAsync(tenantId.Value, ct);
         if (subscription is null)
         {
-            return await _helper.FailPendingSignupSessionAsync(
+            return await _helper.MarkPendingSignupSessionRecoveryPendingAsync(
                 pendingSession,
                 "Processing pending session had a tenant reference but no active subscription.",
                 ct);

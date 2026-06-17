@@ -8,6 +8,7 @@ using Core.Application.Settings;
 using Core.Domain.Enums;
 using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.Billing.ProcessStripeWebhook;
 using Entitlements.Application.Constants;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Events;
@@ -257,7 +258,7 @@ public sealed class DirectSignupCheckoutRecoveryService(
             string.IsNullOrWhiteSpace(provision.SubscriptionId))
         {
             pendingSession.TenantId = provision.TenantId;
-            return await FailPendingSignupSessionAsync(
+            return await MarkRecoveryPendingAsync(
                 pendingSession,
                 "Tenant was created but edition assignment failed during paid checkout recovery.",
                 ct);
@@ -268,7 +269,7 @@ public sealed class DirectSignupCheckoutRecoveryService(
         if (tenantId is null || subscriptionId is null)
         {
             pendingSession.TenantId = provision.TenantId;
-            return await FailPendingSignupSessionAsync(
+            return await MarkRecoveryPendingAsync(
                 pendingSession,
                 "Provisioned tenant or subscription ID could not be decrypted during paid checkout recovery.",
                 ct);
@@ -282,7 +283,7 @@ public sealed class DirectSignupCheckoutRecoveryService(
         if (subscription is null)
         {
             pendingSession.TenantId = provision.TenantId;
-            return await FailPendingSignupSessionAsync(
+            return await MarkRecoveryPendingAsync(
                 pendingSession,
                 "Provisioned subscription was not found during paid checkout recovery.",
                 ct);
@@ -334,7 +335,7 @@ public sealed class DirectSignupCheckoutRecoveryService(
         var subscription = await subscriptionRepo.GetActiveBaseAsync(tenantId.Value, ct);
         if (subscription is null)
         {
-            return await FailPendingSignupSessionAsync(
+            return await MarkRecoveryPendingAsync(
                 pendingSession,
                 "Processing pending session had a tenant reference but no active subscription during recovery.",
                 ct);
@@ -694,9 +695,7 @@ public sealed class DirectSignupCheckoutRecoveryService(
         };
 
     private static string ResolveRecoveryTransactionId(GatewayCheckoutSessionInfo gatewaySession) =>
-        !string.IsNullOrWhiteSpace(gatewaySession.GatewayPaymentIntentId)
-            ? $"stripe-recovery:{gatewaySession.GatewayPaymentIntentId}"
-            : $"stripe-recovery:{gatewaySession.SessionId}";
+        StripeWebhookTransactionIds.Resolve(gatewaySession);
 
     private static string BuildRecoveryGatewayResponse(GatewayCheckoutSessionInfo gatewaySession)
     {

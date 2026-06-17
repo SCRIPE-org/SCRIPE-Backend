@@ -11,6 +11,7 @@ using Core.Domain.Enums;
 using Core.Domain.Events;
 using AstraFlow.Mediator;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.Billing.ProcessStripeWebhook;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Events;
 using Entitlements.Domain.Interfaces;
@@ -784,10 +785,12 @@ public sealed class ProcessChargeRefundedCommandHandler
         }
 
         var tenantId = subscription?.TenantId ?? Guid.Empty;
-        var rawJson = verification.RawJson;
         var currencyStr = verification.Metadata.GetValueOrDefault("currency") ?? "usd";
         _ = Enum.TryParse<Currency>(currencyStr, ignoreCase: true, out var parsedCurrency);
         if (parsedCurrency == 0) parsedCurrency = Currency.USD;
+        var gatewayTransactionId = StripeWebhookTransactionIds.Resolve(verification);
+        if (await _transactionRepo.GetByGatewayTransactionIdAsync(gatewayTransactionId, ct) is not null)
+            return Result.Success();
 
         var tx = new PaymentTransaction
         {
@@ -795,13 +798,15 @@ public sealed class ProcessChargeRefundedCommandHandler
             InvoiceId = null,
             TenantId = tenantId,
             Gateway = PaymentGatewayType.Stripe,
-            GatewayTransactionId = verification.EventId,
+            GatewayTransactionId = gatewayTransactionId,
             GatewayCustomerId = verification.Metadata.GetValueOrDefault("stripe_customer_id"),
             Amount = -refundAmount,
             Currency = parsedCurrency,
             Status = TransactionStatus.Refunded,
             FailureReason = null,
-            GatewayResponse = rawJson?.Length > 3900 ? rawJson[..3900] : rawJson,
+            GatewayResponse = StripeWebhookAuditSummary.Build(
+                verification,
+                ("refund_amount", StripeWebhookAuditSummary.Decimal(refundAmount))),
             ProcessedAt = DateTime.UtcNow,
         };
 
@@ -887,19 +892,25 @@ public sealed class ProcessPaymentIntentSucceededCommandHandler
             _logger.LogWarning(ex, "payment_intent.succeeded: could not parse amount from raw JSON");
         }
 
-        var rawJson = verification.RawJson;
+        var gatewayTransactionId = StripeWebhookTransactionIds.Resolve(verification, paymentIntentId);
+        if (await _transactionRepo.GetByGatewayTransactionIdAsync(gatewayTransactionId, ct) is not null)
+            return Result.Success();
+
         var tx = new PaymentTransaction
         {
             Id = Guid.NewGuid(),
             InvoiceId = null,
             TenantId = Guid.Empty,
             Gateway = PaymentGatewayType.Stripe,
-            GatewayTransactionId = verification.EventId,
+            GatewayTransactionId = gatewayTransactionId,
             GatewayCustomerId = verification.Metadata.GetValueOrDefault("stripe_customer_id"),
             Amount = amount,
             Currency = parsedPiCurrency,
             Status = TransactionStatus.Succeeded,
-            GatewayResponse = rawJson?.Length > 3900 ? rawJson[..3900] : rawJson,
+            GatewayResponse = StripeWebhookAuditSummary.Build(
+                verification,
+                ("payment_intent_id", paymentIntentId),
+                ("amount_received", StripeWebhookAuditSummary.Decimal(amount))),
             ProcessedAt = DateTime.UtcNow,
         };
 

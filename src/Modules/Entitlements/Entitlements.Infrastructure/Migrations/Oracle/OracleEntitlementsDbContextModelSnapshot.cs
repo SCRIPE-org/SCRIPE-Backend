@@ -2507,7 +2507,9 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
                     b.HasKey("Id");
 
-                    b.HasIndex("GatewayTransactionId");
+                    b.HasIndex("GatewayTransactionId")
+                        .IsUnique()
+                        .HasFilter("\"GATEWAYTRANSACTIONID\" IS NOT NULL");
 
                     b.HasIndex("InvoiceId");
 

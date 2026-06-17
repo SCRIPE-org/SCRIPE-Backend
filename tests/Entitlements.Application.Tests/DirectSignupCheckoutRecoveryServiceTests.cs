@@ -109,8 +109,104 @@ public class DirectSignupCheckoutRecoveryServiceTests
         pendingSession.TenantId.Should().Be(encryptedTenantId);
         subscription.Status.Should().Be(SubscriptionStatus.Active);
         subscription.GatewaySubscriptionId.Should().Be("sub_direct");
-        await _transactionRepo.Received(1).AddAsync(Arg.Any<PaymentTransaction>(), Arg.Any<CancellationToken>());
+        await _transactionRepo.Received(1).GetByGatewayTransactionIdAsync(
+            "stripe:payment_intent:pi_direct",
+            Arg.Any<CancellationToken>());
+        await _transactionRepo.Received(1).AddAsync(
+            Arg.Is<PaymentTransaction>(t =>
+                t.GatewayTransactionId == "stripe:payment_intent:pi_direct"),
+            Arg.Any<CancellationToken>());
         _featureCache.Received(1).InvalidateTenant(tenantId);
+    }
+
+    [Fact]
+    public async Task RecoverPaidSession_WebhookAlreadyCreatedTransaction_DoesNotCreateDuplicateTransaction()
+    {
+        var pendingSessionId = Guid.NewGuid();
+        var editionId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var subscriptionId = Guid.NewGuid();
+        const string encryptedEditionId = "enc_edition";
+        const string encryptedTenantId = "enc_tenant";
+        const string encryptedSubscriptionId = "enc_subscription";
+
+        var pendingSession = new PendingSignupSession
+        {
+            Id = pendingSessionId,
+            SessionId = "cs_direct",
+            EditionId = encryptedEditionId,
+            BillingCycle = "Monthly",
+            Currency = "USD",
+            ContactEmail = "buyer@example.com",
+            CompanyName = "Buyer Co",
+            Status = "CheckoutCreated",
+            ExpiresAt = DateTime.UtcNow.AddHours(-1),
+            IsActive = true,
+        };
+
+        var subscription = new SubscriptionBuilder()
+            .WithId(subscriptionId)
+            .WithTenant(tenantId)
+            .WithEdition(editionId)
+            .WithAmount(49.99m)
+            .Active()
+            .Build();
+
+        _enc.TryDecrypt(encryptedEditionId).Returns(editionId);
+        _enc.TryDecrypt(encryptedTenantId).Returns(tenantId);
+        _enc.TryDecrypt(encryptedSubscriptionId).Returns(subscriptionId);
+        _editionPriceRepo.GetAsync(editionId, Currency.USD, BillingCycle.Monthly, Arg.Any<CancellationToken>())
+            .Returns(new EditionPrice
+            {
+                Id = Guid.NewGuid(),
+                EditionId = editionId,
+                Currency = Currency.USD,
+                BillingCycle = BillingCycle.Monthly,
+                Amount = 49.99m,
+            });
+        _tenantProvisioner.ProvisionAsync(
+                Arg.Any<string>(),
+                $"signup-{pendingSessionId:N}",
+                "buyer@example.com",
+                encryptedEditionId,
+                "Monthly",
+                "USD",
+                Arg.Any<string?>(),
+                49.99m,
+                "USD",
+                Arg.Any<CancellationToken>())
+            .Returns(new TenantProvisionResult(
+                encryptedTenantId,
+                "enc_admin",
+                "admin",
+                "buyer@example.com",
+                "https://setup",
+                encryptedSubscriptionId));
+        _subscriptionRepo.GetByIdAsync(subscriptionId, Arg.Any<CancellationToken>())
+            .Returns(subscription);
+        _transactionRepo.GetByGatewayTransactionIdAsync(
+                "stripe:payment_intent:pi_direct",
+                Arg.Any<CancellationToken>())
+            .Returns(new PaymentTransaction
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                Gateway = PaymentGatewayType.Stripe,
+                GatewayTransactionId = "stripe:payment_intent:pi_direct",
+                Status = TransactionStatus.Succeeded,
+            });
+
+        var result = await CreateSut().RecoverPaidSessionAsync(
+            pendingSession,
+            CreatePaidGatewaySession(pendingSessionId, encryptedEditionId),
+            retryProcessingWithoutTenant: false,
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        pendingSession.Status.Should().Be("Completed");
+        await _transactionRepo.DidNotReceive().AddAsync(
+            Arg.Any<PaymentTransaction>(),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -254,6 +350,72 @@ public class DirectSignupCheckoutRecoveryServiceTests
         pendingSession.Notes.Should().Contain("Tenant provisioning failed");
     }
 
+    [Fact]
+    public async Task RecoverPaidSession_TenantCreatedWithoutSubscription_MarksRecoveryPending()
+    {
+        var pendingSessionId = Guid.NewGuid();
+        var editionId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        const string encryptedEditionId = "enc_edition";
+        const string encryptedTenantId = "enc_tenant";
+
+        var pendingSession = new PendingSignupSession
+        {
+            Id = pendingSessionId,
+            SessionId = "cs_direct",
+            EditionId = encryptedEditionId,
+            BillingCycle = "Monthly",
+            Currency = "USD",
+            ContactEmail = "buyer@example.com",
+            CompanyName = "Buyer Co",
+            Status = "CheckoutCreated",
+            ExpiresAt = DateTime.UtcNow.AddHours(-1),
+            IsActive = true,
+        };
+
+        _enc.TryDecrypt(encryptedEditionId).Returns(editionId);
+        _enc.TryDecrypt(encryptedTenantId).Returns(tenantId);
+        _editionPriceRepo.GetAsync(editionId, Currency.USD, BillingCycle.Monthly, Arg.Any<CancellationToken>())
+            .Returns(new EditionPrice
+            {
+                Id = Guid.NewGuid(),
+                EditionId = editionId,
+                Currency = Currency.USD,
+                BillingCycle = BillingCycle.Monthly,
+                Amount = 49.99m,
+            });
+        _tenantProvisioner.ProvisionAsync(
+                Arg.Any<string>(),
+                $"signup-{pendingSessionId:N}",
+                "buyer@example.com",
+                encryptedEditionId,
+                "Monthly",
+                "USD",
+                Arg.Any<string?>(),
+                49.99m,
+                "USD",
+                Arg.Any<CancellationToken>())
+            .Returns(new TenantProvisionResult(
+                encryptedTenantId,
+                string.Empty,
+                $"signup-{pendingSessionId:N}_admin",
+                "buyer@example.com",
+                string.Empty,
+                SubscriptionId: null,
+                EditionAssignmentError: "Tenant created; subscription assignment unavailable."));
+
+        var result = await CreateSut().RecoverPaidSessionAsync(
+            pendingSession,
+            CreatePaidGatewaySession(pendingSessionId, encryptedEditionId),
+            retryProcessingWithoutTenant: false,
+            CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("Billing.DirectCheckoutRecoveryPending");
+        pendingSession.Status.Should().Be("RecoveryPending");
+        pendingSession.TenantId.Should().Be(encryptedTenantId);
+    }
+
     private DirectSignupCheckoutRecoveryService CreateSut() =>
         new(
             _subscriptionRepo,
@@ -283,6 +445,7 @@ public class DirectSignupCheckoutRecoveryServiceTests
             AmountTotal = 49.99m,
             GatewayCustomerId = "cus_direct",
             GatewaySubscriptionId = "sub_direct",
+            GatewayPaymentIntentId = "pi_direct",
             Metadata = new Dictionary<string, string>
             {
                 ["scr_checkout_flow"] = StripeMetadataKeys.DirectSignupFlow,

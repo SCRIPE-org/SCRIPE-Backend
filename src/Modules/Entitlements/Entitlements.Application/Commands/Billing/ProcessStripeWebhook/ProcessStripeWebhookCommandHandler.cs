@@ -143,6 +143,7 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
         if (existing is not null)
         {
             if (string.Equals(existing.Status, "Failed", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(existing.Status, "RecoveryPending", StringComparison.OrdinalIgnoreCase) ||
                 IsStaleProcessingEvent(existing))
             {
                 var previousStatus = existing.Status;
@@ -240,9 +241,12 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
         if (!result.IsFailure)
             return IsSupportedStripeEvent(eventType) ? "Completed" : "Ignored";
 
-        return result.Error.Code == "Billing.DirectCheckoutFulfillmentFailed"
-            ? "RequiresReview"
-            : "Failed";
+        return result.Error.Code switch
+        {
+            "Billing.DirectCheckoutFulfillmentFailed" => "RequiresReview",
+            "Billing.DirectCheckoutRecoveryPending" => "RecoveryPending",
+            _ => "Failed",
+        };
     }
 
     private static bool IsStaleProcessingEvent(StripeEventLog existing) =>

@@ -37,7 +37,7 @@ public sealed class CreateTenantCommandHandler : IRequestHandler<CreateTenantCom
     private readonly ITenantQuotaService _quotaService;
     private readonly IDataScopeService _dataScopeService;
     private readonly IFeatureChecker _featureChecker;
-    private readonly IEmailSender _emailSender;
+    private readonly IEmailQueue _emailQueue;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
     private readonly TenancySettings _tenancySettings;
@@ -55,7 +55,7 @@ public sealed class CreateTenantCommandHandler : IRequestHandler<CreateTenantCom
         ITenantQuotaService quotaService,
         IDataScopeService dataScopeService,
         IFeatureChecker featureChecker,
-        IEmailSender emailSender,
+        IEmailQueue emailQueue,
         ICurrentUser currentUser,
         ILocalizer localizer,
         IOptions<TenancySettings> tenancySettings,
@@ -73,7 +73,7 @@ public sealed class CreateTenantCommandHandler : IRequestHandler<CreateTenantCom
         _quotaService = quotaService;
         _dataScopeService = dataScopeService;
         _featureChecker = featureChecker;
-        _emailSender = emailSender;
+        _emailQueue = emailQueue;
         _currentUser = currentUser;
         _l = localizer;
         _tenancySettings = tenancySettings.Value;
@@ -349,43 +349,55 @@ public sealed class CreateTenantCommandHandler : IRequestHandler<CreateTenantCom
         var setupPath = $"setup-account?token={Uri.EscapeDataString(rawToken)}";
         var accountSetupUrl = await _urlResolver.GetTenantUrlAsync(tenant.Id, tenant.Code, setupPath, ct);
 
-        // === SEND ACCOUNT SETUP EMAIL (fire-and-forget, after commit) ===
-        _ = Task.Run(async () =>
+        // === QUEUE ACCOUNT SETUP EMAIL (after commit) ===
+        // Hangfire-backed deployments persist this queued email and retry it.
+        try
         {
-            try
-            {
-                await _emailSender.ForRole(EmailSenderRole.Support).SendTemplatedEmailAsync(
-                    request.AdminEmail.Trim().ToLowerInvariant(),
-                    "AccountSetup",
-                    new Dictionary<string, string>
+            await _emailQueue.QueueEmailAsync(
+                new EmailMessage(
+                    To: request.AdminEmail.Trim().ToLowerInvariant(),
+                    Subject: "Set up your SCRIPE admin account",
+                    Body: string.Empty,
+                    TemplateName: "AccountSetup",
+                    TemplateData: new Dictionary<string, string>
                     {
                         { "TenantName", tenant.Name },
                         { "Username", adminUsername },
                         { "SetupUrl", accountSetupUrl },
                         { "ExpiryHours", "24" },
                     },
-                    CancellationToken.None
-                );
-            }
-            catch (Exception emailEx)
-            {
-                // GAP-L3 FIX: Log the failure instead of silently swallowing it.
-                // Email is non-critical — admin can resend from the tenant details page.
-                _logger.LogWarning(emailEx,
-                    "Failed to send account setup email for tenant {TenantId} to {Email}. " +
-                    "Admin can trigger a resend from the tenant details page.",
-                    tenant.Id, request.AdminEmail);
-            }
-        }, CancellationToken.None);
+                    SenderRole: EmailSenderRole.Support),
+                ct);
 
-        // GAP-L1 FIX: Audit log the tenant creation event (fire-and-forget).
-        // SubscriptionId is null here — controller will assign edition AFTER this returns.
-        _ = _auditService.LogSecurityEventAsync(
-            "tenant.admin_created",
-            $"Tenant '{tenant.Name}' ({tenant.Code}) created by admin {_currentUser.Id}. " +
-            $"AdminUser: {adminUsername} ({request.AdminEmail}). " +
-            $"Edition will be assigned by controller after this handler returns.",
-            CancellationToken.None);
+            _logger.LogInformation(
+                "Queued account setup email for tenant {TenantId}",
+                tenant.Id);
+        }
+        catch (Exception emailEx)
+        {
+            // Email is non-critical — admin can resend from the tenant details page.
+            _logger.LogError(emailEx,
+                "Failed to queue account setup email for tenant {TenantId}. " +
+                "Admin can trigger a resend from the tenant details page.",
+                tenant.Id);
+        }
+
+        // Audit tenant creation without logging recipient email or using detached work.
+        try
+        {
+            await _auditService.LogSecurityEventAsync(
+                "tenant.admin_created",
+                $"Tenant '{tenant.Name}' ({tenant.Code}) created by admin {_currentUser.Id}. " +
+                $"AdminUser: {adminUsername}. " +
+                $"Edition will be assigned by controller after this handler returns.",
+                ct);
+        }
+        catch (Exception auditEx)
+        {
+            _logger.LogError(auditEx,
+                "Failed to write tenant creation audit event for tenant {TenantId}",
+                tenant.Id);
+        }
 
         // NOTE: SubscriptionId is null here — the TenantsController dispatches AssignEditionCommand
         // after this handler returns and fills in the final SubscriptionId in the response.
