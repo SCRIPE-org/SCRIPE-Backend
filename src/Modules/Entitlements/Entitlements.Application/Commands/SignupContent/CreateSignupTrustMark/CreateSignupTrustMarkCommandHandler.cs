@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.SignupContent;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
@@ -27,7 +28,28 @@ public sealed class CreateSignupTrustMarkCommandHandler
     public async Task<Result<string>> Handle(
         CreateSignupTrustMarkCommand request, CancellationToken ct)
     {
-        var existing = await _repo.GetByKeyAsync(request.Key.Trim().ToLowerInvariant(), ct);
+        var key = SignupContentValidation.RequiredText(request.Key, "trust_mark_key", 80);
+        if (key.IsFailure)
+            return Result.Failure<string>(key.Error);
+
+        var labelEn = SignupContentValidation.RequiredText(request.LabelEn, "trust_mark_label_en", 160);
+        if (labelEn.IsFailure)
+            return Result.Failure<string>(labelEn.Error);
+
+        var labelAr = SignupContentValidation.RequiredText(request.LabelAr, "trust_mark_label_ar", 160);
+        if (labelAr.IsFailure)
+            return Result.Failure<string>(labelAr.Error);
+
+        var iconKey = SignupContentValidation.OptionalText(request.IconKey, "trust_mark_icon_key", 80);
+        if (iconKey.IsFailure)
+            return Result.Failure<string>(iconKey.Error);
+
+        var assetUrl = SignupContentValidation.OptionalAssetUrl(request.AssetUrl);
+        if (assetUrl.IsFailure)
+            return Result.Failure<string>(assetUrl.Error);
+
+        var normalizedKey = key.Value.ToLowerInvariant();
+        var existing = await _repo.GetByKeyAsync(normalizedKey, ct);
         if (existing is not null)
             return Error.Conflict("trust_mark_key_exists",
                 $"A trust mark with key '{request.Key}' already exists.");
@@ -44,12 +66,12 @@ public sealed class CreateSignupTrustMarkCommandHandler
         var mark = new SignupTrustMark
         {
             Id = Guid.NewGuid(),
-            Key = request.Key.Trim().ToLowerInvariant(),
+            Key = normalizedKey,
             Kind = kind,
-            LabelEn = request.LabelEn.Trim(),
-            LabelAr = request.LabelAr.Trim(),
-            IconKey = request.IconKey?.Trim(),
-            AssetUrl = request.AssetUrl?.Trim(),
+            LabelEn = labelEn.Value,
+            LabelAr = labelAr.Value,
+            IconKey = iconKey.Value,
+            AssetUrl = assetUrl.Value,
             SortOrder = currentMax + 10,
             IsSystem = false,
             IsRealData = request.IsRealData,

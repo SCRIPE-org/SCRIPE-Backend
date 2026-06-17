@@ -2507,7 +2507,9 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasKey("Id");
 
-                    b.HasIndex("GatewayTransactionId");
+                    b.HasIndex("GatewayTransactionId")
+                        .IsUnique()
+                        .HasFilter("[GatewayTransactionId] IS NOT NULL");
 
                     b.HasIndex("InvoiceId");
 
@@ -2626,6 +2628,10 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasIndex("IsDeleted");
 
                     b.HasIndex("SessionId");
+
+                    b.HasIndex("Status", "ExpiresAt", "IsDeleted");
+
+                    b.HasIndex("Status", "ModifiedAt", "CreatedAt");
 
                     b.ToTable("PendingSignupSessions", (string)null);
                 });

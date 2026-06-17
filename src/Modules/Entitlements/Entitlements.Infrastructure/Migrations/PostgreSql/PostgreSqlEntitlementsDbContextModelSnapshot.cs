@@ -2506,7 +2506,8 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
                     b.HasKey("Id");
 
-                    b.HasIndex("GatewayTransactionId");
+                    b.HasIndex("GatewayTransactionId")
+                        .IsUnique();
 
                     b.HasIndex("InvoiceId");
 
@@ -2625,6 +2626,10 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("IsDeleted");
 
                     b.HasIndex("SessionId");
+
+                    b.HasIndex("Status", "ExpiresAt", "IsDeleted");
+
+                    b.HasIndex("Status", "ModifiedAt", "CreatedAt");
 
                     b.ToTable("PendingSignupSessions", (string)null);
                 });

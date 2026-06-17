@@ -24,5 +24,7 @@ public class PendingSignupSessionConfiguration : IEntityTypeConfiguration<Pendin
         builder.HasIndex(s => s.SessionId);
         builder.HasIndex(s => s.ContactEmail);
         builder.HasIndex(s => s.IsDeleted);
+        builder.HasIndex(s => new { s.Status, s.ExpiresAt, s.IsDeleted });
+        builder.HasIndex(s => new { s.Status, s.ModifiedAt, s.CreatedAt });
     }
 }

@@ -36,6 +36,7 @@ public sealed class GetSignupCheckoutStatusQueryHandler
         {
             "pending" or "checkoutcreated" or "checkout_created" => "pending",
             "processing" => "processing",
+            "recoverypending" or "recovery_pending" => "failed",
             "completed" => "completed",
             "failed" => "failed",
             "expired" => "expired",

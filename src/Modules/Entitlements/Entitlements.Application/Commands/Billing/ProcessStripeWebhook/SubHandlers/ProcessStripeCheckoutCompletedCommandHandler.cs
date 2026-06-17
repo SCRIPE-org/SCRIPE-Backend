@@ -10,6 +10,7 @@ using Core.Application.Settings;
 using Core.Domain.Events;
 using AstraFlow.Mediator;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.Billing.ProcessStripeWebhook;
 using Entitlements.Application.Constants;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Events;
@@ -83,13 +84,14 @@ public sealed class ProcessStripeCheckoutCompletedCommandHandler
         if (_helper.IsDirectSignupCheckout(verification))
             return await HandleDirectSignupCheckoutCompleted(verification, ct);
 
-        var existingTx = await _transactionRepo.GetByGatewayTransactionIdAsync(verification.EventId, ct);
+        var gatewayTransactionId = StripeWebhookTransactionIds.Resolve(verification);
+        var existingTx = await _transactionRepo.GetByGatewayTransactionIdAsync(gatewayTransactionId, ct);
         if (existingTx != null)
         {
             _logger.LogInformation(
-                "checkout.session.completed already processed (EventId: {EventId}), skipping",
+                "checkout.session.completed already has a transaction (EventId: {EventId}); replaying completion side effects if needed",
                 verification.EventId);
-            return Result.Success();
+            return await ReplayCheckoutCompletionEventsAsync(verification, ct);
         }
 
         var subscriptionKey = StripeMetadataKeys.SubscriptionId(_branding.MetricsPrefix);
@@ -237,6 +239,50 @@ public sealed class ProcessStripeCheckoutCompletedCommandHandler
         return Result.Success();
     }
 
+    private async Task<Result> ReplayCheckoutCompletionEventsAsync(
+        WebhookVerificationResult verification,
+        CancellationToken ct)
+    {
+        var subscriptionKey = StripeMetadataKeys.SubscriptionId(_branding.MetricsPrefix);
+        if (!verification.Metadata.TryGetValue(subscriptionKey, out var subIdStr) ||
+            !Guid.TryParse(subIdStr, out var subscriptionId))
+        {
+            return Result.Success();
+        }
+
+        var subscription = await _subscriptionRepo.GetByIdAsync(subscriptionId, ct);
+        if (subscription is null)
+            return Result.Success();
+
+        if (subscription.Status is SubscriptionStatus.Active or SubscriptionStatus.Trialing)
+        {
+            _featureCache.InvalidateTenant(subscription.TenantId);
+            await _helper.PublishSubscriptionChangedAsync(
+                subscription,
+                subscription.Status == SubscriptionStatus.Trialing ? "Trialing" : "Active",
+                ct);
+        }
+
+        var incomingSessionId = verification.Metadata.GetValueOrDefault("stripe_checkout_session_id");
+        if (!string.IsNullOrEmpty(incomingSessionId) &&
+            subscription.Status is SubscriptionStatus.Active or SubscriptionStatus.Trialing)
+        {
+            await _publisher.Publish(
+                new SignupCheckoutCompletedEvent(
+                    TenantId: subscription.TenantId,
+                    CheckoutSessionId: incomingSessionId,
+                    StripeSubscriptionId: verification.Metadata.GetValueOrDefault("stripe_subscription_id"),
+                    StripeCustomerId: verification.Metadata.GetValueOrDefault("stripe_customer_id"),
+                    IsTrialing: subscription.Status == SubscriptionStatus.Trialing,
+                    TrialEndsAt: subscription.TrialEndsAt
+                ),
+                ct
+            );
+        }
+
+        return Result.Success();
+    }
+
     private async Task<Result> HandleDirectSignupCheckoutCompleted(
         WebhookVerificationResult verification, CancellationToken ct)
     {
@@ -338,6 +384,16 @@ public sealed class ProcessStripeCheckoutCompletedCommandHandler
                 ct);
         }
 
+        var gatewayCurrency = verification.Metadata.GetValueOrDefault("currency");
+        if (!string.IsNullOrWhiteSpace(gatewayCurrency) &&
+            !string.Equals(gatewayCurrency, pendingSession.Currency, StringComparison.OrdinalIgnoreCase))
+        {
+            return await _helper.FailPendingSignupSessionAsync(
+                pendingSession,
+                "Stripe checkout gateway currency did not match the pending session.",
+                ct);
+        }
+
         var editionId = _enc.TryDecrypt(pendingSession.EditionId);
         if (editionId is null)
         {
@@ -415,7 +471,7 @@ public sealed class ProcessStripeCheckoutCompletedCommandHandler
         }
         catch (Exception ex)
         {
-            return await _helper.FailPendingSignupSessionAsync(
+            return await _helper.MarkPendingSignupSessionRecoveryPendingAsync(
                 pendingSession,
                 $"Tenant provisioning failed after payment: {_helper.SanitizeFailure(ex.Message)}",
                 ct);
@@ -442,7 +498,7 @@ public sealed class ProcessStripeCheckoutCompletedCommandHandler
             string.IsNullOrWhiteSpace(provision.SubscriptionId))
         {
             pendingSession.TenantId = provision.TenantId;
-            return await _helper.FailPendingSignupSessionAsync(
+            return await _helper.MarkPendingSignupSessionRecoveryPendingAsync(
                 pendingSession,
                 "Tenant was created but edition assignment failed after payment.",
                 ct);
@@ -453,7 +509,7 @@ public sealed class ProcessStripeCheckoutCompletedCommandHandler
         if (tenantId is null || subscriptionId is null)
         {
             pendingSession.TenantId = provision.TenantId;
-            return await _helper.FailPendingSignupSessionAsync(
+            return await _helper.MarkPendingSignupSessionRecoveryPendingAsync(
                 pendingSession,
                 "Provisioned tenant or subscription ID could not be decrypted after payment.",
                 ct);
@@ -467,7 +523,7 @@ public sealed class ProcessStripeCheckoutCompletedCommandHandler
         if (subscription is null)
         {
             pendingSession.TenantId = provision.TenantId;
-            return await _helper.FailPendingSignupSessionAsync(
+            return await _helper.MarkPendingSignupSessionRecoveryPendingAsync(
                 pendingSession,
                 "Provisioned subscription was not found after payment.",
                 ct);
@@ -515,6 +571,9 @@ public sealed class ProcessStripeCheckoutCompletedCommandHandler
                 TransactionStatus.Succeeded, verification, ct);
         }
 
+        _featureCache.InvalidateTenant(subscription.TenantId);
+        await _helper.PublishSubscriptionChangedAsync(subscription, "Active", ct);
+
         pendingSession.Status = "Completed";
         pendingSession.TenantId = provision.TenantId;
         pendingSession.StripePaymentIntentId = verification.Metadata.GetValueOrDefault("stripe_payment_intent_id");
@@ -522,9 +581,6 @@ public sealed class ProcessStripeCheckoutCompletedCommandHandler
         _pendingSignupSessionRepo.Update(pendingSession);
 
         await _unitOfWork.SaveChangesAsync(ct);
-
-        _featureCache.InvalidateTenant(subscription.TenantId);
-        await _helper.PublishSubscriptionChangedAsync(subscription, "Active", ct);
 
         _logger.LogInformation(
             "Direct signup checkout fulfilled. PendingSessionId={PendingSessionId}, TenantId={TenantId}, SubscriptionId={SubscriptionId}",
@@ -563,7 +619,7 @@ public sealed class ProcessStripeCheckoutCompletedCommandHandler
         var subscription = await _subscriptionRepo.GetActiveBaseAsync(tenantId.Value, ct);
         if (subscription is null)
         {
-            return await _helper.FailPendingSignupSessionAsync(
+            return await _helper.MarkPendingSignupSessionRecoveryPendingAsync(
                 pendingSession,
                 "Processing pending session had a tenant reference but no active subscription.",
                 ct);
@@ -621,15 +677,15 @@ public sealed class ProcessStripeCheckoutCompletedCommandHandler
                 TransactionStatus.Succeeded, verification, ct);
         }
 
+        _featureCache.InvalidateTenant(subscription.TenantId);
+        await _helper.PublishSubscriptionChangedAsync(subscription, "Active", ct);
+
         pendingSession.Status = "Completed";
         pendingSession.StripePaymentIntentId = verification.Metadata.GetValueOrDefault("stripe_payment_intent_id");
         pendingSession.Notes = null;
         _pendingSignupSessionRepo.Update(pendingSession);
 
         await _unitOfWork.SaveChangesAsync(ct);
-
-        _featureCache.InvalidateTenant(subscription.TenantId);
-        await _helper.PublishSubscriptionChangedAsync(subscription, "Active", ct);
 
         _logger.LogCritical(
             "Recovered direct signup checkout from Processing state. PendingSessionId={PendingSessionId}, TenantId={TenantId}, SubscriptionId={SubscriptionId}",

@@ -47,15 +47,14 @@ public sealed class SignupCheckoutExpiredEventHandler
         session.Status = SignupSessionStatus.Failed;
         await _sessions.UpdateAsync(session, ct);
 
-        // Release the held subdomain — the checkout can never complete now.
+        // Preserve tenant so they can log in and retry payment (Locked Billing Wall)
         if (session.TenantId.HasValue)
         {
             var tenant = await _tenantRepository.GetByIdAsync(session.TenantId.Value, ct);
-            if (tenant != null && !tenant.IsDeleted)
+            if (tenant != null)
             {
-                _tenantRepository.Delete(tenant);
                 _logger.LogInformation(
-                    "SignupCheckoutExpired: soft-deleted pending tenant {TenantId} (subdomain released).",
+                    "SignupCheckoutExpired: preserving pending tenant {TenantId} for payment retry.",
                     session.TenantId.Value);
             }
         }

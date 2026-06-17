@@ -25,7 +25,7 @@ public class PendingSignupSession : AuditableEntity<Guid>
     /// <summary>Optional company name provided at checkout initiation.</summary>
     public string? CompanyName { get; set; }
 
-    /// <summary>Session lifecycle state: "Pending" | "Completed" | "Expired" | "Failed".</summary>
+    /// <summary>Session lifecycle state: "Pending" | "CheckoutCreated" | "Processing" | "RecoveryPending" | "Completed" | "Expired" | "Failed".</summary>
     public string Status { get; set; } = "Pending";
 
     /// <summary>UTC expiry timestamp — sessions not completed before this are marked Expired.</summary>

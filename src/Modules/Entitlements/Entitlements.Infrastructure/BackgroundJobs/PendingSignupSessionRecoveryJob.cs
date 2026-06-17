@@ -29,6 +29,10 @@ public sealed class PendingSignupSessionRecoveryJob(
             take: 100,
             ct);
         var expired = await pendingSessions.GetExpiredAsync(ct);
+        var recoveryPending = await pendingSessions.GetRecoveryPendingAsync(
+            DateTime.UtcNow.AddMinutes(-15),
+            take: 100,
+            ct);
         var paidDetected = 0;
         var recovered = 0;
         var recoveryFailed = 0;
@@ -69,8 +73,16 @@ public sealed class PendingSignupSessionRecoveryJob(
         foreach (var session in expired)
         {
             var gatewayInfo = await TryReadGatewaySessionAsync(session, ct);
-            if (gatewayInfo is not null &&
-                string.Equals(gatewayInfo.Status, "complete", StringComparison.OrdinalIgnoreCase) &&
+            if (gatewayInfo is null)
+            {
+                session.Status = "RecoveryPending";
+                session.Notes = "Gateway read-back unavailable after local expiry; retrying before terminal expiry.";
+                pendingSessions.Update(session);
+                recoveryFailed++;
+                continue;
+            }
+
+            if (string.Equals(gatewayInfo.Status, "complete", StringComparison.OrdinalIgnoreCase) &&
                 IsPaid(gatewayInfo.PaymentStatus))
             {
                 paidDetected++;
@@ -95,6 +107,42 @@ public sealed class PendingSignupSessionRecoveryJob(
             pendingSessions.Update(session);
         }
 
+        foreach (var session in recoveryPending)
+        {
+            var gatewayInfo = await TryReadGatewaySessionAsync(session, ct);
+            if (gatewayInfo is null)
+            {
+                session.Notes = "Gateway read-back unavailable during recovery retry; will retry later.";
+                pendingSessions.Update(session);
+                recoveryFailed++;
+                continue;
+            }
+
+            if (string.Equals(gatewayInfo.Status, "complete", StringComparison.OrdinalIgnoreCase) &&
+                IsPaid(gatewayInfo.PaymentStatus))
+            {
+                paidDetected++;
+                var directRecovery = serviceProvider.GetRequiredService<IDirectSignupCheckoutRecoveryService>();
+                var result = await directRecovery.RecoverPaidSessionAsync(
+                    session,
+                    gatewayInfo,
+                    retryProcessingWithoutTenant: true,
+                    ct);
+                if (result.IsFailure)
+                    recoveryFailed++;
+                else if (string.Equals(session.Status, "Completed", StringComparison.OrdinalIgnoreCase))
+                    recovered++;
+            }
+            else if (string.Equals(gatewayInfo.Status, "expired", StringComparison.OrdinalIgnoreCase) ||
+                     string.Equals(gatewayInfo.PaymentStatus, "unpaid", StringComparison.OrdinalIgnoreCase))
+            {
+                session.Status = "Expired";
+                session.Notes = "Gateway confirmed checkout was not paid during recovery retry.";
+                pendingSessions.Update(session);
+                expiredCount++;
+            }
+        }
+
         var staleProcessing = await pendingSessions.GetStaleProcessingAsync(
             DateTime.UtcNow.AddHours(-1),
             ct);
@@ -102,8 +150,15 @@ public sealed class PendingSignupSessionRecoveryJob(
         foreach (var session in staleProcessing)
         {
             var gatewayInfo = await TryReadGatewaySessionAsync(session, ct);
-            if (gatewayInfo is not null &&
-                string.Equals(gatewayInfo.Status, "complete", StringComparison.OrdinalIgnoreCase) &&
+            if (gatewayInfo is null)
+            {
+                session.Notes = "Gateway read-back unavailable for stale Processing session; retrying.";
+                pendingSessions.Update(session);
+                recoveryFailed++;
+                continue;
+            }
+
+            if (string.Equals(gatewayInfo.Status, "complete", StringComparison.OrdinalIgnoreCase) &&
                 IsPaid(gatewayInfo.PaymentStatus))
             {
                 paidDetected++;
@@ -126,21 +181,21 @@ public sealed class PendingSignupSessionRecoveryJob(
             }
         }
 
-        if (awaitingReadBack.Count > 0 || expired.Count > 0 || staleProcessing.Count > 0)
+        if (awaitingReadBack.Count > 0 || expired.Count > 0 || recoveryPending.Count > 0 || staleProcessing.Count > 0)
         {
             await unitOfWork.SaveChangesAsync(ct);
         }
 
-        if (paidDetected > 0 || staleProcessing.Count > 0)
+        if (paidDetected > 0 || recoveryPending.Count > 0 || staleProcessing.Count > 0)
         {
             logger.LogCritical(
-                "Pending signup session recovery found payment-risk cases. ReadBackChecked={ReadBackChecked}, PaidDetected={PaidDetected}, AutoRecovered={Recovered}, RecoveryFailed={RecoveryFailed}, StaleProcessing={StaleProcessing}",
-                readBackChecked, paidDetected, recovered, recoveryFailed, staleProcessing.Count);
+                "Pending signup session recovery found payment-risk cases. ReadBackChecked={ReadBackChecked}, PaidDetected={PaidDetected}, AutoRecovered={Recovered}, RecoveryFailed={RecoveryFailed}, RecoveryPending={RecoveryPending}, StaleProcessing={StaleProcessing}",
+                readBackChecked, paidDetected, recovered, recoveryFailed, recoveryPending.Count, staleProcessing.Count);
         }
 
         logger.LogInformation(
-            "Pending signup session recovery complete. ReadBackChecked={ReadBackChecked}, Expired={Expired}, PaidDetected={PaidDetected}, AutoRecovered={Recovered}, RecoveryFailed={RecoveryFailed}, StaleProcessing={StaleProcessing}",
-            readBackChecked, expiredCount, paidDetected, recovered, recoveryFailed, staleProcessing.Count);
+            "Pending signup session recovery complete. ReadBackChecked={ReadBackChecked}, Expired={Expired}, PaidDetected={PaidDetected}, AutoRecovered={Recovered}, RecoveryFailed={RecoveryFailed}, RecoveryPending={RecoveryPending}, StaleProcessing={StaleProcessing}",
+            readBackChecked, expiredCount, paidDetected, recovered, recoveryFailed, recoveryPending.Count, staleProcessing.Count);
     }
 
     private async Task<GatewayCheckoutSessionInfo?> TryReadGatewaySessionAsync(

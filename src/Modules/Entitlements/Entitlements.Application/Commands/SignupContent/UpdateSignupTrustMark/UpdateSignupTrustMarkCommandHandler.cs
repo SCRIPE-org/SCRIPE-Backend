@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.SignupContent;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
@@ -38,11 +39,27 @@ public sealed class UpdateSignupTrustMarkCommandHandler
             return Error.Validation("invalid_kind",
                 $"Kind must be one of: {string.Join(", ", Enum.GetNames<TrustMarkKind>())}.");
 
+        var labelEn = SignupContentValidation.RequiredText(request.LabelEn, "trust_mark_label_en", 160);
+        if (labelEn.IsFailure)
+            return Result.Failure(labelEn.Error);
+
+        var labelAr = SignupContentValidation.RequiredText(request.LabelAr, "trust_mark_label_ar", 160);
+        if (labelAr.IsFailure)
+            return Result.Failure(labelAr.Error);
+
+        var iconKey = SignupContentValidation.OptionalText(request.IconKey, "trust_mark_icon_key", 80);
+        if (iconKey.IsFailure)
+            return Result.Failure(iconKey.Error);
+
+        var assetUrl = SignupContentValidation.OptionalAssetUrl(request.AssetUrl);
+        if (assetUrl.IsFailure)
+            return Result.Failure(assetUrl.Error);
+
         mark.Kind = kind;
-        mark.LabelEn = request.LabelEn.Trim();
-        mark.LabelAr = request.LabelAr.Trim();
-        mark.IconKey = request.IconKey?.Trim();
-        mark.AssetUrl = request.AssetUrl?.Trim();
+        mark.LabelEn = labelEn.Value;
+        mark.LabelAr = labelAr.Value;
+        mark.IconKey = iconKey.Value;
+        mark.AssetUrl = assetUrl.Value;
         mark.IsRealData = request.IsRealData;
 
         await _unitOfWork.SaveChangesAsync(ct);

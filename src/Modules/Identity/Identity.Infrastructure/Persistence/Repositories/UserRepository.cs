@@ -18,19 +18,27 @@ public class UserRepository : Repository<User, Guid>, IUserRepository
     )
     {
         // Do NOT use AsNoTracking here - the login handler needs to update FailedLoginAttempts
+        // IgnoreQueryFilters: This method is called during unauthenticated login flows
+        // where CurrentTenantId is null, causing the global tenant filter to silently
+        // exclude ALL tenant-scoped users.
         return await AsQueryable()
+            .IgnoreQueryFilters()
             .Include(u => u.Tenant)
             .FirstOrDefaultAsync(u => u.Username == identifier || u.Email == identifier, ct);
     }
 
     public async Task<User?> GetByEmailAsync(string email, CancellationToken ct = default)
     {
-        return await AsNoTracking().FirstOrDefaultAsync(u => u.Email == email, ct);
+        return await AsNoTracking()
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(u => u.Email == email, ct);
     }
 
     public async Task<User?> GetByPhoneAsync(string phone, CancellationToken ct = default)
     {
-        return await AsNoTracking().FirstOrDefaultAsync(u => u.PhoneNumber == phone, ct);
+        return await AsNoTracking()
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(u => u.PhoneNumber == phone, ct);
     }
 
     public Task<User?> GetByPhoneNumberAsync(string phoneNumber, CancellationToken ct = default)
@@ -45,6 +53,7 @@ public class UserRepository : Repository<User, Guid>, IUserRepository
     )
     {
         return await AsNoTracking()
+            .IgnoreQueryFilters()
             .AnyAsync(
                 u => u.Username == username && (!excludeId.HasValue || u.Id != excludeId.Value),
                 ct
@@ -58,6 +67,7 @@ public class UserRepository : Repository<User, Guid>, IUserRepository
     )
     {
         return await AsNoTracking()
+            .IgnoreQueryFilters()
             .AnyAsync(
                 u => u.Email == email && (!excludeId.HasValue || u.Id != excludeId.Value),
                 ct

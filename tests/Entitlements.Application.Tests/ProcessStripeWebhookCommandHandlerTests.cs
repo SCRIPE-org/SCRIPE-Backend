@@ -4,12 +4,15 @@ using Entitlements.Application.Services;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
+using Core.Application.Events;
 using Core.Application.Settings;
 using Core.Domain.Enums;
+using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Constants;
 
 using Entitlements.Domain.Entities;
+using Entitlements.Domain.Events;
 using Entitlements.Domain.Interfaces;
 using FluentAssertions;
 using AstraFlow.Mediator;
@@ -192,24 +195,65 @@ public class ProcessStripeWebhookCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_CheckoutCompleted_SkipsAlreadyProcessedEvent()
+    public async Task Handle_CheckoutCompleted_ExistingTransaction_ReplaysCompletionEvents()
     {
-        // Arrange — transaction already exists (idempotency)
+        // Arrange — transaction already exists, but prior publish may have failed after commit.
+        var subscription = new SubscriptionBuilder().Active().Build();
         var verification = CreateVerification("checkout.session.completed", new Dictionary<string, string>
         {
-            ["scr_subscription_id"] = Guid.NewGuid().ToString(),
+            ["scr_subscription_id"] = subscription.Id.ToString(),
+            ["stripe_checkout_session_id"] = "cs_retry",
+            ["stripe_subscription_id"] = "sub_retry",
         });
         _paymentGateway.VerifyWebhookAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(verification);
-        _transactionRepo.GetByGatewayTransactionIdAsync(verification.EventId, Arg.Any<CancellationToken>())
+        _transactionRepo.GetByGatewayTransactionIdAsync("stripe:checkout_session:cs_retry", Arg.Any<CancellationToken>())
             .Returns(new PaymentTransaction { Id = Guid.NewGuid() });
+        _subscriptionRepo.GetByIdAsync(subscription.Id, Arg.Any<CancellationToken>())
+            .Returns(subscription);
 
         // Act
         var result = await _sut.Handle(new ProcessStripeWebhookCommand(ValidPayload, ValidSignature), CancellationToken.None);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        await _subscriptionRepo.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        _featureCache.Received(1).InvalidateTenant(subscription.TenantId);
+        await _publisher.Received().Publish(
+            Arg.Any<DomainEventNotification<SubscriptionChangedEvent>>(),
+            Arg.Any<CancellationToken>());
+        await _publisher.Received().Publish(
+            Arg.Any<SignupCheckoutCompletedEvent>(),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_CheckoutAsyncSucceeded_SameCheckoutSession_DoesNotDuplicateTransaction()
+    {
+        // Arrange - different Stripe event, same Checkout Session/payment already recorded.
+        var subscription = new SubscriptionBuilder().Active().Build();
+        var verification = CreateVerification("checkout.session.async_payment_succeeded", new Dictionary<string, string>
+        {
+            ["scr_subscription_id"] = subscription.Id.ToString(),
+            ["stripe_checkout_session_id"] = "cs_same_payment",
+            ["stripe_subscription_id"] = "sub_same_payment",
+            ["stripe_payment_status"] = "paid",
+        });
+        _paymentGateway.VerifyWebhookAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(verification);
+        _transactionRepo.GetByGatewayTransactionIdAsync("stripe:checkout_session:cs_same_payment", Arg.Any<CancellationToken>())
+            .Returns(new PaymentTransaction { Id = Guid.NewGuid() });
+        _subscriptionRepo.GetByIdAsync(subscription.Id, Arg.Any<CancellationToken>())
+            .Returns(subscription);
+
+        // Act
+        var result = await _sut.Handle(new ProcessStripeWebhookCommand(ValidPayload, ValidSignature), CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        await _transactionRepo.DidNotReceive().AddAsync(
+            Arg.Any<PaymentTransaction>(),
+            Arg.Any<CancellationToken>());
+        _featureCache.Received(1).InvalidateTenant(subscription.TenantId);
     }
 
     [Fact]
@@ -296,7 +340,8 @@ public class ProcessStripeWebhookCommandHandlerTests
             ["stripe_subscription_id"] = "sub_direct",
             ["amount_total"] = "49.99",
             ["stripe_event_created_utc"] = DateTime.UtcNow.ToString("O"),
-        });
+        },
+        rawJson: "{\"customer_email\":\"buyer@example.com\",\"api_key\":\"sk_test_secret_should_not_persist\"}");
 
         _paymentGateway.VerifyWebhookAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(verification);
@@ -357,8 +402,14 @@ public class ProcessStripeWebhookCommandHandlerTests
         await _transactionRepo.Received(1).AddAsync(
             Arg.Is<PaymentTransaction>(t =>
                 t.TenantId == tenantId &&
+                t.GatewayTransactionId == "stripe:checkout_session:cs_direct" &&
                 t.GatewayCustomerId == "cus_direct" &&
-                t.Status == TransactionStatus.Succeeded),
+                t.Status == TransactionStatus.Succeeded &&
+                t.GatewayResponse != null &&
+                t.GatewayResponse.Contains("event_id=evt_") &&
+                t.GatewayResponse.Contains("checkout_session_id=cs_direct") &&
+                !t.GatewayResponse.Contains("buyer@example.com") &&
+                !t.GatewayResponse.Contains("sk_test_secret")),
             Arg.Any<CancellationToken>());
     }
 
@@ -447,6 +498,37 @@ public class ProcessStripeWebhookCommandHandlerTests
             StripeEventId = verification.EventId,
             EventType = verification.EventType,
             Status = "Failed",
+            ProcessedAt = DateTime.UtcNow.AddMinutes(-1),
+        };
+
+        _paymentGateway.VerifyWebhookAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(verification);
+        _stripeEventLogRepo.GetByEventIdAsync(verification.EventId, Arg.Any<CancellationToken>())
+            .Returns(eventLog);
+        _subscriptionRepo.GetByIdAsync(subscription.Id, Arg.Any<CancellationToken>())
+            .Returns(subscription);
+
+        var result = await _sut.Handle(new ProcessStripeWebhookCommand(ValidPayload, ValidSignature), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        subscription.Status.Should().Be(SubscriptionStatus.Active);
+        eventLog.Status.Should().Be("Completed");
+    }
+
+    [Fact]
+    public async Task Handle_RecoveryPendingStripeEvent_RetriesSideEffects()
+    {
+        var subscription = new SubscriptionBuilder().PendingPayment().Build();
+        var verification = CreateVerification("checkout.session.completed", new Dictionary<string, string>
+        {
+            ["scr_subscription_id"] = subscription.Id.ToString(),
+        });
+        var eventLog = new StripeEventLog
+        {
+            Id = Guid.NewGuid(),
+            StripeEventId = verification.EventId,
+            EventType = verification.EventType,
+            Status = "RecoveryPending",
             ProcessedAt = DateTime.UtcNow.AddMinutes(-1),
         };
 
@@ -835,6 +917,162 @@ public class ProcessStripeWebhookCommandHandlerTests
             Arg.Any<decimal?>(),
             Arg.Any<string?>(),
             Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_DirectCheckoutProvisioningThrows_MarksEventRecoveryPendingAndRetriesLater()
+    {
+        var pendingSessionId = Guid.NewGuid();
+        var editionId = Guid.NewGuid();
+        var encryptedEditionId = "enc_edition";
+        var pendingSession = new PendingSignupSession
+        {
+            Id = pendingSessionId,
+            SessionId = "cs_retry_recovery",
+            EditionId = encryptedEditionId,
+            BillingCycle = "Monthly",
+            Currency = "USD",
+            ContactEmail = "buyer@example.com",
+            CompanyName = "Buyer Co",
+            Status = "CheckoutCreated",
+            ExpiresAt = DateTime.UtcNow.AddHours(1),
+            IsActive = true,
+        };
+        var verification = CreateVerification("checkout.session.completed", new Dictionary<string, string>
+        {
+            ["scr_checkout_flow"] = StripeMetadataKeys.DirectSignupFlow,
+            ["scr_pending_signup_session_id"] = pendingSessionId.ToString(),
+            ["scr_edition_id"] = encryptedEditionId,
+            ["scr_billing_cycle"] = "Monthly",
+            ["scr_currency"] = "USD",
+            ["stripe_checkout_session_id"] = "cs_retry_recovery",
+            ["stripe_payment_status"] = "paid",
+            ["stripe_session_mode"] = "subscription",
+            ["amount_total"] = "49.99",
+            ["stripe_event_created_utc"] = DateTime.UtcNow.ToString("O"),
+        });
+        StripeEventLog? updatedEventLog = null;
+
+        _paymentGateway.VerifyWebhookAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(verification);
+        _pendingSignupSessionRepo.GetByIdAsync(pendingSessionId, Arg.Any<CancellationToken>())
+            .Returns(pendingSession);
+        _enc.TryDecrypt(encryptedEditionId).Returns(editionId);
+        _editionPriceRepo.GetAsync(editionId, Currency.USD, BillingCycle.Monthly, Arg.Any<CancellationToken>())
+            .Returns(new EditionPrice
+            {
+                Id = Guid.NewGuid(),
+                EditionId = editionId,
+                Currency = Currency.USD,
+                BillingCycle = BillingCycle.Monthly,
+                Amount = 49.99m,
+            });
+        _tenantProvisioner.ProvisionAsync(
+                Arg.Any<string>(),
+                Arg.Any<string?>(),
+                Arg.Any<string>(),
+                encryptedEditionId,
+                "Monthly",
+                "USD",
+                Arg.Any<string?>(),
+                49.99m,
+                "USD",
+                Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<TenantProvisionResult>(
+                new InvalidOperationException("Identity DB unavailable")));
+        _stripeEventLogRepo
+            .When(x => x.Update(Arg.Any<StripeEventLog>()))
+            .Do(call => updatedEventLog = call.Arg<StripeEventLog>());
+
+        var result = await _sut.Handle(new ProcessStripeWebhookCommand(ValidPayload, ValidSignature), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be("Billing.DirectCheckoutRecoveryPending");
+        pendingSession.Status.Should().Be("RecoveryPending");
+        updatedEventLog!.Status.Should().Be("RecoveryPending");
+    }
+
+    [Fact]
+    public async Task Handle_DirectCheckoutTenantCreatedWithoutSubscription_MarksRecoveryPending()
+    {
+        var pendingSessionId = Guid.NewGuid();
+        var editionId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        const string encryptedEditionId = "enc_edition";
+        const string encryptedTenantId = "enc_tenant";
+        var pendingSession = new PendingSignupSession
+        {
+            Id = pendingSessionId,
+            SessionId = "cs_partial_tenant",
+            EditionId = encryptedEditionId,
+            BillingCycle = "Monthly",
+            Currency = "USD",
+            ContactEmail = "buyer@example.com",
+            CompanyName = "Buyer Co",
+            Status = "CheckoutCreated",
+            ExpiresAt = DateTime.UtcNow.AddHours(1),
+            IsActive = true,
+        };
+        var verification = CreateVerification("checkout.session.completed", new Dictionary<string, string>
+        {
+            ["scr_checkout_flow"] = StripeMetadataKeys.DirectSignupFlow,
+            ["scr_pending_signup_session_id"] = pendingSessionId.ToString(),
+            ["scr_edition_id"] = encryptedEditionId,
+            ["scr_billing_cycle"] = "Monthly",
+            ["scr_currency"] = "USD",
+            ["stripe_checkout_session_id"] = "cs_partial_tenant",
+            ["stripe_payment_status"] = "paid",
+            ["stripe_session_mode"] = "subscription",
+            ["amount_total"] = "49.99",
+            ["stripe_event_created_utc"] = DateTime.UtcNow.ToString("O"),
+        });
+        StripeEventLog? updatedEventLog = null;
+
+        _paymentGateway.VerifyWebhookAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(verification);
+        _pendingSignupSessionRepo.GetByIdAsync(pendingSessionId, Arg.Any<CancellationToken>())
+            .Returns(pendingSession);
+        _enc.TryDecrypt(encryptedEditionId).Returns(editionId);
+        _enc.TryDecrypt(encryptedTenantId).Returns(tenantId);
+        _editionPriceRepo.GetAsync(editionId, Currency.USD, BillingCycle.Monthly, Arg.Any<CancellationToken>())
+            .Returns(new EditionPrice
+            {
+                Id = Guid.NewGuid(),
+                EditionId = editionId,
+                Currency = Currency.USD,
+                BillingCycle = BillingCycle.Monthly,
+                Amount = 49.99m,
+            });
+        _tenantProvisioner.ProvisionAsync(
+                Arg.Any<string>(),
+                $"signup-{pendingSessionId:N}",
+                "buyer@example.com",
+                encryptedEditionId,
+                "Monthly",
+                "USD",
+                Arg.Any<string?>(),
+                49.99m,
+                "USD",
+                Arg.Any<CancellationToken>())
+            .Returns(new TenantProvisionResult(
+                encryptedTenantId,
+                string.Empty,
+                $"signup-{pendingSessionId:N}_admin",
+                "buyer@example.com",
+                string.Empty,
+                SubscriptionId: null,
+                EditionAssignmentError: "Tenant created; subscription assignment unavailable."));
+        _stripeEventLogRepo
+            .When(x => x.Update(Arg.Any<StripeEventLog>()))
+            .Do(call => updatedEventLog = call.Arg<StripeEventLog>());
+
+        var result = await _sut.Handle(new ProcessStripeWebhookCommand(ValidPayload, ValidSignature), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be("Billing.DirectCheckoutRecoveryPending");
+        pendingSession.Status.Should().Be("RecoveryPending");
+        pendingSession.TenantId.Should().Be(encryptedTenantId);
+        updatedEventLog!.Status.Should().Be("RecoveryPending");
     }
 
     [Fact]

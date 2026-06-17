@@ -55,4 +55,18 @@ public class PendingSignupSessionRepository
                         (s.ModifiedAt ?? s.CreatedAt) < cutoffUtc)
             .ToListAsync(ct);
     }
+
+    public async Task<IReadOnlyList<PendingSignupSession>> GetRecoveryPendingAsync(
+        DateTime cutoffUtc,
+        int take,
+        CancellationToken ct = default)
+    {
+        return await AsQueryable()
+            .Where(s => s.Status == "RecoveryPending" &&
+                        s.SessionId != string.Empty &&
+                        (s.ModifiedAt ?? s.CreatedAt) < cutoffUtc)
+            .OrderBy(s => s.ModifiedAt ?? s.CreatedAt)
+            .Take(Math.Clamp(take, 1, 500))
+            .ToListAsync(ct);
+    }
 }

@@ -83,11 +83,25 @@ public class PendingSignupReaperJob(
             orphansCleaned++;
         }
 
-        if (reaperFailed > 0 || reaperDeferred > 0 || orphansCleaned > 0)
+        // ── 3. Stale Failed sessions (Locked Billing Wall cleanup after 48 hours) ──
+        var reclamationTtlHours = configuration.GetValue<int>("Signup:ReclamationTtlHours", 48);
+        var reclamationCutoff = DateTime.UtcNow.AddHours(-reclamationTtlHours);
+
+        var staleFailed = await sessions.GetStaleByStatusAsync(
+            SignupSessionStatus.Failed, reclamationCutoff, ct);
+
+        var reapedFailed = 0;
+        foreach (var session in staleFailed)
+        {
+            await MarkFailedAndCleanupTenant(session, $"Failed signup session exceeded {reclamationTtlHours}-hour reclamation TTL.", ct);
+            reapedFailed++;
+        }
+
+        if (reaperFailed > 0 || reaperDeferred > 0 || orphansCleaned > 0 || reapedFailed > 0)
         {
             logger.LogInformation(
-                "PendingSignupReaperJob: failed={Failed}, deferred={Deferred}, orphans={Orphans}",
-                reaperFailed, reaperDeferred, orphansCleaned);
+                "PendingSignupReaperJob: failed={Failed}, deferred={Deferred}, orphans={Orphans}, reapedFailed={ReapedFailed}",
+                reaperFailed, reaperDeferred, orphansCleaned, reapedFailed);
         }
     }
 

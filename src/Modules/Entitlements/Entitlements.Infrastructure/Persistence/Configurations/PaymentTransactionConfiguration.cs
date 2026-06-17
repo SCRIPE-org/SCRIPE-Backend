@@ -27,7 +27,7 @@ public class PaymentTransactionConfiguration : IEntityTypeConfiguration<PaymentT
 
         builder.HasIndex(t => t.InvoiceId);
         builder.HasIndex(t => t.TenantId);
-        builder.HasIndex(t => t.GatewayTransactionId);
+        builder.HasIndex(t => t.GatewayTransactionId).IsUnique();
         builder.HasIndex(t => t.Status);
         builder.HasIndex(t => t.IsDeleted);
     }
