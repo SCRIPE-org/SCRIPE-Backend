@@ -139,6 +139,15 @@ public sealed class DirectSignupCheckoutRecoveryService(
                 ct);
         }
 
+        if (!string.IsNullOrWhiteSpace(gatewaySession.Currency) &&
+            !string.Equals(gatewaySession.Currency, pendingSession.Currency, StringComparison.OrdinalIgnoreCase))
+        {
+            return await FailPendingSignupSessionAsync(
+                pendingSession,
+                "Recovered Stripe checkout gateway currency did not match the pending session.",
+                ct);
+        }
+
         var editionId = enc.TryDecrypt(pendingSession.EditionId);
         if (editionId is null)
         {
@@ -220,7 +229,7 @@ public sealed class DirectSignupCheckoutRecoveryService(
         }
         catch (Exception ex)
         {
-            return await FailPendingSignupSessionAsync(
+            return await MarkRecoveryPendingAsync(
                 pendingSession,
                 $"Tenant provisioning failed during paid checkout recovery: {SanitizeFailure(ex.Message)}",
                 ct);
@@ -416,6 +425,9 @@ public sealed class DirectSignupCheckoutRecoveryService(
                 ct);
         }
 
+        featureCache.InvalidateTenant(subscription.TenantId);
+        await PublishSubscriptionChangedAsync(subscription, "Active", ct);
+
         pendingSession.Status = "Completed";
         pendingSession.TenantId ??= enc.Encrypt(subscription.TenantId);
         pendingSession.StripePaymentIntentId = metadata.GetValueOrDefault("stripe_payment_intent_id");
@@ -423,9 +435,6 @@ public sealed class DirectSignupCheckoutRecoveryService(
         pendingSignupSessionRepo.Update(pendingSession);
 
         await unitOfWork.SaveChangesAsync(ct);
-
-        featureCache.InvalidateTenant(subscription.TenantId);
-        await PublishSubscriptionChangedAsync(subscription, "Active", ct);
     }
 
     private async Task<Invoice> GetOrCreateInvoiceAsync(
@@ -583,6 +592,25 @@ public sealed class DirectSignupCheckoutRecoveryService(
         return Error.Problem(
             "Billing.DirectCheckoutRecoveryFailed",
             "Direct signup checkout recovery failed and requires review.");
+    }
+
+    private async Task<Result> MarkRecoveryPendingAsync(
+        PendingSignupSession pendingSession,
+        string reason,
+        CancellationToken ct)
+    {
+        pendingSession.Status = "RecoveryPending";
+        pendingSession.Notes = SanitizeFailure(reason);
+        pendingSignupSessionRepo.Update(pendingSession);
+        await unitOfWork.SaveChangesAsync(ct);
+
+        logger.LogCritical(
+            "Direct signup checkout recovery is pending retry. PendingSessionId={PendingSessionId}, Reason={Reason}",
+            pendingSession.Id, pendingSession.Notes);
+
+        return Error.Problem(
+            "Billing.DirectCheckoutRecoveryPending",
+            "Direct signup checkout recovery is pending retry.");
     }
 
     private static Dictionary<string, string> BuildRecoveryMetadata(GatewayCheckoutSessionInfo gatewaySession)

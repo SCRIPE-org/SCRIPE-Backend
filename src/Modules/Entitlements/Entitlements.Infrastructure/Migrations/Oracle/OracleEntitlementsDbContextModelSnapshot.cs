@@ -2627,6 +2627,10 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("SessionId");
 
+                    b.HasIndex("Status", "ExpiresAt", "IsDeleted");
+
+                    b.HasIndex("Status", "ModifiedAt", "CreatedAt");
+
                     b.ToTable("PendingSignupSessions", (string)null);
                 });
 

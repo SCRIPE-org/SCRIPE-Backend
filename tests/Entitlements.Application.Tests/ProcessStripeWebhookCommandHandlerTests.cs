@@ -4,12 +4,15 @@ using Entitlements.Application.Services;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
+using Core.Application.Events;
 using Core.Application.Settings;
 using Core.Domain.Enums;
+using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Constants;
 
 using Entitlements.Domain.Entities;
+using Entitlements.Domain.Events;
 using Entitlements.Domain.Interfaces;
 using FluentAssertions;
 using AstraFlow.Mediator;
@@ -192,24 +195,35 @@ public class ProcessStripeWebhookCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_CheckoutCompleted_SkipsAlreadyProcessedEvent()
+    public async Task Handle_CheckoutCompleted_ExistingTransaction_ReplaysCompletionEvents()
     {
-        // Arrange — transaction already exists (idempotency)
+        // Arrange — transaction already exists, but prior publish may have failed after commit.
+        var subscription = new SubscriptionBuilder().Active().Build();
         var verification = CreateVerification("checkout.session.completed", new Dictionary<string, string>
         {
-            ["scr_subscription_id"] = Guid.NewGuid().ToString(),
+            ["scr_subscription_id"] = subscription.Id.ToString(),
+            ["stripe_checkout_session_id"] = "cs_retry",
+            ["stripe_subscription_id"] = "sub_retry",
         });
         _paymentGateway.VerifyWebhookAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(verification);
         _transactionRepo.GetByGatewayTransactionIdAsync(verification.EventId, Arg.Any<CancellationToken>())
             .Returns(new PaymentTransaction { Id = Guid.NewGuid() });
+        _subscriptionRepo.GetByIdAsync(subscription.Id, Arg.Any<CancellationToken>())
+            .Returns(subscription);
 
         // Act
         var result = await _sut.Handle(new ProcessStripeWebhookCommand(ValidPayload, ValidSignature), CancellationToken.None);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        await _subscriptionRepo.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        _featureCache.Received(1).InvalidateTenant(subscription.TenantId);
+        await _publisher.Received().Publish(
+            Arg.Any<DomainEventNotification<SubscriptionChangedEvent>>(),
+            Arg.Any<CancellationToken>());
+        await _publisher.Received().Publish(
+            Arg.Any<SignupCheckoutCompletedEvent>(),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]

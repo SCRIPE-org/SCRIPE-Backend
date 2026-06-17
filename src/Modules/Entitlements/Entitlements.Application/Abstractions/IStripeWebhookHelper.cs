@@ -43,6 +43,11 @@ public interface IStripeWebhookHelper
         string reason,
         CancellationToken ct);
 
+    Task<Result> MarkPendingSignupSessionRecoveryPendingAsync(
+        PendingSignupSession pendingSession,
+        string reason,
+        CancellationToken ct);
+
     Task<Result> CompleteRecoveredDirectSignupAsync(
         PendingSignupSession pendingSession,
         Guid editionId,

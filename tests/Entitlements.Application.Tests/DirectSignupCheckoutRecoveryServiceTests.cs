@@ -154,6 +154,106 @@ public class DirectSignupCheckoutRecoveryServiceTests
             Arg.Any<CancellationToken>());
     }
 
+    [Fact]
+    public async Task RecoverPaidSession_GatewayCurrencyMismatch_FailsClosed()
+    {
+        var pendingSessionId = Guid.NewGuid();
+        var pendingSession = new PendingSignupSession
+        {
+            Id = pendingSessionId,
+            SessionId = "cs_direct",
+            EditionId = "enc_edition",
+            BillingCycle = "Monthly",
+            Currency = "USD",
+            ContactEmail = "buyer@example.com",
+            Status = "CheckoutCreated",
+            ExpiresAt = DateTime.UtcNow.AddHours(-1),
+            IsActive = true,
+        };
+
+        var gatewaySession = CreatePaidGatewaySession(pendingSessionId, "enc_edition") with
+        {
+            Currency = "eur",
+        };
+
+        var result = await CreateSut().RecoverPaidSessionAsync(
+            pendingSession,
+            gatewaySession,
+            retryProcessingWithoutTenant: false,
+            CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        pendingSession.Status.Should().Be("Failed");
+        pendingSession.Notes.Should().Contain("gateway currency");
+        await _tenantProvisioner.DidNotReceive().ProvisionAsync(
+            Arg.Any<string>(),
+            Arg.Any<string?>(),
+            Arg.Any<string>(),
+            Arg.Any<string>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<decimal?>(),
+            Arg.Any<string?>(),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RecoverPaidSession_ProvisioningThrows_MarksRecoveryPending()
+    {
+        var pendingSessionId = Guid.NewGuid();
+        var editionId = Guid.NewGuid();
+        const string encryptedEditionId = "enc_edition";
+
+        var pendingSession = new PendingSignupSession
+        {
+            Id = pendingSessionId,
+            SessionId = "cs_direct",
+            EditionId = encryptedEditionId,
+            BillingCycle = "Monthly",
+            Currency = "USD",
+            ContactEmail = "buyer@example.com",
+            CompanyName = "Buyer Co",
+            Status = "CheckoutCreated",
+            ExpiresAt = DateTime.UtcNow.AddHours(-1),
+            IsActive = true,
+        };
+
+        _enc.TryDecrypt(encryptedEditionId).Returns(editionId);
+        _editionPriceRepo.GetAsync(editionId, Currency.USD, BillingCycle.Monthly, Arg.Any<CancellationToken>())
+            .Returns(new EditionPrice
+            {
+                Id = Guid.NewGuid(),
+                EditionId = editionId,
+                Currency = Currency.USD,
+                BillingCycle = BillingCycle.Monthly,
+                Amount = 49.99m,
+            });
+        _tenantProvisioner.ProvisionAsync(
+                Arg.Any<string>(),
+                $"signup-{pendingSessionId:N}",
+                "buyer@example.com",
+                encryptedEditionId,
+                "Monthly",
+                "USD",
+                Arg.Any<string?>(),
+                49.99m,
+                "USD",
+                Arg.Any<CancellationToken>())
+            .Returns<Task<TenantProvisionResult>>(_ => throw new TimeoutException("gateway timeout"));
+
+        var result = await CreateSut().RecoverPaidSessionAsync(
+            pendingSession,
+            CreatePaidGatewaySession(pendingSessionId, encryptedEditionId),
+            retryProcessingWithoutTenant: false,
+            CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("Billing.DirectCheckoutRecoveryPending");
+        pendingSession.Status.Should().Be("RecoveryPending");
+        pendingSession.Notes.Should().Contain("Tenant provisioning failed");
+    }
+
     private DirectSignupCheckoutRecoveryService CreateSut() =>
         new(
             _subscriptionRepo,

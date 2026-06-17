@@ -23,4 +23,10 @@ public interface IPendingSignupSessionRepository : IRepository<Entities.PendingS
     Task<IReadOnlyList<Entities.PendingSignupSession>> GetStaleProcessingAsync(
         DateTime cutoffUtc,
         CancellationToken ct = default);
+
+    /// <summary>Return paid-risk sessions waiting for retry after a recoverable fulfillment failure.</summary>
+    Task<IReadOnlyList<Entities.PendingSignupSession>> GetRecoveryPendingAsync(
+        DateTime cutoffUtc,
+        int take,
+        CancellationToken ct = default);
 }

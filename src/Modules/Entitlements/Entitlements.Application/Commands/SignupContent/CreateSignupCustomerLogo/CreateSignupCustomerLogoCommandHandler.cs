@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.SignupContent;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
@@ -27,7 +28,20 @@ public sealed class CreateSignupCustomerLogoCommandHandler
     public async Task<Result<string>> Handle(
         CreateSignupCustomerLogoCommand request, CancellationToken ct)
     {
-        var existing = await _repo.GetByKeyAsync(request.Key.Trim().ToLowerInvariant(), ct);
+        var key = SignupContentValidation.RequiredText(request.Key, "logo_key", 80);
+        if (key.IsFailure)
+            return Result.Failure<string>(key.Error);
+
+        var name = SignupContentValidation.RequiredText(request.Name, "logo_name", 160);
+        if (name.IsFailure)
+            return Result.Failure<string>(name.Error);
+
+        var assetUrl = SignupContentValidation.RequiredAssetUrl(request.AssetUrl);
+        if (assetUrl.IsFailure)
+            return Result.Failure<string>(assetUrl.Error);
+
+        var normalizedKey = key.Value.ToLowerInvariant();
+        var existing = await _repo.GetByKeyAsync(normalizedKey, ct);
         if (existing is not null)
             return Error.Conflict("logo_key_exists",
                 $"A customer logo with key '{request.Key}' already exists.");
@@ -40,9 +54,9 @@ public sealed class CreateSignupCustomerLogoCommandHandler
         var logo = new SignupCustomerLogo
         {
             Id = Guid.NewGuid(),
-            Key = request.Key.Trim().ToLowerInvariant(),
-            Name = request.Name.Trim(),
-            AssetUrl = request.AssetUrl.Trim(),
+            Key = normalizedKey,
+            Name = name.Value,
+            AssetUrl = assetUrl.Value,
             SortOrder = currentMax + 10,
             IsSystem = false,
             IsRealData = request.IsRealData,

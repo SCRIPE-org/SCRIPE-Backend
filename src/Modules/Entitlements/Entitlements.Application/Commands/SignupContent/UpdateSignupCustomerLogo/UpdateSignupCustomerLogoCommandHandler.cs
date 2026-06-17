@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.SignupContent;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.SignupContent.UpdateSignupCustomerLogo;
@@ -33,8 +34,16 @@ public sealed class UpdateSignupCustomerLogoCommandHandler
         if (logo is null)
             return Error.NotFound("logo_not_found", "Customer logo not found.");
 
-        logo.Name = request.Name.Trim();
-        logo.AssetUrl = request.AssetUrl.Trim();
+        var name = SignupContentValidation.RequiredText(request.Name, "logo_name", 160);
+        if (name.IsFailure)
+            return Result.Failure(name.Error);
+
+        var assetUrl = SignupContentValidation.RequiredAssetUrl(request.AssetUrl);
+        if (assetUrl.IsFailure)
+            return Result.Failure(assetUrl.Error);
+
+        logo.Name = name.Value;
+        logo.AssetUrl = assetUrl.Value;
         logo.IsRealData = request.IsRealData;
 
         await _unitOfWork.SaveChangesAsync(ct);

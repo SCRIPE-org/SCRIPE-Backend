@@ -288,6 +288,25 @@ public sealed class StripeWebhookHelper : IStripeWebhookHelper
             "Direct signup checkout fulfillment failed and requires review.");
     }
 
+    public async Task<Result> MarkPendingSignupSessionRecoveryPendingAsync(
+        PendingSignupSession pendingSession,
+        string reason,
+        CancellationToken ct)
+    {
+        pendingSession.Status = "RecoveryPending";
+        pendingSession.Notes = SanitizeFailure(reason);
+        _pendingSignupSessionRepo.Update(pendingSession);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        _logger.LogCritical(
+            "Direct signup checkout fulfillment is recoverable and pending retry. PendingSessionId={PendingSessionId}, Reason={Reason}",
+            pendingSession.Id, pendingSession.Notes);
+
+        return Error.Problem(
+            "Billing.DirectCheckoutRecoveryPending",
+            "Direct signup checkout fulfillment is pending retry.");
+    }
+
     public async Task<Result> CompleteRecoveredDirectSignupAsync(
         PendingSignupSession pendingSession,
         Guid editionId,

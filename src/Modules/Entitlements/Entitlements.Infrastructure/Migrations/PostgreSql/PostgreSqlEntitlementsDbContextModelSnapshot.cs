@@ -2626,6 +2626,10 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("SessionId");
 
+                    b.HasIndex("Status", "ExpiresAt", "IsDeleted");
+
+                    b.HasIndex("Status", "ModifiedAt", "CreatedAt");
+
                     b.ToTable("PendingSignupSessions", (string)null);
                 });
 

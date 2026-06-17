@@ -71,27 +71,27 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
         {
             var result = verification.EventType switch
             {
-                "checkout.session.completed" => 
+                "checkout.session.completed" =>
                     await _mediator.Send(new ProcessStripeCheckoutCompletedCommand(verification), ct),
-                "checkout.session.async_payment_succeeded" => 
+                "checkout.session.async_payment_succeeded" =>
                     await _mediator.Send(new ProcessStripeCheckoutCompletedCommand(verification), ct),
-                "checkout.session.async_payment_failed" => 
+                "checkout.session.async_payment_failed" =>
                     await _mediator.Send(new ProcessCheckoutAsyncPaymentFailedCommand(verification), ct),
-                "checkout.session.expired" => 
+                "checkout.session.expired" =>
                     await _mediator.Send(new ProcessCheckoutExpiredCommand(verification), ct),
-                "invoice.paid" => 
+                "invoice.paid" =>
                     await _mediator.Send(new ProcessInvoicePaidCommand(verification), ct),
-                "invoice.payment_failed" => 
+                "invoice.payment_failed" =>
                     await _mediator.Send(new ProcessPaymentFailedCommand(verification), ct),
-                "customer.subscription.deleted" => 
+                "customer.subscription.deleted" =>
                     await _mediator.Send(new ProcessSubscriptionDeletedCommand(verification), ct),
-                "customer.subscription.updated" => 
+                "customer.subscription.updated" =>
                     await _mediator.Send(new ProcessSubscriptionUpdatedCommand(verification), ct),
-                "customer.subscription.trial_will_end" => 
+                "customer.subscription.trial_will_end" =>
                     await _mediator.Send(new ProcessTrialWillEndCommand(verification), ct),
-                "charge.refunded" => 
+                "charge.refunded" =>
                     await _mediator.Send(new ProcessChargeRefundedCommand(verification), ct),
-                "payment_intent.succeeded" => 
+                "payment_intent.succeeded" =>
                     await _mediator.Send(new ProcessPaymentIntentSucceededCommand(verification), ct),
                 _ => HandleUnknownEvent(verification)
             };
