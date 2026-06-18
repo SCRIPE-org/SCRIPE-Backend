@@ -382,7 +382,14 @@ public class StripePaymentGateway : IPaymentGateway
                     foreach (var kvp in invoice.Metadata)
                         metadata[kvp.Key] = kvp.Value;
                 }
+                if (!string.IsNullOrEmpty(invoice.Id))
+                    metadata["stripe_invoice_id"] = invoice.Id;
                 metadata["stripe_customer_id"] = invoice.CustomerId ?? string.Empty;
+                if (!string.IsNullOrEmpty(invoice.Currency))
+                    metadata["currency"] = invoice.Currency;
+                metadata["amount_paid"] = CurrencyHelper
+                    .FromSmallestUnit(invoice.AmountPaid, invoice.Currency ?? "usd")
+                    .ToString("F2");
                 // Stripe v51+: SubscriptionId moved to Parent.SubscriptionDetails.Subscription
                 if (invoice.Parent?.Type == "subscription_details")
                 {
@@ -396,7 +403,11 @@ public class StripePaymentGateway : IPaymentGateway
                     foreach (var kvp in subscription.Metadata)
                         metadata[kvp.Key] = kvp.Value;
                 }
+                if (!string.IsNullOrEmpty(subscription.Id))
+                    metadata["stripe_subscription_id"] = subscription.Id;
                 metadata["stripe_customer_id"] = subscription.CustomerId ?? string.Empty;
+                if (!string.IsNullOrEmpty(subscription.Status))
+                    metadata["stripe_status"] = subscription.CancelAtPeriodEnd ? "canceling" : subscription.Status;
             }
             else if (stripeEvent.Data.Object is PaymentIntent paymentIntent)
             {
@@ -412,6 +423,11 @@ public class StripePaymentGateway : IPaymentGateway
                     metadata["stripe_customer_id"] = paymentIntent.CustomerId;
                 if (!string.IsNullOrEmpty(paymentIntent.Id))
                     metadata["stripe_payment_intent_id"] = paymentIntent.Id;
+                if (!string.IsNullOrEmpty(paymentIntent.Currency))
+                    metadata["currency"] = paymentIntent.Currency;
+                metadata["amount_received"] = CurrencyHelper
+                    .FromSmallestUnit(paymentIntent.AmountReceived, paymentIntent.Currency ?? "usd")
+                    .ToString("F2");
             }
             else if (stripeEvent.Data.Object is Charge charge)
             {
@@ -423,8 +439,14 @@ public class StripePaymentGateway : IPaymentGateway
                 }
                 if (!string.IsNullOrEmpty(charge.CustomerId))
                     metadata["stripe_customer_id"] = charge.CustomerId;
+                if (!string.IsNullOrEmpty(charge.Id))
+                    metadata["stripe_charge_id"] = charge.Id;
+                if (!string.IsNullOrEmpty(charge.Currency))
+                    metadata["currency"] = charge.Currency;
                 if (charge.AmountRefunded > 0)
-                    metadata["amount_refunded"] = (charge.AmountRefunded / 100m).ToString("F2");
+                    metadata["amount_refunded"] = CurrencyHelper
+                        .FromSmallestUnit(charge.AmountRefunded, charge.Currency ?? "usd")
+                        .ToString("F2");
             }
 
             _logger.LogInformation(

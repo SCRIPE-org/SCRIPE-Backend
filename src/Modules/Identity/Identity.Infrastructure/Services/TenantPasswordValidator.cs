@@ -75,6 +75,17 @@ public class TenantPasswordValidator : ITenantPasswordValidator
         return Result.Success();
     }
 
+    public async Task<TenantPasswordPolicyDto> GetPasswordPolicyAsync(Guid? tenantId, CancellationToken ct = default)
+    {
+        var settings = await GetEffectiveSettingsAsync(tenantId, ct);
+        return new TenantPasswordPolicyDto(
+            settings?.PasswordMinLength ?? DefaultMinLength,
+            settings?.PasswordRequireUppercase ?? DefaultRequireUppercase,
+            settings?.PasswordRequireNumber ?? DefaultRequireNumber,
+            settings?.PasswordRequireSpecial ?? DefaultRequireSpecial
+        );
+    }
+
     public async Task<bool> IsPasswordExpiredAsync(
         DateTime? passwordLastChanged,
         Guid? tenantId,

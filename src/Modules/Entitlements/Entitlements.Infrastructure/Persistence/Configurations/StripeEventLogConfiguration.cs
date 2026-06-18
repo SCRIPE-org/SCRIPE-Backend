@@ -15,8 +15,10 @@ public class StripeEventLogConfiguration : IEntityTypeConfiguration<StripeEventL
         builder.Property(e => e.EventType).IsRequired().HasMaxLength(100);
         builder.Property(e => e.Status).IsRequired().HasMaxLength(20);
         builder.Property(e => e.ErrorMessage).HasMaxLength(2000);
+        builder.Property(e => e.SafeMetadataJson).IsRequired().HasMaxLength(4000);
 
         builder.HasIndex(e => e.StripeEventId).IsUnique();
+        builder.HasIndex(e => new { e.Status, e.ProcessedAt });
         builder.HasIndex(e => e.IsDeleted);
     }
 }

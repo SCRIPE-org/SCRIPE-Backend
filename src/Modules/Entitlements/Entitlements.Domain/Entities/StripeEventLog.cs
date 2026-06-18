@@ -12,12 +12,15 @@ public class StripeEventLog : AuditableEntity<Guid>
     /// <summary>The Stripe event type (e.g. "checkout.session.completed").</summary>
     public string EventType { get; set; } = string.Empty;
 
-    /// <summary>Processing outcome: "Processed" | "Failed" | "Skipped".</summary>
-    public string Status { get; set; } = "Processed";
+    /// <summary>Processing outcome: "Processing" | "Completed" | "Ignored" | "Failed" | "RecoveryPending" | "RequiresReview".</summary>
+    public string Status { get; set; } = "Processing";
 
-    /// <summary>Error details when Status is "Failed".</summary>
+    /// <summary>Sanitized failure or recovery note. Never store raw Stripe payloads, signatures, or secrets.</summary>
     public string? ErrorMessage { get; set; }
 
-    /// <summary>UTC timestamp when this event was processed.</summary>
+    /// <summary>Whitelisted webhook metadata snapshot for crash recovery. Never store raw Stripe payloads or PII.</summary>
+    public string SafeMetadataJson { get; set; } = "{}";
+
+    /// <summary>UTC timestamp for the latest processing/status transition.</summary>
     public DateTime ProcessedAt { get; set; }
 }

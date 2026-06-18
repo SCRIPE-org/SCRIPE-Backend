@@ -29,4 +29,25 @@ public class StripeEventLogRepository
         return await DbSet
             .FirstOrDefaultAsync(e => e.StripeEventId == stripeEventId, ct);
     }
+
+    public async Task<int> CountByStatusAsync(
+        string status,
+        CancellationToken ct = default)
+    {
+        return await DbSet
+            .AsNoTracking()
+            .CountAsync(e => e.Status == status, ct);
+    }
+
+    public async Task<int> CountProcessingOlderThanAsync(
+        DateTime cutoffUtc,
+        CancellationToken ct = default)
+    {
+        return await DbSet
+            .AsNoTracking()
+            .CountAsync(
+                e => e.Status == "Processing" &&
+                     e.ProcessedAt < cutoffUtc,
+                ct);
+    }
 }

@@ -12,4 +12,10 @@ public interface IStripeEventLogRepository : IRepository<Entities.StripeEventLog
 
     /// <summary>Gets a webhook event log by Stripe event ID.</summary>
     Task<Entities.StripeEventLog?> GetByEventIdAsync(string stripeEventId, CancellationToken ct = default);
+
+    /// <summary>Counts webhook event logs by operational status.</summary>
+    Task<int> CountByStatusAsync(string status, CancellationToken ct = default);
+
+    /// <summary>Counts webhook events still in Processing older than the supplied cutoff.</summary>
+    Task<int> CountProcessingOlderThanAsync(DateTime cutoffUtc, CancellationToken ct = default);
 }

@@ -17,16 +17,19 @@ public sealed class ActivateAccountCommandHandler : IRequestHandler<ActivateAcco
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IPasswordHasher _passwordHasher;
+    private readonly ITenantPasswordValidator _passwordValidator;
     private readonly IIdentityUnitOfWork _unitOfWork;
 
     public ActivateAccountCommandHandler(
         IAdminRepository adminRepository,
         IPasswordHasher passwordHasher,
+        ITenantPasswordValidator passwordValidator,
         IIdentityUnitOfWork unitOfWork
     )
     {
         _adminRepository = adminRepository;
         _passwordHasher = passwordHasher;
+        _passwordValidator = passwordValidator;
         _unitOfWork = unitOfWork;
     }
 
@@ -48,11 +51,6 @@ public sealed class ActivateAccountCommandHandler : IRequestHandler<ActivateAcco
             return new ActivateAccountResult(false, ErrorMessage: "Passwords do not match");
         }
 
-        if (request.Password.Length < 8)
-        {
-            return new ActivateAccountResult(false, ErrorMessage: "Password must be at least 8 characters");
-        }
-
         // === TOKEN LOOKUP ===
         var tokenHash = HashToken(request.Token);
         var admin = await _adminRepository.GetBySetupTokenHashAsync(tokenHash, ct);
@@ -72,8 +70,20 @@ public sealed class ActivateAccountCommandHandler : IRequestHandler<ActivateAcco
             return new ActivateAccountResult(false, ErrorMessage: "Setup link has expired. Please contact your administrator to resend the invitation.");
         }
 
+        // Validate password against tenant policy
+        var passwordResult = await _passwordValidator.ValidateAsync(
+            request.Password,
+            admin.TenantId,
+            ct
+        );
+        if (passwordResult.IsFailure)
+        {
+            return new ActivateAccountResult(false, ErrorMessage: passwordResult.Error.Message);
+        }
+
         // === ACTIVATE ACCOUNT ===
         admin.PasswordHash = _passwordHasher.Hash(request.Password);
+        admin.PasswordLastChanged = DateTime.UtcNow;
         admin.IsAccountActivated = true;
         admin.AccountSetupTokenHash = null;    // Clear token — single use
         admin.AccountSetupTokenExpiry = null;   // Clear expiry

@@ -17,6 +17,7 @@ public sealed class ResetAdminPasswordCommandHandler : IRequestHandler<ResetAdmi
     private readonly IAdminRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IPasswordHasher _passwordHasher;
+    private readonly ITenantPasswordValidator _passwordValidator;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
     private readonly IAuditService _auditService;
@@ -26,6 +27,7 @@ public sealed class ResetAdminPasswordCommandHandler : IRequestHandler<ResetAdmi
         IAdminRepository adminRepository,
         IIdEncryptionService idEncryption,
         IPasswordHasher passwordHasher,
+        ITenantPasswordValidator passwordValidator,
         IIdentityUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
         IAuditService auditService,
@@ -35,6 +37,7 @@ public sealed class ResetAdminPasswordCommandHandler : IRequestHandler<ResetAdmi
         _adminRepository = adminRepository;
         _idEncryption = idEncryption;
         _passwordHasher = passwordHasher;
+        _passwordValidator = passwordValidator;
         _unitOfWork = unitOfWork;
         _dataScopeService = dataScopeService;
         _auditService = auditService;
@@ -89,7 +92,38 @@ public sealed class ResetAdminPasswordCommandHandler : IRequestHandler<ResetAdmi
             }
         }
 
+        // Validate password against tenant policy
+        var tenantId = admin.AdminRoles
+            .FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
+        var passwordResult = await _passwordValidator.ValidateAsync(
+            request.NewPassword,
+            tenantId,
+            ct
+        );
+        if (passwordResult.IsFailure)
+        {
+            return passwordResult;
+        }
+
+        // Update password hash and tracking fields
         admin.PasswordHash = _passwordHasher.Hash(request.NewPassword);
+        admin.PasswordLastChanged = DateTime.UtcNow;
+
+        // Activate account if it was pending setup (email invitation flow)
+        if (!admin.IsAccountActivated)
+        {
+            admin.IsAccountActivated = true;
+            admin.AccountSetupTokenHash = null;
+            admin.AccountSetupTokenExpiry = null;
+        }
+
+        // Clear account lockout state if any
+        admin.FailedLoginAttempts = 0;
+        admin.LockoutEnd = null;
+
+        // Force password change on next login
+        admin.MustChangePassword = true;
+
         await _unitOfWork.SaveChangesAsync(ct);
 
         // Audit password reset event

@@ -3633,6 +3633,12 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnType("datetime2")
                         .HasColumnName("ProcessedAt");
 
+                    b.Property<string>("SafeMetadataJson")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)")
+                        .HasColumnName("SafeMetadataJson");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -3651,6 +3657,8 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("StripeEventId")
                         .IsUnique();
+
+                    b.HasIndex("Status", "ProcessedAt");
 
                     b.ToTable("StripeEventLogs", (string)null);
                 });

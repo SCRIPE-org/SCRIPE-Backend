@@ -3633,6 +3633,12 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("PROCESSEDAT");
 
+                    b.Property<string>("SafeMetadataJson")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("VARCHAR2(4000)")
+                        .HasColumnName("SAFEMETADATAJSON");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -3651,6 +3657,8 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("StripeEventId")
                         .IsUnique();
+
+                    b.HasIndex("Status", "ProcessedAt");
 
                     b.ToTable("StripeEventLogs", (string)null);
                 });

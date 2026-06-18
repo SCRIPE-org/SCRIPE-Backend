@@ -19,7 +19,11 @@ public sealed record SetupTokenInfo(
     string TenantName,
     string Email,
     bool IsValid,
-    string? ErrorMessage = null
+    string? ErrorMessage = null,
+    int? PasswordMinLength = null,
+    bool? PasswordRequireUppercase = null,
+    bool? PasswordRequireNumber = null,
+    bool? PasswordRequireSpecial = null
 );
 
 /// <summary>

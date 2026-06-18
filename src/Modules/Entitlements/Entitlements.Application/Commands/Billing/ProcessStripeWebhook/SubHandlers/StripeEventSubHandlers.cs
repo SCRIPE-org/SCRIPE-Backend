@@ -230,19 +230,10 @@ public sealed class ProcessInvoicePaidCommandHandler
         }
 
         decimal? stripeAmountPaid = null;
-        try
+        if (verification.Metadata.TryGetValue("amount_paid", out var amountPaidValue) &&
+            decimal.TryParse(amountPaidValue, out var parsedAmountPaid))
         {
-            using var jsonDoc = System.Text.Json.JsonDocument.Parse(verification.RawJson);
-            if (jsonDoc.RootElement.TryGetProperty("data", out var data) &&
-                data.TryGetProperty("object", out var obj) &&
-                obj.TryGetProperty("amount_paid", out var amountPaidProp))
-            {
-                stripeAmountPaid = amountPaidProp.GetInt64() / 100m;
-            }
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "invoice.paid: could not parse amount_paid from raw JSON");
+            stripeAmountPaid = parsedAmountPaid;
         }
 
         var invoice = await _helper.CreateInvoiceAsync(subscription, InvoiceStatus.Paid, stripeInvoiceId, ct, stripeAmountPaid);
@@ -483,30 +474,6 @@ public sealed class ProcessSubscriptionUpdatedCommandHandler
         }
 
         var stripeStatus = verification.Metadata.GetValueOrDefault("stripe_status", "");
-        if (string.IsNullOrEmpty(stripeStatus))
-        {
-            try
-            {
-                using var jsonDoc = System.Text.Json.JsonDocument.Parse(verification.RawJson);
-                var root = jsonDoc.RootElement;
-                if (root.TryGetProperty("data", out var data)
-                    && data.TryGetProperty("object", out var obj))
-                {
-                    if (obj.TryGetProperty("status", out var statusProp))
-                    {
-                        stripeStatus = statusProp.GetString() ?? "";
-                    }
-                    if (obj.TryGetProperty("cancel_at_period_end", out var cancelProp) && cancelProp.GetBoolean())
-                    {
-                        stripeStatus = "canceling";
-                    }
-                }
-            }
-            catch
-            {
-                _logger.LogWarning("subscription.updated: Could not parse Stripe status from raw JSON");
-            }
-        }
 
         var previousStatus = subscription.Status;
         var statusChanged = false;
@@ -765,24 +732,6 @@ public sealed class ProcessChargeRefundedCommandHandler
         {
             refundAmount = parsedAmount;
         }
-        else
-        {
-            try
-            {
-                using var jsonDoc = System.Text.Json.JsonDocument.Parse(verification.RawJson);
-                var root = jsonDoc.RootElement;
-                if (root.TryGetProperty("data", out var data) &&
-                    data.TryGetProperty("object", out var obj) &&
-                    obj.TryGetProperty("amount_refunded", out var amountProp))
-                {
-                    refundAmount = amountProp.GetInt64() / 100m;
-                }
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "charge.refunded: could not parse refund amount from raw JSON");
-            }
-        }
 
         var tenantId = subscription?.TenantId ?? Guid.Empty;
         var currencyStr = verification.Metadata.GetValueOrDefault("currency") ?? "usd";
@@ -866,31 +815,18 @@ public sealed class ProcessPaymentIntentSucceededCommandHandler
         }
 
         var amount = 0m;
+        if (verification.Metadata.TryGetValue("amount_received", out var amountReceivedValue) &&
+            decimal.TryParse(amountReceivedValue, out var parsedAmountReceived))
+        {
+            amount = parsedAmountReceived;
+        }
+
         var parsedPiCurrency = Currency.USD;
-        var paymentIntentId = "";
-        try
-        {
-            using var jsonDoc = System.Text.Json.JsonDocument.Parse(verification.RawJson);
-            var root = jsonDoc.RootElement;
-            if (root.TryGetProperty("data", out var data) &&
-                data.TryGetProperty("object", out var obj))
-            {
-                if (obj.TryGetProperty("amount_received", out var amountProp))
-                    amount = amountProp.GetInt64() / 100m;
-                if (obj.TryGetProperty("currency", out var currProp))
-                {
-                    var currStr = currProp.GetString() ?? "usd";
-                    if (Enum.TryParse<Currency>(currStr, ignoreCase: true, out var parsed) && parsed != 0)
-                        parsedPiCurrency = parsed;
-                }
-                if (obj.TryGetProperty("id", out var idProp))
-                    paymentIntentId = idProp.GetString() ?? "";
-            }
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "payment_intent.succeeded: could not parse amount from raw JSON");
-        }
+        var piCurrencyValue = verification.Metadata.GetValueOrDefault("currency") ?? "usd";
+        if (Enum.TryParse<Currency>(piCurrencyValue, ignoreCase: true, out var parsedPi) && parsedPi != 0)
+            parsedPiCurrency = parsedPi;
+
+        var paymentIntentId = verification.Metadata.GetValueOrDefault("stripe_payment_intent_id") ?? "";
 
         var gatewayTransactionId = StripeWebhookTransactionIds.Resolve(verification, paymentIntentId);
         if (await _transactionRepo.GetByGatewayTransactionIdAsync(gatewayTransactionId, ct) is not null)

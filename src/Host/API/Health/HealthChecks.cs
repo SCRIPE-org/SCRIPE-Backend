@@ -1,5 +1,6 @@
 
 using Core.Infrastructure.Settings;
+using Entitlements.Domain.Interfaces;
 using Identity.Infrastructure.Persistence;
 using AstraFlow.Diagnostics;
 using Microsoft.EntityFrameworkCore;
@@ -40,6 +41,96 @@ public class DatabaseHealthCheck : IHealthCheck
         catch (Exception ex)
         {
             return HealthCheckResult.Unhealthy("Database check failed", ex);
+        }
+    }
+}
+
+/// <summary>
+/// Stripe webhook operational health check.
+/// Reports safe counts for stuck webhook events and direct-checkout sessions without exposing PII.
+/// Tags: payments, stripe, ready, deep
+/// </summary>
+public class StripeWebhookOperationalHealthCheck : IHealthCheck
+{
+    private static readonly TimeSpan StaleProcessingAge = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan RecoveryRetryAge = TimeSpan.FromMinutes(5);
+
+    private readonly IServiceScopeFactory _scopeFactory;
+
+    public StripeWebhookOperationalHealthCheck(IServiceScopeFactory scopeFactory)
+    {
+        _scopeFactory = scopeFactory;
+    }
+
+    public async Task<HealthCheckResult> CheckHealthAsync(
+        HealthCheckContext context,
+        CancellationToken cancellationToken = default)
+    {
+        using var scope = _scopeFactory.CreateScope();
+
+        var stripeEvents = scope.ServiceProvider.GetService<IStripeEventLogRepository>();
+        var pendingSessions = scope.ServiceProvider.GetService<IPendingSignupSessionRepository>();
+
+        if (stripeEvents is null || pendingSessions is null)
+        {
+            return HealthCheckResult.Healthy("Entitlements module not loaded; Stripe webhook operational check skipped");
+        }
+
+        try
+        {
+            var now = DateTime.UtcNow;
+            var staleCutoff = now.Subtract(StaleProcessingAge);
+            var retryCutoff = now.Subtract(RecoveryRetryAge);
+
+            var failedEvents = await stripeEvents.CountByStatusAsync("Failed", cancellationToken);
+            var recoveryPendingEvents = await stripeEvents.CountByStatusAsync("RecoveryPending", cancellationToken);
+            var requiresReviewEvents = await stripeEvents.CountByStatusAsync("RequiresReview", cancellationToken);
+            var staleProcessingEvents = await stripeEvents.CountProcessingOlderThanAsync(staleCutoff, cancellationToken);
+
+            var expiredSessions = await pendingSessions.CountExpiredAsync(cancellationToken);
+            var awaitingReadBackSessions = await pendingSessions.CountAwaitingCheckoutReadBackAsync(staleCutoff, cancellationToken);
+            var recoveryPendingSessions = await pendingSessions.CountRecoveryPendingAsync(retryCutoff, cancellationToken);
+            var staleProcessingSessions = await pendingSessions.CountStaleProcessingAsync(staleCutoff, cancellationToken);
+
+            var data = new Dictionary<string, object>
+            {
+                ["failed_events"] = failedEvents,
+                ["recovery_pending_events"] = recoveryPendingEvents,
+                ["requires_review_events"] = requiresReviewEvents,
+                ["stale_processing_events"] = staleProcessingEvents,
+                ["expired_pending_sessions"] = expiredSessions,
+                ["awaiting_read_back_sessions"] = awaitingReadBackSessions,
+                ["recovery_pending_sessions"] = recoveryPendingSessions,
+                ["stale_processing_sessions"] = staleProcessingSessions,
+                ["stale_processing_age_minutes"] = StaleProcessingAge.TotalMinutes,
+                ["recovery_retry_age_minutes"] = RecoveryRetryAge.TotalMinutes,
+            };
+
+            if (requiresReviewEvents > 0 ||
+                recoveryPendingEvents > 0 ||
+                staleProcessingEvents > 0 ||
+                recoveryPendingSessions > 0 ||
+                staleProcessingSessions > 0)
+            {
+                return HealthCheckResult.Degraded(
+                    "Stripe webhook/direct-checkout fulfillment backlog requires operator attention",
+                    data: data);
+            }
+
+            if (failedEvents > 0)
+            {
+                return HealthCheckResult.Degraded(
+                    "Stripe webhook failures recorded; inspect event log before go-live",
+                    data: data);
+            }
+
+            return HealthCheckResult.Healthy(
+                "Stripe webhook/direct-checkout operational state is clear",
+                data);
+        }
+        catch (Exception ex)
+        {
+            return HealthCheckResult.Degraded("Stripe webhook operational check failed", ex);
         }
     }
 }

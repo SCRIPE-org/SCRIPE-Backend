@@ -65,11 +65,17 @@ public class ProcessStripeWebhookCommandHandlerTests
 
         _emailSender.ForRole(Arg.Any<EmailSenderRole>()).Returns(_emailSender);
 
+        var processor = new StripeWebhookEventProcessor(
+            _stripeEventLogRepo,
+            _unitOfWork,
+            _mediator,
+            Substitute.For<ILogger<StripeWebhookEventProcessor>>());
+
         _sut = new ProcessStripeWebhookCommandHandler(
             _paymentGateway,
             _stripeEventLogRepo,
             _unitOfWork,
-            _mediator,
+            processor,
             _logger);
 
         var helper = new StripeWebhookHelper(
@@ -1357,11 +1363,11 @@ public class ProcessStripeWebhookCommandHandlerTests
             .WithGatewaySubscriptionId("sub_update")
             .Build();
 
-        var rawJson = "{\"data\":{\"object\":{\"status\":\"past_due\"}}}";
         var verification = CreateVerification("customer.subscription.updated", new Dictionary<string, string>
         {
             ["stripe_subscription_id"] = "sub_update",
-        }, rawJson: rawJson);
+            ["stripe_status"] = "past_due",
+        });
         _paymentGateway.VerifyWebhookAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(verification);
         _subscriptionRepo.GetByGatewaySubscriptionIdAsync("sub_update", Arg.Any<CancellationToken>())
@@ -1384,11 +1390,11 @@ public class ProcessStripeWebhookCommandHandlerTests
             .WithGatewaySubscriptionId("sub_unpaid")
             .Build();
 
-        var rawJson = "{\"data\":{\"object\":{\"status\":\"unpaid\"}}}";
         var verification = CreateVerification("customer.subscription.updated", new Dictionary<string, string>
         {
             ["stripe_subscription_id"] = "sub_unpaid",
-        }, rawJson: rawJson);
+            ["stripe_status"] = "unpaid",
+        });
         _paymentGateway.VerifyWebhookAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(verification);
         _subscriptionRepo.GetByGatewaySubscriptionIdAsync("sub_unpaid", Arg.Any<CancellationToken>())

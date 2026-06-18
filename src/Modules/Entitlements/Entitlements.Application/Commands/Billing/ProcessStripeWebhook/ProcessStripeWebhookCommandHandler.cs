@@ -4,9 +4,7 @@ using System.Threading.Tasks;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Entitlements.Application.Abstractions;
-using Entitlements.Application.Commands.Billing.ProcessStripeWebhook.SubHandlers;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -22,20 +20,20 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
     private readonly IPaymentGateway _paymentGateway;
     private readonly IStripeEventLogRepository _stripeEventLogRepo;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
-    private readonly ISender _mediator;
+    private readonly IStripeWebhookEventProcessor _processor;
     private readonly ILogger<ProcessStripeWebhookCommandHandler> _logger;
 
     public ProcessStripeWebhookCommandHandler(
         IPaymentGateway paymentGateway,
         IStripeEventLogRepository stripeEventLogRepo,
         IEntitlementsUnitOfWork unitOfWork,
-        ISender mediator,
+        IStripeWebhookEventProcessor processor,
         ILogger<ProcessStripeWebhookCommandHandler> logger)
     {
         _paymentGateway = paymentGateway;
         _stripeEventLogRepo = stripeEventLogRepo;
         _unitOfWork = unitOfWork;
-        _mediator = mediator;
+        _processor = processor;
         _logger = logger;
     }
 
@@ -67,72 +65,7 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
             "Stripe webhook received: {EventType} (EventId: {EventId})",
             verification.EventType, verification.EventId);
 
-        try
-        {
-            var result = verification.EventType switch
-            {
-                "checkout.session.completed" =>
-                    await _mediator.Send(new ProcessStripeCheckoutCompletedCommand(verification), ct),
-                "checkout.session.async_payment_succeeded" =>
-                    await _mediator.Send(new ProcessStripeCheckoutCompletedCommand(verification), ct),
-                "checkout.session.async_payment_failed" =>
-                    await _mediator.Send(new ProcessCheckoutAsyncPaymentFailedCommand(verification), ct),
-                "checkout.session.expired" =>
-                    await _mediator.Send(new ProcessCheckoutExpiredCommand(verification), ct),
-                "invoice.paid" =>
-                    await _mediator.Send(new ProcessInvoicePaidCommand(verification), ct),
-                "invoice.payment_failed" =>
-                    await _mediator.Send(new ProcessPaymentFailedCommand(verification), ct),
-                "customer.subscription.deleted" =>
-                    await _mediator.Send(new ProcessSubscriptionDeletedCommand(verification), ct),
-                "customer.subscription.updated" =>
-                    await _mediator.Send(new ProcessSubscriptionUpdatedCommand(verification), ct),
-                "customer.subscription.trial_will_end" =>
-                    await _mediator.Send(new ProcessTrialWillEndCommand(verification), ct),
-                "charge.refunded" =>
-                    await _mediator.Send(new ProcessChargeRefundedCommand(verification), ct),
-                "payment_intent.succeeded" =>
-                    await _mediator.Send(new ProcessPaymentIntentSucceededCommand(verification), ct),
-                _ => HandleUnknownEvent(verification)
-            };
-
-            eventLog.Status = ResolveEventStatus(verification.EventType, result);
-            eventLog.ErrorMessage = result.IsFailure ? SanitizeFailure(result.Error.Message) : null;
-            eventLog.ProcessedAt = DateTime.UtcNow;
-            _stripeEventLogRepo.Update(eventLog);
-            await _unitOfWork.SaveChangesAsync(ct);
-
-            return result;
-        }
-        catch (Exception ex)
-        {
-            eventLog.Status = "Failed";
-            eventLog.ErrorMessage = SanitizeFailure(ex.Message);
-            eventLog.ProcessedAt = DateTime.UtcNow;
-            _stripeEventLogRepo.Update(eventLog);
-            try { await _unitOfWork.SaveChangesAsync(ct); }
-            catch (Exception saveEx)
-            {
-                _logger.LogError(saveEx,
-                    "Failed to persist Stripe event failure state for {EventId}",
-                    verification.EventId);
-            }
-
-            _logger.LogError(ex,
-                "Unhandled error processing Stripe webhook {EventType} (EventId: {EventId}): {Message}",
-                verification.EventType, verification.EventId, ex.Message);
-            return Result.Failure(Error.Problem(
-                "Webhook.ProcessingFailed",
-                "Stripe webhook processing failed; retry is required."));
-        }
-    }
-
-    private Result HandleUnknownEvent(WebhookVerificationResult verification)
-    {
-        _logger.LogDebug(
-            "Ignoring unhandled Stripe event type: {EventType} (EventId: {EventId})",
-            verification.EventType, verification.EventId);
-        return Result.Success();
+        return await _processor.ProcessAsync(verification, eventLog, ct);
     }
 
     private async Task<StripeEventRegistration> TryRegisterStripeEventAsync(
@@ -149,6 +82,7 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
                 var previousStatus = existing.Status;
                 existing.Status = "Processing";
                 existing.ErrorMessage = null;
+                existing.SafeMetadataJson = StripeWebhookSafeMetadata.Serialize(verification.Metadata);
                 existing.ProcessedAt = DateTime.UtcNow;
                 _stripeEventLogRepo.Update(existing);
                 await _unitOfWork.SaveChangesAsync(ct);
@@ -179,6 +113,7 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
             StripeEventId = verification.EventId,
             EventType = verification.EventType,
             Status = "Processing",
+            SafeMetadataJson = StripeWebhookSafeMetadata.Serialize(verification.Metadata),
             ProcessedAt = DateTime.UtcNow,
             IsActive = true,
         };
@@ -222,33 +157,6 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
         }
     }
 
-    private static bool IsSupportedStripeEvent(string eventType) =>
-        eventType is
-            "checkout.session.completed" or
-            "checkout.session.async_payment_succeeded" or
-            "checkout.session.async_payment_failed" or
-            "checkout.session.expired" or
-            "invoice.paid" or
-            "invoice.payment_failed" or
-            "customer.subscription.deleted" or
-            "customer.subscription.updated" or
-            "customer.subscription.trial_will_end" or
-            "charge.refunded" or
-            "payment_intent.succeeded";
-
-    private static string ResolveEventStatus(string eventType, Result result)
-    {
-        if (!result.IsFailure)
-            return IsSupportedStripeEvent(eventType) ? "Completed" : "Ignored";
-
-        return result.Error.Code switch
-        {
-            "Billing.DirectCheckoutFulfillmentFailed" => "RequiresReview",
-            "Billing.DirectCheckoutRecoveryPending" => "RecoveryPending",
-            _ => "Failed",
-        };
-    }
-
     private static bool IsStaleProcessingEvent(StripeEventLog existing) =>
         string.Equals(existing.Status, "Processing", StringComparison.OrdinalIgnoreCase) &&
         existing.ProcessedAt < DateTime.UtcNow.AddMinutes(-5);
@@ -274,16 +182,4 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
             new(StripeEventRegistrationStatus.AlreadyProcessing, null);
     }
 
-    private static string SanitizeFailure(string? message)
-    {
-        if (string.IsNullOrWhiteSpace(message))
-            return "Processing failed.";
-
-        var sanitized = message
-            .Replace("\r", " ")
-            .Replace("\n", " ")
-            .Trim();
-
-        return sanitized.Length <= 500 ? sanitized : sanitized[..500];
-    }
 }

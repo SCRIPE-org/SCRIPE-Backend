@@ -14,10 +14,12 @@ namespace Identity.Application.Commands.Auth;
 public sealed class ValidateSetupTokenQueryHandler : IRequestHandler<ValidateSetupTokenQuery, Result<SetupTokenInfo>>
 {
     private readonly IAdminRepository _adminRepository;
+    private readonly ITenantPasswordValidator _passwordValidator;
 
-    public ValidateSetupTokenQueryHandler(IAdminRepository adminRepository)
+    public ValidateSetupTokenQueryHandler(IAdminRepository adminRepository, ITenantPasswordValidator passwordValidator)
     {
         _adminRepository = adminRepository;
+        _passwordValidator = passwordValidator;
     }
 
     public async Task<Result<SetupTokenInfo>> Handle(ValidateSetupTokenQuery request, CancellationToken ct)
@@ -46,11 +48,17 @@ public sealed class ValidateSetupTokenQueryHandler : IRequestHandler<ValidateSet
             return new SetupTokenInfo(admin.Username, admin.Tenant?.Name ?? "", admin.Email, false, "Setup link has expired. Please request a new one.");
         }
 
+        var policy = await _passwordValidator.GetPasswordPolicyAsync(admin.TenantId, ct);
+
         return new SetupTokenInfo(
             AdminUsername: admin.Username,
             TenantName: admin.Tenant?.Name ?? "",
             Email: admin.Email,
-            IsValid: true
+            IsValid: true,
+            PasswordMinLength: policy.MinLength,
+            PasswordRequireUppercase: policy.RequireUppercase,
+            PasswordRequireNumber: policy.RequireNumber,
+            PasswordRequireSpecial: policy.RequireSpecial
         );
     }
 

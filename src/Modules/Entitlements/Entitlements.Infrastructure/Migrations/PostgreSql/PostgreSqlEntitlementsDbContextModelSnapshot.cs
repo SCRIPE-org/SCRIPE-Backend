@@ -3631,6 +3631,12 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("processed_at");
 
+                    b.Property<string>("SafeMetadataJson")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("safe_metadata_json");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -3649,6 +3655,8 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("StripeEventId")
                         .IsUnique();
+
+                    b.HasIndex("Status", "ProcessedAt");
 
                     b.ToTable("StripeEventLogs", (string)null);
                 });

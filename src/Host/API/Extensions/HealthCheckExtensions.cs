@@ -45,6 +45,11 @@ public static class HealthCheckExtensions
                 HealthStatus.Degraded,
                 tags: ["modules", "ready", "deep"])
 
+            // Payment fulfillment backlog and Stripe webhook operational state
+            .AddCheck<StripeWebhookOperationalHealthCheck>("stripe_webhooks",
+                HealthStatus.Degraded,
+                tags: ["payments", "stripe", "ready", "deep"])
+
             // ── AstraFlow (handler/mapping registration integrity at startup) ──
             .AddCheck<AstraFlowHealthCheck>("astraflow",
                 HealthStatus.Degraded,

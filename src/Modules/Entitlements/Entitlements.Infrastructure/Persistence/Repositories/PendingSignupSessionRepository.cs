@@ -31,6 +31,17 @@ public class PendingSignupSessionRepository
             .ToListAsync(ct);
     }
 
+    public async Task<int> CountExpiredAsync(
+        CancellationToken ct = default)
+    {
+        return await AsQueryable()
+            .AsNoTracking()
+            .CountAsync(
+                s => (s.Status == "Pending" || s.Status == "CheckoutCreated") &&
+                     s.ExpiresAt < DateTime.UtcNow,
+                ct);
+    }
+
     public async Task<IReadOnlyList<PendingSignupSession>> GetAwaitingCheckoutReadBackAsync(
         DateTime cutoffUtc,
         int take,
@@ -46,6 +57,20 @@ public class PendingSignupSessionRepository
             .ToListAsync(ct);
     }
 
+    public async Task<int> CountAwaitingCheckoutReadBackAsync(
+        DateTime cutoffUtc,
+        CancellationToken ct = default)
+    {
+        return await AsQueryable()
+            .AsNoTracking()
+            .CountAsync(
+                s => (s.Status == "Pending" || s.Status == "CheckoutCreated") &&
+                     s.SessionId != string.Empty &&
+                     s.ExpiresAt >= DateTime.UtcNow &&
+                     (s.ModifiedAt ?? s.CreatedAt) < cutoffUtc,
+                ct);
+    }
+
     public async Task<IReadOnlyList<PendingSignupSession>> GetStaleProcessingAsync(
         DateTime cutoffUtc,
         CancellationToken ct = default)
@@ -54,6 +79,18 @@ public class PendingSignupSessionRepository
             .Where(s => s.Status == "Processing" &&
                         (s.ModifiedAt ?? s.CreatedAt) < cutoffUtc)
             .ToListAsync(ct);
+    }
+
+    public async Task<int> CountStaleProcessingAsync(
+        DateTime cutoffUtc,
+        CancellationToken ct = default)
+    {
+        return await AsQueryable()
+            .AsNoTracking()
+            .CountAsync(
+                s => s.Status == "Processing" &&
+                     (s.ModifiedAt ?? s.CreatedAt) < cutoffUtc,
+                ct);
     }
 
     public async Task<IReadOnlyList<PendingSignupSession>> GetRecoveryPendingAsync(
@@ -68,5 +105,18 @@ public class PendingSignupSessionRepository
             .OrderBy(s => s.ModifiedAt ?? s.CreatedAt)
             .Take(Math.Clamp(take, 1, 500))
             .ToListAsync(ct);
+    }
+
+    public async Task<int> CountRecoveryPendingAsync(
+        DateTime cutoffUtc,
+        CancellationToken ct = default)
+    {
+        return await AsQueryable()
+            .AsNoTracking()
+            .CountAsync(
+                s => s.Status == "RecoveryPending" &&
+                     s.SessionId != string.Empty &&
+                     (s.ModifiedAt ?? s.CreatedAt) < cutoffUtc,
+                ct);
     }
 }
