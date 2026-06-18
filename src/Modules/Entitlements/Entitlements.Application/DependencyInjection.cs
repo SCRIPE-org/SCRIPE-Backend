@@ -27,6 +27,7 @@ public static class DependencyInjection
         services.AddScoped<IEditionConstraintValidator, EditionConstraintValidator>();
         services.AddScoped<IDirectSignupCheckoutRecoveryService, DirectSignupCheckoutRecoveryService>();
         services.AddScoped<IStripeWebhookHelper, StripeWebhookHelper>();
+        services.AddScoped<IStripeWebhookEventProcessor, StripeWebhookEventProcessor>();
 
         // Required for AssignEditionSelfServiceCommandHandler composition pattern
         services.AddScoped<AssignEditionCommandHandler>();
