@@ -27,23 +27,37 @@ public enum EmailTone
 /// </summary>
 public static class ScripeEmailTheme
 {
-    // ── Brand palette ──
-    public const string PageBg = "#05050C";
-    public const string PanelBg = "#0E0E1C";
-    public const string PanelBorder = "#232342";
-    public const string CardBg = "#15152B";
-    public const string CardBorder = "#2B2B4D";
-    public const string TextPrimary = "#F2F2FB";
-    public const string TextBody = "#C3C3DC";
-    public const string TextMuted = "#7E7EA3";
-    public const string TextFaint = "#55557A";
+    // ── Brand palette (Default: Light Mode fallback for email client compatibility) ──
+    public const string PageBg = "#F4F2F7"; // Soft lavender-tinted off-white
+    public const string PanelBg = "#FFFFFF"; // Pure white panel
+    public const string PanelBorder = "#E8E0F0"; // Subtle purple-tinted border
+    public const string CardBg = "#F9F7FC"; // Very light purple-tint card
+    public const string CardBorder = "#E2DAF0"; // Light purple border
+    public const string TextPrimary = "#1A1035"; // Deep purple-black
+    public const string TextBody = "#4A4260"; // Warm dark purple-gray
+    public const string TextMuted = "#8E86A5"; // Mid-tone muted
+    public const string TextFaint = "#B8B0CC"; // Light muted
+    public const string VioletSoft = "#6D28D9"; // Deep violet for contrast on light background
+
+    // ── Dark Mode overrides (prefers-color-scheme: dark) ──
+    public const string DarkPageBg = "#05050C";
+    public const string DarkPanelBg = "#0E0E1C";
+    public const string DarkPanelBorder = "#232342";
+    public const string DarkCardBg = "#15152B";
+    public const string DarkCardBorder = "#2B2B4D";
+    public const string DarkTextPrimary = "#F2F2FB";
+    public const string DarkTextBody = "#C3C3DC";
+    public const string DarkTextMuted = "#7E7EA3";
+    public const string DarkTextFaint = "#55557A";
+    public const string DarkVioletSoft = "#C4B5FD";
+
+    // ── Shared brand accent colors ──
     public const string Purple = "#A855F7";
     public const string Violet = "#8B5CF6";
     public const string VioletDeep = "#6D28D9";
     public const string VioletSolid = "#7C3AED";
     public const string Indigo = "#4F46E5";
     public const string Blue = "#3B82F6";
-    public const string VioletSoft = "#C4B5FD";
 
     public const string FontStack =
         "'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,'Helvetica Neue',Arial,sans-serif";
@@ -55,6 +69,17 @@ public static class ScripeEmailTheme
     private const string BarGradient =
         "linear-gradient(90deg,#A855F7 0%,#7C3AED 35%,#4F46E5 70%,#3B82F6 100%)";
 
+    // ── Tone class suffix helper ──
+    private static string ToneClass(EmailTone tone) =>
+        tone switch
+        {
+            EmailTone.Success => "success",
+            EmailTone.Warning => "warning",
+            EmailTone.Danger => "danger",
+            EmailTone.Info => "info",
+            _ => "brand"
+        };
+
     // ── Tone palettes: (solid, gradient, softText, softBg, softBorder) ──
     private static (string Solid, string Gradient, string Text, string Bg, string Border) Tone(
         EmailTone tone
@@ -64,32 +89,38 @@ public static class ScripeEmailTheme
             EmailTone.Success => (
                 "#10B981",
                 "linear-gradient(135deg,#34D399,#059669)",
-                "#34D399",
-                "#0C2A20",
-                "#1C4D3A"
+                "#065F46", // Dark green for contrast on light background
+                "#E6F4EA", // Light pastel green bg
+                "#A7F3D0"  // Pastel green border
             ),
             EmailTone.Warning => (
                 "#F59E0B",
                 "linear-gradient(135deg,#FBBF24,#D97706)",
-                "#FBBF24",
-                "#2B200C",
-                "#57401A"
+                "#92400E", // Dark amber for contrast on light background
+                "#FEF3C7", // Light pastel yellow bg
+                "#FDE68A"  // Pastel amber border
             ),
             EmailTone.Danger => (
                 "#EF4444",
                 "linear-gradient(135deg,#F87171,#DC2626)",
-                "#F87171",
-                "#2B1214",
-                "#5A2328"
+                "#991B1B", // Dark red for contrast on light background
+                "#FEE2E2", // Light pastel red bg
+                "#FCA5A5"  // Pastel red border
             ),
             EmailTone.Info => (
                 "#3B82F6",
                 "linear-gradient(135deg,#60A5FA,#2563EB)",
-                "#60A5FA",
-                "#0E1B33",
-                "#1E3A66"
+                "#1E40AF", // Dark blue for contrast on light background
+                "#EFF6FF", // Light pastel blue bg
+                "#BFDBFE"  // Pastel blue border
             ),
-            _ => (VioletSolid, BrandGradient, VioletSoft, "#1B1535", "#3D2E6B"),
+            _ => (
+                VioletSolid,
+                BrandGradient,
+                "#6D28D9", // Deep violet for contrast on light background
+                "#F5F3FF", // Light violet bg
+                "#DDD6FE"  // Pastel violet border
+            ),
         };
 
     // ════════════════════════════════════════════════════════════════════════
@@ -97,17 +128,9 @@ public static class ScripeEmailTheme
     // ════════════════════════════════════════════════════════════════════════
 
     /// <summary>
-    /// Wraps content in the full branded email document: dark canvas, logo header,
+    /// Wraps content in the full branded email document: adaptive light/dark canvas, logo header,
     /// neon gradient accent bar, glassy panel, branded footer.
     /// </summary>
-    /// <param name="title">Hero headline shown at the top of the panel.</param>
-    /// <param name="tagline">Short muted line under the headline.</param>
-    /// <param name="contentHtml">Inner HTML (use the other theme components).</param>
-    /// <param name="logoUrl">Absolute URL of the SCRIPE logo; falls back to the wordmark when empty.</param>
-    /// <param name="rtl">Right-to-left layout (Arabic).</param>
-    /// <param name="footerNote">First footer line; defaults to the automated-message note.</param>
-    /// <param name="preheader">Hidden preview text shown in inbox list views.</param>
-    /// <param name="brandName">Brand shown in wordmark + footer (defaults to SCRIPE).</param>
     public static string Page(
         string title,
         string tagline,
@@ -131,11 +154,11 @@ public static class ScripeEmailTheme
 
         var logoBlock = !string.IsNullOrWhiteSpace(logoUrl)
             ? $"""
-              <img src="{logoUrl}" width="72" height="72" alt="{brandName}" style="display:block;border:0;outline:none;border-radius:18px;" />
-              <div style="font-family:{FontStack};font-size:14px;font-weight:700;letter-spacing:6px;color:#E8E8F8;padding:14px 0 0 6px;">{brandName}</div>
+              <img src="{logoUrl}" width="72" height="72" alt="{brandName}" class="scripe-logo" style="display:block;border:1px solid {PanelBorder};outline:none;border-radius:18px;background-color:{DarkPanelBg};box-shadow:0 4px 12px rgba(26,16,53,0.06);" />
+              <div class="scripe-logo-text" style="font-family:{FontStack};font-size:14px;font-weight:700;letter-spacing:6px;color:{TextPrimary};padding:14px 0 0 6px;">{brandName}</div>
               """
             : $"""
-              <div style="font-family:{FontStack};font-size:26px;font-weight:800;letter-spacing:8px;color:#E8E8F8;padding-left:8px;">{brandName}</div>
+              <div class="scripe-logo-text" style="font-family:{FontStack};font-size:26px;font-weight:800;letter-spacing:8px;color:{TextPrimary};padding-left:8px;">{brandName}</div>
               <div style="font-family:{FontStack};font-size:11px;font-weight:600;letter-spacing:3px;color:{Violet};padding:6px 0 0 3px;">&#9670;</div>
               """;
 
@@ -143,19 +166,114 @@ public static class ScripeEmailTheme
             ? ""
             : $"""<div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;">{preheader}</div>""";
 
-        return $"""
+        return $$"""
             <!DOCTYPE html>
-            <html lang="{lang}" dir="{dir}">
+            <html lang="{{lang}}" dir="{{dir}}">
             <head>
               <meta charset="utf-8" />
               <meta name="viewport" content="width=device-width,initial-scale=1.0" />
-              <meta name="color-scheme" content="dark" />
-              <meta name="supported-color-schemes" content="dark" />
-              <title>{title}</title>
+              <meta name="color-scheme" content="light dark" />
+              <meta name="supported-color-schemes" content="light dark" />
+              <title>{{title}}</title>
+              <style>
+                :root {
+                  color-scheme: light dark;
+                  supported-color-schemes: light dark;
+                }
+                @media (prefers-color-scheme: dark) {
+                  body, .scripe-page-bg {
+                    background-color: {{DarkPageBg}} !important;
+                  }
+                  .scripe-panel {
+                    background-color: {{DarkPanelBg}} !important;
+                    border: 1px solid {{DarkPanelBorder}} !important;
+                  }
+                  .scripe-card {
+                    background-color: {{DarkCardBg}} !important;
+                    border: 1px solid {{DarkCardBorder}} !important;
+                  }
+                  .scripe-text-primary {
+                    color: {{DarkTextPrimary}} !important;
+                  }
+                  .scripe-text-body {
+                    color: {{DarkTextBody}} !important;
+                  }
+                  .scripe-text-muted {
+                    color: {{DarkTextMuted}} !important;
+                  }
+                  .scripe-text-faint {
+                    color: {{DarkTextFaint}} !important;
+                  }
+                  .scripe-logo-text {
+                    color: #E8E8F8 !important;
+                  }
+                  .scripe-logo {
+                    border-color: {{DarkPanelBorder}} !important;
+                    box-shadow: none !important;
+                  }
+                  .scripe-row-td {
+                    border-bottom: 1px solid {{DarkPanelBorder}} !important;
+                  }
+                  .scripe-codebox {
+                    background-color: {{DarkCardBg}} !important;
+                    border-color: {{VioletDeep}} !important;
+                  }
+                  .scripe-codebox-text {
+                    color: {{DarkVioletSoft}} !important;
+                  }
+                  .scripe-em {
+                    color: {{DarkVioletSoft}} !important;
+                  }
+                  .scripe-strong {
+                    color: {{DarkTextPrimary}} !important;
+                  }
+                  
+                  /* Tone-specific dark mode overrides */
+                  .scripe-tone-success-bg {
+                    background-color: #0C2A20 !important;
+                    border: 1px solid #1C4D3A !important;
+                  }
+                  .scripe-tone-success-text {
+                    color: #34D399 !important;
+                  }
+                  
+                  .scripe-tone-warning-bg {
+                    background-color: #2B200C !important;
+                    border: 1px solid #57401A !important;
+                  }
+                  .scripe-tone-warning-text {
+                    color: #FBBF24 !important;
+                  }
+                  
+                  .scripe-tone-danger-bg {
+                    background-color: #2B1214 !important;
+                    border: 1px solid #5A2328 !important;
+                  }
+                  .scripe-tone-danger-text {
+                    color: #F87171 !important;
+                  }
+                  
+                  .scripe-tone-info-bg {
+                    background-color: #0E1B33 !important;
+                    border: 1px solid #1E3A66 !important;
+                  }
+                  .scripe-tone-info-text {
+                    color: #60A5FA !important;
+                  }
+                  
+                  .scripe-tone-brand-bg {
+                    background-color: #1B1535 !important;
+                    border: 1px solid #3D2E6B !important;
+                  }
+                  .scripe-tone-brand-text {
+                    color: #C4B5FD !important;
+                  }
+                }
+              </style>
             </head>
-            <body style="margin:0;padding:0;background-color:{PageBg};-webkit-font-smoothing:antialiased;">
-              {preheaderBlock}
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{PageBg}" style="background-color:{PageBg};">
+            <body class="scripe-page-bg" style="margin:0;padding:0;background-color:{{PageBg}};-webkit-font-smoothing:antialiased;">
+              {{preheaderBlock}}
+              <table role="presentation" class="scripe-page-bg" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{{PageBg}}" style="background-color:{{PageBg}};">
                 <tr>
                   <td align="center" style="padding:44px 12px;">
                     <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:100%;">
@@ -163,29 +281,29 @@ public static class ScripeEmailTheme
                       <!-- ── Logo header ── -->
                       <tr>
                         <td align="center" style="padding:0 0 26px;">
-                          {logoBlock}
+                          {{logoBlock}}
                         </td>
                       </tr>
 
                       <!-- ── Panel ── -->
                       <tr>
-                        <td bgcolor="{PanelBg}" style="background-color:{PanelBg};border:1px solid {PanelBorder};border-radius:18px;">
+                        <td class="scripe-panel" bgcolor="{{PanelBg}}" style="background-color:{{PanelBg}};border:1px solid {{PanelBorder}};border-radius:18px;">
                           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                             <!-- neon accent bar -->
                             <tr>
-                              <td height="4" bgcolor="{VioletSolid}" style="height:4px;line-height:4px;font-size:1px;background-color:{VioletSolid};background-image:{BarGradient};border-radius:18px 18px 0 0;">&nbsp;</td>
+                              <td height="4" bgcolor="{{VioletSolid}}" style="height:4px;line-height:4px;font-size:1px;background-color:{{VioletSolid}};background-image:{{BarGradient}};border-radius:18px 18px 0 0;">&nbsp;</td>
                             </tr>
                             <!-- hero -->
                             <tr>
                               <td align="center" style="padding:40px 40px 4px;">
-                                <h1 style="margin:0 0 10px;font-family:{FontStack};font-size:25px;line-height:1.3;font-weight:700;color:{TextPrimary};letter-spacing:-0.3px;">{title}</h1>
-                                <p style="margin:0;font-family:{FontStack};font-size:14px;line-height:1.6;color:{TextMuted};">{tagline}</p>
+                                <h1 class="scripe-text-primary" style="margin:0 0 10px;font-family:{{FontStack}};font-size:25px;line-height:1.3;font-weight:700;color:{{TextPrimary}};letter-spacing:-0.3px;">{{title}}</h1>
+                                <p class="scripe-text-muted" style="margin:0;font-family:{{FontStack}};font-size:14px;line-height:1.6;color:{{TextMuted}};">{{tagline}}</p>
                               </td>
                             </tr>
                             <!-- content -->
                             <tr>
-                              <td style="padding:26px 40px 40px;font-family:{FontStack};font-size:15px;line-height:1.7;color:{TextBody};text-align:{align};">
-                                {contentHtml}
+                              <td class="scripe-text-body" style="padding:26px 40px 40px;font-family:{{FontStack}};font-size:15px;line-height:1.7;color:{{TextBody}};text-align:{{align}};">
+                                {{contentHtml}}
                               </td>
                             </tr>
                           </table>
@@ -195,8 +313,8 @@ public static class ScripeEmailTheme
                       <!-- ── Footer ── -->
                       <tr>
                         <td align="center" style="padding:28px 24px 0;">
-                          <p style="margin:0 0 8px;font-family:{FontStack};font-size:12px;line-height:1.6;color:{TextMuted};">{note}</p>
-                          <p style="margin:0;font-family:{FontStack};font-size:11px;color:{TextFaint};">&copy; {year} {brandName}. {rights}</p>
+                          <p class="scripe-text-muted" style="margin:0 0 8px;font-family:{{FontStack}};font-size:12px;line-height:1.6;color:{{TextMuted}};">{{note}}</p>
+                          <p class="scripe-text-faint" style="margin:0;font-family:{{FontStack}};font-size:11px;color:{{TextFaint}};">&copy; {{year}} {{brandName}}. {{rights}}</p>
                         </td>
                       </tr>
 
@@ -215,19 +333,19 @@ public static class ScripeEmailTheme
 
     /// <summary>Standard paragraph.</summary>
     public static string P(string html) =>
-        $"""<p style="margin:0 0 16px;font-family:{FontStack};font-size:15px;line-height:1.7;color:{TextBody};">{html}</p>""";
+        $"""<p class="scripe-text-body" style="margin:0 0 16px;font-family:{FontStack};font-size:15px;line-height:1.7;color:{TextBody};">{html}</p>""";
 
     /// <summary>Small muted footnote paragraph (centered).</summary>
     public static string Muted(string html) =>
-        $"""<p style="margin:16px 0 0;font-family:{FontStack};font-size:13px;line-height:1.6;color:{TextMuted};text-align:center;">{html}</p>""";
+        $"""<p class="scripe-text-muted" style="margin:16px 0 0;font-family:{FontStack};font-size:13px;line-height:1.6;color:{TextMuted};text-align:center;">{html}</p>""";
 
     /// <summary>Emphasized inline text in brand violet.</summary>
     public static string Em(string text) =>
-        $"""<strong style="color:{VioletSoft};">{text}</strong>""";
+        $"""<strong class="scripe-em" style="color:{VioletSoft};">{text}</strong>""";
 
-    /// <summary>Emphasized inline text in white.</summary>
+    /// <summary>Emphasized inline text in primary text color.</summary>
     public static string Strong(string text) =>
-        $"""<strong style="color:{TextPrimary};">{text}</strong>""";
+        $"""<strong class="scripe-strong" style="color:{TextPrimary};">{text}</strong>""";
 
     /// <summary>Bulletproof CTA button with gradient + solid fallback.</summary>
     public static string Button(string url, string label, EmailTone tone = EmailTone.Brand)
@@ -249,14 +367,14 @@ public static class ScripeEmailTheme
         $"""
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:26px 0;">
           <tr>
-            <td align="center" bgcolor="{CardBg}" style="background-color:{CardBg};border:1px solid {VioletDeep};border-radius:14px;padding:26px 16px;">
-              <span style="font-family:'Courier New',Courier,monospace;font-size:36px;font-weight:700;letter-spacing:12px;color:{VioletSoft};">{code}</span>
+            <td class="scripe-codebox" align="center" bgcolor="{CardBg}" style="background-color:{CardBg};border:1px solid {VioletDeep};border-radius:14px;padding:26px 16px;">
+              <span class="scripe-codebox-text" style="font-family:'Courier New',Courier,monospace;font-size:36px;font-weight:700;letter-spacing:12px;color:{VioletSoft};">{code}</span>
             </td>
           </tr>
         </table>
         """;
 
-    /// <summary>Glassy dark card wrapping arbitrary inner HTML.</summary>
+    /// <summary>Glassy card wrapping arbitrary inner HTML.</summary>
     public static string Card(string innerHtml, string? heading = null, bool rtl = false)
     {
         var headingHtml = string.IsNullOrWhiteSpace(heading)
@@ -265,7 +383,7 @@ public static class ScripeEmailTheme
         return $"""
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0;">
               <tr>
-                <td bgcolor="{CardBg}" style="background-color:{CardBg};border:1px solid {CardBorder};border-radius:14px;padding:22px 24px;">
+                <td class="scripe-card" bgcolor="{CardBg}" style="background-color:{CardBg};border:1px solid {CardBorder};border-radius:14px;padding:22px 24px;">
                   {headingHtml}{innerHtml}
                 </td>
               </tr>
@@ -285,10 +403,11 @@ public static class ScripeEmailTheme
         var valueStyle = highlight
             ? $"font-family:{FontStack};font-size:18px;font-weight:700;color:{VioletSoft};"
             : $"font-family:{FontStack};font-size:14px;font-weight:600;color:{TextPrimary};";
+        var valueClass = highlight ? "scripe-em" : "scripe-text-primary";
         return $"""
             <tr>
-              <td align="{labelAlign}" style="padding:9px 0;font-family:{FontStack};font-size:13px;color:{TextMuted};border-bottom:1px solid {PanelBorder};">{label}</td>
-              <td align="{valueAlign}" style="padding:9px 0;{valueStyle}border-bottom:1px solid {PanelBorder};">{value}</td>
+              <td class="scripe-text-muted scripe-row-td" align="{labelAlign}" style="padding:9px 0;font-family:{FontStack};font-size:13px;color:{TextMuted};border-bottom:1px solid {PanelBorder};">{label}</td>
+              <td class="{valueClass} scripe-row-td" align="{valueAlign}" style="padding:9px 0;{valueStyle}border-bottom:1px solid {PanelBorder};">{value}</td>
             </tr>
             """;
     }
@@ -298,10 +417,11 @@ public static class ScripeEmailTheme
     {
         var (solid, _, text, bg, border) = Tone(tone);
         var side = rtl ? "border-right" : "border-left";
+        var toneSuffix = ToneClass(tone);
         return $"""
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0;">
               <tr>
-                <td bgcolor="{bg}" style="background-color:{bg};border:1px solid {border};{side}:4px solid {solid};border-radius:10px;padding:14px 18px;font-family:{FontStack};font-size:13px;line-height:1.6;color:{text};text-align:{(rtl ? "right" : "left")};">{html}</td>
+                <td class="scripe-tone-{toneSuffix}-bg scripe-tone-{toneSuffix}-text" bgcolor="{bg}" style="background-color:{bg};border:1px solid {border};{side}:4px solid {solid};border-radius:10px;padding:14px 18px;font-family:{FontStack};font-size:13px;line-height:1.6;color:{text};text-align:{(rtl ? "right" : "left")};">{html}</td>
               </tr>
             </table>
             """;
@@ -311,7 +431,8 @@ public static class ScripeEmailTheme
     public static string Badge(string text, EmailTone tone = EmailTone.Brand)
     {
         var (_, _, color, bg, border) = Tone(tone);
-        return $"""<span style="display:inline-block;background-color:{bg};border:1px solid {border};color:{color};padding:4px 14px;border-radius:20px;font-family:{FontStack};font-size:11px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;">{text}</span>""";
+        var toneSuffix = ToneClass(tone);
+        return $"""<span class="scripe-tone-{toneSuffix}-bg scripe-tone-{toneSuffix}-text" style="display:inline-block;background-color:{bg};border:1px solid {border};color:{color};padding:4px 14px;border-radius:20px;font-family:{FontStack};font-size:11px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;">{text}</span>""";
     }
 
     /// <summary>"Button not working?" fallback link card.</summary>
@@ -322,7 +443,7 @@ public static class ScripeEmailTheme
             : "If the button doesn't work, copy and paste this link into your browser:";
         return Card(
             $"""
-            <p style="margin:0 0 6px;font-family:{FontStack};font-size:12px;color:{TextMuted};">{hint}</p>
+            <p class="scripe-text-muted" style="margin:0 0 6px;font-family:{FontStack};font-size:12px;color:{TextMuted};">{hint}</p>
             <a href="{url}" style="font-family:{FontStack};font-size:12px;color:{Violet};text-decoration:none;word-break:break-all;">{url}</a>
             """,
             rtl: rtl
@@ -342,8 +463,8 @@ public static class ScripeEmailTheme
                           <td align="center" bgcolor="{VioletSolid}" width="26" height="26" style="background-color:{VioletSolid};background-image:{BrandGradient};border-radius:50%;font-family:{FontStack};font-size:12px;font-weight:700;color:#FFFFFF;line-height:26px;">{i + 1}</td>
                         </tr></table>
                       </td>
-                      <td valign="top" style="padding:9px 0;font-family:{FontStack};font-size:14px;line-height:1.6;color:{TextBody};">
-                        <strong style="color:{TextPrimary};">{s.Title}</strong> — {s.Description}
+                      <td class="scripe-text-body" valign="top" style="padding:9px 0;font-family:{FontStack};font-size:14px;line-height:1.6;color:{TextBody};">
+                        <strong class="scripe-strong" style="color:{TextPrimary};">{s.Title}</strong> — {s.Description}
                       </td>
                     </tr>
                     """
@@ -362,13 +483,14 @@ public static class ScripeEmailTheme
             metrics.Select(m =>
             {
                 var (_, _, color, bg, border) = Tone(m.Tone);
+                var toneSuffix = ToneClass(m.Tone);
                 return $"""
                     <td width="{width}%" style="padding:0 6px;">
                       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                         <tr>
-                          <td align="center" bgcolor="{bg}" style="background-color:{bg};border:1px solid {border};border-radius:12px;padding:18px 8px;">
-                            <div style="font-family:{FontStack};font-size:24px;font-weight:700;color:{color};">{m.Value}</div>
-                            <div style="font-family:{FontStack};font-size:11px;font-weight:600;letter-spacing:0.5px;text-transform:uppercase;color:{TextMuted};padding-top:6px;">{m.Label}</div>
+                          <td class="scripe-tone-{toneSuffix}-bg" align="center" bgcolor="{bg}" style="background-color:{bg};border:1px solid {border};border-radius:12px;padding:18px 8px;">
+                            <div class="scripe-tone-{toneSuffix}-text" style="font-family:{FontStack};font-size:24px;font-weight:700;color:{color};">{m.Value}</div>
+                            <div class="scripe-text-muted" style="font-family:{FontStack};font-size:11px;font-weight:600;letter-spacing:0.5px;text-transform:uppercase;color:{TextMuted};padding-top:6px;">{m.Label}</div>
                           </td>
                         </tr>
                       </table>

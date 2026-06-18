@@ -1,4 +1,5 @@
 
+
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -169,8 +170,8 @@ public static class OnboardingQuestionSeeder
         //  Q3 — priorities (per vertical, MultiSelect, scale-conditioned options)
         // ═══════════════════════════════════════════════════════════════════════
 
-        const string prioritiesHintEn = "Pick up to 3. Your first pick counts as your top priority.";
-        const string prioritiesHintAr = "اختر حتى ٣. أول اختيار يُحتسب كأولويتك القصوى.";
+        const string prioritiesHintEn = "Choose at least 3. Your first pick is your top priority.";
+        const string prioritiesHintAr = "اختر ٣ على الأقل. أول اختيار يُحتسب كأولويتك القصوى.";
 
         // Q3 general
         (created, updated) = await UpsertQuestionAsync(
@@ -178,8 +179,8 @@ public static class OnboardingQuestionSeeder
             key: "priorities_general",
             editionCategoryId: generalCat?.Id,
             questionType: QuestionType.MultiSelect,
-            minSelections: 1,
-            maxSelections: 3,
+            minSelections: 3,
+            maxSelections: 0,
             isRequired: true,
             sortOrder: 30,
             dependsOnQuestionKey: "business_type",
@@ -212,8 +213,8 @@ public static class OnboardingQuestionSeeder
             key: "priorities_erp",
             editionCategoryId: erpCat?.Id,
             questionType: QuestionType.MultiSelect,
-            minSelections: 1,
-            maxSelections: 3,
+            minSelections: 3,
+            maxSelections: 0,
             isRequired: true,
             sortOrder: 30,
             dependsOnQuestionKey: "business_type",
@@ -247,8 +248,8 @@ public static class OnboardingQuestionSeeder
             key: "priorities_healthcare",
             editionCategoryId: healthcareCat?.Id,
             questionType: QuestionType.MultiSelect,
-            minSelections: 1,
-            maxSelections: 3,
+            minSelections: 3,
+            maxSelections: 0,
             isRequired: true,
             sortOrder: 30,
             dependsOnQuestionKey: "business_type",
