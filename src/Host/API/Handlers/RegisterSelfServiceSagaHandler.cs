@@ -3,13 +3,16 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using AstraFlow.Mediator;
+using AstraFlow.Mapper;
 using Core.Application.Helpers;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Domain.Enums;
 using Entitlements.Application.Commands.Subscriptions.AssignEditionSelfService;
 using Identity.Application.Commands.Signup;
+using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
+using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
 
 namespace API.Handlers;
@@ -25,6 +28,11 @@ public sealed class RegisterSelfServiceSagaCommandHandler(
     ISender mediator,
     IPublicEditionProvider editionProvider,
     IIdEncryptionService idEncryption,
+    IAdminRepository adminRepository,
+    IJwtService jwtService,
+    IAdminSecurityService adminSecurityService,
+    IAdminPermissionCache permissionCache,
+    IMapper mapper,
     ILogger<RegisterSelfServiceSagaCommandHandler> logger
 ) : IRequestHandler<RegisterSelfServiceSagaCommand, Result<SelfServiceSignupResult>>
 {
@@ -184,6 +192,45 @@ public sealed class RegisterSelfServiceSagaCommandHandler(
                     await CompensatePhase1Async(result.Value.SignupRef, ct);
                     return Result.Failure<SelfServiceSignupResult>(
                         Error.Problem("checkout_init_failed", "Unable to initialize checkout. Please try again."));
+                }
+            }
+        }
+
+        if (result.Value.Mode == "active" && result.Value.UserProfile != null)
+        {
+            var adminId = idEncryption.TryDecrypt(result.Value.UserProfile.Id) ?? Guid.Empty;
+            if (adminId != Guid.Empty)
+            {
+                var adminWithRoles = await adminRepository.GetWithRolesAsync(adminId, ct);
+                if (adminWithRoles != null)
+                {
+                    var tokenData = adminSecurityService.ExtractTokenData(adminWithRoles);
+
+                    // Prime/refresh the cache with the updated roles/permissions
+                    permissionCache.PrimeCache(
+                        adminId,
+                        tokenData.Roles,
+                        tokenData.Permissions,
+                        tokenData.RestrictedFields,
+                        tokenData.PermissionScopes,
+                        tokenData.IsSystemProtectedAdmin
+                    );
+
+                    var accessToken = jwtService.GenerateAdminToken(
+                        adminId,
+                        body.Email,
+                        tokenData.TenantId,
+                        tokenData.HierarchyPath,
+                        false
+                    );
+
+                    var userProfile = mapper.Map<Identity.Application.DTOs.Admin.AdminResponse>(adminWithRoles);
+
+                    return Result<SelfServiceSignupResult>.Success(result.Value with
+                    {
+                        AccessToken = accessToken,
+                        UserProfile = userProfile
+                    });
                 }
             }
         }
