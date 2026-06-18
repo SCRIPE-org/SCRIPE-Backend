@@ -51,7 +51,7 @@ public class SignupCheckoutExpiredEventHandlerTests
         // Assert
         session.Status.Should().Be(SignupSessionStatus.Failed);
         await _sessions.Received(1).UpdateAsync(session, Arg.Any<CancellationToken>());
-        
+
         // Tenant must NOT be deleted
         _tenantRepository.DidNotReceive().Delete(Arg.Any<Tenant>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());

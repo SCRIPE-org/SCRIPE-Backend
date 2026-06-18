@@ -29,7 +29,7 @@ public class PermissionAuthorizationHandlerTests
         // Arrange
         var tenantId = Guid.NewGuid();
         var adminId = Guid.NewGuid();
-        
+
         var claims = new[]
         {
             new Claim("admin", "true"),
@@ -59,7 +59,7 @@ public class PermissionAuthorizationHandlerTests
         // Arrange
         var tenantId = Guid.NewGuid();
         var adminId = Guid.NewGuid();
-        
+
         var claims = new[]
         {
             new Claim("admin", "true"),
@@ -90,7 +90,7 @@ public class PermissionAuthorizationHandlerTests
         // Arrange
         var tenantId = Guid.NewGuid();
         var adminId = Guid.NewGuid();
-        
+
         var claims = new[]
         {
             new Claim("admin", "true"),
