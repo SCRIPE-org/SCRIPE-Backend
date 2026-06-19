@@ -8,6 +8,8 @@ using Entitlements.Application.Abstractions;
 using Entitlements.Application.Constants;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -59,6 +61,7 @@ public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<Process
     private readonly IWebhookOrchestrator _orchestrator;
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly IPendingSignupSessionRepository _pendingSignupSessionRepo;
+    private readonly IPaymobEventLogRepository _paymobEventLogRepo;
     private readonly IDirectSignupCheckoutRecoveryService _directSignupRecovery;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly ITenantPaymentGatewayContext _tenantGatewayContext;
@@ -70,6 +73,7 @@ public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<Process
         IWebhookOrchestrator orchestrator,
         ISubscriptionRepository subscriptionRepo,
         IPendingSignupSessionRepository pendingSignupSessionRepo,
+        IPaymobEventLogRepository paymobEventLogRepo,
         IDirectSignupCheckoutRecoveryService directSignupRecovery,
         IEntitlementsUnitOfWork unitOfWork,
         ITenantPaymentGatewayContext tenantGatewayContext,
@@ -80,6 +84,7 @@ public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<Process
         _orchestrator = orchestrator;
         _subscriptionRepo = subscriptionRepo;
         _pendingSignupSessionRepo = pendingSignupSessionRepo;
+        _paymobEventLogRepo = paymobEventLogRepo;
         _directSignupRecovery = directSignupRecovery;
         _unitOfWork = unitOfWork;
         _tenantGatewayContext = tenantGatewayContext;
@@ -89,7 +94,6 @@ public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<Process
 
     public async Task<Result> Handle(ProcessPaymobWebhookCommand request, CancellationToken ct)
     {
-        // Step 1: Extract tenant context for tenant-scoped HMAC verification
         var tenantId = ExtractTenantIdFromPayload(request.Payload);
         if (tenantId.HasValue)
         {
@@ -108,41 +112,122 @@ public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<Process
                     var webhookSecret = !string.IsNullOrEmpty(paymobGateway.EncryptedWebhookSecret)
                         ? _encryptionService.DecryptString(paymobGateway.EncryptedWebhookSecret) : "";
 
-                    _tenantGatewayContext.SetOverride(paymobGateway.Gateway, apiKey, secretKey, webhookSecret);
+                    _tenantGatewayContext.SetOverride(
+                        paymobGateway.Gateway,
+                        apiKey,
+                        secretKey,
+                        webhookSecret);
                     _logger.LogInformation(
-                        "Paymob webhook: Using tenant-scoped HMAC for Tenant {TenantId}", tenantId.Value);
+                        "Paymob webhook using tenant-scoped HMAC. TenantId={TenantId}",
+                        tenantId.Value);
                 }
             }
         }
 
-        // Step 2: Verify HMAC-SHA512 signature
-        var gateway = _services.GetRequiredKeyedService<IPaymentGateway>("Paymob");
-        var verification = await gateway.VerifyWebhookAsync(request.Payload, request.HmacSignature, ct);
-        _tenantGatewayContext.Clear();
+        WebhookVerificationResult verification;
+        try
+        {
+            var gateway = _services.GetRequiredKeyedService<IPaymentGateway>("Paymob");
+            verification = await gateway.VerifyWebhookAsync(
+                request.Payload,
+                request.HmacSignature,
+                ct);
+        }
+        finally
+        {
+            _tenantGatewayContext.Clear();
+        }
 
         if (!verification.IsValid)
         {
             _logger.LogWarning("Paymob webhook HMAC verification failed");
-            return Result.Failure(Error.Validation("Webhook.Error", "Invalid Paymob webhook signature"));
+            return Result.Failure(Error.Validation(
+                "Webhook.InvalidSignature",
+                "Invalid Paymob webhook signature"));
         }
 
-        _logger.LogInformation(
-            "Processing Paymob webhook: {EventType} (Transaction {TransactionId})",
-            verification.EventType, verification.EventId);
+        if (string.IsNullOrWhiteSpace(verification.EventId))
+        {
+            return Result.Failure(Error.Validation(
+                "Webhook.InvalidEvent",
+                "Verified Paymob callback did not contain a transaction ID."));
+        }
 
-        // Step 3: Idempotency check
-        if (await _orchestrator.IsTransactionAlreadyProcessedAsync(verification.EventId, ct))
+        var registration = await TryRegisterPaymobEventAsync(verification, ct);
+        if (registration.Status == PaymobEventRegistrationStatus.DuplicateTerminal)
             return Result.Success();
 
-        // Step 4: Route to handlers
-        return verification.EventType switch
+        if (registration.Status == PaymobEventRegistrationStatus.AlreadyProcessing)
         {
-            "paymob.transaction.success" => await HandleTransactionSuccess(verification, ct),
-            "paymob.transaction.failed" => await HandleTransactionFailed(verification, ct),
-            "paymob.transaction.refunded" => await HandleTransactionRefunded(verification, ct),
-            "paymob.transaction.voided" => await HandleTransactionVoided(verification, ct),
-            _ => HandleUnknownEvent(verification),
-        };
+            return Error.Problem(
+                "Webhook.EventAlreadyProcessing",
+                "Paymob event is already being processed; retry later.");
+        }
+
+        var eventLog = registration.EventLog!;
+
+        _logger.LogInformation(
+            "Paymob webhook received. EventType={EventType}, TransactionId={TransactionId}",
+            verification.EventType,
+            verification.EventId);
+
+        try
+        {
+            Result result;
+            if (await _orchestrator.IsTransactionAlreadyProcessedAsync(verification.EventId, ct))
+            {
+                result = Result.Success();
+            }
+            else
+            {
+                result = verification.EventType switch
+                {
+                    "paymob.transaction.success" => await HandleTransactionSuccess(verification, ct),
+                    "paymob.transaction.failed" => await HandleTransactionFailed(verification, ct),
+                    "paymob.transaction.refunded" => await HandleTransactionRefunded(verification, ct),
+                    "paymob.transaction.voided" => await HandleTransactionVoided(verification, ct),
+                    _ => HandleUnknownEvent(verification),
+                };
+            }
+
+            eventLog.Status = ResolveEventStatus(verification.EventType, result);
+            eventLog.ErrorMessage = result.IsFailure
+                ? SanitizeFailure(result.Error.Message)
+                : null;
+            eventLog.ProcessedAt = DateTime.UtcNow;
+            _paymobEventLogRepo.Update(eventLog);
+            await _unitOfWork.SaveChangesAsync(ct);
+
+            return result;
+        }
+        catch (Exception ex)
+        {
+            eventLog.Status = "Failed";
+            eventLog.ErrorMessage = SanitizeFailure(ex.Message);
+            eventLog.ProcessedAt = DateTime.UtcNow;
+            _paymobEventLogRepo.Update(eventLog);
+
+            try
+            {
+                await _unitOfWork.SaveChangesAsync(ct);
+            }
+            catch (Exception saveEx)
+            {
+                _logger.LogError(
+                    saveEx,
+                    "Failed to persist Paymob event failure state. EventKey={EventKey}",
+                    eventLog.PaymobEventId);
+            }
+
+            _logger.LogError(
+                ex,
+                "Paymob webhook processing failed. EventType={EventType}, TransactionId={TransactionId}",
+                verification.EventType,
+                verification.EventId);
+            return Result.Failure(Error.Problem(
+                "Webhook.ProcessingFailed",
+                "Paymob webhook processing failed; retry is required."));
+        }
     }
 
     private async Task<Result> HandleTransactionSuccess(WebhookVerificationResult evt, CancellationToken ct)
@@ -348,6 +433,166 @@ public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<Process
             ct);
     }
 
+    private async Task<PaymobEventRegistration> TryRegisterPaymobEventAsync(
+        WebhookVerificationResult verification,
+        CancellationToken ct)
+    {
+        var eventKey = BuildPaymobEventKey(verification);
+        var existing = await _paymobEventLogRepo.GetByEventIdAsync(eventKey, ct);
+        if (existing is not null)
+        {
+            if (string.Equals(existing.Status, "Failed", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(existing.Status, "RecoveryPending", StringComparison.OrdinalIgnoreCase) ||
+                IsStaleProcessingEvent(existing))
+            {
+                var previousStatus = existing.Status;
+                existing.Status = "Processing";
+                existing.ErrorMessage = null;
+                existing.SafeMetadataJson = PaymobWebhookSafeMetadata.Serialize(verification.Metadata);
+                existing.AttemptCount = Math.Max(1, existing.AttemptCount) + 1;
+                existing.ProcessedAt = DateTime.UtcNow;
+                _paymobEventLogRepo.Update(existing);
+                await _unitOfWork.SaveChangesAsync(ct);
+
+                _logger.LogWarning(
+                    "Retrying Paymob event. EventKey={EventKey}, PreviousStatus={Status}",
+                    eventKey,
+                    previousStatus);
+                return PaymobEventRegistration.Accepted(existing);
+            }
+
+            if (string.Equals(existing.Status, "Processing", StringComparison.OrdinalIgnoreCase))
+            {
+                _logger.LogWarning(
+                    "Duplicate Paymob event is already processing. EventKey={EventKey}",
+                    eventKey);
+                return PaymobEventRegistration.AlreadyProcessing();
+            }
+
+            _logger.LogInformation(
+                "Duplicate Paymob event skipped. EventKey={EventKey}, Status={Status}",
+                eventKey,
+                existing.Status);
+            return PaymobEventRegistration.DuplicateTerminal();
+        }
+
+        var eventLog = new PaymobEventLog
+        {
+            Id = Guid.NewGuid(),
+            PaymobEventId = eventKey,
+            EventType = verification.EventType,
+            Status = "Processing",
+            AttemptCount = 1,
+            SafeMetadataJson = PaymobWebhookSafeMetadata.Serialize(verification.Metadata),
+            ProcessedAt = DateTime.UtcNow,
+            IsActive = true,
+        };
+
+        try
+        {
+            await _paymobEventLogRepo.AddAsync(eventLog, ct);
+            await _unitOfWork.SaveChangesAsync(ct);
+            return PaymobEventRegistration.Accepted(eventLog);
+        }
+        catch (Exception ex)
+        {
+            try
+            {
+                existing = await _paymobEventLogRepo.GetByEventIdAsync(eventKey, ct);
+                if (existing is not null)
+                {
+                    if (string.Equals(existing.Status, "Processing", StringComparison.OrdinalIgnoreCase))
+                    {
+                        _logger.LogWarning(
+                            "Concurrent duplicate Paymob event is already processing. EventKey={EventKey}",
+                            eventKey);
+                        return PaymobEventRegistration.AlreadyProcessing();
+                    }
+
+                    _logger.LogInformation(
+                        "Concurrent duplicate Paymob event skipped. EventKey={EventKey}, Status={Status}",
+                        eventKey,
+                        existing.Status);
+                    return PaymobEventRegistration.DuplicateTerminal();
+                }
+            }
+            catch
+            {
+                // Preserve original durable registration failure.
+            }
+
+            _logger.LogError(
+                ex,
+                "Failed to durably register Paymob event before side effects. EventKey={EventKey}",
+                eventKey);
+            throw;
+        }
+    }
+
+    private static string BuildPaymobEventKey(WebhookVerificationResult verification)
+    {
+        var rawKey = $"paymob:{verification.EventId.Trim()}:{verification.EventType.Trim().ToLowerInvariant()}";
+        if (rawKey.Length <= 100)
+            return rawKey;
+
+        var digest = SHA256.HashData(Encoding.UTF8.GetBytes(rawKey));
+        return $"paymob:sha256:{Convert.ToHexStringLower(digest)}";
+    }
+
+    private static bool IsStaleProcessingEvent(PaymobEventLog eventLog) =>
+        string.Equals(eventLog.Status, "Processing", StringComparison.OrdinalIgnoreCase) &&
+        eventLog.ProcessedAt < DateTime.UtcNow.AddMinutes(-5);
+
+    private static string ResolveEventStatus(string eventType, Result result)
+    {
+        if (!result.IsFailure)
+            return IsSupportedPaymobEvent(eventType) ? "Completed" : "Ignored";
+
+        return result.Error.Code switch
+        {
+            "Billing.DirectCheckoutFulfillmentFailed" => "RequiresReview",
+            "Billing.DirectCheckoutRecoveryPending" => "RecoveryPending",
+            "Billing.DirectCheckoutAlreadyProcessing" => "RecoveryPending",
+            _ => "Failed",
+        };
+    }
+
+    private static bool IsSupportedPaymobEvent(string eventType) =>
+        eventType is
+            "paymob.transaction.success" or
+            "paymob.transaction.failed" or
+            "paymob.transaction.refunded" or
+            "paymob.transaction.voided";
+
+    private static string SanitizeFailure(string? message)
+    {
+        if (string.IsNullOrWhiteSpace(message))
+            return "Processing failed.";
+
+        var sanitized = message.Replace("\r", " ").Replace("\n", " ").Trim();
+        return sanitized.Length <= 500 ? sanitized : sanitized[..500];
+    }
+
+    private enum PaymobEventRegistrationStatus
+    {
+        Accepted = 1,
+        DuplicateTerminal = 2,
+        AlreadyProcessing = 3,
+    }
+
+    private sealed record PaymobEventRegistration(
+        PaymobEventRegistrationStatus Status,
+        PaymobEventLog? EventLog)
+    {
+        public static PaymobEventRegistration Accepted(PaymobEventLog eventLog) =>
+            new(PaymobEventRegistrationStatus.Accepted, eventLog);
+
+        public static PaymobEventRegistration DuplicateTerminal() =>
+            new(PaymobEventRegistrationStatus.DuplicateTerminal, null);
+
+        public static PaymobEventRegistration AlreadyProcessing() =>
+            new(PaymobEventRegistrationStatus.AlreadyProcessing, null);
+    }
     private static Guid? ExtractTenantIdFromPayload(string payload)
     {
         try

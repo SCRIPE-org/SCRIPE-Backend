@@ -61,6 +61,11 @@ public class PaymobWebhooksController : ControllerBase
         if (result.IsSuccess)
             return Ok(new { received = true });
 
-        return BadRequest(new { error = result.Error.Message });
+        if (result.Error.Code is "Webhook.InvalidSignature" or "Webhook.InvalidEvent")
+            return BadRequest(new { error = "Invalid Paymob webhook" });
+
+        return StatusCode(
+            StatusCodes.Status503ServiceUnavailable,
+            new { error = "Paymob webhook processing unavailable; retry required" });
     }
 }

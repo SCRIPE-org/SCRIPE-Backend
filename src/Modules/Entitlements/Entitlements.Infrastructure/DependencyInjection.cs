@@ -90,6 +90,7 @@ public static class DependencyInjection
         // ── Billing Checkout ──
         services.AddScoped<IPendingSignupSessionRepository, PendingSignupSessionRepository>();
         services.AddScoped<IStripeEventLogRepository, StripeEventLogRepository>();
+        services.AddScoped<IPaymobEventLogRepository, PaymobEventLogRepository>();
         services.AddScoped<IStripeCheckoutService, StripeCheckoutService>();
 
         // ── Onboarding Answer Options ──

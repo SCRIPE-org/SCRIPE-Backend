@@ -88,6 +88,7 @@ public abstract class EntitlementsDbContext : BaseDbContext
 
     // ── Billing Checkout ──
     public DbSet<StripeEventLog> StripeEventLogs => Set<StripeEventLog>();
+    public DbSet<PaymobEventLog> PaymobEventLogs => Set<PaymobEventLog>();
     public DbSet<PendingSignupSession> PendingSignupSessions => Set<PendingSignupSession>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

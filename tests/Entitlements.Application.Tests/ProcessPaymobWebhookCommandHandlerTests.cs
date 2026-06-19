@@ -70,13 +70,31 @@ public sealed class ProcessPaymobWebhookCommandHandlerTests
                 Arg.Any<CancellationToken>())
             .Returns(Result.Success());
 
+        PaymobEventLog? capturedEventLog = null;
+        var paymobEvents = Substitute.For<IPaymobEventLogRepository>();
+        paymobEvents.GetByEventIdAsync(
+                "paymob:txn_123:paymob.transaction.success",
+                Arg.Any<CancellationToken>())
+            .Returns((PaymobEventLog?)null);
+        paymobEvents.AddAsync(
+                Arg.Any<PaymobEventLog>(),
+                Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                capturedEventLog = call.Arg<PaymobEventLog>();
+                return capturedEventLog;
+            });
+
+        var unitOfWork = Substitute.For<IEntitlementsUnitOfWork>();
+        unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(1);
         var handler = new ProcessPaymobWebhookCommandHandler(
             services,
             orchestrator,
             Substitute.For<ISubscriptionRepository>(),
             pendingSessions,
+            paymobEvents,
             recovery,
-            Substitute.For<IEntitlementsUnitOfWork>(),
+            unitOfWork,
             Substitute.For<ITenantPaymentGatewayContext>(),
             Substitute.For<IIdEncryptionService>(),
             Substitute.For<ILogger<ProcessPaymobWebhookCommandHandler>>());
@@ -86,6 +104,10 @@ public sealed class ProcessPaymobWebhookCommandHandlerTests
             CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
+        capturedEventLog.Should().NotBeNull();
+        capturedEventLog!.Status.Should().Be("Completed");
+        capturedEventLog.AttemptCount.Should().Be(1);
+        capturedEventLog.SafeMetadataJson.Should().NotContain("card_token_123");
         await recovery.Received(1).RecoverPaidSessionAsync(
             pendingSession,
             Arg.Is<GatewayCheckoutSessionInfo>(session =>
