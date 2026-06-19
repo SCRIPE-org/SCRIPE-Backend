@@ -47,8 +47,9 @@ public class ComplianceRetentionController(ISender mediator, ICurrentUser curren
     {
         var tenantId = currentUser.TenantId ?? Guid.Empty;
         // Decrypt encrypted PolicyId from frontend before passing to domain
-        var policyId = idEnc.TryDecrypt(request.PolicyId)
-            ?? (Guid.TryParse(request.PolicyId, out var polGuid) ? polGuid : Guid.Empty);
+        var policyId = idEnc.TryDecrypt(request.PolicyId) ?? Guid.Empty;
+        if (policyId == Guid.Empty)
+            return BadRequest(new { error = "Invalid Policy ID format." });
         var command = new UpdateRetentionPolicyCommand(
             tenantId, policyId, request.RetentionDays, request.ExpiryAction, request.IsActive);
         var result = await mediator.Send(command, ct);
@@ -90,7 +91,9 @@ public class ComplianceRetentionController(ISender mediator, ICurrentUser curren
     public async Task<IActionResult> DeleteRetentionPolicy(string id, CancellationToken ct)
     {
         var tenantId = currentUser.TenantId ?? Guid.Empty;
-        var policyId = idEnc.TryDecrypt(id) ?? (Guid.TryParse(id, out var polGuid) ? polGuid : Guid.Empty);
+        var policyId = idEnc.TryDecrypt(id) ?? Guid.Empty;
+        if (policyId == Guid.Empty)
+            return BadRequest(new { error = "Invalid Policy ID format." });
         var result = await mediator.Send(new global::Compliance.Application.Commands.Retention.DeleteRetentionPolicyCommand(tenantId, policyId), ct);
         return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
     }

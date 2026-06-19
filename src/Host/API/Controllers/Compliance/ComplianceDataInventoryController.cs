@@ -75,7 +75,9 @@ public class ComplianceDataInventoryController(
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> UpdateDataInventoryItem(string id, [FromBody] UpdateDataInventoryRequest request, CancellationToken ct)
     {
-        var itemId = idEnc.TryDecrypt(id) ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty);
+        var itemId = idEnc.TryDecrypt(id) ?? Guid.Empty;
+        if (itemId == Guid.Empty)
+            return BadRequest(new { error = "Invalid item ID format." });
         var command = new UpdateDataInventoryCommand(
             itemId, request.ModuleName, request.EntityName, request.FieldName, request.Category,
             request.Description, request.IsErasable, request.IsExportable, request.LegalBasis);
@@ -89,7 +91,9 @@ public class ComplianceDataInventoryController(
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> DeleteDataInventoryItem(string id, CancellationToken ct)
     {
-        var itemId = idEnc.TryDecrypt(id) ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty);
+        var itemId = idEnc.TryDecrypt(id) ?? Guid.Empty;
+        if (itemId == Guid.Empty)
+            return BadRequest(new { error = "Invalid item ID format." });
         var result = await mediator.Send(new DeleteDataInventoryCommand(itemId), ct);
         return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
     }

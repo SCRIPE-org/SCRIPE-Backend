@@ -23,6 +23,20 @@ public class WebAuthnChallengeRepository : Repository<WebAuthnChallenge, Guid>, 
             .FirstOrDefaultAsync(ct);
     }
 
+    public async Task<WebAuthnChallenge?> GetByChallengeAsync(
+        string challengeBase64,
+        string ceremonyType,
+        CancellationToken ct = default)
+    {
+        return await AsQueryable()
+            .Where(c => c.Challenge == challengeBase64
+                && c.CeremonyType == ceremonyType
+                && !c.IsUsed
+                && c.ExpiresAt > DateTime.UtcNow)
+            .OrderByDescending(c => c.ExpiresAt)
+            .FirstOrDefaultAsync(ct);
+    }
+
     public async Task MarkAsUsedAsync(Guid challengeId, CancellationToken ct = default)
     {
         var challenge = await GetByIdAsync(challengeId, ct);

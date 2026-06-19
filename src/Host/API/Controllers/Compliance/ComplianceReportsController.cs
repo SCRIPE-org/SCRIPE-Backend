@@ -47,7 +47,9 @@ public class ComplianceReportsController(ISender mediator, ICurrentUser currentU
     [ProducesResponseType(typeof(ComplianceReportResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetReportById(string id, CancellationToken ct)
     {
-        var reportId = idEnc.TryDecrypt(id) ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty);
+        var reportId = idEnc.TryDecrypt(id) ?? Guid.Empty;
+        if (reportId == Guid.Empty)
+            return BadRequest(new { error = "Invalid report ID format." });
         var result = await mediator.Send(new GetComplianceReportByIdQuery(reportId), ct);
         return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
     }
@@ -65,7 +67,9 @@ public class ComplianceReportsController(ISender mediator, ICurrentUser currentU
         [FromQuery] string format = "csv",
         CancellationToken ct = default)
     {
-        var reportId = idEnc.TryDecrypt(id) ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty);
+        var reportId = idEnc.TryDecrypt(id) ?? Guid.Empty;
+        if (reportId == Guid.Empty)
+            return BadRequest(new { error = "Invalid report ID format." });
 
         // If a real blob URL exists, redirect without building anything (Phase 2 / blob storage)
         var peek = await mediator.Send(new GetComplianceReportByIdQuery(reportId), ct);

@@ -9,6 +9,8 @@ using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Identity.Application.Options;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Commands.Passkey;
@@ -160,11 +162,17 @@ public sealed class CompletePasskeyRegistrationHandler
         if (!adminId.HasValue)
             return Error.Unauthorized(ErrorCodes.Unauthorized, "Authentication required");
 
-        // Load and validate the stored challenge
-        var challenge = await _challengeRepository.GetValidChallengeAsync(
-            adminId.Value, "registration", ct);
+        // Load and validate the stored challenge by exact value parsed from ClientDataJson
+        var challengeValue = WebAuthnChallengeHelper.GetChallengeFromClientDataJson(request.ClientDataJsonBase64, _logger);
+        if (string.IsNullOrEmpty(challengeValue))
+        {
+            return Result.Failure<PasskeyRegistrationResult>(Error.Validation(ErrorCodes.ValidationFailed, "Invalid ClientDataJson format."));
+        }
 
-        if (challenge is null)
+        var challenge = await _challengeRepository.GetByChallengeAsync(
+            challengeValue, "registration", ct);
+
+        if (challenge is null || challenge.AdminId != adminId.Value)
             return Result.Failure<PasskeyRegistrationResult>(Error.Validation(ErrorCodes.ValidationFailed, "No valid registration challenge found. Please restart registration."));
 
         try
@@ -344,6 +352,14 @@ public sealed class BeginPasskeyAuthenticationHandler
 /// Verify passkey authentication — validates the assertion response,
 /// performs all standard login checks, and issues JWT tokens.
 /// </summary>
+/// <remarks>
+/// Security &amp; Architectural Constraints:
+/// - Validates WebAuthn/FIDO2 credentials by fetching the exact challenge from clientDataJSON.
+/// - Prevents discoverable credential challenge race conditions and session hijacking.
+/// - Integrates with Microsoft.Extensions.Options&lt;SecurityOptions&gt; for failed attempt rate limiting.
+/// - Increments failed login count on verification exceptions and triggers temporary account lockout.
+/// - Issues AAL2+ authentication status (skips subsequent 2FA steps due to biometric user verification).
+/// </remarks>
 public sealed class VerifyPasskeyAuthenticationHandler
     : IRequestHandler<VerifyPasskeyAuthenticationCommand, Result<TokenResponse>>
 {
@@ -361,6 +377,7 @@ public sealed class VerifyPasskeyAuthenticationHandler
     private readonly IMapper _mapper;
     private readonly ILocalizer _l;
     private readonly ILogger<VerifyPasskeyAuthenticationHandler> _logger;
+    private readonly IOptions<SecurityOptions> _securityOptions;
 
     public VerifyPasskeyAuthenticationHandler(
         IAdminRepository adminRepository,
@@ -376,7 +393,8 @@ public sealed class VerifyPasskeyAuthenticationHandler
         IAuditService auditService,
         IMapper mapper,
         ILocalizer localizer,
-        ILogger<VerifyPasskeyAuthenticationHandler> logger)
+        ILogger<VerifyPasskeyAuthenticationHandler> logger,
+        IOptions<SecurityOptions> securityOptions)
     {
         _adminRepository = adminRepository;
         _refreshTokenRepository = refreshTokenRepository;
@@ -392,6 +410,7 @@ public sealed class VerifyPasskeyAuthenticationHandler
         _mapper = mapper;
         _l = localizer;
         _logger = logger;
+        _securityOptions = securityOptions;
     }
 
     public async Task<Result<TokenResponse>> Handle(
@@ -432,14 +451,24 @@ public sealed class VerifyPasskeyAuthenticationHandler
             adminId = passkey.AdminId;
         }
 
-        // Load and validate the stored challenge
-        var challenge = await _challengeRepository.GetValidChallengeAsync(null, "authentication", ct)
-                        ?? await _challengeRepository.GetValidChallengeAsync(adminId, "authentication", ct);
+        // Load and validate the stored challenge by exact value parsed from ClientDataJson
+        var challengeValue = WebAuthnChallengeHelper.GetChallengeFromClientDataJson(request.ClientDataJsonBase64, _logger);
+        if (string.IsNullOrEmpty(challengeValue))
+        {
+            return Error.Unauthorized(ErrorCodes.InvalidCredentials, "Invalid ClientDataJson format.");
+        }
 
+        var challenge = await _challengeRepository.GetByChallengeAsync(challengeValue, "authentication", ct);
         if (challenge is null)
         {
             return Error.Unauthorized(ErrorCodes.InvalidCredentials,
                 "No valid authentication challenge found. Please restart login.");
+        }
+
+        // Ensure challenge matches if it was tied to a specific admin during Begin
+        if (challenge.AdminId.HasValue && challenge.AdminId.Value != adminId)
+        {
+            return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
         }
 
         // Load admin with full details
@@ -490,6 +519,17 @@ public sealed class VerifyPasskeyAuthenticationHandler
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Passkey assertion verification failed for admin {AdminId}", adminId);
+            
+            // Increment failed attempts and trigger lockout if needed
+            admin.FailedLoginAttempts++;
+            var securityOpts = _securityOptions.Value;
+            if (admin.FailedLoginAttempts >= securityOpts.MaxFailedAttempts)
+            {
+                admin.LockoutEnd = DateTime.UtcNow.AddMinutes(securityOpts.LockoutMinutes);
+                _logger.LogWarning("Admin {AdminId} account locked out due to multiple failed passkey verification attempts.", adminId);
+            }
+            await _unitOfWork.SaveChangesAsync(ct);
+
             await _auditService.LogLoginAttemptAsync(admin.Username, false, true, "Passkey assertion failed", ct);
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
         }
@@ -742,5 +782,43 @@ public sealed class RenamePasskeyHandler
             request.PasskeyId, oldName, request.NewName, adminId.Value);
 
         return Result.Success();
+    }
+}
+
+/// <summary>
+/// Helper class for parsing WebAuthn challenge values.
+/// </summary>
+internal static class WebAuthnChallengeHelper
+{
+    /// <summary>
+    /// Extracts the base64 challenge from ClientDataJson string.
+    /// </summary>
+    public static string? GetChallengeFromClientDataJson(string clientDataJsonBase64, ILogger logger)
+    {
+        try
+        {
+            var clientDataJsonBytes = Convert.FromBase64String(clientDataJsonBase64);
+            using var doc = System.Text.Json.JsonDocument.Parse(clientDataJsonBytes);
+            if (doc.RootElement.TryGetProperty("challenge", out var challengeProp))
+            {
+                var challengeBase64Url = challengeProp.GetString();
+                if (!string.IsNullOrEmpty(challengeBase64Url))
+                {
+                    string base64 = challengeBase64Url.Replace('-', '+').Replace('_', '/');
+                    switch (base64.Length % 4)
+                    {
+                        case 0: break;
+                        case 2: base64 += "=="; break;
+                        case 3: base64 += "="; break;
+                    }
+                    return base64;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Failed to parse challenge from ClientDataJsonBase64");
+        }
+        return null;
     }
 }

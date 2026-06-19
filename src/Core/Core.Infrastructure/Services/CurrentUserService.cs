@@ -148,20 +148,14 @@ public class CurrentUserService : ICurrentUser
                 return null;
 
             // Try to decrypt the ID
-            var decryptedId = _idEncryptionService.Decrypt(contextTenantStr);
+            var decryptedId = _idEncryptionService.TryDecrypt(contextTenantStr) ?? Guid.Empty;
             if (decryptedId != Guid.Empty)
             {
                 return decryptedId;
             }
 
-            // Fallback: Try primitive parsing (in case it wasn't encrypted/was raw GUID)
-            if (Guid.TryParse(contextTenantStr, out var result))
-            {
-                return result;
-            }
-
             _logger.LogWarning(
-                "ContextTenantId failed to parse or decrypt: {HeaderValue}",
+                "ContextTenantId failed to decrypt: {HeaderValue}",
                 contextTenantStr
             );
             return null;

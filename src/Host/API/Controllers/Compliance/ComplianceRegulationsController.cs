@@ -71,7 +71,9 @@ public class ComplianceRegulationsController(
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> UpdateRegulation(string id, [FromBody] UpdateRegulationRequest request, CancellationToken ct)
     {
-        var regulationId = idEnc.TryDecrypt(id) ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty);
+        var regulationId = idEnc.TryDecrypt(id) ?? Guid.Empty;
+        if (regulationId == Guid.Empty)
+            return BadRequest(new { error = "Invalid regulation ID format." });
         var command = new UpdateRegulationCommand(
             regulationId, request.Code, request.Name, request.Jurisdiction, request.DsrDeadlineDays,
             request.DefaultRetentionJson, request.ReferenceUrl, request.IsActive);
@@ -85,7 +87,9 @@ public class ComplianceRegulationsController(
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> DeleteRegulation(string id, CancellationToken ct)
     {
-        var regulationId = idEnc.TryDecrypt(id) ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty);
+        var regulationId = idEnc.TryDecrypt(id) ?? Guid.Empty;
+        if (regulationId == Guid.Empty)
+            return BadRequest(new { error = "Invalid regulation ID format." });
         var result = await mediator.Send(new DeleteRegulationCommand(regulationId), ct);
         return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
     }
@@ -96,7 +100,9 @@ public class ComplianceRegulationsController(
     [ProducesResponseType(typeof(Guid), StatusCodes.Status201Created)]
     public async Task<IActionResult> AddConsentPurpose(string id, [FromBody] AddConsentPurposeRequest request, CancellationToken ct)
     {
-        var regulationId = idEnc.TryDecrypt(id) ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty);
+        var regulationId = idEnc.TryDecrypt(id) ?? Guid.Empty;
+        if (regulationId == Guid.Empty)
+            return BadRequest(new { error = "Invalid regulation ID format." });
         var command = new AddConsentPurposeCommand(
             regulationId, request.Key, request.Name, request.Description,
             request.LegalBasis, request.IsRequired, request.SortOrder);
@@ -110,7 +116,9 @@ public class ComplianceRegulationsController(
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> UpdateConsentPurpose(string id, string purposeId, [FromBody] UpdateConsentPurposeRequest request, CancellationToken ct)
     {
-        var decryptedPurposeId = idEnc.TryDecrypt(purposeId) ?? (Guid.TryParse(purposeId, out var pg) ? pg : Guid.Empty);
+        var decryptedPurposeId = idEnc.TryDecrypt(purposeId) ?? Guid.Empty;
+        if (decryptedPurposeId == Guid.Empty)
+            return BadRequest(new { error = "Invalid purpose ID format." });
         var command = new UpdateConsentPurposeCommand(
             decryptedPurposeId, request.Key, request.Name, request.Description,
             request.LegalBasis, request.IsRequired, request.SortOrder);
@@ -124,7 +132,9 @@ public class ComplianceRegulationsController(
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> RemoveConsentPurpose(string id, string purposeId, CancellationToken ct)
     {
-        var decryptedPurposeId = idEnc.TryDecrypt(purposeId) ?? (Guid.TryParse(purposeId, out var pg) ? pg : Guid.Empty);
+        var decryptedPurposeId = idEnc.TryDecrypt(purposeId) ?? Guid.Empty;
+        if (decryptedPurposeId == Guid.Empty)
+            return BadRequest(new { error = "Invalid purpose ID format." });
         var result = await mediator.Send(new RemoveConsentPurposeCommand(decryptedPurposeId), ct);
         return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
     }
