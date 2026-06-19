@@ -5487,7 +5487,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.HasOne("Entitlements.Domain.Entities.PlatformLead", "Lead")
                         .WithMany()
                         .HasForeignKey("LeadId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Lead");
