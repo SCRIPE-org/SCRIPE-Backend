@@ -85,11 +85,13 @@ public sealed class SendLeadEmailCommandHandler
             rtl: false,
             preheader: request.Subject);
 
-        // ── 5. Plain-text fallback (strip HTML tags) ──────────────────────────
+        // ── 5. Plain-text fallback (strip HTML tags, cap at column limit) ───────
         var bodyText = Regex
             .Replace(bodyHtml, "<[^>]+>", " ")
             .Replace("  ", " ")
             .Trim();
+        if (bodyText.Length > 8000)
+            bodyText = bodyText[..8000];
 
         // ── 6. Resolve actor info ──────────────────────────────────────────────
         var actorName = _currentUser.IsAuthenticated

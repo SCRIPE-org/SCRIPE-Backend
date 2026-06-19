@@ -47,7 +47,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         column: x => x.LEADID,
                         principalTable: "PlatformLeads",
                         principalColumn: "ID",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateIndex(

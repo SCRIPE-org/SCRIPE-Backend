@@ -48,11 +48,11 @@ public class LeadCommunicationLogConfiguration : IEntityTypeConfiguration<LeadCo
         builder.Property(x => x.TemplateKey)
             .HasMaxLength(100);
 
-        // ── FK → PlatformLeads (cascade: deleting a lead removes its comms log) ──
+        // ── FK → PlatformLeads (restrict: audit log must be retained independently) ──
         builder.HasOne(x => x.Lead)
                .WithMany()
                .HasForeignKey(x => x.LeadId)
-               .OnDelete(DeleteBehavior.Cascade);
+               .OnDelete(DeleteBehavior.Restrict);
 
         // ── Indexes ──
         builder.HasIndex(x => x.LeadId);

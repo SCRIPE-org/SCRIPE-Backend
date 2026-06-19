@@ -63,7 +63,7 @@ public class AdminAuthController : ControllerBase
     /// </summary>
     [HttpPost("refresh")]
     [AllowAnonymous]
-    [EnableRateLimiting("per-user")]
+    [EnableRateLimiting("token-refresh")]
     [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> RefreshToken([FromBody] RefreshTokenRequest request)
@@ -608,7 +608,7 @@ public class AdminAuthController : ControllerBase
     /// </summary>
     [HttpPost("request-password-reset")]
     [AllowAnonymous]
-    [EnableRateLimiting("Login")]
+    [EnableRateLimiting("password-reset")]
     [ProducesResponseType(typeof(OtpSendResponse), StatusCodes.Status202Accepted)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status429TooManyRequests)]

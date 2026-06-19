@@ -47,7 +47,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         column: x => x.LeadId,
                         principalTable: "PlatformLeads",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateIndex(
