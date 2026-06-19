@@ -75,6 +75,7 @@ public static class DependencyInjection
         services.AddScoped<IOperationalAlertRepository, OperationalAlertRepository>();
         services.AddScoped<IPlatformLeadRepository, PlatformLeadRepository>();
         services.AddScoped<ILeadActivityRepository, LeadActivityRepository>();
+        services.AddScoped<ILeadCommunicationLogRepository, LeadCommunicationLogRepository>();
 
         // ── Onboarding Engine ──
         services.AddScoped<IOnboardingQuestionRepository, OnboardingQuestionRepository>();
