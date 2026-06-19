@@ -380,6 +380,11 @@ public sealed class EntitlementsPermissionProvider : IModulePermissionProvider
                 "تعيين أو إعادة تعيين عميل محتمل لمسؤول معين للمتابعة.",
                 "Assign Lead", "تعيين العميل المحتمل",
                 "Leads Management", "Entitlements", null),
+            new("leads", "send_email",
+                "Allows sending branded emails directly to leads from the admin panel.",
+                "إرسال بريد إلكتروني للعميل المحتمل",
+                "Send Email to Lead", "إرسال بريد إلكتروني للعميل المحتمل",
+                "Leads Management", "Entitlements", null),
 
             // ═══ ONBOARDING ENGINE MANAGEMENT ═══
             new("onboarding_questions", "view",
