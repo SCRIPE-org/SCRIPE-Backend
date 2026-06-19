@@ -284,7 +284,6 @@ public class LeadsController : ControllerBase
 
     /// <summary>Send a branded email to a lead from the admin panel.</summary>
     [HttpPost("{id}/send-email")]
-    [AdminOnly]
     [PermissionRequired("leads.send_email")]
     [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -311,7 +310,6 @@ public class LeadsController : ControllerBase
 
     /// <summary>Get the email communication log for a lead (newest first).</summary>
     [HttpGet("{id}/communications")]
-    [AdminOnly]
     [PermissionRequired("leads.view")]
     [ProducesResponseType(typeof(IReadOnlyList<LeadCommunicationLogResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
