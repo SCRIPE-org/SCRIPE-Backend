@@ -142,6 +142,23 @@ public sealed class SmtpEmailSender : IEmailSender
             }
         }
 
+        // RFC 2369 / RFC 8058 — required by Gmail & Yahoo 2024 bulk sender rules
+        // One-Click unsubscribe enables Gmail's Unsubscribe button in the UI
+        message.Headers.Add(
+            "List-Unsubscribe",
+            "<mailto:unsubscribe@scripe.org?subject=unsubscribe>, <https://scripe.org/unsubscribe>"
+        );
+        message.Headers.Add("List-Unsubscribe-Post", "List-Unsubscribe=One-Click");
+
+        // RFC 5322 — unique message ID per email; used by spam filters and support tracing
+        message.Headers.Add("Message-ID", $"<{Guid.NewGuid():N}@scripe.org>");
+
+        // RFC 5321 — bounce return address; delivery failures go here, not to the From: alias
+        message.Headers.Add("Return-Path", "bounce@scripe.org");
+
+        // Mailer identification for postmaster tools
+        message.Headers.Add("X-Mailer", "SCRIPE Platform v1.0");
+
         try
         {
             await client.SendMailAsync(message, cancellationToken);
