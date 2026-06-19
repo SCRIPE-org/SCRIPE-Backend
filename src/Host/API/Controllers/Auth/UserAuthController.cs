@@ -231,6 +231,7 @@ public class UserAuthController : ControllerBase
     /// </summary>
     [HttpPost("request-password-reset")]
     [AllowAnonymous]
+    [EnableRateLimiting("password-reset")]
     [ProducesResponseType(typeof(OtpSendResponse), StatusCodes.Status202Accepted)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status429TooManyRequests)]
@@ -287,7 +288,7 @@ public class UserAuthController : ControllerBase
     /// </summary>
     [HttpPost("refresh")]
     [AllowAnonymous]
-    [DisableRateLimiting]
+    [EnableRateLimiting("token-refresh")]
     [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> RefreshToken([FromBody] RefreshTokenRequest request)

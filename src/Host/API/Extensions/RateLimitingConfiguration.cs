@@ -366,6 +366,51 @@ public static class RateLimitingConfiguration
                 }
             );
 
+            // ─── Password reset policy: brute-force protection ──────────────
+            // 5 attempts per 15 min per IP — stops enumeration and OTP brute-force
+            // on the request-password-reset endpoints for both users and admins.
+            options.AddPolicy(
+                "password-reset",
+                context =>
+                {
+                    var clientIp = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+                    return RateLimitPartition.GetFixedWindowLimiter(
+                        $"password-reset:{clientIp}",
+                        _ => new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = 5,
+                            Window = TimeSpan.FromMinutes(15),
+                            QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                            QueueLimit = 0,
+                        }
+                    );
+                }
+            );
+
+            // ─── Token refresh policy: prevents refresh farming ──────────────
+            // 20 refreshes per minute per IP (sliding, 4 segments = 15s buckets).
+            // Allows normal token rotation but blocks automated refresh farming.
+            options.AddPolicy(
+                "token-refresh",
+                context =>
+                {
+                    var clientIp = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+                    return RateLimitPartition.GetSlidingWindowLimiter(
+                        $"token-refresh:{clientIp}",
+                        _ => new SlidingWindowRateLimiterOptions
+                        {
+                            PermitLimit = 20,
+                            Window = TimeSpan.FromMinutes(1),
+                            SegmentsPerWindow = 4,
+                            QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                            QueueLimit = 0,
+                        }
+                    );
+                }
+            );
+
             // ─── 429 response body ─────────────────────────────────────────
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             options.OnRejected = async (context, cancellationToken) =>
