@@ -25,8 +25,16 @@ public static class HostConfiguration
         // S0.8: Secrets provider chain — override priority: UserSecrets > EnvVars > Secrets.json > appsettings.json
         var brandingEnvPrefix = builder.Configuration["Branding:EnvironmentPrefix"] ?? "SCRIPE_";
         builder
-            .Configuration.AddJsonFile("appsettings.Secrets.json", optional: true, reloadOnChange: true)
-            .AddEnvironmentVariables(brandingEnvPrefix);
+            .Configuration.AddJsonFile("appsettings.local.json", optional: true, reloadOnChange: true)
+            .AddJsonFile("appsettings.Secrets.json", optional: true, reloadOnChange: true);
+
+        // Load .env files so they override the appsettings configurations
+        var envName = builder.Environment.EnvironmentName;
+        builder.Configuration.LoadDotEnvFile(".env");
+        builder.Configuration.LoadDotEnvFile($".env.{envName}");
+        builder.Configuration.LoadDotEnvFile(".env.local");
+
+        builder.Configuration.AddEnvironmentVariables(brandingEnvPrefix);
         if (builder.Environment.IsDevelopment())
         {
             builder.Configuration.AddUserSecrets<Program>(optional: true);
@@ -39,5 +47,50 @@ public static class HostConfiguration
         var brandingServiceName = builder.Configuration["Branding:ServiceName"] ?? "SCRIPE";
         var brandingMetricsPrefix = builder.Configuration["Branding:MetricsPrefix"] ?? "scripe";
         Core.Infrastructure.Observability.ScripeDiagnostics.Initialize(brandingServiceName, brandingMetricsPrefix);
+    }
+
+    private static void LoadDotEnvFile(this IConfigurationBuilder configBuilder, string fileName)
+    {
+        var filePath = System.IO.Path.Combine(System.AppContext.BaseDirectory, fileName);
+        if (!System.IO.File.Exists(filePath))
+        {
+            filePath = System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(), fileName);
+        }
+
+        if (!System.IO.File.Exists(filePath)) return;
+
+        try
+        {
+            var lines = System.IO.File.ReadAllLines(filePath);
+            var dict = new System.Collections.Generic.Dictionary<string, string?>();
+            foreach (var line in lines)
+            {
+                var trimmed = line.Trim();
+                if (string.IsNullOrWhiteSpace(trimmed) || trimmed.StartsWith("#")) continue;
+
+                var parts = trimmed.Split('=', 2);
+                if (parts.Length != 2) continue;
+
+                var key = parts[0].Trim();
+                var val = parts[1].Trim();
+
+                if (val.Length >= 2)
+                {
+                    if ((val.StartsWith("\"") && val.EndsWith("\"")) || (val.StartsWith("'") && val.EndsWith("'")))
+                    {
+                        val = val[1..^1];
+                    }
+                }
+
+                var configKey = key.Replace("__", ":");
+                dict[configKey] = val;
+            }
+
+            configBuilder.AddInMemoryCollection(dict);
+        }
+        catch
+        {
+            // Fail silently
+        }
     }
 }

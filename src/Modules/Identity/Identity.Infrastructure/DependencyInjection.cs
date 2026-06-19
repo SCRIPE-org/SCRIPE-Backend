@@ -345,8 +345,11 @@ public static class DependencyInjection
         services.AddScoped<Services.DemoDataSeeder>();
 
         // Configure JWT Authentication
-        var jwtSecret =
-            configuration["Jwt:Secret"] ?? "change-this-to-a-secure-secret-key-min-32-chars";
+        var jwtSecret = configuration["Jwt:Secret"];
+        if (string.IsNullOrWhiteSpace(jwtSecret))
+        {
+            jwtSecret = "change-this-to-a-secure-secret-key-min-32-chars";
+        }
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret));
 
         services
