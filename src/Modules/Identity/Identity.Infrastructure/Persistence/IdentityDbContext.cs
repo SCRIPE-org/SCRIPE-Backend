@@ -1,3 +1,6 @@
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Domain.Entities;
@@ -549,5 +552,49 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
     public async Task<List<Guid>> GetAllUserIdsAsync(CancellationToken ct = default)
     {
         return await Admins.Where(a => !a.IsDeleted).Select(a => a.Id).ToListAsync(ct);
+    }
+
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        HashRefreshTokensInTracker();
+        return base.SaveChangesAsync(cancellationToken);
+    }
+
+    public override int SaveChanges()
+    {
+        HashRefreshTokensInTracker();
+        return base.SaveChanges();
+    }
+
+    private void HashRefreshTokensInTracker()
+    {
+        var entries = ChangeTracker.Entries<RefreshToken>()
+            .Where(e => e.State is EntityState.Added or EntityState.Modified)
+            .ToList();
+
+        foreach (var entry in entries)
+        {
+            var entity = entry.Entity;
+            if (entry.State == EntityState.Added || entry.Property(x => x.Token).IsModified)
+            {
+                entity.Token = HashToken(entity.Token);
+            }
+            if (entity.ReplacedByToken != null && (entry.State == EntityState.Added || entry.Property(x => x.ReplacedByToken).IsModified))
+            {
+                entity.ReplacedByToken = HashToken(entity.ReplacedByToken);
+            }
+        }
+    }
+
+    private static string HashToken(string token)
+    {
+        if (string.IsNullOrWhiteSpace(token)) return token;
+        // Avoid double-hashing if it's already a 64-character hex string
+        if (token.Length == 64 && token.All(c => (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')))
+        {
+            return token.ToLowerInvariant();
+        }
+        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(token));
+        return Convert.ToHexString(bytes).ToLowerInvariant();
     }
 }

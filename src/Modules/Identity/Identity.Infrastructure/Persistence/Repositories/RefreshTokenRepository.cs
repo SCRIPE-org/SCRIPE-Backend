@@ -1,3 +1,6 @@
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using Core.Infrastructure.Persistence;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -18,8 +21,9 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
 
     public async Task<RefreshToken?> GetByTokenAsync(string token, CancellationToken ct = default)
     {
+        var hashedToken = HashToken(token);
         return await AsNoTracking()
-            .Where(new RefreshTokenByTokenSpec(token))
+            .Where(new RefreshTokenByTokenSpec(hashedToken))
             .FirstOrDefaultAsync(ct);
     }
 
@@ -83,14 +87,26 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
         CancellationToken ct = default
     )
     {
+        var hashedToken = HashToken(exceptToken);
         var tokens = await AsQueryable()
             .Where(new RefreshTokenNonRevokedByAdminSpec(adminId))
-            .Where(rt => rt.Token != exceptToken)
+            .Where(rt => rt.Token != hashedToken)
             .ToListAsync(ct);
 
         foreach (var token in tokens)
         {
             token.Revoke(reason);
         }
+    }
+
+    private static string HashToken(string token)
+    {
+        if (string.IsNullOrWhiteSpace(token)) return token;
+        if (token.Length == 64 && token.All(c => (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')))
+        {
+            return token.ToLowerInvariant();
+        }
+        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(token));
+        return Convert.ToHexString(bytes).ToLowerInvariant();
     }
 }

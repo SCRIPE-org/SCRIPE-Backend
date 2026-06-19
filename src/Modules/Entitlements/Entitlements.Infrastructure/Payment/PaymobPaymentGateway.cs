@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Core.Application.Abstractions.Payment;
+using Core.Application.Helpers;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -310,6 +311,98 @@ public class PaymobPaymentGateway : IPaymentGateway
         });
     }
 
+    /// <inheritdoc />
+    public async Task<GatewayCheckoutSessionInfo?> GetCheckoutSessionAsync(
+        string sessionId, CancellationToken ct = default)
+    {
+        EnsureEnabled();
+
+        if (string.IsNullOrWhiteSpace(sessionId))
+            return null;
+
+        try
+        {
+            var escapedSessionId = Uri.EscapeDataString(sessionId);
+            var order = await _client.GetAsync<JsonElement>($"/ecommerce/orders/{escapedSessionId}", ct);
+            if (order.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null)
+                return null;
+
+            var orderId = GetJsonValueAsString(order, "id");
+            if (string.IsNullOrWhiteSpace(orderId))
+                orderId = sessionId;
+
+            var currency = FirstNonEmpty(
+                GetJsonValueAsString(order, "currency"),
+                GetJsonValueAsString(order, "order_currency"));
+            var amountCents = FirstLong(
+                GetJsonInt64(order, "amount_cents"),
+                GetJsonInt64(order, "total_amount_cents"),
+                GetJsonInt64(order, "paid_amount_cents"));
+            var amountTotal = amountCents.HasValue && !string.IsNullOrWhiteSpace(currency)
+                ? CurrencyHelper.FromSmallestUnit(amountCents.Value, currency)
+                : (decimal?)null;
+            var metadata = ExtractMetadata(order);
+            var merchantOrderId = GetJsonValueAsString(order, "merchant_order_id");
+            if (!string.IsNullOrWhiteSpace(merchantOrderId))
+                metadata["merchant_order_id"] = merchantOrderId;
+
+            metadata["payment_gateway"] = GatewayName;
+            metadata["paymob_order_id"] = orderId;
+
+            var successTransaction = FindSuccessfulTransaction(order);
+            var gatewayTransactionId = successTransaction.HasValue
+                ? GetJsonValueAsString(successTransaction.Value, "id")
+                : string.Empty;
+            if (!string.IsNullOrWhiteSpace(gatewayTransactionId))
+                metadata["paymob_transaction_id"] = gatewayTransactionId;
+
+            var cardToken = successTransaction.HasValue
+                ? GetJsonValueAsString(successTransaction.Value, "token")
+                : string.Empty;
+            if (!string.IsNullOrWhiteSpace(cardToken))
+                metadata["paymob_card_token"] = cardToken;
+
+            var paid = IsPaidOrder(order, amountCents, successTransaction);
+            var expired = IsExpiredOrder(order);
+
+            return new GatewayCheckoutSessionInfo
+            {
+                SessionId = orderId,
+                Status = paid ? "complete" : expired ? "expired" : "open",
+                PaymentStatus = paid ? "paid" : "unpaid",
+                Url = GetJsonValueAsString(order, "order_url"),
+                GatewaySubscriptionId = orderId,
+                GatewayCustomerId = cardToken,
+                GatewayPaymentIntentId = gatewayTransactionId,
+                Mode = "payment",
+                Currency = currency,
+                AmountTotal = amountTotal,
+                Metadata = metadata,
+            };
+        }
+        catch (HttpRequestException ex)
+        {
+            _logger.LogWarning(ex,
+                "Paymob checkout session read-back failed for {SessionId}: {Message}",
+                sessionId, ex.Message);
+            return null;
+        }
+        catch (InvalidOperationException ex)
+        {
+            _logger.LogWarning(ex,
+                "Paymob checkout session read-back parsing failed for {SessionId}: {Message}",
+                sessionId, ex.Message);
+            return null;
+        }
+        catch (JsonException ex)
+        {
+            _logger.LogWarning(ex,
+                "Paymob checkout session read-back returned invalid JSON for {SessionId}: {Message}",
+                sessionId, ex.Message);
+            return null;
+        }
+    }
+
     // ── Private Helpers ──
 
     private static string MapPaymobEventType(string paymobType, bool isSuccess, JsonElement obj)
@@ -339,6 +432,116 @@ public class PaymobPaymentGateway : IPaymentGateway
             JsonValueKind.True => "true",
             JsonValueKind.False => "false",
             _ => current.GetRawText(),
+        };
+    }
+
+    private static long? GetJsonInt64(JsonElement element, params string[] path)
+    {
+        var value = GetJsonValueAsString(element, path);
+        return long.TryParse(value, out var parsed) ? parsed : null;
+    }
+
+    private static long? FirstLong(params long?[] values) =>
+        values.FirstOrDefault(value => value.HasValue);
+
+    private static string FirstNonEmpty(params string[] values) =>
+        values.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value)) ?? string.Empty;
+
+    private static Dictionary<string, string> ExtractMetadata(JsonElement order)
+    {
+        var metadata = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (!order.TryGetProperty("extra", out var extra) || extra.ValueKind != JsonValueKind.Object)
+            return metadata;
+
+        foreach (var property in extra.EnumerateObject())
+        {
+            metadata[property.Name] = property.Value.ValueKind switch
+            {
+                JsonValueKind.String => property.Value.GetString() ?? string.Empty,
+                JsonValueKind.Number => property.Value.GetRawText(),
+                JsonValueKind.True => "true",
+                JsonValueKind.False => "false",
+                _ => property.Value.GetRawText(),
+            };
+        }
+
+        return metadata;
+    }
+
+    private static JsonElement? FindSuccessfulTransaction(JsonElement order)
+    {
+        if (!order.TryGetProperty("transactions", out var transactions) ||
+            transactions.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        foreach (var transaction in transactions.EnumerateArray())
+        {
+            if (IsTruthy(transaction, "success") && !IsTruthy(transaction, "pending"))
+                return transaction;
+        }
+
+        return null;
+    }
+
+    private static bool IsPaidOrder(JsonElement order, long? amountCents, JsonElement? successTransaction)
+    {
+        if (successTransaction.HasValue)
+            return true;
+
+        var status = FirstNonEmpty(
+            GetJsonValueAsString(order, "payment_status"),
+            GetJsonValueAsString(order, "status"),
+            GetJsonValueAsString(order, "state"));
+        if (status.Equals("paid", StringComparison.OrdinalIgnoreCase) ||
+            status.Equals("complete", StringComparison.OrdinalIgnoreCase) ||
+            status.Equals("completed", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (IsTruthy(order, "paid") || IsTruthy(order, "is_paid"))
+            return true;
+
+        var paidAmount = FirstLong(
+            GetJsonInt64(order, "paid_amount_cents"),
+            GetJsonInt64(order, "collected_amount_cents"));
+        return paidAmount.HasValue &&
+               amountCents.HasValue &&
+               amountCents.Value > 0 &&
+               paidAmount.Value >= amountCents.Value;
+    }
+
+    private static bool IsExpiredOrder(JsonElement order)
+    {
+        if (IsTruthy(order, "is_expired") || IsTruthy(order, "expired"))
+            return true;
+
+        var status = FirstNonEmpty(
+            GetJsonValueAsString(order, "payment_status"),
+            GetJsonValueAsString(order, "status"),
+            GetJsonValueAsString(order, "state"));
+        return status.Equals("expired", StringComparison.OrdinalIgnoreCase) ||
+               status.Equals("cancelled", StringComparison.OrdinalIgnoreCase) ||
+               status.Equals("canceled", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool IsTruthy(JsonElement element, string propertyName)
+    {
+        if (!element.TryGetProperty(propertyName, out var value))
+            return false;
+
+        return value.ValueKind switch
+        {
+            JsonValueKind.True => true,
+            JsonValueKind.False => false,
+            JsonValueKind.String => value.GetString() is { } text &&
+                                    (text.Equals("true", StringComparison.OrdinalIgnoreCase) ||
+                                     text.Equals("1", StringComparison.OrdinalIgnoreCase) ||
+                                     text.Equals("yes", StringComparison.OrdinalIgnoreCase)),
+            JsonValueKind.Number => value.TryGetInt64(out var number) && number != 0,
+            _ => false,
         };
     }
 

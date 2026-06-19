@@ -6,6 +6,7 @@ using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -28,6 +29,8 @@ public sealed class AdminResetPasswordWithOtpCommandHandler
     private readonly IPasswordHasher _passwordHasher;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IRefreshTokenRepository _refreshTokenRepository;
+    private readonly ILogger<AdminResetPasswordWithOtpCommandHandler> _logger;
     private readonly ILocalizer _l;
 
     public AdminResetPasswordWithOtpCommandHandler(
@@ -36,6 +39,8 @@ public sealed class AdminResetPasswordWithOtpCommandHandler
         IPasswordHasher passwordHasher,
         IIdentityUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption,
+        IRefreshTokenRepository refreshTokenRepository,
+        ILogger<AdminResetPasswordWithOtpCommandHandler> logger,
         ILocalizer localizer
     )
     {
@@ -44,6 +49,8 @@ public sealed class AdminResetPasswordWithOtpCommandHandler
         _passwordHasher = passwordHasher;
         _unitOfWork = unitOfWork;
         _idEncryption = idEncryption;
+        _refreshTokenRepository = refreshTokenRepository;
+        _logger = logger;
         _l = localizer;
     }
 
@@ -117,6 +124,24 @@ public sealed class AdminResetPasswordWithOtpCommandHandler
 
         // Invalidate all password reset OTPs for this email (once, after all resets)
         await _otpService.InvalidateAllOtpsAsync(request.Email, OtpPurpose.PasswordReset, ct);
+
+        // OWASP ASVS V3.3.3: Invalidate ALL active sessions after password reset.
+        // Password reset is the strongest signal of suspected compromise — the admin
+        // is resetting because they can't log in or suspect their account was stolen.
+        // ALL existing refresh tokens MUST be revoked to terminate attacker sessions.
+        foreach (var admin in adminsToReset)
+        {
+            await _refreshTokenRepository.RevokeAllForAdminAsync(
+                admin.Id,
+                "Password reset via OTP \u2014 all sessions revoked (OWASP V3.3.3)",
+                ct
+            );
+        }
+        _logger.LogInformation(
+            "All sessions revoked for {Count} admin(s) after OTP password reset for {Email}",
+            adminsToReset.Count,
+            request.Email
+        );
 
         await _unitOfWork.SaveChangesAsync(ct);
 

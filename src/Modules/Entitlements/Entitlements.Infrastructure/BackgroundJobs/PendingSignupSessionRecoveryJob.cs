@@ -216,7 +216,8 @@ public sealed class PendingSignupSessionRecoveryJob(
                 : PaymentGatewayType.Stripe;
 
             var gateway = gatewayResolver.Resolve(gatewayType);
-            return await gateway.GetCheckoutSessionAsync(session.SessionId, ct);
+            var gatewayInfo = await gateway.GetCheckoutSessionAsync(session.SessionId, ct);
+            return NormalizeForPendingSession(session, gatewayType, gatewayInfo);
         }
         catch (Exception ex)
         {
@@ -225,6 +226,45 @@ public sealed class PendingSignupSessionRecoveryJob(
                 session.Id, session.PaymentGateway, session.SessionId);
             return null;
         }
+    }
+
+    private GatewayCheckoutSessionInfo? NormalizeForPendingSession(
+        PendingSignupSession session,
+        PaymentGatewayType gatewayType,
+        GatewayCheckoutSessionInfo? gatewayInfo)
+    {
+        if (gatewayInfo is null || gatewayType != PaymentGatewayType.Paymob)
+            return gatewayInfo;
+
+        var metadata = new Dictionary<string, string>(gatewayInfo.Metadata, StringComparer.Ordinal);
+        if (!metadata.TryGetValue("merchant_order_id", out var merchantOrderId) ||
+            string.IsNullOrWhiteSpace(merchantOrderId))
+        {
+            logger.LogWarning(
+                "Paymob read-back missing merchant order reference; pending signup recovery left retryable. PendingSessionId={PendingSessionId}, PaymobOrderId={PaymobOrderId}",
+                session.Id, gatewayInfo.SessionId);
+            return null;
+        }
+
+        if (!string.Equals(merchantOrderId, session.Id.ToString(), StringComparison.Ordinal))
+        {
+            logger.LogCritical(
+                "Paymob read-back merchant order mismatch; blocking automatic pending signup recovery. PendingSessionId={PendingSessionId}, PaymobOrderId={PaymobOrderId}",
+                session.Id, gatewayInfo.SessionId);
+            return null;
+        }
+
+        metadata.TryAdd("payment_gateway", PaymentGatewayType.Paymob.ToString());
+        metadata.TryAdd("checkoutFlow", "direct_signup");
+        metadata.TryAdd("pendingSessionId", session.Id.ToString());
+        metadata.TryAdd("editionId", session.EditionId);
+        metadata.TryAdd("billingCycle", session.BillingCycle);
+        metadata.TryAdd("currency", session.Currency);
+        metadata.TryAdd("gateway_checkout_session_id", gatewayInfo.SessionId);
+        metadata.TryAdd("gateway_subscription_id", gatewayInfo.GatewaySubscriptionId ?? gatewayInfo.SessionId);
+        metadata.TryAdd("gateway_payment_intent_id", gatewayInfo.GatewayPaymentIntentId ?? string.Empty);
+
+        return gatewayInfo with { Metadata = metadata };
     }
 
     private static bool IsPaid(string? paymentStatus) =>

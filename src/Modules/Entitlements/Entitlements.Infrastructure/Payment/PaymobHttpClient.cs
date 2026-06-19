@@ -57,6 +57,15 @@ public class PaymobHttpClient
         return await response.Content.ReadFromJsonAsync<T>(JsonOptions, ct);
     }
 
+    /// <summary>Send an authenticated GET request and parse JSON response.</summary>
+    public async Task<T?> GetAsync<T>(string endpoint, CancellationToken ct = default)
+    {
+        await EnsureAuthenticatedAsync(ct);
+        var response = await _http.GetAsync(endpoint, ct);
+        await EnsureSuccessAsync(response, ct);
+        return await response.Content.ReadFromJsonAsync<T>(JsonOptions, ct);
+    }
+
     /// <summary>Send a POST request with explicit auth token in body.</summary>
     public async Task<T?> PostWithTokenAsync<T>(string endpoint, object body, CancellationToken ct = default)
     {
@@ -130,12 +139,11 @@ public class PaymobHttpClient
     {
         if (!response.IsSuccessStatusCode)
         {
-            var body = await response.Content.ReadAsStringAsync(ct);
             _logger.LogError(
-                "Paymob API error: {StatusCode} {Endpoint} — {Body}",
-                (int)response.StatusCode, response.RequestMessage?.RequestUri, body);
+                "Paymob API error: {StatusCode} {Endpoint}",
+                (int)response.StatusCode, response.RequestMessage?.RequestUri);
             throw new HttpRequestException(
-                $"Paymob API returned {(int)response.StatusCode}: {body}",
+                $"Paymob API returned {(int)response.StatusCode}: {response.ReasonPhrase}",
                 null, response.StatusCode);
         }
     }

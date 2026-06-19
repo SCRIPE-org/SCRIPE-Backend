@@ -34,7 +34,15 @@ public sealed class RevokeAllSessionsCommandHandler : IRequestHandler<RevokeAllS
     {
         // Get count before revoking
         var activeSessions = await _tokenRepository.GetActiveByAdminIdAsync(request.AdminId, ct);
-        var revokeCount = activeSessions.Count(t => t.Token != request.CurrentRefreshToken);
+
+        string? currentTokenHash = null;
+        if (!string.IsNullOrEmpty(request.CurrentRefreshToken))
+        {
+            var bytes = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(request.CurrentRefreshToken));
+            currentTokenHash = Convert.ToHexString(bytes).ToLowerInvariant();
+        }
+
+        var revokeCount = activeSessions.Count(t => t.Token != currentTokenHash);
 
         if (revokeCount == 0)
         {

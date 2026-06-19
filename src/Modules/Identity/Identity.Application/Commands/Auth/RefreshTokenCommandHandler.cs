@@ -101,20 +101,31 @@ public sealed class RefreshTokenCommandHandler : IRequestHandler<RefreshTokenCom
             if (admin == null)
                 return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("admin"));
 
-            // Block admins whose tenant has been suspended/canceled
+            // Block admins whose tenant has been suspended/canceled/deactivated
             if (admin.TenantId.HasValue)
             {
                 var tenant = admin.Tenant;
-                if (tenant != null && tenant.IsSuspended)
+                if (tenant != null)
                 {
-                    var isCanceled = tenant.SuspensionType == "Canceled";
-                    var locKey = isCanceled ? "auth.tenantCanceled" : "auth.tenantSuspended";
-                    return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l[locKey]);
+                    // Check tenant manual deactivation (IsActive = false, set by platform admin)
+                    if (!tenant.IsActive)
+                        return Error.Unauthorized(
+                            ErrorCodes.AccountDeactivated,
+                            _l["auth.tenantDeactivated"]
+                        );
+
+                    // Check subscription-driven suspension
+                    if (tenant.IsSuspended)
+                    {
+                        var isCanceled = tenant.SuspensionType == "Canceled";
+                        var locKey = isCanceled ? "auth.tenantCanceled" : "auth.tenantSuspended";
+                        return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l[locKey]);
+                    }
                 }
             }
 
-            // Block deactivated or soft-deleted admins from refreshing tokens
-            if (!admin.IsActive || admin.IsDeleted)
+            // Block deactivated, soft-deleted, or non-activated admins from refreshing tokens
+            if (!admin.IsActive || admin.IsDeleted || !admin.IsAccountActivated)
                 return Error.Unauthorized(
                     ErrorCodes.AccountDeactivated,
                     _l["auth.accountDeactivated"]
