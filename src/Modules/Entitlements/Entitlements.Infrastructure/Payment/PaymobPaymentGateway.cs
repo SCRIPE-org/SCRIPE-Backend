@@ -93,6 +93,8 @@ public class PaymobPaymentGateway : IPaymentGateway
             currency = request.Currency.ToUpperInvariant(),
             integration_id = int.Parse(_settings.IntegrationId),
             lock_order_when_paid = true,
+            redirection_url = string.IsNullOrWhiteSpace(request.SuccessUrl) ? null : request.SuccessUrl,
+            extra = request.Metadata.Count == 0 ? null : request.Metadata,
         };
 
         var paymentKey = await _client.PostWithTokenAsync<JsonElement>("/acceptance/payment_keys", paymentKeyBody, ct);
@@ -300,7 +302,7 @@ public class PaymobPaymentGateway : IPaymentGateway
     {
         // Paymob doesn't have a customer management API.
         // Customer identity is tracked by email/phone in billing_data.
-        _logger.LogInformation("Paymob customer mapped for {Email}", email);
+        _logger.LogInformation("Paymob customer billing reference mapped");
 
         return Task.FromResult(new CreateCustomerResult
         {

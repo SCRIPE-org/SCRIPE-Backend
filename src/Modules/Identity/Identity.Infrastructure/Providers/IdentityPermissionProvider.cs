@@ -976,34 +976,7 @@ public sealed class IdentityPermissionProvider : IModulePermissionProvider
                 "تعديل الملف الشخصي",
                 "Profile"
             ),
-            // ═══ PASSKEY MANAGEMENT (3 permissions) ═══
-            new PermissionDefinition(
-                "passkeys",
-                "view",
-                "View registered passkeys (WebAuthn credentials) for own profile.",
-                "عرض مفاتيح المرور المسجلة (بيانات اعتماد WebAuthn) للملف الشخصي.",
-                "View Passkeys",
-                "عرض مفاتيح المرور",
-                "Profile"
-            ),
-            new PermissionDefinition(
-                "passkeys",
-                "create",
-                "Register new passkeys (WebAuthn/FIDO2 credentials) for own profile.",
-                "تسجيل مفاتيح مرور جديدة (بيانات اعتماد WebAuthn/FIDO2) للملف الشخصي.",
-                "Register Passkey",
-                "تسجيل مفتاح مرور",
-                "Profile"
-            ),
-            new PermissionDefinition(
-                "passkeys",
-                "delete",
-                "Remove a registered passkey from own profile. Requires step-up authentication.",
-                "إزالة مفتاح مرور مسجل من الملف الشخصي. يتطلب مصادقة إضافية.",
-                "Remove Passkey",
-                "إزالة مفتاح مرور",
-                "Profile"
-            ),
+
         }.AsReadOnly();
     }
 }

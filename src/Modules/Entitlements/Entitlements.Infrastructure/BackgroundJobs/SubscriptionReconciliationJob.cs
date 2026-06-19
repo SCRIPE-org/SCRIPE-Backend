@@ -539,8 +539,8 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
             }, ct);
 
             _logger.LogInformation(
-                "Sent Expired dunning email to {Email} for Subscription {SubId} (Tenant: {TenantName}, Downgraded: {IsDowngrade})",
-                contact.Email, sub.Id, contact.TenantName, isDowngrade);
+                "Sent expired dunning email for Subscription {SubId} (TenantId: {TenantId}, Downgraded: {IsDowngrade})",
+                sub.Id, sub.TenantId, isDowngrade);
         }
         catch (Exception ex)
         {

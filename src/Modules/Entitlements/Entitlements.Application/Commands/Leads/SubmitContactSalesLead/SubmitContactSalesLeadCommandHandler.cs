@@ -188,11 +188,11 @@ public sealed class SubmitContactSalesLeadCommandHandler
                 logoUrl);
 
             await _emailSender.ForRole(EmailSenderRole.Sales).SendEmailAsync(lead.Email, subject, body, ct);
-            _logger.LogInformation("Sent prospect confirmation email to {Email}", lead.Email);
+            _logger.LogInformation("Sent prospect confirmation email for lead {LeadId}", lead.Id);
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Failed to send prospect confirmation email to {Email}", lead.Email);
+            _logger.LogWarning(ex, "Failed to send prospect confirmation email for lead {LeadId}", lead.Id);
         }
     }
 
@@ -213,7 +213,7 @@ public sealed class SubmitContactSalesLeadCommandHandler
             var body = BuildSalesTeamAlertEmail(lead, leadsUrl, logoUrl);
 
             await _emailSender.ForRole(EmailSenderRole.Sales).SendEmailAsync(salesEmail, subject, body, ct);
-            _logger.LogInformation("Sent sales team alert to {SalesEmail} for lead {LeadId}", salesEmail, lead.Id);
+            _logger.LogInformation("Sent sales team alert for lead {LeadId}", lead.Id);
         }
         catch (Exception ex)
         {

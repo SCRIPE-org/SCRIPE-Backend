@@ -3,5 +3,5 @@ using Core.Application.Common;
 
 namespace Entitlements.Application.Commands.Onboarding.DeleteAnswerOption;
 
-/// <summary>Soft-deletes a non-system answer option.</summary>
-public sealed record DeleteAnswerOptionCommand(string OptionId) : ICommand;
+/// <summary>Soft-deletes a non-system answer option scoped to its parent question.</summary>
+public sealed record DeleteAnswerOptionCommand(string QuestionId, string OptionId) : ICommand;

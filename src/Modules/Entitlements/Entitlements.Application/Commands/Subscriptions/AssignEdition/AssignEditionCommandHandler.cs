@@ -540,10 +540,8 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
             await _emailSender.ForRole(EmailSenderRole.Billing).SendEmailAsync(contact.Email, subject, body);
 
             _logger.LogInformation(
-                "Sent immediate trial activation email to {Email} for tenant {TenantId} (Edition: {Edition}, Days: {Days})",
-                contact.Email,
+                "Sent immediate trial activation email for tenant {TenantId} (Days: {Days})",
                 tenantId,
-                editionName,
                 daysRemaining
             );
         }

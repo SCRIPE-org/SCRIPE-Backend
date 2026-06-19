@@ -44,7 +44,7 @@ public class SignupCheckoutController : ControllerBase
         var result = await _sender.Send(cmd, ct);
 
         return result.IsSuccess
-            ? Ok(new { checkoutUrl = result.Value })
+            ? Ok(result.Value)
             : BadRequest(result.Error);
     }
 

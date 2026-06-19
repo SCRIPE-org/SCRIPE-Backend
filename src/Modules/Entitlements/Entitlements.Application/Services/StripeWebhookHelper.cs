@@ -235,8 +235,8 @@ public sealed class StripeWebhookHelper : IStripeWebhookHelper
             }, ct);
 
             _logger.LogInformation(
-                "Sent PaymentFailed dunning email to {Email} for Subscription {SubId} (Tenant: {TenantName})",
-                contact.Email, subscription.Id, tenantInfo.Name);
+                "Sent payment-failed dunning email for Subscription {SubId} (TenantId: {TenantId})",
+                subscription.Id, subscription.TenantId);
         }
         catch (Exception ex)
         {

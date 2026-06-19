@@ -203,11 +203,10 @@ public sealed class TrialNotificationJob : IAutoRegisteredJob
                 sentCount++;
 
                 _logger.LogInformation(
-                    "Sent {Stage} notification for Subscription {SubId} (Tenant {TenantId}, Email: {Email})",
+                    "Sent {Stage} notification for Subscription {SubId} (TenantId: {TenantId})",
                     stage,
                     sub.Id,
-                    sub.TenantId,
-                    adminEmail
+                    sub.TenantId
                 );
             }
             catch (Exception ex)

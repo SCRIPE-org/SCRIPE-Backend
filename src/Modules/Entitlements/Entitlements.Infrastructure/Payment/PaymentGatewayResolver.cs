@@ -50,7 +50,7 @@ public class PaymentGatewayResolver : IPaymentGatewayResolver
     public PaymentGatewayType DefaultGatewayType => Enum.TryParse<PaymentGatewayType>(
         _gatewaySettings.DefaultGateway, ignoreCase: true, out var result)
         ? result
-        : PaymentGatewayType.Stripe;
+        : PaymentGatewayType.Paymob;
 
     /// <inheritdoc />
     public IPaymentGateway Resolve(PaymentGatewayType gatewayType)
@@ -167,12 +167,12 @@ public class PaymentGatewayResolver : IPaymentGatewayResolver
     {
         var enabled = new List<PaymentGatewayType>();
 
+        if (_paymobSettings.Enabled && _gatewaySettings.PaymobEnabled)
+            enabled.Add(PaymentGatewayType.Paymob);
         if (_stripeSettings.Enabled)
             enabled.Add(PaymentGatewayType.Stripe);
         if (_paypalSettings.Enabled && _gatewaySettings.PayPalEnabled)
             enabled.Add(PaymentGatewayType.PayPal);
-        if (_paymobSettings.Enabled && _gatewaySettings.PaymobEnabled)
-            enabled.Add(PaymentGatewayType.Paymob);
 
         // Manual is always available
         enabled.Add(PaymentGatewayType.Manual);

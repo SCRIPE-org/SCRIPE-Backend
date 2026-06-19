@@ -199,7 +199,7 @@ public class AdminAuthController : ControllerBase
     /// Admin logout (invalidate refresh token)
     /// </summary>
     [HttpPost("logout")]
-    [AdminOnly]
+    [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Logout([FromBody] RefreshTokenRequest request)
     {
@@ -217,12 +217,17 @@ public class AdminAuthController : ControllerBase
     [AdminOnly]
     [ProducesResponseType(typeof(IReadOnlyList<ActiveSessionResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetSessions(
-        [FromHeader(Name = "X-Refresh-Token")] string? currentToken = null
+        [FromHeader(Name = "X-Refresh-Token")] string? currentToken = null,
+        [FromServices] Microsoft.Extensions.Options.IOptions<Core.Application.Settings.BrandingSettings> brandingOptions = null!
     )
     {
         var adminId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
         if (string.IsNullOrEmpty(adminId) || !Guid.TryParse(adminId, out var id))
             return Unauthorized();
+
+        var cookieName = brandingOptions?.Value?.RefreshTokenCookie ?? "scr_refresh_token";
+        currentToken ??= Request.Cookies[cookieName];
+        currentToken ??= Request.Cookies["scr_refresh_token"];
 
         var query = new GetMySessionsQuery(id, currentToken);
         var result = await _mediator.Send(query);

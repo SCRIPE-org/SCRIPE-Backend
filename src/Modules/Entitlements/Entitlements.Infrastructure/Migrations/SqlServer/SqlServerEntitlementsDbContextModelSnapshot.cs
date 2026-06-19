@@ -2599,6 +2599,14 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(500)")
                         .HasColumnName("Notes");
 
+                    b.Property<string>("PaymentGateway")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)")
+                        .HasDefaultValue("Stripe")
+                        .HasColumnName("PaymentGateway");
+
                     b.Property<string>("SessionId")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -3580,6 +3588,12 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("Id");
+
+                    b.Property<int>("AttemptCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1)
+                        .HasColumnName("AttemptCount");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2")

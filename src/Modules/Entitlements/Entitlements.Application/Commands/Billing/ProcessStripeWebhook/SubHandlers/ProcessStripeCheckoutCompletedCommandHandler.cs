@@ -7,6 +7,7 @@ using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Settings;
+using Core.Domain.Enums;
 using Core.Domain.Events;
 using AstraFlow.Mediator;
 using Entitlements.Application.Abstractions;
@@ -27,7 +28,7 @@ public sealed record ProcessStripeCheckoutCompletedCommand(
 public sealed class ProcessStripeCheckoutCompletedCommandHandler
     : IRequestHandler<ProcessStripeCheckoutCompletedCommand, Result>
 {
-    private readonly IPaymentGateway _paymentGateway;
+    private readonly IPaymentGatewayResolver _paymentGatewayResolver;
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly IInvoiceRepository _invoiceRepo;
     private readonly IPaymentTransactionRepository _transactionRepo;
@@ -44,7 +45,7 @@ public sealed class ProcessStripeCheckoutCompletedCommandHandler
     private readonly ILogger<ProcessStripeCheckoutCompletedCommandHandler> _logger;
 
     public ProcessStripeCheckoutCompletedCommandHandler(
-        IPaymentGateway paymentGateway,
+        IPaymentGatewayResolver paymentGatewayResolver,
         ISubscriptionRepository subscriptionRepo,
         IInvoiceRepository invoiceRepo,
         IPaymentTransactionRepository transactionRepo,
@@ -60,7 +61,7 @@ public sealed class ProcessStripeCheckoutCompletedCommandHandler
         IOptions<BrandingSettings> branding,
         ILogger<ProcessStripeCheckoutCompletedCommandHandler> logger)
     {
-        _paymentGateway = paymentGateway;
+        _paymentGatewayResolver = paymentGatewayResolver;
         _subscriptionRepo = subscriptionRepo;
         _invoiceRepo = invoiceRepo;
         _transactionRepo = transactionRepo;
@@ -129,7 +130,7 @@ public sealed class ProcessStripeCheckoutCompletedCommandHandler
 
             if (!string.IsNullOrEmpty(stripeSubIdStr))
             {
-                try { await _paymentGateway.CancelSubscriptionAsync(stripeSubIdStr, immediately: true, ct); }
+                try { await _paymentGatewayResolver.Resolve(PaymentGatewayType.Stripe).CancelSubscriptionAsync(stripeSubIdStr, immediately: true, ct); }
                 catch (Exception ex)
                 {
                     _logger.LogError(ex,
@@ -151,7 +152,7 @@ public sealed class ProcessStripeCheckoutCompletedCommandHandler
         {
             try
             {
-                var gatewaySub = await _paymentGateway.GetSubscriptionAsync(stripeSubIdStr, ct);
+                var gatewaySub = await _paymentGatewayResolver.Resolve(PaymentGatewayType.Stripe).GetSubscriptionAsync(stripeSubIdStr, ct);
                 if (gatewaySub != null &&
                     string.Equals(gatewaySub.Status, "trialing", StringComparison.OrdinalIgnoreCase))
                 {

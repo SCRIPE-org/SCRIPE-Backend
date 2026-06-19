@@ -62,9 +62,8 @@ public sealed class CancelEmailCommandHandler : IRequestHandler<CancelEmailComma
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         _logger.LogInformation(
-            "Pending email cancelled: Id={Id}, To={To}, CancelledBy={AdminId}",
+            "Pending email cancelled: Id={Id}, CancelledBy={AdminId}",
             request.EmailId,
-            log.To,
             _currentUser.Id
         );
 

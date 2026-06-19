@@ -1,4 +1,5 @@
 using Core.Application.Abstractions.Payment;
+using Core.Domain.Enums;
 using Core.Infrastructure.BackgroundJobs;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -14,7 +15,7 @@ namespace Entitlements.Infrastructure.BackgroundJobs;
 /// </summary>
 public sealed class PendingSignupSessionRecoveryJob(
     IPendingSignupSessionRepository pendingSessions,
-    IPaymentGateway paymentGateway,
+    IPaymentGatewayResolver gatewayResolver,
     IServiceProvider serviceProvider,
     IEntitlementsUnitOfWork unitOfWork,
     ILogger<PendingSignupSessionRecoveryJob> logger) : IAutoRegisteredJob
@@ -64,7 +65,7 @@ public sealed class PendingSignupSessionRecoveryJob(
             else if (string.Equals(gatewayInfo.Status, "expired", StringComparison.OrdinalIgnoreCase))
             {
                 session.Status = "Expired";
-                session.Notes = "Stripe checkout session expired before payment completion.";
+                session.Notes = "Gateway checkout session expired before payment completion.";
                 pendingSessions.Update(session);
                 expiredCount++;
             }
@@ -207,13 +208,21 @@ public sealed class PendingSignupSessionRecoveryJob(
 
         try
         {
-            return await paymentGateway.GetCheckoutSessionAsync(session.SessionId, ct);
+            var gatewayType = Enum.TryParse<PaymentGatewayType>(
+                session.PaymentGateway,
+                ignoreCase: true,
+                out var parsedGateway)
+                ? parsedGateway
+                : PaymentGatewayType.Stripe;
+
+            var gateway = gatewayResolver.Resolve(gatewayType);
+            return await gateway.GetCheckoutSessionAsync(session.SessionId, ct);
         }
         catch (Exception ex)
         {
             logger.LogWarning(ex,
-                "Failed to read Stripe checkout session during pending signup recovery. PendingSessionId={PendingSessionId}, StripeSessionId={StripeSessionId}",
-                session.Id, session.SessionId);
+                "Failed to read gateway checkout session during pending signup recovery. PendingSessionId={PendingSessionId}, Gateway={Gateway}, GatewaySessionId={GatewaySessionId}",
+                session.Id, session.PaymentGateway, session.SessionId);
             return null;
         }
     }

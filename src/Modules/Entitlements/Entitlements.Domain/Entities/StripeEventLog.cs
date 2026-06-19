@@ -18,6 +18,9 @@ public class StripeEventLog : AuditableEntity<Guid>
     /// <summary>Sanitized failure or recovery note. Never store raw Stripe payloads, signatures, or secrets.</summary>
     public string? ErrorMessage { get; set; }
 
+    /// <summary>Number of accepted processing attempts for this Stripe event.</summary>
+    public int AttemptCount { get; set; } = 1;
+
     /// <summary>Whitelisted webhook metadata snapshot for crash recovery. Never store raw Stripe payloads or PII.</summary>
     public string SafeMetadataJson { get; set; } = "{}";
 

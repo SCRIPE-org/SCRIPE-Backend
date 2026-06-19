@@ -168,9 +168,8 @@ public sealed class SendBulkEmailCommandHandler
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         _logger.LogInformation(
-            "Bulk email queued: Count={Count}, Subject={Subject}, ScheduledAt={ScheduledAt}, SentBy={AdminId}",
+            "Bulk email queued: Count={Count}, ScheduledAt={ScheduledAt}, SentBy={AdminId}",
             ids.Count,
-            request.Subject,
             scheduledAt,
             _currentUser.Id
         );

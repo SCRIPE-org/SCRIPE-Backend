@@ -173,8 +173,8 @@ public sealed class InvoicePaidEventHandler
                 cancellationToken: ct);
 
             _logger.LogInformation(
-                "Invoice email sent to {Email} for Invoice {InvoiceNumber} (Tenant: {TenantName}, FirstPayment: {IsFirst})",
-                adminEmail, @event.InvoiceNumber, tenantInfo.Name, isFirstPayment);
+                "Invoice email sent for Invoice {InvoiceNumber} (TenantId: {TenantId}, FirstPayment: {IsFirst})",
+                @event.InvoiceNumber, @event.TenantId, isFirstPayment);
         }
         catch (Exception ex)
         {

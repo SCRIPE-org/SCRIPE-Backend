@@ -42,12 +42,10 @@ public sealed class NullEmailSender : IEmailSender
     )
     {
         _logger.LogWarning(
-            "NullEmailSender: Email to {To} (CC: {CcCount}, BCC: {BccCount}) with subject '{Subject}' was discarded. "
+            "NullEmailSender: Email was discarded (CC: {CcCount}, BCC: {BccCount}). "
                 + "No email provider is configured in this container.",
-            recipient,
             cc?.Count() ?? 0,
-            bcc?.Count() ?? 0,
-            subject
+            bcc?.Count() ?? 0
         );
         return Task.CompletedTask;
     }
@@ -60,10 +58,9 @@ public sealed class NullEmailSender : IEmailSender
     )
     {
         _logger.LogWarning(
-            "NullEmailSender: Templated email '{Template}' to {To} was discarded. "
+            "NullEmailSender: Templated email '{Template}' was discarded. "
                 + "No email provider is configured in this container.",
-            templateName,
-            recipient
+            templateName
         );
         return Task.CompletedTask;
     }

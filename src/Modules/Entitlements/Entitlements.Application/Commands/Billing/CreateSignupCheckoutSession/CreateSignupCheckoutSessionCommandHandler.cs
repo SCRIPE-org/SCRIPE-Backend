@@ -1,9 +1,12 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Payment;
+using Core.Application.Helpers;
 using Core.Application.Common;
 using Core.Application.Settings;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Constants;
 using Entitlements.Application.Commands.Subscriptions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -16,15 +19,16 @@ namespace Entitlements.Application.Commands.Billing.CreateSignupCheckoutSession;
 /// Creates a server-authoritative Stripe Checkout session for direct public signup.
 /// </summary>
 public sealed class CreateSignupCheckoutSessionCommandHandler
-    : IRequestHandler<CreateSignupCheckoutSessionCommand, Result<string>>
+    : IRequestHandler<CreateSignupCheckoutSessionCommand, Result<CreateSignupCheckoutSessionResponse>>
 {
     private readonly IPendingSignupSessionRepository _sessionRepo;
     private readonly IEditionRepository _editionRepo;
     private readonly IEditionPriceRepository _editionPriceRepo;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IStripeCheckoutService _stripeCheckout;
+    private readonly IPaymentGatewayResolver _gatewayResolver;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly SignupSettings _signupSettings;
+    private readonly BrandingSettings _brandingSettings;
     private readonly ILogger<CreateSignupCheckoutSessionCommandHandler> _logger;
 
     public CreateSignupCheckoutSessionCommandHandler(
@@ -32,22 +36,24 @@ public sealed class CreateSignupCheckoutSessionCommandHandler
         IEditionRepository editionRepo,
         IEditionPriceRepository editionPriceRepo,
         IIdEncryptionService idEncryption,
-        IStripeCheckoutService stripeCheckout,
+        IPaymentGatewayResolver gatewayResolver,
         IEntitlementsUnitOfWork unitOfWork,
         IOptions<SignupSettings> signupSettings,
+        IOptions<BrandingSettings> brandingSettings,
         ILogger<CreateSignupCheckoutSessionCommandHandler> logger)
     {
         _sessionRepo = sessionRepo;
         _editionRepo = editionRepo;
         _editionPriceRepo = editionPriceRepo;
         _idEncryption = idEncryption;
-        _stripeCheckout = stripeCheckout;
+        _gatewayResolver = gatewayResolver;
         _unitOfWork = unitOfWork;
         _signupSettings = signupSettings.Value;
+        _brandingSettings = brandingSettings.Value;
         _logger = logger;
     }
 
-    public async Task<Result<string>> Handle(
+    public async Task<Result<CreateSignupCheckoutSessionResponse>> Handle(
         CreateSignupCheckoutSessionCommand request,
         CancellationToken ct)
     {
@@ -91,10 +97,27 @@ public sealed class CreateSignupCheckoutSessionCommandHandler
                 "Signup frontend URL is not configured correctly.");
 
         var normalizedEmail = request.ContactEmail.Trim().ToLowerInvariant();
+        IPaymentGateway gateway;
+        try
+        {
+            gateway = _gatewayResolver.Resolve(_gatewayResolver.DefaultGatewayType);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException)
+        {
+            _logger.LogError(ex,
+                "Default payment gateway was unavailable for direct signup checkout. Gateway={Gateway}",
+                _gatewayResolver.DefaultGatewayType);
+
+            return Error.Problem(
+                "Billing.PaymentGatewayUnavailable",
+                "Unable to initiate the payment session. Please contact support.");
+        }
+
         var session = new PendingSignupSession
         {
             Id = Guid.NewGuid(),
             SessionId = string.Empty,
+            PaymentGateway = gateway.GatewayName,
             EditionId = request.EditionId,
             BillingCycle = billingCycle.ToString(),
             Currency = normalizedCurrency,
@@ -108,34 +131,52 @@ public sealed class CreateSignupCheckoutSessionCommandHandler
         await _sessionRepo.AddAsync(session, ct);
         await _unitOfWork.SaveChangesAsync(ct);
 
-        StripeCheckoutResult checkoutResult;
+        CheckoutSessionResult checkoutResult;
         try
         {
-            checkoutResult = await _stripeCheckout.CreateCheckoutSessionAsync(
-                editionId: request.EditionId,
-                billingCycle: billingCycle.ToString(),
-                currency: normalizedCurrency,
-                amount: editionPrice.Amount,
-                contactEmail: session.ContactEmail,
-                companyName: session.CompanyName,
-                successUrl: $"{frontendBaseUrl}/signup/complete?session_id={{CHECKOUT_SESSION_ID}}",
-                cancelUrl: $"{frontendBaseUrl}/signup",
-                pendingSessionId: session.Id.ToString(),
-                ct: ct);
+            var prefix = string.IsNullOrWhiteSpace(_brandingSettings.MetricsPrefix)
+                ? "scripe"
+                : _brandingSettings.MetricsPrefix.Trim();
+            var checkoutRequest = new CheckoutRequest
+            {
+                TenantId = Guid.Empty,
+                EditionId = editionId.Value,
+                SubscriptionId = session.Id,
+                EditionName = edition.DisplayNameEn ?? edition.Name,
+                AmountInSmallestUnit = CurrencyHelper.ToSmallestUnit(editionPrice.Amount, normalizedCurrency),
+                Currency = normalizedCurrency.ToLowerInvariant(),
+                BillingInterval = ToBillingInterval(billingCycle),
+                CustomerEmail = session.ContactEmail,
+                CustomerName = session.CompanyName ?? session.ContactEmail,
+                SuccessUrl = $"{frontendBaseUrl}/signup/complete?session_id={{CHECKOUT_SESSION_ID}}",
+                CancelUrl = $"{frontendBaseUrl}/signup",
+                IdempotencyKey = $"direct-signup-{session.Id:N}",
+                Metadata = new Dictionary<string, string>
+                {
+                    [StripeMetadataKeys.CheckoutFlow(prefix)] = StripeMetadataKeys.DirectSignupFlow,
+                    [StripeMetadataKeys.PendingSignupSessionId(prefix)] = session.Id.ToString(),
+                    [StripeMetadataKeys.EditionId(prefix)] = request.EditionId,
+                    [StripeMetadataKeys.BillingCycle(prefix)] = billingCycle.ToString(),
+                    [StripeMetadataKeys.Currency(prefix)] = normalizedCurrency,
+                    ["payment_gateway"] = gateway.GatewayName,
+                },
+            };
+
+            checkoutResult = await gateway.CreateCheckoutSessionAsync(checkoutRequest, ct);
         }
         catch (Exception ex)
         {
             session.Status = "Failed";
-            session.Notes = "Stripe checkout creation failed before redirect.";
+            session.Notes = $"{gateway.GatewayName} checkout creation failed before redirect.";
             _sessionRepo.Update(session);
             await _unitOfWork.SaveChangesAsync(ct);
 
             _logger.LogError(ex,
-                "Failed to create Stripe Checkout session for PendingSignupSession {PendingSessionId}",
-                session.Id);
+                "Failed to create direct signup checkout session. PendingSessionId={PendingSessionId}, Gateway={Gateway}",
+                session.Id, gateway.GatewayName);
 
             return Error.Problem(
-                "Billing.StripeError",
+                "Billing.PaymentGatewayError",
                 "Unable to initiate the payment session. Please try again.");
         }
 
@@ -145,10 +186,12 @@ public sealed class CreateSignupCheckoutSessionCommandHandler
         await _unitOfWork.SaveChangesAsync(ct);
 
         _logger.LogInformation(
-            "Stripe Checkout session created. PendingSessionId={PendingSessionId}, StripeSessionId={StripeSessionId}",
-            session.Id, checkoutResult.SessionId);
+            "Direct signup checkout session created. PendingSessionId={PendingSessionId}, Gateway={Gateway}, GatewaySessionId={GatewaySessionId}",
+            session.Id, gateway.GatewayName, checkoutResult.SessionId);
 
-        return checkoutResult.CheckoutUrl;
+        return new CreateSignupCheckoutSessionResponse(
+            checkoutResult.Url,
+            checkoutResult.SessionId);
     }
 
     private static SubscriptionType ToSubscriptionType(BillingCycle billingCycle) =>
@@ -158,6 +201,15 @@ public sealed class CreateSignupCheckoutSessionCommandHandler
             BillingCycle.Yearly => SubscriptionType.Yearly,
             BillingCycle.Lifetime => SubscriptionType.Lifetime,
             _ => SubscriptionType.Monthly,
+        };
+
+    private static string ToBillingInterval(BillingCycle billingCycle) =>
+        billingCycle switch
+        {
+            BillingCycle.Monthly => "month",
+            BillingCycle.Yearly => "year",
+            BillingCycle.Lifetime => "lifetime",
+            _ => "month",
         };
 
     private static string? NormalizeFrontendBaseUrl(string value)

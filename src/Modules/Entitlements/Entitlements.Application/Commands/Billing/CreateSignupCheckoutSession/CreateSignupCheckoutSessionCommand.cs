@@ -13,4 +13,13 @@ public sealed record CreateSignupCheckoutSessionCommand(
     string Currency,
     string ContactEmail,
     string? CompanyName
-) : ICommand<string>;
+) : ICommand<CreateSignupCheckoutSessionResponse>;
+
+/// <summary>
+/// Public-safe checkout creation response.
+/// The frontend stores CheckoutSessionId only as a polling reference; payment proof remains webhook status.
+/// </summary>
+public sealed record CreateSignupCheckoutSessionResponse(
+    string CheckoutUrl,
+    string CheckoutSessionId
+);

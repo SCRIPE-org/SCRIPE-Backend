@@ -148,12 +148,12 @@ public sealed class RequestMagicLinkLoginCommandHandler
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to send magic-link email to {Email}", normalizedEmail);
+            _logger.LogError(ex, "Failed to send magic-link email");
         }
 
         _logger.LogInformation(
-            "Magic-link token issued for {Email} across {WorkspaceCount} workspace(s)",
-            normalizedEmail, workspaceCount);
+            "Magic-link token issued across {WorkspaceCount} workspace(s)",
+            workspaceCount);
 
         return new MagicLinkRequestResult(Sent: true);
     }

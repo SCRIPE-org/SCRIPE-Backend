@@ -263,15 +263,7 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                         SortOrder: 4,
                         Resource: "oauth_apps"
                     ),
-                    new(
-                        Slug: "passkeys",
-                        NameEn: "Passkeys",
-                        NameAr: "مفاتيح المرور",
-                        Route: "/settings/passkeys",
-                        Icon: "Fingerprint",
-                        SortOrder: 5,
-                        Resource: "passkeys"
-                    ),
+
                     new(
                         Slug: "customizer-studio",
                         NameEn: "Customizer Studio",

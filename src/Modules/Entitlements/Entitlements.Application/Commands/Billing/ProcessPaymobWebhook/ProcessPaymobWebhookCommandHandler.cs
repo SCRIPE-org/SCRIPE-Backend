@@ -5,6 +5,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Constants;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
@@ -57,6 +58,8 @@ public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<Process
     private readonly IServiceProvider _services;
     private readonly IWebhookOrchestrator _orchestrator;
     private readonly ISubscriptionRepository _subscriptionRepo;
+    private readonly IPendingSignupSessionRepository _pendingSignupSessionRepo;
+    private readonly IDirectSignupCheckoutRecoveryService _directSignupRecovery;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly ITenantPaymentGatewayContext _tenantGatewayContext;
     private readonly IIdEncryptionService _encryptionService;
@@ -66,6 +69,8 @@ public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<Process
         IServiceProvider services,
         IWebhookOrchestrator orchestrator,
         ISubscriptionRepository subscriptionRepo,
+        IPendingSignupSessionRepository pendingSignupSessionRepo,
+        IDirectSignupCheckoutRecoveryService directSignupRecovery,
         IEntitlementsUnitOfWork unitOfWork,
         ITenantPaymentGatewayContext tenantGatewayContext,
         IIdEncryptionService encryptionService,
@@ -74,6 +79,8 @@ public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<Process
         _services = services;
         _orchestrator = orchestrator;
         _subscriptionRepo = subscriptionRepo;
+        _pendingSignupSessionRepo = pendingSignupSessionRepo;
+        _directSignupRecovery = directSignupRecovery;
         _unitOfWork = unitOfWork;
         _tenantGatewayContext = tenantGatewayContext;
         _encryptionService = encryptionService;
@@ -149,6 +156,19 @@ public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<Process
         var decimals = CurrencyDecimals.GetValueOrDefault(currency.ToUpper(), 2);
         var amount = amountCents / (decimal)Math.Pow(10, decimals);
         var currencyEnum = Enum.TryParse<Currency>(currency, true, out var curr) ? curr : Currency.USD;
+        var paymobOrderId = evt.Metadata.GetValueOrDefault("paymob_order_id", "");
+
+        var directSignupSession = await FindDirectSignupSessionAsync(paymobOrderId, merchantOrderId, ct);
+        if (directSignupSession is not null)
+        {
+            return await HandleDirectSignupSuccessAsync(
+                directSignupSession,
+                evt,
+                paymobOrderId,
+                amount,
+                currency,
+                ct);
+        }
 
         // Find subscription by merchant_order_id (our Guid)
         TenantSubscription? subscription = null;
@@ -199,6 +219,18 @@ public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<Process
         var decimals = CurrencyDecimals.GetValueOrDefault(currency.ToUpper(), 2);
         var amount = amountCents / (decimal)Math.Pow(10, decimals);
         var currencyEnum = Enum.TryParse<Currency>(currency, true, out var curr) ? curr : Currency.USD;
+        var merchantOrderId = evt.Metadata.GetValueOrDefault("merchant_order_id", "");
+        var paymobOrderId = evt.Metadata.GetValueOrDefault("paymob_order_id", "");
+
+        var directSignupSession = await FindDirectSignupSessionAsync(paymobOrderId, merchantOrderId, ct);
+        if (directSignupSession is not null)
+        {
+            directSignupSession.Status = "Failed";
+            directSignupSession.Notes = "Paymob checkout payment failed before provisioning.";
+            _pendingSignupSessionRepo.Update(directSignupSession);
+            await _unitOfWork.SaveChangesAsync(ct);
+            return Result.Success();
+        }
 
         // Delegate to orchestrator to record failure transaction
         var tx = new Domain.Entities.PaymentTransaction
@@ -239,6 +271,81 @@ public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<Process
     {
         _logger.LogDebug("Ignoring unhandled Paymob event type: {EventType}", evt.EventType);
         return Result.Success();
+    }
+
+    private async Task<PendingSignupSession?> FindDirectSignupSessionAsync(
+        string paymobOrderId,
+        string merchantOrderId,
+        CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(paymobOrderId))
+            return null;
+
+        var pendingSession = await _pendingSignupSessionRepo.GetBySessionIdAsync(paymobOrderId, ct);
+        if (pendingSession is null)
+            return null;
+
+        if (!string.Equals(pendingSession.PaymentGateway, PaymentGatewayType.Paymob.ToString(), StringComparison.OrdinalIgnoreCase))
+            return null;
+
+        if (!Guid.TryParse(merchantOrderId, out var merchantPendingSessionId) ||
+            merchantPendingSessionId != pendingSession.Id)
+        {
+            _logger.LogWarning(
+                "Paymob direct signup webhook order mismatch. PendingSessionId={PendingSessionId}, PaymobOrderId={PaymobOrderId}",
+                pendingSession.Id, paymobOrderId);
+            return null;
+        }
+
+        return pendingSession;
+    }
+
+    private async Task<Result> HandleDirectSignupSuccessAsync(
+        PendingSignupSession pendingSession,
+        WebhookVerificationResult evt,
+        string paymobOrderId,
+        decimal amount,
+        string currency,
+        CancellationToken ct)
+    {
+        var metadata = new Dictionary<string, string>(evt.Metadata)
+        {
+            ["payment_gateway"] = PaymentGatewayType.Paymob.ToString(),
+            ["checkoutFlow"] = StripeMetadataKeys.DirectSignupFlow,
+            ["pendingSessionId"] = pendingSession.Id.ToString(),
+            ["editionId"] = pendingSession.EditionId,
+            ["billingCycle"] = pendingSession.BillingCycle,
+            ["currency"] = pendingSession.Currency,
+            ["gateway_payment_intent_id"] = evt.EventId,
+            ["gateway_checkout_session_id"] = paymobOrderId,
+            ["gateway_subscription_id"] = paymobOrderId,
+        };
+
+        if (evt.Metadata.TryGetValue("paymob_card_token", out var cardToken) &&
+            !string.IsNullOrWhiteSpace(cardToken))
+        {
+            metadata["gateway_customer_id"] = cardToken;
+        }
+
+        var gatewaySession = new GatewayCheckoutSessionInfo
+        {
+            SessionId = paymobOrderId,
+            Status = "complete",
+            PaymentStatus = "paid",
+            GatewayPaymentIntentId = evt.EventId,
+            GatewaySubscriptionId = paymobOrderId,
+            GatewayCustomerId = metadata.GetValueOrDefault("gateway_customer_id"),
+            Mode = "payment",
+            Currency = currency,
+            AmountTotal = amount,
+            Metadata = metadata,
+        };
+
+        return await _directSignupRecovery.RecoverPaidSessionAsync(
+            pendingSession,
+            gatewaySession,
+            retryProcessingWithoutTenant: false,
+            ct);
     }
 
     private static Guid? ExtractTenantIdFromPayload(string payload)

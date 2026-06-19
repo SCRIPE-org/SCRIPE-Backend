@@ -64,6 +64,9 @@ public class StripeWebhooksController : ControllerBase
         if (result.Error.Code == "Billing.DirectCheckoutFulfillmentFailed")
             return Ok(new { received = true, requiresReview = true });
 
+        if (result.Error.Code is "Billing.DirectCheckoutRecoveryPending" or "Billing.DirectCheckoutAlreadyProcessing")
+            return Ok(new { received = true, recoveryPending = true });
+
         return StatusCode(
             StatusCodes.Status500InternalServerError,
             new { error = "Webhook processing failed" });

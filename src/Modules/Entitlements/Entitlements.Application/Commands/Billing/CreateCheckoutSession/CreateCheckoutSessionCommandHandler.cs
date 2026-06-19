@@ -268,14 +268,14 @@ public sealed class CreateCheckoutSessionCommandHandler
 
                 emailSent = true;
                 _logger.LogInformation(
-                    "Payment link email sent to {Email} for session {SessionId}",
-                    request.SendToEmail, result.SessionId);
+                    "Payment link email sent for checkout session {SessionId}",
+                    result.SessionId);
             }
             catch (Exception ex)
             {
                 _logger.LogWarning(ex,
-                    "Failed to send payment link email to {Email} for session {SessionId}",
-                    request.SendToEmail, result.SessionId);
+                    "Failed to send payment link email for checkout session {SessionId}",
+                    result.SessionId);
                 // Non-critical — continue without email
             }
         }

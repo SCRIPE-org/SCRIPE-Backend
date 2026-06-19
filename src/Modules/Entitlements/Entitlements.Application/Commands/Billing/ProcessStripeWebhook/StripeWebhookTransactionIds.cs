@@ -23,13 +23,26 @@ public static class StripeWebhookTransactionIds
 
     public static string Resolve(GatewayCheckoutSessionInfo gatewaySession)
     {
+        var gatewayPrefix = ResolveGatewayPrefix(gatewaySession.Metadata);
+
         if (!string.IsNullOrWhiteSpace(gatewaySession.GatewayPaymentIntentId))
-            return $"stripe:payment_intent:{gatewaySession.GatewayPaymentIntentId.Trim()}";
+            return $"{gatewayPrefix}:payment_intent:{gatewaySession.GatewayPaymentIntentId.Trim()}";
 
         if (!string.IsNullOrWhiteSpace(gatewaySession.GatewayInvoiceId))
-            return $"stripe:invoice:{gatewaySession.GatewayInvoiceId.Trim()}";
+            return $"{gatewayPrefix}:invoice:{gatewaySession.GatewayInvoiceId.Trim()}";
 
-        return $"stripe:checkout_session:{gatewaySession.SessionId.Trim()}";
+        return $"{gatewayPrefix}:checkout_session:{gatewaySession.SessionId.Trim()}";
+    }
+
+    private static string ResolveGatewayPrefix(IReadOnlyDictionary<string, string> metadata)
+    {
+        if (metadata.TryGetValue("payment_gateway", out var gateway) &&
+            !string.IsNullOrWhiteSpace(gateway))
+        {
+            return gateway.Trim().ToLowerInvariant();
+        }
+
+        return "stripe";
     }
 
     private static bool TryMetadata(

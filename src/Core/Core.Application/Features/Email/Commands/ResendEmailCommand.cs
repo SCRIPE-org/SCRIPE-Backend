@@ -86,10 +86,9 @@ public sealed class ResendEmailCommandHandler : IRequestHandler<ResendEmailComma
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         _logger.LogInformation(
-            "Email resent: NewId={NewId}, OriginalId={OriginalId}, To={To}, RetryCount={RetryCount}, SentBy={AdminId}",
+            "Email resent: NewId={NewId}, OriginalId={OriginalId}, RetryCount={RetryCount}, SentBy={AdminId}",
             newEntry.Id,
             request.OriginalEmailId,
-            original.To,
             newEntry.RetryCount,
             _currentUser.Id
         );

@@ -133,8 +133,8 @@ public sealed class AnalyticsReportJob : IAutoRegisteredJob
 
                 sentCount++;
                 _logger.LogInformation(
-                    "[AnalyticsReportJob] Sent {Cadence} report to {Email} (AdminId: {AdminId})",
-                    cadenceLabel, email, pref.AdminId);
+                    "[AnalyticsReportJob] Sent {Cadence} report (AdminId: {AdminId})",
+                    cadenceLabel, pref.AdminId);
 
                 // Rate limit: 50/min → 1.2s between emails
                 if (sentCount % 50 == 0)

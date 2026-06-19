@@ -146,18 +146,15 @@ public sealed class SmtpEmailSender : IEmailSender
         {
             await client.SendMailAsync(message, cancellationToken);
             _logger.LogInformation(
-                "Email sent to {To} from {From} (CC: {CcCount}, BCC: {BccCount}, Attachments: {AttCount}) with subject: {Subject}",
-                recipient,
-                fromEmail,
+                "Email sent from configured sender (CC: {CcCount}, BCC: {BccCount}, Attachments: {AttCount})",
                 message.CC.Count,
                 message.Bcc.Count,
-                message.Attachments.Count,
-                subject
+                message.Attachments.Count
             );
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to send email to {To}", recipient);
+            _logger.LogError(ex, "Failed to send email");
             throw;
         }
     }

@@ -48,7 +48,7 @@ public class PaymentGatewaySettingsController : ControllerBase
                 Gateway = g.ToString(),
                 Enabled = enabled.Contains(g),
                 IsDefault = g == defaultGateway,
-                SupportsRecurring = g != PaymentGatewayType.Paymob,
+                SupportsRecurring = g is PaymentGatewayType.Stripe or PaymentGatewayType.Paymob,
                 SupportsBillingPortal = g == PaymentGatewayType.Stripe,
                 SupportedFeatures = GetFeaturesForGateway(g),
                 RequiresApiKeys = true,
@@ -79,7 +79,7 @@ public class PaymentGatewaySettingsController : ControllerBase
             Gateway = gatewayType.ToString(),
             Enabled = isEnabled,
             IsDefault = gatewayType == _resolver.DefaultGatewayType,
-            SupportsRecurring = gatewayType != PaymentGatewayType.Paymob,
+            SupportsRecurring = gatewayType is PaymentGatewayType.Stripe or PaymentGatewayType.Paymob,
             SupportsBillingPortal = gatewayType == PaymentGatewayType.Stripe,
             SupportedFeatures = GetFeaturesForGateway(gatewayType),
             RequiresApiKeys = true,
@@ -171,15 +171,6 @@ public class PaymentGatewaySettingsController : ControllerBase
     {
         if (!Enum.TryParse<PaymentGatewayType>(gateway, true, out var gatewayType))
             return BadRequest(new { error = $"Unknown gateway: {gateway}" });
-
-        // Stripe cannot be disabled — it is the platform backbone
-        if (gatewayType == PaymentGatewayType.Stripe && !req.Enabled)
-        {
-            return BadRequest(new
-            {
-                error = "Stripe cannot be disabled. It is the platform's primary payment processor.",
-            });
-        }
 
         var currentlyEnabled = _resolver.IsEnabled(gatewayType);
 

@@ -159,8 +159,8 @@ public sealed class DunningNotificationJob : IAutoRegisteredJob
         }, ct);
 
         _logger.LogInformation(
-            "Sent {Stage} dunning email to {Email} for Subscription {SubId} (Tenant: {TenantName}, {DaysRemaining}d remaining)",
-            stage, adminEmail, sub.Id, tenantName, daysRemaining);
+            "Sent {Stage} dunning email for Subscription {SubId} (TenantId: {TenantId}, {DaysRemaining}d remaining)",
+            stage, sub.Id, sub.TenantId, daysRemaining);
 
         return true;
     }

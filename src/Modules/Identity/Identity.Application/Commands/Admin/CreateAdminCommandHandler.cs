@@ -357,14 +357,14 @@ public sealed class CreateAdminCommandHandler : IRequestHandler<CreateAdminComma
                     );
 
                     _logger.LogInformation(
-                        "Sent account setup email to {Email} for admin {AdminId}",
-                        request.Email, admin.Id);
+                        "Sent account setup email for admin {AdminId}",
+                        admin.Id);
                 }
                 catch (Exception ex)
                 {
                     _logger.LogWarning(ex,
-                        "Failed to send account setup email to {Email} for admin {AdminId}",
-                        request.Email, admin.Id);
+                        "Failed to send account setup email for admin {AdminId}",
+                        admin.Id);
                 }
             }, CancellationToken.None);
         }

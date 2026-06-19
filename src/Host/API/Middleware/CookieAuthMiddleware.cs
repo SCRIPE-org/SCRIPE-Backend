@@ -73,18 +73,21 @@ public class CookieAuthMiddleware
     private readonly IWebHostEnvironment _env;
     private readonly ILogger<CookieAuthMiddleware> _logger;
     private readonly CookieAuthOptions _options;
+    private readonly string _cookieName;
 
     public CookieAuthMiddleware(
         RequestDelegate next,
         IWebHostEnvironment env,
         ILogger<CookieAuthMiddleware> logger,
-        IOptions<CookieAuthOptions> options
+        IOptions<CookieAuthOptions> options,
+        IOptions<Core.Application.Settings.BrandingSettings> brandingOptions
     )
     {
         _next = next;
         _env = env;
         _logger = logger;
         _options = options.Value;
+        _cookieName = brandingOptions.Value.RefreshTokenCookie;
     }
 
     public async Task InvokeAsync(HttpContext context)
@@ -247,7 +250,7 @@ public class CookieAuthMiddleware
     private void SetRefreshTokenCookie(HttpContext context, string refreshToken)
     {
         context.Response.Cookies.Append(
-            _options.CookieName,
+            _cookieName,
             refreshToken,
             new CookieOptions
             {
@@ -267,7 +270,7 @@ public class CookieAuthMiddleware
         if (context.Response.HasStarted) return;
 
         context.Response.Cookies.Delete(
-            _options.CookieName,
+            _cookieName,
             new CookieOptions
             {
                 HttpOnly = true,
@@ -280,7 +283,7 @@ public class CookieAuthMiddleware
 
     private async Task InjectRefreshTokenFromCookie(HttpContext context)
     {
-        var cookieRefreshToken = context.Request.Cookies[_options.CookieName];
+        var cookieRefreshToken = context.Request.Cookies[_cookieName];
         if (string.IsNullOrEmpty(cookieRefreshToken))
             return;
 

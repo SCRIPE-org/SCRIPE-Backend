@@ -25,6 +25,10 @@ public sealed class DeleteAnswerOptionCommandHandler
 
     public async Task<Result> Handle(DeleteAnswerOptionCommand request, CancellationToken ct)
     {
+        var questionId = _idEncryption.Decrypt(request.QuestionId);
+        if (questionId == Guid.Empty)
+            return Error.Validation("invalid_question_id", "Invalid question ID.");
+
         var optionId = _idEncryption.Decrypt(request.OptionId);
         if (optionId == Guid.Empty)
             return Error.Validation("invalid_option_id", "Invalid option ID.");
@@ -32,6 +36,9 @@ public sealed class DeleteAnswerOptionCommandHandler
         var option = await _optionRepo.GetByIdAsync(optionId, ct);
         if (option is null)
             return Error.NotFound("option_not_found", "Answer option not found.");
+
+        if (option.OnboardingQuestionId != questionId)
+            return Error.Conflict("option_question_mismatch", "Answer option does not belong to this question.");
 
         option.IsDeleted = true;
         option.IsActive = false;
