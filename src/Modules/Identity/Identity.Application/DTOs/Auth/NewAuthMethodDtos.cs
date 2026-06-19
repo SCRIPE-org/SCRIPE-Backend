@@ -73,7 +73,7 @@ public sealed record PasskeyListResponse(
 // ═══════════════════════════════════════════════════════════════════════════
 
 /// <summary>Request body for POST /passkeys/registration/begin</summary>
-public sealed record BeginPasskeyRegistrationRequest(string DeviceName);
+public sealed record BeginPasskeyRegistrationRequest(string? DeviceName = null);
 
 /// <summary>Request body for POST /passkeys/registration/complete</summary>
 public sealed record CompletePasskeyRegistrationRequest(

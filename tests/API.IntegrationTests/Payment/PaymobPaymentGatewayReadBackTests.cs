@@ -32,6 +32,8 @@ public sealed class PaymobPaymentGatewayReadBackTests
           "transactions": [
             {
               "id": 123456,
+              "amount_cents": 150000,
+              "currency": "EGP",
               "success": true,
               "pending": false,
               "token": "card_token_123"
@@ -81,6 +83,88 @@ public sealed class PaymobPaymentGatewayReadBackTests
         result.Currency.Should().Be("SAR");
         result.AmountTotal.Should().Be(999m);
         result.GatewayPaymentIntentId.Should().BeEmpty();
+    }
+
+
+    [Fact]
+    public async Task GetCheckoutSessionAsync_PartialSuccessfulTransaction_RemainsOpenAndUnpaid()
+    {
+        var gateway = CreateGateway("""
+        {
+          "id": 987654323,
+          "merchant_order_id": "2a0c7f26-85d0-4d89-a8c6-6c67a27a3931",
+          "amount_cents": 150000,
+          "paid_amount_cents": 50000,
+          "currency": "EGP",
+          "transactions": [
+            {
+              "id": 123457,
+              "amount_cents": 50000,
+              "currency": "EGP",
+              "success": true,
+              "pending": false,
+              "token": "partial_card_token"
+            }
+          ]
+        }
+        """);
+
+        var result = await gateway.GetCheckoutSessionAsync("987654323");
+
+        result.Should().NotBeNull();
+        result!.Status.Should().Be("open");
+        result.PaymentStatus.Should().Be("unpaid");
+        result.AmountTotal.Should().Be(1500m);
+        result.GatewayPaymentIntentId.Should().BeEmpty();
+        result.GatewayCustomerId.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void GetHmac_TenantOverride_PrefersDedicatedWebhookSecret()
+    {
+        var settings = Options.Create(new PaymobSettings
+        {
+            Enabled = true,
+            ApiKey = "platform_api_key",
+            HmacSecret = "platform_hmac",
+            IntegrationId = "123",
+            IframeId = "456",
+        });
+        var context = new FakeTenantPaymentGatewayContext(
+            hasOverride: true,
+            secretKey: "tenant_api_secret",
+            webhookId: "tenant_webhook_hmac");
+        var client = new PaymobHttpClient(
+            new HttpClient(new PaymobReadBackHandler("{}")),
+            settings,
+            context,
+            NullLogger<PaymobHttpClient>.Instance);
+
+        client.GetHmac().Should().Be("tenant_webhook_hmac");
+    }
+
+    [Fact]
+    public void GetHmac_LegacyTenantOverride_FallsBackToSecretKey()
+    {
+        var settings = Options.Create(new PaymobSettings
+        {
+            Enabled = true,
+            ApiKey = "platform_api_key",
+            HmacSecret = "platform_hmac",
+            IntegrationId = "123",
+            IframeId = "456",
+        });
+        var context = new FakeTenantPaymentGatewayContext(
+            hasOverride: true,
+            secretKey: "legacy_tenant_hmac",
+            webhookId: string.Empty);
+        var client = new PaymobHttpClient(
+            new HttpClient(new PaymobReadBackHandler("{}")),
+            settings,
+            context,
+            NullLogger<PaymobHttpClient>.Instance);
+
+        client.GetHmac().Should().Be("legacy_tenant_hmac");
     }
 
     private static PaymobPaymentGateway CreateGateway(string orderResponse)
@@ -133,14 +217,17 @@ public sealed class PaymobPaymentGatewayReadBackTests
             });
     }
 
-    private sealed class FakeTenantPaymentGatewayContext : ITenantPaymentGatewayContext
+    private sealed class FakeTenantPaymentGatewayContext(
+        bool hasOverride = false,
+        string secretKey = "",
+        string webhookId = "") : ITenantPaymentGatewayContext
     {
-        public bool HasOverride => false;
-        public PaymentGatewayType GatewayType => PaymentGatewayType.Manual;
+        public bool HasOverride => hasOverride;
+        public PaymentGatewayType GatewayType => PaymentGatewayType.Paymob;
         public string ClientId => string.Empty;
-        public string SecretKey => string.Empty;
-        public string WebhookId => string.Empty;
-        public void SetOverride(PaymentGatewayType type, string clientId, string secretKey, string webhookId) { }
+        public string SecretKey => secretKey;
+        public string WebhookId => webhookId;
+        public void SetOverride(PaymentGatewayType type, string clientId, string configuredSecretKey, string configuredWebhookId) { }
         public void Clear() { }
     }
 }

@@ -40,11 +40,12 @@ public class PaymobWebhooksController : ControllerBase
     /// Receives and processes Paymob transaction callbacks.
     /// </summary>
     [HttpPost]
+    [RequestSizeLimit(1_048_576)]
     public async Task<IActionResult> HandleWebhook()
     {
         // Read raw body
         using var reader = new StreamReader(HttpContext.Request.Body);
-        var payload = await reader.ReadToEndAsync();
+        var payload = await reader.ReadToEndAsync(HttpContext.RequestAborted);
 
         // Paymob sends HMAC in a query parameter or header
         var hmac = HttpContext.Request.Query["hmac"].FirstOrDefault()
@@ -61,8 +62,14 @@ public class PaymobWebhooksController : ControllerBase
         if (result.IsSuccess)
             return Ok(new { received = true });
 
-        if (result.Error.Code is "Webhook.InvalidSignature" or "Webhook.InvalidEvent")
+        if (result.Error.Code is "Webhook.InvalidSignature" or "Webhook.InvalidEvent" or "Webhook.InvalidTenantContext")
             return BadRequest(new { error = "Invalid Paymob webhook" });
+
+        if (result.Error.Code is "Billing.DirectCheckoutFulfillmentFailed" or "Billing.DirectCheckoutRecoveryFailed")
+            return Ok(new { received = true, requiresReview = true });
+
+        if (result.Error.Code is "Billing.DirectCheckoutRecoveryPending" or "Billing.DirectCheckoutAlreadyProcessing")
+            return Ok(new { received = true, recoveryPending = true });
 
         return StatusCode(
             StatusCodes.Status503ServiceUnavailable,

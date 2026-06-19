@@ -77,6 +77,18 @@ public sealed class DirectSignupCheckoutRecoveryService(
         var metadata = BuildRecoveryMetadata(gatewaySession);
         var gatewayType = ResolveGatewayType(pendingSession, metadata);
         metadata["payment_gateway"] = gatewayType.ToString();
+        if (!Enum.TryParse<PaymentGatewayType>(
+                pendingSession.PaymentGateway,
+                ignoreCase: true,
+                out var expectedGateway) ||
+            expectedGateway is not (PaymentGatewayType.Stripe or PaymentGatewayType.Paymob) ||
+            gatewayType != expectedGateway)
+        {
+            return await FailPendingSignupSessionAsync(
+                pendingSession,
+                "Recovered checkout gateway did not match the pending session.",
+                ct);
+        }
         var metadataPrefix = _branding.MetricsPrefix;
         var metadataFlow = GetMetadataValue(
             metadata,
@@ -411,7 +423,11 @@ public sealed class DirectSignupCheckoutRecoveryService(
                         InvoiceId: invoice.Id,
                         TenantId: subscription.TenantId,
                         Amount: invoice.Total,
-                        GatewayTransactionId: metadata.GetValueOrDefault("stripe_payment_intent_id"),
+                        GatewayTransactionId: GetMetadataValue(
+                            metadata,
+                            "gateway_payment_intent_id",
+                            "stripe_payment_intent_id",
+                            "paymob_transaction_id"),
                         InvoiceNumber: invoice.InvoiceNumber
                     )
                 ),

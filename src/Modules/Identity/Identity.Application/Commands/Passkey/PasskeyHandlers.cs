@@ -93,7 +93,7 @@ public sealed class BeginPasskeyRegistrationHandler
 
         _logger.LogInformation(
             "Passkey registration begun for admin {AdminId}, device: {DeviceName}",
-            adminId.Value, request.DeviceName);
+            adminId.Value, request.DeviceName ?? "Unknown");
 
         // Map Fido2 options to our DTO
         var excludeCredentials = existingPasskeys.Select(p => new ExcludeCredential(

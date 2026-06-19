@@ -138,6 +138,7 @@ public class PaymobPaymentGateway : IPaymentGateway
             AmountInSmallestUnit = request.AmountInSmallestUnit,
             Currency = request.Currency,
             BillingInterval = request.IsOneTime ? "lifetime" : request.BillingInterval,
+            Metadata = new Dictionary<string, string>(request.Metadata),
         }, ct);
 
         return new PaymentLinkResult
@@ -187,6 +188,16 @@ public class PaymobPaymentGateway : IPaymentGateway
 
         if (string.IsNullOrWhiteSpace(signatureHeader))
             throw new ArgumentException("Webhook signature header is required.", nameof(signatureHeader));
+
+        if (signatureHeader.Length != 128 || signatureHeader.Any(character => !Uri.IsHexDigit(character)))
+        {
+            return Task.FromResult(new WebhookVerificationResult
+            {
+                IsValid = false,
+                EventType = string.Empty,
+                EventId = string.Empty,
+            });
+        }
 
         try
         {
@@ -349,7 +360,7 @@ public class PaymobPaymentGateway : IPaymentGateway
             metadata["payment_gateway"] = GatewayName;
             metadata["paymob_order_id"] = orderId;
 
-            var successTransaction = FindSuccessfulTransaction(order);
+            var successTransaction = FindSuccessfulTransaction(order, amountCents, currency);
             var gatewayTransactionId = successTransaction.HasValue
                 ? GetJsonValueAsString(successTransaction.Value, "id")
                 : string.Empty;
@@ -468,9 +479,15 @@ public class PaymobPaymentGateway : IPaymentGateway
         return metadata;
     }
 
-    private static JsonElement? FindSuccessfulTransaction(JsonElement order)
+    private static JsonElement? FindSuccessfulTransaction(
+        JsonElement order,
+        long? expectedAmountInSmallestUnit,
+        string expectedCurrency)
     {
-        if (!order.TryGetProperty("transactions", out var transactions) ||
+        if (!expectedAmountInSmallestUnit.HasValue ||
+            expectedAmountInSmallestUnit.Value <= 0 ||
+            string.IsNullOrWhiteSpace(expectedCurrency) ||
+            !order.TryGetProperty("transactions", out var transactions) ||
             transactions.ValueKind != JsonValueKind.Array)
         {
             return null;
@@ -478,8 +495,17 @@ public class PaymobPaymentGateway : IPaymentGateway
 
         foreach (var transaction in transactions.EnumerateArray())
         {
-            if (IsTruthy(transaction, "success") && !IsTruthy(transaction, "pending"))
+            if (!IsTruthy(transaction, "success") || IsTruthy(transaction, "pending"))
+                continue;
+
+            var transactionAmount = GetJsonInt64(transaction, "amount_cents");
+            var transactionCurrency = GetJsonValueAsString(transaction, "currency");
+            if (transactionAmount.HasValue &&
+                transactionAmount.Value >= expectedAmountInSmallestUnit.Value &&
+                transactionCurrency.Equals(expectedCurrency, StringComparison.OrdinalIgnoreCase))
+            {
                 return transaction;
+            }
         }
 
         return null;
@@ -487,6 +513,9 @@ public class PaymobPaymentGateway : IPaymentGateway
 
     private static bool IsPaidOrder(JsonElement order, long? amountCents, JsonElement? successTransaction)
     {
+        if (!amountCents.HasValue || amountCents.Value <= 0)
+            return false;
+
         if (successTransaction.HasValue)
             return true;
 
@@ -507,10 +536,7 @@ public class PaymobPaymentGateway : IPaymentGateway
         var paidAmount = FirstLong(
             GetJsonInt64(order, "paid_amount_cents"),
             GetJsonInt64(order, "collected_amount_cents"));
-        return paidAmount.HasValue &&
-               amountCents.HasValue &&
-               amountCents.Value > 0 &&
-               paidAmount.Value >= amountCents.Value;
+        return paidAmount.HasValue && paidAmount.Value >= amountCents.Value;
     }
 
     private static bool IsExpiredOrder(JsonElement order)

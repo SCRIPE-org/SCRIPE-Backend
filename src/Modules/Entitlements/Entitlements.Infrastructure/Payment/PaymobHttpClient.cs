@@ -152,7 +152,16 @@ public class PaymobHttpClient
         ? _tenantContext.ClientId // For Paymob, ClientId stores the API Key
         : _settings.ApiKey;
 
-    public string GetHmac() => _tenantContext.HasOverride && _tenantContext.GatewayType == PaymentGatewayType.Paymob
-        ? _tenantContext.SecretKey // For Paymob, SecretKey stores the HMAC
-        : _settings.HmacSecret;
+    public string GetHmac()
+    {
+        if (!_tenantContext.HasOverride ||
+            _tenantContext.GatewayType != PaymentGatewayType.Paymob)
+        {
+            return _settings.HmacSecret;
+        }
+
+        return !string.IsNullOrWhiteSpace(_tenantContext.WebhookId)
+            ? _tenantContext.WebhookId
+            : _tenantContext.SecretKey;
+    }
 }

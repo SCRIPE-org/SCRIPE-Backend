@@ -91,6 +91,7 @@ public sealed class ProcessPaymobWebhookCommandHandlerTests
             services,
             orchestrator,
             Substitute.For<ISubscriptionRepository>(),
+            Substitute.For<IPaymentTransactionRepository>(),
             pendingSessions,
             paymobEvents,
             recovery,
