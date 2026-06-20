@@ -15,7 +15,9 @@
     "deleteSuccess": "تم حذف {entity} بنجاح"
   },
   "error": {
-    "invalidTenantId": "معرّف المستأجر غير صالح."
+    "invalidTenantId": "معرّف المستأجر غير صالح.",
+    "duplicateLead": "تم تقديم طلب بالفعل لهذه الشركة.",
+    "workspaceExists": "هناك مساحة عمل مسجلة بالفعل لهذه الشركة."
   },
   "subscription": {
     "renewSuccess": "تم تجديد الاشتراك بنجاح",

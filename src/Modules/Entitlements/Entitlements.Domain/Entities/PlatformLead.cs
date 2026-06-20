@@ -111,7 +111,14 @@ public class PlatformLead : Entity<Guid>
     /// </summary>
     [MaxLength(100)]
     public string? PrimaryPriority { get; set; }
+
+    /// <summary>
+    /// For Enterprise ABM: link secondary leads from colleagues in the same company to the primary/parent lead.
+    /// </summary>
+    public Guid? ParentLeadId { get; set; }
+    public virtual PlatformLead? ParentLead { get; set; }
 }
+
 
 /// <summary>CRM lifecycle status of a platform lead.</summary>
 public enum LeadStatus

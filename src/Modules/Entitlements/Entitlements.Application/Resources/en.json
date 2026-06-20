@@ -15,7 +15,9 @@
     "deleteSuccess": "{entity} deleted successfully"
   },
   "error": {
-    "invalidTenantId": "Invalid tenant ID."
+    "invalidTenantId": "Invalid tenant ID.",
+    "duplicateLead": "A request has already been submitted for this company.",
+    "workspaceExists": "A workspace is already registered under this company."
   },
   "subscription": {
     "renewSuccess": "Subscription renewed successfully",

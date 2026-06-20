@@ -3203,6 +3203,10 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(4000)")
                         .HasColumnName("Notes");
 
+                    b.Property<Guid?>("ParentLeadId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("ParentLeadId");
+
                     b.Property<string>("Phone")
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)")
@@ -3241,6 +3245,8 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasKey("Id");
 
                     b.HasIndex("Email");
+
+                    b.HasIndex("ParentLeadId");
 
                     b.HasIndex("RequestedAt");
 
@@ -5858,6 +5864,16 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.Navigation("TenantStripeAccount");
 
                     b.Navigation("UserSubscription");
+                });
+
+            modelBuilder.Entity("Entitlements.Domain.Entities.PlatformLead", b =>
+                {
+                    b.HasOne("Entitlements.Domain.Entities.PlatformLead", "ParentLead")
+                        .WithMany()
+                        .HasForeignKey("ParentLeadId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("ParentLead");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.PromotionRedemption", b =>

@@ -3201,6 +3201,10 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(4000)")
                         .HasColumnName("notes");
 
+                    b.Property<Guid?>("ParentLeadId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("parent_lead_id");
+
                     b.Property<string>("Phone")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
@@ -3239,6 +3243,8 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.HasKey("Id");
 
                     b.HasIndex("Email");
+
+                    b.HasIndex("ParentLeadId");
 
                     b.HasIndex("RequestedAt");
 
@@ -5856,6 +5862,16 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.Navigation("TenantStripeAccount");
 
                     b.Navigation("UserSubscription");
+                });
+
+            modelBuilder.Entity("Entitlements.Domain.Entities.PlatformLead", b =>
+                {
+                    b.HasOne("Entitlements.Domain.Entities.PlatformLead", "ParentLead")
+                        .WithMany()
+                        .HasForeignKey("ParentLeadId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("ParentLead");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.PromotionRedemption", b =>

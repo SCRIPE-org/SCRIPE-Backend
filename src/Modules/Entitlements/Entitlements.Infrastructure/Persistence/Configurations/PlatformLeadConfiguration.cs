@@ -28,6 +28,11 @@ public class PlatformLeadConfiguration : IEntityTypeConfiguration<PlatformLead>
         builder.Property(l => l.TeamSize).HasMaxLength(50);
         builder.Property(l => l.PrimaryPriority).HasMaxLength(100);
 
+        // ── Relationships ──
+        builder.HasOne(l => l.ParentLead)
+            .WithMany()
+            .HasForeignKey(l => l.ParentLeadId)
+            .OnDelete(DeleteBehavior.Restrict);
 
         // ── Indexes ──
         builder.HasIndex(l => l.Email);
