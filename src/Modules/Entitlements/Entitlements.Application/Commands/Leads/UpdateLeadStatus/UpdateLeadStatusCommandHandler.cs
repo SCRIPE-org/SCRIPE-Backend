@@ -155,7 +155,24 @@ public sealed class UpdateLeadStatusCommandHandler
         if (!string.IsNullOrWhiteSpace(request.EmailSubjectOverride) &&
             !string.IsNullOrWhiteSpace(request.EmailBodyOverride))
         {
-            return (request.EmailSubjectOverride, request.EmailBodyOverride);
+            var isFullHtml = request.EmailBodyOverride.Contains("<html") || 
+                             request.EmailBodyOverride.Contains("<body") ||
+                             request.EmailBodyOverride.Contains("</style>");
+            
+            if (isFullHtml)
+            {
+                return (request.EmailSubjectOverride, request.EmailBodyOverride);
+            }
+            
+            var bodyHtml = Page(
+                title: request.EmailSubjectOverride,
+                tagline: $"An update for {lead.ContactName} at {lead.CompanyName}",
+                contentHtml: request.EmailBodyOverride,
+                logoUrl: null,
+                rtl: false,
+                preheader: request.EmailSubjectOverride);
+                
+            return (request.EmailSubjectOverride, bodyHtml);
         }
 
         return request.NewStatus switch

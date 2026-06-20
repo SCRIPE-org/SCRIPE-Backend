@@ -58,8 +58,12 @@ public sealed class GetEditionsForConversionQueryHandler
             // Default currency from first price record
             var defaultCurrencyStr = edition.Prices.FirstOrDefault()?.Currency.ToString();
 
-            // Feature count (total edition features — Feature nav not loaded in paged query)
-            var featureCount = edition.Features.Count;
+            // Feature count (count of only active/non-deleted/non-false features)
+            var featureCount = edition.Features.Count(ef =>
+                !ef.IsDeleted &&
+                !string.IsNullOrWhiteSpace(ef.Value) &&
+                ef.Value != "false" &&
+                ef.Value != "0");
 
             return new EditionForConversionResponse(
                 Id: _idEncryption.Encrypt(edition.Id),

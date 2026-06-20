@@ -74,6 +74,7 @@ public class EditionRepository : Repository<Edition, Guid>, IEditionRepository
             .Include(e => e.Features)
             .Include(e => e.FallbackEdition)
             .Include(e => e.Prices)
+            .Include(e => e.EditionCategory)
             .OrderByDescending(e => e.CreatedAt)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)

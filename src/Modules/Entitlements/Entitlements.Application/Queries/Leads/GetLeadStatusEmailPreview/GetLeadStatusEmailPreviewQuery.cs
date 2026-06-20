@@ -123,15 +123,7 @@ public sealed class GetLeadStatusEmailPreviewQueryHandler
             <p style="margin:0;">Warm regards,<br/>The Sales Team</p>
             """;
 
-        var bodyHtml = Page(
-            title: subject,
-            tagline: $"We're excited to connect with {lead.CompanyName}",
-            contentHtml: contentHtml,
-            logoUrl: null,
-            rtl: false,
-            preheader: $"Hi {lead.ContactName} — we've received your inquiry and will be in touch soon.");
-
-        return (subject, bodyHtml);
+        return (subject, contentHtml);
     }
 
     private static (string, string) GenerateQualifiedTemplate(PlatformLead lead)
@@ -153,15 +145,7 @@ public sealed class GetLeadStatusEmailPreviewQueryHandler
             <p style="margin:0;">Best regards,<br/>The Sales Team</p>
             """;
 
-        var bodyHtml = Page(
-            title: subject,
-            tagline: "Your inquiry has been reviewed and qualified",
-            contentHtml: contentHtml,
-            logoUrl: null,
-            rtl: false,
-            preheader: $"Hi {lead.ContactName} — great news! We're ready to discuss your requirements.");
-
-        return (subject, bodyHtml);
+        return (subject, contentHtml);
     }
 
     private static (string, string) GenerateConvertedTemplate(PlatformLead lead)
@@ -182,15 +166,7 @@ public sealed class GetLeadStatusEmailPreviewQueryHandler
             <p style="margin:0;">Welcome to the team!<br/>The Sales Team</p>
             """;
 
-        var bodyHtml = Page(
-            title: subject,
-            tagline: "Your account is ready — let's get started",
-            contentHtml: contentHtml,
-            logoUrl: null,
-            rtl: false,
-            preheader: $"Welcome {lead.ContactName}! Your {lead.CompanyName} account is live and ready.");
-
-        return (subject, bodyHtml);
+        return (subject, contentHtml);
     }
 
     private static (string, string) GenerateClosedTemplate(PlatformLead lead)
@@ -212,15 +188,7 @@ public sealed class GetLeadStatusEmailPreviewQueryHandler
             <p style="margin:0;">Best regards,<br/>The Sales Team</p>
             """;
 
-        var bodyHtml = Page(
-            title: subject,
-            tagline: "Thank you for your interest",
-            contentHtml: contentHtml,
-            logoUrl: null,
-            rtl: false,
-            preheader: $"A note from our team regarding your {lead.CompanyName} inquiry.");
-
-        return (subject, bodyHtml);
+        return (subject, contentHtml);
     }
 
     private static (string, string) GenerateGenericTemplate(PlatformLead lead, string statusName)
@@ -238,14 +206,6 @@ public sealed class GetLeadStatusEmailPreviewQueryHandler
             <p style="margin:0;">Best regards,<br/>The Sales Team</p>
             """;
 
-        var bodyHtml = Page(
-            title: subject,
-            tagline: "An update from our team",
-            contentHtml: contentHtml,
-            logoUrl: null,
-            rtl: false,
-            preheader: $"Status update for {lead.CompanyName}: {statusName}.");
-
-        return (subject, bodyHtml);
+        return (subject, contentHtml);
     }
 }
