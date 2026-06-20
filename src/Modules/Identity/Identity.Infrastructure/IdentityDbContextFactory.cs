@@ -18,10 +18,15 @@ public abstract class BaseIdentityDbContextFactory<TContext> : IDesignTimeDbCont
     {
         var environment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Development";
 
+        var hostDir = FindHostDirectory();
         var configuration = new ConfigurationBuilder()
-            .SetBasePath(FindHostDirectory())
+            .SetBasePath(hostDir)
             .AddJsonFile("appsettings.json", optional: false)
             .AddJsonFile($"appsettings.{environment}.json", optional: true)
+            .AddJsonFile("appsettings.local.json", optional: true)
+            .LoadDotEnvFile(hostDir, ".env")
+            .LoadDotEnvFile(hostDir, $".env.{environment}")
+            .LoadDotEnvFile(hostDir, ".env.local")
             .Build();
 
         var databaseOptions = new DatabaseOptions();
@@ -34,6 +39,16 @@ public abstract class BaseIdentityDbContextFactory<TContext> : IDesignTimeDbCont
         }
 
         var connectionString = databaseOptions.GetConnectionString("Identity");
+
+        if (string.IsNullOrEmpty(connectionString))
+        {
+            connectionString = ProviderName switch
+            {
+                "Oracle" => "Data Source=localhost;User Id=dummy;Password=dummy",
+                "PostgreSql" => "Host=localhost;Database=dummy",
+                _ => "Server=localhost;Database=dummy"
+            };
+        }
 
         var resolvedOptions = new DatabaseOptions
         {

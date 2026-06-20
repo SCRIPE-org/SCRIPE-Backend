@@ -1948,7 +1948,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.Property<string>("BodyText")
                         .IsRequired()
                         .HasMaxLength(8000)
-                        .HasColumnType("VARCHAR2(4000)")
+                        .HasColumnType("CLOB")
                         .HasColumnName("BODYTEXT");
 
                     b.Property<DateTime>("CreatedAt")
@@ -3365,6 +3365,153 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.HasIndex("RecommendedEditionId");
 
                     b.ToTable("RecommendationRules", (string)null);
+                });
+
+            modelBuilder.Entity("Entitlements.Domain.Entities.RecurringBillingAttempt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("AMOUNT");
+
+                    b.Property<int>("AttemptCount")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("ATTEMPTCOUNT");
+
+                    b.Property<DateTime>("BillingPeriodEndUtc")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("BILLINGPERIODENDUTC");
+
+                    b.Property<DateTime?>("ChargeStartedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CHARGESTARTEDAT");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("COMPLETEDAT");
+
+                    b.Property<Guid>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CONCURRENCYSTAMP");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATEDAT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATEDBY");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("NVARCHAR2(10)")
+                        .HasColumnName("CURRENCY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETEDAT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETEDBY");
+
+                    b.Property<string>("FailureReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("VARCHAR2(1000)")
+                        .HasColumnName("FAILUREREASON");
+
+                    b.Property<string>("Gateway")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("NVARCHAR2(40)")
+                        .HasColumnName("GATEWAY");
+
+                    b.Property<string>("GatewayOrderId")
+                        .HasMaxLength(255)
+                        .HasColumnType("VARCHAR2(255)")
+                        .HasColumnName("GATEWAYORDERID");
+
+                    b.Property<string>("GatewayTransactionId")
+                        .HasMaxLength(255)
+                        .HasColumnType("VARCHAR2(255)")
+                        .HasColumnName("GATEWAYTRANSACTIONID");
+
+                    b.Property<string>("IdempotencyKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("IDEMPOTENCYKEY");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISDELETED");
+
+                    b.Property<DateTime?>("LastReconciledAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("LASTRECONCILEDAT");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIEDAT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIEDBY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("NVARCHAR2(30)")
+                        .HasColumnName("STATUS");
+
+                    b.Property<string>("SubjectType")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("NVARCHAR2(40)")
+                        .HasColumnName("SUBJECTTYPE");
+
+                    b.Property<Guid>("SubscriptionId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("SUBSCRIPTIONID");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANTID");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GatewayOrderId");
+
+                    b.HasIndex("GatewayTransactionId");
+
+                    b.HasIndex("IdempotencyKey")
+                        .IsUnique();
+
+                    b.HasIndex("IsDeleted");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("SubscriptionId", "BillingPeriodEndUtc");
+
+                    b.HasIndex("Gateway", "Status", "ChargeStartedAt");
+
+                    b.ToTable("RecurringBillingAttempts", (string)null);
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.SignupContentSettings", b =>
