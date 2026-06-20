@@ -269,13 +269,53 @@ public static class ScripeEmailTheme
                     color: #C4B5FD !important;
                   }
                 }
+                
+                @media only screen and (max-width: 600px) {
+                  .scripe-page-td {
+                    padding: 20px 8px !important;
+                  }
+                  .scripe-panel-hero {
+                    padding: 24px 16px 4px !important;
+                  }
+                  .scripe-panel-content {
+                    padding: 16px 16px 24px !important;
+                  }
+                  .scripe-card {
+                    padding: 16px 14px !important;
+                  }
+                  .scripe-metric-cell {
+                    display: block !important;
+                    width: 100% !important;
+                    padding: 0 0 12px 0 !important;
+                  }
+                  .scripe-metric-cell-last {
+                    padding-bottom: 0 !important;
+                  }
+                  .scripe-logo {
+                    width: 56px !important;
+                    height: 56px !important;
+                    border-radius: 12px !important;
+                  }
+                  .scripe-logo-text {
+                    font-size: 12px !important;
+                    letter-spacing: 4px !important;
+                  }
+                  .scripe-step-num-td {
+                    padding-right: 8px !important;
+                    padding-left: 0 !important;
+                  }
+                  html[dir="rtl"] .scripe-step-num-td {
+                    padding-left: 8px !important;
+                    padding-right: 0 !important;
+                  }
+                }
               </style>
             </head>
             <body class="scripe-page-bg" style="margin:0;padding:0;background-color:{{PageBg}};-webkit-font-smoothing:antialiased;">
               {{preheaderBlock}}
               <table role="presentation" class="scripe-page-bg" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{{PageBg}}" style="background-color:{{PageBg}};">
                 <tr>
-                  <td align="center" style="padding:44px 12px;">
+                  <td class="scripe-page-td" align="center" style="padding:44px 12px;">
                     <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:100%;">
 
                       <!-- ── Logo header ── -->
@@ -295,14 +335,14 @@ public static class ScripeEmailTheme
                             </tr>
                             <!-- hero -->
                             <tr>
-                              <td align="center" style="padding:40px 40px 4px;">
+                              <td class="scripe-panel-hero" align="center" style="padding:40px 40px 4px;">
                                 <h1 class="scripe-text-primary" style="margin:0 0 10px;font-family:{{FontStack}};font-size:25px;line-height:1.3;font-weight:700;color:{{TextPrimary}};letter-spacing:-0.3px;">{{title}}</h1>
                                 <p class="scripe-text-muted" style="margin:0;font-family:{{FontStack}};font-size:14px;line-height:1.6;color:{{TextMuted}};">{{tagline}}</p>
                               </td>
                             </tr>
                             <!-- content -->
                             <tr>
-                              <td class="scripe-text-body" style="padding:26px 40px 40px;font-family:{{FontStack}};font-size:15px;line-height:1.7;color:{{TextBody}};text-align:{{align}};">
+                              <td class="scripe-panel-content scripe-text-body" style="padding:26px 40px 40px;font-family:{{FontStack}};font-size:15px;line-height:1.7;color:{{TextBody}};text-align:{{align}};">
                                 {{contentHtml}}
                               </td>
                             </tr>
@@ -451,27 +491,40 @@ public static class ScripeEmailTheme
     }
 
     /// <summary>Numbered onboarding/step list with gradient number chips.</summary>
-    public static string Steps(params (string Title, string Description)[] steps)
+    public static string Steps(params (string Title, string Description)[] steps) => Steps(false, steps);
+
+    /// <summary>Numbered onboarding/step list with gradient number chips (supports optional RTL).</summary>
+    public static string Steps(bool rtl, params (string Title, string Description)[] steps)
     {
+        var numPadding = rtl ? "9px 0 9px 12px" : "9px 12px 9px 0";
         var rows = string.Concat(
             steps.Select(
                 (s, i) =>
-                    $"""
-                    <tr>
-                      <td valign="top" width="36" style="padding:9px 12px 9px 0;">
+                {
+                    var numTd = $"""
+                      <td class="scripe-step-num-td" valign="top" width="36" style="padding:{numPadding};">
                         <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
                           <td align="center" bgcolor="{VioletSolid}" width="26" height="26" style="background-color:{VioletSolid};background-image:{BrandGradient};border-radius:50%;font-family:{FontStack};font-size:12px;font-weight:700;color:#FFFFFF;line-height:26px;">{i + 1}</td>
                         </tr></table>
                       </td>
-                      <td class="scripe-text-body" valign="top" style="padding:9px 0;font-family:{FontStack};font-size:14px;line-height:1.6;color:{TextBody};">
+                    """;
+                    var textTd = $"""
+                      <td class="scripe-step-text-td scripe-text-body" valign="top" style="padding:9px 0;font-family:{FontStack};font-size:14px;line-height:1.6;color:{TextBody};text-align:{(rtl ? "right" : "left")};">
                         <strong class="scripe-strong" style="color:{TextPrimary};">{s.Title}</strong> — {s.Description}
                       </td>
+                    """;
+
+                    return $"""
+                    <tr>
+                      {(rtl ? textTd + numTd : numTd + textTd)}
                     </tr>
-                    """
+                    """;
+                }
             )
         );
         return Card(
-            $"""<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">{rows}</table>"""
+            $"""<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">{rows}</table>""",
+            rtl: rtl
         );
     }
 
@@ -480,12 +533,14 @@ public static class ScripeEmailTheme
     {
         var width = 100 / Math.Max(metrics.Length, 1);
         var cells = string.Concat(
-            metrics.Select(m =>
+            metrics.Select((m, idx) =>
             {
                 var (_, _, color, bg, border) = Tone(m.Tone);
                 var toneSuffix = ToneClass(m.Tone);
+                var isLast = idx == metrics.Length - 1;
+                var cellClass = isLast ? "scripe-metric-cell scripe-metric-cell-last" : "scripe-metric-cell";
                 return $"""
-                    <td width="{width}%" style="padding:0 6px;">
+                    <td class="{cellClass}" width="{width}%" style="padding:0 6px;">
                       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                         <tr>
                           <td class="scripe-tone-{toneSuffix}-bg" align="center" bgcolor="{bg}" style="background-color:{bg};border:1px solid {border};border-radius:12px;padding:18px 8px;">

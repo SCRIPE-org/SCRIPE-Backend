@@ -25,14 +25,71 @@ public static class MessageTemplateSeeder
         string? logoUrl = null
     )
     {
-        if (await context.Set<MessageTemplate>().AnyAsync(ct))
-            return;
-
-        logger.LogInformation("Seeding message templates...");
+        logger.LogInformation("Syncing/Seeding message templates...");
         var templates = GetAll(logoUrl);
-        await context.Set<MessageTemplate>().AddRangeAsync(templates, ct);
-        await context.SaveChangesAsync(ct);
-        logger.LogInformation("Message templates seeded ({Count} records)", templates.Count);
+        var existingTemplates = await context.Set<MessageTemplate>()
+            .Where(t => t.TenantId == null) // only touch global templates
+            .ToListAsync(ct);
+
+        var existingMap = existingTemplates
+            .GroupBy(t => (t.Key, t.Language))
+            .ToDictionary(g => g.Key, g => g.First());
+
+        int created = 0;
+        int updated = 0;
+
+        foreach (var t in templates)
+        {
+            if (existingMap.TryGetValue((t.Key, t.Language), out var existing))
+            {
+                bool changed = false;
+                if (existing.Body != t.Body)
+                {
+                    existing.Body = t.Body;
+                    changed = true;
+                }
+                if (existing.Subject != t.Subject)
+                {
+                    existing.Subject = t.Subject;
+                    changed = true;
+                }
+                if (existing.Description != t.Description)
+                {
+                    existing.Description = t.Description;
+                    changed = true;
+                }
+                if (existing.PlaceholderSchema != t.PlaceholderSchema)
+                {
+                    existing.PlaceholderSchema = t.PlaceholderSchema;
+                    changed = true;
+                }
+                if (existing.DesignVariables != t.DesignVariables)
+                {
+                    existing.DesignVariables = t.DesignVariables;
+                    changed = true;
+                }
+
+                if (changed)
+                {
+                    existing.Version++;
+                    existing.ModifiedAt = DateTime.UtcNow;
+                    context.Set<MessageTemplate>().Update(existing);
+                    updated++;
+                }
+            }
+            else
+            {
+                await context.Set<MessageTemplate>().AddAsync(t, ct);
+                created++;
+            }
+        }
+
+        if (created > 0 || updated > 0)
+        {
+            await context.SaveChangesAsync(ct);
+        }
+
+        logger.LogInformation("Message templates seeding complete ({Created} created, {Updated} updated)", created, updated);
     }
 
     private const string DesignVarsEn =
