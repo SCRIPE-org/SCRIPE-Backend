@@ -160,7 +160,9 @@ public sealed class UserSubscriptionReconciliationJob : IAutoRegisteredJob
                     s.Status == UserSubscriptionStatus.Active &&
                     s.ExpiresAt.HasValue &&
                     s.ExpiresAt <= now &&
-                    s.IsAutoRenew)
+                    s.IsAutoRenew &&
+                    !s.IsSelfService &&
+                    (s.PaymentMethod == null || s.PaymentMethod == "manual"))
                 .Include(s => s.TenantPlan)
                 .ToListAsync(ct);
 

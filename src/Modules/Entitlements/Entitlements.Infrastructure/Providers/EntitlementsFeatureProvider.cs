@@ -15,7 +15,6 @@ namespace Entitlements.Infrastructure.Providers;
 ///   Plugins.*                → PluginsFeatureProvider    (Plugins.Infrastructure)
 ///   Marketplace.*            → MarketplaceFeatureProvider(Marketplace.Infrastructure)
 ///   Communication.* / Media.*→ PlatformCoreFeatureProvider (Entitlements.Infrastructure)
-///   CRM.* / HRMS.* / etc.   → MockModuleFeatureProvider  (Identity.Infrastructure — dev only)
 ///
 /// Discovered automatically by FeatureSeeder via IModuleFeatureProvider DI pattern.
 /// Registered as Singleton in Entitlements.Infrastructure DependencyInjection.cs.

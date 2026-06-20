@@ -227,6 +227,7 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                 SortOrder: 7,
                 Children: new List<MenuItemDefinition>
                 {
+                    /*
                     new(
                         Slug: "menus",
                         NameEn: "Menus",
@@ -236,6 +237,7 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                         SortOrder: 1,
                         Resource: "menus"
                     ),
+                    */
                     new(
                         Slug: "recycle-bin",
                         NameEn: "Recycle Bin",
@@ -274,6 +276,7 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                         Resource: "tenant_settings",
                         RequiresTenantContext: true
                     ),
+                    /*
                     new(
                         Slug: "theme-management",
                         NameEn: "Themes",
@@ -292,14 +295,13 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                         SortOrder: 8,
                         Resource: "themes"
                     ),
+                    */
                 }.AsReadOnly()
             ),
             // ═══════════════════════════════════════════════════
-            //  NOTE: Module workspaces (CRM, HRMS, etc.) are now
-            //  registered as separate IModuleMenuProvider implementations
-            //  with WorkspaceType.Module. They appear as individual icons
-            //  in the primary rail — NOT as a sidebar group.
-            //  See MockMenuProviders.cs for the module workspace definitions.
+            //  NOTE: Module workspaces are registered as separate
+            //  IModuleMenuProvider implementations. They appear as
+            //  individual icons in the primary rail.
             // ═══════════════════════════════════════════════════
             // ═══════════════════════════════════════════════════
             //  GROUP 8: My Account (Tenant Self-Service)

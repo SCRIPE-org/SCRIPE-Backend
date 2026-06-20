@@ -121,6 +121,12 @@ public interface ISubscriptionRepository : IRepository<TenantSubscription, Guid>
     /// </summary>
     Task<IReadOnlyList<TenantSubscription>> GetPastDueSubscriptionsAsync(CancellationToken ct = default);
 
+    /// <summary>Load one tracked Paymob subscription with edition settings for renewal processing.</summary>
+    Task<TenantSubscription?> GetPaymobSubscriptionForRenewalAsync(
+        Guid subscriptionId,
+        CancellationToken ct = default
+    );
+
     /// <summary>
     /// Get active Paymob tenant subscriptions due for renewal within the given window.
     /// Used exclusively by PaymobRecurringBillingJob to charge saved card tokens.

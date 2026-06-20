@@ -72,6 +72,7 @@ public static class DependencyInjection
         services.AddScoped<IEditionPromotionRepository, EditionPromotionRepository>();
         services.AddScoped<IInvoiceRepository, InvoiceRepository>();
         services.AddScoped<IPaymentTransactionRepository, PaymentTransactionRepository>();
+        services.AddScoped<IRecurringBillingAttemptRepository, RecurringBillingAttemptRepository>();
         services.AddScoped<IOperationalAlertRepository, OperationalAlertRepository>();
         services.AddScoped<IPlatformLeadRepository, PlatformLeadRepository>();
         services.AddScoped<ILeadActivityRepository, LeadActivityRepository>();
@@ -277,6 +278,8 @@ public static class DependencyInjection
         // PaymobPlatformCharger: background-job-safe charger using platform API key (no tenant context).
         // Registered as a typed HTTP client singleton so auth token is cached across job runs.
         services.AddHttpClient<PaymobPlatformCharger>();
+        services.AddScoped<IPaymobRecurringChargeClient>(sp =>
+            sp.GetRequiredService<PaymobPlatformCharger>());
 
         // Multi-gateway resolver
         services.AddScoped<IPaymentGatewayResolver, PaymentGatewayResolver>();

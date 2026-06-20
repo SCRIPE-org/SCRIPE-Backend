@@ -365,6 +365,7 @@ public sealed class IdentityPermissionProvider : IModulePermissionProvider
                 "Tenant Management",
                 RequiredFeature: "Tenancy.Settings.Enabled"
             ),
+            /*
             // ═══ MENU MANAGEMENT (7 permissions) ═══
             new PermissionDefinition(
                 "menus",
@@ -436,6 +437,7 @@ public sealed class IdentityPermissionProvider : IModulePermissionProvider
                 "Menu Management",
                 RequiredFeature: "Identity.MenuCustomization.Enabled"
             ),
+            */
             // ═══ AUDIT MANAGEMENT (4 permissions) ═══
             new PermissionDefinition(
                 "audit",
@@ -849,6 +851,7 @@ public sealed class IdentityPermissionProvider : IModulePermissionProvider
                 "حذف تطبيق OAuth",
                 "SSO & Identity"
             ),
+            /*
             // ═══ THEMES (4 permissions) ═══
             new PermissionDefinition(
                 "themes",
@@ -890,6 +893,7 @@ public sealed class IdentityPermissionProvider : IModulePermissionProvider
                 "Customization",
                 RequiredFeature: "Customization.Themes.Enabled"
             ),
+            */
             // ═══ USER MANAGEMENT (7 permissions) ═══
             new PermissionDefinition(
                 "users",
