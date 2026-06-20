@@ -102,7 +102,9 @@ public class ComplianceDsrController(ISender mediator, ICurrentUser currentUser,
     [ProducesResponseType(typeof(DsrDetailResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetDsrById(string id, CancellationToken ct)
     {
-        var dsrId = idEnc.TryDecrypt(id) ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty);
+        var dsrId = idEnc.TryDecrypt(id) ?? Guid.Empty;
+        if (dsrId == Guid.Empty)
+            return BadRequest(new { error = "Invalid DSR ID format." });
         var result = await mediator.Send(new GetDsrByIdQuery(dsrId), ct);
         return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
     }
@@ -113,7 +115,9 @@ public class ComplianceDsrController(ISender mediator, ICurrentUser currentUser,
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> ReviewDsr(string id, [FromBody] ReviewDsrRequest request, CancellationToken ct)
     {
-        var dsrId = idEnc.TryDecrypt(id) ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty);
+        var dsrId = idEnc.TryDecrypt(id) ?? Guid.Empty;
+        if (dsrId == Guid.Empty)
+            return BadRequest(new { error = "Invalid DSR ID format." });
         var command = new ReviewDsrCommand(dsrId, request.IsApproved, currentUser.Id ?? Guid.Empty, request.Resolution);
         var result = await mediator.Send(command, ct);
         return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
@@ -125,7 +129,9 @@ public class ComplianceDsrController(ISender mediator, ICurrentUser currentUser,
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> ConfirmErasure(string id, CancellationToken ct)
     {
-        var dsrId = idEnc.TryDecrypt(id) ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty);
+        var dsrId = idEnc.TryDecrypt(id) ?? Guid.Empty;
+        if (dsrId == Guid.Empty)
+            return BadRequest(new { error = "Invalid DSR ID format." });
         var result = await mediator.Send(new ConfirmErasureCommand(dsrId, currentUser.Id ?? Guid.Empty), ct);
         return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
     }
@@ -135,7 +141,9 @@ public class ComplianceDsrController(ISender mediator, ICurrentUser currentUser,
     [PermissionRequired("compliance_dsr.view")]
     public async Task<IActionResult> DownloadExport(string id, CancellationToken ct)
     {
-        var dsrId = idEnc.TryDecrypt(id) ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty);
+        var dsrId = idEnc.TryDecrypt(id) ?? Guid.Empty;
+        if (dsrId == Guid.Empty)
+            return BadRequest(new { error = "Invalid DSR ID format." });
         var dsr = await mediator.Send(new GetDsrByIdQuery(dsrId), ct);
         if (!dsr.IsSuccess) return NotFound(new { error = dsr.Error.Message });
         if (string.IsNullOrEmpty(dsr.Value.ExportFileUrl))
@@ -149,7 +157,9 @@ public class ComplianceDsrController(ISender mediator, ICurrentUser currentUser,
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> CancelDsr(string id, [FromBody] string? reason, CancellationToken ct)
     {
-        var dsrId = idEnc.TryDecrypt(id) ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty);
+        var dsrId = idEnc.TryDecrypt(id) ?? Guid.Empty;
+        if (dsrId == Guid.Empty)
+            return BadRequest(new { error = "Invalid DSR ID format." });
         var result = await mediator.Send(new CancelDsrCommand(dsrId, currentUser.Id ?? Guid.Empty, reason), ct);
         return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
     }

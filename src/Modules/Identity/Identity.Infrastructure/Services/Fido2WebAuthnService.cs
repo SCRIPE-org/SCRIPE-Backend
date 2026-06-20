@@ -1,4 +1,5 @@
 using System.Formats.Cbor;
+using Microsoft.AspNetCore.Http;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -37,15 +38,44 @@ public sealed class WebAuthnOptions
 public sealed class Fido2WebAuthnService : IWebAuthnService
 {
     private readonly WebAuthnOptions _options;
+    private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly ILogger<Fido2WebAuthnService> _logger;
 
     public Fido2WebAuthnService(
         IConfiguration configuration,
+        IHttpContextAccessor httpContextAccessor,
         ILogger<Fido2WebAuthnService> logger)
     {
         _options = new WebAuthnOptions();
         configuration.GetSection(WebAuthnOptions.SectionName).Bind(_options);
+        _httpContextAccessor = httpContextAccessor;
         _logger = logger;
+    }
+
+    private string GetEffectiveRpId()
+    {
+        var httpContext = _httpContextAccessor.HttpContext;
+        if (httpContext != null)
+        {
+            var request = httpContext.Request;
+            var origin = request.Headers["Origin"].ToString();
+            if (string.IsNullOrEmpty(origin))
+            {
+                origin = request.Headers["Referer"].ToString();
+            }
+
+            if (!string.IsNullOrEmpty(origin) &&
+                (origin.Contains("localhost", StringComparison.OrdinalIgnoreCase) ||
+                 origin.Contains("127.0.0.1", StringComparison.OrdinalIgnoreCase)))
+            {
+                if (Uri.TryCreate(origin, UriKind.Absolute, out var uri))
+                {
+                    return uri.Host;
+                }
+                return "localhost";
+            }
+        }
+        return _options.RpId;
     }
 
     /// <inheritdoc />
@@ -61,7 +91,7 @@ public sealed class Fido2WebAuthnService : IWebAuthnService
         rng.GetBytes(challenge);
 
         var options = new RegistrationOptionsDto(
-            RpId: _options.RpId,
+            RpId: GetEffectiveRpId(),
             RpName: _options.RpName,
             PubKeyCredParams: new List<PublicKeyCredentialParam>
             {
@@ -113,7 +143,7 @@ public sealed class Fido2WebAuthnService : IWebAuthnService
         var (rpIdHash, flags, signCount, credentialId, publicKey) = ParseAuthenticatorData(authData);
 
         // Verify RP ID hash
-        var expectedRpIdHash = SHA256.HashData(Encoding.UTF8.GetBytes(_options.RpId));
+        var expectedRpIdHash = SHA256.HashData(Encoding.UTF8.GetBytes(GetEffectiveRpId()));
         if (!rpIdHash.SequenceEqual(expectedRpIdHash))
             throw new InvalidOperationException("RP ID hash mismatch");
 
@@ -146,7 +176,7 @@ public sealed class Fido2WebAuthnService : IWebAuthnService
         rng.GetBytes(challenge);
 
         var options = new AuthenticationOptionsDto(
-            RpId: _options.RpId,
+            RpId: GetEffectiveRpId(),
             Timeout: _options.Timeout,
             UserVerification: _options.UserVerification
         );
@@ -196,7 +226,7 @@ public sealed class Fido2WebAuthnService : IWebAuthnService
             });
 
         // Verify RP ID hash
-        var expectedRpIdHash = SHA256.HashData(Encoding.UTF8.GetBytes(_options.RpId));
+        var expectedRpIdHash = SHA256.HashData(Encoding.UTF8.GetBytes(GetEffectiveRpId()));
         if (!rpIdHash.SequenceEqual(expectedRpIdHash))
             throw new InvalidOperationException("RP ID hash mismatch");
 

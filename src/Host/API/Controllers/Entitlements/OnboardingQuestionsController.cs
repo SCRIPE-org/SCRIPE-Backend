@@ -167,11 +167,13 @@ public class OnboardingQuestionsController : ControllerBase
     [HttpPut("{questionId}/options/{optionId}")]
     [PermissionRequired("onboarding_questions.update")]
     public async Task<IActionResult> UpdateOption(
+        string questionId,
         string optionId,
         [FromBody] UpdateAnswerOptionRequest body,
         CancellationToken ct = default)
     {
         var result = await _mediator.Send(new UpdateAnswerOptionCommand(
+            QuestionId: questionId,
             OptionId: optionId,
             Value: body.Value,
             LabelEn: body.LabelEn,
@@ -196,10 +198,11 @@ public class OnboardingQuestionsController : ControllerBase
     [HttpDelete("{questionId}/options/{optionId}")]
     [PermissionRequired("onboarding_questions.update")]
     public async Task<IActionResult> DeleteOption(
+        string questionId,
         string optionId,
         CancellationToken ct = default)
     {
-        var result = await _mediator.Send(new DeleteAnswerOptionCommand(optionId), ct);
+        var result = await _mediator.Send(new DeleteAnswerOptionCommand(questionId, optionId), ct);
         return result.IsSuccess
             ? NoContent()
             : result.Error.Type == ErrorType.NotFound

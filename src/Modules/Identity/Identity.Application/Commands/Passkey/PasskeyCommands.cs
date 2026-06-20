@@ -12,7 +12,7 @@ namespace Identity.Application.Commands.Passkey;
 /// PublicKeyCredentialCreationOptions for navigator.credentials.create().
 /// Requires authenticated admin (existing JWT).
 /// </summary>
-public sealed record BeginPasskeyRegistrationCommand(string DeviceName)
+public sealed record BeginPasskeyRegistrationCommand(string? DeviceName = null)
     : ICommand<PasskeyRegistrationOptions>;
 
 /// <summary>

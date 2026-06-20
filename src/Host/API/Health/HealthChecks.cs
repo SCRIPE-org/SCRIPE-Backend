@@ -69,9 +69,10 @@ public class StripeWebhookOperationalHealthCheck : IHealthCheck
         using var scope = _scopeFactory.CreateScope();
 
         var stripeEvents = scope.ServiceProvider.GetService<IStripeEventLogRepository>();
+        var paymobEvents = scope.ServiceProvider.GetService<IPaymobEventLogRepository>();
         var pendingSessions = scope.ServiceProvider.GetService<IPendingSignupSessionRepository>();
 
-        if (stripeEvents is null || pendingSessions is null)
+        if (stripeEvents is null || paymobEvents is null || pendingSessions is null)
         {
             return HealthCheckResult.Healthy("Entitlements module not loaded; Stripe webhook operational check skipped");
         }
@@ -87,6 +88,11 @@ public class StripeWebhookOperationalHealthCheck : IHealthCheck
             var requiresReviewEvents = await stripeEvents.CountByStatusAsync("RequiresReview", cancellationToken);
             var staleProcessingEvents = await stripeEvents.CountProcessingOlderThanAsync(staleCutoff, cancellationToken);
 
+            var paymobFailedEvents = await paymobEvents.CountByStatusAsync("Failed", cancellationToken);
+            var paymobRecoveryPendingEvents = await paymobEvents.CountByStatusAsync("RecoveryPending", cancellationToken);
+            var paymobRequiresReviewEvents = await paymobEvents.CountByStatusAsync("RequiresReview", cancellationToken);
+            var paymobStaleProcessingEvents = await paymobEvents.CountProcessingOlderThanAsync(staleCutoff, cancellationToken);
+
             var expiredSessions = await pendingSessions.CountExpiredAsync(cancellationToken);
             var awaitingReadBackSessions = await pendingSessions.CountAwaitingCheckoutReadBackAsync(staleCutoff, cancellationToken);
             var recoveryPendingSessions = await pendingSessions.CountRecoveryPendingAsync(retryCutoff, cancellationToken);
@@ -98,6 +104,10 @@ public class StripeWebhookOperationalHealthCheck : IHealthCheck
                 ["recovery_pending_events"] = recoveryPendingEvents,
                 ["requires_review_events"] = requiresReviewEvents,
                 ["stale_processing_events"] = staleProcessingEvents,
+                ["paymob_failed_events"] = paymobFailedEvents,
+                ["paymob_recovery_pending_events"] = paymobRecoveryPendingEvents,
+                ["paymob_requires_review_events"] = paymobRequiresReviewEvents,
+                ["paymob_stale_processing_events"] = paymobStaleProcessingEvents,
                 ["expired_pending_sessions"] = expiredSessions,
                 ["awaiting_read_back_sessions"] = awaitingReadBackSessions,
                 ["recovery_pending_sessions"] = recoveryPendingSessions,
@@ -109,28 +119,31 @@ public class StripeWebhookOperationalHealthCheck : IHealthCheck
             if (requiresReviewEvents > 0 ||
                 recoveryPendingEvents > 0 ||
                 staleProcessingEvents > 0 ||
+                paymobRequiresReviewEvents > 0 ||
+                paymobRecoveryPendingEvents > 0 ||
+                paymobStaleProcessingEvents > 0 ||
                 recoveryPendingSessions > 0 ||
                 staleProcessingSessions > 0)
             {
                 return HealthCheckResult.Degraded(
-                    "Stripe webhook/direct-checkout fulfillment backlog requires operator attention",
+                    "Payment webhook/direct-checkout fulfillment backlog requires operator attention",
                     data: data);
             }
 
-            if (failedEvents > 0)
+            if (failedEvents > 0 || paymobFailedEvents > 0)
             {
                 return HealthCheckResult.Degraded(
-                    "Stripe webhook failures recorded; inspect event log before go-live",
+                    "Payment webhook failures recorded; inspect provider event logs before go-live",
                     data: data);
             }
 
             return HealthCheckResult.Healthy(
-                "Stripe webhook/direct-checkout operational state is clear",
+                "Payment webhook/direct-checkout operational state is clear",
                 data);
         }
         catch (Exception ex)
         {
-            return HealthCheckResult.Degraded("Stripe webhook operational check failed", ex);
+            return HealthCheckResult.Degraded("Payment webhook operational check failed", ex);
         }
     }
 }

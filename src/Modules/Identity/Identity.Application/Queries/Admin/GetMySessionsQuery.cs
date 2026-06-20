@@ -37,6 +37,13 @@ public sealed class GetMySessionsQueryHandler
     {
         var tokens = await _tokenRepository.GetActiveByAdminIdAsync(request.AdminId, ct);
 
+        string? currentTokenHash = null;
+        if (!string.IsNullOrEmpty(request.CurrentToken))
+        {
+            var bytes = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(request.CurrentToken));
+            currentTokenHash = Convert.ToHexString(bytes).ToLowerInvariant();
+        }
+
         var sessions = tokens
             .Select(t => new ActiveSessionResponse(
                 _idEncryption.Encrypt(t.Id),
@@ -44,7 +51,7 @@ public sealed class GetMySessionsQueryHandler
                 t.IpAddress,
                 t.CreatedAt,
                 t.ExpiresAt,
-                t.Token == request.CurrentToken
+                t.Token == currentTokenHash
             ))
             .ToList();
 

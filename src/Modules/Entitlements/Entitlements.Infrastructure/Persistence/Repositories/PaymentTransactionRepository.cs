@@ -47,6 +47,7 @@ public class PaymentTransactionRepository : IPaymentTransactionRepository
         string gatewayTransactionId, CancellationToken ct = default)
     {
         return await _db.PaymentTransactions
+            .IgnoreQueryFilters()
             .FirstOrDefaultAsync(t =>
                 t.GatewayTransactionId == gatewayTransactionId && !t.IsDeleted, ct);
     }

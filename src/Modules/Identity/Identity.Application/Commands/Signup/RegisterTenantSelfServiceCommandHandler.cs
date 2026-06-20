@@ -416,7 +416,7 @@ public sealed class RegisterTenantSelfServiceCommandHandler
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "Failed to send welcome email for self-service signup: {Email}", email.GetHashCode());
+                _logger.LogWarning(ex, "Failed to send welcome email for self-service signup: {EmailHash}", email.GetHashCode());
             }
         }, CancellationToken.None);
 

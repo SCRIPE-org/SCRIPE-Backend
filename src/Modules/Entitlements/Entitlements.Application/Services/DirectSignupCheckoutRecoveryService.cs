@@ -63,7 +63,7 @@ public sealed class DirectSignupCheckoutRecoveryService(
         {
             pendingSession.SessionId = gatewaySession.SessionId;
             logger.LogWarning(
-                "Pending signup recovery attached missing Stripe session ID. PendingSessionId={PendingSessionId}, StripeSessionId={StripeSessionId}",
+                "Pending signup recovery attached missing gateway session ID. PendingSessionId={PendingSessionId}, GatewaySessionId={GatewaySessionId}",
                 pendingSession.Id, gatewaySession.SessionId);
         }
         else if (!string.Equals(pendingSession.SessionId, gatewaySession.SessionId, StringComparison.Ordinal))
@@ -75,6 +75,20 @@ public sealed class DirectSignupCheckoutRecoveryService(
         }
 
         var metadata = BuildRecoveryMetadata(gatewaySession);
+        var gatewayType = ResolveGatewayType(pendingSession, metadata);
+        metadata["payment_gateway"] = gatewayType.ToString();
+        if (!Enum.TryParse<PaymentGatewayType>(
+                pendingSession.PaymentGateway,
+                ignoreCase: true,
+                out var expectedGateway) ||
+            expectedGateway is not (PaymentGatewayType.Stripe or PaymentGatewayType.Paymob) ||
+            gatewayType != expectedGateway)
+        {
+            return await FailPendingSignupSessionAsync(
+                pendingSession,
+                "Recovered checkout gateway did not match the pending session.",
+                ct);
+        }
         var metadataPrefix = _branding.MetricsPrefix;
         var metadataFlow = GetMetadataValue(
             metadata,
@@ -103,7 +117,7 @@ public sealed class DirectSignupCheckoutRecoveryService(
         {
             return await FailPendingSignupSessionAsync(
                 pendingSession,
-                "Recovered Stripe checkout was not marked as a direct signup flow.",
+                "Recovered checkout was not marked as a direct signup flow.",
                 ct);
         }
 
@@ -112,7 +126,7 @@ public sealed class DirectSignupCheckoutRecoveryService(
         {
             return await FailPendingSignupSessionAsync(
                 pendingSession,
-                "Recovered Stripe checkout pending-session metadata did not match the pending session.",
+                "Recovered checkout pending-session metadata did not match the pending session.",
                 ct);
         }
 
@@ -120,7 +134,7 @@ public sealed class DirectSignupCheckoutRecoveryService(
         {
             return await FailPendingSignupSessionAsync(
                 pendingSession,
-                "Recovered Stripe checkout edition metadata did not match the pending session.",
+                "Recovered checkout edition metadata did not match the pending session.",
                 ct);
         }
 
@@ -128,7 +142,7 @@ public sealed class DirectSignupCheckoutRecoveryService(
         {
             return await FailPendingSignupSessionAsync(
                 pendingSession,
-                "Recovered Stripe checkout billing cycle metadata did not match the pending session.",
+                "Recovered checkout billing cycle metadata did not match the pending session.",
                 ct);
         }
 
@@ -136,7 +150,7 @@ public sealed class DirectSignupCheckoutRecoveryService(
         {
             return await FailPendingSignupSessionAsync(
                 pendingSession,
-                "Recovered Stripe checkout currency metadata did not match the pending session.",
+                "Recovered checkout currency metadata did not match the pending session.",
                 ct);
         }
 
@@ -145,7 +159,7 @@ public sealed class DirectSignupCheckoutRecoveryService(
         {
             return await FailPendingSignupSessionAsync(
                 pendingSession,
-                "Recovered Stripe checkout gateway currency did not match the pending session.",
+                "Recovered checkout gateway currency did not match the pending session.",
                 ct);
         }
 
@@ -181,7 +195,7 @@ public sealed class DirectSignupCheckoutRecoveryService(
         {
             return await FailPendingSignupSessionAsync(
                 pendingSession,
-                "Recovered Stripe checkout amount did not match the server-side price.",
+                "Recovered checkout amount did not match the server-side price.",
                 ct);
         }
 
@@ -223,7 +237,7 @@ public sealed class DirectSignupCheckoutRecoveryService(
                 encryptedEditionId: pendingSession.EditionId,
                 subscriptionType: ToSubscriptionType(billingCycle).ToString(),
                 currency: currency.ToString(),
-                description: $"Recovered direct Stripe checkout pending session {pendingSession.Id}",
+                description: $"Recovered direct {gatewayType} checkout pending session {pendingSession.Id}",
                 negotiatedAmount: editionPrice.Amount,
                 negotiatedCurrency: currency.ToString(),
                 ct: ct);
@@ -298,7 +312,7 @@ public sealed class DirectSignupCheckoutRecoveryService(
             ct);
 
         logger.LogCritical(
-            "Automatically recovered paid direct signup checkout. PendingSessionId={PendingSessionId}, TenantId={TenantId}, SubscriptionId={SubscriptionId}, StripeSessionId={StripeSessionId}",
+            "Automatically recovered paid direct signup checkout. PendingSessionId={PendingSessionId}, TenantId={TenantId}, SubscriptionId={SubscriptionId}, GatewaySessionId={GatewaySessionId}",
             pendingSession.Id, subscription.TenantId, subscription.Id, gatewaySession.SessionId);
 
         return Result.Success();
@@ -360,7 +374,7 @@ public sealed class DirectSignupCheckoutRecoveryService(
             ct);
 
         logger.LogCritical(
-            "Recovered paid direct signup checkout from existing tenant. PendingSessionId={PendingSessionId}, TenantId={TenantId}, SubscriptionId={SubscriptionId}, StripeSessionId={StripeSessionId}",
+            "Recovered paid direct signup checkout from existing tenant. PendingSessionId={PendingSessionId}, TenantId={TenantId}, SubscriptionId={SubscriptionId}, GatewaySessionId={GatewaySessionId}",
             pendingSession.Id, subscription.TenantId, subscription.Id, gatewaySession.SessionId);
 
         return Result.Success();
@@ -374,15 +388,16 @@ public sealed class DirectSignupCheckoutRecoveryService(
         GatewayCheckoutSessionInfo gatewaySession,
         CancellationToken ct)
     {
-        subscription.PaymentGateway = PaymentGatewayType.Stripe;
-        subscription.GatewayCustomerId = metadata.GetValueOrDefault("stripe_customer_id");
-        subscription.GatewaySubscriptionId = metadata.GetValueOrDefault("stripe_subscription_id");
+        var gatewayType = ResolveGatewayType(pendingSession, metadata);
+        subscription.PaymentGateway = gatewayType;
+        subscription.GatewayCustomerId = GetMetadataValue(metadata, "gateway_customer_id", "stripe_customer_id", "paymob_card_token");
+        subscription.GatewaySubscriptionId = GetMetadataValue(metadata, "gateway_subscription_id", "stripe_subscription_id", "paymob_order_id");
         subscription.GatewayCheckoutSessionId = null;
         subscription.Status = SubscriptionStatus.Active;
         subscription.IsActive = true;
         subscriptionRepo.Update(subscription);
 
-        var sessionMode = metadata.GetValueOrDefault("stripe_session_mode") ?? "subscription";
+        var sessionMode = GetMetadataValue(metadata, "gateway_session_mode", "stripe_session_mode") ?? "subscription";
         if (!string.Equals(sessionMode, "subscription", StringComparison.OrdinalIgnoreCase))
         {
             var stripeInvoiceId = metadata.GetValueOrDefault("stripe_invoice_id");
@@ -408,7 +423,11 @@ public sealed class DirectSignupCheckoutRecoveryService(
                         InvoiceId: invoice.Id,
                         TenantId: subscription.TenantId,
                         Amount: invoice.Total,
-                        GatewayTransactionId: metadata.GetValueOrDefault("stripe_payment_intent_id"),
+                        GatewayTransactionId: GetMetadataValue(
+                            metadata,
+                            "gateway_payment_intent_id",
+                            "stripe_payment_intent_id",
+                            "paymob_transaction_id"),
                         InvoiceNumber: invoice.InvoiceNumber
                     )
                 ),
@@ -431,7 +450,12 @@ public sealed class DirectSignupCheckoutRecoveryService(
 
         pendingSession.Status = "Completed";
         pendingSession.TenantId ??= enc.Encrypt(subscription.TenantId);
-        pendingSession.StripePaymentIntentId = metadata.GetValueOrDefault("stripe_payment_intent_id");
+        pendingSession.StripePaymentIntentId = GetMetadataValue(
+            metadata,
+            "gateway_payment_intent_id",
+            "stripe_payment_intent_id",
+            "paymob_transaction_id");
+        pendingSession.PaymentGateway = gatewayType.ToString();
         pendingSession.Notes = null;
         pendingSignupSessionRepo.Update(pendingSession);
 
@@ -502,9 +526,9 @@ public sealed class DirectSignupCheckoutRecoveryService(
             Id = Guid.NewGuid(),
             InvoiceId = invoice.Id,
             TenantId = tenantId,
-            Gateway = PaymentGatewayType.Stripe,
+            Gateway = ResolveGatewayType(null, metadata),
             GatewayTransactionId = gatewayTransactionId,
-            GatewayCustomerId = metadata.GetValueOrDefault("stripe_customer_id"),
+            GatewayCustomerId = GetMetadataValue(metadata, "gateway_customer_id", "stripe_customer_id", "paymob_card_token"),
             Amount = invoice.Total,
             Currency = invoice.Currency,
             Status = status,
@@ -534,9 +558,9 @@ public sealed class DirectSignupCheckoutRecoveryService(
             Id = Guid.NewGuid(),
             InvoiceId = null,
             TenantId = tenantId,
-            Gateway = PaymentGatewayType.Stripe,
+            Gateway = ResolveGatewayType(null, metadata),
             GatewayTransactionId = gatewayTransactionId,
-            GatewayCustomerId = metadata.GetValueOrDefault("stripe_customer_id"),
+            GatewayCustomerId = GetMetadataValue(metadata, "gateway_customer_id", "stripe_customer_id", "paymob_card_token"),
             Amount = amount,
             Currency = parsedCurrency,
             Status = status,
@@ -619,13 +643,20 @@ public sealed class DirectSignupCheckoutRecoveryService(
         var metadata = new Dictionary<string, string>(gatewaySession.Metadata);
 
         PutIfNotEmpty(metadata, "stripe_checkout_session_id", gatewaySession.SessionId);
+        PutIfNotEmpty(metadata, "gateway_checkout_session_id", gatewaySession.SessionId);
         PutIfNotEmpty(metadata, "stripe_session_mode", gatewaySession.Mode);
+        PutIfNotEmpty(metadata, "gateway_session_mode", gatewaySession.Mode);
         PutIfNotEmpty(metadata, "stripe_payment_status", gatewaySession.PaymentStatus);
+        PutIfNotEmpty(metadata, "gateway_payment_status", gatewaySession.PaymentStatus);
         PutIfNotEmpty(metadata, "currency", gatewaySession.Currency);
         PutIfNotEmpty(metadata, "stripe_customer_id", gatewaySession.GatewayCustomerId);
+        PutIfNotEmpty(metadata, "gateway_customer_id", gatewaySession.GatewayCustomerId);
         PutIfNotEmpty(metadata, "stripe_subscription_id", gatewaySession.GatewaySubscriptionId);
+        PutIfNotEmpty(metadata, "gateway_subscription_id", gatewaySession.GatewaySubscriptionId);
         PutIfNotEmpty(metadata, "stripe_payment_intent_id", gatewaySession.GatewayPaymentIntentId);
+        PutIfNotEmpty(metadata, "gateway_payment_intent_id", gatewaySession.GatewayPaymentIntentId);
         PutIfNotEmpty(metadata, "stripe_invoice_id", gatewaySession.GatewayInvoiceId);
+        PutIfNotEmpty(metadata, "gateway_invoice_id", gatewaySession.GatewayInvoiceId);
 
         if (gatewaySession.AmountTotal.HasValue)
         {
@@ -648,6 +679,26 @@ public sealed class DirectSignupCheckoutRecoveryService(
     {
         if (!string.IsNullOrWhiteSpace(value))
             metadata[key] = value;
+    }
+
+    private static PaymentGatewayType ResolveGatewayType(
+        PendingSignupSession? pendingSession,
+        IReadOnlyDictionary<string, string> metadata)
+    {
+        var rawGateway = GetMetadataValue(metadata, "payment_gateway", "gateway");
+        if (!string.IsNullOrWhiteSpace(rawGateway) &&
+            Enum.TryParse<PaymentGatewayType>(rawGateway, ignoreCase: true, out var gatewayFromMetadata))
+        {
+            return gatewayFromMetadata;
+        }
+
+        if (!string.IsNullOrWhiteSpace(pendingSession?.PaymentGateway) &&
+            Enum.TryParse<PaymentGatewayType>(pendingSession.PaymentGateway, ignoreCase: true, out var gatewayFromSession))
+        {
+            return gatewayFromSession;
+        }
+
+        return PaymentGatewayType.Stripe;
     }
 
     private static string? GetMetadataValue(

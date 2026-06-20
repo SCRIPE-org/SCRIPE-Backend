@@ -496,4 +496,49 @@ public static class OutboxContextRegistryExtensions
         services.AddSingleton(new OutboxContextRegistration(typeof(TContext)));
         return services;
     }
+
+    /// <summary>
+    /// Load dot env file keys/values into the configuration builder.
+    /// </summary>
+    public static IConfigurationBuilder LoadDotEnvFile(this IConfigurationBuilder configBuilder, string searchDirectory, string fileName)
+    {
+        var filePath = Path.Combine(searchDirectory, fileName);
+        if (!File.Exists(filePath)) return configBuilder;
+
+        try
+        {
+            var lines = File.ReadAllLines(filePath);
+            var dict = new Dictionary<string, string?>();
+            foreach (var line in lines)
+            {
+                var trimmed = line.Trim();
+                if (string.IsNullOrWhiteSpace(trimmed) || trimmed.StartsWith("#")) continue;
+
+                var parts = trimmed.Split('=', 2);
+                if (parts.Length != 2) continue;
+
+                var key = parts[0].Trim();
+                var val = parts[1].Trim();
+
+                if (val.Length >= 2)
+                {
+                    if ((val.StartsWith("\"") && val.EndsWith("\"")) || (val.StartsWith("'") && val.EndsWith("'")))
+                    {
+                        val = val[1..^1];
+                    }
+                }
+
+                var configKey = key.Replace("__", ":");
+                dict[configKey] = val;
+            }
+
+            configBuilder.AddInMemoryCollection(dict);
+        }
+        catch
+        {
+            // Fail silently
+        }
+
+        return configBuilder;
+    }
 }

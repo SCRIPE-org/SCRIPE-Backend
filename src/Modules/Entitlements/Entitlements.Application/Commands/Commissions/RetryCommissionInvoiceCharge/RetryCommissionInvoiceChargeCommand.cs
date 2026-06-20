@@ -1,10 +1,7 @@
-using Entitlements.Application.Commands.Commissions.RetryCommissionInvoiceCharge;
-using Core.Application.Common;
 using AstraFlow.Mediator;
-using Entitlements.Application.Abstractions;
-using Entitlements.Domain.Entities;
-using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.Commissions.RetryCommissionInvoiceCharge;
 
-public record RetryCommissionInvoiceChargeCommand(string InvoiceId) : ICommand;
+/// <summary>Requests safe scheduling of a commission invoice charge retry.</summary>
+/// <param name="InvoiceId">Trusted commission invoice identifier.</param>
+public sealed record RetryCommissionInvoiceChargeCommand(string InvoiceId) : ICommand;

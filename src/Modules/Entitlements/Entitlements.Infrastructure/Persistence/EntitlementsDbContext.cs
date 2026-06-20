@@ -43,6 +43,7 @@ public abstract class EntitlementsDbContext : BaseDbContext
     public DbSet<OperationalAlert> OperationalAlerts => Set<OperationalAlert>();
     public DbSet<PlatformLead> PlatformLeads => Set<PlatformLead>();
     public DbSet<LeadActivity> LeadActivities => Set<LeadActivity>();
+    public DbSet<LeadCommunicationLog> LeadCommunicationLogs => Set<LeadCommunicationLog>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<InvoiceLineItem> InvoiceLineItems => Set<InvoiceLineItem>();
     public DbSet<PaymentTransaction> PaymentTransactions => Set<PaymentTransaction>();
@@ -70,6 +71,7 @@ public abstract class EntitlementsDbContext : BaseDbContext
     // ── Post-Billing Commission System (PayPal/Paymob Tier 2) ──
     public DbSet<CommissionLedgerEntry> CommissionLedgerEntries => Set<CommissionLedgerEntry>();
     public DbSet<CommissionInvoice> CommissionInvoices => Set<CommissionInvoice>();
+    public DbSet<CommissionChargeAttempt> CommissionChargeAttempts => Set<CommissionChargeAttempt>();
     public DbSet<GatewayPriceMapping> GatewayPriceMappings => Set<GatewayPriceMapping>();
 
     // ── Onboarding Engine ──
@@ -88,7 +90,9 @@ public abstract class EntitlementsDbContext : BaseDbContext
 
     // ── Billing Checkout ──
     public DbSet<StripeEventLog> StripeEventLogs => Set<StripeEventLog>();
+    public DbSet<PaymobEventLog> PaymobEventLogs => Set<PaymobEventLog>();
     public DbSet<PendingSignupSession> PendingSignupSessions => Set<PendingSignupSession>();
+    public DbSet<RecurringBillingAttempt> RecurringBillingAttempts => Set<RecurringBillingAttempt>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

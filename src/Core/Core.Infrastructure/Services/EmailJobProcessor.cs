@@ -109,10 +109,8 @@ public class EmailJobProcessor
                 email.SentAt = DateTime.UtcNow;
 
                 _logger.LogInformation(
-                    "Email sent: Id={Id}, To={To}, Subject={Subject}",
-                    email.Id,
-                    email.To,
-                    email.Subject
+                    "Email sent: Id={Id}",
+                    email.Id
                 );
             }
             catch (Exception ex)
@@ -120,7 +118,7 @@ public class EmailJobProcessor
                 email.Status = EmailDeliveryStatus.Failed;
                 email.ErrorMessage = ex.Message;
 
-                _logger.LogError(ex, "Failed to send email: Id={Id}, To={To}", email.Id, email.To);
+                _logger.LogError(ex, "Failed to send email: Id={Id}", email.Id);
             }
 
             await _logRepo.UpdateAsync(email, ct);

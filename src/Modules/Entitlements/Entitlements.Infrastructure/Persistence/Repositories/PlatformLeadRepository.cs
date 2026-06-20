@@ -89,4 +89,16 @@ public class PlatformLeadRepository : IPlatformLeadRepository
         _db.PlatformLeads.Update(lead);
         await Task.CompletedTask;
     }
+
+    public async Task<PlatformLead?> FindActiveLeadByCompanyAsync(string companyName, CancellationToken ct = default)
+    {
+        return await _db.PlatformLeads
+            .AsNoTracking()
+            .Where(l =>
+                l.CompanyName == companyName &&
+                l.Status != LeadStatus.Closed &&
+                l.Status != LeadStatus.Converted)
+            .OrderByDescending(l => l.RequestedAt)
+            .FirstOrDefaultAsync(ct);
+    }
 }

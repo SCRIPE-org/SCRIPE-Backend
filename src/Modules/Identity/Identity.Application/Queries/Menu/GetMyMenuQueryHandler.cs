@@ -519,8 +519,8 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
     /// Hybrid module-unlock check.
     /// Priority (IMPORTANT — order matters because NoOpFeatureChecker always returns true):
     ///   1. IFeatureFlagService (config) — checked FIRST as explicit admin intent.
-    ///      appsettings.json FeatureFlags section controls mock/demo/dev overrides.
-    ///      Enabled: true  → always unlocked (demo module)
+    ///      appsettings.json FeatureFlags section controls config-level overrides.
+    ///      Enabled: true  → always unlocked (config override)
     ///      Enabled: false → always locked   (upgrade CTA)
     ///   2. IFeatureChecker (subscription) — checked SECOND for real Entitlements licensing.
     ///      When Entitlements module is NOT deployed, NoOpFeatureChecker returns true for ALL

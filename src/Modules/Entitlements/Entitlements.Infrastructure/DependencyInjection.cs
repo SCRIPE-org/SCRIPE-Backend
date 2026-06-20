@@ -72,9 +72,11 @@ public static class DependencyInjection
         services.AddScoped<IEditionPromotionRepository, EditionPromotionRepository>();
         services.AddScoped<IInvoiceRepository, InvoiceRepository>();
         services.AddScoped<IPaymentTransactionRepository, PaymentTransactionRepository>();
+        services.AddScoped<IRecurringBillingAttemptRepository, RecurringBillingAttemptRepository>();
         services.AddScoped<IOperationalAlertRepository, OperationalAlertRepository>();
         services.AddScoped<IPlatformLeadRepository, PlatformLeadRepository>();
         services.AddScoped<ILeadActivityRepository, LeadActivityRepository>();
+        services.AddScoped<ILeadCommunicationLogRepository, LeadCommunicationLogRepository>();
 
         // ── Onboarding Engine ──
         services.AddScoped<IOnboardingQuestionRepository, OnboardingQuestionRepository>();
@@ -90,6 +92,7 @@ public static class DependencyInjection
         // ── Billing Checkout ──
         services.AddScoped<IPendingSignupSessionRepository, PendingSignupSessionRepository>();
         services.AddScoped<IStripeEventLogRepository, StripeEventLogRepository>();
+        services.AddScoped<IPaymobEventLogRepository, PaymobEventLogRepository>();
         services.AddScoped<IStripeCheckoutService, StripeCheckoutService>();
 
         // ── Onboarding Answer Options ──
@@ -110,6 +113,7 @@ public static class DependencyInjection
         // ── Post-Billing Commission System (PayPal/Paymob Tier 2) ──
         services.AddScoped<ICommissionLedgerRepository, CommissionLedgerRepository>();
         services.AddScoped<ICommissionInvoiceRepository, CommissionInvoiceRepository>();
+        services.AddScoped<ICommissionChargeAttemptRepository, CommissionChargeAttemptRepository>();
         services.AddScoped<IGatewayPriceMappingRepository, GatewayPriceMappingRepository>();
 
         // ── WebhookOrchestrator (shared gateway processing pipeline) ──
@@ -237,6 +241,10 @@ public static class DependencyInjection
         services.AddScoped<CommissionAutoChargeJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
             sp.GetRequiredService<CommissionAutoChargeJob>());
+        // CommissionChargeReconciliationJob: every 10 minutes — resolves uncertain provider outcomes
+        services.AddScoped<CommissionChargeReconciliationJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<CommissionChargeReconciliationJob>());
         // PaymobRecurringBillingJob: daily at 04:00 UTC — charges saved Paymob card tokens
         services.AddScoped<PaymobRecurringBillingJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
@@ -275,6 +283,16 @@ public static class DependencyInjection
         // PaymobPlatformCharger: background-job-safe charger using platform API key (no tenant context).
         // Registered as a typed HTTP client singleton so auth token is cached across job runs.
         services.AddHttpClient<PaymobPlatformCharger>();
+        services.AddScoped<IPaymobRecurringChargeClient>(sp =>
+            sp.GetRequiredService<PaymobPlatformCharger>());
+
+        // Durable commission charging. Provider remains pinned for each attempt.
+        services.AddScoped<ICommissionStripeChargeClient, CommissionStripeChargeClient>();
+        services.AddScoped<ICommissionChargeGateway, PaymobCommissionChargeGateway>();
+        services.AddScoped<ICommissionChargeGateway, StripeCommissionChargeGateway>();
+        services.AddScoped<ICommissionChargeProcessor, CommissionChargeProcessor>();
+        services.AddScoped<CommissionInvoiceNotificationService>();
+        services.AddScoped<CommissionInvoiceEnforcementService>();
 
         // Multi-gateway resolver
         services.AddScoped<IPaymentGatewayResolver, PaymentGatewayResolver>();

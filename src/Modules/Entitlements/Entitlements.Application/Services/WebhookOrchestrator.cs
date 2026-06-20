@@ -80,6 +80,9 @@ public sealed class WebhookOrchestrator : IWebhookOrchestrator
         decimal amount, Currency currency, string gatewayTransactionId,
         CancellationToken ct)
     {
+        if (await _transactionRepo.GetByGatewayTransactionIdAsync(gatewayTransactionId, ct) is not null)
+            return Result.Success();
+
         var subscription = await _subscriptionRepo.GetByIdAsync(subscriptionId, ct);
         if (subscription is null)
         {
@@ -132,6 +135,9 @@ public sealed class WebhookOrchestrator : IWebhookOrchestrator
         string gatewayTransactionId, decimal amount, Currency currency,
         CancellationToken ct)
     {
+        if (await _transactionRepo.GetByGatewayTransactionIdAsync(gatewayTransactionId, ct) is not null)
+            return Result.Success();
+
         var subscription = await _subscriptionRepo.GetByGatewaySubscriptionIdAsync(gatewaySubscriptionId, ct);
 
         await _transactionRepo.AddAsync(new PaymentTransaction
@@ -151,6 +157,51 @@ public sealed class WebhookOrchestrator : IWebhookOrchestrator
             "Recurring payment recorded: {Amount} {Currency} via {Gateway} for subscription {SubId}",
             amount, currency, gateway, gatewaySubscriptionId);
 
+        return Result.Success();
+    }
+
+    public async Task<Result> RecordTenantPaymentFailureAsync(
+        string subscriptionReference,
+        PaymentGatewayType gateway,
+        string gatewayTransactionId,
+        decimal amount,
+        Currency currency,
+        string failureReason,
+        CancellationToken ct)
+    {
+        if (await _transactionRepo.GetByGatewayTransactionIdAsync(gatewayTransactionId, ct) is not null)
+            return Result.Success();
+
+        TenantSubscription? subscription = null;
+        if (Guid.TryParse(subscriptionReference, out var subscriptionId))
+            subscription = await _subscriptionRepo.GetByIdAsync(subscriptionId, ct);
+
+        subscription ??= await _subscriptionRepo.GetByGatewaySubscriptionIdAsync(
+            subscriptionReference,
+            ct);
+
+        if (subscription is null)
+        {
+            _logger.LogWarning(
+                "Failed payment could not be linked to a tenant subscription. Gateway={Gateway}, TransactionId={TransactionId}",
+                gateway,
+                gatewayTransactionId);
+            return Result.Success();
+        }
+
+        await _transactionRepo.AddAsync(new PaymentTransaction
+        {
+            TenantId = subscription.TenantId,
+            Gateway = gateway,
+            GatewayTransactionId = gatewayTransactionId,
+            Amount = amount,
+            Currency = currency,
+            Status = TransactionStatus.Failed,
+            FailureReason = SanitizeFailureReason(failureReason),
+            ProcessedAt = DateTime.UtcNow,
+        }, ct);
+
+        await _unitOfWork.SaveChangesAsync(ct);
         return Result.Success();
     }
 
@@ -198,12 +249,19 @@ public sealed class WebhookOrchestrator : IWebhookOrchestrator
     public async Task<Result> RecordTenantRefundAsync(
         string gatewayTransactionId, decimal refundAmount, PaymentGatewayType gateway, CancellationToken ct)
     {
+        var refundTransactionId = gatewayTransactionId + "_refund";
+        if (await _transactionRepo.GetByGatewayTransactionIdAsync(refundTransactionId, ct) is not null)
+            return Result.Success();
+
+        var original = await _transactionRepo.GetByGatewayTransactionIdAsync(gatewayTransactionId, ct);
+
         await _transactionRepo.AddAsync(new PaymentTransaction
         {
-            TenantId = Guid.Empty, // Resolved in actual handlers if needed
+            TenantId = original?.TenantId ?? Guid.Empty,
             Gateway = gateway,
-            GatewayTransactionId = gatewayTransactionId + "_refund",
-            Amount = refundAmount,
+            GatewayTransactionId = refundTransactionId,
+            Amount = -Math.Abs(refundAmount),
+            Currency = original?.Currency ?? Currency.USD,
             Status = TransactionStatus.Refunded,
             RefundedAt = DateTime.UtcNow,
             ProcessedAt = DateTime.UtcNow,
@@ -211,6 +269,15 @@ public sealed class WebhookOrchestrator : IWebhookOrchestrator
 
         await _unitOfWork.SaveChangesAsync(ct);
         return Result.Success();
+    }
+
+    private static string SanitizeFailureReason(string? reason)
+    {
+        if (string.IsNullOrWhiteSpace(reason))
+            return "Payment failed at gateway.";
+
+        var sanitized = reason.Replace("\r", " ").Replace("\n", " ").Trim();
+        return sanitized.Length <= 1000 ? sanitized : sanitized[..1000];
     }
 
     // ── Flow B: User ↔ Tenant ──────────────────────────────────────────────────────

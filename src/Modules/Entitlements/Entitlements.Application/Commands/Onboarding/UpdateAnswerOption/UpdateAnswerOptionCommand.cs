@@ -5,6 +5,7 @@ namespace Entitlements.Application.Commands.Onboarding.UpdateAnswerOption;
 
 /// <summary>Updates an existing answer option.</summary>
 public sealed record UpdateAnswerOptionCommand(
+    string QuestionId,
     string OptionId,
     string Value,
     string LabelEn,

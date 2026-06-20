@@ -1,7 +1,9 @@
 using System.Net;
+using System.Text.RegularExpressions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Emails;
+using Core.Application.Localization;
 using AstraFlow.Mediator;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
@@ -29,6 +31,8 @@ public sealed class SubmitContactSalesLeadCommandHandler
     private readonly IEmailSender _emailSender;
     private readonly ITenantUrlResolver _urlResolver;
     private readonly IConfiguration _configuration;
+    private readonly ILocalizer _localizer;
+    private readonly ITenantInfoResolver _tenantInfoResolver;
     private readonly ILogger<SubmitContactSalesLeadCommandHandler> _logger;
 
     public SubmitContactSalesLeadCommandHandler(
@@ -40,6 +44,8 @@ public sealed class SubmitContactSalesLeadCommandHandler
         IEmailSender emailSender,
         ITenantUrlResolver urlResolver,
         IConfiguration configuration,
+        ILocalizer localizer,
+        ITenantInfoResolver tenantInfoResolver,
         ILogger<SubmitContactSalesLeadCommandHandler> logger)
     {
         _leadRepository = leadRepository;
@@ -50,6 +56,8 @@ public sealed class SubmitContactSalesLeadCommandHandler
         _emailSender = emailSender;
         _urlResolver = urlResolver;
         _configuration = configuration;
+        _localizer = localizer;
+        _tenantInfoResolver = tenantInfoResolver;
         _logger = logger;
     }
 
@@ -60,15 +68,40 @@ public sealed class SubmitContactSalesLeadCommandHandler
         var email = request.Email.Trim().ToLowerInvariant();
         var company = request.CompanyName.Trim();
 
-        var duplicate = await _leadRepository.FindDuplicateAsync(email, company, 168, ct);
-        if (duplicate != null)
-        {
-            _logger.LogInformation(
-                "Contact-sales duplicate check matched lead {LeadId}", duplicate.Id);
+        // 1. Active Tenant Check
+        var subdomainCode = NormalizeSubdomain(company);
 
-            return new SubmitContactSalesLeadResult(
-                LeadId: _idEncryption.Encrypt(duplicate.Id),
-                IsDuplicate: true);
+        // Check by generated subdomain code
+        var tenantByCode = await _tenantInfoResolver.GetByCodeAsync(subdomainCode, ct);
+        if (tenantByCode != null)
+        {
+            _logger.LogInformation("Contact-sales tenant check matched workspace with code {TenantCode} for company {Company}", subdomainCode, company);
+            return Error.Conflict("workspace_exists", _localizer["error.workspaceExists"]);
+        }
+
+        // Check by exact company name
+        var tenantsByName = await _tenantInfoResolver.SearchAsync(company, maxResults: 10, ct);
+        var tenantByName = tenantsByName.FirstOrDefault(t => string.Equals(t.Name, company, StringComparison.OrdinalIgnoreCase));
+        if (tenantByName != null)
+        {
+            _logger.LogInformation("Contact-sales tenant check matched workspace with name {TenantName} for company {Company}", tenantByName.Name, company);
+            return Error.Conflict("workspace_exists", _localizer["error.workspaceExists"]);
+        }
+
+        // 2. Active Lead check & Colleague check
+        Guid? parentLeadId = null;
+        var activeLead = await _leadRepository.FindActiveLeadByCompanyAsync(company, ct);
+        if (activeLead != null)
+        {
+            if (string.Equals(activeLead.Email, email, StringComparison.OrdinalIgnoreCase))
+            {
+                _logger.LogInformation("Contact-sales active lead check matched exact duplicate email {Email} and company {Company} for lead {LeadId}", email, company, activeLead.Id);
+                return Error.Conflict("duplicate_lead", _localizer["error.duplicateLead"]);
+            }
+
+            // Colleague submission: link to parent lead
+            parentLeadId = activeLead.ParentLeadId ?? activeLead.Id;
+            _logger.LogInformation("Contact-sales colleague submission detected. Linking new lead to parent lead {ParentLeadId} (active lead {ActiveLeadId})", parentLeadId, activeLead.Id);
         }
 
         var countToday = await _leadRepository.CountTodayAsync(ct);
@@ -142,6 +175,7 @@ public sealed class SubmitContactSalesLeadCommandHandler
             BusinessType = request.BusinessType?.Trim().ToLowerInvariant(),
             TeamSize = request.TeamSize?.Trim(),
             PrimaryPriority = request.PrimaryPriority?.Trim().ToLowerInvariant(),
+            ParentLeadId = parentLeadId,
         };
 
         await _leadRepository.AddAsync(lead, ct);
@@ -172,7 +206,7 @@ public sealed class SubmitContactSalesLeadCommandHandler
     private async Task SendLeadEmailsAsync(PlatformLead lead, string displayEditionName, CancellationToken ct)
     {
         await SendProspectConfirmationAsync(lead, displayEditionName, ct);
-        await SendSalesTeamAlertAsync(lead, ct);
+        await SendSalesTeamAlertAsync(lead, displayEditionName, ct);
     }
 
     private async Task SendProspectConfirmationAsync(PlatformLead lead, string displayEditionName, CancellationToken ct)
@@ -188,15 +222,15 @@ public sealed class SubmitContactSalesLeadCommandHandler
                 logoUrl);
 
             await _emailSender.ForRole(EmailSenderRole.Sales).SendEmailAsync(lead.Email, subject, body, ct);
-            _logger.LogInformation("Sent prospect confirmation email to {Email}", lead.Email);
+            _logger.LogInformation("Sent prospect confirmation email for lead {LeadId}", lead.Id);
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Failed to send prospect confirmation email to {Email}", lead.Email);
+            _logger.LogWarning(ex, "Failed to send prospect confirmation email for lead {LeadId}", lead.Id);
         }
     }
 
-    private async Task SendSalesTeamAlertAsync(PlatformLead lead, CancellationToken ct)
+    private async Task SendSalesTeamAlertAsync(PlatformLead lead, string displayEditionName, CancellationToken ct)
     {
         try
         {
@@ -210,10 +244,10 @@ public sealed class SubmitContactSalesLeadCommandHandler
             var logoUrl = ScripeEmailTheme.LogoUrl(_urlResolver.GetPlatformUrl(""));
             var leadsUrl = _urlResolver.GetPlatformUrl("entitlements/leads");
             var subject = $"New Lead: {lead.CompanyName} ({lead.ContactName})";
-            var body = BuildSalesTeamAlertEmail(lead, leadsUrl, logoUrl);
+            var body = BuildSalesTeamAlertEmail(lead, displayEditionName, leadsUrl, logoUrl);
 
             await _emailSender.ForRole(EmailSenderRole.Sales).SendEmailAsync(salesEmail, subject, body, ct);
-            _logger.LogInformation("Sent sales team alert to {SalesEmail} for lead {LeadId}", salesEmail, lead.Id);
+            _logger.LogInformation("Sent sales team alert for lead {LeadId}", lead.Id);
         }
         catch (Exception ex)
         {
@@ -256,6 +290,7 @@ public sealed class SubmitContactSalesLeadCommandHandler
 
     private static string BuildSalesTeamAlertEmail(
         PlatformLead lead,
+        string displayEditionName,
         string leadsUrl,
         string? logoUrl)
     {
@@ -263,7 +298,7 @@ public sealed class SubmitContactSalesLeadCommandHandler
         var safeCompany = Html(lead.CompanyName);
         var safeEmail = Html(lead.Email);
         var safeEdition = Html(
-            string.IsNullOrWhiteSpace(lead.EditionKey) ? "Not specified" : lead.EditionKey);
+            string.IsNullOrWhiteSpace(lead.EditionKey) ? "Not specified" : displayEditionName);
         var safeTeam = Html(
             string.IsNullOrWhiteSpace(lead.TeamSize) ? "Not specified" : lead.TeamSize);
         var safePriority = Html(
@@ -314,4 +349,23 @@ public sealed class SubmitContactSalesLeadCommandHandler
 
     private static string Html(string? value) =>
         WebUtility.HtmlEncode(value ?? string.Empty) ?? string.Empty;
+
+    private static string NormalizeSubdomain(string companyName)
+    {
+        if (string.IsNullOrWhiteSpace(companyName))
+            return string.Empty;
+
+        var text = companyName.Trim().ToLowerInvariant();
+        text = Regex.Replace(text, @"\s+", "-");
+        text = Regex.Replace(text, @"[^a-z0-9-]", "");
+        text = Regex.Replace(text, @"-+", "-");
+        text = text.Trim('-');
+
+        if (text.Length > 63)
+        {
+            text = text[..63];
+        }
+
+        return text.ToUpperInvariant();
+    }
 }

@@ -90,9 +90,7 @@ public class StripeCheckoutService : IStripeCheckoutService
                         ProductData = new SessionLineItemPriceDataProductDataOptions
                         {
                             Name = $"SCRIPE {normalizedBillingCycle} Plan",
-                            Description = string.IsNullOrWhiteSpace(companyName)
-                                ? null
-                                : $"For {companyName.Trim()}",
+                            Description = null,
                         },
                     },
                 },

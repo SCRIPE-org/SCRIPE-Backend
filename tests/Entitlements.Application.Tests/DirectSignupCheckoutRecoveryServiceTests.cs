@@ -416,6 +416,49 @@ public class DirectSignupCheckoutRecoveryServiceTests
         pendingSession.TenantId.Should().Be(encryptedTenantId);
     }
 
+    [Fact]
+    public async Task RecoverPaidSession_GatewayIdentityMismatch_FailsClosed()
+    {
+        var pendingSessionId = Guid.NewGuid();
+        var pendingSession = new PendingSignupSession
+        {
+            Id = pendingSessionId,
+            SessionId = "cs_direct",
+            PaymentGateway = PaymentGatewayType.Paymob.ToString(),
+            EditionId = "enc_edition",
+            BillingCycle = "Monthly",
+            Currency = "USD",
+            ContactEmail = "buyer@example.com",
+            Status = "CheckoutCreated",
+            ExpiresAt = DateTime.UtcNow.AddHours(1),
+            IsActive = true,
+        };
+        var gatewaySession = CreatePaidGatewaySession(pendingSessionId, "enc_edition");
+        gatewaySession.Metadata["payment_gateway"] = PaymentGatewayType.Stripe.ToString();
+
+        var result = await CreateSut().RecoverPaidSessionAsync(
+            pendingSession,
+            gatewaySession,
+            retryProcessingWithoutTenant: false,
+            CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("Billing.DirectCheckoutRecoveryFailed");
+        pendingSession.Status.Should().Be("Failed");
+        pendingSession.Notes.Should().Contain("gateway did not match");
+        await _tenantProvisioner.DidNotReceive().ProvisionAsync(
+            Arg.Any<string>(),
+            Arg.Any<string?>(),
+            Arg.Any<string>(),
+            Arg.Any<string>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<decimal?>(),
+            Arg.Any<string?>(),
+            Arg.Any<CancellationToken>());
+    }
+
     private DirectSignupCheckoutRecoveryService CreateSut() =>
         new(
             _subscriptionRepo,

@@ -47,6 +47,20 @@ public interface IWebhookOrchestrator
         CancellationToken ct);
 
     /// <summary>
+    /// Records a failed tenant payment attempt without treating it as a refund.
+    /// The subscription reference may be either the internal subscription ID or
+    /// the gateway subscription/order ID.
+    /// </summary>
+    Task<Result> RecordTenantPaymentFailureAsync(
+        string subscriptionReference,
+        PaymentGatewayType gateway,
+        string gatewayTransactionId,
+        decimal amount,
+        Currency currency,
+        string failureReason,
+        CancellationToken ct);
+
+    /// <summary>
     /// Cancel a TenantSubscription by gateway subscription ID.
     /// Sets Status=Canceled, IsActive=false, dispatches event, invalidates cache.
     /// </summary>

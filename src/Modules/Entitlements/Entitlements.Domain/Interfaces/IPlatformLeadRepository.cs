@@ -41,4 +41,10 @@ public interface IPlatformLeadRepository
 
     /// <summary>Persist status/note/assignment changes.</summary>
     Task UpdateAsync(PlatformLead lead, CancellationToken ct = default);
+
+    /// <summary>
+    /// Find an active lead by exact company name. An active lead is one that is not Closed or Converted.
+    /// </summary>
+    Task<PlatformLead?> FindActiveLeadByCompanyAsync(string companyName, CancellationToken ct = default);
 }
+

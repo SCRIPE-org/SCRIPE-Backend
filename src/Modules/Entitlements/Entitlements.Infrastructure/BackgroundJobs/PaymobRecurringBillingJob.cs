@@ -1,273 +1,436 @@
-
-using Core.Application.Abstractions;
+using Core.Application.Helpers;
 using Core.Domain.Enums;
 using Core.Infrastructure.BackgroundJobs;
-using Entitlements.Application.Abstractions;  // IEntitlementsUnitOfWork, IWebhookOrchestrator
+using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using Entitlements.Infrastructure.Payment;  // PaymobPlatformCharger, PaymobChargeResult
+using Entitlements.Infrastructure.Payment;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Entitlements.Infrastructure.BackgroundJobs;
 
 /// <summary>
-/// Daily recurring billing job for Paymob subscriptions.
-///
-/// Paymob has no native subscription/recurring billing API.
-/// After initial payment, the platform captures the card token (paymob_card_token)
-/// stored in TenantSubscription.GatewayCustomerId. This job re-charges that token
-/// when a subscription renewal is due.
-///
-/// Steps for each subscription due for renewal:
-///   1. Call Paymob Pay API with saved card token
-///   2. On success → extend subscription EndDate, record PaymentTransaction
-///   3. On success (Flow B) → record CommissionLedgerEntry
-///   4. On failure → set status PastDue, start grace period, trigger dunning
-///
-/// Idempotency: Checked via PaymentTransaction.GatewayTransactionId to prevent
-///   double-charging if job runs multiple times for same renewal date.
-///
-/// Schedule: Daily at 04:00 UTC ("0 4 * * *")
-/// Provider-agnostic: IAutoRegisteredJob.
+/// Charges Paymob card-on-file tenant subscriptions. Each billing period is reserved in
+/// RecurringBillingAttempts before contacting Paymob. Unknown outcomes are reconciled by
+/// order read-back and are never charged again automatically.
 /// </summary>
-public sealed class PaymobRecurringBillingJob : IAutoRegisteredJob
+public sealed class PaymobRecurringBillingJob(
+    IServiceProvider serviceProvider,
+    ILogger<PaymobRecurringBillingJob> logger) : IAutoRegisteredJob
 {
-    private readonly IServiceProvider _serviceProvider;
-    private readonly ILogger<PaymobRecurringBillingJob> _logger;
-
-    // Currency precision map — must match PaymobPaymentGateway
-    private static readonly Dictionary<string, int> CurrencyDecimals = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["EGP"] = 2,
-        ["SAR"] = 2,
-        ["AED"] = 2,
-        ["USD"] = 2,
-        ["EUR"] = 2,
-        ["GBP"] = 2,
-        ["QAR"] = 2,
-        ["BHD"] = 3,
-        ["KWD"] = 3,
-        ["OMR"] = 3,
-        ["JOD"] = 3,
-        ["JPY"] = 0,
-        ["KRW"] = 0,
-    };
-
-    public PaymobRecurringBillingJob(IServiceProvider serviceProvider, ILogger<PaymobRecurringBillingJob> logger)
-    {
-        _serviceProvider = serviceProvider;
-        _logger = logger;
-    }
+    private static readonly TimeSpan ReconciliationDelay = TimeSpan.FromMinutes(5);
 
     public string JobId => "entitlements-paymob-recurring-billing";
-    public string CronExpression => "0 4 * * *"; // Daily at 04:00 UTC
+    public string CronExpression => "0 4 * * *";
 
     public async Task ExecuteAsync(CancellationToken ct = default)
     {
-        _logger.LogInformation("[{JobId}] Starting Paymob recurring billing cycle...", JobId);
+        logger.LogInformation("[{JobId}] Starting Paymob recurring billing cycle", JobId);
 
-        using var scope = _serviceProvider.CreateScope();
+        var reconciled = await ReconcileUncertainAttemptsAsync(ct);
+        IReadOnlyList<Guid> subscriptionIds;
+        using (var discoveryScope = serviceProvider.CreateScope())
+        {
+            var subscriptions = discoveryScope.ServiceProvider.GetRequiredService<ISubscriptionRepository>();
+            subscriptionIds = (await subscriptions.GetPaymobSubscriptionsDueForRenewalAsync(
+                DateTime.UtcNow.AddHours(24), ct)).Select(x => x.Id).ToArray();
+        }
+
+        var renewed = 0;
+        var failed = 0;
+        var review = 0;
+        foreach (var subscriptionId in subscriptionIds)
+        {
+            var result = await ProcessTenantRenewalAsync(subscriptionId, ct);
+            switch (result)
+            {
+                case RenewalResult.Succeeded:
+                case RenewalResult.AlreadyCompleted:
+                    renewed++;
+                    break;
+                case RenewalResult.RequiresReview:
+                    review++;
+                    break;
+                default:
+                    failed++;
+                    break;
+            }
+        }
+
+        logger.LogInformation(
+            "[{JobId}] Complete. Due={Due}, Renewed={Renewed}, Failed={Failed}, RequiresReview={Review}, Reconciled={Reconciled}",
+            JobId, subscriptionIds.Count, renewed, failed, review, reconciled);
+    }
+
+    private async Task<RenewalResult> ProcessTenantRenewalAsync(Guid subscriptionId, CancellationToken ct)
+    {
+        using var scope = serviceProvider.CreateScope();
         var sp = scope.ServiceProvider;
-
-        var subscriptionRepo = sp.GetRequiredService<ISubscriptionRepository>();
-        var userSubRepo = sp.GetRequiredService<IUserSubscriptionRepository>();
-        var transactionRepo = sp.GetRequiredService<IPaymentTransactionRepository>();
-        var orchestrator = sp.GetRequiredService<IWebhookOrchestrator>();
+        var subscriptions = sp.GetRequiredService<ISubscriptionRepository>();
+        var attempts = sp.GetRequiredService<IRecurringBillingAttemptRepository>();
+        var transactions = sp.GetRequiredService<IPaymentTransactionRepository>();
+        var charger = sp.GetRequiredService<IPaymobRecurringChargeClient>();
         var uow = sp.GetRequiredService<IEntitlementsUnitOfWork>();
-        var paymobHttp = sp.GetRequiredService<PaymobPlatformCharger>();  // Platform charger (no tenant ctx)
-        var emailSender = sp.GetRequiredService<IEmailSender>();
-        var contactResolver = sp.GetRequiredService<ITenantAdminEmailResolver>();
 
-        var now = DateTime.UtcNow;
-        var renewalWindowEnd = now.AddHours(24); // Renew subscriptions ending within the next 24h
+        var subscription = await subscriptions.GetPaymobSubscriptionForRenewalAsync(subscriptionId, ct);
+        if (subscription is null || subscription.IsDeleted || subscription.Status != SubscriptionStatus.Active)
+            return RenewalResult.Skipped;
 
-        // ── Flow A: Tenant platform subscriptions via Paymob ──────────────────────
-        var tenantSubs = await subscriptionRepo.GetPaymobSubscriptionsDueForRenewalAsync(renewalWindowEnd, ct);
-        _logger.LogInformation("Found {Count} Paymob tenant subscriptions due for renewal", tenantSubs.Count);
-
-        var tenantRenewed = 0;
-        var tenantFailed = 0;
-
-        foreach (var sub in tenantSubs)
+        if (subscription.PaymentGateway != PaymentGatewayType.Paymob ||
+            string.IsNullOrWhiteSpace(subscription.GatewayCustomerId) ||
+            !subscription.EndDate.HasValue)
         {
-            await ProcessTenantRenewalAsync(sub, paymobHttp, subscriptionRepo, transactionRepo, uow, now, ct);
-            tenantRenewed++;
+            return RenewalResult.Skipped;
         }
 
-        // ── Flow B: User subscriptions via Paymob (tenant marketplace plans) ──────
-        var userSubs = await userSubRepo.GetPaymobUserSubscriptionsDueForRenewalAsync(renewalWindowEnd, ct);
-        _logger.LogInformation("Found {Count} Paymob user subscriptions due for renewal", userSubs.Count);
-
-        var userRenewed = 0;
-        var userFailed = 0;
-
-        foreach (var userSub in userSubs)
+        if (subscription.Type is not (SubscriptionType.Monthly or SubscriptionType.Yearly))
         {
-            var success = await ProcessUserRenewalAsync(
-                userSub, paymobHttp, userSubRepo, orchestrator, uow, now, ct);
-            if (success) userRenewed++; else userFailed++;
+            logger.LogWarning(
+                "Paymob recurring charge skipped for unsupported subscription type. SubscriptionId={SubscriptionId}, Type={Type}",
+                subscription.Id, subscription.Type);
+            return RenewalResult.Skipped;
         }
 
-        _logger.LogInformation(
-            "[{JobId}] Complete. Tenant subs: {TR} renewed / {TF} failed. User subs: {UR} renewed / {UF} failed.",
-            JobId, tenantRenewed, tenantFailed, userRenewed, userFailed);
-    }
-
-    private async Task<bool> ProcessTenantRenewalAsync(
-        TenantSubscription sub, PaymobPlatformCharger paymobHttp,
-        ISubscriptionRepository subscriptionRepo,
-        IPaymentTransactionRepository transactionRepo,
-        IEntitlementsUnitOfWork uow, DateTime now, CancellationToken ct)
-    {
-        if (string.IsNullOrEmpty(sub.GatewayCustomerId))
+        if (subscription.TotalAmount <= 0)
         {
-            _logger.LogWarning(
-                "Paymob tenant sub {SubId} has no card token — cannot renew", sub.Id);
-            return false;
+            logger.LogError(
+                "Paymob recurring charge blocked because locked amount is invalid. SubscriptionId={SubscriptionId}",
+                subscription.Id);
+            return RenewalResult.RequiresReview;
         }
 
-        // Idempotency: Check if already renewed for this cycle
-        var cycleKey = $"paymob_renewal_{sub.Id:N}_{now:yyyyMMdd}";
-        var existingTx = await transactionRepo.GetByGatewayTransactionIdAsync(cycleKey, ct);
-        if (existingTx is not null)
+        var periodEnd = subscription.EndDate.Value;
+        var idempotencyKey = BuildIdempotencyKey(subscription.Id, periodEnd);
+        var attempt = await attempts.GetByIdempotencyKeyAsync(idempotencyKey, ct);
+        if (attempt is not null)
         {
-            _logger.LogDebug("Paymob tenant sub {SubId} already renewed today — skipping", sub.Id);
-            return true;
+            if (attempt.Status == RecurringBillingAttemptStatus.Succeeded)
+                return RenewalResult.AlreadyCompleted;
+            if (attempt.Status == RecurringBillingAttemptStatus.Failed)
+                return RenewalResult.Failed;
+            if (attempt.Status is RecurringBillingAttemptStatus.Charging or RecurringBillingAttemptStatus.RequiresReview)
+                return await ReconcileAttemptAsync(attempt, subscription, charger, transactions, uow, ct);
         }
+        else
+        {
+            attempt = new RecurringBillingAttempt
+            {
+                Id = Guid.NewGuid(),
+                TenantId = subscription.TenantId,
+                SubscriptionId = subscription.Id,
+                SubjectType = RecurringBillingSubjectType.TenantSubscription,
+                Gateway = PaymentGatewayType.Paymob,
+                IdempotencyKey = idempotencyKey,
+                BillingPeriodEndUtc = periodEnd,
+                Amount = subscription.TotalAmount,
+                Currency = subscription.Currency,
+                Status = RecurringBillingAttemptStatus.Reserved,
+                AttemptCount = 0,
+                CreatedAt = DateTime.UtcNow,
+            };
+
+            await attempts.AddAsync(attempt, ct);
+            try
+            {
+                await uow.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateException ex)
+            {
+                logger.LogWarning(ex,
+                    "Concurrent Paymob renewal reservation rejected. SubscriptionId={SubscriptionId}, IdempotencyKey={IdempotencyKey}",
+                    subscription.Id, idempotencyKey);
+                return RenewalResult.Skipped;
+            }
+        }
+
+        var currency = attempt.Currency.ToString().ToUpperInvariant();
+        var amountInSmallestUnit = CurrencyHelper.ToSmallestUnit(attempt.Amount, currency);
 
         try
         {
-            var currency = sub.Edition?.Prices?.FirstOrDefault()?.Currency.ToString() ?? "EGP";
-            var amount = sub.Edition?.Prices?.FirstOrDefault()?.Amount ?? 0m;
-            var decimals = CurrencyDecimals.GetValueOrDefault(currency.ToUpper(), 2);
-            var amountCents = (long)(amount * (decimal)Math.Pow(10, decimals));
-
-            var result = await paymobHttp.ChargeTokenAsync(sub.GatewayCustomerId!, amountCents, currency, ct);
-
-            if (result.Success)
+            if (attempt.Status == RecurringBillingAttemptStatus.Reserved)
             {
-                // Extend subscription — use BillingCycle enum
-                var billingCycle = sub.Edition?.Prices?.FirstOrDefault()?.BillingCycle;
-                sub.EndDate = billingCycle == BillingCycle.Yearly
-                    ? sub.EndDate!.Value.AddYears(1)
-                    : sub.EndDate!.Value.AddMonths(1);
-                sub.Status = SubscriptionStatus.Active;
-
-                await transactionRepo.AddAsync(new PaymentTransaction
-                {
-                    TenantId = sub.TenantId,
-                    Gateway = PaymentGatewayType.Paymob,
-                    GatewayTransactionId = result.TransactionId ?? cycleKey,
-                    Amount = amount,
-                    Currency = Enum.TryParse<Currency>(currency, true, out var cur) ? cur : Currency.USD,
-                    Status = TransactionStatus.Succeeded,
-                    ProcessedAt = now,
-                }, ct);
-
-                await uow.SaveChangesAsync(ct);
-
-                _logger.LogInformation(
-                    "Paymob tenant sub {SubId} renewed for Tenant {TenantId} until {EndDate}",
-                    sub.Id, sub.TenantId, sub.EndDate);
-
-                return true;
-            }
-            else
-            {
-                // Charge failed — start grace period
-                sub.Status = SubscriptionStatus.PastDue;
-                sub.GracePeriodEndsAt = now.AddDays(sub.Edition?.GracePeriodDays ?? 7);
-                await uow.SaveChangesAsync(ct);
-
-                _logger.LogWarning(
-                    "Paymob renewal failed for tenant sub {SubId}: {Reason}",
-                    sub.Id, result.FailureReason);
-
-                return false;
-            }
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error renewing Paymob tenant sub {SubId}", sub.Id);
-            return false;
-        }
-    }
-
-    private async Task<bool> ProcessUserRenewalAsync(
-        UserSubscription userSub, PaymobPlatformCharger paymobHttp,
-        IUserSubscriptionRepository userSubRepo,
-        IWebhookOrchestrator orchestrator,
-        IEntitlementsUnitOfWork uow, DateTime now, CancellationToken ct)
-    {
-        // ExternalRef stores the Paymob card token (aliased from ExternalCustomerId in job logic)
-        if (string.IsNullOrEmpty(userSub.ExternalRef))
-        {
-            _logger.LogWarning("User sub {SubId} has no Paymob card token", userSub.Id);
-            return false;
-        }
-
-        var cycleKey = $"paymob_user_renewal_{userSub.Id:N}_{now:yyyyMMdd}";
-
-        try
-        {
-            // TenantPlan.Prices collection: pick the active price for this subscription
-            var planPrice = userSub.TenantPlan?.Prices?.FirstOrDefault();
-            var currency = planPrice?.Currency ?? "EGP";
-            var amount = planPrice?.Amount ?? 0m;
-            var decimals = CurrencyDecimals.GetValueOrDefault(currency.ToUpper(), 2);
-            var amountCents = (long)(amount * (decimal)Math.Pow(10, decimals));
-
-            var result = await paymobHttp.ChargeTokenAsync(userSub.ExternalRef!, amountCents, currency, ct);
-
-            if (result.Success)
-            {
-                var txId = result.TransactionId ?? cycleKey;
-
-                // Extend user subscription — use BillingCycle from TenantPlanPrice
-                var isYearly = planPrice?.BillingCycle == PlanBillingCycle.Yearly;
-                userSub.ExpiresAt = isYearly
-                    ? userSub.ExpiresAt?.AddYears(1) ?? DateTime.UtcNow.AddYears(1)
-                    : userSub.ExpiresAt?.AddMonths(1) ?? DateTime.UtcNow.AddMonths(1);
-                userSub.Status = UserSubscriptionStatus.Active;
-                userSubRepo.Update(userSub);
-                await uow.SaveChangesAsync(ct);
-
-                // Record commission for platform
-                await orchestrator.RecordPostBillingCommissionAsync(
-                    tenantId: userSub.TenantId,
-                    userSubscriptionId: userSub.Id,
-                    gateway: PaymentGatewayType.Paymob,
-                    gatewayTransactionId: txId,
-                    grossAmount: amount,
-                    currency: Enum.TryParse<Currency>(currency, true, out var cur) ? cur : Currency.USD,
+                var orderId = await charger.CreateOrderAsync(
+                    amountInSmallestUnit,
+                    currency,
+                    $"scripe-recurring-{attempt.Id:N}",
                     ct);
-
-                _logger.LogInformation(
-                    "Paymob user sub {SubId} renewed for User {UserId} until {ExpiresAt}",
-                    userSub.Id, userSub.UserId, userSub.ExpiresAt);
-
-                return true;
-            }
-            else
-            {
-                // Mark user sub as expired/past due
-                userSub.Status = UserSubscriptionStatus.Expired;
-                userSubRepo.Update(userSub);
+                attempt.GatewayOrderId = orderId.ToString();
+                attempt.Status = RecurringBillingAttemptStatus.OrderCreated;
+                attempt.ConcurrencyStamp = Guid.NewGuid();
                 await uow.SaveChangesAsync(ct);
-
-                _logger.LogWarning(
-                    "Paymob user sub renewal failed for {SubId}: {Reason}",
-                    userSub.Id, result.FailureReason);
-
-                return false;
             }
+
+            if (!long.TryParse(attempt.GatewayOrderId, out var persistedOrderId))
+                return await MarkRequiresReviewAsync(attempt, "Paymob order id is missing or invalid.", uow, ct);
+
+            var paymentToken = await charger.CreatePaymentKeyAsync(
+                persistedOrderId,
+                amountInSmallestUnit,
+                currency,
+                ct);
+
+            attempt.Status = RecurringBillingAttemptStatus.Charging;
+            attempt.AttemptCount++;
+            attempt.ChargeStartedAt = DateTime.UtcNow;
+            attempt.FailureReason = null;
+            attempt.ConcurrencyStamp = Guid.NewGuid();
+            await uow.SaveChangesAsync(ct);
+
+            var charge = await charger.ChargeTokenAsync(
+                subscription.GatewayCustomerId,
+                paymentToken,
+                ct);
+
+            return charge.Outcome switch
+            {
+                PaymobChargeOutcome.Succeeded when !string.IsNullOrWhiteSpace(charge.TransactionId) =>
+                    await FinalizeSuccessAsync(attempt, subscription, charge.TransactionId, transactions, uow, ct),
+                PaymobChargeOutcome.Declined =>
+                    await FinalizeFailureAsync(attempt, subscription, charge.TransactionId,
+                        charge.FailureReason ?? "Payment declined by Paymob.", transactions, uow, ct),
+                _ => await MarkRequiresReviewAsync(
+                    attempt,
+                    charge.FailureReason ?? "Paymob charge outcome is unknown.",
+                    uow,
+                    ct),
+            };
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error renewing Paymob user sub {SubId}", userSub.Id);
-            return false;
+            logger.LogError(ex,
+                "Paymob renewal failed before a confirmed charge outcome. SubscriptionId={SubscriptionId}, AttemptId={AttemptId}",
+                subscription.Id, attempt.Id);
+
+            if (attempt.Status == RecurringBillingAttemptStatus.Charging)
+            {
+                return await MarkRequiresReviewAsync(
+                    attempt,
+                    "Paymob charge outcome is unknown after an internal failure.",
+                    uow,
+                    ct);
+            }
+
+            attempt.FailureReason = Sanitize(ex.Message);
+            attempt.ConcurrencyStamp = Guid.NewGuid();
+            await uow.SaveChangesAsync(ct);
+            return RenewalResult.Failed;
         }
+    }
+
+    private async Task<int> ReconcileUncertainAttemptsAsync(CancellationToken ct)
+    {
+        using var scope = serviceProvider.CreateScope();
+        var sp = scope.ServiceProvider;
+        var attempts = sp.GetRequiredService<IRecurringBillingAttemptRepository>();
+        var subscriptions = sp.GetRequiredService<ISubscriptionRepository>();
+        var transactions = sp.GetRequiredService<IPaymentTransactionRepository>();
+        var charger = sp.GetRequiredService<IPaymobRecurringChargeClient>();
+        var uow = sp.GetRequiredService<IEntitlementsUnitOfWork>();
+
+        var unresolved = await attempts.GetUnresolvedAsync(
+            PaymentGatewayType.Paymob,
+            DateTime.UtcNow.Subtract(ReconciliationDelay),
+            200,
+            ct);
+
+        var resolved = 0;
+        foreach (var attempt in unresolved)
+        {
+            if (attempt.SubjectType != RecurringBillingSubjectType.TenantSubscription)
+                continue;
+
+            var subscription = await subscriptions.GetPaymobSubscriptionForRenewalAsync(attempt.SubscriptionId, ct);
+            if (subscription is null)
+            {
+                await MarkRequiresReviewAsync(attempt, "Subscription no longer exists.", uow, ct);
+                continue;
+            }
+
+            try
+            {
+                var result = await ReconcileAttemptAsync(attempt, subscription, charger, transactions, uow, ct);
+                if (result is RenewalResult.Succeeded or RenewalResult.Failed)
+                    resolved++;
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                logger.LogInformation(
+                    "Concurrent Paymob reconciliation already changed attempt {AttemptId}",
+                    attempt.Id);
+            }
+            catch (DbUpdateException ex)
+            {
+                logger.LogWarning(ex,
+                    "Concurrent Paymob reconciliation hit a durable uniqueness guard. AttemptId={AttemptId}",
+                    attempt.Id);
+            }
+        }
+
+        return resolved;
+    }
+
+    private async Task<RenewalResult> ReconcileAttemptAsync(
+        RecurringBillingAttempt attempt,
+        TenantSubscription subscription,
+        IPaymobRecurringChargeClient charger,
+        IPaymentTransactionRepository transactions,
+        IEntitlementsUnitOfWork uow,
+        CancellationToken ct)
+    {
+        if (!long.TryParse(attempt.GatewayOrderId, out var orderId))
+            return await MarkRequiresReviewAsync(attempt, "Cannot reconcile without a Paymob order id.", uow, ct);
+
+        var currency = attempt.Currency.ToString().ToUpperInvariant();
+        var status = await charger.GetOrderStatusAsync(
+            orderId,
+            CurrencyHelper.ToSmallestUnit(attempt.Amount, currency),
+            currency,
+            ct);
+        attempt.LastReconciledAt = DateTime.UtcNow;
+
+        return status.State switch
+        {
+            PaymobOrderState.Succeeded when !string.IsNullOrWhiteSpace(status.TransactionId) =>
+                await FinalizeSuccessAsync(attempt, subscription, status.TransactionId, transactions, uow, ct),
+            PaymobOrderState.Failed =>
+                await FinalizeFailureAsync(attempt, subscription, status.TransactionId,
+                    status.FailureReason ?? "Payment declined by Paymob.", transactions, uow, ct),
+            PaymobOrderState.Mismatch =>
+                await MarkRequiresReviewAsync(attempt, "Paymob order amount or currency mismatch.", uow, ct),
+            _ => await MarkRequiresReviewAsync(
+                attempt,
+                status.FailureReason ?? "Paymob order is not in a terminal state.",
+                uow,
+                ct),
+        };
+    }
+
+    private static async Task<RenewalResult> FinalizeSuccessAsync(
+        RecurringBillingAttempt attempt,
+        TenantSubscription subscription,
+        string transactionId,
+        IPaymentTransactionRepository transactions,
+        IEntitlementsUnitOfWork uow,
+        CancellationToken ct)
+    {
+        if (attempt.Status == RecurringBillingAttemptStatus.Succeeded)
+            return RenewalResult.AlreadyCompleted;
+
+        var existingTransaction = await transactions.GetByGatewayTransactionIdAsync(transactionId, ct);
+        if (existingTransaction is null)
+        {
+            await transactions.AddAsync(new PaymentTransaction
+            {
+                TenantId = subscription.TenantId,
+                Gateway = PaymentGatewayType.Paymob,
+                GatewayTransactionId = transactionId,
+                Amount = attempt.Amount,
+                Currency = attempt.Currency,
+                Status = TransactionStatus.Succeeded,
+                ProcessedAt = DateTime.UtcNow,
+            }, ct);
+        }
+
+        if (subscription.EndDate == attempt.BillingPeriodEndUtc)
+        {
+            subscription.EndDate = subscription.Type == SubscriptionType.Yearly
+                ? attempt.BillingPeriodEndUtc.AddYears(1)
+                : attempt.BillingPeriodEndUtc.AddMonths(1);
+        }
+
+        subscription.Status = SubscriptionStatus.Active;
+        subscription.IsActive = true;
+        subscription.GracePeriodEndsAt = null;
+        subscription.ConcurrencyStamp = Guid.NewGuid();
+
+        attempt.Status = RecurringBillingAttemptStatus.Succeeded;
+        attempt.GatewayTransactionId = transactionId;
+        attempt.FailureReason = null;
+        attempt.CompletedAt = DateTime.UtcNow;
+        attempt.ConcurrencyStamp = Guid.NewGuid();
+        await uow.SaveChangesAsync(ct);
+        return RenewalResult.Succeeded;
+    }
+
+    private static async Task<RenewalResult> FinalizeFailureAsync(
+        RecurringBillingAttempt attempt,
+        TenantSubscription subscription,
+        string? transactionId,
+        string reason,
+        IPaymentTransactionRepository transactions,
+        IEntitlementsUnitOfWork uow,
+        CancellationToken ct)
+    {
+        var safeReason = Sanitize(reason);
+        var auditTransactionId = string.IsNullOrWhiteSpace(transactionId)
+            ? $"paymob-declined-{attempt.Id:N}"
+            : transactionId;
+        if (await transactions.GetByGatewayTransactionIdAsync(auditTransactionId, ct) is null)
+        {
+            await transactions.AddAsync(new PaymentTransaction
+            {
+                TenantId = subscription.TenantId,
+                Gateway = PaymentGatewayType.Paymob,
+                GatewayTransactionId = auditTransactionId,
+                Amount = attempt.Amount,
+                Currency = attempt.Currency,
+                Status = TransactionStatus.Failed,
+                FailureReason = safeReason,
+                ProcessedAt = DateTime.UtcNow,
+            }, ct);
+        }
+
+        subscription.Status = SubscriptionStatus.PastDue;
+        subscription.GracePeriodEndsAt = DateTime.UtcNow.AddDays(subscription.Edition?.GracePeriodDays ?? 7);
+        subscription.ConcurrencyStamp = Guid.NewGuid();
+
+        attempt.Status = RecurringBillingAttemptStatus.Failed;
+        attempt.GatewayTransactionId = transactionId;
+        attempt.FailureReason = safeReason;
+        attempt.CompletedAt = DateTime.UtcNow;
+        attempt.ConcurrencyStamp = Guid.NewGuid();
+        await uow.SaveChangesAsync(ct);
+        return RenewalResult.Failed;
+    }
+
+    private static async Task<RenewalResult> MarkRequiresReviewAsync(
+        RecurringBillingAttempt attempt,
+        string reason,
+        IEntitlementsUnitOfWork uow,
+        CancellationToken ct)
+    {
+        attempt.Status = RecurringBillingAttemptStatus.RequiresReview;
+        attempt.FailureReason = Sanitize(reason);
+        attempt.LastReconciledAt = DateTime.UtcNow;
+        attempt.ConcurrencyStamp = Guid.NewGuid();
+        await uow.SaveChangesAsync(ct);
+        return RenewalResult.RequiresReview;
+    }
+
+    private static string BuildIdempotencyKey(Guid subscriptionId, DateTime periodEndUtc) =>
+        $"paymob:tenant-renewal:{subscriptionId:N}:{periodEndUtc.ToUniversalTime().Ticks}";
+
+    private static string Sanitize(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return "Payment processing failed.";
+        var sanitized = value.Replace("\r", " ").Replace("\n", " ").Trim();
+        return sanitized.Length <= 1000 ? sanitized : sanitized[..1000];
+    }
+
+    private enum RenewalResult
+    {
+        Skipped,
+        Succeeded,
+        AlreadyCompleted,
+        Failed,
+        RequiresReview,
     }
 }
-// PaymobChargeResult is defined in Entitlements.Infrastructure.Payment.PaymobPlatformCharger

@@ -49,14 +49,11 @@ public sealed class DevEmailSender : IEmailSender
     )
     {
         _logger.LogInformation(
-            "[DEV EMAIL] Role: {Role} | To: {To}, CC: {Cc}, BCC: {Bcc}, Attachments: {AttCount}, Subject: {Subject}, Body: {Body}",
+            "[DEV EMAIL] Role: {Role} | CC: {CcCount}, BCC: {BccCount}, Attachments: {AttCount}",
             _role,
-            recipient,
-            cc != null ? string.Join(", ", cc) : "(none)",
-            bcc != null ? string.Join(", ", bcc) : "(none)",
-            attachments?.Count() ?? 0,
-            subject,
-            body
+            cc?.Count() ?? 0,
+            bcc?.Count() ?? 0,
+            attachments?.Count() ?? 0
         );
         return Task.CompletedTask;
     }
@@ -69,11 +66,9 @@ public sealed class DevEmailSender : IEmailSender
     )
     {
         _logger.LogInformation(
-            "[DEV EMAIL] Role: {Role} | To: {To}, Template: {Template}, Data: {Data}",
+            "[DEV EMAIL] Role: {Role} | Template: {Template}",
             _role,
-            recipient,
-            templateName,
-            string.Join(", ", templateData.Select(kv => $"{kv.Key}={kv.Value}"))
+            templateName
         );
         return Task.CompletedTask;
     }

@@ -57,7 +57,7 @@ public class PendingSignupReaperJobTests
             .Returns(Array.Empty<SignupSession>());
         _sessions.GetStaleByStatusAsync(SignupSessionStatus.Pending, Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
             .Returns(Array.Empty<SignupSession>());
-        
+
         _tenantRepository.GetByIdAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns(tenant);
 

@@ -27,6 +27,7 @@ public sealed class ConvertLeadToTenantCommandHandler
     private readonly IPlatformLeadRepository _leadRepository;
     private readonly IEditionRepository _editionRepository;
     private readonly ILeadActivityRepository _activityRepository;
+    private readonly IFeatureOverrideRepository _featureOverrideRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly ITenantProvisioner _tenantProvisioner;
@@ -37,6 +38,7 @@ public sealed class ConvertLeadToTenantCommandHandler
         IPlatformLeadRepository leadRepository,
         IEditionRepository editionRepository,
         ILeadActivityRepository activityRepository,
+        IFeatureOverrideRepository featureOverrideRepository,
         IIdEncryptionService idEncryption,
         IEntitlementsUnitOfWork unitOfWork,
         ITenantProvisioner tenantProvisioner,
@@ -46,6 +48,7 @@ public sealed class ConvertLeadToTenantCommandHandler
         _leadRepository = leadRepository;
         _editionRepository = editionRepository;
         _activityRepository = activityRepository;
+        _featureOverrideRepository = featureOverrideRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _tenantProvisioner = tenantProvisioner;
@@ -155,7 +158,7 @@ public sealed class ConvertLeadToTenantCommandHandler
             Type = LeadActivityType.Converted,
             Summary = $"Lead converted to tenant {provisionResult.TenantId}",
             Note = string.IsNullOrWhiteSpace(request.ConversionNote) ? null : request.ConversionNote.Trim(),
-            FromStatus = priorStatus,   // real prior status, not hardcoded Qualified
+            FromStatus = priorStatus,
             ToStatus = LeadStatus.Converted,
             ActorAdminId = (_currentUser.IsAuthenticated && _currentUser.Id.HasValue)
                 ? _idEncryption.Encrypt(_currentUser.Id.Value)
@@ -163,6 +166,14 @@ public sealed class ConvertLeadToTenantCommandHandler
             ActorName = _currentUser.IsAuthenticated ? (_currentUser.Username ?? "Admin") : "System",
             OccurredAt = DateTime.UtcNow,
         }, ct);
+
+        // ── 5. Apply Feature Overrides (non-fatal) ────────────────────────────
+        string? overrideWarning = null;
+        if (request.FeatureOverrides is { Count: > 0 })
+        {
+            overrideWarning = await ApplyFeatureOverridesAsync(
+                provisionResult.TenantId, request.FeatureOverrides, ct);
+        }
 
         // saga compensation: if saving the lead update fails AFTER the tenant was already
         // created we log a critical alert so ops can reconcile rather than silently orphan
@@ -190,8 +201,90 @@ public sealed class ConvertLeadToTenantCommandHandler
             AdminEmail: provisionResult.AdminEmail,
             AccountSetupUrl: provisionResult.AccountSetupUrl,
             SubscriptionId: provisionResult.SubscriptionId,
-            EditionAssignmentError: provisionResult.EditionAssignmentError
+            EditionAssignmentError: provisionResult.EditionAssignmentError ?? overrideWarning
         );
+    }
+
+    // ── Feature Override Application ─────────────────────────────────────────
+
+    /// <summary>
+    /// Decrypts and applies each feature override to the newly provisioned tenant.
+    /// Non-fatal: if any override fails, we log a warning and continue.
+    /// Returns a non-null warning string if any overrides could not be applied.
+    /// </summary>
+    private async Task<string?> ApplyFeatureOverridesAsync(
+        string encryptedTenantId,
+        Dictionary<string, string> overrides,
+        CancellationToken ct)
+    {
+        var tenantId = _idEncryption.Decrypt(encryptedTenantId);
+        if (tenantId == Guid.Empty)
+        {
+            _logger.LogWarning("Feature overrides skipped: could not decrypt tenant ID {EncTenantId}",
+                encryptedTenantId);
+            return "Feature overrides could not be applied (invalid tenant ID).";
+        }
+
+        var applied = 0;
+        var failed = 0;
+        var actorAdminId = (_currentUser.IsAuthenticated && _currentUser.Id.HasValue)
+            ? _currentUser.Id.Value
+            : (Guid?)null;
+
+        foreach (var (encryptedFeatureId, value) in overrides)
+        {
+            try
+            {
+                var featureId = _idEncryption.Decrypt(encryptedFeatureId);
+                if (featureId == Guid.Empty)
+                {
+                    _logger.LogWarning("Skipping override for unresolvable feature key: {Key}", encryptedFeatureId);
+                    failed++;
+                    continue;
+                }
+
+                // Upsert: find existing (possibly soft-deleted) override or create new.
+                var existing = await _featureOverrideRepository
+                    .GetByTenantAndFeatureAsync(tenantId, featureId, includeDeleted: true, ct: ct);
+
+                if (existing != null)
+                {
+                    existing.Value = value.Trim();
+                    existing.IsDeleted = false;
+                    existing.DeletedAt = null;
+                    existing.Reason = "Applied during lead conversion";
+                    _featureOverrideRepository.Update(existing);
+                }
+                else
+                {
+                    var newOverride = new TenantFeatureOverride
+                    {
+                        TenantId = tenantId,
+                        FeatureId = featureId,
+                        Value = value.Trim(),
+                        Reason = "Applied during lead conversion",
+                    };
+                    await _featureOverrideRepository.AddAsync(newOverride, ct);
+                }
+
+                applied++;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex,
+                    "Failed to apply feature override {Key}={Value} for tenant {TenantId}",
+                    encryptedFeatureId, value, encryptedTenantId);
+                failed++;
+            }
+        }
+
+        _logger.LogInformation(
+            "Feature overrides applied: {Applied} succeeded, {Failed} failed for tenant {TenantId}",
+            applied, failed, encryptedTenantId);
+
+        return failed > 0
+            ? $"{failed} feature override(s) could not be applied. {applied} applied successfully."
+            : null;
     }
 
     /// <summary>
@@ -206,11 +299,11 @@ public sealed class ConvertLeadToTenantCommandHandler
 
         // Map legacy names to system-default categories/tiers
         if (normalizedKey == "standard" || normalizedKey == "professional" || normalizedKey == "pro")
-            normalizedKey = "general-standard";
-        else if (normalizedKey == "enterprise" || normalizedKey == "ultra")
+            normalizedKey = "general-pro";
+        else if (normalizedKey == "ultra")
+            normalizedKey = "general-ultra";
+        else if (normalizedKey == "enterprise" || normalizedKey == "ultimate")
             normalizedKey = "general-enterprise";
-        else if (normalizedKey == "ultimate")
-            normalizedKey = "general-ultimate";
         else if (normalizedKey == "free")
             normalizedKey = "general-free";
 

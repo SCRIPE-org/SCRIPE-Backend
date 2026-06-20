@@ -99,7 +99,9 @@ public sealed class OtpService : IOtpService
         // Increment attempts
         otp.Attempts++;
 
-        if (otp.Code != code)
+        var storedBytes = System.Text.Encoding.UTF8.GetBytes(otp.Code.PadRight(code.Length, '\0'));
+        var inputBytes  = System.Text.Encoding.UTF8.GetBytes(code.PadRight(otp.Code.Length, '\0'));
+        if (!CryptographicOperations.FixedTimeEquals(storedBytes, inputBytes))
         {
             await _unitOfWork.SaveChangesAsync(ct);
             var remaining = otp.MaxAttempts - otp.Attempts;
@@ -138,10 +140,11 @@ public sealed class OtpService : IOtpService
         if (otp.Attempts >= otp.MaxAttempts)
             return new OtpVerificationResult(false, "Maximum verification attempts exceeded", 0);
 
-        if (otp.Code != code)
+        var storedBytes = System.Text.Encoding.UTF8.GetBytes(otp.Code.PadRight(code.Length, '\0'));
+        var inputBytes  = System.Text.Encoding.UTF8.GetBytes(code.PadRight(otp.Code.Length, '\0'));
+        if (!CryptographicOperations.FixedTimeEquals(storedBytes, inputBytes))
         {
-            // Only count wrong guesses — valid peeks (e.g. page reload with the correct
-            // URL token) must not burn attempt slots or the user gets locked after 5 reloads.
+            // PeekOtpAsync counts wrong guesses but does NOT invalidate — only VerifyOtpAsync does.
             otp.Attempts++;
             await _unitOfWork.SaveChangesAsync(ct);
             var remaining = otp.MaxAttempts - otp.Attempts;

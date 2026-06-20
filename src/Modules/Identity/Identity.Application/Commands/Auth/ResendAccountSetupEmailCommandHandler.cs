@@ -131,13 +131,13 @@ public sealed class ResendAccountSetupEmailCommandHandler : IRequestHandler<Rese
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "Failed to resend account setup email to {Email}", admin.Email);
+                _logger.LogWarning(ex, "Failed to resend account setup email for admin {AdminId}", adminId);
             }
         }, CancellationToken.None);
 
         _logger.LogInformation(
-            "Resent account setup email to {Email} for admin {AdminId}",
-            admin.Email, adminId
+            "Resent account setup email for admin {AdminId}",
+            adminId
         );
 
         return Result.Success();

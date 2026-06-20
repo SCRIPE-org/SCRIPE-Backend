@@ -33,8 +33,9 @@ public interface ICommissionLedgerRepository
     Task AddAsync(CommissionLedgerEntry entry, CancellationToken cancellationToken = default);
     Task AddRangeAsync(IEnumerable<CommissionLedgerEntry> entries, CancellationToken cancellationToken = default);
 
-    /// <summary>Mark all entries in a list as Invoiced (batch update).</summary>
-    Task MarkAsInvoicedAsync(IEnumerable<Guid> entryIds, Guid invoiceId, CancellationToken cancellationToken = default);
+    /// <summary>Atomically claims still-unbilled entries and returns affected row count.</summary>
+    Task<int> MarkAsInvoicedAsync(
+        IEnumerable<Guid> entryIds, Guid invoiceId, CancellationToken cancellationToken = default);
 
     /// <summary>Mark all entries in a list as Paid (batch update).</summary>
     Task MarkAsPaidAsync(IEnumerable<Guid> entryIds, CancellationToken cancellationToken = default);

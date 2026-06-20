@@ -6,6 +6,7 @@ using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Commands.Admin;
 
@@ -21,6 +22,8 @@ public sealed class ChangeAdminPasswordCommandHandler : IRequestHandler<ChangeAd
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
     private readonly IAuditService _auditService;
+    private readonly IRefreshTokenRepository _refreshTokenRepository;
+    private readonly ILogger<ChangeAdminPasswordCommandHandler> _logger;
     private readonly ILocalizer _l;
 
     public ChangeAdminPasswordCommandHandler(
@@ -31,6 +34,8 @@ public sealed class ChangeAdminPasswordCommandHandler : IRequestHandler<ChangeAd
         IIdentityUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
         IAuditService auditService,
+        IRefreshTokenRepository refreshTokenRepository,
+        ILogger<ChangeAdminPasswordCommandHandler> logger,
         ILocalizer localizer
     )
     {
@@ -41,6 +46,8 @@ public sealed class ChangeAdminPasswordCommandHandler : IRequestHandler<ChangeAd
         _unitOfWork = unitOfWork;
         _dataScopeService = dataScopeService;
         _auditService = auditService;
+        _refreshTokenRepository = refreshTokenRepository;
+        _logger = logger;
         _l = localizer;
     }
 
@@ -124,6 +131,20 @@ public sealed class ChangeAdminPasswordCommandHandler : IRequestHandler<ChangeAd
         admin.PasswordHash = _passwordHasher.Hash(request.NewPassword);
         admin.PasswordLastChanged = DateTime.UtcNow;
         admin.MustChangePassword = false; // Clear forced change flag
+
+        // OWASP ASVS V3.3.3: Invalidate ALL active sessions on password change.
+        // If an attacker stole a refresh token before the password change,
+        // revoking all sessions ensures they lose access immediately.
+        await _refreshTokenRepository.RevokeAllForAdminAsync(
+            admin.Id,
+            "Password changed — all sessions revoked (OWASP V3.3.3)",
+            ct
+        );
+        _logger.LogInformation(
+            "All sessions revoked for admin {AdminId} after password change",
+            id
+        );
+
         await _unitOfWork.SaveChangesAsync(ct);
 
         await _auditService.LogSecurityEventAsync(

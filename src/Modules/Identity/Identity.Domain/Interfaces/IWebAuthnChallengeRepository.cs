@@ -17,6 +17,14 @@ public interface IWebAuthnChallengeRepository : IRepository<WebAuthnChallenge, G
         CancellationToken ct = default);
 
     /// <summary>
+    /// Get a valid challenge by the exact challenge string.
+    /// </summary>
+    Task<WebAuthnChallenge?> GetByChallengeAsync(
+        string challengeBase64,
+        string ceremonyType,
+        CancellationToken ct = default);
+
+    /// <summary>
     /// Mark a challenge as used (single-use enforcement).
     /// </summary>
     Task MarkAsUsedAsync(Guid challengeId, CancellationToken ct = default);

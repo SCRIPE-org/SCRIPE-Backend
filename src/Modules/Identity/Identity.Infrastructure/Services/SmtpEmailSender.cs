@@ -142,22 +142,36 @@ public sealed class SmtpEmailSender : IEmailSender
             }
         }
 
+        // RFC 2369 / RFC 8058 — required by Gmail & Yahoo 2024 bulk sender rules
+        // One-Click unsubscribe enables Gmail's Unsubscribe button in the UI
+        message.Headers.Add(
+            "List-Unsubscribe",
+            "<mailto:unsubscribe@scripe.org?subject=unsubscribe>, <https://scripe.org/unsubscribe>"
+        );
+        message.Headers.Add("List-Unsubscribe-Post", "List-Unsubscribe=One-Click");
+
+        // RFC 5322 — unique message ID per email; used by spam filters and support tracing
+        message.Headers.Add("Message-ID", $"<{Guid.NewGuid():N}@scripe.org>");
+
+        // RFC 5321 — bounce return address; delivery failures go here, not to the From: alias
+        message.Headers.Add("Return-Path", "bounce@scripe.org");
+
+        // Mailer identification for postmaster tools
+        message.Headers.Add("X-Mailer", "SCRIPE Platform v1.0");
+
         try
         {
             await client.SendMailAsync(message, cancellationToken);
             _logger.LogInformation(
-                "Email sent to {To} from {From} (CC: {CcCount}, BCC: {BccCount}, Attachments: {AttCount}) with subject: {Subject}",
-                recipient,
-                fromEmail,
+                "Email sent from configured sender (CC: {CcCount}, BCC: {BccCount}, Attachments: {AttCount})",
                 message.CC.Count,
                 message.Bcc.Count,
-                message.Attachments.Count,
-                subject
+                message.Attachments.Count
             );
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to send email to {To}", recipient);
+            _logger.LogError(ex, "Failed to send email");
             throw;
         }
     }

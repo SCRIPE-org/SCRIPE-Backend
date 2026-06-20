@@ -225,10 +225,8 @@ public sealed class SendManualEmailCommandHandler : IRequestHandler<SendManualEm
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         _logger.LogInformation(
-            "Manual email queued: Id={Id}, To={To}, Subject={Subject}, ScheduledAt={ScheduledAt}, Attachments={AttachmentCount}, CC={CcCount}, BCC={BccCount}, SentBy={AdminId}",
+            "Manual email queued: Id={Id}, ScheduledAt={ScheduledAt}, Attachments={AttachmentCount}, CC={CcCount}, BCC={BccCount}, SentBy={AdminId}",
             logEntry.Id,
-            request.RecipientEmail,
-            subject,
             scheduledAt,
             request.Attachments?.Count ?? 0,
             request.Cc?.Count ?? 0,

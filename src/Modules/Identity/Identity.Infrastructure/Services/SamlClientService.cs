@@ -1,4 +1,5 @@
 using System.Security.Cryptography.X509Certificates;
+using Core.Application.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using ITfoxtec.Identity.Saml2;
@@ -16,10 +17,15 @@ namespace Identity.Infrastructure.Services;
 public class SamlClientService : ISamlClientService
 {
     private readonly IHttpContextAccessor _httpContextAccessor;
+    private readonly IIdEncryptionService _idEncryption;
 
-    public SamlClientService(IHttpContextAccessor httpContextAccessor)
+    public SamlClientService(
+        IHttpContextAccessor httpContextAccessor,
+        IIdEncryptionService idEncryption
+    )
     {
         _httpContextAccessor = httpContextAccessor;
+        _idEncryption = idEncryption;
     }
 
     public Task<IActionResult> CreateLoginRequestAsync(
@@ -35,7 +41,7 @@ public class SamlClientService : ISamlClientService
         var saml2AuthnRequest = new Saml2AuthnRequest(config)
         {
             AssertionConsumerServiceUrl = new Uri(
-                $"{request.Scheme}://{request.Host}/api/v1/auth/saml/acs"
+                $"{request.Scheme}://{request.Host}/api/v1/auth/saml/acs/{_idEncryption.Encrypt(provider.Id)}"
             ),
         };
 

@@ -7,6 +7,7 @@ public sealed class UpdateAnswerOptionCommandValidator : AbstractValidator<Updat
 {
     public UpdateAnswerOptionCommandValidator()
     {
+        RuleFor(x => x.QuestionId).NotEmpty();
         RuleFor(x => x.OptionId).NotEmpty();
         RuleFor(x => x.Value).NotEmpty().MaximumLength(200);
         RuleFor(x => x.LabelEn).NotEmpty().MaximumLength(500);

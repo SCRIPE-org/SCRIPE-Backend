@@ -153,8 +153,8 @@ public sealed class UserSubscriptionPaymentEmailHandler
                 cc: null, bcc: null, attachments: attachments, cancellationToken: ct);
 
             _logger.LogInformation(
-                "Subscription email sent to {Email} for {PlanName} (Receipt: {Receipt}, Brand: {Brand})",
-                userInfo.Email, planName, receiptNumber, brandName);
+                "Subscription email sent for subscription {SubscriptionId} (Receipt: {Receipt})",
+                @event.UserSubscriptionId, receiptNumber);
         }
         catch (Exception ex)
         {

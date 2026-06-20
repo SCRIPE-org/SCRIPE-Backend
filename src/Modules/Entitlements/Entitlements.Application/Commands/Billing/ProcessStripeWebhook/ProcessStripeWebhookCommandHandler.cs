@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
+using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -17,20 +18,20 @@ namespace Entitlements.Application.Commands.Billing.ProcessStripeWebhook;
 /// </summary>
 public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<ProcessStripeWebhookCommand, Result>
 {
-    private readonly IPaymentGateway _paymentGateway;
+    private readonly IPaymentGatewayResolver _paymentGatewayResolver;
     private readonly IStripeEventLogRepository _stripeEventLogRepo;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly IStripeWebhookEventProcessor _processor;
     private readonly ILogger<ProcessStripeWebhookCommandHandler> _logger;
 
     public ProcessStripeWebhookCommandHandler(
-        IPaymentGateway paymentGateway,
+        IPaymentGatewayResolver paymentGatewayResolver,
         IStripeEventLogRepository stripeEventLogRepo,
         IEntitlementsUnitOfWork unitOfWork,
         IStripeWebhookEventProcessor processor,
         ILogger<ProcessStripeWebhookCommandHandler> logger)
     {
-        _paymentGateway = paymentGateway;
+        _paymentGatewayResolver = paymentGatewayResolver;
         _stripeEventLogRepo = stripeEventLogRepo;
         _unitOfWork = unitOfWork;
         _processor = processor;
@@ -39,7 +40,8 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
 
     public async Task<Result> Handle(ProcessStripeWebhookCommand request, CancellationToken ct)
     {
-        var verification = await _paymentGateway.VerifyWebhookAsync(
+        var stripeGateway = _paymentGatewayResolver.Resolve(PaymentGatewayType.Stripe);
+        var verification = await stripeGateway.VerifyWebhookAsync(
             request.Payload, request.SignatureHeader, ct);
 
         if (!verification.IsValid)
@@ -83,6 +85,7 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
                 existing.Status = "Processing";
                 existing.ErrorMessage = null;
                 existing.SafeMetadataJson = StripeWebhookSafeMetadata.Serialize(verification.Metadata);
+                existing.AttemptCount = Math.Max(1, existing.AttemptCount) + 1;
                 existing.ProcessedAt = DateTime.UtcNow;
                 _stripeEventLogRepo.Update(existing);
                 await _unitOfWork.SaveChangesAsync(ct);
@@ -113,6 +116,7 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
             StripeEventId = verification.EventId,
             EventType = verification.EventType,
             Status = "Processing",
+            AttemptCount = 1,
             SafeMetadataJson = StripeWebhookSafeMetadata.Serialize(verification.Metadata),
             ProcessedAt = DateTime.UtcNow,
             IsActive = true,

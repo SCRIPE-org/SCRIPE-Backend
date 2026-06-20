@@ -100,8 +100,8 @@ public sealed class SendInvoiceEmailCommandHandler : IRequestHandler<SendInvoice
             cancellationToken: ct);
 
         _logger.LogInformation(
-            "Invoice email sent to {Email} for Invoice {InvoiceNumber}",
-            recipientEmail, invoice.InvoiceNumber);
+            "Invoice email sent for Invoice {InvoiceNumber}",
+            invoice.InvoiceNumber);
 
         return Result.Success();
     }

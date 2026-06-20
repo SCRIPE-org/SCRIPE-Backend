@@ -483,7 +483,7 @@ public class StripePaymentGateway : IPaymentGateway
     {
         EnsureEnabled();
 
-        _logger.LogInformation("Creating Stripe customer for {Email}", email);
+        _logger.LogInformation("Creating Stripe customer");
 
         try
         {
@@ -496,8 +496,8 @@ public class StripePaymentGateway : IPaymentGateway
             }, cancellationToken: ct);
 
             _logger.LogInformation(
-                "Stripe customer created: {CustomerId} for {Email}",
-                customer.Id, email);
+                "Stripe customer created: {CustomerId}",
+                customer.Id);
 
             return new CreateCustomerResult
             {
@@ -507,8 +507,8 @@ public class StripePaymentGateway : IPaymentGateway
         catch (StripeException ex)
         {
             _logger.LogError(ex,
-                "Stripe customer creation failed for {Email}: {Message}",
-                email, ex.Message);
+                "Stripe customer creation failed: {Message}",
+                ex.Message);
             throw;
         }
     }
@@ -672,8 +672,8 @@ public class StripePaymentGateway : IPaymentGateway
             return;
 
         var normalizedPrefix = prefix.Trim();
-        metadata[StripeMetadataKeys.SubscriptionId(normalizedPrefix)] = request.SubscriptionId.ToString();
-        metadata[StripeMetadataKeys.TenantId(normalizedPrefix)] = request.TenantId.ToString();
-        metadata[StripeMetadataKeys.EditionId(normalizedPrefix)] = request.EditionId.ToString();
+        metadata.TryAdd(StripeMetadataKeys.SubscriptionId(normalizedPrefix), request.SubscriptionId.ToString());
+        metadata.TryAdd(StripeMetadataKeys.TenantId(normalizedPrefix), request.TenantId.ToString());
+        metadata.TryAdd(StripeMetadataKeys.EditionId(normalizedPrefix), request.EditionId.ToString());
     }
 }

@@ -17,6 +17,7 @@ public sealed class CommissionLedgerRepository : ICommissionLedgerRepository
     public async Task<IReadOnlyList<CommissionLedgerEntry>> GetUnbilledByTenantAsync(
         Guid tenantId, CancellationToken ct = default)
         => await _db.CommissionLedgerEntries
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(e => e.TenantId == tenantId && e.Status == CommissionLedgerStatus.Unbilled && !e.IsDeleted)
             .OrderBy(e => e.CreatedAt)
@@ -24,6 +25,7 @@ public sealed class CommissionLedgerRepository : ICommissionLedgerRepository
 
     public async Task<IReadOnlyList<CommissionLedgerEntry>> GetAllUnbilledAsync(CancellationToken ct = default)
         => await _db.CommissionLedgerEntries
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(e => e.Status == CommissionLedgerStatus.Unbilled && !e.IsDeleted)
             .OrderBy(e => e.TenantId).ThenBy(e => e.CreatedAt)
@@ -33,6 +35,7 @@ public sealed class CommissionLedgerRepository : ICommissionLedgerRepository
         Guid tenantId, Currency currency, CancellationToken ct = default)
     {
         var total = await _db.CommissionLedgerEntries
+            .IgnoreQueryFilters()
             .Where(e => e.TenantId == tenantId && e.Currency == currency &&
                         e.Status == CommissionLedgerStatus.Unbilled && !e.IsDeleted)
             .SumAsync(e => (decimal?)e.CommissionAmount, ct);
@@ -42,6 +45,7 @@ public sealed class CommissionLedgerRepository : ICommissionLedgerRepository
     public async Task<IReadOnlyList<CommissionLedgerEntry>> GetByInvoiceAsync(
         Guid invoiceId, CancellationToken ct = default)
         => await _db.CommissionLedgerEntries
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(e => e.CommissionInvoiceId == invoiceId && !e.IsDeleted)
             .ToListAsync(ct);
@@ -73,11 +77,15 @@ public sealed class CommissionLedgerRepository : ICommissionLedgerRepository
     public async Task AddRangeAsync(IEnumerable<CommissionLedgerEntry> entries, CancellationToken ct = default)
         => await _db.CommissionLedgerEntries.AddRangeAsync(entries, ct);
 
-    public async Task MarkAsInvoicedAsync(IEnumerable<Guid> entryIds, Guid invoiceId, CancellationToken ct = default)
+    public async Task<int> MarkAsInvoicedAsync(
+        IEnumerable<Guid> entryIds, Guid invoiceId, CancellationToken ct = default)
     {
         var ids = entryIds.ToHashSet();
-        await _db.CommissionLedgerEntries
-            .Where(e => ids.Contains(e.Id))
+        return await _db.CommissionLedgerEntries
+            .IgnoreQueryFilters()
+            .Where(e => ids.Contains(e.Id) &&
+                e.Status == CommissionLedgerStatus.Unbilled &&
+                !e.IsDeleted)
             .ExecuteUpdateAsync(s => s
                 .SetProperty(e => e.Status, CommissionLedgerStatus.Invoiced)
                 .SetProperty(e => e.CommissionInvoiceId, invoiceId), ct);
@@ -86,18 +94,28 @@ public sealed class CommissionLedgerRepository : ICommissionLedgerRepository
     public async Task MarkAsPaidAsync(IEnumerable<Guid> entryIds, CancellationToken ct = default)
     {
         var ids = entryIds.ToHashSet();
-        await _db.CommissionLedgerEntries
-            .Where(e => ids.Contains(e.Id))
-            .ExecuteUpdateAsync(s => s.SetProperty(e => e.Status, CommissionLedgerStatus.Paid), ct);
+        var entries = await _db.CommissionLedgerEntries
+            .IgnoreQueryFilters()
+            .Where(e => ids.Contains(e.Id) && !e.IsDeleted)
+            .ToListAsync(ct);
+        foreach (var entry in entries)
+            entry.Status = CommissionLedgerStatus.Paid;
     }
 
-    public async Task MarkAsWaivedAsync(IEnumerable<Guid> entryIds, string? reason, CancellationToken ct = default)
+    public async Task MarkAsWaivedAsync(
+        IEnumerable<Guid> entryIds,
+        string? reason,
+        CancellationToken ct = default)
     {
         var ids = entryIds.ToHashSet();
-        await _db.CommissionLedgerEntries
-            .Where(e => ids.Contains(e.Id))
-            .ExecuteUpdateAsync(s => s
-                .SetProperty(e => e.Status, CommissionLedgerStatus.Waived)
-                .SetProperty(e => e.Notes, reason), ct);
+        var entries = await _db.CommissionLedgerEntries
+            .IgnoreQueryFilters()
+            .Where(e => ids.Contains(e.Id) && !e.IsDeleted)
+            .ToListAsync(ct);
+        foreach (var entry in entries)
+        {
+            entry.Status = CommissionLedgerStatus.Waived;
+            entry.Notes = reason;
+        }
     }
 }

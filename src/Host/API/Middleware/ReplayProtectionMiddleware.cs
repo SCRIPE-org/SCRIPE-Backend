@@ -10,7 +10,8 @@ namespace API.Middleware;
 /// - Frontend sends X-Request-Timestamp (epoch ms) and X-Request-Nonce (UUID) on mutating requests
 /// - This middleware validates:
 ///   1. |server_time - timestamp| &lt; 5 minutes → reject stale requests
-///   2. Nonce not in cache → reject replayed requests (cache TTL = 10 min)
+///   2. Nonce format is a valid UUID/Guid (length &lt;= 36) → prevent cache resource/memory exhaustion
+///   3. Nonce not in cache → reject replayed requests (cache TTL = 10 min)
 /// - Skips GET, HEAD, OPTIONS (safe methods) and unauthenticated requests
 /// </summary>
 public sealed class ReplayProtectionMiddleware
@@ -84,6 +85,24 @@ public sealed class ReplayProtectionMiddleware
             context.Response.ContentType = "application/json";
             await context.Response.WriteAsync(
                 """{"statusCode":400,"errorCode":"MISSING_REPLAY_HEADERS","message":"X-Request-Timestamp and X-Request-Nonce headers are required for mutating requests"}"""
+            );
+            return;
+        }
+
+        // Validate nonce format to prevent cache resource exhaustion (max 36 chars, UUID/Guid format)
+        if (nonceHeader.Length > 36 || !Guid.TryParse(nonceHeader, out _))
+        {
+            _logger.LogWarning(
+                "Replay protection: invalid nonce format ({NonceLength} chars) for {Method} {Path}",
+                nonceHeader.Length,
+                method,
+                context.Request.Path
+            );
+
+            context.Response.StatusCode = StatusCodes.Status400BadRequest;
+            context.Response.ContentType = "application/json";
+            await context.Response.WriteAsync(
+                """{"statusCode":400,"errorCode":"INVALID_NONCE","message":"Invalid request nonce format. Nonce must be a valid UUID."}"""
             );
             return;
         }

@@ -79,11 +79,11 @@ public sealed class EmailQueueWorker : BackgroundService
                 await sender.SendEmailAsync(message.To, message.Subject, message.Body, ct);
             }
 
-            _logger.LogInformation("Email sent successfully to {To}", message.To);
+            _logger.LogInformation("Email sent successfully");
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to send email to {To}", message.To);
+            _logger.LogError(ex, "Failed to send email");
             // Could implement retry logic here
         }
     }

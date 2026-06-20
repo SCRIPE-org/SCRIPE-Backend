@@ -98,6 +98,7 @@ public sealed class StripeWebhookEventProcessor(
         {
             "Billing.DirectCheckoutFulfillmentFailed" => "RequiresReview",
             "Billing.DirectCheckoutRecoveryPending" => "RecoveryPending",
+            "Billing.DirectCheckoutAlreadyProcessing" => "RecoveryPending",
             _ => "Failed",
         };
     }

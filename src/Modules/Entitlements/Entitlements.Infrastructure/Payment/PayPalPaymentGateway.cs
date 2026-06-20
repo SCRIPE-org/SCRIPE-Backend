@@ -299,7 +299,7 @@ public class PayPalPaymentGateway : IPaymentGateway
     {
         // PayPal auto-creates payer accounts from email.
         // No explicit customer creation API needed.
-        _logger.LogInformation("PayPal customer (payer) mapped for {Email}", email);
+        _logger.LogInformation("PayPal customer payer reference mapped");
 
         return Task.FromResult(new CreateCustomerResult
         {

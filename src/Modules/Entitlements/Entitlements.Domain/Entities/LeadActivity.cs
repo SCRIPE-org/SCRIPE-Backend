@@ -70,4 +70,7 @@ public enum LeadActivityType
 
     /// <summary>Lead was soft-deleted / closed.</summary>
     Closed = 6,
+
+    /// <summary>An email was sent to the lead by a sales admin.</summary>
+    EmailSent = 7,
 }

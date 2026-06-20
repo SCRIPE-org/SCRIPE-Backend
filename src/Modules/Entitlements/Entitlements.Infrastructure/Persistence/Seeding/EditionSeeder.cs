@@ -12,13 +12,13 @@ namespace Entitlements.Infrastructure.Persistence.Seeding;
 /// Seeds the 12 system editions (4 tiers × 3 categories) on application startup.
 /// Uses upsert-by-stable-Name-key — safe to run multiple times (idempotent).
 ///
-/// IMPORTANT — Internal Name key ≠ Display name (historical naming):
+/// IMPORTANT — Internal Name key aligns with display name:
 ///   Name key              DisplayNameEn   TierLevel   Notes
 ///   ─────────────────     ─────────────   ─────────   ──────────────────────────────────────
 ///   {cat}-free            Free            0           Always-on, no billing
-///   {cat}-standard        Pro             1           Monthly + yearly + 14-day trial
-///   {cat}-enterprise      Ultra           2           Monthly + yearly + lifetime, no trial
-///   {cat}-ultimate        Enterprise      3           Contact-sales only, no public price
+///   {cat}-pro             Pro             1           Monthly + yearly + 14-day trial
+///   {cat}-ultra           Ultra           2           Monthly + yearly + lifetime, no trial
+///   {cat}-enterprise      Enterprise      3           Contact-sales only, no public price
 ///
 /// Categories: general | erp | healthcare
 ///
@@ -75,8 +75,8 @@ public static class EditionSeeder
             features: GetFreeFeatureValues(featureByName));
         if (c0) created++; else updated++;
 
-        var (gStandard, c1) = await UpsertEditionAsync(editionRepo, unitOfWork,
-            name: "general-standard", displayNameEn: "Pro", displayNameAr: "برو",
+        var (gPro, c1) = await UpsertEditionAsync(editionRepo, unitOfWork,
+            name: "general-pro", displayNameEn: "Pro", displayNameAr: "برو",
             tagline: "Scale your business",
             description: "Pro plan with generous quotas and most features enabled.",
             tierLevel: 1, category: generalCategory,
@@ -86,8 +86,8 @@ public static class EditionSeeder
             features: GetStandardFeatureValues(featureByName));
         if (c1) created++; else updated++;
 
-        var (gEnterprise, c2) = await UpsertEditionAsync(editionRepo, unitOfWork,
-            name: "general-enterprise", displayNameEn: "Ultra", displayNameAr: "الترا",
+        var (gUltra, c2) = await UpsertEditionAsync(editionRepo, unitOfWork,
+            name: "general-ultra", displayNameEn: "Ultra", displayNameAr: "الترا",
             tagline: "Unlimited power for enterprises",
             description: "Full-featured business plan with unlimited quotas, all modules, all security, and multi-level tenancy.",
             tierLevel: 2, category: generalCategory,
@@ -97,8 +97,8 @@ public static class EditionSeeder
             features: GetEnterpriseFeatureValues(featureByName));
         if (c2) created++; else updated++;
 
-        var (gUltimate, c3) = await UpsertEditionAsync(editionRepo, unitOfWork,
-            name: "general-ultimate", displayNameEn: "Enterprise", displayNameAr: "المؤسسات المتميزة",
+        var (gEnterprise, c3) = await UpsertEditionAsync(editionRepo, unitOfWork,
+            name: "general-enterprise", displayNameEn: "Enterprise", displayNameAr: "المؤسسات المتميزة",
             tagline: "Custom solutions for large organisations",
             description: "Fully customised — contact sales for a tailored package.",
             tierLevel: 3, category: generalCategory,
@@ -120,8 +120,8 @@ public static class EditionSeeder
             features: GetErpFreeFeatureValues(featureByName));
         if (c4) created++; else updated++;
 
-        var (eStandard, c5) = await UpsertEditionAsync(editionRepo, unitOfWork,
-            name: "erp-standard", displayNameEn: "ERP Pro", displayNameAr: "ERP برو",
+        var (ePro, c5) = await UpsertEditionAsync(editionRepo, unitOfWork,
+            name: "erp-pro", displayNameEn: "ERP Pro", displayNameAr: "ERP برو",
             tagline: "Full ERP for growing businesses",
             description: "ERP Pro plan with finance, HR, inventory, and payroll.",
             tierLevel: 1, category: erpCategory,
@@ -131,8 +131,8 @@ public static class EditionSeeder
             features: GetErpStandardFeatureValues(featureByName));
         if (c5) created++; else updated++;
 
-        var (eEnterprise, c6) = await UpsertEditionAsync(editionRepo, unitOfWork,
-            name: "erp-enterprise", displayNameEn: "ERP Ultra", displayNameAr: "ERP الترا",
+        var (eUltra, c6) = await UpsertEditionAsync(editionRepo, unitOfWork,
+            name: "erp-ultra", displayNameEn: "ERP Ultra", displayNameAr: "ERP الترا",
             tagline: "Business ERP with unlimited scale",
             description: "Full ERP suite — unlimited employees, unlimited payroll, advanced reporting.",
             tierLevel: 2, category: erpCategory,
@@ -142,8 +142,8 @@ public static class EditionSeeder
             features: GetEnterpriseFeatureValues(featureByName));
         if (c6) created++; else updated++;
 
-        var (eUltimate, c7) = await UpsertEditionAsync(editionRepo, unitOfWork,
-            name: "erp-ultimate", displayNameEn: "ERP Enterprise", displayNameAr: "ERP المؤسسات المتميزة",
+        var (eEnterprise, c7) = await UpsertEditionAsync(editionRepo, unitOfWork,
+            name: "erp-enterprise", displayNameEn: "ERP Enterprise", displayNameAr: "ERP المؤسسات المتميزة",
             tagline: "Custom ERP for enterprises",
             description: "Contact sales for a fully tailored ERP package.",
             tierLevel: 3, category: erpCategory,
@@ -165,8 +165,8 @@ public static class EditionSeeder
             features: GetFreeFeatureValues(featureByName));
         if (c8) created++; else updated++;
 
-        var (hStandard, c9) = await UpsertEditionAsync(editionRepo, unitOfWork,
-            name: "healthcare-standard", displayNameEn: "Healthcare Pro", displayNameAr: "رعاية صحية برو",
+        var (hPro, c9) = await UpsertEditionAsync(editionRepo, unitOfWork,
+            name: "healthcare-pro", displayNameEn: "Healthcare Pro", displayNameAr: "رعاية صحية برو",
             tagline: "Full-featured healthcare platform",
             description: "Healthcare Pro plan with clinical, compliance, and patient management modules.",
             tierLevel: 1, category: healthcareCategory,
@@ -176,8 +176,8 @@ public static class EditionSeeder
             features: GetStandardFeatureValues(featureByName));
         if (c9) created++; else updated++;
 
-        var (hEnterprise, c10) = await UpsertEditionAsync(editionRepo, unitOfWork,
-            name: "healthcare-enterprise", displayNameEn: "Healthcare Ultra", displayNameAr: "رعاية صحية الترا",
+        var (hUltra, c10) = await UpsertEditionAsync(editionRepo, unitOfWork,
+            name: "healthcare-ultra", displayNameEn: "Healthcare Ultra", displayNameAr: "رعاية صحية الترا",
             tagline: "Business healthcare with unlimited scale",
             description: "Unlimited scale healthcare — multi-clinic tenancy, full compliance, audit.",
             tierLevel: 2, category: healthcareCategory,
@@ -187,8 +187,8 @@ public static class EditionSeeder
             features: GetEnterpriseFeatureValues(featureByName));
         if (c10) created++; else updated++;
 
-        var (hUltimate, c11) = await UpsertEditionAsync(editionRepo, unitOfWork,
-            name: "healthcare-ultimate", displayNameEn: "Healthcare Enterprise", displayNameAr: "رعاية صحية للمؤسسات المتميزة",
+        var (hEnterprise, c11) = await UpsertEditionAsync(editionRepo, unitOfWork,
+            name: "healthcare-enterprise", displayNameEn: "Healthcare Enterprise", displayNameAr: "رعاية صحية للمؤسسات المتميزة",
             tagline: "Custom healthcare solutions",
             description: "Contact sales for a tailored healthcare package.",
             tierLevel: 3, category: healthcareCategory,
@@ -198,16 +198,16 @@ public static class EditionSeeder
             features: GetEnterpriseFeatureValues(featureByName));
         if (c11) created++; else updated++;
 
-        // ── 5. Set FallbackEditionId (Standard/Enterprise/Ultimate → Free within each category) ──
-        await SetFallbackAsync(editionRepo, unitOfWork, gStandard, gFree);
+        // ── 5. Set FallbackEditionId (Pro/Ultra/Enterprise → Free within each category) ──
+        await SetFallbackAsync(editionRepo, unitOfWork, gPro, gFree);
+        await SetFallbackAsync(editionRepo, unitOfWork, gUltra, gFree);
         await SetFallbackAsync(editionRepo, unitOfWork, gEnterprise, gFree);
-        await SetFallbackAsync(editionRepo, unitOfWork, gUltimate, gFree);
-        await SetFallbackAsync(editionRepo, unitOfWork, eStandard, eFree);
+        await SetFallbackAsync(editionRepo, unitOfWork, ePro, eFree);
+        await SetFallbackAsync(editionRepo, unitOfWork, eUltra, eFree);
         await SetFallbackAsync(editionRepo, unitOfWork, eEnterprise, eFree);
-        await SetFallbackAsync(editionRepo, unitOfWork, eUltimate, eFree);
-        await SetFallbackAsync(editionRepo, unitOfWork, hStandard, hFree);
+        await SetFallbackAsync(editionRepo, unitOfWork, hPro, hFree);
+        await SetFallbackAsync(editionRepo, unitOfWork, hUltra, hFree);
         await SetFallbackAsync(editionRepo, unitOfWork, hEnterprise, hFree);
-        await SetFallbackAsync(editionRepo, unitOfWork, hUltimate, hFree);
 
         // ── 6. Upsert prices (Standard + Enterprise × 3 currencies × Monthly + Yearly) ──
         // Prices: keyed on (EditionId, Currency, BillingCycle) — upserted, not duplicated.
@@ -217,14 +217,14 @@ public static class EditionSeeder
         var pricedEditions = new[]
         {
             // General
-            (Edition: gStandard,   Monthly_USD: 49m,  Yearly_USD: 490m,  Lifetime_USD: (decimal?)null, Monthly_EUR: 45m,  Yearly_EUR: 450m,  Lifetime_EUR: (decimal?)null, Monthly_SAR: 184m,  Yearly_SAR: 1840m,  Lifetime_SAR: (decimal?)null,  Monthly_EGP: 2490m,  Yearly_EGP: 24900m,  Lifetime_EGP: (decimal?)null),
-            (Edition: gEnterprise, Monthly_USD: 99m,  Yearly_USD: 990m,  Lifetime_USD: 1990m,           Monthly_EUR: 89m,  Yearly_EUR: 890m,  Lifetime_EUR: 1790m,          Monthly_SAR: 371m,  Yearly_SAR: 3710m,  Lifetime_SAR: 7460m,           Monthly_EGP: 4990m,  Yearly_EGP: 49900m,  Lifetime_EGP: 99900m),
+            (Edition: gPro,        Monthly_USD: 49m,  Yearly_USD: 490m,  Lifetime_USD: (decimal?)null, Monthly_EUR: 45m,  Yearly_EUR: 450m,  Lifetime_EUR: (decimal?)null, Monthly_SAR: 184m,  Yearly_SAR: 1840m,  Lifetime_SAR: (decimal?)null,  Monthly_EGP: 2490m,  Yearly_EGP: 24900m,  Lifetime_EGP: (decimal?)null),
+            (Edition: gUltra,      Monthly_USD: 99m,  Yearly_USD: 990m,  Lifetime_USD: 1990m,           Monthly_EUR: 89m,  Yearly_EUR: 890m,  Lifetime_EUR: 1790m,          Monthly_SAR: 371m,  Yearly_SAR: 3710m,  Lifetime_SAR: 7460m,           Monthly_EGP: 4990m,  Yearly_EGP: 49900m,  Lifetime_EGP: 99900m),
             // ERP
-            (Edition: eStandard,   Monthly_USD: 79m,  Yearly_USD: 790m,  Lifetime_USD: (decimal?)null, Monthly_EUR: 72m,  Yearly_EUR: 720m,  Lifetime_EUR: (decimal?)null, Monthly_SAR: 296m,  Yearly_SAR: 2960m,  Lifetime_SAR: (decimal?)null,  Monthly_EGP: 3990m,  Yearly_EGP: 39900m,  Lifetime_EGP: (decimal?)null),
-            (Edition: eEnterprise, Monthly_USD: 149m, Yearly_USD: 1490m, Lifetime_USD: 2990m,           Monthly_EUR: 135m, Yearly_EUR: 1350m, Lifetime_EUR: 2700m,          Monthly_SAR: 559m,  Yearly_SAR: 5590m,  Lifetime_SAR: 11200m,          Monthly_EGP: 7490m,  Yearly_EGP: 74900m,  Lifetime_EGP: 149900m),
+            (Edition: ePro,        Monthly_USD: 79m,  Yearly_USD: 790m,  Lifetime_USD: (decimal?)null, Monthly_EUR: 72m,  Yearly_EUR: 720m,  Lifetime_EUR: (decimal?)null, Monthly_SAR: 296m,  Yearly_SAR: 2960m,  Lifetime_SAR: (decimal?)null,  Monthly_EGP: 3990m,  Yearly_EGP: 39900m,  Lifetime_EGP: (decimal?)null),
+            (Edition: eUltra,      Monthly_USD: 149m, Yearly_USD: 1490m, Lifetime_USD: 2990m,           Monthly_EUR: 135m, Yearly_EUR: 1350m, Lifetime_EUR: 2700m,          Monthly_SAR: 559m,  Yearly_SAR: 5590m,  Lifetime_SAR: 11200m,          Monthly_EGP: 7490m,  Yearly_EGP: 74900m,  Lifetime_EGP: 149900m),
             // Healthcare
-            (Edition: hStandard,   Monthly_USD: 89m,  Yearly_USD: 890m,  Lifetime_USD: (decimal?)null, Monthly_EUR: 81m,  Yearly_EUR: 810m,  Lifetime_EUR: (decimal?)null, Monthly_SAR: 334m,  Yearly_SAR: 3340m,  Lifetime_SAR: (decimal?)null,  Monthly_EGP: 4490m,  Yearly_EGP: 44900m,  Lifetime_EGP: (decimal?)null),
-            (Edition: hEnterprise, Monthly_USD: 169m, Yearly_USD: 1690m, Lifetime_USD: 3390m,           Monthly_EUR: 154m, Yearly_EUR: 1540m, Lifetime_EUR: 3080m,          Monthly_SAR: 634m,  Yearly_SAR: 6340m,  Lifetime_SAR: 12700m,          Monthly_EGP: 8490m,  Yearly_EGP: 84900m,  Lifetime_EGP: 169900m),
+            (Edition: hPro,        Monthly_USD: 89m,  Yearly_USD: 890m,  Lifetime_USD: (decimal?)null, Monthly_EUR: 81m,  Yearly_EUR: 810m,  Lifetime_EUR: (decimal?)null, Monthly_SAR: 334m,  Yearly_SAR: 3340m,  Lifetime_SAR: (decimal?)null,  Monthly_EGP: 4490m,  Yearly_EGP: 44900m,  Lifetime_EGP: (decimal?)null),
+            (Edition: hUltra,      Monthly_USD: 169m, Yearly_USD: 1690m, Lifetime_USD: 3390m,           Monthly_EUR: 154m, Yearly_EUR: 1540m, Lifetime_EUR: 3080m,          Monthly_SAR: 634m,  Yearly_SAR: 6340m,  Lifetime_SAR: 12700m,          Monthly_EGP: 8490m,  Yearly_EGP: 84900m,  Lifetime_EGP: 169900m),
         };
 
         foreach (var (edition, mUSD, yUSD, lUSD, mEUR, yEUR, lEUR, mSAR, ySAR, lSAR, mEGP, yEGP, lEGP) in pricedEditions)
@@ -408,58 +408,20 @@ public static class EditionSeeder
 
     // ── ERP-specific feature overrides ────────────────────────────────────────
     //
-    // ERP Free = General Free + core ERP module flags turned on
-    // ERP Standard = General Standard + all 5 business modules enabled
+    // ERP editions currently reuse the General tier feature sets.
+    // When real ERP modules are implemented, add module-specific overrides here.
 
     private static List<EditionFeature> GetErpFreeFeatureValues(Dictionary<string, Feature> features)
     {
         var values = GetFreeFeatureOverrides();
-        // Enable core ERP modules at free quota
-        values["Modules.Inventory.Enabled"] = "true";
-        values["Modules.Inventory.Products.Max"] = "50";
-        values["Modules.HRMS.Enabled"] = "true";
-        values["Modules.HRMS.Employees.Max"] = "10";
         return BuildFeatures(features, values);
     }
 
     private static List<EditionFeature> GetErpStandardFeatureValues(Dictionary<string, Feature> features)
     {
         var values = GetStandardFeatureOverrides();
-        // Enable all 5 business modules at standard quotas
-        values["Modules.CRM.Enabled"] = "true";
-        values["Modules.CRM.Contacts.Max"] = "1000";
-        values["Modules.CRM.Leads.Enabled"] = "true";
-        values["Modules.CRM.Pipelines.Enabled"] = "true";
-        values["Modules.CRM.Reports.Enabled"] = "true";
-        values["Modules.HRMS.Enabled"] = "true";
-        values["Modules.HRMS.Employees.Max"] = "100";
-        values["Modules.HRMS.Payroll.Enabled"] = "true";
-        values["Modules.HRMS.Attendance.Enabled"] = "true";
-        values["Modules.HRMS.Performance.Enabled"] = "true";
-        values["Modules.Inventory.Enabled"] = "true";
-        values["Modules.Inventory.Products.Max"] = "5000";
-        values["Modules.Inventory.Warehouses.Enabled"] = "true";
-        values["Modules.Inventory.StockAlerts.Enabled"] = "true";
-        values["Modules.Inventory.Reports.Enabled"] = "true";
-        values["Modules.Accounting.Enabled"] = "true";
-        values["Modules.Accounting.Invoices.Max"] = "1000";
-        values["Modules.Accounting.MultiCurrency.Enabled"] = "true";
-        values["Modules.Accounting.TaxReporting.Enabled"] = "true";
-        values["Modules.Accounting.Reports.Enabled"] = "true";
-        values["Modules.Payroll.Enabled"] = "true";
-        values["Modules.Payroll.Employees.Max"] = "100";
-        values["Modules.Payroll.DirectDeposit.Enabled"] = "true";
-        values["Modules.Payroll.TaxFiling.Enabled"] = "true";
-        values["Modules.Payroll.Reports.Enabled"] = "true";
-
         var labels = GetStandardDisplayLabels();
-        labels["Modules.HRMS.Employees.Max"] = ("Up to 100 Employees", "حتى 100 موظف");
-        labels["Modules.Inventory.Products.Max"] = ("Up to 5,000 Products", "حتى 5,000 منتج");
-
         var highlights = GetStandardHighlights();
-        highlights["Modules.HRMS.Employees.Max"] = 3;
-        highlights["Modules.Inventory.Products.Max"] = 4;
-
         return BuildFeatures(features, values, labels, highlights);
     }
 
@@ -590,6 +552,7 @@ public static class EditionSeeder
             ["Entitlements.UserSubscriptions.Enabled"] = "false",
             ["Entitlements.UserSubscriptions.MaxPerTenant"] = "0",
 
+            /*
             // ── Plugins (all off for free) ──
             ["Plugins.Enabled"] = "false",
             ["Plugins.MaxInstalled"] = "0",
@@ -603,6 +566,7 @@ public static class EditionSeeder
             ["Marketplace.SubmitApps"] = "false",
             ["Marketplace.Monetization"] = "false",
             ["Marketplace.MaxListings"] = "0",
+            */
 
             // ── Compliance (Legally required — enabled for all tiers) ──
             ["Compliance.Enabled"] = "true",
@@ -618,44 +582,6 @@ public static class EditionSeeder
             ["Compliance.AutoDsrExecution.Enabled"] = "true",
             ["Compliance.ConsentExpiry.Enabled"] = "true",
 
-            // ── Mock Business Modules (all off for Free) ──
-            ["Modules.CRM.Enabled"] = "false",
-            ["Modules.CRM.Contacts.Max"] = "0",
-            ["Modules.CRM.Leads.Enabled"] = "false",
-            ["Modules.CRM.Pipelines.Enabled"] = "false",
-            ["Modules.CRM.Reports.Enabled"] = "false",
-            ["Modules.HRMS.Enabled"] = "false",
-            ["Modules.HRMS.Employees.Max"] = "0",
-            ["Modules.HRMS.Payroll.Enabled"] = "false",
-            ["Modules.HRMS.Attendance.Enabled"] = "false",
-            ["Modules.HRMS.Performance.Enabled"] = "false",
-            ["Modules.Inventory.Enabled"] = "false",
-            ["Modules.Inventory.Products.Max"] = "0",
-            ["Modules.Inventory.Warehouses.Enabled"] = "false",
-            ["Modules.Inventory.StockAlerts.Enabled"] = "false",
-            ["Modules.Inventory.Reports.Enabled"] = "false",
-            ["Modules.Accounting.Enabled"] = "false",
-            ["Modules.Accounting.Invoices.Max"] = "0",
-            ["Modules.Accounting.MultiCurrency.Enabled"] = "false",
-            ["Modules.Accounting.TaxReporting.Enabled"] = "false",
-            ["Modules.Accounting.Reports.Enabled"] = "false",
-            ["Modules.Payroll.Enabled"] = "false",
-            ["Modules.Payroll.Employees.Max"] = "0",
-            ["Modules.Payroll.DirectDeposit.Enabled"] = "false",
-            ["Modules.Payroll.TaxFiling.Enabled"] = "false",
-            ["Modules.Payroll.Reports.Enabled"] = "false",
-
-            // ── Marketing Features (display-only) ──
-            ["Marketing.Support.Level"] = "Community",
-            ["Marketing.Support.ResponseTime"] = "72h",
-            ["Marketing.Support.Channels"] = "Email",
-            ["Marketing.SLA.Uptime"] = "99.5%",
-            ["Marketing.Onboarding.Type"] = "Self-serve",
-            ["Marketing.AccountManager"] = "false",
-            ["Marketing.Training.Sessions"] = "0",
-            ["Marketing.DataRetention"] = "30 days",
-            ["Marketing.Backup.Frequency"] = "Weekly",
-            ["Marketing.SSO.Enabled"] = "false",
         };
 
         var labels = new Dictionary<string, (string En, string Ar)>
@@ -663,13 +589,6 @@ public static class EditionSeeder
             ["Identity.Admins.MaxPerTenant"] = ("Up to 2 Admins", "حتى 2 مسؤولين"),
             ["Identity.Users.MaxPerTenant"] = ("Up to 5 Users", "حتى 5 مستخدمين"),
             ["Identity.Roles.MaxPerTenant"] = ("Up to 2 Roles", "حتى 2 أدوار"),
-            ["Marketing.Support.Level"] = ("Community Support", "دعم المجتمع"),
-            ["Marketing.Support.ResponseTime"] = ("72h Response Time", "وقت استجابة 72 ساعة"),
-            ["Marketing.Support.Channels"] = ("Email Only", "البريد الإلكتروني فقط"),
-            ["Marketing.SLA.Uptime"] = ("99.5% Uptime SLA", "اتفاقية 99.5% وقت تشغيل"),
-            ["Marketing.Onboarding.Type"] = ("Self-serve Docs", "وثائق خدمة ذاتية"),
-            ["Marketing.DataRetention"] = ("30-Day Data Retention", "احتفاظ بالبيانات 30 يوماً"),
-            ["Marketing.Backup.Frequency"] = ("Weekly Backups", "نسخ احتياطية أسبوعية"),
         };
 
         // Curated highlights for the Free plan card (what customers see first)
@@ -677,9 +596,7 @@ public static class EditionSeeder
         {
             ["Identity.Admins.MaxPerTenant"] = 1,
             ["Identity.Users.MaxPerTenant"] = 2,
-            ["Marketing.Support.Level"] = 3,
-            ["Marketing.SLA.Uptime"] = 4,
-            ["Marketing.Onboarding.Type"] = 5,
+            ["Identity.Roles.MaxPerTenant"] = 3,
         };
 
         return BuildFeatures(features, values, labels, highlights);
@@ -813,6 +730,7 @@ public static class EditionSeeder
             ["Entitlements.UserSubscriptions.Enabled"] = "true",
             ["Entitlements.UserSubscriptions.MaxPerTenant"] = "100",
 
+            /*
             // ── Plugins (browse + install enabled; custom develop locked to Enterprise) ──
             ["Plugins.Enabled"] = "true",
             ["Plugins.MaxInstalled"] = "5",
@@ -826,6 +744,7 @@ public static class EditionSeeder
             ["Marketplace.SubmitApps"] = "false",
             ["Marketplace.Monetization"] = "false",
             ["Marketplace.MaxListings"] = "0",
+            */
 
             // ── Compliance (Legally required — enabled for all tiers) ──
             ["Compliance.Enabled"] = "true",
@@ -841,44 +760,6 @@ public static class EditionSeeder
             ["Compliance.AutoDsrExecution.Enabled"] = "true",
             ["Compliance.ConsentExpiry.Enabled"] = "true",
 
-            // ── Mock Business Modules (CRM + HRMS enabled for Standard) ──
-            ["Modules.CRM.Enabled"] = "true",
-            ["Modules.CRM.Contacts.Max"] = "1000",
-            ["Modules.CRM.Leads.Enabled"] = "true",
-            ["Modules.CRM.Pipelines.Enabled"] = "true",
-            ["Modules.CRM.Reports.Enabled"] = "false",
-            ["Modules.HRMS.Enabled"] = "true",
-            ["Modules.HRMS.Employees.Max"] = "100",
-            ["Modules.HRMS.Payroll.Enabled"] = "false",
-            ["Modules.HRMS.Attendance.Enabled"] = "true",
-            ["Modules.HRMS.Performance.Enabled"] = "false",
-            ["Modules.Inventory.Enabled"] = "false",
-            ["Modules.Inventory.Products.Max"] = "0",
-            ["Modules.Inventory.Warehouses.Enabled"] = "false",
-            ["Modules.Inventory.StockAlerts.Enabled"] = "false",
-            ["Modules.Inventory.Reports.Enabled"] = "false",
-            ["Modules.Accounting.Enabled"] = "false",
-            ["Modules.Accounting.Invoices.Max"] = "0",
-            ["Modules.Accounting.MultiCurrency.Enabled"] = "false",
-            ["Modules.Accounting.TaxReporting.Enabled"] = "false",
-            ["Modules.Accounting.Reports.Enabled"] = "false",
-            ["Modules.Payroll.Enabled"] = "false",
-            ["Modules.Payroll.Employees.Max"] = "0",
-            ["Modules.Payroll.DirectDeposit.Enabled"] = "false",
-            ["Modules.Payroll.TaxFiling.Enabled"] = "false",
-            ["Modules.Payroll.Reports.Enabled"] = "false",
-
-            // ── Marketing Features (display-only) ──
-            ["Marketing.Support.Level"] = "Business",
-            ["Marketing.Support.ResponseTime"] = "24h",
-            ["Marketing.Support.Channels"] = "Email, Chat",
-            ["Marketing.SLA.Uptime"] = "99.9%",
-            ["Marketing.Onboarding.Type"] = "Guided",
-            ["Marketing.AccountManager"] = "false",
-            ["Marketing.Training.Sessions"] = "2",
-            ["Marketing.DataRetention"] = "1 year",
-            ["Marketing.Backup.Frequency"] = "Daily",
-            ["Marketing.SSO.Enabled"] = "false",
         };
 
         var labels = new Dictionary<string, (string En, string Ar)>
@@ -886,16 +767,6 @@ public static class EditionSeeder
             ["Identity.Admins.MaxPerTenant"] = ("Up to 25 Admins", "حتى 25 مسؤولاً"),
             ["Identity.Users.MaxPerTenant"] = ("Up to 100 Users", "حتى 100 مستخدم"),
             ["Identity.Roles.MaxPerTenant"] = ("Up to 10 Roles", "حتى 10 أدوار"),
-            ["Modules.CRM.Contacts.Max"] = ("Up to 1,000 Contacts", "حتى 1,000 جهة اتصال"),
-            ["Modules.HRMS.Employees.Max"] = ("Up to 100 Employees", "حتى 100 موظف"),
-            ["Marketing.Support.Level"] = ("Business Support", "دعم الأعمال"),
-            ["Marketing.Support.ResponseTime"] = ("24h Response Time", "وقت استجابة 24 ساعة"),
-            ["Marketing.Support.Channels"] = ("Email & Live Chat", "البريد الإلكتروني والدردشة"),
-            ["Marketing.SLA.Uptime"] = ("99.9% Uptime SLA", "اتفاقية 99.9% وقت تشغيل"),
-            ["Marketing.Onboarding.Type"] = ("Guided Onboarding", "تأهيل مُوجَّه"),
-            ["Marketing.Training.Sessions"] = ("2 Training Sessions", "جلستا تدريب"),
-            ["Marketing.DataRetention"] = ("1-Year Data Retention", "احتفاظ بالبيانات لمدة سنة"),
-            ["Marketing.Backup.Frequency"] = ("Daily Backups", "نسخ احتياطية يومية"),
         };
 
         // Curated highlights for the Standard plan card
@@ -903,11 +774,7 @@ public static class EditionSeeder
         {
             ["Identity.Admins.MaxPerTenant"] = 1,
             ["Identity.Users.MaxPerTenant"] = 2,
-            ["Modules.CRM.Contacts.Max"] = 3,
-            ["Modules.HRMS.Employees.Max"] = 4,
-            ["Marketing.Support.Level"] = 5,
-            ["Marketing.SLA.Uptime"] = 6,
-            ["Marketing.Backup.Frequency"] = 7,
+            ["Identity.Roles.MaxPerTenant"] = 3,
         };
 
         return BuildFeatures(features, values, labels, highlights);
@@ -1041,6 +908,7 @@ public static class EditionSeeder
             ["Entitlements.UserSubscriptions.Enabled"] = "true",
             ["Entitlements.UserSubscriptions.MaxPerTenant"] = "-1",
 
+            /*
             // ── Plugins (everything enabled, unlimited installs) ──
             ["Plugins.Enabled"] = "true",
             ["Plugins.MaxInstalled"] = "-1",
@@ -1054,6 +922,7 @@ public static class EditionSeeder
             ["Marketplace.SubmitApps"] = "true",
             ["Marketplace.Monetization"] = "true",
             ["Marketplace.MaxListings"] = "-1",
+            */
 
             // ── Compliance (Legally required — enabled for all tiers) ──
             ["Compliance.Enabled"] = "true",
@@ -1069,44 +938,6 @@ public static class EditionSeeder
             ["Compliance.AutoDsrExecution.Enabled"] = "true",
             ["Compliance.ConsentExpiry.Enabled"] = "true",
 
-            // ── Mock Business Modules (all 5 fully enabled for Enterprise) ──
-            ["Modules.CRM.Enabled"] = "true",
-            ["Modules.CRM.Contacts.Max"] = "-1",
-            ["Modules.CRM.Leads.Enabled"] = "true",
-            ["Modules.CRM.Pipelines.Enabled"] = "true",
-            ["Modules.CRM.Reports.Enabled"] = "true",
-            ["Modules.HRMS.Enabled"] = "true",
-            ["Modules.HRMS.Employees.Max"] = "-1",
-            ["Modules.HRMS.Payroll.Enabled"] = "true",
-            ["Modules.HRMS.Attendance.Enabled"] = "true",
-            ["Modules.HRMS.Performance.Enabled"] = "true",
-            ["Modules.Inventory.Enabled"] = "true",
-            ["Modules.Inventory.Products.Max"] = "-1",
-            ["Modules.Inventory.Warehouses.Enabled"] = "true",
-            ["Modules.Inventory.StockAlerts.Enabled"] = "true",
-            ["Modules.Inventory.Reports.Enabled"] = "true",
-            ["Modules.Accounting.Enabled"] = "true",
-            ["Modules.Accounting.Invoices.Max"] = "-1",
-            ["Modules.Accounting.MultiCurrency.Enabled"] = "true",
-            ["Modules.Accounting.TaxReporting.Enabled"] = "true",
-            ["Modules.Accounting.Reports.Enabled"] = "true",
-            ["Modules.Payroll.Enabled"] = "true",
-            ["Modules.Payroll.Employees.Max"] = "-1",
-            ["Modules.Payroll.DirectDeposit.Enabled"] = "true",
-            ["Modules.Payroll.TaxFiling.Enabled"] = "true",
-            ["Modules.Payroll.Reports.Enabled"] = "true",
-
-            // ── Marketing Features (display-only) ──
-            ["Marketing.Support.Level"] = "Premium",
-            ["Marketing.Support.ResponseTime"] = "1h",
-            ["Marketing.Support.Channels"] = "Email, Chat, Phone, Video",
-            ["Marketing.SLA.Uptime"] = "99.99%",
-            ["Marketing.Onboarding.Type"] = "White-glove",
-            ["Marketing.AccountManager"] = "true",
-            ["Marketing.Training.Sessions"] = "Unlimited",
-            ["Marketing.DataRetention"] = "Unlimited",
-            ["Marketing.Backup.Frequency"] = "Real-time",
-            ["Marketing.SSO.Enabled"] = "true",
         };
 
         var labels = new Dictionary<string, (string En, string Ar)>
@@ -1114,21 +945,6 @@ public static class EditionSeeder
             ["Identity.Admins.MaxPerTenant"] = ("Unlimited Admins", "مسؤولون بلا حدود"),
             ["Identity.Users.MaxPerTenant"] = ("Unlimited Users", "مستخدمون بلا حدود"),
             ["Identity.Roles.MaxPerTenant"] = ("Unlimited Roles", "أدوار بلا حدود"),
-            ["Modules.CRM.Contacts.Max"] = ("Unlimited Contacts", "جهات اتصال بلا حدود"),
-            ["Modules.HRMS.Employees.Max"] = ("Unlimited Employees", "موظفون بلا حدود"),
-            ["Modules.Inventory.Products.Max"] = ("Unlimited Products", "منتجات بلا حدود"),
-            ["Modules.Accounting.Invoices.Max"] = ("Unlimited Invoices", "فواتير بلا حدود"),
-            ["Modules.Payroll.Employees.Max"] = ("Unlimited Payroll", "رواتب بلا حدود"),
-            ["Marketing.Support.Level"] = ("24/7 Premium Support", "دعم متميز على مدار الساعة"),
-            ["Marketing.Support.ResponseTime"] = ("1h Response Time", "وقت استجابة ساعة واحدة"),
-            ["Marketing.Support.Channels"] = ("Email, Chat, Phone & Video", "البريد والدردشة والهاتف والفيديو"),
-            ["Marketing.SLA.Uptime"] = ("99.99% Uptime SLA", "اتفاقية 99.99% وقت تشغيل"),
-            ["Marketing.Onboarding.Type"] = ("White-glove Onboarding", "تأهيل متميز مخصص"),
-            ["Marketing.AccountManager"] = ("Dedicated Account Manager", "مدير حساب مخصص"),
-            ["Marketing.Training.Sessions"] = ("Unlimited Training", "تدريب بلا حدود"),
-            ["Marketing.DataRetention"] = ("Unlimited Data Retention", "احتفاظ بالبيانات بلا حدود"),
-            ["Marketing.Backup.Frequency"] = ("Real-time Backups", "نسخ احتياطية فورية"),
-            ["Marketing.SSO.Enabled"] = ("SSO & SAML Integration", "تكامل SSO وSAML"),
         };
 
         // Curated highlights for the Enterprise plan card
@@ -1136,11 +952,7 @@ public static class EditionSeeder
         {
             ["Identity.Admins.MaxPerTenant"] = 1,
             ["Identity.Users.MaxPerTenant"] = 2,
-            ["Marketing.SSO.Enabled"] = 3,
-            ["Marketing.Support.Level"] = 4,
-            ["Marketing.SLA.Uptime"] = 5,
-            ["Marketing.AccountManager"] = 6,
-            ["Marketing.Backup.Frequency"] = 7,
+            ["Identity.Roles.MaxPerTenant"] = 3,
         };
 
         return BuildFeatures(features, values, labels, highlights);
@@ -1247,6 +1059,7 @@ public static class EditionSeeder
             ["Entitlements.TenantPlans.MaxPerTenant"] = "0",
             ["Entitlements.UserSubscriptions.Enabled"] = "false",
             ["Entitlements.UserSubscriptions.MaxPerTenant"] = "0",
+            /*
             ["Plugins.Enabled"] = "false",
             ["Plugins.MaxInstalled"] = "0",
             ["Plugins.Tier1Access"] = "false",
@@ -1257,6 +1070,7 @@ public static class EditionSeeder
             ["Marketplace.SubmitApps"] = "false",
             ["Marketplace.Monetization"] = "false",
             ["Marketplace.MaxListings"] = "0",
+            */
             ["Compliance.Enabled"] = "true",
             ["Compliance.ConsentManagement.Enabled"] = "true",
             ["Compliance.Dsr.Enabled"] = "true",
@@ -1269,41 +1083,6 @@ public static class EditionSeeder
             ["Compliance.Regulations.MaxPerTenant"] = "-1",
             ["Compliance.AutoDsrExecution.Enabled"] = "true",
             ["Compliance.ConsentExpiry.Enabled"] = "true",
-            ["Modules.CRM.Enabled"] = "false",
-            ["Modules.CRM.Contacts.Max"] = "0",
-            ["Modules.CRM.Leads.Enabled"] = "false",
-            ["Modules.CRM.Pipelines.Enabled"] = "false",
-            ["Modules.CRM.Reports.Enabled"] = "false",
-            ["Modules.HRMS.Enabled"] = "false",
-            ["Modules.HRMS.Employees.Max"] = "0",
-            ["Modules.HRMS.Payroll.Enabled"] = "false",
-            ["Modules.HRMS.Attendance.Enabled"] = "false",
-            ["Modules.HRMS.Performance.Enabled"] = "false",
-            ["Modules.Inventory.Enabled"] = "false",
-            ["Modules.Inventory.Products.Max"] = "0",
-            ["Modules.Inventory.Warehouses.Enabled"] = "false",
-            ["Modules.Inventory.StockAlerts.Enabled"] = "false",
-            ["Modules.Inventory.Reports.Enabled"] = "false",
-            ["Modules.Accounting.Enabled"] = "false",
-            ["Modules.Accounting.Invoices.Max"] = "0",
-            ["Modules.Accounting.MultiCurrency.Enabled"] = "false",
-            ["Modules.Accounting.TaxReporting.Enabled"] = "false",
-            ["Modules.Accounting.Reports.Enabled"] = "false",
-            ["Modules.Payroll.Enabled"] = "false",
-            ["Modules.Payroll.Employees.Max"] = "0",
-            ["Modules.Payroll.DirectDeposit.Enabled"] = "false",
-            ["Modules.Payroll.TaxFiling.Enabled"] = "false",
-            ["Modules.Payroll.Reports.Enabled"] = "false",
-            ["Marketing.Support.Level"] = "Community",
-            ["Marketing.Support.ResponseTime"] = "72h",
-            ["Marketing.Support.Channels"] = "Email",
-            ["Marketing.SLA.Uptime"] = "99.5%",
-            ["Marketing.Onboarding.Type"] = "Self-serve",
-            ["Marketing.AccountManager"] = "false",
-            ["Marketing.Training.Sessions"] = "0",
-            ["Marketing.DataRetention"] = "30 days",
-            ["Marketing.Backup.Frequency"] = "Weekly",
-            ["Marketing.SSO.Enabled"] = "false",
         };
     }
 
@@ -1408,6 +1187,7 @@ public static class EditionSeeder
             ["Entitlements.TenantPlans.MaxPerTenant"] = "0",
             ["Entitlements.UserSubscriptions.Enabled"] = "false",
             ["Entitlements.UserSubscriptions.MaxPerTenant"] = "0",
+            /*
             ["Plugins.Enabled"] = "true",
             ["Plugins.MaxInstalled"] = "5",
             ["Plugins.Tier1Access"] = "true",
@@ -1418,6 +1198,7 @@ public static class EditionSeeder
             ["Marketplace.SubmitApps"] = "false",
             ["Marketplace.Monetization"] = "false",
             ["Marketplace.MaxListings"] = "0",
+            */
             ["Compliance.Enabled"] = "true",
             ["Compliance.ConsentManagement.Enabled"] = "true",
             ["Compliance.Dsr.Enabled"] = "true",
@@ -1430,41 +1211,6 @@ public static class EditionSeeder
             ["Compliance.Regulations.MaxPerTenant"] = "-1",
             ["Compliance.AutoDsrExecution.Enabled"] = "true",
             ["Compliance.ConsentExpiry.Enabled"] = "true",
-            ["Modules.CRM.Enabled"] = "false",
-            ["Modules.CRM.Contacts.Max"] = "0",
-            ["Modules.CRM.Leads.Enabled"] = "false",
-            ["Modules.CRM.Pipelines.Enabled"] = "false",
-            ["Modules.CRM.Reports.Enabled"] = "false",
-            ["Modules.HRMS.Enabled"] = "false",
-            ["Modules.HRMS.Employees.Max"] = "0",
-            ["Modules.HRMS.Payroll.Enabled"] = "false",
-            ["Modules.HRMS.Attendance.Enabled"] = "false",
-            ["Modules.HRMS.Performance.Enabled"] = "false",
-            ["Modules.Inventory.Enabled"] = "false",
-            ["Modules.Inventory.Products.Max"] = "0",
-            ["Modules.Inventory.Warehouses.Enabled"] = "false",
-            ["Modules.Inventory.StockAlerts.Enabled"] = "false",
-            ["Modules.Inventory.Reports.Enabled"] = "false",
-            ["Modules.Accounting.Enabled"] = "false",
-            ["Modules.Accounting.Invoices.Max"] = "0",
-            ["Modules.Accounting.MultiCurrency.Enabled"] = "false",
-            ["Modules.Accounting.TaxReporting.Enabled"] = "false",
-            ["Modules.Accounting.Reports.Enabled"] = "false",
-            ["Modules.Payroll.Enabled"] = "false",
-            ["Modules.Payroll.Employees.Max"] = "0",
-            ["Modules.Payroll.DirectDeposit.Enabled"] = "false",
-            ["Modules.Payroll.TaxFiling.Enabled"] = "false",
-            ["Modules.Payroll.Reports.Enabled"] = "false",
-            ["Marketing.Support.Level"] = "Business",
-            ["Marketing.Support.ResponseTime"] = "24h",
-            ["Marketing.Support.Channels"] = "Email, Chat",
-            ["Marketing.SLA.Uptime"] = "99.9%",
-            ["Marketing.Onboarding.Type"] = "Guided",
-            ["Marketing.AccountManager"] = "false",
-            ["Marketing.Training.Sessions"] = "2",
-            ["Marketing.DataRetention"] = "1 year",
-            ["Marketing.Backup.Frequency"] = "Daily",
-            ["Marketing.SSO.Enabled"] = "false",
         };
     }
 
@@ -1475,16 +1221,6 @@ public static class EditionSeeder
             ["Identity.Admins.MaxPerTenant"] = ("Up to 25 Admins", "حتى 25 مسؤولاً"),
             ["Identity.Users.MaxPerTenant"] = ("Up to 100 Users", "حتى 100 مستخدم"),
             ["Identity.Roles.MaxPerTenant"] = ("Up to 10 Roles", "حتى 10 أدوار"),
-            ["Modules.CRM.Contacts.Max"] = ("Up to 1,000 Contacts", "حتى 1,000 جهة اتصال"),
-            ["Modules.HRMS.Employees.Max"] = ("Up to 100 Employees", "حتى 100 موظف"),
-            ["Marketing.Support.Level"] = ("Business Support", "دعم الأعمال"),
-            ["Marketing.Support.ResponseTime"] = ("24h Response Time", "وقت استجابة 24 ساعة"),
-            ["Marketing.Support.Channels"] = ("Email & Live Chat", "البريد الإلكتروني والدردشة"),
-            ["Marketing.SLA.Uptime"] = ("99.9% Uptime SLA", "اتفاقية 99.9% وقت تشغيل"),
-            ["Marketing.Onboarding.Type"] = ("Guided Onboarding", "تأهيل مُوجَّه"),
-            ["Marketing.Training.Sessions"] = ("2 Training Sessions", "جلستا تدريب"),
-            ["Marketing.DataRetention"] = ("1-Year Data Retention", "احتفاظ بالبيانات لمدة سنة"),
-            ["Marketing.Backup.Frequency"] = ("Daily Backups", "نسخ احتياطية يومية"),
         };
 
     /// <summary>Returns the Standard tier highlights dictionary (mutable copy).</summary>
@@ -1493,11 +1229,7 @@ public static class EditionSeeder
         {
             ["Identity.Admins.MaxPerTenant"] = 1,
             ["Identity.Users.MaxPerTenant"] = 2,
-            ["Modules.CRM.Contacts.Max"] = 3,
-            ["Modules.HRMS.Employees.Max"] = 4,
-            ["Marketing.Support.Level"] = 5,
-            ["Marketing.SLA.Uptime"] = 6,
-            ["Marketing.Backup.Frequency"] = 7,
+            ["Identity.Roles.MaxPerTenant"] = 3,
         };
 
     // ═══════════════════════════════════════════════════════════════════════

@@ -38,11 +38,12 @@ public class StripeWebhooksController : ControllerBase
     /// </summary>
     /// <returns>200 OK if processed (or gracefully rejected), 400 if signature invalid.</returns>
     [HttpPost]
+    [RequestSizeLimit(1_048_576)]
     public async Task<IActionResult> HandleWebhook()
     {
         // Read raw body — MUST NOT use model binding (breaks HMAC signature)
         using var reader = new StreamReader(HttpContext.Request.Body);
-        var payload = await reader.ReadToEndAsync();
+        var payload = await reader.ReadToEndAsync(HttpContext.RequestAborted);
 
         // Extract Stripe-Signature header
         var signatureHeader = HttpContext.Request.Headers["Stripe-Signature"].FirstOrDefault();
@@ -58,11 +59,14 @@ public class StripeWebhooksController : ControllerBase
         if (result.IsSuccess)
             return Ok(new { received = true });
 
-        if (result.Error.Code == "Webhook.InvalidSignature")
-            return BadRequest(new { error = result.Error.Message });
+        if (result.Error.Code is "Webhook.InvalidSignature" or "Webhook.InvalidEvent")
+            return BadRequest(new { error = "Invalid Stripe webhook" });
 
         if (result.Error.Code == "Billing.DirectCheckoutFulfillmentFailed")
             return Ok(new { received = true, requiresReview = true });
+
+        if (result.Error.Code is "Billing.DirectCheckoutRecoveryPending" or "Billing.DirectCheckoutAlreadyProcessing")
+            return Ok(new { received = true, recoveryPending = true });
 
         return StatusCode(
             StatusCodes.Status500InternalServerError,

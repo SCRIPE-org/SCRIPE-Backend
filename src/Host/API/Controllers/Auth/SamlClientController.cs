@@ -254,8 +254,41 @@ public class SamlClientController : ControllerBase
                     $"{successUrl}?access_token={accessToken}&refresh_token={refreshTokenValue}&type=admin{subParams}"
                 );
             }
+            else if (externalLogin.UserId.HasValue)
+            {
+                var user = await _userRepository.GetByIdAsync(
+                    externalLogin.UserId.Value,
+                    HttpContext.RequestAborted
+                );
+                if (user == null || !user.IsActive)
+                    return BadRequest(new { error = _l["auth.accountDeactivated"] });
 
-            // User branch omitted for brevity, identical logic...
+                var accessToken = _jwtService.GenerateUserToken(user.Id, user.Username);
+                var refreshTokenValue = _jwtService.GenerateRefreshToken();
+
+                var refreshToken = new global::Identity.Domain.Entities.RefreshToken
+                {
+                    Id = Guid.NewGuid(),
+                    UserId = user.Id,
+                    Token = refreshTokenValue,
+                    CreatedAt = DateTime.UtcNow,
+                    ExpiresAt = DateTime.UtcNow.AddDays(7),
+                    IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString(),
+                };
+
+                await _refreshTokenRepository.AddAsync(refreshToken);
+
+                user.LastLoginAt = DateTime.UtcNow;
+                await _unitOfWork.SaveChangesAsync(HttpContext.RequestAborted);
+
+                var successUrl = string.IsNullOrEmpty(relayState)
+                    ? "/sso/saml/callback"
+                    : relayState;
+                return Redirect(
+                    $"{successUrl}?access_token={accessToken}&refresh_token={refreshTokenValue}&type=user"
+                );
+            }
+
             return BadRequest(new { error = _l["sso.invalidExternalLogin"] });
         }
         catch (Exception)

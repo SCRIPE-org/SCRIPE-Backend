@@ -31,6 +31,7 @@ public class ProcessStripeWebhookCommandHandlerTests
 {
     // ── Mocks ──
     private readonly IPaymentGateway _paymentGateway = Substitute.For<IPaymentGateway>();
+    private readonly IPaymentGatewayResolver _paymentGatewayResolver = Substitute.For<IPaymentGatewayResolver>();
     private readonly ISubscriptionRepository _subscriptionRepo = Substitute.For<ISubscriptionRepository>();
     private readonly IInvoiceRepository _invoiceRepo = Substitute.For<IInvoiceRepository>();
     private readonly IPaymentTransactionRepository _transactionRepo = Substitute.For<IPaymentTransactionRepository>();
@@ -62,6 +63,7 @@ public class ProcessStripeWebhookCommandHandlerTests
     {
         var brandingOptions = Options.Create(new BrandingSettings { MetricsPrefix = "scr" });
         _invoiceRepo.GetNextSequenceNumberAsync(Arg.Any<CancellationToken>()).Returns(1);
+        _paymentGatewayResolver.Resolve(PaymentGatewayType.Stripe).Returns(_paymentGateway);
 
         _emailSender.ForRole(Arg.Any<EmailSenderRole>()).Returns(_emailSender);
 
@@ -72,7 +74,7 @@ public class ProcessStripeWebhookCommandHandlerTests
             Substitute.For<ILogger<StripeWebhookEventProcessor>>());
 
         _sut = new ProcessStripeWebhookCommandHandler(
-            _paymentGateway,
+            _paymentGatewayResolver,
             _stripeEventLogRepo,
             _unitOfWork,
             processor,
@@ -86,7 +88,7 @@ public class ProcessStripeWebhookCommandHandlerTests
             _dunningRepo, brandingOptions, Substitute.For<ILogger<StripeWebhookHelper>>());
 
         var checkoutHandler = new ProcessStripeCheckoutCompletedCommandHandler(
-            _paymentGateway, _subscriptionRepo, _invoiceRepo, _transactionRepo,
+            _paymentGatewayResolver, _subscriptionRepo, _invoiceRepo, _transactionRepo,
             _editionRepo, _editionPriceRepo, _pendingSignupSessionRepo,
             helper, _tenantProvisioner, _unitOfWork, _publisher,
             _featureCache, _enc, brandingOptions, Substitute.For<ILogger<ProcessStripeCheckoutCompletedCommandHandler>>());
@@ -432,14 +434,16 @@ public class ProcessStripeWebhookCommandHandlerTests
             .Returns(new StripeEventLog
             {
                 Id = Guid.NewGuid(),
-                StripeEventId = verification.EventId,
-                EventType = verification.EventType,
-                Status = "Completed",
-            });
+            StripeEventId = verification.EventId,
+            EventType = verification.EventType,
+            Status = "Completed",
+            AttemptCount = 2,
+        });
 
         var result = await _sut.Handle(new ProcessStripeWebhookCommand(ValidPayload, ValidSignature), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
+        _stripeEventLogRepo.DidNotReceive().Update(Arg.Any<StripeEventLog>());
         await _subscriptionRepo.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await _tenantProvisioner.DidNotReceive().ProvisionAsync(
             Arg.Any<string>(),
@@ -504,6 +508,7 @@ public class ProcessStripeWebhookCommandHandlerTests
             StripeEventId = verification.EventId,
             EventType = verification.EventType,
             Status = "Failed",
+            AttemptCount = 2,
             ProcessedAt = DateTime.UtcNow.AddMinutes(-1),
         };
 
@@ -519,6 +524,7 @@ public class ProcessStripeWebhookCommandHandlerTests
         result.IsSuccess.Should().BeTrue();
         subscription.Status.Should().Be(SubscriptionStatus.Active);
         eventLog.Status.Should().Be("Completed");
+        eventLog.AttemptCount.Should().Be(3);
     }
 
     [Fact]
@@ -535,6 +541,7 @@ public class ProcessStripeWebhookCommandHandlerTests
             StripeEventId = verification.EventId,
             EventType = verification.EventType,
             Status = "RecoveryPending",
+            AttemptCount = 4,
             ProcessedAt = DateTime.UtcNow.AddMinutes(-1),
         };
 
@@ -550,6 +557,7 @@ public class ProcessStripeWebhookCommandHandlerTests
         result.IsSuccess.Should().BeTrue();
         subscription.Status.Should().Be(SubscriptionStatus.Active);
         eventLog.Status.Should().Be("Completed");
+        eventLog.AttemptCount.Should().Be(5);
     }
 
     [Fact]

@@ -2,8 +2,7 @@ namespace Core.Application.Helpers;
 
 /// <summary>
 /// Provides currency-related utilities for payment processing.
-/// Handles zero-decimal currencies per Stripe's specification:
-/// https://stripe.com/docs/currencies#zero-decimal
+/// Uses ISO 4217 minor-unit precision for gateway amount conversion.
 /// </summary>
 public static class CurrencyHelper
 {
@@ -32,9 +31,21 @@ public static class CurrencyHelper
     };
 
     /// <summary>
+    /// ISO 4217 currencies whose minor unit has three decimal places.
+    /// These currencies are common in MENA and must be converted to fils rather than cents.
+    /// </summary>
+    private static readonly HashSet<string> ThreeDecimalCurrencies = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "BHD", // Bahraini Dinar
+        "JOD", // Jordanian Dinar
+        "KWD", // Kuwaiti Dinar
+        "OMR", // Omani Rial
+        "TND", // Tunisian Dinar
+    };
+
+    /// <summary>
     /// Converts a decimal amount to the smallest currency unit for payment gateway APIs.
-    /// For most currencies this means multiplying by 100 (e.g., $10.50 → 1050 cents).
-    /// For zero-decimal currencies (JPY, KRW, etc.) the amount is used as-is.
+    /// Uses the currency's ISO minor-unit precision: zero, two, or three decimal places.
     /// </summary>
     /// <param name="amount">The decimal amount (e.g., 49.99 or 1000).</param>
     /// <param name="currencyCode">ISO 4217 currency code (e.g., "usd", "jpy").</param>
@@ -44,14 +55,14 @@ public static class CurrencyHelper
         if (string.IsNullOrWhiteSpace(currencyCode))
             throw new ArgumentException("Currency code is required.", nameof(currencyCode));
 
-        if (ZeroDecimalCurrencies.Contains(currencyCode.Trim()))
+        var factor = GetMinorUnitDigits(currencyCode) switch
         {
-            // Zero-decimal: ¥1000 → 1000 (no multiplication)
-            return (long)Math.Round(amount);
-        }
+            0 => 1m,
+            3 => 1000m,
+            _ => 100m,
+        };
 
-        // Standard: $49.99 → 4999 cents
-        return (long)Math.Round(amount * 100);
+        return checked((long)decimal.Round(amount * factor, 0, MidpointRounding.AwayFromZero));
     }
 
     /// <summary>
@@ -64,6 +75,21 @@ public static class CurrencyHelper
     }
 
     /// <summary>
+    /// Returns ISO 4217 minor-unit decimal digits used by payment gateways.
+    /// Unknown currencies conservatively use the common two-decimal convention.
+    /// </summary>
+    public static int GetMinorUnitDigits(string currencyCode)
+    {
+        if (string.IsNullOrWhiteSpace(currencyCode))
+            throw new ArgumentException("Currency code is required.", nameof(currencyCode));
+
+        var normalized = currencyCode.Trim();
+        if (ZeroDecimalCurrencies.Contains(normalized))
+            return 0;
+        return ThreeDecimalCurrencies.Contains(normalized) ? 3 : 2;
+    }
+
+    /// <summary>
     /// Converts a gateway smallest-unit amount back to major currency units.
     /// </summary>
     public static decimal FromSmallestUnit(long amountInSmallestUnit, string currencyCode)
@@ -71,8 +97,13 @@ public static class CurrencyHelper
         if (string.IsNullOrWhiteSpace(currencyCode))
             throw new ArgumentException("Currency code is required.", nameof(currencyCode));
 
-        return IsZeroDecimal(currencyCode)
-            ? amountInSmallestUnit
-            : amountInSmallestUnit / 100m;
+        var divisor = GetMinorUnitDigits(currencyCode) switch
+        {
+            0 => 1m,
+            3 => 1000m,
+            _ => 100m,
+        };
+
+        return amountInSmallestUnit / divisor;
     }
 }

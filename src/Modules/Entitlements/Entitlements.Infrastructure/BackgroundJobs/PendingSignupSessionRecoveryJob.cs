@@ -1,4 +1,5 @@
 using Core.Application.Abstractions.Payment;
+using Core.Domain.Enums;
 using Core.Infrastructure.BackgroundJobs;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -14,7 +15,7 @@ namespace Entitlements.Infrastructure.BackgroundJobs;
 /// </summary>
 public sealed class PendingSignupSessionRecoveryJob(
     IPendingSignupSessionRepository pendingSessions,
-    IPaymentGateway paymentGateway,
+    IPaymentGatewayResolver gatewayResolver,
     IServiceProvider serviceProvider,
     IEntitlementsUnitOfWork unitOfWork,
     ILogger<PendingSignupSessionRecoveryJob> logger) : IAutoRegisteredJob
@@ -64,7 +65,7 @@ public sealed class PendingSignupSessionRecoveryJob(
             else if (string.Equals(gatewayInfo.Status, "expired", StringComparison.OrdinalIgnoreCase))
             {
                 session.Status = "Expired";
-                session.Notes = "Stripe checkout session expired before payment completion.";
+                session.Notes = "Gateway checkout session expired before payment completion.";
                 pendingSessions.Update(session);
                 expiredCount++;
             }
@@ -207,15 +208,63 @@ public sealed class PendingSignupSessionRecoveryJob(
 
         try
         {
-            return await paymentGateway.GetCheckoutSessionAsync(session.SessionId, ct);
+            var gatewayType = Enum.TryParse<PaymentGatewayType>(
+                session.PaymentGateway,
+                ignoreCase: true,
+                out var parsedGateway)
+                ? parsedGateway
+                : PaymentGatewayType.Stripe;
+
+            var gateway = gatewayResolver.Resolve(gatewayType);
+            var gatewayInfo = await gateway.GetCheckoutSessionAsync(session.SessionId, ct);
+            return NormalizeForPendingSession(session, gatewayType, gatewayInfo);
         }
         catch (Exception ex)
         {
             logger.LogWarning(ex,
-                "Failed to read Stripe checkout session during pending signup recovery. PendingSessionId={PendingSessionId}, StripeSessionId={StripeSessionId}",
-                session.Id, session.SessionId);
+                "Failed to read gateway checkout session during pending signup recovery. PendingSessionId={PendingSessionId}, Gateway={Gateway}, GatewaySessionId={GatewaySessionId}",
+                session.Id, session.PaymentGateway, session.SessionId);
             return null;
         }
+    }
+
+    private GatewayCheckoutSessionInfo? NormalizeForPendingSession(
+        PendingSignupSession session,
+        PaymentGatewayType gatewayType,
+        GatewayCheckoutSessionInfo? gatewayInfo)
+    {
+        if (gatewayInfo is null || gatewayType != PaymentGatewayType.Paymob)
+            return gatewayInfo;
+
+        var metadata = new Dictionary<string, string>(gatewayInfo.Metadata, StringComparer.Ordinal);
+        if (!metadata.TryGetValue("merchant_order_id", out var merchantOrderId) ||
+            string.IsNullOrWhiteSpace(merchantOrderId))
+        {
+            logger.LogWarning(
+                "Paymob read-back missing merchant order reference; pending signup recovery left retryable. PendingSessionId={PendingSessionId}, PaymobOrderId={PaymobOrderId}",
+                session.Id, gatewayInfo.SessionId);
+            return null;
+        }
+
+        if (!string.Equals(merchantOrderId, session.Id.ToString(), StringComparison.Ordinal))
+        {
+            logger.LogCritical(
+                "Paymob read-back merchant order mismatch; blocking automatic pending signup recovery. PendingSessionId={PendingSessionId}, PaymobOrderId={PaymobOrderId}",
+                session.Id, gatewayInfo.SessionId);
+            return null;
+        }
+
+        metadata.TryAdd("payment_gateway", PaymentGatewayType.Paymob.ToString());
+        metadata.TryAdd("checkoutFlow", "direct_signup");
+        metadata.TryAdd("pendingSessionId", session.Id.ToString());
+        metadata.TryAdd("editionId", session.EditionId);
+        metadata.TryAdd("billingCycle", session.BillingCycle);
+        metadata.TryAdd("currency", session.Currency);
+        metadata.TryAdd("gateway_checkout_session_id", gatewayInfo.SessionId);
+        metadata.TryAdd("gateway_subscription_id", gatewayInfo.GatewaySubscriptionId ?? gatewayInfo.SessionId);
+        metadata.TryAdd("gateway_payment_intent_id", gatewayInfo.GatewayPaymentIntentId ?? string.Empty);
+
+        return gatewayInfo with { Metadata = metadata };
     }
 
     private static bool IsPaid(string? paymentStatus) =>

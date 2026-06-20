@@ -48,11 +48,11 @@ public class PasskeyController : ControllerBase
     [Authorize]
     [ProducesResponseType(typeof(PasskeyRegistrationOptions), StatusCodes.Status200OK)]
     public async Task<IActionResult> BeginRegistration(
-        [FromBody] BeginPasskeyRegistrationRequest body,
+        [FromBody] BeginPasskeyRegistrationRequest? body,
         CancellationToken ct)
     {
         var result = await _mediator.Send(
-            new BeginPasskeyRegistrationCommand(body.DeviceName),
+            new BeginPasskeyRegistrationCommand(body?.DeviceName),
             ct);
 
         if (!result.IsSuccess)

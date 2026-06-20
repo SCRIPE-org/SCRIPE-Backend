@@ -12,6 +12,7 @@ public class PendingSignupSessionConfiguration : IEntityTypeConfiguration<Pendin
         builder.HasKey(s => s.Id);
 
         builder.Property(s => s.SessionId).IsRequired().HasMaxLength(200);
+        builder.Property(s => s.PaymentGateway).IsRequired().HasMaxLength(40).HasDefaultValue("Stripe");
         builder.Property(s => s.EditionId).IsRequired().HasMaxLength(200);
         builder.Property(s => s.BillingCycle).IsRequired().HasMaxLength(20);
         builder.Property(s => s.Currency).IsRequired().HasMaxLength(10);
