@@ -215,6 +215,7 @@ public sealed class BackgroundJobRefactorTests
         var services = new ServiceCollection();
         services.AddSingleton<IConfiguration>(configuration);
         services.AddLogging();
+        services.AddSingleton<IDateTimeProvider, DateTimeProvider>();
         services.AddCoreInfrastructure(configuration);
         services.AddBackgroundJobsConfiguration(configuration);
 

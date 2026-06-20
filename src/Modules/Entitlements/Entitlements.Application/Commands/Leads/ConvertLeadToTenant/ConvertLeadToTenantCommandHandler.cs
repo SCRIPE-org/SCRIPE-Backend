@@ -206,11 +206,11 @@ public sealed class ConvertLeadToTenantCommandHandler
 
         // Map legacy names to system-default categories/tiers
         if (normalizedKey == "standard" || normalizedKey == "professional" || normalizedKey == "pro")
-            normalizedKey = "general-standard";
-        else if (normalizedKey == "enterprise" || normalizedKey == "ultra")
+            normalizedKey = "general-pro";
+        else if (normalizedKey == "ultra")
+            normalizedKey = "general-ultra";
+        else if (normalizedKey == "enterprise" || normalizedKey == "ultimate")
             normalizedKey = "general-enterprise";
-        else if (normalizedKey == "ultimate")
-            normalizedKey = "general-ultimate";
         else if (normalizedKey == "free")
             normalizedKey = "general-free";
 

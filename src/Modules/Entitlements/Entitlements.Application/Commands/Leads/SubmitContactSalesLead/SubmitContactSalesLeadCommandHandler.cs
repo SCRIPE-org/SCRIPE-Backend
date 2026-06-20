@@ -206,7 +206,7 @@ public sealed class SubmitContactSalesLeadCommandHandler
     private async Task SendLeadEmailsAsync(PlatformLead lead, string displayEditionName, CancellationToken ct)
     {
         await SendProspectConfirmationAsync(lead, displayEditionName, ct);
-        await SendSalesTeamAlertAsync(lead, ct);
+        await SendSalesTeamAlertAsync(lead, displayEditionName, ct);
     }
 
     private async Task SendProspectConfirmationAsync(PlatformLead lead, string displayEditionName, CancellationToken ct)
@@ -230,7 +230,7 @@ public sealed class SubmitContactSalesLeadCommandHandler
         }
     }
 
-    private async Task SendSalesTeamAlertAsync(PlatformLead lead, CancellationToken ct)
+    private async Task SendSalesTeamAlertAsync(PlatformLead lead, string displayEditionName, CancellationToken ct)
     {
         try
         {
@@ -244,7 +244,7 @@ public sealed class SubmitContactSalesLeadCommandHandler
             var logoUrl = ScripeEmailTheme.LogoUrl(_urlResolver.GetPlatformUrl(""));
             var leadsUrl = _urlResolver.GetPlatformUrl("entitlements/leads");
             var subject = $"New Lead: {lead.CompanyName} ({lead.ContactName})";
-            var body = BuildSalesTeamAlertEmail(lead, leadsUrl, logoUrl);
+            var body = BuildSalesTeamAlertEmail(lead, displayEditionName, leadsUrl, logoUrl);
 
             await _emailSender.ForRole(EmailSenderRole.Sales).SendEmailAsync(salesEmail, subject, body, ct);
             _logger.LogInformation("Sent sales team alert for lead {LeadId}", lead.Id);
@@ -290,6 +290,7 @@ public sealed class SubmitContactSalesLeadCommandHandler
 
     private static string BuildSalesTeamAlertEmail(
         PlatformLead lead,
+        string displayEditionName,
         string leadsUrl,
         string? logoUrl)
     {
@@ -297,7 +298,7 @@ public sealed class SubmitContactSalesLeadCommandHandler
         var safeCompany = Html(lead.CompanyName);
         var safeEmail = Html(lead.Email);
         var safeEdition = Html(
-            string.IsNullOrWhiteSpace(lead.EditionKey) ? "Not specified" : lead.EditionKey);
+            string.IsNullOrWhiteSpace(lead.EditionKey) ? "Not specified" : displayEditionName);
         var safeTeam = Html(
             string.IsNullOrWhiteSpace(lead.TeamSize) ? "Not specified" : lead.TeamSize);
         var safePriority = Html(

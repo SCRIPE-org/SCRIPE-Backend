@@ -135,11 +135,11 @@ public static class SubscriptionSeeder
             e => e.Name.ToLowerInvariant(),
             e => e,
             StringComparer.OrdinalIgnoreCase);
-        var freeEdition = editionByName.GetValueOrDefault("free") ?? editions[0];
-        var standardEdition =
-            editionByName.GetValueOrDefault("standard")
+        var freeEdition = editionByName.GetValueOrDefault("general-free") ?? editions[0];
+        var proEdition =
+            editionByName.GetValueOrDefault("general-pro")
             ?? editions[Math.Min(1, editions.Count - 1)];
-        var enterpriseEdition = editionByName.GetValueOrDefault("enterprise") ?? editions[^1];
+        var ultraEdition = editionByName.GetValueOrDefault("general-ultra") ?? editions[^1];
 
         // 4. Assign editions with realistic distribution
         var rng = new Random(42); // Deterministic seed for reproducible results
@@ -152,8 +152,8 @@ public static class SubscriptionSeeder
             var edition = roll switch
             {
                 < 0.15 => freeEdition, // 15% Free
-                < 0.75 => standardEdition, // 60% Standard
-                _ => enterpriseEdition, // 25% Enterprise
+                < 0.75 => proEdition, // 60% Pro
+                _ => ultraEdition, // 25% Ultra
             };
 
             subscriptions.Add(
@@ -177,11 +177,11 @@ public static class SubscriptionSeeder
 
         logger.LogInformation(
             "SubscriptionSeeder: Assigned subscriptions to {Count} tenants "
-                + "(Free: {Free}, Standard: {Std}, Enterprise: {Ent})",
+                + "(Free: {Free}, Pro: {Pro}, Ultra: {Ultra})",
             subscriptions.Count,
             subscriptions.Count(s => s.EditionId == freeEdition.Id),
-            subscriptions.Count(s => s.EditionId == standardEdition.Id),
-            subscriptions.Count(s => s.EditionId == enterpriseEdition.Id)
+            subscriptions.Count(s => s.EditionId == proEdition.Id),
+            subscriptions.Count(s => s.EditionId == ultraEdition.Id)
         );
     }
 
