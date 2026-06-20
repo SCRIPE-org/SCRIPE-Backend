@@ -37,6 +37,7 @@ public sealed class SendLeadEmailCommandHandler
     private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
+    private readonly ITenantUrlResolver _urlResolver;
     private readonly ILogger<SendLeadEmailCommandHandler> _logger;
 
     public SendLeadEmailCommandHandler(
@@ -47,6 +48,7 @@ public sealed class SendLeadEmailCommandHandler
         IEntitlementsUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
+        ITenantUrlResolver urlResolver,
         ILogger<SendLeadEmailCommandHandler> logger)
     {
         _leadRepository     = leadRepository;
@@ -56,6 +58,7 @@ public sealed class SendLeadEmailCommandHandler
         _unitOfWork         = unitOfWork;
         _idEncryption       = idEncryption;
         _currentUser        = currentUser;
+        _urlResolver        = urlResolver;
         _logger             = logger;
     }
 
@@ -77,11 +80,12 @@ public sealed class SendLeadEmailCommandHandler
         var sanitizedBody = EmailHtmlSanitizer.Sanitize(request.BodyHtml);
 
         // ── 4. Render through ScripeEmailTheme branded wrapper ─────────────────
+        var logoUrl = ScripeEmailTheme.LogoUrl(_urlResolver.GetPlatformUrl(string.Empty));
         var bodyHtml = Page(
             title: request.Subject,
             tagline: $"A message for {lead.ContactName} at {lead.CompanyName}",
             contentHtml: sanitizedBody,
-            logoUrl: null,
+            logoUrl: logoUrl,
             rtl: false,
             preheader: request.Subject);
 

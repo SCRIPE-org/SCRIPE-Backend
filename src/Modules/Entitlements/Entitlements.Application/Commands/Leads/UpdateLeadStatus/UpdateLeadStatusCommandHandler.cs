@@ -22,6 +22,7 @@ public sealed class UpdateLeadStatusCommandHandler
     private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
+    private readonly ITenantUrlResolver _urlResolver;
     private readonly ILogger<UpdateLeadStatusCommandHandler> _logger;
 
     public UpdateLeadStatusCommandHandler(
@@ -32,6 +33,7 @@ public sealed class UpdateLeadStatusCommandHandler
         IEntitlementsUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
+        ITenantUrlResolver urlResolver,
         ILogger<UpdateLeadStatusCommandHandler> logger)
     {
         _leadRepository = leadRepository;
@@ -41,6 +43,7 @@ public sealed class UpdateLeadStatusCommandHandler
         _unitOfWork = unitOfWork;
         _idEncryption = idEncryption;
         _currentUser = currentUser;
+        _urlResolver = urlResolver;
         _logger = logger;
     }
 
@@ -112,7 +115,8 @@ public sealed class UpdateLeadStatusCommandHandler
     {
         try
         {
-            var (subject, bodyHtml) = BuildStatusEmail(lead, request);
+            var logoUrl = ScripeEmailTheme.LogoUrl(_urlResolver.GetPlatformUrl(string.Empty));
+            var (subject, bodyHtml) = BuildStatusEmail(lead, request, logoUrl);
 
             await _emailSender.ForRole(EmailSenderRole.Sales).SendEmailAsync(
                 recipient: lead.Email,
@@ -149,7 +153,8 @@ public sealed class UpdateLeadStatusCommandHandler
 
     private static (string subject, string bodyHtml) BuildStatusEmail(
         PlatformLead lead,
-        UpdateLeadStatusCommand request)
+        UpdateLeadStatusCommand request,
+        string? logoUrl)
     {
         // Use admin override if provided
         if (!string.IsNullOrWhiteSpace(request.EmailSubjectOverride) &&
@@ -168,7 +173,7 @@ public sealed class UpdateLeadStatusCommandHandler
                 title: request.EmailSubjectOverride,
                 tagline: $"An update for {lead.ContactName} at {lead.CompanyName}",
                 contentHtml: request.EmailBodyOverride,
-                logoUrl: null,
+                logoUrl: logoUrl,
                 rtl: false,
                 preheader: request.EmailSubjectOverride);
                 
@@ -177,15 +182,15 @@ public sealed class UpdateLeadStatusCommandHandler
 
         return request.NewStatus switch
         {
-            LeadStatus.Contacted => BuildContactedEmail(lead),
-            LeadStatus.Qualified => BuildQualifiedEmail(lead),
-            LeadStatus.Converted => BuildConvertedEmail(lead),
-            LeadStatus.Closed    => BuildClosedEmail(lead),
-            _                    => BuildGenericEmail(lead, request.NewStatus.ToString()),
+            LeadStatus.Contacted => BuildContactedEmail(lead, logoUrl),
+            LeadStatus.Qualified => BuildQualifiedEmail(lead, logoUrl),
+            LeadStatus.Converted => BuildConvertedEmail(lead, logoUrl),
+            LeadStatus.Closed    => BuildClosedEmail(lead, logoUrl),
+            _                    => BuildGenericEmail(lead, request.NewStatus.ToString(), logoUrl),
         };
     }
 
-    private static (string, string) BuildContactedEmail(PlatformLead lead)
+    private static (string, string) BuildContactedEmail(PlatformLead lead, string? logoUrl)
     {
         var subject = $"We've received your inquiry — {lead.CompanyName}";
         var content = $"""
@@ -200,10 +205,10 @@ public sealed class UpdateLeadStatusCommandHandler
             <p style="margin:0;">Best regards,<br/>The Sales Team</p>
             """;
         return (subject, Page(title: subject, tagline: "We've got your message", contentHtml: content,
-            logoUrl: null, rtl: false, preheader: $"We received your inquiry from {lead.CompanyName}."));
+            logoUrl: logoUrl, rtl: false, preheader: $"We received your inquiry from {lead.CompanyName}."));
     }
 
-    private static (string, string) BuildQualifiedEmail(PlatformLead lead)
+    private static (string, string) BuildQualifiedEmail(PlatformLead lead, string? logoUrl)
     {
         var subject = $"Next steps for {lead.CompanyName}";
         var content = $"""
@@ -219,10 +224,10 @@ public sealed class UpdateLeadStatusCommandHandler
             <p style="margin:0;">Best regards,<br/>The Sales Team</p>
             """;
         return (subject, Page(title: subject, tagline: "You've been qualified", contentHtml: content,
-            logoUrl: null, rtl: false, preheader: $"Great news for {lead.CompanyName} — you've been qualified."));
+            logoUrl: logoUrl, rtl: false, preheader: $"Great news for {lead.CompanyName} — you've been qualified."));
     }
 
-    private static (string, string) BuildConvertedEmail(PlatformLead lead)
+    private static (string, string) BuildConvertedEmail(PlatformLead lead, string? logoUrl)
     {
         var subject = $"Welcome aboard, {lead.CompanyName}!";
         var content = $"""
@@ -240,10 +245,10 @@ public sealed class UpdateLeadStatusCommandHandler
             <p style="margin:0;">Welcome to the team!<br/>The Sales Team</p>
             """;
         return (subject, Page(title: subject, tagline: "Your account is ready — let's get started", contentHtml: content,
-            logoUrl: null, rtl: false, preheader: $"Welcome {lead.ContactName}! Your {lead.CompanyName} account is live and ready."));
+            logoUrl: logoUrl, rtl: false, preheader: $"Welcome {lead.ContactName}! Your {lead.CompanyName} account is live and ready."));
     }
 
-    private static (string, string) BuildClosedEmail(PlatformLead lead)
+    private static (string, string) BuildClosedEmail(PlatformLead lead, string? logoUrl)
     {
         var subject = $"An update on your inquiry — {lead.CompanyName}";
         var content = $"""
@@ -259,10 +264,10 @@ public sealed class UpdateLeadStatusCommandHandler
             <p style="margin:0;">Best regards,<br/>The Sales Team</p>
             """;
         return (subject, Page(title: subject, tagline: "An update from our team", contentHtml: content,
-            logoUrl: null, rtl: false, preheader: $"Update on your inquiry from {lead.CompanyName}."));
+            logoUrl: logoUrl, rtl: false, preheader: $"Update on your inquiry from {lead.CompanyName}."));
     }
 
-    private static (string, string) BuildGenericEmail(PlatformLead lead, string statusName)
+    private static (string, string) BuildGenericEmail(PlatformLead lead, string statusName, string? logoUrl)
     {
         var subject = $"An update on your inquiry — {lead.CompanyName}";
         var content = $"""
@@ -275,7 +280,7 @@ public sealed class UpdateLeadStatusCommandHandler
             <p style="margin:0;">Best regards,<br/>The Sales Team</p>
             """;
         return (subject, Page(title: subject, tagline: "An update from our team", contentHtml: content,
-            logoUrl: null, rtl: false, preheader: $"Status update for {lead.CompanyName}: {statusName}."));
+            logoUrl: logoUrl, rtl: false, preheader: $"Status update for {lead.CompanyName}: {statusName}."));
     }
 
     private static string StripHtml(string html) =>
