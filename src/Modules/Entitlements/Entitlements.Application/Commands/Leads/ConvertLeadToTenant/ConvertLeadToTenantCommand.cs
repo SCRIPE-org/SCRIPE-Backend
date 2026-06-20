@@ -64,7 +64,15 @@ public sealed record ConvertLeadToTenantCommand(
     /// Only meaningful when NegotiatedAmount is set.
     /// Null = falls back to Currency field.
     /// </summary>
-    string? NegotiatedCurrency = null
+    string? NegotiatedCurrency = null,
+
+    /// <summary>
+    /// Per-feature overrides negotiated with the prospect during the conversion wizard Step 3.
+    /// Key = encrypted FeatureId, Value = override string value.
+    /// Applied to the tenant via IFeatureOverrideService after provisioning.
+    /// Null or empty = use edition defaults for all features.
+    /// </summary>
+    Dictionary<string, string>? FeatureOverrides = null
 ) : ICommand<ConvertLeadToTenantResult>;
 
 

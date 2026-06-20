@@ -11,5 +11,8 @@ namespace Entitlements.Application.Commands.Leads.UpdateLeadStatus;
 public sealed record UpdateLeadStatusByEncryptedIdCommand(
     string EncryptedLeadId,
     LeadStatus NewStatus,
-    string? Notes = null
+    string? Notes = null,
+    bool SendNotification = false,
+    string? EmailSubjectOverride = null,
+    string? EmailBodyOverride = null
 ) : ICommand;

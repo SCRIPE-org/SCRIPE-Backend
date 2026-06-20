@@ -128,6 +128,11 @@ public static class MenuItemSeeder
                         existing.RequiresPlatformContext = def.RequiresPlatformContext;
                         changed = true;
                     }
+                    if (existing.ParentMenuItemId != parentId)
+                    {
+                        existing.ParentMenuItemId = parentId;
+                        changed = true;
+                    }
                     // Assign workspace if not already set (migration path)
                     if (workspaceId.HasValue && existing.WorkspaceId != workspaceId)
                     {

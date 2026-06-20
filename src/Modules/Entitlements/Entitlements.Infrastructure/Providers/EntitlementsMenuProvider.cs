@@ -37,14 +37,56 @@ public sealed class EntitlementsMenuProvider : IModuleMenuProvider
         new List<MenuItemDefinition>
         {
             // ═══════════════════════════════════════════════════
-            //  GROUP 3: Entitlements
+            //  GROUP 1: Billing & Revenue
             // ═══════════════════════════════════════════════════
             new(
                 Slug: "entitlements-group",
-                NameEn: "Entitlements",
-                NameAr: "الاستحقاقات",
+                NameEn: "Billing & Revenue",
+                NameAr: "الفواتير والإيرادات",
+                Icon: "CreditCard",
+                SortOrder: 1,
+                Children: new List<MenuItemDefinition>
+                {
+                    new(
+                        Slug: "billing-hub",
+                        NameEn: "Billing Hub",
+                        NameAr: "مركز الفوترة والخطط",
+                        Route: "/entitlements/billing-hub",
+                        Icon: "DollarSign",
+                        SortOrder: 1,
+                        Resource: "billing",
+                        RequiresPlatformContext: true
+                    ),
+                    new(
+                        Slug: "invoices",
+                        NameEn: "Invoices",
+                        NameAr: "الفواتير",
+                        Route: "/entitlements/invoices",
+                        Icon: "Receipt",
+                        SortOrder: 2,
+                        Resource: "invoices"
+                    ),
+                    new(
+                        Slug: "revenue-analytics",
+                        NameEn: "Revenue Analytics",
+                        NameAr: "تحليلات الإيرادات",
+                        Route: "/entitlements/analytics",
+                        Icon: "LineChart",
+                        SortOrder: 3,
+                        Resource: "revenue_analytics",
+                        RequiresPlatformContext: true
+                    ),
+                }.AsReadOnly()
+            ),
+            // ═══════════════════════════════════════════════════
+            //  GROUP 2: Plans & Features
+            // ═══════════════════════════════════════════════════
+            new(
+                Slug: "plans-features-group",
+                NameEn: "Plans & Features",
+                NameAr: "الخطط والميزات",
                 Icon: "Crown",
-                SortOrder: 3,
+                SortOrder: 2,
                 Children: new List<MenuItemDefinition>
                 {
                     new(
@@ -77,47 +119,17 @@ public sealed class EntitlementsMenuProvider : IModuleMenuProvider
                         Resource: "features",
                         RequiresPlatformContext: true
                     ),
-
-                    new(
-                        Slug: "invoices",
-                        NameEn: "Invoices",
-                        NameAr: "الفواتير",
-                        Route: "/entitlements/invoices",
-                        Icon: "Receipt",
-                        SortOrder: 5,
-                        Resource: "invoices"
-                    ),
-                    new(
-                        Slug: "billing-hub",
-                        NameEn: "Billing Hub",
-                        NameAr: "مركز الفوترة والخطط",
-                        Route: "/entitlements/billing-hub",
-                        Icon: "DollarSign",
-                        SortOrder: 6,
-                        Resource: "billing",
-                        RequiresPlatformContext: true
-                    ),
-                    new(
-                        Slug: "revenue-analytics",
-                        NameEn: "Revenue Analytics",
-                        NameAr: "تحليلات الإيرادات",
-                        Route: "/entitlements/analytics",
-                        Icon: "LineChart",
-                        SortOrder: 7,
-                        Resource: "revenue_analytics",
-                        RequiresPlatformContext: true
-                    ),
                 }.AsReadOnly()
             ),
             // ═══════════════════════════════════════════════════
-            //  GROUP 4: Payments
+            //  GROUP 3: Payments
             // ═══════════════════════════════════════════════════
             new(
                 Slug: "payments-group",
                 NameEn: "Payments",
                 NameAr: "عمليات الدفع",
                 Icon: "CreditCard",
-                SortOrder: 4,
+                SortOrder: 3,
                 Children: new List<MenuItemDefinition>
                 {
                     new(
@@ -130,25 +142,23 @@ public sealed class EntitlementsMenuProvider : IModuleMenuProvider
                         Resource: "payment_gateways",
                         RequiresPlatformContext: true
                     ),
-
                     new(
                         Slug: "platform-stripe",
                         NameEn: "Stripe Account",
                         NameAr: "حساب Stripe",
                         Route: "/entitlements/platform-stripe",
                         Icon: "Wallet",
-                        SortOrder: 3,
+                        SortOrder: 2,
                         Resource: "platform_stripe",
                         RequiresPlatformContext: true
                     ),
-                    // Slug "commissions-dashboard" matches old seeder slug exactly
                     new(
                         Slug: "commissions-dashboard",
                         NameEn: "Commissions",
                         NameAr: "العمولات",
                         Route: "/entitlements/commissions",
                         Icon: "BarChart3",
-                        SortOrder: 4,
+                        SortOrder: 3,
                         Resource: "commissions",
                         RequiresPlatformContext: true
                     ),
@@ -158,7 +168,7 @@ public sealed class EntitlementsMenuProvider : IModuleMenuProvider
                         NameAr: "سجل العمولات",
                         Route: "/entitlements/commission-ledger",
                         Icon: "ScrollText",
-                        SortOrder: 5,
+                        SortOrder: 4,
                         Resource: "commissions",
                         RequiresPlatformContext: true
                     ),
@@ -168,25 +178,21 @@ public sealed class EntitlementsMenuProvider : IModuleMenuProvider
                         NameAr: "فواتير العمولات",
                         Route: "/entitlements/commission-invoices",
                         Icon: "Receipt",
-                        SortOrder: 6,
+                        SortOrder: 5,
                         Resource: "commissions",
                         RequiresPlatformContext: true
                     ),
-
                 }.AsReadOnly()
             ),
             // ═══════════════════════════════════════════════════
-            //  GROUP 5: Sales CRM
-            //  Platform-only: leads pipeline, contact sales management.
-            //  Route must match the Next.js page at:
-            //    src/app/(modules)/(entitlements)/entitlements/leads/page.tsx
+            //  GROUP 4: Sales CRM
             // ═══════════════════════════════════════════════════
             new(
                 Slug: "sales-crm-group",
                 NameEn: "Sales CRM",
                 NameAr: "إدارة المبيعات",
                 Icon: "Users2",
-                SortOrder: 5,
+                SortOrder: 4,
                 Children: new List<MenuItemDefinition>
                 {
                     new(
@@ -202,15 +208,14 @@ public sealed class EntitlementsMenuProvider : IModuleMenuProvider
                 }.AsReadOnly()
             ),
             // ═══════════════════════════════════════════════════
-            //  GROUP 6: Onboarding & Plans
-            //  Platform-only: Intelligence Engine question and rule management.
+            //  GROUP 5: Onboarding & Setup
             // ═══════════════════════════════════════════════════
             new(
                 Slug: "onboarding-group",
-                NameEn: "Onboarding & Plans",
-                NameAr: "الإعداد والخطط",
+                NameEn: "Onboarding & Setup",
+                NameAr: "الإعداد والتثبيت",
                 Icon: "Sparkles",
-                SortOrder: 6,
+                SortOrder: 5,
                 Children: new List<MenuItemDefinition>
                 {
                     new(

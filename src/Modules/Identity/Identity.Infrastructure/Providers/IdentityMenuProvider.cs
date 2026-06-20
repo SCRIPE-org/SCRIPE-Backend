@@ -53,20 +53,20 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                 {
                     new(
                         Slug: "home",
-                        NameEn: "Home",
-                        NameAr: "الرئيسية",
-                        Route: "/",
-                        Icon: "Home",
-                        SortOrder: 0,
+                        NameEn: "Overview",
+                        NameAr: "نظرة عامة",
+                        Route: "/overview",
+                        Icon: "LayoutDashboard",
+                        SortOrder: 1,
                         Resource: "dashboard"
                     ),
                     new(
                         Slug: "dashboard",
-                        NameEn: "Overview",
-                        NameAr: "نظرة عامة",
+                        NameEn: "System Dashboard",
+                        NameAr: "لوحة مراقبة النظام",
                         Route: "/dashboard",
                         Icon: "BarChart3",
-                        SortOrder: 1,
+                        SortOrder: 2,
                         Resource: "dashboard"
                     ),
                     new(
@@ -75,7 +75,7 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                         NameAr: "التحليلات",
                         Route: "/analytics",
                         Icon: "TrendingUp",
-                        SortOrder: 2,
+                        SortOrder: 3,
                         Resource: "analytics"
                     ),
                     new(
@@ -84,7 +84,7 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                         NameAr: "سجل التدقيق",
                         Route: "/audit",
                         Icon: "ScrollText",
-                        SortOrder: 3,
+                        SortOrder: 4,
                         Resource: "audit"
                     ),
                     new(
@@ -93,7 +93,7 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                         NameAr: "الأمان",
                         Route: "/security",
                         Icon: "ShieldCheck",
-                        SortOrder: 4,
+                        SortOrder: 5,
                         Resource: "security"
                     ),
                 }.AsReadOnly()
@@ -244,7 +244,7 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                         NameAr: "سلة المحذوفات",
                         Route: "/recycle-bin",
                         Icon: "Trash2",
-                        SortOrder: 2,
+                        SortOrder: 1,
                         Resource: "recycle_bin"
                     ),
                     new(
@@ -253,7 +253,7 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                         NameAr: "موفرو الهوية",
                         Route: "/settings/identity-providers",
                         Icon: "Fingerprint",
-                        SortOrder: 3,
+                        SortOrder: 2,
                         Resource: "identity_providers"
                     ),
                     new(
@@ -262,7 +262,7 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                         NameAr: "تطبيقات OAuth",
                         Route: "/settings/oauth-apps",
                         Icon: "KeyRound",
-                        SortOrder: 4,
+                        SortOrder: 3,
                         Resource: "oauth_apps"
                     ),
 
@@ -272,7 +272,7 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                         NameAr: "استوديو التخصيص",
                         Route: "/customizer",
                         Icon: "Paintbrush",
-                        SortOrder: 6,
+                        SortOrder: 4,
                         Resource: "tenant_settings",
                         RequiresTenantContext: true
                     ),
