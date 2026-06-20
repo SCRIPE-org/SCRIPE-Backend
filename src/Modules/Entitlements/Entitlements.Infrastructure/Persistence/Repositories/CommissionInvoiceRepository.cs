@@ -15,6 +15,12 @@ public sealed class CommissionInvoiceRepository : ICommissionInvoiceRepository
             .Include(i => i.LedgerEntries)
             .FirstOrDefaultAsync(i => i.Id == id && !i.IsDeleted, ct);
 
+    /// <inheritdoc />
+    public Task<CommissionInvoice?> GetForSystemChargeAsync(Guid id, CancellationToken ct = default)
+        => _db.CommissionInvoices
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(i => i.Id == id && !i.IsDeleted, ct);
+
     public async Task<(IReadOnlyList<CommissionInvoice> Items, int TotalCount)> GetByTenantAsync(
         Guid tenantId, CommissionInvoiceStatus? status, int page, int pageSize, CancellationToken ct = default)
     {
@@ -47,6 +53,7 @@ public sealed class CommissionInvoiceRepository : ICommissionInvoiceRepository
     public async Task<IReadOnlyList<CommissionInvoice>> GetPendingForRetryAsync(
         int maxAttempts, CancellationToken ct = default)
         => await _db.CommissionInvoices
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(i =>
                 i.Status == CommissionInvoiceStatus.Pending &&

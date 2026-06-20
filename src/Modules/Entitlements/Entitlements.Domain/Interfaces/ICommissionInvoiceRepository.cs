@@ -10,6 +10,11 @@ public interface ICommissionInvoiceRepository
 {
     Task<CommissionInvoice?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
+    /// <summary>Gets a tracked invoice for trusted cross-tenant background processing.</summary>
+    Task<CommissionInvoice?> GetForSystemChargeAsync(
+        Guid id,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Get all commission invoices for a tenant (paginated).</summary>
     Task<(IReadOnlyList<CommissionInvoice> Items, int TotalCount)> GetByTenantAsync(
         Guid tenantId, CommissionInvoiceStatus? status, int page, int pageSize, CancellationToken cancellationToken = default);

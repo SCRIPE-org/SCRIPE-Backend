@@ -71,6 +71,7 @@ public abstract class EntitlementsDbContext : BaseDbContext
     // ── Post-Billing Commission System (PayPal/Paymob Tier 2) ──
     public DbSet<CommissionLedgerEntry> CommissionLedgerEntries => Set<CommissionLedgerEntry>();
     public DbSet<CommissionInvoice> CommissionInvoices => Set<CommissionInvoice>();
+    public DbSet<CommissionChargeAttempt> CommissionChargeAttempts => Set<CommissionChargeAttempt>();
     public DbSet<GatewayPriceMapping> GatewayPriceMappings => Set<GatewayPriceMapping>();
 
     // ── Onboarding Engine ──
