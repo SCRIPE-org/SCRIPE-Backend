@@ -4,4 +4,4 @@ using Core.Application.Common;
 
 namespace Compliance.Application.Commands.Regulations;
 
-public record RemoveConsentPurposeCommand(Guid PurposeId) : ICommand;
+public sealed record RemoveConsentPurposeCommand(Guid PurposeId) : ICommand;

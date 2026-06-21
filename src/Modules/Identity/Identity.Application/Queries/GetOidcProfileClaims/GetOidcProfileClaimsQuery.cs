@@ -7,7 +7,7 @@ using OpenIddict.Abstractions;
 
 namespace Identity.Application.Queries.GetOidcProfileClaims;
 
-public record GetOidcProfileClaimsQuery(Guid UserId, bool IsAdmin, IEnumerable<string> Scopes)
+public sealed record GetOidcProfileClaimsQuery(Guid UserId, bool IsAdmin, IEnumerable<string> Scopes)
     : IQuery<Result<OidcProfileDto>>;
 
 public record OidcProfileDto(

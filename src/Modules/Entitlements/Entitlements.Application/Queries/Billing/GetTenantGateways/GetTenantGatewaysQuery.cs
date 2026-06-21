@@ -5,4 +5,4 @@ using Core.Application.Common;
 
 namespace Entitlements.Application.Queries.Billing.GetTenantGateways;
 
-public record GetTenantGatewaysQuery(Guid TenantId) : IQuery<Result<IReadOnlyList<TenantGatewayResponse>>>;
+public sealed record GetTenantGatewaysQuery(Guid TenantId) : IQuery<Result<IReadOnlyList<TenantGatewayResponse>>>;

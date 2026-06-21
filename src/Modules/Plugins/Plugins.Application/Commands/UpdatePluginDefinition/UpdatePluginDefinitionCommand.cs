@@ -8,7 +8,7 @@ namespace Plugins.Application.Commands.UpdatePluginDefinition;
 /// Allows updating name, description, tier, scope, and all URL/integration fields.
 /// The plugin Key is immutable once registered.
 /// </summary>
-public record UpdatePluginDefinitionCommand(
+public sealed record UpdatePluginDefinitionCommand(
     /// <summary>The unique identifier of the plugin definition to update.</summary>
     Guid Id,
     /// <summary>Display name (English).</summary>

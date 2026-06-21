@@ -9,6 +9,7 @@ using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using API.Extensions;
 
 namespace API.Controllers;
 
@@ -54,7 +55,7 @@ public class OnboardingController : ControllerBase
     [ProducesResponseType(typeof(OnboardingFlowDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> GetFlow(
-        [FromQuery] Guid? categoryId,
+        [FromQuery][ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? categoryId,
         [FromQuery] bool full = true,
         CancellationToken ct = default)
     {
@@ -114,7 +115,7 @@ public class OnboardingController : ControllerBase
     [ProducesResponseType(typeof(OnboardingRecommendationDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> GetRecommendation(
-        [FromQuery] Guid? categoryId,
+        [FromQuery][ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? categoryId,
         [FromQuery] List<string>? answers,  // format: "questionKey:value1,value2"
         CancellationToken ct = default)
     {

@@ -5,7 +5,7 @@ using Core.Application.Common;
 
 namespace Compliance.Application.Queries.Dsr;
 
-public record GetDsrListQuery(
+public sealed record GetDsrListQuery(
     Guid? TenantId,
     DsrStatus? Status,
     DsrRequestType? RequestType,

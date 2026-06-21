@@ -441,7 +441,7 @@ public class TenantsController : ControllerBase
             request.Address,
             request.AdminEmail,
             request.AdminUsername,
-            request.EditionId,
+            request.EditionId ?? string.Empty,
             request.SubscriptionType,
             request.Currency,
             request.PromotionId,

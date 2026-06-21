@@ -12,6 +12,7 @@ using global::Identity.Application.Queries.Role;
 using global::Identity.Domain.Interfaces;
 using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Mvc;
+using API.Extensions;
 
 namespace API.Controllers;
 
@@ -351,14 +352,12 @@ public class RolesController : ControllerBase
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> CloneRole(string id, [FromBody] CloneRoleRequest request)
+    public async Task<IActionResult> CloneRole(
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
+        [FromBody] CloneRoleRequest request)
     {
-        var decryptedId = _idEncryption.Decrypt(id);
-        if (decryptedId == Guid.Empty)
-            return NotFound(new { error = "Invalid role ID" });
-
         var command = new CloneRoleCommand(
-            decryptedId,
+            id,
             request.NameEn,
             request.NameAr,
             request.DescriptionEn,

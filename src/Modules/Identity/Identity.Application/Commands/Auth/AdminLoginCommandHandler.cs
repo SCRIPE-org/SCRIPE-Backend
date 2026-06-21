@@ -226,21 +226,19 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
             }
 
             // ── Password check ───────────────────────────────────────────────────
-            var pwdValid = _passwordHasher.Verify(request.Password, candidate.PasswordHash);
+            var pwdValid = candidate.VerifyPassword(request.Password, _passwordHasher.Verify);
             if (pwdValid)
             {
-                candidate.FailedLoginAttempts = 0;
-                candidate.LockoutEnd = null;
+                candidate.ResetFailedAttempts();
                 anyChanges = true;
                 workspaceResults.Add((candidate, PwdVerified: true, IsLocked: false, null));
             }
             else
             {
                 anyChanges = true;
-                candidate.FailedLoginAttempts++;
-                if (candidate.FailedLoginAttempts >= _securityOptions.MaxFailedAttempts)
+                candidate.RecordFailedAttempt(_securityOptions.MaxFailedAttempts, _securityOptions.LockoutMinutes);
+                if (candidate.LockoutEnd.HasValue && candidate.LockoutEnd > DateTime.UtcNow)
                 {
-                    candidate.LockoutEnd = DateTime.UtcNow.AddMinutes(_securityOptions.LockoutMinutes);
                     await _auditService.LogSecurityEventAsync(
                         AuditEventTypes.AccountLocked,
                         $"Admin '{request.Identifier}' locked after {candidate.FailedLoginAttempts} failed attempts (tenant: {candidate.TenantId?.ToString() ?? "platform"})",
@@ -405,18 +403,16 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
 
         // Verify password
         sw.Start();
-        var isPasswordValid = _passwordHasher.Verify(request.Password, admin.PasswordHash);
+        var isPasswordValid = admin.VerifyPassword(request.Password, _passwordHasher.Verify);
         sw.Stop();
         var pwdHashMs = sw.ElapsedMilliseconds;
 
         if (!isPasswordValid)
         {
-            admin.FailedLoginAttempts++;
-            var wasLocked = false;
-            if (admin.FailedLoginAttempts >= _securityOptions.MaxFailedAttempts)
+            admin.RecordFailedAttempt(_securityOptions.MaxFailedAttempts, _securityOptions.LockoutMinutes);
+            var wasLocked = admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow;
+            if (wasLocked)
             {
-                admin.LockoutEnd = DateTime.UtcNow.AddMinutes(_securityOptions.LockoutMinutes);
-                wasLocked = true;
                 await _auditService.LogSecurityEventAsync(
                     AuditEventTypes.AccountLocked,
                     $"Admin '{request.Identifier}' locked after {admin.FailedLoginAttempts} failed attempts",
@@ -503,8 +499,7 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
         await _refreshTokenRepository.AddAsync(refreshToken, ct);
 
         admin.LastLoginAt = DateTime.UtcNow;
-        admin.FailedLoginAttempts = 0;
-        admin.LockoutEnd = null;
+        admin.ResetFailedAttempts();
 
         await _unitOfWork.SaveChangesAsync(ct);
 

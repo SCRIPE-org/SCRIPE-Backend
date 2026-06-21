@@ -8,7 +8,7 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Commissions.GetCommissionLedgers;
 
-public record GetCommissionLedgersQuery(
+public sealed record GetCommissionLedgersQuery(
     string? TenantId,
     int Page,
     int PageSize,

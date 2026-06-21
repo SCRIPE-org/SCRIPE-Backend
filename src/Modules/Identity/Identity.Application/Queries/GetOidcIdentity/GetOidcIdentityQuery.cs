@@ -5,7 +5,7 @@ using AstraFlow.Mediator;
 
 namespace Identity.Application.Queries.GetOidcIdentity;
 
-public record GetOidcIdentityQuery(string RefreshToken) : IQuery<Result<OidcIdentityDto>>;
+public sealed record GetOidcIdentityQuery(string RefreshToken) : IQuery<Result<OidcIdentityDto>>;
 
 public record OidcIdentityDto(Guid Id, string Username, bool IsAdmin, Guid? TenantId);
 

@@ -4,7 +4,7 @@ using Core.Application.Common;
 
 namespace Compliance.Application.Commands.Regulations;
 
-public record AddConsentPurposeCommand(
+public sealed record AddConsentPurposeCommand(
     Guid RegulationProfileId,
     string Key,
     string Name,

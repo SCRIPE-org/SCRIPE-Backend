@@ -78,14 +78,10 @@ public sealed class UserLoginCommandHandler : IRequestHandler<UserLoginCommand, 
         }
 
         // Verify password
-        if (!_passwordHasher.Verify(request.Password, user.PasswordHash))
+        if (!user.VerifyPassword(request.Password, _passwordHasher.Verify))
         {
             // Record failed attempt
-            user.FailedLoginAttempts++;
-            if (user.FailedLoginAttempts >= _securityOptions.MaxFailedAttempts)
-            {
-                user.LockoutEnd = DateTime.UtcNow.AddMinutes(_securityOptions.LockoutMinutes);
-            }
+            user.RecordFailedAttempt(_securityOptions.MaxFailedAttempts, _securityOptions.LockoutMinutes);
             await _unitOfWork.SaveChangesAsync(ct);
 
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
@@ -121,8 +117,7 @@ public sealed class UserLoginCommandHandler : IRequestHandler<UserLoginCommand, 
 
         // Reset failed attempts on successful login
         user.LastLoginAt = DateTime.UtcNow;
-        user.FailedLoginAttempts = 0;
-        user.LockoutEnd = null;
+        user.ResetFailedAttempts();
         await _unitOfWork.SaveChangesAsync(ct);
 
         return new TokenResponse(

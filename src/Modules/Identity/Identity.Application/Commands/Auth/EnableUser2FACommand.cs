@@ -4,4 +4,4 @@ using AstraFlow.Mediator;
 using Core.Application.Common;
 namespace Identity.Application.Commands.Auth;
 
-public record EnableUser2FACommand(Guid UserId) : ICommand<Enable2FAResult>;
+public sealed record EnableUser2FACommand(Guid UserId) : ICommand<Enable2FAResult>;

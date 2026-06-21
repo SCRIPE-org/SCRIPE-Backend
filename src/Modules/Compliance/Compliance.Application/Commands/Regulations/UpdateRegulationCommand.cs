@@ -4,7 +4,7 @@ using Core.Application.Common;
 
 namespace Compliance.Application.Commands.Regulations;
 
-public record UpdateRegulationCommand(
+public sealed record UpdateRegulationCommand(
     Guid Id,
     string Code,
     string Name,

@@ -10,7 +10,7 @@ namespace Plugins.Application.Commands.DeletePluginDefinition;
 ///   - Uses the SCRIPE soft-delete pattern (sets IsDeleted = true, DeletedAt = UtcNow).
 ///   - Platform-admin only — requires "plugins_definition.delete" permission.
 /// </summary>
-public record DeletePluginDefinitionCommand(
+public sealed record DeletePluginDefinitionCommand(
     /// <summary>The unique identifier of the plugin definition to delete.</summary>
     Guid Id
 ) : ICommand<bool>;

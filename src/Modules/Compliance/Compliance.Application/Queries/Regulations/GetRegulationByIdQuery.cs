@@ -4,4 +4,4 @@ using Core.Application.Common;
 
 namespace Compliance.Application.Queries.Regulations;
 
-public record GetRegulationByIdQuery(string Id) : IQuery<Result<RegulationProfileResponse>>;
+public sealed record GetRegulationByIdQuery(string Id) : IQuery<Result<RegulationProfileResponse>>;

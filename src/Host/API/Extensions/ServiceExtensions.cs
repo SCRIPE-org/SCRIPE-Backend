@@ -86,6 +86,9 @@ public static class ServiceExtensions
             API.Filters.RestrictedFieldsResolver
         >();
 
+        // Register EncryptedGuidModelBinder for MVC model binding resolution
+        services.AddScoped<EncryptedGuidModelBinder>();
+
         return services;
     }
 }

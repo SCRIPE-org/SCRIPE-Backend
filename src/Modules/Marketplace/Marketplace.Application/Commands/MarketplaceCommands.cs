@@ -10,7 +10,7 @@ namespace Marketplace.Application.Commands;
 /// <summary>Registers a new developer profile for a tenant, enabling them to publish apps.
 /// Requires the Marketplace.DeveloperPortal feature to be enabled for the tenant.
 /// </summary>
-public record RegisterDeveloperProfileCommand(
+public sealed record RegisterDeveloperProfileCommand(
     Guid TenantId,
     string DeveloperName,
     string Website,
@@ -22,7 +22,7 @@ public record RegisterDeveloperProfileCommand(
 }
 
 /// <summary>Updates an existing developer profile's public information.</summary>
-public record UpdateDeveloperProfileCommand(
+public sealed record UpdateDeveloperProfileCommand(
     Guid Id,
     string DeveloperName,
     string Website,
@@ -31,14 +31,14 @@ public record UpdateDeveloperProfileCommand(
 ) : ICommand<bool>;
 
 /// <summary>Admin-only command that marks a developer as verified, enabling paid app publishing.</summary>
-public record VerifyDeveloperCommand(Guid Id) : ICommand<bool>;
+public sealed record VerifyDeveloperCommand(Guid Id) : ICommand<bool>;
 
 // ═══════════════════════════════════════════════════════════════
 //  APP LISTING COMMANDS
 // ═══════════════════════════════════════════════════════════════
 
 /// <summary>Creates a new app listing in the marketplace, optionally assigning categories.</summary>
-public record CreateAppListingCommand(
+public sealed record CreateAppListingCommand(
     Guid PluginId,
     Guid DeveloperProfileId,
     string Name,
@@ -50,7 +50,7 @@ public record CreateAppListingCommand(
 ) : ICommand<Guid>;
 
 /// <summary>Updates the metadata of an existing app listing (name, description, version, etc.).</summary>
-public record UpdateAppListingCommand(
+public sealed record UpdateAppListingCommand(
     Guid Id,
     string Name,
     string Tagline,
@@ -60,23 +60,23 @@ public record UpdateAppListingCommand(
 ) : ICommand<bool>;
 
 /// <summary>Makes an app listing visible in the public storefront.</summary>
-public record PublishAppListingCommand(Guid Id) : ICommand<bool>;
+public sealed record PublishAppListingCommand(Guid Id) : ICommand<bool>;
 
 /// <summary>Removes an app listing from the public storefront (does not delete).</summary>
-public record UnpublishAppListingCommand(Guid Id) : ICommand<bool>;
+public sealed record UnpublishAppListingCommand(Guid Id) : ICommand<bool>;
 
 /// <summary>Toggles the featured/promoted status of an app listing in the hero section.</summary>
-public record FeatureAppListingCommand(Guid Id, bool IsFeatured) : ICommand<bool>;
+public sealed record FeatureAppListingCommand(Guid Id, bool IsFeatured) : ICommand<bool>;
 
 /// <summary>Soft-deletes an app listing and all associated data.</summary>
-public record DeleteAppListingCommand(Guid Id) : ICommand<bool>;
+public sealed record DeleteAppListingCommand(Guid Id) : ICommand<bool>;
 
 // ═══════════════════════════════════════════════════════════════
 //  APP PRICING COMMANDS
 // ═══════════════════════════════════════════════════════════════
 
 /// <summary>Sets or updates the pricing configuration for an app listing (upsert behavior).</summary>
-public record SetAppPricingCommand(
+public sealed record SetAppPricingCommand(
     Guid AppListingId,
     PricingModel Model,
     decimal Price,
@@ -89,7 +89,7 @@ public record SetAppPricingCommand(
 // ═══════════════════════════════════════════════════════════════
 
 /// <summary>Creates a new marketplace category for organizing app listings.</summary>
-public record CreateAppCategoryCommand(
+public sealed record CreateAppCategoryCommand(
     string NameEn,
     string NameAr,
     string Slug,
@@ -99,7 +99,7 @@ public record CreateAppCategoryCommand(
 ) : ICommand<Guid>;
 
 /// <summary>Updates an existing marketplace category's metadata.</summary>
-public record UpdateAppCategoryCommand(
+public sealed record UpdateAppCategoryCommand(
     Guid Id,
     string NameEn,
     string NameAr,
@@ -110,7 +110,7 @@ public record UpdateAppCategoryCommand(
 ) : ICommand<bool>;
 
 /// <summary>Soft-deletes a marketplace category (listings are unaffected).</summary>
-public record DeleteAppCategoryCommand(Guid Id) : ICommand<bool>;
+public sealed record DeleteAppCategoryCommand(Guid Id) : ICommand<bool>;
 
 // ═══════════════════════════════════════════════════════════════
 //  APP SUBMISSION COMMANDS
@@ -119,7 +119,7 @@ public record DeleteAppCategoryCommand(Guid Id) : ICommand<bool>;
 /// <summary>Submits a specific plugin version for marketplace review. Creates a review task.
 /// Requires Marketplace.MaxPublishedApps quota check.
 /// </summary>
-public record SubmitAppForReviewCommand(
+public sealed record SubmitAppForReviewCommand(
     Guid AppListingId,
     Guid PluginVersionId,
     string? ManifestJson = null
@@ -129,13 +129,13 @@ public record SubmitAppForReviewCommand(
 }
 
 /// <summary>Admin approves a submission, auto-publishing the listing to the storefront.</summary>
-public record ApproveSubmissionCommand(Guid SubmissionId, string Feedback) : ICommand<bool>;
+public sealed record ApproveSubmissionCommand(Guid SubmissionId, string Feedback) : ICommand<bool>;
 
 /// <summary>Admin rejects a submission with feedback — developer must fix and resubmit.</summary>
-public record RejectSubmissionCommand(Guid SubmissionId, string Feedback) : ICommand<bool>;
+public sealed record RejectSubmissionCommand(Guid SubmissionId, string Feedback) : ICommand<bool>;
 
 /// <summary>Admin requests specific revisions before re-evaluation of the submission.</summary>
-public record RequestRevisionsCommand(Guid SubmissionId, string Feedback) : ICommand<bool>;
+public sealed record RequestRevisionsCommand(Guid SubmissionId, string Feedback) : ICommand<bool>;
 
 // ═══════════════════════════════════════════════════════════════
 //  APP REVIEW COMMANDS
@@ -144,7 +144,7 @@ public record RequestRevisionsCommand(Guid SubmissionId, string Feedback) : ICom
 /// <summary>Creates a new user review for an app listing (1–5 rating + text). One review per user per app.
 /// Requires Marketplace.Reviews feature to be enabled.
 /// </summary>
-public record CreateAppReviewCommand(
+public sealed record CreateAppReviewCommand(
     Guid AppListingId,
     Guid TenantId,
     Guid UserId,
@@ -157,7 +157,7 @@ public record CreateAppReviewCommand(
 }
 
 /// <summary>Admin-moderates (soft-deletes) an inappropriate app review.</summary>
-public record DeleteAppReviewCommand(Guid Id) : ICommand<bool>;
+public sealed record DeleteAppReviewCommand(Guid Id) : ICommand<bool>;
 
 // ═══════════════════════════════════════════════════════════════
 //  APP PURCHASE COMMANDS
@@ -166,7 +166,7 @@ public record DeleteAppReviewCommand(Guid Id) : ICommand<bool>;
 /// <summary>Records a purchase transaction when a tenant buys/installs a paid app.
 /// Requires Marketplace.Catalog feature to be enabled for the tenant.
 /// </summary>
-public record PurchaseAppCommand(
+public sealed record PurchaseAppCommand(
     Guid AppListingId,
     Guid TenantId
 ) : ICommand<Guid>, IRequireFeature

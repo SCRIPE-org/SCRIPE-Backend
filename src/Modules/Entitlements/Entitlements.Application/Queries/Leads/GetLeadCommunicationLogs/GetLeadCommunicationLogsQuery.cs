@@ -5,5 +5,5 @@ using Entitlements.Application.DTOs.Leads;
 namespace Entitlements.Application.Queries.Leads.GetLeadCommunicationLogs;
 
 /// <summary>Query to retrieve all communication logs for a specific platform lead.</summary>
-public record GetLeadCommunicationLogsQuery(string LeadId)
+public sealed record GetLeadCommunicationLogsQuery(string LeadId)
     : IQuery<Result<IReadOnlyList<LeadCommunicationLogResponse>>>;

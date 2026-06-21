@@ -4,7 +4,7 @@ using Core.Application.Common;
 
 namespace Compliance.Application.Commands.Regulations;
 
-public record UpdateConsentPurposeCommand(
+public sealed record UpdateConsentPurposeCommand(
     Guid PurposeId,
     string Key,
     string Name,

@@ -19,6 +19,7 @@ using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using API.Extensions;
 
 namespace API.Controllers;
 
@@ -50,17 +51,11 @@ public class AnalyticsController(
     public async Task<IActionResult> GetOverview(
         [FromQuery] DateTime? from = null,
         [FromQuery] DateTime? to = null,
-        [FromQuery] string? tenantId = null,
+        [FromQuery][ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? tenantId = null,
         CancellationToken ct = default)
     {
-        Guid? decryptedTenantId = null;
-        if (!string.IsNullOrWhiteSpace(tenantId))
-        {
-            decryptedTenantId = idEncryption.Decrypt(tenantId);
-        }
-
         var result = await mediator.Send(
-            new GetRevenueAnalyticsQuery(from, to, decryptedTenantId), ct);
+            new GetRevenueAnalyticsQuery(from, to, tenantId), ct);
 
         return result.IsSuccess
             ? Ok(result.Value)
@@ -78,17 +73,11 @@ public class AnalyticsController(
     public async Task<IActionResult> GetMrrMovement(
         [FromQuery] DateTime? from = null,
         [FromQuery] DateTime? to = null,
-        [FromQuery] string? tenantId = null,
+        [FromQuery][ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? tenantId = null,
         CancellationToken ct = default)
     {
-        Guid? decryptedTenantId = null;
-        if (!string.IsNullOrWhiteSpace(tenantId))
-        {
-            decryptedTenantId = idEncryption.Decrypt(tenantId);
-        }
-
         var result = await mediator.Send(
-            new GetMrrMovementQuery(from, to, decryptedTenantId), ct);
+            new GetMrrMovementQuery(from, to, tenantId), ct);
 
         return result.IsSuccess
             ? Ok(result.Value)
@@ -106,17 +95,11 @@ public class AnalyticsController(
     public async Task<IActionResult> GetCohortAnalysis(
         [FromQuery] DateTime? cohortStart = null,
         [FromQuery] DateTime? cohortEnd = null,
-        [FromQuery] string? tenantId = null,
+        [FromQuery][ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? tenantId = null,
         CancellationToken ct = default)
     {
-        Guid? decryptedTenantId = null;
-        if (!string.IsNullOrWhiteSpace(tenantId))
-        {
-            decryptedTenantId = idEncryption.Decrypt(tenantId);
-        }
-
         var result = await mediator.Send(
-            new GetCohortAnalysisQuery(cohortStart, cohortEnd, decryptedTenantId), ct);
+            new GetCohortAnalysisQuery(cohortStart, cohortEnd, tenantId), ct);
 
         return result.IsSuccess
             ? Ok(result.Value)
@@ -132,17 +115,11 @@ public class AnalyticsController(
     [PermissionRequired("revenue_analytics.view")]
     [ProducesResponseType(typeof(LtvAnalysisResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetLtvByEdition(
-        [FromQuery] string? tenantId = null,
+        [FromQuery][ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? tenantId = null,
         CancellationToken ct = default)
     {
-        Guid? decryptedTenantId = null;
-        if (!string.IsNullOrWhiteSpace(tenantId))
-        {
-            decryptedTenantId = idEncryption.Decrypt(tenantId);
-        }
-
         var result = await mediator.Send(
-            new GetLtvByEditionQuery(decryptedTenantId), ct);
+            new GetLtvByEditionQuery(tenantId), ct);
 
         return result.IsSuccess
             ? Ok(result.Value)
@@ -159,17 +136,11 @@ public class AnalyticsController(
     [ProducesResponseType(typeof(RevenueForecastResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetForecast(
         [FromQuery] int forecastMonths = 6,
-        [FromQuery] string? tenantId = null,
+        [FromQuery][ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? tenantId = null,
         CancellationToken ct = default)
     {
-        Guid? decryptedTenantId = null;
-        if (!string.IsNullOrWhiteSpace(tenantId))
-        {
-            decryptedTenantId = idEncryption.Decrypt(tenantId);
-        }
-
         var result = await mediator.Send(
-            new GetRevenueForecastQuery(forecastMonths, decryptedTenantId), ct);
+            new GetRevenueForecastQuery(forecastMonths, tenantId), ct);
 
         return result.IsSuccess
             ? Ok(result.Value)
@@ -210,12 +181,11 @@ public class AnalyticsController(
     [ProducesResponseType(typeof(TenantHealthScoreResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetHealthById(
-        string tenantId,
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid tenantId,
         CancellationToken ct = default)
     {
-        var decryptedTenantId = idEncryption.Decrypt(tenantId);
         var result = await mediator.Send(
-            new GetTenantHealthByIdQuery(decryptedTenantId), ct);
+            new GetTenantHealthByIdQuery(tenantId), ct);
 
         return result.IsSuccess
             ? Ok(result.Value)

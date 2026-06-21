@@ -7,7 +7,7 @@ namespace Identity.Application.Queries.User;
 /// <summary>
 /// Query to get paginated list of users
 /// </summary>
-public record GetUsersQuery(
+public sealed record GetUsersQuery(
     int Page = 1,
     int PageSize = 20,
     string? Search = null,
@@ -17,9 +17,9 @@ public record GetUsersQuery(
 /// <summary>
 /// Query to get user by ID
 /// </summary>
-public record GetUserByIdQuery(string Id) : IQuery<Result<UserResponse>>;
+public sealed record GetUserByIdQuery(string Id) : IQuery<Result<UserResponse>>;
 
 /// <summary>
 /// Query to get current user (for authenticated users)
 /// </summary>
-public record GetCurrentUserQuery() : IQuery<Result<UserResponse>>;
+public sealed record GetCurrentUserQuery() : IQuery<Result<UserResponse>>;

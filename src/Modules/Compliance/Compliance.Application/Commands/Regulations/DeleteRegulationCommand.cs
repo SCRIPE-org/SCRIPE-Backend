@@ -4,4 +4,4 @@ using Core.Application.Common;
 
 namespace Compliance.Application.Commands.Regulations;
 
-public record DeleteRegulationCommand(Guid Id) : ICommand;
+public sealed record DeleteRegulationCommand(Guid Id) : ICommand;

@@ -8,7 +8,7 @@ namespace Plugins.Application.Commands.PublishPluginDefinition;
 ///   - Already-published definitions return a validation error.
 ///   - Platform-admin only — requires "plugins_definition.create" permission.
 /// </summary>
-public record PublishPluginDefinitionCommand(
+public sealed record PublishPluginDefinitionCommand(
     /// <summary>The unique identifier of the plugin definition to publish.</summary>
     Guid Id
 ) : ICommand<bool>;

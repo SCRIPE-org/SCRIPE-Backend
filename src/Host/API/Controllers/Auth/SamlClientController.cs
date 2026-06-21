@@ -7,6 +7,7 @@ using global::Identity.Application.Commands.Auth;
 using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using API.Extensions;
 
 namespace API.Controllers;
 
@@ -47,20 +48,16 @@ public class SamlClientController : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Login(
-        [FromQuery] string providerId,
+        [FromQuery][ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? providerId,
         [FromQuery] string? redirectUri
     )
     {
-        if (string.IsNullOrEmpty(providerId))
-            return BadRequest(new { error = _l.Required("providerId") });
-
-        Guid? id = _idEncryption.TryDecrypt(providerId);
-        if (id == null)
+        if (providerId == null || providerId == Guid.Empty)
             return BadRequest(new { error = _l["sso.invalidProviderId"] });
 
         try
         {
-            return await _samlClientService.CreateLoginRequestAsync(id.Value, redirectUri);
+            return await _samlClientService.CreateLoginRequestAsync(providerId.Value, redirectUri);
         }
         catch (InvalidOperationException ex)
         {
@@ -75,18 +72,18 @@ public class SamlClientController : ControllerBase
     /// </summary>
     [HttpPost("acs/{providerId}")]
     [AllowAnonymous]
-    public async Task<IActionResult> AssertionConsumerService(string providerId)
+    public async Task<IActionResult> AssertionConsumerService(
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid providerId)
     {
         string? relayState = null;
         try
         {
-            Guid? id = _idEncryption.TryDecrypt(providerId);
-            if (id == null)
+            if (providerId == Guid.Empty)
                 return BadRequest(new { error = _l["sso.invalidProviderId"] });
 
             // 1. Process and validate the SAML assertion
             var (principal, state) = await _samlClientService.ValidateAssertionAsync(
-                id.Value,
+                providerId,
                 Request
             );
             relayState = state;
@@ -111,7 +108,7 @@ public class SamlClientController : ControllerBase
             // 3. Dispatch the command to handle auto-linking and session creation
             var ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
             var authResult = await _mediator.Send(new AuthenticateExternalSamlUserCommand(
-                ProviderId: id.Value,
+                ProviderId: providerId,
                 Subject: subject,
                 Email: email,
                 Name: name,

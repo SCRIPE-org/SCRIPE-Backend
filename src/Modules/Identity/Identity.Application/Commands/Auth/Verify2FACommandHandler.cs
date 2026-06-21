@@ -132,28 +132,14 @@ public sealed class Verify2FACommandHandler : IRequestHandler<Verify2FACommand, 
         var isBackupCode = false;
 
         // 1. Try TOTP code first
-        if (!_tfaService.VerifyCode(admin.TwoFactorSecret, request.TwoFactorCode))
+        if (!admin.VerifyTotpCode(request.TwoFactorCode, _tfaService.VerifyCode))
         {
             // 2. Fallback: Try valid backup code
-            var backupCodes = !string.IsNullOrEmpty(admin.BackupCodesJson)
-                ? System.Text.Json.JsonSerializer.Deserialize<List<string>>(admin.BackupCodesJson)
-                : null;
-
-            if (backupCodes != null)
+            if (admin.VerifyAndConsumeBackupCode(request.TwoFactorCode, _tfaService.HashBackupCode))
             {
-                var inputHash = _tfaService.HashBackupCode(request.TwoFactorCode);
-                if (backupCodes.Contains(inputHash))
-                {
-                    // Valid backup code!
-                    // Remove it (consume it)
-                    backupCodes.Remove(inputHash);
-                    admin.BackupCodesJson = System.Text.Json.JsonSerializer.Serialize(backupCodes);
-                    isBackupCode = true;
-                }
+                isBackupCode = true;
             }
-
-            // If neither TOTP nor Backup code worked
-            if (!isBackupCode)
+            else
             {
                 return Error.Validation(
                     ErrorCodes.TwoFactorInvalidCode,
@@ -166,22 +152,13 @@ public sealed class Verify2FACommandHandler : IRequestHandler<Verify2FACommand, 
         if (!isBackupCode)
         {
             // Prevent code reuse within 60 seconds for TOTP
-            var hashedCode = _tfaService.HashCode(request.TwoFactorCode);
-            if (admin.LastTwoFactorCodeUsedAt.HasValue)
+            if (!admin.CheckAndTrackTotpReplay(request.TwoFactorCode, _tfaService.HashCode))
             {
-                var timeSinceLastUse = DateTime.UtcNow - admin.LastTwoFactorCodeUsedAt.Value;
-                if (timeSinceLastUse.TotalSeconds < 60 && admin.LastTwoFactorCodeUsed == hashedCode)
-                {
-                    return Error.Validation(
-                        ErrorCodes.TwoFactorCodeAlreadyUsed,
-                        _l["twoFactor.codeAlreadyUsed"]
-                    );
-                }
+                return Error.Validation(
+                    ErrorCodes.TwoFactorCodeAlreadyUsed,
+                    _l["twoFactor.codeAlreadyUsed"]
+                );
             }
-
-            // Track code usage
-            admin.LastTwoFactorCodeUsed = hashedCode;
-            admin.LastTwoFactorCodeUsedAt = DateTime.UtcNow;
         }
 
         // Get admin with roles for token generation

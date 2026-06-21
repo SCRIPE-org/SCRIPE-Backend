@@ -1,6 +1,6 @@
 namespace Compliance.Application.Commands.Retention;
 
-public record UpdateRetentionPolicyCommand(
+public sealed record UpdateRetentionPolicyCommand(
     Guid TenantId,
     Guid PolicyId,
     int RetentionDays,

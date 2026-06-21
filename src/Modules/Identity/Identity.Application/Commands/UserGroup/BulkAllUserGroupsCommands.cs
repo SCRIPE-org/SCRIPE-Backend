@@ -7,7 +7,7 @@ namespace Identity.Application.Commands.UserGroup;
 /// <summary>
 /// Bulk delete all user groups matching filter
 /// </summary>
-public record BulkDeleteAllUserGroupsCommand(
+public sealed record BulkDeleteAllUserGroupsCommand(
     BulkUserGroupsFilterRequest Filter,
     bool CascadeAdmins = false
 ) : ICommand<int>;
@@ -15,7 +15,7 @@ public record BulkDeleteAllUserGroupsCommand(
 /// <summary>
 /// Bulk update status of all user groups matching filter
 /// </summary>
-public record BulkUpdateAllUserGroupsStatusCommand(
+public sealed record BulkUpdateAllUserGroupsStatusCommand(
     BulkUserGroupsFilterRequest Filter,
     bool IsActive,
     bool CascadeAdmins = false

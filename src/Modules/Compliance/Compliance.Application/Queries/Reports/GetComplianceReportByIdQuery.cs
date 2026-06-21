@@ -4,4 +4,4 @@ using Core.Application.Common;
 
 namespace Compliance.Application.Queries.Reports;
 
-public record GetComplianceReportByIdQuery(Guid Id) : IQuery<Result<ComplianceReportResponse>>;
+public sealed record GetComplianceReportByIdQuery(Guid Id) : IQuery<Result<ComplianceReportResponse>>;

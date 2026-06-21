@@ -65,9 +65,7 @@ public sealed class Enable2FACommandHandler : IRequestHandler<Enable2FACommand, 
         var hashedBackupCodes = backupCodes.Select(_tfaService.HashBackupCode).ToList();
 
         // Store secret and hashed backup codes (NOT enabled yet - user must verify first)
-        admin.TwoFactorSecret = setupInfo.Secret;
-        admin.BackupCodesJson = JsonSerializer.Serialize(hashedBackupCodes);
-        // Note: IsTwoFactorEnabled remains false until user confirms with Confirm2FACommand
+        admin.EnableTwoFactor(setupInfo.Secret, hashedBackupCodes);
 
         _adminRepository.Update(admin);
         await _unitOfWork.SaveChangesAsync(ct);

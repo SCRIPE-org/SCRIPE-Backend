@@ -4,7 +4,7 @@ using Core.Application.Common;
 
 namespace Compliance.Application.Commands.Retention;
 
-public record CreateRetentionPolicyCommand(
+public sealed record CreateRetentionPolicyCommand(
     Guid TenantId,
     string Category,
     string Name,

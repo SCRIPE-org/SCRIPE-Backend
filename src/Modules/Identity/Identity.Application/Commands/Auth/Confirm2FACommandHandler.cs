@@ -65,7 +65,7 @@ public sealed class Confirm2FACommandHandler : IRequestHandler<Confirm2FACommand
         }
 
         // Enable 2FA
-        admin.IsTwoFactorEnabled = true;
+        admin.ConfirmTwoFactor();
 
         _adminRepository.Update(admin);
         await _unitOfWork.SaveChangesAsync(ct);

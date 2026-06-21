@@ -12,7 +12,7 @@ namespace Marketplace.Application.Commands;
 /// Transitions the payout from Pending → Processing → Completed.
 /// This is a platform-admin action — not exposed to developer self-service.
 /// </summary>
-public record ProcessPayoutCommand(
+public sealed record ProcessPayoutCommand(
     /// <summary>The unique identifier of the DeveloperPayout to process.</summary>
     Guid PayoutId,
     /// <summary>Optional external payment reference (bank transfer ID, etc.).</summary>

@@ -7,7 +7,7 @@ namespace Identity.Application.Commands.User;
 /// <summary>
 /// Command to update user profile
 /// </summary>
-public record UpdateUserCommand(
+public sealed record UpdateUserCommand(
     string Id,
     string? FirstName,
     string? LastName,
@@ -26,7 +26,7 @@ public record UpdateUserCommand(
 /// <summary>
 /// Command to delete user (soft delete)
 /// </summary>
-public record DeleteUserCommand(string Id) : ICommand, IWebhookEmitter
+public sealed record DeleteUserCommand(string Id) : ICommand, IWebhookEmitter
 {
     public string WebhookEventType => "user.deleted";
 }
@@ -34,7 +34,7 @@ public record DeleteUserCommand(string Id) : ICommand, IWebhookEmitter
 /// <summary>
 /// Command to activate/deactivate user
 /// </summary>
-public record SetUserActiveCommand(string Id, bool IsActive) : ICommand, IWebhookEmitterDynamic
+public sealed record SetUserActiveCommand(string Id, bool IsActive) : ICommand, IWebhookEmitterDynamic
 {
     public string ResolveWebhookEventType() => IsActive ? "user.unblocked" : "user.blocked";
 }
@@ -42,7 +42,7 @@ public record SetUserActiveCommand(string Id, bool IsActive) : ICommand, IWebhoo
 /// <summary>
 /// Command to unlock a locked user account
 /// </summary>
-public record UnlockUserCommand(string Id) : ICommand, IRequireFeature
+public sealed record UnlockUserCommand(string Id) : ICommand, IRequireFeature
 {
     public string RequiredFeatureName => "Identity.Users.Unlock.Enabled";
 }
