@@ -52,7 +52,6 @@ public sealed class ImageService : IImageService
         };
     }
 
-    [Obsolete]
     public async Task<string> ProcessAndSaveAsync(
         Stream imageStream,
         string fileName,
@@ -111,44 +110,35 @@ public sealed class ImageService : IImageService
         using var image = SKImage.FromBitmap(cropped);
         using var data = image.Encode(SKEncodedImageFormat.Webp, 85);
 
-        // Get settings for the scheme
-        var settings = GetSettings(scheme);
-
         // Output filename: {preferredName}.webp
         var outputFileName = $"{preferredName}.webp";
 
-        // Build absolute path using FileHost storage path
-        var absoluteDir = _fileService.GetAbsolutePath(settings.StoragePath!);
-        Directory.CreateDirectory(absoluteDir);
-
-        var fullPath = Path.Combine(absoluteDir, outputFileName);
-
-        // Delete existing file if present (replace on re-upload)
-        if (File.Exists(fullPath))
-        {
-            File.Delete(fullPath);
-        }
-
-        // Write to disk
-        await using var fileStream = File.Create(fullPath);
-        data.SaveTo(fileStream);
+        // Route storage through FileService
+        using var stream = data.AsStream();
+        var savedUrl = await _fileService.SaveFileAsync(
+            stream,
+            outputFileName,
+            scheme,
+            outputFileName,
+            ct
+        );
 
         var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        var relativeUrl = $"{settings.RequestPath}/{outputFileName}?v={timestamp}";
+        var finalUrl = savedUrl.Contains("?") ? savedUrl : $"{savedUrl}?v={timestamp}";
 
         _logger.LogInformation(
             "Processed and saved image for {PreferredName}: {Path} ({Width}x{Height} → {MaxDim}x{MaxDim})",
             preferredName,
-            relativeUrl,
+            finalUrl,
             original.Width,
             original.Height,
             maxDimension
         );
 
-        return relativeUrl;
+        return finalUrl;
     }
 
-    public Task DeleteAsync(
+    public async Task DeleteAsync(
         string relativeUrl,
         string scheme = "admin-image",
         CancellationToken ct = default
@@ -156,26 +146,14 @@ public sealed class ImageService : IImageService
     {
         if (string.IsNullOrEmpty(relativeUrl))
         {
-            return Task.CompletedTask;
+            return;
         }
-
-        var settings = GetSettings(scheme);
 
         // Strip query string (cache buster)
         var urlPath = relativeUrl.Split('?')[0];
 
-        // Extract filename from URL path (e.g. "/api/files/admin-images/username.webp" → "username.webp")
-        var fileName = Path.GetFileName(urlPath);
-        var absoluteDir = _fileService.GetAbsolutePath(settings.StoragePath!);
-        var fullPath = Path.Combine(absoluteDir, fileName);
-
-        if (File.Exists(fullPath))
-        {
-            File.Delete(fullPath);
-            _logger.LogInformation("Deleted image at {Path}", fullPath);
-        }
-
-        return Task.CompletedTask;
+        await _fileService.DeleteFileAsync(urlPath, ct);
+        _logger.LogInformation("Deleted image at {Path}", urlPath);
     }
 
     private FileSettings GetSettings(string scheme)

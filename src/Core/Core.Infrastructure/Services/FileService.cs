@@ -18,16 +18,22 @@ public sealed class FileService : IFileService
     private readonly IWebHostEnvironment _environment;
     private readonly ILogger<FileService> _logger;
     private readonly Dictionary<string, FileSettings> _schemeSettings;
+    private readonly IBlobStorage _blobStorage;
+    private readonly BlobStorageSettings _blobStorageSettings;
 
     public FileService(
         IWebHostEnvironment environment,
         IOptionsMonitor<FileSettings> imageSettings,
         ILogger<FileService> logger,
-        Microsoft.Extensions.Configuration.IConfiguration configuration
+        Microsoft.Extensions.Configuration.IConfiguration configuration,
+        IBlobStorage blobStorage,
+        IOptions<BlobStorageSettings> blobStorageSettings
     )
     {
         _environment = environment;
         _logger = logger;
+        _blobStorage = blobStorage;
+        _blobStorageSettings = blobStorageSettings.Value;
 
         // Default settings - can be extended via DI
         _schemeSettings = new Dictionary<string, FileSettings>
@@ -95,6 +101,55 @@ public sealed class FileService : IFileService
         };
     }
 
+    private static readonly HashSet<string> PublicSchemes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "image",
+        "tenant-logo",
+        "admin-image",
+        "video",
+        "email-images"
+    };
+
+    private bool IsPublicScheme(string scheme) => PublicSchemes.Contains(scheme);
+
+    private bool IsCloudUrl(string path) =>
+        !string.IsNullOrEmpty(path) &&
+        (path.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+         path.StartsWith("https://", StringComparison.OrdinalIgnoreCase));
+
+    private (string Container, string FileName)? ParseUrl(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
+        {
+            return null;
+        }
+
+        var path = Uri.UnescapeDataString(uri.AbsolutePath).Trim('/');
+        var parts = path.Split('/');
+
+        if (parts.Length < 2)
+        {
+            return null;
+        }
+
+        var startIndex = 0;
+        if (!string.IsNullOrEmpty(_blobStorageSettings.BucketName) &&
+            parts[0].Equals(_blobStorageSettings.BucketName, StringComparison.OrdinalIgnoreCase))
+        {
+            startIndex = 1;
+        }
+
+        if (parts.Length - startIndex < 2)
+        {
+            return null;
+        }
+
+        var container = parts[startIndex];
+        var fileName = string.Join("/", parts.Skip(startIndex + 1));
+
+        return (container, fileName);
+    }
+
     public async Task<string> SaveFileAsync(
         Stream stream,
         string fileName,
@@ -141,6 +196,23 @@ public sealed class FileService : IFileService
             ? preferredFileName
             : $"{Guid.NewGuid():N}.{extension}";
 
+        // Routing to Cloud Storage
+        if (!_blobStorageSettings.Provider.Equals("local", StringComparison.OrdinalIgnoreCase))
+        {
+            if (IsPublicScheme(scheme))
+            {
+                _logger.LogInformation("Uploading public file {FileName} to Cloud storage ({Provider}) under scheme '{Scheme}'", fileName, _blobStorageSettings.Provider, scheme);
+                var contentType = GetContentType("." + extension);
+                return await _blobStorage.UploadAsync(scheme, uniqueFileName, stream, contentType, cancellationToken);
+            }
+            else
+            {
+                // Sensitive scheme - fallback locally and log a warning
+                // TODO: Integrate private/sensitive cloud storage bucket/provider in the future
+                _logger.LogWarning("Scheme '{Scheme}' is private/sensitive. Routing to local disk storage fallback. Dangerous in multi-instance cloud deployments.", scheme);
+            }
+        }
+
         var relativePath = Path.Combine(settings.StoragePath!, uniqueFileName);
         var absolutePath = GetAbsolutePath(relativePath);
 
@@ -158,8 +230,19 @@ public sealed class FileService : IFileService
         return $"{settings.RequestPath}/{uniqueFileName}";
     }
 
-    public Task DeleteFileAsync(string filePath, CancellationToken cancellationToken = default)
+    public async Task DeleteFileAsync(string filePath, CancellationToken cancellationToken = default)
     {
+        if (IsCloudUrl(filePath))
+        {
+            var parsed = ParseUrl(filePath);
+            if (parsed != null)
+            {
+                await _blobStorage.DeleteAsync(parsed.Value.Container, parsed.Value.FileName, cancellationToken);
+                _logger.LogInformation("Deleted cloud file {Path}", filePath);
+                return;
+            }
+        }
+
         var absolutePath = GetAbsolutePath(filePath);
 
         if (File.Exists(absolutePath))
@@ -167,17 +250,25 @@ public sealed class FileService : IFileService
             File.Delete(absolutePath);
             _logger.LogInformation("Deleted file {Path}", filePath);
         }
-
-        return Task.CompletedTask;
     }
 
-    public Task<bool> FileExistsAsync(
+    public async Task<bool> FileExistsAsync(
         string filePath,
         CancellationToken cancellationToken = default
     )
     {
+        if (IsCloudUrl(filePath))
+        {
+            var parsed = ParseUrl(filePath);
+            if (parsed != null)
+            {
+                return await _blobStorage.ExistsAsync(parsed.Value.Container, parsed.Value.FileName, cancellationToken);
+            }
+            return false;
+        }
+
         var absolutePath = GetAbsolutePath(filePath);
-        return Task.FromResult(File.Exists(absolutePath));
+        return File.Exists(absolutePath);
     }
 
     public string GetAbsolutePath(string relativePath)
@@ -203,6 +294,28 @@ public sealed class FileService : IFileService
     {
         try
         {
+            if (IsCloudUrl(fileUrl))
+            {
+                var parsed = ParseUrl(fileUrl);
+                if (parsed != null)
+                {
+                    var stream = await _blobStorage.DownloadAsync(parsed.Value.Container, parsed.Value.FileName, cancellationToken);
+                    if (stream == null)
+                    {
+                        return null;
+                    }
+
+                    using var ms = new MemoryStream();
+                    await stream.CopyToAsync(ms, cancellationToken);
+                    var cloudContent = ms.ToArray();
+                    var cloudExt = Path.GetExtension(parsed.Value.FileName).ToLowerInvariant();
+                    var cloudContentType = GetContentType(cloudExt);
+
+                    return new FileContent(parsed.Value.FileName, cloudContent, cloudContentType);
+                }
+                return null;
+            }
+
             // Extract relative path from URL
             var relativePath = fileUrl.TrimStart('/');
             if (Uri.TryCreate(fileUrl, UriKind.Absolute, out var uri))

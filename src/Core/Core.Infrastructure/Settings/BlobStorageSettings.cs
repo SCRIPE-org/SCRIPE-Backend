@@ -69,4 +69,10 @@ public sealed class BlobStorageSettings
     /// Whether MinIO uses HTTPS.
     /// </summary>
     public bool MinIOUseSsl { get; set; } = false;
+
+    /// <summary>
+    /// Optional single bucket name.
+    /// When set, all containers are routed to this bucket as folders (key path prefixes).
+    /// </summary>
+    public string? BucketName { get; set; }
 }

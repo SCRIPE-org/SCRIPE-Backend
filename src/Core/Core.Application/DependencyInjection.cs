@@ -87,8 +87,7 @@ public static class ApplicationServiceExtensions
 
                 // ── Stream Pipeline Behaviors ──────────────────────────────────
                 builder.AddOpenStreamBehavior(typeof(StreamLoggingBehavior<,>));
-            },
-            assemblyMarkerTypes: allAssemblyMarkerTypes.ToArray());
+            });
 
         // ── Notification publish strategy (explicit v1.6.0 configuration) ────
         // BoundedParallel with MaxDegreeOfParallelism=4 for throughput.
@@ -129,6 +128,9 @@ public static class ApplicationServiceExtensions
         services.AddAstraFlowConventionMapping(
             catalog =>
             {
+                // Global value transformer to trim all mapped string properties
+                catalog.AddValueTransformer<string>(value => value?.Trim());
+
                 // ConventionMappingProfile subclasses that handle ID encryption require
                 // IIdEncryptionService at construction time so the convention catalog can
                 // be compiled once at startup (immutable, zero per-request overhead).
