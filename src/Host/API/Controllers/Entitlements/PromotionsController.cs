@@ -145,9 +145,9 @@ public sealed record CreatePromotionRequest(
     string Type,
     decimal DiscountValue,
     string? DiscountCurrency,
-    /// <summary>How long the discount lasts: "Once" | "Forever" | "Months". Defaults to "Once".</summary>
+    // How long the discount lasts: "Once" | "Forever" | "Months". Defaults to "Once".
     string? DurationType,
-    /// <summary>Required when DurationType="Months". Number of repeating months.</summary>
+    // Required when DurationType="Months". Number of repeating months.
     int? DurationMonths,
     int DurationDays,   // Legacy
     string? ApplicableCycle,

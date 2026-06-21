@@ -12,6 +12,7 @@ using global::Identity.Application.Queries.Role;
 using global::Identity.Domain.Interfaces;
 using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Mvc;
+using API.Extensions;
 
 namespace API.Controllers;
 
@@ -28,19 +29,16 @@ public class RolesController : ControllerBase
     private readonly ISender _mediator;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
-    private readonly IRoleRepository _roleRepository;
 
     public RolesController(
         ISender mediator,
         IIdEncryptionService idEncryption,
-        ICurrentUser currentUser,
-        IRoleRepository roleRepository
+        ICurrentUser currentUser
     )
     {
         _mediator = mediator;
         _idEncryption = idEncryption;
         _currentUser = currentUser;
-        _roleRepository = roleRepository;
     }
 
     /// <summary>
@@ -159,17 +157,10 @@ public class RolesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetAdminCount(string id)
     {
-        var decryptedId = _idEncryption.Decrypt(id);
-        if (decryptedId == Guid.Empty)
-        {
-            return NotFound(new { error = "Invalid role ID" });
-        }
-
-        var count = await _roleRepository.CountAdminsWithRoleAsync(
-            decryptedId,
-            HttpContext.RequestAborted
-        );
-        return Ok(count);
+        var result = await _mediator.Send(new GetRoleAdminCountQuery(id));
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : NotFound(new { error = result.Error.Message });
     }
 
     /// <summary>
@@ -361,14 +352,12 @@ public class RolesController : ControllerBase
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> CloneRole(string id, [FromBody] CloneRoleRequest request)
+    public async Task<IActionResult> CloneRole(
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
+        [FromBody] CloneRoleRequest request)
     {
-        var decryptedId = _idEncryption.Decrypt(id);
-        if (decryptedId == Guid.Empty)
-            return NotFound(new { error = "Invalid role ID" });
-
         var command = new CloneRoleCommand(
-            decryptedId,
+            id,
             request.NameEn,
             request.NameAr,
             request.DescriptionEn,

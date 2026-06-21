@@ -71,36 +71,26 @@ public sealed class Disable2FACommandHandler : IRequestHandler<Disable2FACommand
         // Try TOTP first
         if (!string.IsNullOrEmpty(admin.TwoFactorSecret))
         {
-            codeVerified = _tfaService.VerifyCode(admin.TwoFactorSecret, request.TwoFactorCode);
+            codeVerified = admin.VerifyTotpCode(request.TwoFactorCode, _tfaService.VerifyCode);
         }
-
+ 
         // If TOTP didn't match, try backup codes
-        if (!codeVerified && !string.IsNullOrEmpty(admin.BackupCodesJson))
+        if (!codeVerified)
         {
-            var hashedCodes = JsonSerializer.Deserialize<List<string>>(admin.BackupCodesJson) ?? [];
-            if (_tfaService.VerifyBackupCode(request.TwoFactorCode, hashedCodes))
+            if (admin.VerifyAndConsumeBackupCode(request.TwoFactorCode, _tfaService.HashBackupCode))
             {
                 codeVerified = true;
                 usedBackupCode = true;
-
-                // Consume the backup code (remove from list)
-                var hashedInput = _tfaService.HashBackupCode(request.TwoFactorCode);
-                hashedCodes.RemoveAll(c => c == hashedInput);
-                admin.BackupCodesJson = JsonSerializer.Serialize(hashedCodes);
             }
         }
-
+ 
         if (!codeVerified)
         {
             return Error.Unauthorized(ErrorCodes.TwoFactorInvalidCode, _l["twoFactor.invalidCode"]);
         }
-
+ 
         // Clear 2FA data
-        admin.IsTwoFactorEnabled = false;
-        admin.TwoFactorSecret = null;
-        admin.BackupCodesJson = null;
-        admin.LastTwoFactorCodeUsed = null;
-        admin.LastTwoFactorCodeUsedAt = null;
+        admin.DisableTwoFactor();
 
         _adminRepository.Update(admin);
         await _unitOfWork.SaveChangesAsync(ct);

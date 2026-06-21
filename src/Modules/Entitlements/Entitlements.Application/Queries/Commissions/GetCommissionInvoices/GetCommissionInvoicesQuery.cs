@@ -8,7 +8,7 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Commissions.GetCommissionInvoices;
 
-public record GetCommissionInvoicesQuery(
+public sealed record GetCommissionInvoicesQuery(
     string? TenantId,
     int Page,
     int PageSize,

@@ -1,6 +1,6 @@
 namespace Compliance.Application.Commands.Dsr;
 
-public record ReviewDsrCommand(
+public sealed record ReviewDsrCommand(
     Guid DsrId,
     bool IsApproved,
     Guid ReviewingAdminId,

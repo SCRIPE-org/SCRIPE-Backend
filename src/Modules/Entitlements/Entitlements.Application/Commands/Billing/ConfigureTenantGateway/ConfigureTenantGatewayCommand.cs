@@ -10,7 +10,7 @@ namespace Entitlements.Application.Commands.Billing.ConfigureTenantGateway;
 /// Configures or updates a tenant's custom payment gateway.
 /// Credentials are AES-encrypted before storage.
 /// </summary>
-public record ConfigureTenantGatewayCommand(
+public sealed record ConfigureTenantGatewayCommand(
     Guid TenantId,
     PaymentGatewayType GatewayType,
     string ApiKey,

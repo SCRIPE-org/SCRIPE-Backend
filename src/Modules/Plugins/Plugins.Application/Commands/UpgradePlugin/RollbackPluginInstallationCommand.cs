@@ -7,7 +7,7 @@ namespace Plugins.Application.Commands.UpgradePlugin;
 /// Safe to use when an upgrade introduces regressions or compatibility issues.
 /// Requires the Plugins.MarketplaceInstall feature to be enabled for the tenant.
 /// </summary>
-public record RollbackPluginInstallationCommand(
+public sealed record RollbackPluginInstallationCommand(
     Guid InstallationId,
     Guid TenantId,
     Guid PreviousVersionId

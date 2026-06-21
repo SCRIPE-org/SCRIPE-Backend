@@ -1,6 +1,7 @@
 using Core.Application.Common;
 using AstraFlow.Mediator;
 using Identity.Application.DTOs.OAuthApplication;
+using Identity.Domain.Entities;
 
 namespace Identity.Application.Queries.OAuthApplication;
 
@@ -17,3 +18,13 @@ public sealed record GetOAuthApplicationsQuery(
 /// Get OAuth application by encrypted ID.
 /// </summary>
 public sealed record GetOAuthApplicationByIdQuery(string Id) : IQuery<Result<OAuthApplicationResponse>>;
+
+/// <summary>
+/// Get OAuth application by client ID.
+/// </summary>
+public sealed record GetOAuthApplicationByClientIdQuery(string ClientId) : IQuery<Result<global::Identity.Domain.Entities.OAuthApplication>>;
+
+/// <summary>
+/// Get OAuth application by SAML Service Provider Entity ID (issuer).
+/// </summary>
+public sealed record GetOAuthApplicationBySamlIssuerQuery(string Issuer) : IQuery<Result<global::Identity.Domain.Entities.OAuthApplication>>;

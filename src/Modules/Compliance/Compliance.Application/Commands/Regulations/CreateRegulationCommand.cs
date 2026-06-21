@@ -4,7 +4,7 @@ using Core.Application.Common;
 
 namespace Compliance.Application.Commands.Regulations;
 
-public record CreateRegulationCommand(
+public sealed record CreateRegulationCommand(
     string Code,
     string Name,
     string? Jurisdiction,

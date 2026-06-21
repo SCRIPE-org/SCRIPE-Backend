@@ -4,4 +4,4 @@ using Core.Application.Common;
 
 namespace Compliance.Application.Queries.Dashboard;
 
-public record GetComplianceDashboardQuery(Guid? TenantId) : IQuery<Result<ComplianceDashboardResponse>>;
+public sealed record GetComplianceDashboardQuery(Guid? TenantId) : IQuery<Result<ComplianceDashboardResponse>>;

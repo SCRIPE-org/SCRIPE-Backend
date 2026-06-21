@@ -1,6 +1,6 @@
 namespace Compliance.Application.Commands.Reports;
 
-public record GenerateComplianceReportCommand(
+public sealed record GenerateComplianceReportCommand(
     Guid TenantId,
     string ReportType,
     string? RegulationCode,

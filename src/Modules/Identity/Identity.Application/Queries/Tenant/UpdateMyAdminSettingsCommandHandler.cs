@@ -36,7 +36,7 @@ public sealed class UpdateMyAdminSettingsCommandHandler
         if (admin == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 
-        admin.AdminSettingsJson = request.AdminSettingsJson;
+        admin.UpdateAdminSettings(request.AdminSettingsJson);
         _adminRepository.Update(admin);
         await _unitOfWork.SaveChangesAsync(ct);
 

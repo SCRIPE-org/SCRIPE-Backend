@@ -3,7 +3,7 @@ using Core.Application.Common;
 
 namespace Identity.Application.Commands.Tenant;
 
-public record UploadTenantLogoCommand(
+public sealed record UploadTenantLogoCommand(
     string TenantId,
     Stream FileStream,
     string FileName,

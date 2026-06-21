@@ -8,6 +8,7 @@ using global::Identity.Domain.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Core.Application.Common;
+using API.Extensions;
 
 namespace API.Controllers;
 
@@ -76,19 +77,10 @@ public class OidcClientController : ControllerBase
     [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAdminProviders(
-        [FromQuery] string? tenantId = null,
+        [FromQuery][ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? tenantId = null,
         [FromQuery] string mode = "inherit")
     {
-        // Decrypt the encrypted tenant ID from the frontend
-        Guid? decryptedTenantId = null;
-        if (!string.IsNullOrWhiteSpace(tenantId))
-        {
-            var parsed = _idEncryption.Decrypt(tenantId);
-            if (parsed != Guid.Empty)
-                decryptedTenantId = parsed;
-        }
-
-        var providers = await _idpRepository.GetEnabledForAdminsAsync(decryptedTenantId, mode);
+        var providers = await _idpRepository.GetEnabledForAdminsAsync(tenantId, mode);
 
         var result = providers.Select(p => new
         {
@@ -113,19 +105,10 @@ public class OidcClientController : ControllerBase
     [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetUserProviders(
-        [FromQuery] string? tenantId = null,
+        [FromQuery][ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? tenantId = null,
         [FromQuery] string mode = "inherit")
     {
-        // Decrypt the encrypted tenant ID from the frontend
-        Guid? decryptedTenantId = null;
-        if (!string.IsNullOrWhiteSpace(tenantId))
-        {
-            var parsed = _idEncryption.Decrypt(tenantId);
-            if (parsed != Guid.Empty)
-                decryptedTenantId = parsed;
-        }
-
-        var providers = await _idpRepository.GetEnabledForUsersAsync(decryptedTenantId, mode);
+        var providers = await _idpRepository.GetEnabledForUsersAsync(tenantId, mode);
 
         var result = providers.Select(p => new
         {

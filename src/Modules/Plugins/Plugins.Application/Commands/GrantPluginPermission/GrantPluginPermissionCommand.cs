@@ -3,7 +3,7 @@ using AstraFlow.Mediator;
 namespace Plugins.Application.Commands.GrantPluginPermission;
 
 /// <summary>Command to grant a specific platform permission to a plugin installation on behalf of a tenant admin.</summary>
-public record GrantPluginPermissionCommand(
+public sealed record GrantPluginPermissionCommand(
     Guid InstallationId,
     Guid TenantId,
     Guid GrantedByUserId,

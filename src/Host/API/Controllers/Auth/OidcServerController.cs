@@ -28,7 +28,6 @@ namespace API.Controllers;
 public class OidcServerController : ControllerBase
 {
     private readonly IOpenIddictApplicationManager _applicationManager;
-    private readonly IOAuthApplicationRepository _oauthAppRepository;
     private readonly IConfiguration _configuration;
     private readonly IDataProtector _protector;
     private readonly ILogger<OidcServerController> _logger;
@@ -36,7 +35,6 @@ public class OidcServerController : ControllerBase
 
     public OidcServerController(
         IOpenIddictApplicationManager applicationManager,
-        IOAuthApplicationRepository oauthAppRepository,
         IConfiguration configuration,
         IDataProtectionProvider dataProtectionProvider,
         ILogger<OidcServerController> logger,
@@ -44,7 +42,6 @@ public class OidcServerController : ControllerBase
     )
     {
         _applicationManager = applicationManager;
-        _oauthAppRepository = oauthAppRepository;
         _configuration = configuration;
         // Create a dedicated protector for Consent CSRF tickets with a 15-minute expiration intent (handled manually)
         _protector = dataProtectionProvider.CreateProtector("OidcConsent.Ticket");
@@ -112,7 +109,8 @@ public class OidcServerController : ControllerBase
         global::Identity.Domain.Entities.OAuthApplication? oauthApp = null;
         if (!string.IsNullOrEmpty(clientId))
         {
-            oauthApp = await _oauthAppRepository.GetByClientIdAsync(clientId);
+            var appResult = await _mediator.Send(new global::Identity.Application.Queries.OAuthApplication.GetOAuthApplicationByClientIdQuery(clientId));
+            oauthApp = appResult.IsSuccess ? appResult.Value : null;
         }
 
         // ──────────────────────────────────────────────────────

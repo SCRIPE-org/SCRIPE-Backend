@@ -68,42 +68,27 @@ public class VerifyUser2FACommandHandler
 
         // 2. Verify Code (TOTP or Backup Code)
         bool isBackupCode = false;
-        bool isValid = _tfaService.VerifyCode(user.TwoFactorSecret, request.Code);
-
-        // Check backup codes if TOTP failed
-        if (!isValid && !string.IsNullOrEmpty(user.BackupCodesJson))
+ 
+        // 1. Try TOTP code first
+        if (user.VerifyTotpCode(request.Code, _tfaService.VerifyCode))
         {
-            var hashedCode = _tfaService.HashBackupCode(request.Code);
-            var backupCodes = System.Text.Json.JsonSerializer.Deserialize<List<string>>(
-                user.BackupCodesJson
-            );
-
-            if (backupCodes != null && backupCodes.Contains(hashedCode))
-            {
-                isValid = true;
-                isBackupCode = true;
-                // Remove used backup code
-                backupCodes.Remove(hashedCode);
-                user.BackupCodesJson = System.Text.Json.JsonSerializer.Serialize(backupCodes);
-            }
+            // Valid TOTP
         }
-
-        if (!isValid)
+        else if (user.VerifyAndConsumeBackupCode(request.Code, _tfaService.HashBackupCode))
+        {
+            isBackupCode = true;
+        }
+        else
         {
             return Result.Failure<TokenResponse>(
                 Error.Validation(ErrorCodes.TwoFactorInvalidCode, _l["twoFactor.invalidCode"])
             );
         }
-
+ 
         // 3. Prevent Replay Attacks (Code Reuse) - Only for TOTP (Backup codes are already removed)
         if (!isBackupCode)
         {
-            // Simple prevention: Store last valid code and time
-            if (
-                user.LastTwoFactorCodeUsed == request.Code
-                && user.LastTwoFactorCodeUsedAt.HasValue
-                && user.LastTwoFactorCodeUsedAt.Value > DateTime.UtcNow.AddSeconds(-60)
-            )
+            if (!user.CheckAndTrackTotpReplay(request.Code, c => c))
             {
                 return Result.Failure<TokenResponse>(
                     Error.Validation(
@@ -112,9 +97,6 @@ public class VerifyUser2FACommandHandler
                     )
                 );
             }
-
-            user.LastTwoFactorCodeUsed = request.Code;
-            user.LastTwoFactorCodeUsedAt = DateTime.UtcNow;
         }
 
         // 4. Generate Tokens

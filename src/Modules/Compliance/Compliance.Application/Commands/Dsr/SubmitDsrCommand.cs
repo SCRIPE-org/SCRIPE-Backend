@@ -4,7 +4,7 @@ using Core.Application.Common;
 
 namespace Compliance.Application.Commands.Dsr;
 
-public record SubmitDsrCommand(
+public sealed record SubmitDsrCommand(
     Guid TenantId,
     SubjectType SubjectType,
     Guid SubjectId,

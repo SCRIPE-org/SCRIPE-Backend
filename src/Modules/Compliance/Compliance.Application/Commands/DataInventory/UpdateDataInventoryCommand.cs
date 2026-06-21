@@ -4,7 +4,7 @@ using Core.Application.Common;
 
 namespace Compliance.Application.Commands.DataInventory;
 
-public record UpdateDataInventoryCommand(
+public sealed record UpdateDataInventoryCommand(
     Guid Id,
     string ModuleName,
     string EntityName,

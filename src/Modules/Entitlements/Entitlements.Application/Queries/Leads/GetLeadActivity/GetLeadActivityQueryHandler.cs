@@ -8,7 +8,7 @@ using Entitlements.Application.Queries.Leads.GetLeadActivity;
 namespace Entitlements.Application.Queries.Leads.GetLeadActivity;
 
 /// <summary>Returns the ordered activity timeline for a specific lead.</summary>
-public record GetLeadActivityQuery(string EncryptedLeadId)
+public sealed record GetLeadActivityQuery(string EncryptedLeadId)
     : IQuery<Result<IReadOnlyList<LeadActivityResponse>>>;
 
 public sealed class GetLeadActivityQueryHandler

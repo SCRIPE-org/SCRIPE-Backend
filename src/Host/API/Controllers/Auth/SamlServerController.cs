@@ -5,6 +5,7 @@ using global::Identity.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Core.Application.Common;
+using AstraFlow.Mediator;
 
 namespace API.Controllers;
 
@@ -19,18 +20,18 @@ namespace API.Controllers;
 public class SamlServerController : ControllerBase
 {
     private readonly ISamlServerService _samlServerService;
-    private readonly global::Identity.Domain.Interfaces.IOAuthApplicationRepository _appRepository;
     private readonly global::Identity.Application.Abstractions.IJwtService _jwtService;
+    private readonly ISender _mediator;
 
     public SamlServerController(
         ISamlServerService samlServerService,
-        global::Identity.Domain.Interfaces.IOAuthApplicationRepository appRepository,
-        global::Identity.Application.Abstractions.IJwtService jwtService
+        global::Identity.Application.Abstractions.IJwtService jwtService,
+        ISender mediator
     )
     {
         _samlServerService = samlServerService;
-        _appRepository = appRepository;
         _jwtService = jwtService;
+        _mediator = mediator;
     }
 
     /// <summary>
@@ -49,7 +50,8 @@ public class SamlServerController : ControllerBase
             return BadRequest(new { error = "Invalid SAML Request: Missing Issuer" });
         }
 
-        var application = await _appRepository.GetBySamlSpEntityIdAsync(issuer);
+        var appResult = await _mediator.Send(new global::Identity.Application.Queries.OAuthApplication.GetOAuthApplicationBySamlIssuerQuery(issuer));
+        var application = appResult.IsSuccess ? appResult.Value : null;
         if (application == null)
         {
             return BadRequest(new { error = $"Unregistered SAML SP: {issuer}" });

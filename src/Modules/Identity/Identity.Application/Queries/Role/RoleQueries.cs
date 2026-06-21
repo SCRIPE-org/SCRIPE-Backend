@@ -57,3 +57,7 @@ public sealed record GetRolePermissionsQuery(string RoleId)
 public sealed record GetMyTenantAvailablePermissionsGroupedQuery(string? Search = null)
     : IQuery<Result<List<PermissionModuleGroup>>>;
 
+/// <summary>Get count of admins assigned to a role.</summary>
+public sealed record GetRoleAdminCountQuery(string Id) : IQuery<Result<int>>;
+
+

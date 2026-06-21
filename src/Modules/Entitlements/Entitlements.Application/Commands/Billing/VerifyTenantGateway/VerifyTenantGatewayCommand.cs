@@ -5,4 +5,4 @@ using Core.Application.Common;
 
 namespace Entitlements.Application.Commands.Billing.VerifyTenantGateway;
 
-public record VerifyTenantGatewayCommand(Guid TenantId, PaymentGatewayType GatewayType) : ICommand<bool>;
+public sealed record VerifyTenantGatewayCommand(Guid TenantId, PaymentGatewayType GatewayType) : ICommand<bool>;

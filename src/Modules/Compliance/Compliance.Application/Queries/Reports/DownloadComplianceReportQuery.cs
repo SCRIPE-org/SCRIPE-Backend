@@ -4,7 +4,7 @@ using Core.Application.Common;
 
 namespace Compliance.Application.Queries.Reports;
 
-public record DownloadComplianceReportQuery(
+public sealed record DownloadComplianceReportQuery(
     Guid ReportId,
     string TenantIdEncrypted,
     string Format

@@ -4,4 +4,4 @@ using Core.Application.Common;
 
 namespace Compliance.Application.Commands.Retention;
 
-public record DeleteRetentionPolicyCommand(Guid TenantId, Guid PolicyId) : ICommand;
+public sealed record DeleteRetentionPolicyCommand(Guid TenantId, Guid PolicyId) : ICommand;

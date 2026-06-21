@@ -6,13 +6,13 @@ namespace Identity.Application.Commands.Admin;
 /// <summary>
 /// Represents a role assignment with tenant scope.
 /// </summary>
-public record RoleAssignmentDto(
+public sealed record RoleAssignmentDto(
     string RoleId,
     string? TenantId = null,
     bool InheritToChildren = true
 );
 
-public record SyncAdminRolesCommand(
+public sealed record SyncAdminRolesCommand(
     string AdminId,
     IReadOnlyList<RoleAssignmentDto> Assignments,
     string? ScopeTenantId = null

@@ -18,7 +18,6 @@ namespace Identity.Infrastructure.BackgroundJobs;
 /// </summary>
 public class SignupSessionCleanupJob(
     ISignupSessionRepository sessions,
-    IUnitOfWork unitOfWork,
     IConfiguration configuration,
     ILogger<SignupSessionCleanupJob> logger
 ) : IAutoRegisteredJob

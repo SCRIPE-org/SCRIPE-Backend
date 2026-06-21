@@ -4,7 +4,7 @@ using Core.Application.Common;
 
 namespace Compliance.Application.Commands.DataInventory;
 
-public record CreateDataInventoryCommand(
+public sealed record CreateDataInventoryCommand(
     Guid TenantId,
     string ModuleName,
     string EntityName,

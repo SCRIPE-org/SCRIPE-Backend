@@ -177,4 +177,104 @@ public class Admin : AggregateRoot<Guid>
         string RestrictedFieldsJson
     )> GroupRestrictions
     { get; set; } = [];
+
+    // ─── Rich Domain Behaviors (DDD Compliance) ───────────────────
+
+    public void EnableTwoFactor(string secret, List<string> hashedBackupCodes)
+    {
+        if (IsTwoFactorEnabled)
+        {
+            throw new InvalidOperationException("Two-factor authentication is already enabled.");
+        }
+
+        TwoFactorSecret = secret;
+        var backupCodes = ValueObjects.BackupCodes.Create(hashedBackupCodes);
+        BackupCodesJson = backupCodes.Serialize();
+    }
+
+    public void ConfirmTwoFactor()
+    {
+        IsTwoFactorEnabled = true;
+    }
+
+    public void DisableTwoFactor()
+    {
+        IsTwoFactorEnabled = false;
+        TwoFactorSecret = null;
+        BackupCodesJson = null;
+        LastTwoFactorCodeUsed = null;
+        LastTwoFactorCodeUsedAt = null;
+    }
+
+    public bool VerifyTotpCode(string code, Func<string, string, bool> verifyCode)
+    {
+        if (!IsTwoFactorEnabled || string.IsNullOrEmpty(TwoFactorSecret))
+        {
+            return false;
+        }
+
+        return verifyCode(TwoFactorSecret, code);
+    }
+
+    public bool VerifyAndConsumeBackupCode(string rawCode, Func<string, string> hashBackupCode)
+    {
+        if (!IsTwoFactorEnabled || string.IsNullOrEmpty(BackupCodesJson))
+        {
+            return false;
+        }
+
+        var backupCodes = ValueObjects.BackupCodes.Deserialize(BackupCodesJson);
+        var inputHash = hashBackupCode(rawCode);
+
+        if (backupCodes.Consume(inputHash))
+        {
+            BackupCodesJson = backupCodes.Serialize();
+            return true;
+        }
+
+        return false;
+    }
+
+    public bool CheckAndTrackTotpReplay(string code, Func<string, string> hashCode)
+    {
+        var hashedCode = hashCode(code);
+        if (LastTwoFactorCodeUsedAt.HasValue)
+        {
+            var timeSinceLastUse = DateTime.UtcNow - LastTwoFactorCodeUsedAt.Value;
+            if (timeSinceLastUse.TotalSeconds < 60 && LastTwoFactorCodeUsed == hashedCode)
+            {
+                return false; // Code was replayed within 60 seconds
+            }
+        }
+
+        LastTwoFactorCodeUsed = hashedCode;
+        LastTwoFactorCodeUsedAt = DateTime.UtcNow;
+        return true;
+    }
+
+    public bool VerifyPassword(string password, Func<string, string, bool> verifyPassword)
+    {
+        return verifyPassword(password, PasswordHash);
+    }
+
+    public void RecordFailedAttempt(int maxFailedAttempts, int lockoutMinutes)
+    {
+        FailedLoginAttempts++;
+        if (FailedLoginAttempts >= maxFailedAttempts)
+        {
+            LockoutEnd = DateTime.UtcNow.AddMinutes(lockoutMinutes);
+        }
+    }
+
+    public void ResetFailedAttempts()
+    {
+        FailedLoginAttempts = 0;
+        LockoutEnd = null;
+    }
+
+    public void UpdateAdminSettings(string? adminSettingsJson)
+    {
+        AdminSettingsJson = adminSettingsJson;
+    }
 }
+

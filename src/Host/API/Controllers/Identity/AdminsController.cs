@@ -12,6 +12,7 @@ using global::Identity.Application.Queries.Admin;
 using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using API.Extensions;
 
 namespace API.Controllers;
 
@@ -629,33 +630,27 @@ public class AdminsController : ControllerBase
     /// </remarks>
     [HttpGet("stream")]
     [PermissionRequired("admins.view")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task StreamAdmins(
+    [ProducesResponseType(typeof(IAsyncEnumerable<AdminListResponse>), StatusCodes.Status200OK)]
+    public async IAsyncEnumerable<AdminListResponse> StreamAdmins(
         [FromQuery] string? Search,
         [FromQuery] bool? IsActive,
         [FromQuery] bool? IsSuperAdmin,
-        [FromQuery] string? TenantId,
-        CancellationToken cancellationToken)
+        [FromQuery][ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? TenantId,
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
     {
         Response.ContentType = "text/event-stream";
         Response.Headers.CacheControl = "no-cache";
         Response.Headers.Connection = "keep-alive";
 
-        var tenantGuid = !string.IsNullOrEmpty(TenantId)
-            ? _idEncryption.TryDecrypt(TenantId)
-            : null;
-
         var query = new StreamAdminsQuery(
-            TenantId: tenantGuid,
+            TenantId: TenantId,
             Search: Search,
             IsActive: IsActive,
             IsSuperAdmin: IsSuperAdmin);
 
         await foreach (var admin in _streamSender.CreateStream(query, cancellationToken))
         {
-            var json = System.Text.Json.JsonSerializer.Serialize(admin);
-            await Response.WriteAsync($"data: {json}\n\n", cancellationToken);
-            await Response.Body.FlushAsync(cancellationToken);
+            yield return admin;
         }
     }
 }

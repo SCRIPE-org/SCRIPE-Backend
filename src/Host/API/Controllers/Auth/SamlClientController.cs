@@ -1,14 +1,13 @@
-
 using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.Abstractions;
-using global::Identity.Domain.Entities;
-using global::Identity.Domain.Enums;
-using global::Identity.Domain.Interfaces;
+using global::Identity.Application.Commands.Auth;
+using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using API.Extensions;
 
 namespace API.Controllers;
 
@@ -23,47 +22,20 @@ namespace API.Controllers;
 public class SamlClientController : ControllerBase
 {
     private readonly ISamlClientService _samlClientService;
-    private readonly IIdentityProviderRepository _idpRepository;
-    private readonly IExternalLoginRepository _externalLoginRepository;
-    private readonly IAdminRepository _adminRepository;
-    private readonly IUserRepository _userRepository;
-    private readonly IRefreshTokenRepository _refreshTokenRepository;
-    private readonly IJwtService _jwtService;
-    private readonly IAdminSecurityService _adminSecurityService;
-    private readonly IAdminPermissionCache _permissionCache;
-    private readonly IIdentityUnitOfWork _unitOfWork;
+    private readonly ISender _mediator;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
     private readonly ILocalizer _l;
 
     public SamlClientController(
         ISamlClientService samlClientService,
-        IIdentityProviderRepository idpRepository,
-        IExternalLoginRepository externalLoginRepository,
-        IAdminRepository adminRepository,
-        IUserRepository userRepository,
-        IRefreshTokenRepository refreshTokenRepository,
-        IJwtService jwtService,
-        IAdminSecurityService adminSecurityService,
-        IAdminPermissionCache permissionCache,
-        IIdentityUnitOfWork unitOfWork,
+        ISender mediator,
         IIdEncryptionService idEncryption,
-        ISubscriptionStatusProvider subscriptionStatusProvider,
         ILocalizer localizer
     )
     {
         _samlClientService = samlClientService;
-        _idpRepository = idpRepository;
-        _externalLoginRepository = externalLoginRepository;
-        _adminRepository = adminRepository;
-        _userRepository = userRepository;
-        _refreshTokenRepository = refreshTokenRepository;
-        _jwtService = jwtService;
-        _adminSecurityService = adminSecurityService;
-        _permissionCache = permissionCache;
-        _unitOfWork = unitOfWork;
+        _mediator = mediator;
         _idEncryption = idEncryption;
-        _subscriptionStatusProvider = subscriptionStatusProvider;
         _l = localizer;
     }
 
@@ -76,26 +48,21 @@ public class SamlClientController : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Login(
-        [FromQuery] string providerId,
+        [FromQuery][ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? providerId,
         [FromQuery] string? redirectUri
     )
     {
-        if (string.IsNullOrEmpty(providerId))
-            return BadRequest(new { error = _l.Required("providerId") });
-
-        Guid? id = _idEncryption.TryDecrypt(providerId);
-        if (id == null)
+        if (providerId == null || providerId == Guid.Empty)
             return BadRequest(new { error = _l["sso.invalidProviderId"] });
 
-        var provider = await _idpRepository.GetByIdAsync(id.Value, HttpContext.RequestAborted);
-        if (provider == null || !provider.IsActive)
-            return NotFound(new { error = _l.NotFound("provider") });
-
-        if (provider.Protocol != AuthProvider.Saml.ToString().ToLower())
-            return BadRequest(new { error = _l["sso.providerNotOidc"] });
-
-        // Generate SAML binding (redirect) and execute it
-        return await _samlClientService.CreateLoginRequestAsync(provider, redirectUri);
+        try
+        {
+            return await _samlClientService.CreateLoginRequestAsync(providerId.Value, redirectUri);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return NotFound(new { error = ex.Message });
+        }
     }
 
     /// <summary>
@@ -105,30 +72,28 @@ public class SamlClientController : ControllerBase
     /// </summary>
     [HttpPost("acs/{providerId}")]
     [AllowAnonymous]
-    public async Task<IActionResult> AssertionConsumerService(string providerId)
+    public async Task<IActionResult> AssertionConsumerService(
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid providerId)
     {
+        string? relayState = null;
         try
         {
-            Guid? id = _idEncryption.TryDecrypt(providerId);
-            if (id == null)
+            if (providerId == Guid.Empty)
                 return BadRequest(new { error = _l["sso.invalidProviderId"] });
 
-            var provider = await _idpRepository.GetByIdAsync(id.Value, HttpContext.RequestAborted);
-            if (provider == null || !provider.IsActive)
-                return NotFound(new { error = _l.NotFound("provider") });
-
             // 1. Process and validate the SAML assertion
-            var (principal, relayState) = await _samlClientService.ValidateAssertionAsync(
-                provider,
+            var (principal, state) = await _samlClientService.ValidateAssertionAsync(
+                providerId,
                 Request
             );
+            relayState = state;
 
             // 2. Extract standard claims from the validated principal
             var email =
                 principal.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value
                 ?? principal.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
 
-            var name = principal.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value ?? email;
+            var name = (principal.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value ?? email) ?? string.Empty;
 
             // NameIdentifier (NameID) is usually the robust unique subject identifier in SAML
             var subject = principal
@@ -140,165 +105,53 @@ public class SamlClientController : ControllerBase
                 return BadRequest(new { error = _l["sso.missingClaims"] });
             }
 
-            // 3. Find existing External Login mapping
-            var externalLogin = await _externalLoginRepository.GetByProviderAsync(
-                provider.Name,
-                subject,
-                HttpContext.RequestAborted
-            );
+            // 3. Dispatch the command to handle auto-linking and session creation
+            var ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
+            var authResult = await _mediator.Send(new AuthenticateExternalSamlUserCommand(
+                ProviderId: providerId,
+                Subject: subject,
+                Email: email,
+                Name: name,
+                IpAddress: ipAddress
+            ));
 
-            // 4. Auto-Linking Engine
-            if (externalLogin == null)
+            if (!authResult.IsSuccess)
             {
-                var existingAdmin = await _adminRepository.GetByEmailAsync(email);
-                var existingUser = await _userRepository.GetByEmailAsync(email);
-
-                if (existingAdmin != null || existingUser != null)
+                if (authResult.Error.Code == "NO_LINKED_ACCOUNT")
                 {
-                    externalLogin = new ExternalLogin
-                    {
-                        Id = Guid.NewGuid(),
-                        ProviderName = provider.Name,
-                        ProviderKey = subject,
-                        AdminId = existingAdmin?.Id,
-                        UserId = existingUser?.Id,
-                        LinkedAt = DateTime.UtcNow,
-                    };
-
-                    await _externalLoginRepository.AddAsync(externalLogin);
-                    await _unitOfWork.SaveChangesAsync(HttpContext.RequestAborted);
-                }
-                else
-                {
-                    // No account found. For SAML ACS, typically you redirect to a frontend error page
-                    // Since ACS requires an HTTP POST redirect (rather than an XHR response),
-                    // we must redirect to the frontend with an error param if relayState is a frontend URL
                     var errorUrl = string.IsNullOrEmpty(relayState) ? "/login" : relayState;
                     return Redirect($"{errorUrl}?error=no_linked_account_saml");
                 }
+                return BadRequest(new { error = authResult.Error.Message });
             }
 
-            // 5. Authenticate and Generate JWTs
-            if (externalLogin.AdminId.HasValue)
+            var result = authResult.Value;
+            var subParams = "";
+            if (result.Type == "admin")
             {
-                var admin = await _adminRepository.GetWithRolesAsync(
-                    externalLogin.AdminId.Value,
-                    HttpContext.RequestAborted
-                );
-                if (admin == null)
-                    return BadRequest(new { error = _l["auth.accountDeactivated"] });
-
-                if (admin.Tenant != null && admin.Tenant.IsSuspended)
-                    return BadRequest(new { error = _l["auth.tenantSuspended"] });
-
-                if (!admin.IsActive)
-                    return BadRequest(new { error = _l["auth.accountDeactivated"] });
-
-                var tokenData = _adminSecurityService.ExtractTokenData(admin);
-
-                _permissionCache.PrimeCache(
-                    admin.Id,
-                    tokenData.Roles,
-                    tokenData.Permissions,
-                    tokenData.RestrictedFields,
-                    tokenData.PermissionScopes,
-                    tokenData.IsSystemProtectedAdmin
-                );
-
-                var accessToken = _jwtService.GenerateAdminToken(
-                    admin.Id,
-                    admin.Username,
-                    tokenData.TenantId,
-                    tokenData.HierarchyPath
-                );
-                var refreshTokenValue = _jwtService.GenerateRefreshToken();
-
-                var refreshToken = new global::Identity.Domain.Entities.RefreshToken
-                {
-                    Id = Guid.NewGuid(),
-                    AdminId = admin.Id,
-                    Token = refreshTokenValue,
-                    CreatedAt = DateTime.UtcNow,
-                    ExpiresAt = DateTime.UtcNow.AddDays(7),
-                    IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString(),
-                };
-
-                await _refreshTokenRepository.AddAsync(refreshToken);
-
-                admin.LastLoginAt = DateTime.UtcNow;
-                await _unitOfWork.SaveChangesAsync(HttpContext.RequestAborted);
-
-                // Query subscription status for tenant-scoped admins
-                var subParams = "";
-                if (admin.TenantId.HasValue)
-                {
-                    var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
-                        admin.TenantId.Value, HttpContext.RequestAborted);
-                    if (subInfo != null)
-                    {
-                        subParams += $"&subscription_status={Uri.EscapeDataString(subInfo.Status)}";
-                        if (subInfo.GracePhase != null)
-                            subParams += $"&grace_phase={Uri.EscapeDataString(subInfo.GracePhase)}";
-                        if (subInfo.EditionName != null)
-                            subParams += $"&edition_name={Uri.EscapeDataString(subInfo.EditionName)}";
-                    }
-                }
-
-                // For SAML, the ACS receives an HTTP POST from the external IdP directly to the backend.
-                // We MUST redirect back to the Next.js frontend, conveying the tokens.
-                // Security standard: Short-lived secure drop, or URL hash fragment.
-                var successUrl = string.IsNullOrEmpty(relayState)
-                    ? "/sso/saml/callback"
-                    : relayState;
-                return Redirect(
-                    $"{successUrl}?access_token={accessToken}&refresh_token={refreshTokenValue}&type=admin{subParams}"
-                );
-            }
-            else if (externalLogin.UserId.HasValue)
-            {
-                var user = await _userRepository.GetByIdAsync(
-                    externalLogin.UserId.Value,
-                    HttpContext.RequestAborted
-                );
-                if (user == null || !user.IsActive)
-                    return BadRequest(new { error = _l["auth.accountDeactivated"] });
-
-                var accessToken = _jwtService.GenerateUserToken(user.Id, user.Username);
-                var refreshTokenValue = _jwtService.GenerateRefreshToken();
-
-                var refreshToken = new global::Identity.Domain.Entities.RefreshToken
-                {
-                    Id = Guid.NewGuid(),
-                    UserId = user.Id,
-                    Token = refreshTokenValue,
-                    CreatedAt = DateTime.UtcNow,
-                    ExpiresAt = DateTime.UtcNow.AddDays(7),
-                    IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString(),
-                };
-
-                await _refreshTokenRepository.AddAsync(refreshToken);
-
-                user.LastLoginAt = DateTime.UtcNow;
-                await _unitOfWork.SaveChangesAsync(HttpContext.RequestAborted);
-
-                var successUrl = string.IsNullOrEmpty(relayState)
-                    ? "/sso/saml/callback"
-                    : relayState;
-                return Redirect(
-                    $"{successUrl}?access_token={accessToken}&refresh_token={refreshTokenValue}&type=user"
-                );
+                if (result.SubscriptionStatus != null)
+                    subParams += $"&subscription_status={Uri.EscapeDataString(result.SubscriptionStatus)}";
+                if (result.GracePhase != null)
+                    subParams += $"&grace_phase={Uri.EscapeDataString(result.GracePhase)}";
+                if (result.EditionName != null)
+                    subParams += $"&edition_name={Uri.EscapeDataString(result.EditionName)}";
             }
 
-            return BadRequest(new { error = _l["sso.invalidExternalLogin"] });
+            var successUrl = string.IsNullOrEmpty(relayState)
+                ? "/sso/saml/callback"
+                : relayState;
+            return Redirect(
+                $"{successUrl}?access_token={result.AccessToken}&refresh_token={result.RefreshToken}&type={result.Type}{subParams}"
+            );
         }
         catch (Exception)
         {
-            var errorUrl = string.IsNullOrEmpty(Request.Form["RelayState"])
-                ? "/login"
-                : Request.Form["RelayState"].ToString();
+            var errorUrl = string.IsNullOrEmpty(relayState)
+                ? (string.IsNullOrEmpty(Request.Form["RelayState"])
+                    ? "/login"
+                    : Request.Form["RelayState"].ToString())
+                : relayState;
             return Redirect($"{errorUrl}?error=saml_callback_failed");
         }
     }
 }
-
-public record SamlLoginRequest(string ProviderId, string? RedirectUri);

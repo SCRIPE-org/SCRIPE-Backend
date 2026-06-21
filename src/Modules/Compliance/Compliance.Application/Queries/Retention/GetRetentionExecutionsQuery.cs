@@ -4,7 +4,7 @@ using Core.Application.Common;
 
 namespace Compliance.Application.Queries.Retention;
 
-public record GetRetentionExecutionsQuery(
+public sealed record GetRetentionExecutionsQuery(
     Guid TenantId,
     int Page = 1,
     int PageSize = 20

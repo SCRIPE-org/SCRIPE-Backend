@@ -2,6 +2,7 @@ using System.Security.Cryptography.X509Certificates;
 using Core.Application.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
+using Identity.Domain.Interfaces;
 using ITfoxtec.Identity.Saml2;
 using ITfoxtec.Identity.Saml2.MvcCore;
 using ITfoxtec.Identity.Saml2.Schemas;
@@ -18,21 +19,28 @@ public class SamlClientService : ISamlClientService
 {
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IIdentityProviderRepository _idpRepository;
 
     public SamlClientService(
         IHttpContextAccessor httpContextAccessor,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        IIdentityProviderRepository idpRepository
     )
     {
         _httpContextAccessor = httpContextAccessor;
         _idEncryption = idEncryption;
+        _idpRepository = idpRepository;
     }
 
-    public Task<IActionResult> CreateLoginRequestAsync(
-        IdentityProvider provider,
+    public async Task<IActionResult> CreateLoginRequestAsync(
+        Guid providerId,
         string? relayState = null
     )
     {
+        var provider = await _idpRepository.GetByIdAsync(providerId);
+        if (provider == null || !provider.IsActive)
+            throw new InvalidOperationException("Identity provider not found or inactive.");
+
         ValidateProvider(provider);
 
         var request = _httpContextAccessor.HttpContext!.Request;
@@ -53,14 +61,18 @@ public class SamlClientService : ISamlClientService
             binding.RelayState = relayState;
         }
 
-        return Task.FromResult<IActionResult>(binding.ToActionResult());
+        return binding.ToActionResult();
     }
 
-    public Task<(
+    public async Task<(
         System.Security.Claims.ClaimsPrincipal Principal,
         string? RelayState
-    )> ValidateAssertionAsync(IdentityProvider provider, HttpRequest request)
+    )> ValidateAssertionAsync(Guid providerId, HttpRequest request)
     {
+        var provider = await _idpRepository.GetByIdAsync(providerId);
+        if (provider == null || !provider.IsActive)
+            throw new InvalidOperationException("Identity provider not found or inactive.");
+
         ValidateProvider(provider);
 
         var config = CreateSaml2Configuration(provider, request.Host.Value ?? string.Empty, request.Scheme);
@@ -79,13 +91,12 @@ public class SamlClientService : ISamlClientService
 
         binding.Unbind(request.ToGenericHttpRequest(), saml2AuthnResponse);
 
-        return Task.FromResult<(System.Security.Claims.ClaimsPrincipal Principal, string? RelayState)>(
-            (
-                new System.Security.Claims.ClaimsPrincipal(saml2AuthnResponse.ClaimsIdentity),
-                (string?)binding.RelayState
-            )
+        return (
+            new System.Security.Claims.ClaimsPrincipal(saml2AuthnResponse.ClaimsIdentity),
+            (string?)binding.RelayState
         );
     }
+
 
     private Saml2Configuration CreateSaml2Configuration(
         IdentityProvider provider,

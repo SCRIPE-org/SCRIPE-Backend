@@ -7,15 +7,15 @@ namespace Marketplace.Application.Queries;
 // ═══════════════════════════════════════════════════════════════
 
 /// <summary>Retrieves a single developer profile by its ID.</summary>
-public record GetDeveloperProfileByIdQuery(Guid Id)
+public sealed record GetDeveloperProfileByIdQuery(Guid Id)
     : IQuery<Result<DeveloperProfileResponse>>;
 
 /// <summary>Retrieves a paginated list of developer profiles with optional search filter.</summary>
-public record GetDeveloperProfilesQuery(int Page, int PageSize, string? Search)
+public sealed record GetDeveloperProfilesQuery(int Page, int PageSize, string? Search)
     : IQuery<Result<PagedResult<DeveloperProfileListResponse>>>;
 
 /// <summary>Retrieves a developer profile by the owning tenant ID.</summary>
-public record GetDeveloperProfileByTenantQuery(Guid TenantId)
+public sealed record GetDeveloperProfileByTenantQuery(Guid TenantId)
     : IQuery<Result<DeveloperProfileResponse>>;
 
 // ═══════════════════════════════════════════════════════════════
@@ -23,15 +23,15 @@ public record GetDeveloperProfileByTenantQuery(Guid TenantId)
 // ═══════════════════════════════════════════════════════════════
 
 /// <summary>Retrieves a single app listing with full details (pricing, screenshots, categories).</summary>
-public record GetAppListingByIdQuery(Guid Id)
+public sealed record GetAppListingByIdQuery(Guid Id)
     : IQuery<Result<AppListingResponse>>;
 
 /// <summary>Retrieves a paginated list of app listings with search, category, and publication filters.</summary>
-public record GetAppListingsQuery(int Page, int PageSize, string? Search, Guid? CategoryId, bool? PublishedOnly)
+public sealed record GetAppListingsQuery(int Page, int PageSize, string? Search, Guid? CategoryId, bool? PublishedOnly)
     : IQuery<Result<PagedResult<AppListingListResponse>>>;
 
 /// <summary>Retrieves featured/promoted app listings for the storefront hero section.</summary>
-public record GetFeaturedListingsQuery(int Limit)
+public sealed record GetFeaturedListingsQuery(int Limit)
     : IQuery<Result<List<AppListingListResponse>>>;
 
 // ═══════════════════════════════════════════════════════════════
@@ -39,11 +39,11 @@ public record GetFeaturedListingsQuery(int Limit)
 // ═══════════════════════════════════════════════════════════════
 
 /// <summary>Retrieves all marketplace categories with aggregate app counts, ordered by SortOrder.</summary>
-public record GetAppCategoriesQuery()
+public sealed record GetAppCategoriesQuery()
     : IQuery<Result<List<AppCategoryResponse>>>;
 
 /// <summary>Retrieves a single marketplace category by ID.</summary>
-public record GetAppCategoryByIdQuery(Guid Id)
+public sealed record GetAppCategoryByIdQuery(Guid Id)
     : IQuery<Result<AppCategoryResponse>>;
 
 // ═══════════════════════════════════════════════════════════════
@@ -51,11 +51,11 @@ public record GetAppCategoryByIdQuery(Guid Id)
 // ═══════════════════════════════════════════════════════════════
 
 /// <summary>Retrieves a paginated list of app submissions, optionally filtered by review status.</summary>
-public record GetAppSubmissionsQuery(int Page, int PageSize, SubmissionStatus? Status)
+public sealed record GetAppSubmissionsQuery(int Page, int PageSize, SubmissionStatus? Status)
     : IQuery<Result<PagedResult<AppSubmissionResponse>>>;
 
 /// <summary>Retrieves a single app submission with review task details.</summary>
-public record GetAppSubmissionByIdQuery(Guid Id)
+public sealed record GetAppSubmissionByIdQuery(Guid Id)
     : IQuery<Result<AppSubmissionResponse>>;
 
 // ═══════════════════════════════════════════════════════════════
@@ -63,7 +63,7 @@ public record GetAppSubmissionByIdQuery(Guid Id)
 // ═══════════════════════════════════════════════════════════════
 
 /// <summary>Retrieves a paginated list of user reviews for a specific app listing.</summary>
-public record GetAppReviewsQuery(Guid AppListingId, int Page, int PageSize)
+public sealed record GetAppReviewsQuery(Guid AppListingId, int Page, int PageSize)
     : IQuery<Result<PagedResult<AppReviewListResponse>>>;
 
 // ═══════════════════════════════════════════════════════════════
@@ -71,7 +71,7 @@ public record GetAppReviewsQuery(Guid AppListingId, int Page, int PageSize)
 // ═══════════════════════════════════════════════════════════════
 
 /// <summary>Retrieves a paginated list of app purchases, optionally filtered by tenant.</summary>
-public record GetAppPurchasesQuery(int Page, int PageSize, Guid? TenantId)
+public sealed record GetAppPurchasesQuery(int Page, int PageSize, Guid? TenantId)
     : IQuery<Result<PagedResult<AppPurchaseResponse>>>;
 
 // ═══════════════════════════════════════════════════════════════
@@ -79,5 +79,5 @@ public record GetAppPurchasesQuery(int Page, int PageSize, Guid? TenantId)
 // ═══════════════════════════════════════════════════════════════
 
 /// <summary>Retrieves a paginated list of developer payouts for a specific developer profile.</summary>
-public record GetDeveloperPayoutsQuery(Guid DeveloperProfileId, int Page, int PageSize)
+public sealed record GetDeveloperPayoutsQuery(Guid DeveloperProfileId, int Page, int PageSize)
     : IQuery<Result<PagedResult<DeveloperPayoutListResponse>>>;

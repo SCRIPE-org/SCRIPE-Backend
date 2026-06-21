@@ -7,4 +7,4 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.Commissions.WaiveCommissionInvoice;
 
-public record WaiveCommissionInvoiceCommand(string InvoiceId, string Reason) : ICommand;
+public sealed record WaiveCommissionInvoiceCommand(string InvoiceId, string Reason) : ICommand;

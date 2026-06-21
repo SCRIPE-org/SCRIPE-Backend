@@ -8,7 +8,7 @@ namespace Plugins.Application.Commands.DeprecatePluginDefinition;
 ///   - Deprecated plugins are hidden from the catalog but existing installations remain active.
 ///   - Platform-admin only — requires "plugins_definition.update" permission.
 /// </summary>
-public record DeprecatePluginDefinitionCommand(
+public sealed record DeprecatePluginDefinitionCommand(
     /// <summary>The unique identifier of the plugin definition to deprecate.</summary>
     Guid Id
 ) : ICommand<bool>;
