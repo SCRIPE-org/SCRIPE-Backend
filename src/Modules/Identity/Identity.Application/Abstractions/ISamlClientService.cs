@@ -14,11 +14,11 @@ public interface ISamlClientService
     /// <summary>
     /// Creates a SAML AuthnRequest targeting the specified Identity Provider, returning the binding to redirect the user.
     /// </summary>
-    /// <param name="provider">The identity provider configuration</param>
+    /// <param name="providerId">The identity provider ID</param>
     /// <param name="relayState">Optional state to preserve across the SAML flow, typically the returnUrl</param>
     /// <returns>A configured HTTP binding result (e.g., Redirect or Post) to send the user to the IdP</returns>
     Task<Microsoft.AspNetCore.Mvc.IActionResult> CreateLoginRequestAsync(
-        IdentityProvider provider,
+        Guid providerId,
         string? relayState = null
     );
 
@@ -26,11 +26,11 @@ public interface ISamlClientService
     /// Reads and cryptographically validates an incoming SAML2 Response (Assertion) from an IdP.
     /// Extracts the user's standardized claims (NameID, Email, attributes).
     /// </summary>
-    /// <param name="provider">The identity provider configuration to validate against</param>
+    /// <param name="providerId">The identity provider ID to validate against</param>
     /// <param name="request">The incoming HTTP request containing the SAML payload</param>
     /// <returns>The authenticated claims principal and the relay state</returns>
     Task<(ClaimsPrincipal Principal, string? RelayState)> ValidateAssertionAsync(
-        IdentityProvider provider,
+        Guid providerId,
         HttpRequest request
     );
 }

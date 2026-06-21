@@ -30,19 +30,16 @@ namespace API.Controllers;
 public class TenantsController : ControllerBase
 {
     private readonly ISender _mediator;
-    private readonly ITenantRepository _tenantRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILogger<TenantsController> _logger;
 
     public TenantsController(
         ISender mediator,
-        ITenantRepository tenantRepository,
         IIdEncryptionService idEncryption,
         ILogger<TenantsController> logger
     )
     {
         _mediator = mediator;
-        _tenantRepository = tenantRepository;
         _idEncryption = idEncryption;
         _logger = logger;
     }
@@ -376,17 +373,10 @@ public class TenantsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetDescendantCount(string id)
     {
-        var decryptedId = _idEncryption.Decrypt(id);
-        if (decryptedId == Guid.Empty)
-        {
-            return NotFound(new { error = "Invalid tenant ID" });
-        }
-
-        var count = await _tenantRepository.GetDescendantCountAsync(
-            decryptedId,
-            HttpContext.RequestAborted
-        );
-        return Ok(count);
+        var result = await _mediator.Send(new GetTenantDescendantCountQuery(id));
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : NotFound(new { error = result.Error.Message });
     }
 
     /// <summary>

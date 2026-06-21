@@ -27,24 +27,15 @@ namespace API.Controllers;
 public class CustomizationController : ControllerBase
 {
     private readonly ISender _mediator;
-    private readonly ITenantRepository _tenantRepository;
-    private readonly ICustomizationRepository _customizationRepository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IConfiguration _configuration;
 
     public CustomizationController(
         ISender mediator,
-        ITenantRepository tenantRepository,
-        ICustomizationRepository customizationRepository,
-        IIdEncryptionService idEncryption,
-        IConfiguration configuration
+        IIdEncryptionService idEncryption
     )
     {
         _mediator = mediator;
-        _tenantRepository = tenantRepository;
-        _customizationRepository = customizationRepository;
         _idEncryption = idEncryption;
-        _configuration = configuration;
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -93,79 +84,8 @@ public class CustomizationController : ControllerBase
     [ProducesResponseType(typeof(PublicTenantBrandingDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetMyTenantBranding()
     {
-        var tenantIdClaim = User.FindFirst("tenantId")?.Value;
-        if (string.IsNullOrEmpty(tenantIdClaim) || !Guid.TryParse(tenantIdClaim, out var tenantId))
-        {
-            // System admin — return system branding defaults
-            var sysSettings = await _customizationRepository.GetSystemSettingsAsync();
-            return Ok(
-                new PublicTenantBrandingDto(
-                    TenantId: null,
-                    Name: _configuration["Branding:PlatformName"] ?? "SCRIPE",
-                    CompanyName: sysSettings?.DefaultCompanyName,
-                    LogoUrl: sysSettings?.DefaultLogoUrl,
-                    FaviconUrl: sysSettings?.DefaultFaviconUrl,
-                    PrimaryColor: sysSettings?.DefaultPrimaryColor,
-                    SecondaryColor: sysSettings?.DefaultSecondaryColor,
-                    LoginHeadline: sysSettings?.DefaultLoginHeadline,
-                    LoginSubtitle: sysSettings?.DefaultLoginSubtitle,
-                    IdentityProviderMode: "inherit",
-                    LoginBrandingJson: sysSettings?.LoginBrandingJson,
-                    SlotConfigJson: sysSettings?.SlotConfigJson,
-                    DashboardThemeJson: sysSettings?.DashboardThemeJson,
-                    AllowAdminThemeOverride: true,
-                    AllowedAdminSettingsJson: null,
-                    AuthPagesBrandingJson: null,
-                    TermsOfServiceUrl: sysSettings?.DefaultTermsOfServiceUrl,
-                    PrivacyPolicyUrl: sysSettings?.DefaultPrivacyPolicyUrl,
-                    DraftBrandingJson: sysSettings?.DraftBrandingJson,
-                    SettingsVersion: sysSettings?.SettingsVersion ?? 0,
-                    Mode: "system"
-                )
-            );
-        }
-
-        var tenant = await _tenantRepository.GetByIdWithSettingsAsync(tenantId);
-        if (tenant == null)
-            return NoContent();
-
-        var settings = tenant.Settings;
-        return Ok(
-            new PublicTenantBrandingDto(
-                TenantId: _idEncryption.Encrypt(tenant.Id),
-                Name: tenant.Name,
-                CompanyName: settings?.CompanyName,
-                LogoUrl: settings?.LogoUrl,
-                FaviconUrl: settings?.FaviconUrl,
-                PrimaryColor: settings?.PrimaryColor,
-                SecondaryColor: settings?.SecondaryColor,
-                LoginHeadline: settings?.LoginHeadline,
-                LoginSubtitle: settings?.LoginSubtitle,
-                IdentityProviderMode: settings?.IdentityProviderMode ?? "inherit",
-                LoginBrandingJson: settings?.IsSafeMode == true
-                    ? null
-                    : settings?.LoginBrandingJson,
-                LoginTextOverridesJson: settings?.IsSafeMode == true
-                    ? null
-                    : settings?.LoginTextOverridesJson,
-                CustomFeaturesJson: settings?.IsSafeMode == true
-                    ? null
-                    : settings?.CustomFeaturesJson,
-                SlotConfigJson: settings?.IsSafeMode == true ? null : settings?.SlotConfigJson,
-                DashboardThemeJson: settings?.DashboardThemeJson,
-                AllowAdminThemeOverride: settings?.AllowAdminThemeOverride ?? true,
-                AllowedAdminSettingsJson: settings?.AllowedAdminSettingsJson,
-                AuthPagesBrandingJson: settings?.IsSafeMode == true
-                    ? null
-                    : settings?.AuthPagesBrandingJson,
-                TermsOfServiceUrl: settings?.TermsOfServiceUrl,
-                PrivacyPolicyUrl: settings?.PrivacyPolicyUrl,
-                IsSafeMode: settings?.IsSafeMode ?? false,
-                DraftBrandingJson: settings?.DraftBrandingJson,
-                SettingsVersion: settings?.SettingsVersion ?? 0,
-                Mode: "my"
-            )
-        );
+        var result = await _mediator.Send(new GetMyTenantBrandingQuery());
+        return result.IsSuccess ? Ok(result.Value) : NoContent();
     }
 
     // ═══════════════════════════════════════════════════════════════

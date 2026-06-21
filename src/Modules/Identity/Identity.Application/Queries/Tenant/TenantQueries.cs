@@ -113,3 +113,11 @@ public sealed record GetMyAdminSettingsQuery() : IQuery<Result<AdminSettingsResp
 
 /// <summary>Get paginated settings audit log for the current tenant.</summary>
 public sealed record GetSettingsAuditLogQuery(int Page = 1, int PageSize = 20) : IQuery<Result<PagedResult<SettingsAuditLogEntry>>>;
+
+/// <summary>Get count of descendant tenants.</summary>
+public sealed record GetTenantDescendantCountQuery(string Id) : IQuery<Result<int>>;
+
+/// <summary>Get branding settings for current user's tenant.</summary>
+public sealed record GetMyTenantBrandingQuery() : IQuery<Result<PublicTenantBrandingDto>>;
+
+
