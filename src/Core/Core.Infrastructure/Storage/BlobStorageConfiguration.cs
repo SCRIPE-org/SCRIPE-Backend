@@ -31,6 +31,8 @@ public static class BlobStorageConfiguration
             case "awss3":
             case "aws":
             case "s3":
+            case "cloudflare":
+            case "r2":
                 services.AddSingleton<IBlobStorage, AwsS3BlobStorage>();
                 break;
 

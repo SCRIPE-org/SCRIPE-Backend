@@ -113,7 +113,7 @@ public class UserAuthController : ControllerBase
             };
         }
 
-        return Created("/api/auth/user/me", result.Value);
+        return Created("/api/v1/Users/me", result.Value);
     }
 
     /// <summary>
@@ -306,31 +306,6 @@ public class UserAuthController : ControllerBase
             : Unauthorized(ErrorResponse.FromError(result.Error));
     }
 
-    /// <summary>
-    /// Get current user's profile
-    /// </summary>
-    [HttpGet("me")]
-    [Authorize]
-    [DisableRateLimiting]
-    [ProducesResponseType(typeof(UserResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetMe()
-    {
-        var query = new GetCurrentUserQuery();
-        var result = await _mediator.Send(query);
-
-        if (!result.IsSuccess)
-        {
-            return result.Error.Type switch
-            {
-                ErrorType.Unauthorized => Unauthorized(ErrorResponse.FromError(result.Error)),
-                _ => NotFound(ErrorResponse.FromError(result.Error)),
-            };
-        }
-
-        return Ok(result.Value);
-    }
 
     /// <summary>
     /// User logout (invalidate refresh token)

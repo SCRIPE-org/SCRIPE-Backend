@@ -59,7 +59,7 @@ public sealed class UpdateAdminAvatarCommandHandler
                 request.ImageStream,
                 request.FileName,
                 admin.Username, // File named by username
-                "admin-image", // FileHost scheme
+                "profile-image", // FileHost scheme
                 256,
                 2 * 1024 * 1024,
                 ct

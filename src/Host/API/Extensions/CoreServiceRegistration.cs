@@ -1,4 +1,6 @@
 
+using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Infrastructure;
 using Core.Infrastructure.Observability;
 using Core.Infrastructure.Storage;
@@ -16,6 +18,10 @@ public static class CoreServiceRegistration
     /// </summary>
     public static void RegisterCoreServices(this WebApplicationBuilder builder)
     {
+        // Register API project generated handlers and metadata
+        builder.Services.AddAstraFlowGeneratedMediatorRegistrations();
+        builder.Services.AddAstraFlowGeneratedMapperMetadata();
+
         // Add Services (Serilog, Versioning, Controllers)
         builder.Services.AddInfrastructureServices(builder);
 

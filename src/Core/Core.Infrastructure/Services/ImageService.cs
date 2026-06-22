@@ -37,22 +37,34 @@ public sealed class ImageService : IImageService
         _logger = logger;
         _fileService = fileService;
 
-        // Load scheme settings from configuration
-        _schemeSettings = new Dictionary<string, FileSettings>
+        var profileSettings = configuration.GetSection("ProfileImageSettings").Get<FileSettings>()
+            ?? configuration.GetSection("AdminImageSettings").Get<FileSettings>()
+            ?? new FileSettings
+            {
+                StoragePath = "FileHost/profile-images",
+                RequestPath = "/api/files/profile-images",
+                AllowedExtensions = ["jpg", "jpeg", "png", "webp", "gif"],
+                MaxFileSizeMb = 3,
+            };
+
+        // Enforce unified profile-images directory path
+        if (profileSettings.StoragePath == "FileHost/admins-images" || string.IsNullOrEmpty(profileSettings.StoragePath))
         {
-            ["admin-image"] =
-                configuration.GetSection("AdminImageSettings").Get<FileSettings>()
-                ?? new FileSettings
-                {
-                    StoragePath = "FileHost/admins-images",
-                    RequestPath = "/api/files/admin-images",
-                    AllowedExtensions = ["jpg", "jpeg", "png", "webp", "gif"],
-                    MaxFileSizeMb = 3,
-                },
+            profileSettings.StoragePath = "FileHost/profile-images";
+        }
+        if (profileSettings.RequestPath == "/api/files/admin-images" || string.IsNullOrEmpty(profileSettings.RequestPath))
+        {
+            profileSettings.RequestPath = "/api/files/profile-images";
+        }
+
+        // Load scheme settings from configuration
+        _schemeSettings = new Dictionary<string, FileSettings>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["profile-image"] = profileSettings,
+            ["admin-image"] = profileSettings
         };
     }
 
-    [Obsolete]
     public async Task<string> ProcessAndSaveAsync(
         Stream imageStream,
         string fileName,
@@ -111,44 +123,35 @@ public sealed class ImageService : IImageService
         using var image = SKImage.FromBitmap(cropped);
         using var data = image.Encode(SKEncodedImageFormat.Webp, 85);
 
-        // Get settings for the scheme
-        var settings = GetSettings(scheme);
-
         // Output filename: {preferredName}.webp
         var outputFileName = $"{preferredName}.webp";
 
-        // Build absolute path using FileHost storage path
-        var absoluteDir = _fileService.GetAbsolutePath(settings.StoragePath!);
-        Directory.CreateDirectory(absoluteDir);
-
-        var fullPath = Path.Combine(absoluteDir, outputFileName);
-
-        // Delete existing file if present (replace on re-upload)
-        if (File.Exists(fullPath))
-        {
-            File.Delete(fullPath);
-        }
-
-        // Write to disk
-        await using var fileStream = File.Create(fullPath);
-        data.SaveTo(fileStream);
+        // Route storage through FileService
+        using var stream = data.AsStream();
+        var savedUrl = await _fileService.SaveFileAsync(
+            stream,
+            outputFileName,
+            scheme,
+            outputFileName,
+            ct
+        );
 
         var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        var relativeUrl = $"{settings.RequestPath}/{outputFileName}?v={timestamp}";
+        var finalUrl = savedUrl.Contains("?") ? savedUrl : $"{savedUrl}?v={timestamp}";
 
         _logger.LogInformation(
             "Processed and saved image for {PreferredName}: {Path} ({Width}x{Height} → {MaxDim}x{MaxDim})",
             preferredName,
-            relativeUrl,
+            finalUrl,
             original.Width,
             original.Height,
             maxDimension
         );
 
-        return relativeUrl;
+        return finalUrl;
     }
 
-    public Task DeleteAsync(
+    public async Task DeleteAsync(
         string relativeUrl,
         string scheme = "admin-image",
         CancellationToken ct = default
@@ -156,26 +159,14 @@ public sealed class ImageService : IImageService
     {
         if (string.IsNullOrEmpty(relativeUrl))
         {
-            return Task.CompletedTask;
+            return;
         }
-
-        var settings = GetSettings(scheme);
 
         // Strip query string (cache buster)
         var urlPath = relativeUrl.Split('?')[0];
 
-        // Extract filename from URL path (e.g. "/api/files/admin-images/username.webp" → "username.webp")
-        var fileName = Path.GetFileName(urlPath);
-        var absoluteDir = _fileService.GetAbsolutePath(settings.StoragePath!);
-        var fullPath = Path.Combine(absoluteDir, fileName);
-
-        if (File.Exists(fullPath))
-        {
-            File.Delete(fullPath);
-            _logger.LogInformation("Deleted image at {Path}", fullPath);
-        }
-
-        return Task.CompletedTask;
+        await _fileService.DeleteFileAsync(urlPath, ct);
+        _logger.LogInformation("Deleted image at {Path}", urlPath);
     }
 
     private FileSettings GetSettings(string scheme)

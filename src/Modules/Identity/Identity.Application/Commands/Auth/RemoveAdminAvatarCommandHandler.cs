@@ -50,7 +50,7 @@ public sealed class RemoveAdminAvatarCommandHandler : IRequestHandler<RemoveAdmi
             return Result.Success(); // No avatar to remove
         }
 
-        await _imageService.DeleteAsync(admin.ProfileImageUrl, "admin-image", ct);
+        await _imageService.DeleteAsync(admin.ProfileImageUrl, "profile-image", ct);
 
         admin.ProfileImageUrl = null;
         await _unitOfWork.SaveChangesAsync(ct);

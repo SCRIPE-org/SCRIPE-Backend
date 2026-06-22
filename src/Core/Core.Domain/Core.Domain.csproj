@@ -19,7 +19,7 @@
   <ItemGroup>
     <!-- AstraFlow.Contracts: lets IDomainEvent extend INotification directly,
          enabling domain events to be published via IPublisher without a wrapper adapter. -->
-    <PackageReference Include="AstraFlow.Contracts" Version="1.6.0" />
+    <PackageReference Include="AstraFlow.Contracts" Version="1.9.0" />
   </ItemGroup>
 
 

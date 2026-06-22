@@ -4,7 +4,6 @@ using Identity.Application.Projections;
 using Identity.Application.Services;
 using Microsoft.Extensions.DependencyInjection;
 
-
 namespace Identity.Application;
 
 /// <summary>
