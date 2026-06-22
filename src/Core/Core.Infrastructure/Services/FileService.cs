@@ -35,8 +35,28 @@ public sealed class FileService : IFileService
         _blobStorage = blobStorage;
         _blobStorageSettings = blobStorageSettings.Value;
 
+        var profileSettings = configuration.GetSection("ProfileImageSettings").Get<FileSettings>()
+            ?? configuration.GetSection("AdminImageSettings").Get<FileSettings>()
+            ?? new FileSettings
+            {
+                StoragePath = "FileHost/profile-images",
+                RequestPath = "/api/files/profile-images",
+                AllowedExtensions = ["jpg", "jpeg", "png", "webp", "gif"],
+                MaxFileSizeMb = 3,
+            };
+
+        // Enforce unified profile-images directory path
+        if (profileSettings.StoragePath == "FileHost/admins-images" || string.IsNullOrEmpty(profileSettings.StoragePath))
+        {
+            profileSettings.StoragePath = "FileHost/profile-images";
+        }
+        if (profileSettings.RequestPath == "/api/files/admin-images" || string.IsNullOrEmpty(profileSettings.RequestPath))
+        {
+            profileSettings.RequestPath = "/api/files/profile-images";
+        }
+
         // Default settings - can be extended via DI
-        _schemeSettings = new Dictionary<string, FileSettings>
+        _schemeSettings = new Dictionary<string, FileSettings>(StringComparer.OrdinalIgnoreCase)
         {
             ["image"] = new FileSettings
             {
@@ -54,15 +74,8 @@ public sealed class FileService : IFileService
                     AllowedExtensions = ["jpg", "jpeg", "png", "webp", "gif", "svg"],
                     MaxFileSizeMb = 10,
                 },
-            ["admin-image"] =
-                configuration.GetSection("AdminImageSettings").Get<FileSettings>()
-                ?? new FileSettings
-                {
-                    StoragePath = "FileHost/admins-images",
-                    RequestPath = "/api/files/admin-images",
-                    AllowedExtensions = ["jpg", "jpeg", "png", "webp", "gif"],
-                    MaxFileSizeMb = 3,
-                },
+            ["profile-image"] = profileSettings,
+            ["admin-image"] = profileSettings,
             ["video"] = new FileSettings
             {
                 StoragePath = "FileHost/videos",
@@ -87,14 +100,14 @@ public sealed class FileService : IFileService
             ["email-images"] = new FileSettings
             {
                 StoragePath = "FileHost/email-images",
-                RequestPath = "/files/email-images",
+                RequestPath = "/api/files/email-images",
                 AllowedExtensions = ["png", "jpg", "jpeg", "gif", "svg", "webp"],
                 MaxFileSizeMb = 5,
             },
             ["email-attachments"] = new FileSettings
             {
                 StoragePath = "FileHost/email-attachments",
-                RequestPath = "/files/email-attachments",
+                RequestPath = "/api/files/email-attachments",
                 AllowedExtensions = ["pdf", "doc", "docx", "xls", "xlsx", "png", "jpg", "jpeg"],
                 MaxFileSizeMb = 10,
             },
@@ -105,9 +118,11 @@ public sealed class FileService : IFileService
     {
         "image",
         "tenant-logo",
+        "profile-image",
         "admin-image",
         "video",
-        "email-images"
+        "email-images",
+        "email-attachments"
     };
 
     private bool IsPublicScheme(string scheme) => PublicSchemes.Contains(scheme);

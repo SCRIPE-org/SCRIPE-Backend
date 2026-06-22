@@ -1,6 +1,6 @@
-
 using Asp.Versioning;
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Application.DTOs;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
@@ -9,7 +9,9 @@ using Microsoft.AspNetCore.Mvc;
 namespace API.Controllers;
 
 /// <summary>
-/// Chunked file upload endpoints with session-based tracking.
+/// Consolidated file upload endpoints.
+/// Supports both single-request image/video uploads (AdminOnly)
+/// and multi-part chunked file uploads (session-based).
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -19,10 +21,108 @@ namespace API.Controllers;
 public class UploadsController : ControllerBase
 {
     private readonly IUploadService _uploadService;
+    private readonly IFileService _fileService;
 
-    public UploadsController(IUploadService uploadService)
+    private static readonly HashSet<string> AllowedImageExtensions = new(
+        StringComparer.OrdinalIgnoreCase
+    )
+    {
+        ".png",
+        ".jpg",
+        ".jpeg",
+        ".gif",
+        ".svg",
+        ".webp",
+        ".ico",
+    };
+
+    private static readonly HashSet<string> AllowedVideoExtensions = new(
+        StringComparer.OrdinalIgnoreCase
+    )
+    {
+        ".mp4",
+        ".webm",
+        ".ogg",
+        ".mov",
+    };
+
+    private const long MaxImageSize = 2 * 1024 * 1024; // 2 MB
+    private const long MaxVideoSize = 50 * 1024 * 1024; // 50 MB
+
+    public UploadsController(IUploadService uploadService, IFileService fileService)
     {
         _uploadService = uploadService;
+        _fileService = fileService;
+    }
+
+    /// <summary>
+    /// Upload an image for general use (logos, icons, branding).
+    /// Max file size: 2 MB. Allowed types: PNG, JPG, JPEG, GIF, SVG, WebP, ICO.
+    /// Returns the public URL that can be stored in entity fields.
+    /// </summary>
+    [HttpPost("image")]
+    [AdminOnly]
+    [Consumes("multipart/form-data")]
+    [ProducesResponseType(typeof(MediaUploadResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [RequestSizeLimit(MaxImageSize)]
+    public async Task<IActionResult> UploadImage(IFormFile file)
+    {
+        if (file == null || file.Length == 0)
+            return BadRequest(new { error = "No file provided." });
+
+        if (file.Length > MaxImageSize)
+            return BadRequest(new { error = "File exceeds 2 MB limit." });
+
+        var ext = Path.GetExtension(file.FileName);
+        if (!AllowedImageExtensions.Contains(ext))
+            return BadRequest(
+                new
+                {
+                    error = $"File type '{ext}' is not allowed. Allowed: {string.Join(", ", AllowedImageExtensions)}",
+                }
+            );
+
+        using var stream = file.OpenReadStream();
+        var uniqueFileName = _fileService.GenerateUniqueFileName(file.FileName);
+        var url = await _fileService.SaveFileAsync(stream, file.FileName, "image", uniqueFileName);
+
+        return Ok(new MediaUploadResult(url));
+    }
+
+    /// <summary>
+    /// Upload a video for general use (builder backgrounds, hero videos).
+    /// Max file size: 50 MB. Allowed types: MP4, WebM, OGG, MOV.
+    /// Returns the relative URL that can be stored in entity fields.
+    /// </summary>
+    [HttpPost("video")]
+    [AdminOnly]
+    [Consumes("multipart/form-data")]
+    [ProducesResponseType(typeof(MediaUploadResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [RequestSizeLimit(MaxVideoSize)]
+    public async Task<IActionResult> UploadVideo(IFormFile file)
+    {
+        if (file == null || file.Length == 0)
+            return BadRequest(new { error = "No file provided." });
+
+        if (file.Length > MaxVideoSize)
+            return BadRequest(new { error = "File exceeds 50 MB limit." });
+
+        var ext = Path.GetExtension(file.FileName);
+        if (!AllowedVideoExtensions.Contains(ext))
+            return BadRequest(
+                new
+                {
+                    error = $"File type '{ext}' is not allowed. Allowed: {string.Join(", ", AllowedVideoExtensions)}",
+                }
+            );
+
+        using var stream = file.OpenReadStream();
+        var uniqueFileName = _fileService.GenerateUniqueFileName(file.FileName);
+        var url = await _fileService.SaveFileAsync(stream, file.FileName, "video", uniqueFileName);
+
+        return Ok(new MediaUploadResult(url));
     }
 
     /// <summary>
@@ -80,3 +180,8 @@ public class UploadsController : ControllerBase
 public record InitUploadRequest(string FileName, long FileSize, string? Scheme = "document");
 
 public record UploadChunkRequest(IFormFile Chunk, long Offset);
+
+/// <summary>
+/// Result returned after a successful media upload (image or video).
+/// </summary>
+public sealed record MediaUploadResult(string Url);

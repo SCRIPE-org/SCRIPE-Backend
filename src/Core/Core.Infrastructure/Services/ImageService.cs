@@ -37,18 +37,31 @@ public sealed class ImageService : IImageService
         _logger = logger;
         _fileService = fileService;
 
-        // Load scheme settings from configuration
-        _schemeSettings = new Dictionary<string, FileSettings>
+        var profileSettings = configuration.GetSection("ProfileImageSettings").Get<FileSettings>()
+            ?? configuration.GetSection("AdminImageSettings").Get<FileSettings>()
+            ?? new FileSettings
+            {
+                StoragePath = "FileHost/profile-images",
+                RequestPath = "/api/files/profile-images",
+                AllowedExtensions = ["jpg", "jpeg", "png", "webp", "gif"],
+                MaxFileSizeMb = 3,
+            };
+
+        // Enforce unified profile-images directory path
+        if (profileSettings.StoragePath == "FileHost/admins-images" || string.IsNullOrEmpty(profileSettings.StoragePath))
         {
-            ["admin-image"] =
-                configuration.GetSection("AdminImageSettings").Get<FileSettings>()
-                ?? new FileSettings
-                {
-                    StoragePath = "FileHost/admins-images",
-                    RequestPath = "/api/files/admin-images",
-                    AllowedExtensions = ["jpg", "jpeg", "png", "webp", "gif"],
-                    MaxFileSizeMb = 3,
-                },
+            profileSettings.StoragePath = "FileHost/profile-images";
+        }
+        if (profileSettings.RequestPath == "/api/files/admin-images" || string.IsNullOrEmpty(profileSettings.RequestPath))
+        {
+            profileSettings.RequestPath = "/api/files/profile-images";
+        }
+
+        // Load scheme settings from configuration
+        _schemeSettings = new Dictionary<string, FileSettings>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["profile-image"] = profileSettings,
+            ["admin-image"] = profileSettings
         };
     }
 
