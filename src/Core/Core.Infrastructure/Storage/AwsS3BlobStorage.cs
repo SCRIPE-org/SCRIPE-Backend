@@ -63,6 +63,7 @@ public sealed class AwsS3BlobStorage : IBlobStorage
             Key = key,
             InputStream = data,
             ContentType = contentType ?? "application/octet-stream",
+            DisablePayloadSigning = true
         };
 
         await _s3.PutObjectAsync(request, ct);

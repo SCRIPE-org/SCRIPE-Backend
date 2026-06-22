@@ -288,17 +288,35 @@ public sealed class FileService : IFileService
 
     public string GetAbsolutePath(string relativePath)
     {
-        // Remove URL prefix if present
-        foreach (var settings in _schemeSettings.Values)
+        // Normalize slashes
+        relativePath = relativePath.Replace('\\', '/');
+
+        // Handle legacy admin-images request path
+        if (relativePath.StartsWith("/api/files/admin-images", StringComparison.OrdinalIgnoreCase))
         {
-            if (relativePath.StartsWith(settings.RequestPath ?? "", StringComparison.Ordinal))
+            relativePath = "FileHost/profile-images" + relativePath.Substring("/api/files/admin-images".Length);
+        }
+        else if (relativePath.StartsWith("api/files/admin-images", StringComparison.OrdinalIgnoreCase))
+        {
+            relativePath = "FileHost/profile-images" + relativePath.Substring("api/files/admin-images".Length);
+        }
+        else
+        {
+            // Remove URL prefix if present
+            foreach (var settings in _schemeSettings.Values)
             {
-                relativePath = relativePath.Replace(settings.RequestPath!, settings.StoragePath!);
-                break;
+                if (!string.IsNullOrEmpty(settings.RequestPath) && relativePath.StartsWith(settings.RequestPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    relativePath = relativePath.Replace(settings.RequestPath, settings.StoragePath!, StringComparison.OrdinalIgnoreCase);
+                    break;
+                }
             }
         }
 
-        return Path.Combine(_environment.ContentRootPath, relativePath);
+        // Clean up any leading slashes to prevent absolute path issues during Path.Combine
+        var cleanPath = relativePath.TrimStart('/');
+
+        return Path.Combine(_environment.ContentRootPath, cleanPath);
     }
 
     /// <inheritdoc />
