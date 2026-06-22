@@ -21,7 +21,7 @@ namespace API.Controllers;
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
-[Route("api/v{version:apiVersion}/Tenants")]
+[Route("api/v{version:apiVersion}/customization")]
 [BelongsToModule("Customization")]
 [AdminOnly]
 public class CustomizationController : ControllerBase
@@ -80,7 +80,7 @@ public class CustomizationController : ControllerBase
     /// tenant logo, name, and colors across all dashboard layouts.
     /// System admins receive system-level branding defaults with mode:"system".
     /// </summary>
-    [HttpGet("my/branding")]
+    [HttpGet("branding")]
     [ProducesResponseType(typeof(PublicTenantBrandingDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetMyTenantBranding()
     {
@@ -96,7 +96,7 @@ public class CustomizationController : ControllerBase
     /// Get MY tenant settings (current user's tenant)
     /// For the /customization/branding page
     /// </summary>
-    [HttpGet("my/settings")]
+    [HttpGet("settings")]
     [PermissionRequired("tenant_settings.view")]
     [ProducesResponseType(typeof(TenantSettingsResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -114,7 +114,7 @@ public class CustomizationController : ControllerBase
     /// Update MY tenant settings (current user's tenant)
     /// For the /customization/branding page
     /// </summary>
-    [HttpPut("my/settings")]
+    [HttpPut("settings")]
     [PermissionRequired("tenant_settings.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -173,7 +173,7 @@ public class CustomizationController : ControllerBase
     /// Publish draft branding to live with optimistic concurrency.
     /// Returns 409 if expectedVersion doesn't match current SettingsVersion.
     /// </summary>
-    [HttpPost("my/settings/publish")]
+    [HttpPost("settings/publish")]
     [PermissionRequired("tenant_settings.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -193,7 +193,7 @@ public class CustomizationController : ControllerBase
     /// <summary>
     /// Discard unpublished draft branding changes.
     /// </summary>
-    [HttpDelete("my/settings/draft")]
+    [HttpDelete("settings/draft")]
     [PermissionRequired("tenant_settings.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> DiscardDraftBranding()
@@ -222,7 +222,7 @@ public class CustomizationController : ControllerBase
     /// <summary>
     /// Rollback tenant settings to a previous version from audit log.
     /// </summary>
-    [HttpPost("my/settings/rollback/{targetVersion:int}")]
+    [HttpPost("settings/rollback/{targetVersion:int}")]
     [PermissionRequired("tenant_settings.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -236,7 +236,7 @@ public class CustomizationController : ControllerBase
     /// Reset draft branding to a known baseline.
     /// Options: Published (revert to live), GlobalDefault (system defaults), FactoryDefault (scripe-default theme).
     /// </summary>
-    [HttpPost("my/settings/reset")]
+    [HttpPost("settings/reset")]
     [PermissionRequired("tenant_settings.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -261,7 +261,7 @@ public class CustomizationController : ControllerBase
     /// <summary>
     /// Get settings version history for the current tenant.
     /// </summary>
-    [HttpGet("my/settings/audit-log")]
+    [HttpGet("settings/audit-log")]
     [PermissionRequired("tenant_settings.view")]
     [ProducesResponseType(typeof(PagedResult<SettingsAuditLogEntry>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetSettingsAuditLog(
@@ -317,7 +317,7 @@ public class CustomizationController : ControllerBase
     /// <summary>
     /// Get current admin's personal dashboard preferences.
     /// </summary>
-    [HttpGet("admins/my/settings")]
+    [HttpGet("admins/settings")]
     [ProducesResponseType(typeof(AdminSettingsResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetMyAdminSettings()
     {
@@ -330,7 +330,7 @@ public class CustomizationController : ControllerBase
     /// <summary>
     /// Update current admin's personal dashboard preferences.
     /// </summary>
-    [HttpPut("admins/my/settings")]
+    [HttpPut("admins/settings")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> UpdateMyAdminSettings(
         [FromBody] UpdateMyAdminSettingsCommand request
@@ -347,7 +347,7 @@ public class CustomizationController : ControllerBase
     /// <summary>
     /// Get all dashboard presets visible to the current tenant (system + tenant-owned).
     /// </summary>
-    [HttpGet("my/dashboard-presets")]
+    [HttpGet("dashboard-presets")]
     [PermissionRequired("tenants.update")]
     [ProducesResponseType(typeof(List<DashboardPresetListResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetDashboardPresets()
@@ -363,7 +363,7 @@ public class CustomizationController : ControllerBase
     /// <summary>
     /// Save the current tenant's dashboard theme as a named preset.
     /// </summary>
-    [HttpPost("my/dashboard-presets/save")]
+    [HttpPost("dashboard-presets/save")]
     [PermissionRequired("tenants.update")]
     [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -389,7 +389,7 @@ public class CustomizationController : ControllerBase
     /// <summary>
     /// Apply a dashboard preset to the current tenant's dashboard settings.
     /// </summary>
-    [HttpPost("my/dashboard-presets/apply")]
+    [HttpPost("dashboard-presets/apply")]
     [PermissionRequired("tenants.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -424,7 +424,7 @@ public class CustomizationController : ControllerBase
     /// <summary>
     /// Delete a tenant-owned dashboard preset (system presets cannot be deleted).
     /// </summary>
-    [HttpDelete("my/dashboard-presets/{presetId}")]
+    [HttpDelete("dashboard-presets/{presetId}")]
     [PermissionRequired("tenants.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

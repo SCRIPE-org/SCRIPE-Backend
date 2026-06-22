@@ -9,9 +9,11 @@ using global::Identity.Application.Commands.Admin;
 using global::Identity.Application.DTOs.Admin;
 using global::Identity.Application.DTOs.Auth;
 using global::Identity.Application.Queries.Admin;
+using global::Identity.Application.Commands.Auth;
 using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using API.Extensions;
 
 namespace API.Controllers;
@@ -42,6 +44,97 @@ public class AdminsController : ControllerBase
         _streamSender = streamSender;
         _idEncryption = idEncryption;
         _currentUser = currentUser;
+    }
+
+    /// <summary>
+    /// Get current admin's profile
+    /// </summary>
+    [HttpGet("me")]
+    [DisableRateLimiting]
+    [ProducesResponseType(typeof(AdminResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> GetMe()
+    {
+        var query = new GetCurrentAdminQuery();
+        var result = await _mediator.Send(query);
+
+        if (!result.IsSuccess)
+        {
+            return result.Error.Type switch
+            {
+                Core.Application.Common.ErrorType.Unauthorized => Unauthorized(ErrorResponse.FromError(result.Error)),
+                _ => NotFound(ErrorResponse.FromError(result.Error)),
+            };
+        }
+
+        return Ok(result.Value);
+    }
+
+    /// <summary>
+    /// Update current admin's own profile (self-service)
+    /// </summary>
+    [HttpPut("me")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> UpdateMyProfile([FromBody] UpdateMyProfileRequest request)
+    {
+        var adminId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(adminId) || !Guid.TryParse(adminId, out var id))
+            return Unauthorized();
+
+        var command = new UpdateMyProfileCommand(
+            id,
+            request.FirstName,
+            request.LastName,
+            request.PhoneNumber
+        );
+
+        var result = await _mediator.Send(command);
+
+        return result.IsSuccess ? NoContent() : BadRequest(ErrorResponse.FromError(result.Error));
+    }
+
+    /// <summary>
+    /// Upload or replace current admin's profile avatar
+    /// </summary>
+    [HttpPost("me/avatar")]
+    [Consumes("multipart/form-data")]
+    [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [RequestSizeLimit(3 * 1024 * 1024)] // 3MB max request
+    public async Task<IActionResult> UploadAvatar(IFormFile image)
+    {
+        var adminId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(adminId) || !Guid.TryParse(adminId, out var id))
+            return Unauthorized();
+
+        if (image == null || image.Length == 0)
+            return BadRequest(new { error = "No image file provided" });
+
+        await using var stream = image.OpenReadStream();
+        var command = new UpdateAdminAvatarCommand(id, stream, image.FileName);
+        var result = await _mediator.Send(command);
+
+        return result.IsSuccess
+            ? Ok(new { imageUrl = result.Value })
+            : BadRequest(ErrorResponse.FromError(result.Error));
+    }
+
+    /// <summary>
+    /// Remove current admin's profile avatar
+    /// </summary>
+    [HttpDelete("me/avatar")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> RemoveAvatar()
+    {
+        var adminId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(adminId) || !Guid.TryParse(adminId, out var id))
+            return Unauthorized();
+
+        var command = new RemoveAdminAvatarCommand(id);
+        var result = await _mediator.Send(command);
+
+        return result.IsSuccess ? NoContent() : BadRequest(ErrorResponse.FromError(result.Error));
     }
 
     /// <summary>
