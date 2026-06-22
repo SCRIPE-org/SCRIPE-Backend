@@ -354,6 +354,7 @@ public class OidcClientController : ControllerBase
                 await _refreshTokenRepository.AddAsync(refreshToken);
 
                 admin.LastLoginAt = DateTime.UtcNow;
+                _adminRepository.Update(admin);
                 await _unitOfWork.SaveChangesAsync(HttpContext.RequestAborted);
 
                 // Query subscription status for tenant-scoped admins
@@ -461,10 +462,20 @@ public class OidcClientController : ControllerBase
             }
 
             var allMatchingAdmins = await _adminRepository.FindByEmailAcrossTenantsAsync(loginData.Email);
-            var admin = allMatchingAdmins.FirstOrDefault(a => 
+            var adminPartial = allMatchingAdmins.FirstOrDefault(a => 
                 a.IsActive && 
                 a.IsAccountActivated && 
                 a.TenantId == targetTenantId);
+
+            if (adminPartial == null)
+            {
+                return BadRequest(new { error = _l["auth.accountDeactivated"] });
+            }
+
+            var admin = await _adminRepository.GetWithRolesAsync(
+                adminPartial.Id,
+                HttpContext.RequestAborted
+            );
 
             if (admin == null)
             {
@@ -531,6 +542,7 @@ public class OidcClientController : ControllerBase
             await _refreshTokenRepository.AddAsync(refreshToken);
 
             admin.LastLoginAt = DateTime.UtcNow;
+            _adminRepository.Update(admin);
             await _unitOfWork.SaveChangesAsync(HttpContext.RequestAborted);
 
             // Remove from cache
