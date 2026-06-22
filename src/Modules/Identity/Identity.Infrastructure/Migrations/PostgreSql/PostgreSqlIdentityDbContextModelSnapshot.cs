@@ -1518,8 +1518,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("UserId");
 
-                    b.HasIndex("ProviderName", "ProviderKey")
-                        .IsUnique();
+                    b.HasIndex("ProviderName", "ProviderKey");
 
                     b.ToTable("external_logins");
                 });

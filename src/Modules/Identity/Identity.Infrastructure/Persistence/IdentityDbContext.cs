@@ -373,7 +373,7 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
         modelBuilder.Entity<ExternalLogin>(entity =>
         {
             // Primary lookup: find linked account by external provider + key
-            entity.HasIndex(e => new { e.ProviderName, e.ProviderKey }).IsUnique();
+            entity.HasIndex(e => new { e.ProviderName, e.ProviderKey });
 
             // Admin's linked accounts
             entity.HasIndex(e => e.AdminId);
