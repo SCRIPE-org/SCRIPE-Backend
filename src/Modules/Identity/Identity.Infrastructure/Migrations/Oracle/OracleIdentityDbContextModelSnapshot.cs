@@ -1522,8 +1522,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("UserId");
 
-                    b.HasIndex("ProviderName", "ProviderKey")
-                        .IsUnique();
+                    b.HasIndex("ProviderName", "ProviderKey");
 
                     b.ToTable("EXTERNALLOGINS");
                 });

@@ -1522,8 +1522,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("UserId");
 
-                    b.HasIndex("ProviderName", "ProviderKey")
-                        .IsUnique();
+                    b.HasIndex("ProviderName", "ProviderKey");
 
                     b.ToTable("ExternalLogins");
                 });
