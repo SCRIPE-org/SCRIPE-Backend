@@ -11,6 +11,9 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Pricing.PreviewPrice;
 
+/// <summary>
+/// Handles the execution of the <see cref="PreviewPrice"/> query.
+/// </summary>
 public sealed class PreviewPriceQueryHandler : IRequestHandler<PreviewPriceQuery, Result<decimal>>
 {
     private readonly ISubscriptionPricingService _pricingService;

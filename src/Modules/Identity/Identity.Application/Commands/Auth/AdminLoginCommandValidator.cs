@@ -3,6 +3,9 @@ using FluentValidation;
 
 namespace Identity.Application.Commands.Auth;
 
+/// <summary>
+/// Defines the Admin Login Command Validator type in the Identity module.
+/// </summary>
 public sealed class AdminLoginCommandValidator : AbstractValidator<AdminLoginCommand>
 {
     public AdminLoginCommandValidator(ILocalizer l)

@@ -4,6 +4,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Entitlements.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration mapping rules for the SignupContentSettings entity.
+/// </summary>
 public class SignupContentSettingsConfiguration : IEntityTypeConfiguration<SignupContentSettings>
 {
     public void Configure(EntityTypeBuilder<SignupContentSettings> builder)

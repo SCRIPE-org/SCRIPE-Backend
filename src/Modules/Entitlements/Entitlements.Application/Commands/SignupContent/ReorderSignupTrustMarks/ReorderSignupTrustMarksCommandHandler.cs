@@ -6,6 +6,9 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.SignupContent.ReorderSignupTrustMarks;
 
+/// <summary>
+/// Handles the execution of the <see cref="ReorderSignupTrustMarks"/> command.
+/// </summary>
 public sealed class ReorderSignupTrustMarksCommandHandler
     : IRequestHandler<ReorderSignupTrustMarksCommand, Result>
 {

@@ -14,6 +14,9 @@ namespace Identity.Application.Queries.Tenant;
 // ROLLBACK SETTINGS to a specific version
 // ═══════════════════════════════════════════════════════════
 
+/// <summary>
+/// Handles the execution of the <see cref="RollbackTenantSettings"/> command.
+/// </summary>
 public sealed class RollbackTenantSettingsCommandHandler
     : IRequestHandler<RollbackTenantSettingsCommand, Result>
 {

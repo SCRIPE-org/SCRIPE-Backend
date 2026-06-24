@@ -10,6 +10,9 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.Promotions.CreateEditionPromotion;
 
+/// <summary>
+/// Handles the execution of the <see cref="CreateEditionPromotion"/> command.
+/// </summary>
 public sealed class CreateEditionPromotionCommandHandler
     : IRequestHandler<CreateEditionPromotionCommand, Result<string>>
 {

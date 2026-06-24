@@ -8,6 +8,9 @@ using AstraFlow.Mediator;
 
 namespace Identity.Application.Commands.Auth;
 
+/// <summary>
+/// Handles the execution of the <see cref="DisableUser2FA"/> command.
+/// </summary>
 public sealed class DisableUser2FACommandHandler : IRequestHandler<DisableUser2FACommand, Result<bool>>
 {
     private readonly IUserRepository _userRepository;

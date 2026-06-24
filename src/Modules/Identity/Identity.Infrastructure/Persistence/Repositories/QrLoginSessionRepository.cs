@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Repository implementation for managing database operations on QrLoginSession entities.
+/// </summary>
 public class QrLoginSessionRepository : Repository<QrLoginSession, Guid>, IQrLoginSessionRepository
 {
     public QrLoginSessionRepository(IdentityDbContext context) : base(context) { }

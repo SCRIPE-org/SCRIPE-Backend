@@ -16,6 +16,9 @@ namespace Identity.Application.Commands.TenantDomain;
 //  SET PRIMARY DOMAIN
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
+/// <summary>
+/// Handles the execution of the <see cref="SetPrimaryDomain"/> command.
+/// </summary>
 public sealed class SetPrimaryDomainCommandHandler
     : IRequestHandler<SetPrimaryDomainCommand, Result>
 {

@@ -12,6 +12,9 @@ namespace Entitlements.Application.Commands.TenantPlans.CreateTenantPlan;
 // -------------------------------------------------------------------------------------------------------
 // CREATE TENANT PLAN
 // -------------------------------------------------------------------------------------------------------
+/// <summary>
+/// Handles the execution of the <see cref="CreateTenantPlan"/> command.
+/// </summary>
 public sealed class CreateTenantPlanCommandHandler : IRequestHandler<CreateTenantPlanCommand, Result<string>>
 {
     private readonly ITenantPlanRepository _plans;

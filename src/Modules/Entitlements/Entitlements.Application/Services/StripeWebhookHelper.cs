@@ -24,6 +24,9 @@ using static Core.Application.Emails.ScripeEmailTheme;
 
 namespace Entitlements.Application.Services;
 
+/// <summary>
+/// Defines the Stripe Webhook Helper type in the Entitlements module.
+/// </summary>
 public sealed class StripeWebhookHelper : IStripeWebhookHelper
 {
     private readonly ISubscriptionRepository _subscriptionRepo;

@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Entitlements.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Repository implementation for managing database operations on TenantPaymentGateway entities.
+/// </summary>
 public class TenantPaymentGatewayRepository : ITenantPaymentGatewayRepository
 {
     private readonly EntitlementsDbContext _dbContext;

@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Entitlements.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration mapping rules for the QuotaCounter entity.
+/// </summary>
 public class QuotaCounterConfiguration : IEntityTypeConfiguration<QuotaCounter>
 {
     public void Configure(EntityTypeBuilder<QuotaCounter> builder)

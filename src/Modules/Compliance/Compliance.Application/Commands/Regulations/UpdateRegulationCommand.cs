@@ -5,6 +5,9 @@ using Core.Application.Common;
 
 namespace Compliance.Application.Commands.Regulations;
 
+/// <summary>
+/// Command to update regulation.
+/// </summary>
 public sealed record UpdateRegulationCommand(
     Guid Id,
     string Code,

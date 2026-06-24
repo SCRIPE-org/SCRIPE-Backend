@@ -10,6 +10,9 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Queries.Tenant;
 
 
+/// <summary>
+/// Handles the execution of the <see cref="UpdateSystemSettings"/> command.
+/// </summary>
 public sealed class UpdateSystemSettingsCommandHandler
     : IRequestHandler<UpdateSystemSettingsCommand, Result>
 {

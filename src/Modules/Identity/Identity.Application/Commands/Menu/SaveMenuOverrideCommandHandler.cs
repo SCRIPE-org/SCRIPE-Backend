@@ -9,6 +9,9 @@ using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Menu;
 
+/// <summary>
+/// Handles the execution of the <see cref="SaveMenuOverride"/> command.
+/// </summary>
 public sealed class SaveMenuOverrideCommandHandler : IRequestHandler<SaveMenuOverrideCommand, Result<Guid>>
 {
     private readonly ITenantMenuOverrideRepository _overrideRepository;

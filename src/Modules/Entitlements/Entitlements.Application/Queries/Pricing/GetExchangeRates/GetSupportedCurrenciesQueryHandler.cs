@@ -9,6 +9,9 @@ using System.Threading.Tasks;
 
 namespace Entitlements.Application.Queries.Pricing.GetExchangeRates;
 
+/// <summary>
+/// Handles the execution of the <see cref="GetSupportedCurrencies"/> query.
+/// </summary>
 public sealed class GetSupportedCurrenciesQueryHandler
     : IRequestHandler<GetSupportedCurrenciesQuery, Result<List<SupportedCurrencyResponse>>>
 {

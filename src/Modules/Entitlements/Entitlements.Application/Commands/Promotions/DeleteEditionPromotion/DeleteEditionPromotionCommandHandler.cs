@@ -10,6 +10,9 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.Promotions.DeleteEditionPromotion;
 
+/// <summary>
+/// Handles the execution of the <see cref="DeleteEditionPromotion"/> command.
+/// </summary>
 public sealed class DeleteEditionPromotionCommandHandler
     : IRequestHandler<DeleteEditionPromotionCommand, Result>
 {

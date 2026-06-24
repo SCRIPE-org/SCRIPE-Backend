@@ -5,6 +5,9 @@ using AstraFlow.Mediator;
 
 namespace Compliance.Application.Commands.Consent;
 
+/// <summary>
+/// Handles the execution of the <see cref="RecordConsent"/> command.
+/// </summary>
 public sealed class RecordConsentCommandHandler(
     IConsentRecordRepository consentRecordRepo,
     IConsentSnapshotRepository snapshotRepo,

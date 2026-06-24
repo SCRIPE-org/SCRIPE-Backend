@@ -5,6 +5,9 @@ using Compliance.Domain.Interfaces;
 
 namespace Compliance.Application.Commands.DataInventory;
 
+/// <summary>
+/// Handles the execution of the <see cref="UpdateDataInventory"/> command.
+/// </summary>
 public sealed class UpdateDataInventoryCommandHandler(IComplianceUnitOfWork unitOfWork, IDataInventoryRepository repository) : IRequestHandler<UpdateDataInventoryCommand, Result>
 {
     public async Task<Result> Handle(UpdateDataInventoryCommand request, CancellationToken cancellationToken)

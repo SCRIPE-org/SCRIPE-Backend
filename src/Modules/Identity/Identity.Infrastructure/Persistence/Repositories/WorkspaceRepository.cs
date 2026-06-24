@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Repository implementation for managing database operations on Workspace entities.
+/// </summary>
 public class WorkspaceRepository : Repository<Workspace, Guid>, IWorkspaceRepository
 {
     public WorkspaceRepository(IdentityDbContext context)

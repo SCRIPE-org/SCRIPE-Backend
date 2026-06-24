@@ -6,6 +6,9 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.SignupContent.DeleteSignupCustomerLogo;
 
+/// <summary>
+/// Handles the execution of the <see cref="DeleteSignupCustomerLogo"/> command.
+/// </summary>
 public sealed class DeleteSignupCustomerLogoCommandHandler
     : IRequestHandler<DeleteSignupCustomerLogoCommand, Result>
 {

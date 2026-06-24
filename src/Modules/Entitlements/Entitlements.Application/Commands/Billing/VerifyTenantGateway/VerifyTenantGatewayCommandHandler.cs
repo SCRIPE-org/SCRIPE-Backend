@@ -9,6 +9,9 @@ using Microsoft.Extensions.Logging;
 
 namespace Entitlements.Application.Commands.Billing.VerifyTenantGateway;
 
+/// <summary>
+/// Handles the execution of the <see cref="VerifyTenantGateway"/> command.
+/// </summary>
 public sealed class VerifyTenantGatewayCommandHandler : IRequestHandler<VerifyTenantGatewayCommand, Result<bool>>
 {
     private readonly ITenantPaymentGatewayRepository _repository;

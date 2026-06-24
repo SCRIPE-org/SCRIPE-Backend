@@ -68,10 +68,22 @@ public sealed record SubscriptionExportRow(
     DateTime? RefundedAt
 );
 
+/// <summary>
+/// Defines the Status Distribution type in the Entitlements module.
+/// </summary>
 public sealed record StatusDistribution(string Status, int Count, double Percentage);
 
+/// <summary>
+/// Defines the Type Distribution type in the Entitlements module.
+/// </summary>
 public sealed record TypeDistribution(string Type, int Count, double Percentage);
 
+/// <summary>
+/// Defines the Currency Distribution type in the Entitlements module.
+/// </summary>
 public sealed record CurrencyDistribution(string Currency, int Count, decimal TotalAmount);
 
+/// <summary>
+/// Defines the Edition Distribution type in the Entitlements module.
+/// </summary>
 public sealed record EditionDistribution(string EditionName, int Count, decimal TotalRevenue);

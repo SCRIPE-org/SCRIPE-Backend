@@ -9,6 +9,9 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.TenantFeatureDefinitions.UpdateTenantFeatureDefinition;
 
+/// <summary>
+/// Handles the execution of the <see cref="UpdateTenantFeatureDefinition"/> command.
+/// </summary>
 public sealed class UpdateTenantFeatureDefinitionCommandHandler
     : IRequestHandler<UpdateTenantFeatureDefinitionCommand, Result>
 {

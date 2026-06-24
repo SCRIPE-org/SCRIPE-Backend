@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Entitlements.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration mapping rules for the InvoiceLineItem entity.
+/// </summary>
 public class InvoiceLineItemConfiguration : IEntityTypeConfiguration<InvoiceLineItem>
 {
     public void Configure(EntityTypeBuilder<InvoiceLineItem> builder)

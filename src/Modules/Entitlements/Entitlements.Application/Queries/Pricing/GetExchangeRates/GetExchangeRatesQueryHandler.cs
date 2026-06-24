@@ -11,6 +11,9 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Pricing.GetExchangeRates;
 
+/// <summary>
+/// Handles the execution of the <see cref="GetExchangeRates"/> query.
+/// </summary>
 public sealed class GetExchangeRatesQueryHandler
     : IRequestHandler<GetExchangeRatesQuery, Result<Dictionary<string, decimal>>>
 {

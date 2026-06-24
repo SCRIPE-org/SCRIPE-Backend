@@ -15,6 +15,9 @@ namespace Identity.Application.Commands.DashboardPreset;
 // APPLY DASHBOARD PRESET TO CURRENT TENANT
 // ═══════════════════════════════════════════════════════════
 
+/// <summary>
+/// Handles the execution of the <see cref="ApplyDashboardPreset"/> command.
+/// </summary>
 public sealed class ApplyDashboardPresetCommandHandler
     : IRequestHandler<ApplyDashboardPresetCommand, Result>
 {

@@ -10,6 +10,9 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.Promotions.ValidateTenantPromotionCode;
 
+/// <summary>
+/// Handles the execution of the <see cref="ValidateTenantPromotionCode"/> command.
+/// </summary>
 public sealed class ValidateTenantPromotionCodeCommandHandler
     : IRequestHandler<ValidateTenantPromotionCodeCommand, Result<TenantPlanPromotionResponse>>
 {

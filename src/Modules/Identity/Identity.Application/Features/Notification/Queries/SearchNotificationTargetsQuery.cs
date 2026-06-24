@@ -33,6 +33,9 @@ public sealed record SearchNotificationTargetsQuery(string Search)
 // Handler
 // ═══════════════════════════════════════════════════════════
 
+/// <summary>
+/// Handles the execution of the <see cref="SearchNotificationTargets"/> query.
+/// </summary>
 public sealed class SearchNotificationTargetsQueryHandler
     : IRequestHandler<SearchNotificationTargetsQuery, Result<IReadOnlyList<NotificationTargetResult>>>
 {

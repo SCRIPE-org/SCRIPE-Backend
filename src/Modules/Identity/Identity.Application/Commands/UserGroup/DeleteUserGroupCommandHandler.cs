@@ -13,6 +13,9 @@ namespace Identity.Application.Commands.UserGroup;
 // DELETE
 // ═══════════════════════════════════════════════════════════════
 
+/// <summary>
+/// Handles the execution of the <see cref="DeleteUserGroup"/> command.
+/// </summary>
 public sealed class DeleteUserGroupCommandHandler : IRequestHandler<DeleteUserGroupCommand, Result>
 {
     private readonly IUserGroupRepository _repo;

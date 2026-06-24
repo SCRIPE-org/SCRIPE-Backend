@@ -8,6 +8,9 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace Identity.Infrastructure.Services;
 
+/// <summary>
+/// Defines the Jwt Options type in the Identity module.
+/// </summary>
 public class JwtOptions
 {
     public const string SectionName = "Jwt";
@@ -18,6 +21,9 @@ public class JwtOptions
     public int RefreshExpiryDays { get; set; } = 7;
 }
 
+/// <summary>
+/// Defines the Jwt Service type in the Identity module.
+/// </summary>
 public sealed class JwtService : IJwtService
 {
     private readonly JwtOptions _options;

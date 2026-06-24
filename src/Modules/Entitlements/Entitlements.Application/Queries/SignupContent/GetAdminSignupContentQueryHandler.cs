@@ -5,6 +5,9 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.SignupContent;
 
+/// <summary>
+/// Handles the execution of the <see cref="GetAdminSignupContent"/> query.
+/// </summary>
 public sealed class GetAdminSignupContentQueryHandler
     : IRequestHandler<GetAdminSignupContentQuery, Result<AdminSignupContentDto>>
 {

@@ -5,6 +5,9 @@ using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.IdentityProvider;
 
+/// <summary>
+/// Data transfer object representing a enabled identity provider dto.
+/// </summary>
 public sealed record EnabledIdentityProviderDto(
     string Id,
     string Name,
@@ -16,12 +19,18 @@ public sealed record EnabledIdentityProviderDto(
     int DisplayOrder
 );
 
+/// <summary>
+/// Query to fetch get enabled identity providers information.
+/// </summary>
 public sealed record GetEnabledIdentityProvidersQuery(
     Guid? TenantId,
     bool IsAdminFlow,
     string Mode = "inherit"
 ) : IQuery<Result<IReadOnlyList<EnabledIdentityProviderDto>>>;
 
+/// <summary>
+/// Handles the execution of the <see cref="GetEnabledIdentityProviders"/> query.
+/// </summary>
 public sealed class GetEnabledIdentityProvidersQueryHandler
     : IRequestHandler<GetEnabledIdentityProvidersQuery, Result<IReadOnlyList<EnabledIdentityProviderDto>>>
 {

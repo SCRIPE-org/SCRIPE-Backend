@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Entitlements.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration mapping rules for the TenantPlanPromotion entity.
+/// </summary>
 public class TenantPlanPromotionConfiguration : IEntityTypeConfiguration<TenantPlanPromotion>
 {
     public void Configure(EntityTypeBuilder<TenantPlanPromotion> builder)

@@ -4,6 +4,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Identity.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration mapping rules for the AdminPasskey entity.
+/// </summary>
 public class AdminPasskeyConfiguration : IEntityTypeConfiguration<AdminPasskey>
 {
     public void Configure(EntityTypeBuilder<AdminPasskey> builder)

@@ -27,6 +27,9 @@ public interface IStripePlatformService
 
 // ── Result DTOs (placed here to keep Application layer Stripe-SDK-free) ──
 
+/// <summary>
+/// Defines the Platform Account Info type in the Entitlements module.
+/// </summary>
 public sealed record PlatformAccountInfo(
     string AccountId,
     string? BusinessName,
@@ -43,14 +46,23 @@ public sealed record PlatformAccountInfo(
     string? StatementDescriptor
 );
 
+/// <summary>
+/// Defines the Platform Balance Info type in the Entitlements module.
+/// </summary>
 public sealed record PlatformBalanceInfo(
     List<BalanceAmount> Available,
     List<BalanceAmount> Pending,
     List<BalanceAmount> ConnectReserved
 );
 
+/// <summary>
+/// Defines the Balance Amount type in the Entitlements module.
+/// </summary>
 public sealed record BalanceAmount(string Currency, long Amount);
 
+/// <summary>
+/// Defines the Platform Balance Transaction type in the Entitlements module.
+/// </summary>
 public sealed record PlatformBalanceTransaction(
     string Id,
     string Type,
@@ -64,6 +76,9 @@ public sealed record PlatformBalanceTransaction(
     string Status
 );
 
+/// <summary>
+/// Defines the Platform Payout type in the Entitlements module.
+/// </summary>
 public sealed record PlatformPayout(
     string Id,
     long Amount,
@@ -76,6 +91,9 @@ public sealed record PlatformPayout(
     DateTime Created
 );
 
+/// <summary>
+/// Defines the Platform Stripe Links type in the Entitlements module.
+/// </summary>
 public sealed record PlatformStripeLinks(
     string Dashboard,
     string Payments,

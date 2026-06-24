@@ -13,6 +13,9 @@ namespace Identity.Application.Commands.UserGroup;
 // SET ROLES
 // ═══════════════════════════════════════════════════════════════
 
+/// <summary>
+/// Handles the execution of the <see cref="SetGroupRoles"/> command.
+/// </summary>
 public sealed class SetGroupRolesCommandHandler : IRequestHandler<SetGroupRolesCommand, Result>
 {
     private readonly IUserGroupRepository _repo;

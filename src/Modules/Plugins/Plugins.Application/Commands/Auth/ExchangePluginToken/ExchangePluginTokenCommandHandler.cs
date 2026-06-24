@@ -8,6 +8,9 @@ using System.Threading.Tasks;
 
 namespace Plugins.Application.Commands.Auth.ExchangePluginToken;
 
+/// <summary>
+/// Handles the execution of the <see cref="ExchangePluginToken"/> command.
+/// </summary>
 public sealed class ExchangePluginTokenCommandHandler
     : IRequestHandler<ExchangePluginTokenCommand, Result<TokenExchangeResult>>
 {

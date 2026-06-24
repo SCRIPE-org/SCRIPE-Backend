@@ -6,6 +6,9 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.Onboarding.ReorderAnswerOptions;
 
+/// <summary>
+/// Handles the execution of the <see cref="ReorderAnswerOptions"/> command.
+/// </summary>
 public sealed class ReorderAnswerOptionsCommandHandler
     : IRequestHandler<ReorderAnswerOptionsCommand, Result>
 {

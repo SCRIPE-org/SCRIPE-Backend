@@ -4,6 +4,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Entitlements.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration mapping rules for the PendingSignupSession entity.
+/// </summary>
 public class PendingSignupSessionConfiguration : IEntityTypeConfiguration<PendingSignupSession>
 {
     public void Configure(EntityTypeBuilder<PendingSignupSession> builder)

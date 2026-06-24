@@ -3,6 +3,9 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Billing.GetSignupCheckoutStatus;
 
+/// <summary>
+/// Handles the execution of the <see cref="GetSignupCheckoutStatus"/> query.
+/// </summary>
 public sealed class GetSignupCheckoutStatusQueryHandler
     : IRequestHandler<GetSignupCheckoutStatusQuery, Result<SignupCheckoutStatusResponse>>
 {

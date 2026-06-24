@@ -13,6 +13,9 @@ namespace Identity.Application.Commands.UserGroup;
 // UPDATE
 // ═══════════════════════════════════════════════════════════════
 
+/// <summary>
+/// Handles the execution of the <see cref="UpdateUserGroup"/> command.
+/// </summary>
 public sealed class UpdateUserGroupCommandHandler : IRequestHandler<UpdateUserGroupCommand, Result>
 {
     private readonly IUserGroupRepository _repo;

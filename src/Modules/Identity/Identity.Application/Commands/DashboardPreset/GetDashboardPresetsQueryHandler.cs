@@ -11,6 +11,9 @@ using System.Text.RegularExpressions;
 namespace Identity.Application.Commands.DashboardPreset;
 
 
+/// <summary>
+/// Handles the execution of the <see cref="GetDashboardPresets"/> query.
+/// </summary>
 public sealed class GetDashboardPresetsQueryHandler
     : IRequestHandler<GetDashboardPresetsQuery, Result<List<DashboardPresetListResponse>>>
 {

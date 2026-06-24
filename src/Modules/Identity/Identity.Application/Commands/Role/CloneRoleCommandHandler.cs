@@ -7,6 +7,9 @@ using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Role;
 
+/// <summary>
+/// Handles the execution of the <see cref="CloneRole"/> command.
+/// </summary>
 public sealed class CloneRoleCommandHandler : IRequestHandler<CloneRoleCommand, Result<Guid>>
 {
     private readonly IRoleRepository _roleRepository;

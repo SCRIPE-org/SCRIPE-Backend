@@ -8,6 +8,9 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.SignupContent.CreateSignupTrustMark;
 
+/// <summary>
+/// Handles the execution of the <see cref="CreateSignupTrustMark"/> command.
+/// </summary>
 public sealed class CreateSignupTrustMarkCommandHandler
     : IRequestHandler<CreateSignupTrustMarkCommand, Result<string>>
 {

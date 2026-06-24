@@ -6,6 +6,9 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 namespace Compliance.Application.Commands.Dsr;
 
+/// <summary>
+/// Handles the execution of the <see cref="SubmitDsr"/> command.
+/// </summary>
 public sealed class SubmitDsrCommandHandler(
     IDataSubjectRequestRepository dsrRepo,
     IRegulationProfileRepository regulationRepo,

@@ -4,6 +4,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Compliance.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration mapping rules for the DataInventoryItem entity.
+/// </summary>
 public class DataInventoryItemConfiguration : IEntityTypeConfiguration<DataInventoryItem>
 {
     public void Configure(EntityTypeBuilder<DataInventoryItem> builder)

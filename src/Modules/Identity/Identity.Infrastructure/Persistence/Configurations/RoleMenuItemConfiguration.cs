@@ -4,6 +4,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Identity.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration mapping rules for the RoleMenuItem entity.
+/// </summary>
 public class RoleMenuItemConfiguration : IEntityTypeConfiguration<RoleMenuItem>
 {
     public void Configure(EntityTypeBuilder<RoleMenuItem> builder)

@@ -6,6 +6,9 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.Onboarding.SubmitOnboardingAnswer;
 
+/// <summary>
+/// Handles the execution of the <see cref="SubmitOnboardingAnswer"/> command.
+/// </summary>
 public sealed class SubmitOnboardingAnswerCommandHandler
     : IRequestHandler<SubmitOnboardingAnswerCommand, Result>
 {

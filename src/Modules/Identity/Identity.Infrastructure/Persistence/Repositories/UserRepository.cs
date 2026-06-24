@@ -7,6 +7,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Repository implementation for managing database operations on User entities.
+/// </summary>
 public class UserRepository : Repository<User, Guid>, IUserRepository
 {
     public UserRepository(IdentityDbContext context)

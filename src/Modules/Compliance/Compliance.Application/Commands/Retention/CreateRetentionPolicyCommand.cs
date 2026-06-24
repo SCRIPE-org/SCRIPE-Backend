@@ -4,6 +4,9 @@ using Core.Application.Common;
 
 namespace Compliance.Application.Commands.Retention;
 
+/// <summary>
+/// Command to create retention policy.
+/// </summary>
 public sealed record CreateRetentionPolicyCommand(
     Guid TenantId,
     string Category,

@@ -4,6 +4,9 @@ using FluentValidation;
 
 namespace Entitlements.Application.Commands.UserSubscriptions.CreateUserSubscription;
 
+/// <summary>
+/// Defines the Create User Subscription Command Validator type in the Entitlements module.
+/// </summary>
 public sealed class CreateUserSubscriptionCommandValidator
     : AbstractValidator<CreateUserSubscriptionCommand>
 {

@@ -12,6 +12,9 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.UserSubscriptions.CreateUserSubscription;
 
+/// <summary>
+/// Handles the execution of the <see cref="CreateUserSubscription"/> command.
+/// </summary>
 public sealed class CreateUserSubscriptionCommandHandler
     : IRequestHandler<CreateUserSubscriptionCommand, Result<string>>
 {

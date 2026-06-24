@@ -13,18 +13,27 @@ public sealed class ExternalAuthSettings
     public MicrosoftAuthSettings? Microsoft { get; set; }
 }
 
+/// <summary>
+/// Defines the Google Auth Settings type in the Identity module.
+/// </summary>
 public sealed class GoogleAuthSettings
 {
     public string? ClientId { get; set; }
     public string? ClientSecret { get; set; }
 }
 
+/// <summary>
+/// Defines the Facebook Auth Settings type in the Identity module.
+/// </summary>
 public sealed class FacebookAuthSettings
 {
     public string AppId { get; set; } = null!;
     public string AppSecret { get; set; } = null!;
 }
 
+/// <summary>
+/// Defines the Apple Auth Settings type in the Identity module.
+/// </summary>
 public sealed class AppleAuthSettings
 {
     public string? ClientId { get; set; }
@@ -33,6 +42,9 @@ public sealed class AppleAuthSettings
     public string? PrivateKey { get; set; }
 }
 
+/// <summary>
+/// Defines the Microsoft Auth Settings type in the Identity module.
+/// </summary>
 public sealed class MicrosoftAuthSettings
 {
     public string? ClientId { get; set; }

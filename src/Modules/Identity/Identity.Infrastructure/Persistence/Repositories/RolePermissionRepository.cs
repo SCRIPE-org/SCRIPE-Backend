@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Repository implementation for managing database operations on RolePermission entities.
+/// </summary>
 public class RolePermissionRepository : IRolePermissionRepository
 {
     private readonly IdentityDbContext _context;

@@ -4,6 +4,9 @@ using Core.Application.Common;
 
 namespace Compliance.Application.Commands.Regulations;
 
+/// <summary>
+/// Command to create regulation.
+/// </summary>
 public sealed record CreateRegulationCommand(
     string Code,
     string Name,

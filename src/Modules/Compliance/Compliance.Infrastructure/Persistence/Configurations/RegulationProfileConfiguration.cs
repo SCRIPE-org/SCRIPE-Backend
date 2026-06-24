@@ -4,6 +4,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Compliance.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration mapping rules for the RegulationProfile entity.
+/// </summary>
 public class RegulationProfileConfiguration : IEntityTypeConfiguration<RegulationProfile>
 {
     public void Configure(EntityTypeBuilder<RegulationProfile> builder)

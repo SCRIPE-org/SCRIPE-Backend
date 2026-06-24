@@ -2,6 +2,9 @@ using FluentValidation;
 
 namespace Entitlements.Application.Commands.Onboarding.SubmitOnboardingAnswer;
 
+/// <summary>
+/// Defines the Submit Onboarding Answer Command Validator type in the Entitlements module.
+/// </summary>
 public class SubmitOnboardingAnswerCommandValidator : AbstractValidator<SubmitOnboardingAnswerCommand>
 {
     public SubmitOnboardingAnswerCommandValidator()

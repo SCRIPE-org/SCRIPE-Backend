@@ -5,6 +5,9 @@ using Compliance.Domain.Interfaces;
 
 namespace Compliance.Application.Commands.Regulations;
 
+/// <summary>
+/// Handles the execution of the <see cref="RemoveConsentPurpose"/> command.
+/// </summary>
 public sealed class RemoveConsentPurposeCommandHandler(IComplianceUnitOfWork unitOfWork, IConsentPurposeRepository repository) : IRequestHandler<RemoveConsentPurposeCommand, Result>
 {
     public async Task<Result> Handle(RemoveConsentPurposeCommand request, CancellationToken cancellationToken)

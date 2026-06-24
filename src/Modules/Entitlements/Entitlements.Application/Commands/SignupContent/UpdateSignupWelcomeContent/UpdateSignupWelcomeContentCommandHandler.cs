@@ -6,6 +6,9 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.SignupContent.UpdateSignupWelcomeContent;
 
+/// <summary>
+/// Handles the execution of the <see cref="UpdateSignupWelcomeContent"/> command.
+/// </summary>
 public sealed class UpdateSignupWelcomeContentCommandHandler
     : IRequestHandler<UpdateSignupWelcomeContentCommand, Result>
 {

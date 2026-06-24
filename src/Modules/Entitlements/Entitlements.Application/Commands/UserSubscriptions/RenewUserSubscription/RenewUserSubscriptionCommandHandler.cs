@@ -12,6 +12,9 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.UserSubscriptions.RenewUserSubscription;
 
+/// <summary>
+/// Handles the execution of the <see cref="RenewUserSubscription"/> command.
+/// </summary>
 public sealed class RenewUserSubscriptionCommandHandler
     : IRequestHandler<RenewUserSubscriptionCommand, Result>
 {

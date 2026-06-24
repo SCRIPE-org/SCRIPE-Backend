@@ -2,6 +2,9 @@ using FluentValidation;
 
 namespace Entitlements.Application.Commands.Onboarding.ReorderAnswerOptions;
 
+/// <summary>
+/// Defines the Reorder Answer Options Command Validator type in the Entitlements module.
+/// </summary>
 public sealed class ReorderAnswerOptionsCommandValidator : AbstractValidator<ReorderAnswerOptionsCommand>
 {
     public ReorderAnswerOptionsCommandValidator()

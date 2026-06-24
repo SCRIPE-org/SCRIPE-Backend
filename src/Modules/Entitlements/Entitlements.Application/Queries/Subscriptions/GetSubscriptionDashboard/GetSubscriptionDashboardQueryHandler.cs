@@ -12,6 +12,9 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Queries.Subscriptions.GetSubscriptionDashboard;
 
 // SUBSCRIPTION DASHBOARD
+/// <summary>
+/// Handles the execution of the <see cref="GetSubscriptionDashboard"/> query.
+/// </summary>
 public sealed class GetSubscriptionDashboardQueryHandler
     : IRequestHandler<GetSubscriptionDashboardQuery, Result<SubscriptionDashboardResponse>>
 {

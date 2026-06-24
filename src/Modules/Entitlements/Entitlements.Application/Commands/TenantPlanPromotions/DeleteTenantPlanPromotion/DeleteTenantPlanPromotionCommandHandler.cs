@@ -10,6 +10,9 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.TenantPlanPromotions.DeleteTenantPlanPromotion;
 
+/// <summary>
+/// Handles the execution of the <see cref="DeleteTenantPlanPromotion"/> command.
+/// </summary>
 public sealed class DeleteTenantPlanPromotionCommandHandler
     : IRequestHandler<DeleteTenantPlanPromotionCommand, Result>
 {

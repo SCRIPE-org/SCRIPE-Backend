@@ -4,6 +4,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Compliance.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration mapping rules for the ConsentSnapshot entity.
+/// </summary>
 public class ConsentSnapshotConfiguration : IEntityTypeConfiguration<ConsentSnapshot>
 {
     public void Configure(EntityTypeBuilder<ConsentSnapshot> builder)

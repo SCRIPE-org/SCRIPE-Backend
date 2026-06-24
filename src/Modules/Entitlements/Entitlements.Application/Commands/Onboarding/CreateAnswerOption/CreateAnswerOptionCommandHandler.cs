@@ -7,6 +7,9 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.Onboarding.CreateAnswerOption;
 
+/// <summary>
+/// Handles the execution of the <see cref="CreateAnswerOption"/> command.
+/// </summary>
 public sealed class CreateAnswerOptionCommandHandler
     : IRequestHandler<CreateAnswerOptionCommand, Result<string>>
 {

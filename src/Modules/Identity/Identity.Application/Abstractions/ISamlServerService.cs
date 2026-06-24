@@ -49,6 +49,9 @@ public interface ISamlServerService
     IActionResult GetMetadata();
 }
 
+/// <summary>
+/// Defines the Saml Authn Request Context type in the Identity module.
+/// </summary>
 public class SamlAuthnRequestContext
 {
     public string Id { get; set; } = string.Empty;

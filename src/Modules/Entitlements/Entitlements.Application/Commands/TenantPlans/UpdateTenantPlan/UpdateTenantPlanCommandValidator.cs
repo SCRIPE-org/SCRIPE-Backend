@@ -4,6 +4,9 @@ using FluentValidation;
 
 namespace Entitlements.Application.Commands.TenantPlans.UpdateTenantPlan;
 
+/// <summary>
+/// Defines the Update Tenant Plan Command Validator type in the Entitlements module.
+/// </summary>
 public sealed class UpdateTenantPlanCommandValidator : AbstractValidator<UpdateTenantPlanCommand>
 {
     public UpdateTenantPlanCommandValidator(ILocalizer l)

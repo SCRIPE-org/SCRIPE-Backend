@@ -4,6 +4,9 @@ using Core.Application.Common;
 
 namespace Identity.Application.Commands.Admin;
 
+/// <summary>
+/// Command to bulk update admins status.
+/// </summary>
 public sealed record BulkUpdateAdminsStatusCommand(
     IEnumerable<Guid>? Ids,
     bool IsActive,

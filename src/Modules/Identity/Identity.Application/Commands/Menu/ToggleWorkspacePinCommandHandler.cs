@@ -8,6 +8,9 @@ using AstraFlow.Mediator;
 
 namespace Identity.Application.Commands.Menu;
 
+/// <summary>
+/// Handles the execution of the <see cref="ToggleWorkspacePin"/> command.
+/// </summary>
 public sealed class ToggleWorkspacePinCommandHandler : IRequestHandler<ToggleWorkspacePinCommand, Result<TogglePinResponse>>
 {
     private readonly ICurrentUser _currentUser;

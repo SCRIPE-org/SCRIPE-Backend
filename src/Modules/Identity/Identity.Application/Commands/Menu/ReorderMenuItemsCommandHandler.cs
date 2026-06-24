@@ -7,6 +7,9 @@ using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Menu;
 
+/// <summary>
+/// Handles the execution of the <see cref="ReorderMenuItems"/> command.
+/// </summary>
 public sealed class ReorderMenuItemsCommandHandler : IRequestHandler<ReorderMenuItemsCommand, Result>
 {
     private readonly IMenuItemRepository _menuItemRepository;

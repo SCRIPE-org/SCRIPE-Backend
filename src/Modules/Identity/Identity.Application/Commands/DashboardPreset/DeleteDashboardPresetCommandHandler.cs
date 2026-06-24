@@ -15,6 +15,9 @@ namespace Identity.Application.Commands.DashboardPreset;
 // DELETE DASHBOARD PRESET (tenant-owned only)
 // ═══════════════════════════════════════════════════════════
 
+/// <summary>
+/// Handles the execution of the <see cref="DeleteDashboardPreset"/> command.
+/// </summary>
 public sealed class DeleteDashboardPresetCommandHandler
     : IRequestHandler<DeleteDashboardPresetCommand, Result>
 {

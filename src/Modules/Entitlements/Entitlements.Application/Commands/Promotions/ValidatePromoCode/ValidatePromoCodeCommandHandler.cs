@@ -10,6 +10,9 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.Promotions.ValidatePromoCode;
 
+/// <summary>
+/// Handles the execution of the <see cref="ValidatePromoCode"/> command.
+/// </summary>
 public sealed class ValidatePromoCodeCommandHandler
     : IRequestHandler<ValidatePromoCodeCommand, Result<PromoCodeValidationResult>>
 {

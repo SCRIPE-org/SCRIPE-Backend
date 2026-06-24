@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Entitlements.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Repository implementation for managing database operations on RecurringBillingAttempt entities.
+/// </summary>
 public sealed class RecurringBillingAttemptRepository(EntitlementsDbContext db)
     : IRecurringBillingAttemptRepository
 {

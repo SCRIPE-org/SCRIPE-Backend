@@ -7,6 +7,9 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.SignupContent.UpdateSignupCustomerLogo;
 
+/// <summary>
+/// Handles the execution of the <see cref="UpdateSignupCustomerLogo"/> command.
+/// </summary>
 public sealed class UpdateSignupCustomerLogoCommandHandler
     : IRequestHandler<UpdateSignupCustomerLogoCommand, Result>
 {

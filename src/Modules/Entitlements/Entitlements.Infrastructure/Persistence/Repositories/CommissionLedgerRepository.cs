@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Entitlements.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Repository implementation for managing database operations on CommissionLedger entities.
+/// </summary>
 public sealed class CommissionLedgerRepository : ICommissionLedgerRepository
 {
     private readonly EntitlementsDbContext _db;

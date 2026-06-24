@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Repository implementation for managing database operations on TenantMenuOverride entities.
+/// </summary>
 public class TenantMenuOverrideRepository
     : Repository<TenantMenuOverride, Guid>,
         ITenantMenuOverrideRepository

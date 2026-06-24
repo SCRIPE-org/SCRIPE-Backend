@@ -8,6 +8,9 @@ using FluentValidation;
 
 namespace Compliance.Application.Validators;
 
+/// <summary>
+/// Defines the Submit Dsr Command Validator type in the Compliance module.
+/// </summary>
 public class SubmitDsrCommandValidator : AbstractValidator<SubmitDsrCommand>
 {
     public SubmitDsrCommandValidator()
@@ -36,6 +39,9 @@ public class SubmitDsrCommandValidator : AbstractValidator<SubmitDsrCommand>
     }
 }
 
+/// <summary>
+/// Defines the Review Dsr Command Validator type in the Compliance module.
+/// </summary>
 public class ReviewDsrCommandValidator : AbstractValidator<ReviewDsrCommand>
 {
     public ReviewDsrCommandValidator()
@@ -52,6 +58,9 @@ public class ReviewDsrCommandValidator : AbstractValidator<ReviewDsrCommand>
     }
 }
 
+/// <summary>
+/// Defines the Cancel Dsr Command Validator type in the Compliance module.
+/// </summary>
 public class CancelDsrCommandValidator : AbstractValidator<CancelDsrCommand>
 {
     public CancelDsrCommandValidator()
@@ -68,6 +77,9 @@ public class CancelDsrCommandValidator : AbstractValidator<CancelDsrCommand>
     }
 }
 
+/// <summary>
+/// Defines the Confirm Erasure Command Validator type in the Compliance module.
+/// </summary>
 public class ConfirmErasureCommandValidator : AbstractValidator<ConfirmErasureCommand>
 {
     public ConfirmErasureCommandValidator()

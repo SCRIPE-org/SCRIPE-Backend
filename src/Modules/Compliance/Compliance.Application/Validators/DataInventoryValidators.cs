@@ -8,6 +8,9 @@ using FluentValidation;
 
 namespace Compliance.Application.Validators;
 
+/// <summary>
+/// Defines the Create Data Inventory Command Validator type in the Compliance module.
+/// </summary>
 public class CreateDataInventoryCommandValidator : AbstractValidator<CreateDataInventoryCommand>
 {
     private static readonly string[] ValidDataCategories =
@@ -46,6 +49,9 @@ public class CreateDataInventoryCommandValidator : AbstractValidator<CreateDataI
     }
 }
 
+/// <summary>
+/// Defines the Update Data Inventory Command Validator type in the Compliance module.
+/// </summary>
 public class UpdateDataInventoryCommandValidator : AbstractValidator<UpdateDataInventoryCommand>
 {
     private static readonly string[] ValidDataCategories =

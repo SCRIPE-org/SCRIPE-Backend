@@ -8,6 +8,9 @@ using FluentValidation;
 
 namespace Compliance.Application.Validators;
 
+/// <summary>
+/// Defines the Generate Compliance Report Command Validator type in the Compliance module.
+/// </summary>
 public class GenerateComplianceReportCommandValidator : AbstractValidator<GenerateComplianceReportCommand>
 {
     public GenerateComplianceReportCommandValidator()

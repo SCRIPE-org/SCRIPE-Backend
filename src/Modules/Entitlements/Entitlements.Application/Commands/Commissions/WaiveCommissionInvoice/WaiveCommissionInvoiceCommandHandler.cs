@@ -7,6 +7,9 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.Commissions.WaiveCommissionInvoice;
 
+/// <summary>
+/// Handles the execution of the <see cref="WaiveCommissionInvoice"/> command.
+/// </summary>
 public sealed class WaiveCommissionInvoiceCommandHandler : IRequestHandler<WaiveCommissionInvoiceCommand, Result>
 {
     private readonly ICommissionInvoiceRepository _repository;

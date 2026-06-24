@@ -5,6 +5,9 @@ using Compliance.Domain.Interfaces;
 
 namespace Compliance.Application.Commands.DataInventory;
 
+/// <summary>
+/// Handles the execution of the <see cref="DeleteDataInventory"/> command.
+/// </summary>
 public sealed class DeleteDataInventoryCommandHandler(IComplianceUnitOfWork unitOfWork, IDataInventoryRepository repository) : IRequestHandler<DeleteDataInventoryCommand, Result>
 {
     public async Task<Result> Handle(DeleteDataInventoryCommand request, CancellationToken cancellationToken)

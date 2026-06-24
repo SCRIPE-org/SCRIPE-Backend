@@ -5,6 +5,9 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 namespace Compliance.Application.Commands.Reports;
 
+/// <summary>
+/// Handles the execution of the <see cref="GenerateComplianceReport"/> command.
+/// </summary>
 public sealed class GenerateComplianceReportCommandHandler(
     IComplianceReportRepository reportRepo,
     IRegulationProfileRepository regulationRepo,

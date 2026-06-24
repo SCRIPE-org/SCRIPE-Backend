@@ -11,6 +11,9 @@ using Microsoft.Extensions.Options;
 
 namespace Identity.Application.Commands.User;
 
+/// <summary>
+/// Handles the execution of the <see cref="UserLogin"/> command.
+/// </summary>
 public sealed class UserLoginCommandHandler : IRequestHandler<UserLoginCommand, Result<TokenResponse>>
 {
     private readonly IUserRepository _userRepository;

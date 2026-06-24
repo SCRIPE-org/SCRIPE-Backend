@@ -11,6 +11,9 @@ namespace Entitlements.Application.Queries.Leads.GetLeadActivity;
 public sealed record GetLeadActivityQuery(string EncryptedLeadId)
     : IQuery<Result<IReadOnlyList<LeadActivityResponse>>>;
 
+/// <summary>
+/// Handles the execution of the <see cref="GetLeadActivity"/> query.
+/// </summary>
 public sealed class GetLeadActivityQueryHandler
     : IRequestHandler<GetLeadActivityQuery, Result<IReadOnlyList<LeadActivityResponse>>>
 {

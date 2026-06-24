@@ -10,6 +10,9 @@ using Identity.Domain.Entities;
 
 namespace Identity.Application.Mapping;
 
+/// <summary>
+/// Defines the Identity Mapping Rule type in the Identity module.
+/// </summary>
 public sealed class IdentityMappingRule : IDeclaredObjectMappingRule
 {
     /// <summary>

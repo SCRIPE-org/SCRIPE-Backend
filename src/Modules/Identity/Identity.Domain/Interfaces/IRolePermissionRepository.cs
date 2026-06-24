@@ -2,6 +2,9 @@ using Identity.Domain.Entities;
 
 namespace Identity.Domain.Interfaces;
 
+/// <summary>
+/// Repository interface for managing database operations on RolePermission entities.
+/// </summary>
 public interface IRolePermissionRepository
 {
     Task<List<RolePermission>> GetByRoleIdAsync(Guid roleId, CancellationToken ct = default);

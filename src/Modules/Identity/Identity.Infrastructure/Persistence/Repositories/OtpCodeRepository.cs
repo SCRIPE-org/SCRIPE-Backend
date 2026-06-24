@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Repository implementation for managing database operations on OtpCode entities.
+/// </summary>
 public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
 {
     public OtpCodeRepository(IdentityDbContext context)

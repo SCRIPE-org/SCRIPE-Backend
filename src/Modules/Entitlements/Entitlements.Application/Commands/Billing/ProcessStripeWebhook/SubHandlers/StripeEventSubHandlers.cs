@@ -24,10 +24,16 @@ namespace Entitlements.Application.Commands.Billing.ProcessStripeWebhook.SubHand
 
 // ── 1. checkout.session.async_payment_failed ─────────────────────────────────
 
+/// <summary>
+/// Command to process checkout async payment failed.
+/// </summary>
 public sealed record ProcessCheckoutAsyncPaymentFailedCommand(
     WebhookVerificationResult Verification
 ) : ICommand;
 
+/// <summary>
+/// Handles the execution of the <see cref="ProcessCheckoutAsyncPaymentFailed"/> command.
+/// </summary>
 public sealed class ProcessCheckoutAsyncPaymentFailedCommandHandler
     : IRequestHandler<ProcessCheckoutAsyncPaymentFailedCommand, Result>
 {
@@ -74,10 +80,16 @@ public sealed class ProcessCheckoutAsyncPaymentFailedCommandHandler
 
 // ── 2. checkout.session.expired ───────────────────────────────────────────────
 
+/// <summary>
+/// Command to process checkout expired.
+/// </summary>
 public sealed record ProcessCheckoutExpiredCommand(
     WebhookVerificationResult Verification
 ) : ICommand;
 
+/// <summary>
+/// Handles the execution of the <see cref="ProcessCheckoutExpired"/> command.
+/// </summary>
 public sealed class ProcessCheckoutExpiredCommandHandler
     : IRequestHandler<ProcessCheckoutExpiredCommand, Result>
 {
@@ -156,10 +168,16 @@ public sealed class ProcessCheckoutExpiredCommandHandler
 
 // ── 3. invoice.paid ───────────────────────────────────────────────────────────
 
+/// <summary>
+/// Command to process invoice paid.
+/// </summary>
 public sealed record ProcessInvoicePaidCommand(
     WebhookVerificationResult Verification
 ) : ICommand;
 
+/// <summary>
+/// Handles the execution of the <see cref="ProcessInvoicePaid"/> command.
+/// </summary>
 public sealed class ProcessInvoicePaidCommandHandler
     : IRequestHandler<ProcessInvoicePaidCommand, Result>
 {
@@ -270,10 +288,16 @@ public sealed class ProcessInvoicePaidCommandHandler
 
 // ── 4. invoice.payment_failed ─────────────────────────────────────────────────
 
+/// <summary>
+/// Command to process payment failed.
+/// </summary>
 public sealed record ProcessPaymentFailedCommand(
     WebhookVerificationResult Verification
 ) : ICommand;
 
+/// <summary>
+/// Handles the execution of the <see cref="ProcessPaymentFailed"/> command.
+/// </summary>
 public sealed class ProcessPaymentFailedCommandHandler
     : IRequestHandler<ProcessPaymentFailedCommand, Result>
 {
@@ -362,10 +386,16 @@ public sealed class ProcessPaymentFailedCommandHandler
 
 // ── 5. customer.subscription.deleted ──────────────────────────────────────────
 
+/// <summary>
+/// Command to process subscription deleted.
+/// </summary>
 public sealed record ProcessSubscriptionDeletedCommand(
     WebhookVerificationResult Verification
 ) : ICommand;
 
+/// <summary>
+/// Handles the execution of the <see cref="ProcessSubscriptionDeleted"/> command.
+/// </summary>
 public sealed class ProcessSubscriptionDeletedCommandHandler
     : IRequestHandler<ProcessSubscriptionDeletedCommand, Result>
 {
@@ -418,10 +448,16 @@ public sealed class ProcessSubscriptionDeletedCommandHandler
 
 // ── 6. customer.subscription.updated ──────────────────────────────────────────
 
+/// <summary>
+/// Command to process subscription updated.
+/// </summary>
 public sealed record ProcessSubscriptionUpdatedCommand(
     WebhookVerificationResult Verification
 ) : ICommand;
 
+/// <summary>
+/// Handles the execution of the <see cref="ProcessSubscriptionUpdated"/> command.
+/// </summary>
 public sealed class ProcessSubscriptionUpdatedCommandHandler
     : IRequestHandler<ProcessSubscriptionUpdatedCommand, Result>
 {
@@ -561,10 +597,16 @@ public sealed class ProcessSubscriptionUpdatedCommandHandler
 
 // ── 7. customer.subscription.trial_will_end ───────────────────────────────────
 
+/// <summary>
+/// Command to process trial will end.
+/// </summary>
 public sealed record ProcessTrialWillEndCommand(
     WebhookVerificationResult Verification
 ) : ICommand;
 
+/// <summary>
+/// Handles the execution of the <see cref="ProcessTrialWillEnd"/> command.
+/// </summary>
 public sealed class ProcessTrialWillEndCommandHandler
     : IRequestHandler<ProcessTrialWillEndCommand, Result>
 {
@@ -684,10 +726,16 @@ public sealed class ProcessTrialWillEndCommandHandler
 
 // ── 8. charge.refunded ────────────────────────────────────────────────────────
 
+/// <summary>
+/// Command to process charge refunded.
+/// </summary>
 public sealed record ProcessChargeRefundedCommand(
     WebhookVerificationResult Verification
 ) : ICommand;
 
+/// <summary>
+/// Handles the execution of the <see cref="ProcessChargeRefunded"/> command.
+/// </summary>
 public sealed class ProcessChargeRefundedCommandHandler
     : IRequestHandler<ProcessChargeRefundedCommand, Result>
 {
@@ -773,10 +821,16 @@ public sealed class ProcessChargeRefundedCommandHandler
 
 // ── 9. payment_intent.succeeded ────────────────────────────────────────────────
 
+/// <summary>
+/// Command to process payment intent succeeded.
+/// </summary>
 public sealed record ProcessPaymentIntentSucceededCommand(
     WebhookVerificationResult Verification
 ) : ICommand;
 
+/// <summary>
+/// Handles the execution of the <see cref="ProcessPaymentIntentSucceeded"/> command.
+/// </summary>
 public sealed class ProcessPaymentIntentSucceededCommandHandler
     : IRequestHandler<ProcessPaymentIntentSucceededCommand, Result>
 {

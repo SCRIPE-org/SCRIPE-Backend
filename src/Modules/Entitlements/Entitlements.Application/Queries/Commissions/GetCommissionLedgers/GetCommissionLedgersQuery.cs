@@ -8,6 +8,9 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Commissions.GetCommissionLedgers;
 
+/// <summary>
+/// Query to fetch get commission ledgers information.
+/// </summary>
 public sealed record GetCommissionLedgersQuery(
     string? TenantId,
     int Page,

@@ -6,6 +6,9 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.Onboarding.UpdateAnswerOption;
 
+/// <summary>
+/// Handles the execution of the <see cref="UpdateAnswerOption"/> command.
+/// </summary>
 public sealed class UpdateAnswerOptionCommandHandler
     : IRequestHandler<UpdateAnswerOptionCommand, Result>
 {

@@ -15,6 +15,9 @@ namespace Identity.Application.Commands.DashboardPreset;
 // SAVE CURRENT DASHBOARD AS PRESET
 // ═══════════════════════════════════════════════════════════
 
+/// <summary>
+/// Handles the execution of the <see cref="SaveDashboardPreset"/> command.
+/// </summary>
 public sealed class SaveDashboardPresetCommandHandler
     : IRequestHandler<SaveDashboardPresetCommand, Result<string>>
 {

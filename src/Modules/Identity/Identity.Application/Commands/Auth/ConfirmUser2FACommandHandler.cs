@@ -7,6 +7,9 @@ using AstraFlow.Mediator;
 
 namespace Identity.Application.Commands.Auth;
 
+/// <summary>
+/// Handles the execution of the <see cref="ConfirmUser2FA"/> command.
+/// </summary>
 public sealed class ConfirmUser2FACommandHandler : IRequestHandler<ConfirmUser2FACommand, Result<bool>>
 {
     private readonly IUserRepository _userRepository;

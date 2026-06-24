@@ -10,6 +10,9 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Queries.Tenant;
 
 
+/// <summary>
+/// Handles the execution of the <see cref="UpdateMyAdminSettings"/> command.
+/// </summary>
 public sealed class UpdateMyAdminSettingsCommandHandler
     : IRequestHandler<UpdateMyAdminSettingsCommand, Result>
 {

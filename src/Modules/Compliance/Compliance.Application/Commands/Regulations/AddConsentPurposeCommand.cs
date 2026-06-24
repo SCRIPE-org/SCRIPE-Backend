@@ -4,6 +4,9 @@ using Core.Application.Common;
 
 namespace Compliance.Application.Commands.Regulations;
 
+/// <summary>
+/// Command to add consent purpose.
+/// </summary>
 public sealed record AddConsentPurposeCommand(
     Guid RegulationProfileId,
     string Key,

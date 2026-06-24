@@ -4,6 +4,9 @@ using FluentValidation;
 
 namespace Entitlements.Application.Commands.TenantPlans.PublishTenantPlan;
 
+/// <summary>
+/// Defines the Publish Tenant Plan Command Validator type in the Entitlements module.
+/// </summary>
 public sealed class PublishTenantPlanCommandValidator : AbstractValidator<PublishTenantPlanCommand>
 {
     public PublishTenantPlanCommandValidator(ILocalizer l)

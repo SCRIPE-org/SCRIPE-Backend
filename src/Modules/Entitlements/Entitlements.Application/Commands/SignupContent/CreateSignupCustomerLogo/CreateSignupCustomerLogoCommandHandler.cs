@@ -8,6 +8,9 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.SignupContent.CreateSignupCustomerLogo;
 
+/// <summary>
+/// Handles the execution of the <see cref="CreateSignupCustomerLogo"/> command.
+/// </summary>
 public sealed class CreateSignupCustomerLogoCommandHandler
     : IRequestHandler<CreateSignupCustomerLogoCommand, Result<string>>
 {

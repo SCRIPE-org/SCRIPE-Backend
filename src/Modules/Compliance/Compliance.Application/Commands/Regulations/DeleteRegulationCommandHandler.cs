@@ -5,6 +5,9 @@ using Compliance.Domain.Interfaces;
 
 namespace Compliance.Application.Commands.Regulations;
 
+/// <summary>
+/// Handles the execution of the <see cref="DeleteRegulation"/> command.
+/// </summary>
 public sealed class DeleteRegulationCommandHandler(IComplianceUnitOfWork unitOfWork, IRegulationProfileRepository repository) : IRequestHandler<DeleteRegulationCommand, Result>
 {
     public async Task<Result> Handle(DeleteRegulationCommand request, CancellationToken cancellationToken)

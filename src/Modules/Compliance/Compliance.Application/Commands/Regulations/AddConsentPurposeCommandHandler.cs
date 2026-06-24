@@ -5,6 +5,9 @@ using Compliance.Domain.Interfaces;
 
 namespace Compliance.Application.Commands.Regulations;
 
+/// <summary>
+/// Handles the execution of the <see cref="AddConsentPurpose"/> command.
+/// </summary>
 public sealed class AddConsentPurposeCommandHandler(IComplianceUnitOfWork unitOfWork, IConsentPurposeRepository repository) : IRequestHandler<AddConsentPurposeCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(AddConsentPurposeCommand request, CancellationToken cancellationToken)

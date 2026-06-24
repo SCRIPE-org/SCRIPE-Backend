@@ -9,6 +9,9 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.TenantFeatureDefinitions.DeleteTenantFeatureDefinition;
 
+/// <summary>
+/// Handles the execution of the <see cref="DeleteTenantFeatureDefinition"/> command.
+/// </summary>
 public sealed class DeleteTenantFeatureDefinitionCommandHandler
     : IRequestHandler<DeleteTenantFeatureDefinitionCommand, Result>
 {

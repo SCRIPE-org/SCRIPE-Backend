@@ -9,6 +9,9 @@ using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Menu;
 
+/// <summary>
+/// Handles the execution of the <see cref="DeleteMenuOverride"/> command.
+/// </summary>
 public sealed class DeleteMenuOverrideCommandHandler : IRequestHandler<DeleteMenuOverrideCommand, Result>
 {
     private readonly ITenantMenuOverrideRepository _overrideRepository;

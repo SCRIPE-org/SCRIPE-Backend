@@ -6,6 +6,9 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 namespace Compliance.Application.Queries.Regulations;
 
+/// <summary>
+/// Handles the execution of the <see cref="GetRegulationById"/> query.
+/// </summary>
 public sealed class GetRegulationByIdQueryHandler(
     IRegulationProfileRepository regulationRepo,
     IConsentPurposeRepository purposeRepo,

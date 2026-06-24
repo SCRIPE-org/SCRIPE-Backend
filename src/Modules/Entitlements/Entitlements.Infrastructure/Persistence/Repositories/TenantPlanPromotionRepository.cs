@@ -7,6 +7,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Entitlements.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Repository implementation for managing database operations on TenantPlanPromotion entities.
+/// </summary>
 public sealed class TenantPlanPromotionRepository : Repository<TenantPlanPromotion, Guid>, ITenantPlanPromotionRepository
 {
     public TenantPlanPromotionRepository(EntitlementsDbContext context) : base(context) { }

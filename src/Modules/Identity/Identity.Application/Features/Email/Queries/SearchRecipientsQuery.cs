@@ -13,6 +13,9 @@ namespace Identity.Application.Features.Email.Queries;
 public sealed record SearchRecipientsQuery(string Search)
     : IQuery<Result<IReadOnlyList<RecipientSearchResult>>>;
 
+/// <summary>
+/// Handles the execution of the <see cref="SearchRecipients"/> query.
+/// </summary>
 public sealed class SearchRecipientsQueryHandler
     : IRequestHandler<SearchRecipientsQuery, Result<IReadOnlyList<RecipientSearchResult>>>
 {

@@ -6,6 +6,9 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.SignupContent.DeleteSignupTrustMark;
 
+/// <summary>
+/// Handles the execution of the <see cref="DeleteSignupTrustMark"/> command.
+/// </summary>
 public sealed class DeleteSignupTrustMarkCommandHandler
     : IRequestHandler<DeleteSignupTrustMarkCommand, Result>
 {

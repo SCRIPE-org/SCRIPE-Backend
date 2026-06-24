@@ -18,6 +18,9 @@ public sealed record BulkRestoreDeletedItemsCommand(List<BulkRestoreItem> Items)
     public string RequiredFeatureName => "Identity.RecycleBin.Enabled";
 }
 
+/// <summary>
+/// Defines the Bulk Restore Item type in the Identity module.
+/// </summary>
 public sealed record BulkRestoreItem(string EntityType, string Id, bool RestoreAdmins = false);
 
 /// <summary>

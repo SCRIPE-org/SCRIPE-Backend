@@ -5,6 +5,9 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.SignupContent.SetSignupContentMode;
 
+/// <summary>
+/// Handles the execution of the <see cref="SetSignupContentMode"/> command.
+/// </summary>
 public sealed class SetSignupContentModeCommandHandler
     : IRequestHandler<SetSignupContentModeCommand, Result>
 {

@@ -6,6 +6,9 @@ using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Workspace;
 
+/// <summary>
+/// Handles the execution of the <see cref="GetAllWorkspaces"/> query.
+/// </summary>
 public sealed class GetAllWorkspacesQueryHandler
     : IRequestHandler<GetAllWorkspacesQuery, Result<IReadOnlyList<WorkspaceResponse>>>
 {

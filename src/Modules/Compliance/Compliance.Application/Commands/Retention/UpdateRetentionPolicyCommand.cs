@@ -1,6 +1,9 @@
 using Core.Application.Caching;
 namespace Compliance.Application.Commands.Retention;
 
+/// <summary>
+/// Command to update retention policy.
+/// </summary>
 public sealed record UpdateRetentionPolicyCommand(
     Guid TenantId,
     Guid PolicyId,

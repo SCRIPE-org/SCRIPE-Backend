@@ -9,6 +9,9 @@ using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.User;
 
+/// <summary>
+/// Handles the execution of the <see cref="RegisterUser"/> command.
+/// </summary>
 public sealed class RegisterUserCommandHandler : IRequestHandler<RegisterUserCommand, Result<TokenResponse>>
 {
     private readonly IUserRepository _userRepository;

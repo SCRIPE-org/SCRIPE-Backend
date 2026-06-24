@@ -12,6 +12,9 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.UserSubscriptions.ChangeUserPlan;
 
+/// <summary>
+/// Handles the execution of the <see cref="ChangeUserPlan"/> command.
+/// </summary>
 public sealed class ChangeUserPlanCommandHandler
     : IRequestHandler<ChangeUserPlanCommand, Result<string>>
 {

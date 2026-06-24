@@ -12,6 +12,9 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.UserSubscriptions.CancelUserSubscription;
 
+/// <summary>
+/// Handles the execution of the <see cref="CancelUserSubscription"/> command.
+/// </summary>
 public sealed class CancelUserSubscriptionCommandHandler
     : IRequestHandler<CancelUserSubscriptionCommand, Result>
 {

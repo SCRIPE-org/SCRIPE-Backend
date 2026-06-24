@@ -6,6 +6,9 @@ using System.Threading.Tasks;
 
 namespace Entitlements.Application.Queries.Pricing.GetExchangeRates;
 
+/// <summary>
+/// Handles the execution of the <see cref="RefreshExchangeRates"/> command.
+/// </summary>
 public sealed class RefreshExchangeRatesCommandHandler
     : IRequestHandler<RefreshExchangeRatesCommand, Result>
 {

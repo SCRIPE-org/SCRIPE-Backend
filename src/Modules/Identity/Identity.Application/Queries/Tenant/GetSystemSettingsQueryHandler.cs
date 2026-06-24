@@ -14,6 +14,9 @@ namespace Identity.Application.Queries.Tenant;
 // SYSTEM SETTINGS (GET / UPDATE) — platform defaults
 // ═══════════════════════════════════════════════════════════
 
+/// <summary>
+/// Handles the execution of the <see cref="GetSystemSettings"/> query.
+/// </summary>
 public sealed class GetSystemSettingsQueryHandler
     : IRequestHandler<GetSystemSettingsQuery, Result<SystemSettingsResponse>>
 {

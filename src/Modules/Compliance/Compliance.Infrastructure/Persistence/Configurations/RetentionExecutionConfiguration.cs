@@ -4,6 +4,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Compliance.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration mapping rules for the RetentionExecution entity.
+/// </summary>
 public class RetentionExecutionConfiguration : IEntityTypeConfiguration<RetentionExecution>
 {
     public void Configure(EntityTypeBuilder<RetentionExecution> builder)

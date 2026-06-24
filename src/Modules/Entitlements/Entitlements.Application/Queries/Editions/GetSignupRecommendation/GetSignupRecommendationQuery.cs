@@ -9,6 +9,9 @@ using Core.Application.Common;
 
 namespace Entitlements.Application.Queries.Editions.GetSignupRecommendation;
 
+/// <summary>
+/// Data transfer object representing a signup recommendation result.
+/// </summary>
 public sealed record SignupRecommendationResult(
     string RecommendedTier,
     string RecommendedEditionName,
@@ -17,6 +20,9 @@ public sealed record SignupRecommendationResult(
     string[] Reasons
 );
 
+/// <summary>
+/// Query to fetch get signup recommendation information.
+/// </summary>
 public sealed record GetSignupRecommendationQuery(
     string? Vertical,
     string? TeamSize,
@@ -25,6 +31,9 @@ public sealed record GetSignupRecommendationQuery(
     string Lang = "en"
 ) : IQuery<Result<SignupRecommendationResult>>;
 
+/// <summary>
+/// Handles the execution of the <see cref="GetSignupRecommendation"/> query.
+/// </summary>
 public sealed class GetSignupRecommendationQueryHandler(
     IPublicEditionProvider editionProvider
 ) : IRequestHandler<GetSignupRecommendationQuery, Result<SignupRecommendationResult>>

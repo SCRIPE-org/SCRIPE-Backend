@@ -4,6 +4,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Identity.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration mapping rules for the QrLoginSession entity.
+/// </summary>
 public class QrLoginSessionConfiguration : IEntityTypeConfiguration<QrLoginSession>
 {
     public void Configure(EntityTypeBuilder<QrLoginSession> builder)

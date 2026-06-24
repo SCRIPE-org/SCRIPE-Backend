@@ -8,6 +8,9 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.SignupContent.UpdateSignupTrustMark;
 
+/// <summary>
+/// Handles the execution of the <see cref="UpdateSignupTrustMark"/> command.
+/// </summary>
 public sealed class UpdateSignupTrustMarkCommandHandler
     : IRequestHandler<UpdateSignupTrustMarkCommand, Result>
 {

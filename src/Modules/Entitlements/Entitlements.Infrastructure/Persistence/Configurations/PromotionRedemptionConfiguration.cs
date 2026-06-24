@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Entitlements.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration mapping rules for the PromotionRedemption entity.
+/// </summary>
 public class PromotionRedemptionConfiguration : IEntityTypeConfiguration<PromotionRedemption>
 {
     public void Configure(EntityTypeBuilder<PromotionRedemption> builder)

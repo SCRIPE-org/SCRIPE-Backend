@@ -13,19 +13,23 @@ namespace Compliance.Infrastructure.Persistence.Repositories;
 // ─────────────────────────────────────────────────────────────────────────────
 //  RegulationProfileRepository
 // ─────────────────────────────────────────────────────────────────────────────
+/// <summary>
+/// Repository implementation for managing database operations on RegulationProfile entities.
+/// </summary>
 public class RegulationProfileRepository(ComplianceDbContext context)
     : Repository<RegulationProfile, Guid>(context), IRegulationProfileRepository
 {
     public async Task<RegulationProfile?> GetByCodeAsync(string code, CancellationToken ct = default)
         => await AsNoTracking().FirstOrDefaultAsync(r => r.Code == code, ct);
-
     public async Task<List<RegulationProfile>> GetAllActiveAsync(CancellationToken ct = default)
         => await AsNoTracking().Where(r => r.IsActive).OrderBy(r => r.Name).ToListAsync(ct);
 }
-
 // ─────────────────────────────────────────────────────────────────────────────
 //  ConsentPurposeRepository
 // ─────────────────────────────────────────────────────────────────────────────
+/// <summary>
+/// Repository implementation for managing database operations on ConsentPurpose entities.
+/// </summary>
 public class ConsentPurposeRepository(ComplianceDbContext context)
     : Repository<ConsentPurpose, Guid>(context), IConsentPurposeRepository
 {
@@ -34,15 +38,16 @@ public class ConsentPurposeRepository(ComplianceDbContext context)
             .Where(p => p.RegulationProfileId == regulationProfileId && p.IsActive)
             .OrderBy(p => p.Key)
             .ToListAsync(ct);
-
     public async Task<ConsentPurpose?> GetByKeyAsync(string key, Guid regulationProfileId, CancellationToken ct = default)
         => await AsNoTracking()
             .FirstOrDefaultAsync(p => p.Key == key && p.RegulationProfileId == regulationProfileId, ct);
 }
-
 // ─────────────────────────────────────────────────────────────────────────────
 //  ConsentRecordRepository
 // ─────────────────────────────────────────────────────────────────────────────
+/// <summary>
+/// Repository implementation for managing database operations on ConsentRecord entities.
+/// </summary>
 public class ConsentRecordRepository(ComplianceDbContext context)
     : Repository<ConsentRecord, Guid>(context), IConsentRecordRepository
 {
@@ -50,17 +55,18 @@ public class ConsentRecordRepository(ComplianceDbContext context)
     {
         await context.Set<ConsentRecord>().AddRangeAsync(records, ct);
     }
-
     public async Task<List<ConsentRecord>> GetHistoryAsync(Guid subjectId, SubjectType subjectType, CancellationToken ct = default)
         => await AsNoTracking()
             .Where(r => r.SubjectId == subjectId && r.SubjectType == subjectType)
             .OrderByDescending(r => r.RecordedAt)
             .ToListAsync(ct);
 }
-
 // ─────────────────────────────────────────────────────────────────────────────
 //  ConsentSnapshotRepository
 // ─────────────────────────────────────────────────────────────────────────────
+/// <summary>
+/// Repository implementation for managing database operations on ConsentSnapshot entities.
+/// </summary>
 public class ConsentSnapshotRepository(ComplianceDbContext context)
     : Repository<ConsentSnapshot, Guid>(context), IConsentSnapshotRepository
 {
@@ -68,7 +74,6 @@ public class ConsentSnapshotRepository(ComplianceDbContext context)
         => await AsNoTracking()
             .Where(s => s.SubjectId == subjectId && s.SubjectType == subjectType)
             .ToListAsync(ct);
-
     public async Task UpsertAsync(ConsentSnapshot snapshot, CancellationToken ct = default)
     {
         // ConsentSnapshot is keyed by SubjectId × PurposeId — one row per subject/purpose pair
@@ -86,7 +91,6 @@ public class ConsentSnapshotRepository(ComplianceDbContext context)
             existing.LastUpdatedAt = snapshot.LastUpdatedAt;
         }
     }
-
     public async Task<Dictionary<string, int>> GetOptInRatesAsync(Guid tenantId, CancellationToken ct = default)
     {
         // Returns purposeId → opt-in-count for the tenant (Granted = opted in)
@@ -94,20 +98,17 @@ public class ConsentSnapshotRepository(ComplianceDbContext context)
             .Where(s => s.TenantId == tenantId && s.CurrentAction == ConsentAction.Granted)
             .Select(s => s.PurposeId.ToString())
             .ToListAsync(ct);
-
         var result = new Dictionary<string, int>();
         foreach (var key in snapshots)
             result[key] = result.TryGetValue(key, out var c) ? c + 1 : 1;
         return result;
     }
-
     public async Task<List<Guid>> GetSubjectsRequiringReConsentAsync(Guid tenantId, CancellationToken ct = default)
         => await AsNoTracking()
             .Where(s => s.TenantId == tenantId && s.RequiresReConsent)
             .Select(s => s.SubjectId)
             .Distinct()
             .ToListAsync(ct);
-
     /// <inheritdoc/>
     public async Task<List<ConsentSnapshot>> GetSnapshotsWithStaleVersionAsync(
         Guid purposeId,
@@ -121,11 +122,12 @@ public class ConsentSnapshotRepository(ComplianceDbContext context)
                      && !s.RequiresReConsent)        // skip already-flagged
             .ToListAsync(ct);
 }
-
-
 // ─────────────────────────────────────────────────────────────────────────────
 //  DataSubjectRequestRepository
 // ─────────────────────────────────────────────────────────────────────────────
+/// <summary>
+/// Repository implementation for managing database operations on DataSubjectRequest entities.
+/// </summary>
 public class DataSubjectRequestRepository(ComplianceDbContext context)
     : Repository<DataSubjectRequest, Guid>(context), IDataSubjectRequestRepository
 {
@@ -136,7 +138,6 @@ public class DataSubjectRequestRepository(ComplianceDbContext context)
             .OrderBy(d => d.CreatedAt)
             .Take(batchSize)
             .ToListAsync(ct);
-
     public async Task<List<DataSubjectRequest>> GetApproachingDeadlineAsync(CancellationToken ct = default)
         => await AsNoTracking()
             .Include(d => d.StatusHistory)           // needed for SLA escalation idempotency check
@@ -144,18 +145,14 @@ public class DataSubjectRequestRepository(ComplianceDbContext context)
             .Where(d => d.Deadline > DateTime.UtcNow)
             .OrderBy(d => d.Deadline)
             .ToListAsync(ct);
-
-
     public async Task<List<DataSubjectRequest>> GetExpiredExportsAsync(DateTime threshold, CancellationToken ct = default)
         => await context.Set<DataSubjectRequest>()
             .Where(d => d.ExportFileUrl != null && d.CompletedAt.HasValue && d.CompletedAt.Value < threshold)
             .ToListAsync(ct);
-
     public async Task<DataSubjectRequest?> GetWithHistoryAsync(Guid id, CancellationToken ct = default)
         => await AsNoTracking()
             .Include(d => d.StatusHistory.OrderByDescending(h => h.OccurredAt))
             .FirstOrDefaultAsync(d => d.Id == id, ct);
-
     /// <summary>
     /// Tracked variant — use ONLY for write operations to prevent DbUpdateConcurrencyException.
     /// EF change tracking is active; do NOT call dsrRepo.Update() after mutating — SaveChangesAsync detects changes automatically.
@@ -165,10 +162,12 @@ public class DataSubjectRequestRepository(ComplianceDbContext context)
             .Include(d => d.StatusHistory.OrderByDescending(h => h.OccurredAt))
             .FirstOrDefaultAsync(d => d.Id == id, ct);
 }
-
 // ─────────────────────────────────────────────────────────────────────────────
 //  DsrModuleExecutionRepository
 // ─────────────────────────────────────────────────────────────────────────────
+/// <summary>
+/// Repository implementation for managing database operations on DsrModuleExecution entities.
+/// </summary>
 public class DsrModuleExecutionRepository(ComplianceDbContext context)
     : Repository<DsrModuleExecution, Guid>(context), IDsrModuleExecutionRepository
 {
@@ -176,16 +175,17 @@ public class DsrModuleExecutionRepository(ComplianceDbContext context)
         => await context.Set<DsrModuleExecution>()
             .Where(e => e.DataSubjectRequestId == dsrId)
             .ToListAsync(ct);
-
     public async Task<List<DsrModuleExecution>> GetFailedForRetryAsync(Guid dsrId, CancellationToken ct = default)
         => await context.Set<DsrModuleExecution>()
             .Where(e => e.DataSubjectRequestId == dsrId && !e.IsCompleted && e.RetryCount < 3)
             .ToListAsync(ct);
 }
-
 // ─────────────────────────────────────────────────────────────────────────────
 //  RetentionPolicyRepository
 // ─────────────────────────────────────────────────────────────────────────────
+/// <summary>
+/// Repository implementation for managing database operations on RetentionPolicy entities.
+/// </summary>
 public class RetentionPolicyRepository(ComplianceDbContext context)
     : Repository<RetentionPolicy, Guid>(context), IRetentionPolicyRepository
 {
@@ -195,17 +195,18 @@ public class RetentionPolicyRepository(ComplianceDbContext context)
             .OrderBy(p => p.NextEvaluationAt)
             .Take(batchSize)
             .ToListAsync(ct);
-
     public async Task<List<RetentionPolicy>> GetByTenantAsync(Guid tenantId, CancellationToken ct = default)
         => await AsNoTracking()
             .Where(p => p.TenantId == tenantId && !p.IsDeleted)
             .OrderBy(p => p.Category)
             .ToListAsync(ct);
 }
-
 // ─────────────────────────────────────────────────────────────────────────────
 //  RetentionExecutionRepository
 // ─────────────────────────────────────────────────────────────────────────────
+/// <summary>
+/// Repository implementation for managing database operations on RetentionExecution entities.
+/// </summary>
 public class RetentionExecutionRepository(ComplianceDbContext context)
     : Repository<RetentionExecution, Guid>(context), IRetentionExecutionRepository
 {
@@ -217,10 +218,12 @@ public class RetentionExecutionRepository(ComplianceDbContext context)
             .Take(pageSize)
             .ToListAsync(ct);
 }
-
 // ─────────────────────────────────────────────────────────────────────────────
 //  DataInventoryRepository
 // ─────────────────────────────────────────────────────────────────────────────
+/// <summary>
+/// Repository implementation for managing database operations on DataInventory entities.
+/// </summary>
 public class DataInventoryRepository(ComplianceDbContext context)
     : Repository<DataInventoryItem, Guid>(context), IDataInventoryRepository
 {
@@ -229,7 +232,6 @@ public class DataInventoryRepository(ComplianceDbContext context)
             .Where(i => i.ModuleName == moduleName)
             .OrderBy(i => i.EntityName)
             .ToListAsync(ct);
-
     /// <summary>
     /// Server-side paginated query via specification predicate — avoids loading all rows.
     /// Returns (items, totalCount) for proper paginated responses.
@@ -250,7 +252,6 @@ public class DataInventoryRepository(ComplianceDbContext context)
             .ToListAsync(ct);
         return (items, total);
     }
-
     public async Task BulkUpsertAsync(IEnumerable<DataInventoryItem> items, CancellationToken ct = default)
     {
         foreach (var item in items)
@@ -276,11 +277,12 @@ public class DataInventoryRepository(ComplianceDbContext context)
         }
     }
 }
-
-
 // ─────────────────────────────────────────────────────────────────────────────
 //  ComplianceReportRepository
 // ─────────────────────────────────────────────────────────────────────────────
+/// <summary>
+/// Repository implementation for managing database operations on ComplianceReport entities.
+/// </summary>
 public class ComplianceReportRepository(ComplianceDbContext context)
     : Repository<ComplianceReport, Guid>(context), IComplianceReportRepository
 {
@@ -288,7 +290,6 @@ public class ComplianceReportRepository(ComplianceDbContext context)
         => await AsNoTracking()
             .Where(r => r.GeneratedAt.HasValue && r.GeneratedAt.Value < threshold && r.IsReady)
             .ToListAsync(ct);
-
     public async Task<List<ComplianceReport>> GetPendingReportsAsync(CancellationToken ct = default)
         => await context.Set<ComplianceReport>()
             .Where(r => !r.IsReady && !r.IsDeleted)

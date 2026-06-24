@@ -4,6 +4,9 @@ using FluentValidation;
 
 namespace Entitlements.Application.Commands.UserSubscriptions.CancelUserSubscription;
 
+/// <summary>
+/// Defines the Cancel User Subscription Command Validator type in the Entitlements module.
+/// </summary>
 public sealed class CancelUserSubscriptionCommandValidator
     : AbstractValidator<CancelUserSubscriptionCommand>
 {

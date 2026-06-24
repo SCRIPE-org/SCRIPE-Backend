@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Entitlements.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration mapping rules for the CommissionLedgerEntry entity.
+/// </summary>
 public sealed class CommissionLedgerEntryConfiguration : IEntityTypeConfiguration<CommissionLedgerEntry>
 {
     public void Configure(EntityTypeBuilder<CommissionLedgerEntry> builder)
@@ -41,6 +44,9 @@ public sealed class CommissionLedgerEntryConfiguration : IEntityTypeConfiguratio
     }
 }
 
+/// <summary>
+/// Entity Framework configuration mapping rules for the CommissionInvoice entity.
+/// </summary>
 public sealed class CommissionInvoiceConfiguration : IEntityTypeConfiguration<CommissionInvoice>
 {
     public void Configure(EntityTypeBuilder<CommissionInvoice> builder)
@@ -85,6 +91,9 @@ public sealed class CommissionInvoiceConfiguration : IEntityTypeConfiguration<Co
     }
 }
 
+/// <summary>
+/// Entity Framework configuration mapping rules for the GatewayPriceMapping entity.
+/// </summary>
 public sealed class GatewayPriceMappingConfiguration : IEntityTypeConfiguration<GatewayPriceMapping>
 {
     public void Configure(EntityTypeBuilder<GatewayPriceMapping> builder)

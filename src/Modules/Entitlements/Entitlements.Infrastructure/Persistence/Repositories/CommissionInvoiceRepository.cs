@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Entitlements.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Repository implementation for managing database operations on CommissionInvoice entities.
+/// </summary>
 public sealed class CommissionInvoiceRepository : ICommissionInvoiceRepository
 {
     private readonly EntitlementsDbContext _db;

@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Entitlements.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration mapping rules for the SignupSessionAnswer entity.
+/// </summary>
 public class SignupSessionAnswerConfiguration : IEntityTypeConfiguration<SignupSessionAnswer>
 {
     public void Configure(EntityTypeBuilder<SignupSessionAnswer> builder)

@@ -22,10 +22,16 @@ using Microsoft.Extensions.Options;
 
 namespace Entitlements.Application.Commands.Billing.ProcessStripeWebhook.SubHandlers;
 
+/// <summary>
+/// Command to process stripe checkout completed.
+/// </summary>
 public sealed record ProcessStripeCheckoutCompletedCommand(
     WebhookVerificationResult Verification
 ) : ICommand;
 
+/// <summary>
+/// Handles the execution of the <see cref="ProcessStripeCheckoutCompleted"/> command.
+/// </summary>
 public sealed class ProcessStripeCheckoutCompletedCommandHandler
     : IRequestHandler<ProcessStripeCheckoutCompletedCommand, Result>
 {

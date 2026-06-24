@@ -5,6 +5,9 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 namespace Compliance.Application.Queries.Dsr;
 
+/// <summary>
+/// Handles the execution of the <see cref="GetDsrList"/> query.
+/// </summary>
 public sealed class GetDsrListQueryHandler(
     IDataSubjectRequestRepository dsrRepo,
     IIdEncryptionService enc

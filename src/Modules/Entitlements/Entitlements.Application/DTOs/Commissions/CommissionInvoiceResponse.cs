@@ -3,6 +3,9 @@ using Core.Domain.Enums;
 
 namespace Entitlements.Application.DTOs;
 
+/// <summary>
+/// Data transfer object representing a commission invoice response.
+/// </summary>
 public record CommissionInvoiceResponse(
     Guid Id,
     Guid TenantId,

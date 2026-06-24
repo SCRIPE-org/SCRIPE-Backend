@@ -10,6 +10,9 @@ using Microsoft.Extensions.Options;
 
 namespace Entitlements.Infrastructure.Payment;
 
+/// <summary>
+/// Defines the Paymob Charge Outcome type in the Entitlements module.
+/// </summary>
 public enum PaymobChargeOutcome
 {
     Succeeded = 1,
@@ -17,6 +20,9 @@ public enum PaymobChargeOutcome
     Unknown = 3,
 }
 
+/// <summary>
+/// Defines the Paymob Order State type in the Entitlements module.
+/// </summary>
 public enum PaymobOrderState
 {
     Open = 0,
@@ -27,6 +33,9 @@ public enum PaymobOrderState
     Unknown = 5,
 }
 
+/// <summary>
+/// Data transfer object representing a paymob charge result.
+/// </summary>
 public sealed record PaymobChargeResult(
     PaymobChargeOutcome Outcome,
     string? TransactionId,
@@ -35,11 +44,17 @@ public sealed record PaymobChargeResult(
     public bool Success => Outcome == PaymobChargeOutcome.Succeeded;
 }
 
+/// <summary>
+/// Defines the Paymob Order Status type in the Entitlements module.
+/// </summary>
 public sealed record PaymobOrderStatus(
     PaymobOrderState State,
     string? TransactionId,
     string? FailureReason);
 
+/// <summary>
+/// Interface defining operations for paymob recurring charge client.
+/// </summary>
 public interface IPaymobRecurringChargeClient
 {
     Task<long> CreateOrderAsync(

@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Entitlements.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration mapping rules for the TenantStripeAccount entity.
+/// </summary>
 public class TenantStripeAccountConfiguration : IEntityTypeConfiguration<TenantStripeAccount>
 {
     public void Configure(EntityTypeBuilder<TenantStripeAccount> builder)

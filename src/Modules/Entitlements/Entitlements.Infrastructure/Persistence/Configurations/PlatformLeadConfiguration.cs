@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Entitlements.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration mapping rules for the PlatformLead entity.
+/// </summary>
 public class PlatformLeadConfiguration : IEntityTypeConfiguration<PlatformLead>
 {
     public void Configure(EntityTypeBuilder<PlatformLead> builder)

@@ -2,6 +2,9 @@ using Core.Domain.Abstractions;
 
 namespace Entitlements.Domain.Interfaces;
 
+/// <summary>
+/// Repository interface for managing database operations on PaymobEventLog entities.
+/// </summary>
 public interface IPaymobEventLogRepository : IRepository<Entities.PaymobEventLog, Guid>
 {
     Task<Entities.PaymobEventLog?> GetByEventIdAsync(

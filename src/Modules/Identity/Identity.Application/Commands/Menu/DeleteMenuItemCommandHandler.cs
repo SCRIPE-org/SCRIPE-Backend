@@ -7,6 +7,9 @@ using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Menu;
 
+/// <summary>
+/// Handles the execution of the <see cref="DeleteMenuItem"/> command.
+/// </summary>
 public sealed class DeleteMenuItemCommandHandler : IRequestHandler<DeleteMenuItemCommand, Result>
 {
     private readonly IMenuItemRepository _menuItemRepository;

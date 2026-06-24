@@ -4,6 +4,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Identity.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration mapping rules for the UserGroupRestriction entity.
+/// </summary>
 public class UserGroupRestrictionConfiguration : IEntityTypeConfiguration<UserGroupRestriction>
 {
     public void Configure(EntityTypeBuilder<UserGroupRestriction> builder)

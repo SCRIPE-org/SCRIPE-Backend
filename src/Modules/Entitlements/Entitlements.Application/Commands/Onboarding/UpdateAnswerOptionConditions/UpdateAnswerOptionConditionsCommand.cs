@@ -18,6 +18,9 @@ public sealed record UpdateAnswerOptionConditionsCommand(
     public string[] CachePrefixesToInvalidate => ["AnswerOptionConditions:"];
 }
 
+/// <summary>
+/// Data transfer object representing a answer option condition dto.
+/// </summary>
 public sealed record AnswerOptionConditionDto(
     string DependsOnQuestionKey,
     IReadOnlyList<string> MatchValues,

@@ -8,6 +8,9 @@ using FluentValidation;
 
 namespace Compliance.Application.Validators;
 
+/// <summary>
+/// Defines the Record Consent Command Validator type in the Compliance module.
+/// </summary>
 public class RecordConsentCommandValidator : AbstractValidator<RecordConsentCommand>
 {
     public RecordConsentCommandValidator()

@@ -5,6 +5,9 @@ using Compliance.Domain.Interfaces;
 using Core.Application.Common;
 namespace Compliance.Application.Commands.Dsr;
 
+/// <summary>
+/// Handles the execution of the <see cref="ReviewDsr"/> command.
+/// </summary>
 public sealed class ReviewDsrCommandHandler(
     IDataSubjectRequestRepository dsrRepo,
     IComplianceUnitOfWork uow

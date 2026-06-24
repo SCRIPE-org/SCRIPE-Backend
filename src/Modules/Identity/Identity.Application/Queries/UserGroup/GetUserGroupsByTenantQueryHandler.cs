@@ -12,6 +12,9 @@ namespace Identity.Application.Queries.UserGroup;
 // GET BY TENANT ID (lightweight, for tenant detail tab)
 // ═══════════════════════════════════════════════════════════════
 
+/// <summary>
+/// Handles the execution of the <see cref="GetUserGroupsByTenant"/> query.
+/// </summary>
 public sealed class GetUserGroupsByTenantQueryHandler
     : IRequestHandler<GetUserGroupsByTenantQuery, Result<IReadOnlyList<UserGroupListItemResponse>>>
 {

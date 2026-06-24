@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Repository implementation for managing database operations on UserGroup entities.
+/// </summary>
 public class UserGroupRepository : Repository<UserGroup, Guid>, IUserGroupRepository
 {
     public UserGroupRepository(IdentityDbContext context)

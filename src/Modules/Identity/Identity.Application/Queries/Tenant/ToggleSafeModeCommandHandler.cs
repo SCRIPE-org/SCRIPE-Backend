@@ -14,6 +14,9 @@ namespace Identity.Application.Queries.Tenant;
 // TOGGLE SAFE MODE (system admin only)
 // ═══════════════════════════════════════════════════════════
 
+/// <summary>
+/// Handles the execution of the <see cref="ToggleSafeMode"/> command.
+/// </summary>
 public sealed class ToggleSafeModeCommandHandler
     : IRequestHandler<ToggleSafeModeCommand, Result>
 {

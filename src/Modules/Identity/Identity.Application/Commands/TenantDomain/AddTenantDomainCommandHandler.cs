@@ -16,6 +16,9 @@ namespace Identity.Application.Commands.TenantDomain;
 //  ADD TENANT DOMAIN
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
+/// <summary>
+/// Handles the execution of the <see cref="AddTenantDomain"/> command.
+/// </summary>
 public sealed class AddTenantDomainCommandHandler
     : IRequestHandler<AddTenantDomainCommand, Result<TenantDomainResponse>>
 {

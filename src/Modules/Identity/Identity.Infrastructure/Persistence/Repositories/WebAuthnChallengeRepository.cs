@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Repository implementation for managing database operations on WebAuthnChallenge entities.
+/// </summary>
 public class WebAuthnChallengeRepository : Repository<WebAuthnChallenge, Guid>, IWebAuthnChallengeRepository
 {
     public WebAuthnChallengeRepository(IdentityDbContext context) : base(context) { }

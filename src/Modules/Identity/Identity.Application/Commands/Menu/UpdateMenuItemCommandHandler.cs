@@ -7,6 +7,9 @@ using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Menu;
 
+/// <summary>
+/// Handles the execution of the <see cref="UpdateMenuItem"/> command.
+/// </summary>
 public sealed class UpdateMenuItemCommandHandler : IRequestHandler<UpdateMenuItemCommand, Result>
 {
     private readonly IMenuItemRepository _menuItemRepository;

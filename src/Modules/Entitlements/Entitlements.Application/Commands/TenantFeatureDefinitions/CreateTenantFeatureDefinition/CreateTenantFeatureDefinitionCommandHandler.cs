@@ -9,6 +9,9 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.TenantFeatureDefinitions.CreateTenantFeatureDefinition;
 
+/// <summary>
+/// Handles the execution of the <see cref="CreateTenantFeatureDefinition"/> command.
+/// </summary>
 public sealed class CreateTenantFeatureDefinitionCommandHandler
     : IRequestHandler<CreateTenantFeatureDefinitionCommand, Result<string>>
 {

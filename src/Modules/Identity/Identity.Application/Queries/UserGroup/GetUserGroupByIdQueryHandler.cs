@@ -12,6 +12,9 @@ namespace Identity.Application.Queries.UserGroup;
 // GET BY ID (with full details)
 // ═══════════════════════════════════════════════════════════════
 
+/// <summary>
+/// Handles the execution of the <see cref="GetUserGroupById"/> query.
+/// </summary>
 public sealed class GetUserGroupByIdQueryHandler
     : IRequestHandler<GetUserGroupByIdQuery, Result<UserGroupDetailResponse>>
 {

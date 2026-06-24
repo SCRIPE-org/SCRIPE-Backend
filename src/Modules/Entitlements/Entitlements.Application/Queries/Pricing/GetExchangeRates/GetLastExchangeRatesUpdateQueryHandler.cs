@@ -7,6 +7,9 @@ using System.Threading.Tasks;
 
 namespace Entitlements.Application.Queries.Pricing.GetExchangeRates;
 
+/// <summary>
+/// Handles the execution of the <see cref="GetLastExchangeRatesUpdate"/> query.
+/// </summary>
 public sealed class GetLastExchangeRatesUpdateQueryHandler
     : IRequestHandler<GetLastExchangeRatesUpdateQuery, Result<DateTime?>>
 {

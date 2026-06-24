@@ -13,6 +13,9 @@ namespace Identity.Application.Commands.UserGroup;
 // CREATE
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
+/// <summary>
+/// Handles the execution of the <see cref="CreateUserGroup"/> command.
+/// </summary>
 public sealed class CreateUserGroupCommandHandler : IRequestHandler<CreateUserGroupCommand, Result<string>>
 {
     private readonly IUserGroupRepository _repo;

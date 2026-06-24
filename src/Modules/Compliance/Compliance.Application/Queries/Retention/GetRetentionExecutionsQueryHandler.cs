@@ -5,6 +5,9 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 namespace Compliance.Application.Queries.Retention;
 
+/// <summary>
+/// Handles the execution of the <see cref="GetRetentionExecutions"/> query.
+/// </summary>
 public sealed class GetRetentionExecutionsQueryHandler(
     IRetentionPolicyRepository policyRepo,
     IRetentionExecutionRepository executionRepo,

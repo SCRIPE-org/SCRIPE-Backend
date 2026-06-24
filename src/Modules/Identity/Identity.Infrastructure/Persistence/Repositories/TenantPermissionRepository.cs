@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Repository implementation for managing database operations on TenantPermission entities.
+/// </summary>
 public class TenantPermissionRepository : ITenantPermissionRepository
 {
     private readonly IdentityDbContext _context;

@@ -10,6 +10,9 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.TenantPlans.PublishTenantPlan;
 
+/// <summary>
+/// Handles the execution of the <see cref="PublishTenantPlan"/> command.
+/// </summary>
 public sealed class PublishTenantPlanCommandHandler : IRequestHandler<PublishTenantPlanCommand, Result>
 {
     private readonly ITenantPlanRepository _plans;

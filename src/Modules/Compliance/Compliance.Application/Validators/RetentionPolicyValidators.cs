@@ -8,6 +8,9 @@ using FluentValidation;
 
 namespace Compliance.Application.Validators;
 
+/// <summary>
+/// Defines the Create Retention Policy Command Validator type in the Compliance module.
+/// </summary>
 public class CreateRetentionPolicyCommandValidator : AbstractValidator<CreateRetentionPolicyCommand>
 {
     public CreateRetentionPolicyCommandValidator()
@@ -33,6 +36,9 @@ public class CreateRetentionPolicyCommandValidator : AbstractValidator<CreateRet
     }
 }
 
+/// <summary>
+/// Defines the Update Retention Policy Command Validator type in the Compliance module.
+/// </summary>
 public class UpdateRetentionPolicyCommandValidator : AbstractValidator<UpdateRetentionPolicyCommand>
 {
     public UpdateRetentionPolicyCommandValidator()

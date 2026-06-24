@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Entitlements.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Repository implementation for managing database operations on OnboardingAnswerOption entities.
+/// </summary>
 public class OnboardingAnswerOptionRepository
     : Repository<OnboardingAnswerOption, Guid>, IOnboardingAnswerOptionRepository
 {

@@ -13,6 +13,9 @@ namespace Identity.Application.Commands.UserGroup;
 // ADD MEMBERS
 // ═══════════════════════════════════════════════════════════════
 
+/// <summary>
+/// Handles the execution of the <see cref="AddMembersToGroup"/> command.
+/// </summary>
 public sealed class AddMembersToGroupCommandHandler : IRequestHandler<AddMembersToGroupCommand, Result>
 {
     private readonly IUserGroupRepository _repo;

@@ -12,6 +12,9 @@ public sealed record RoleAssignmentDto(
     bool InheritToChildren = true
 );
 
+/// <summary>
+/// Command to sync admin roles.
+/// </summary>
 public sealed record SyncAdminRolesCommand(
     string AdminId,
     IReadOnlyList<RoleAssignmentDto> Assignments,

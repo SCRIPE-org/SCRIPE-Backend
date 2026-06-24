@@ -4,6 +4,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Entitlements.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration mapping rules for the SignupCustomerLogo entity.
+/// </summary>
 public class SignupCustomerLogoConfiguration : IEntityTypeConfiguration<SignupCustomerLogo>
 {
     public void Configure(EntityTypeBuilder<SignupCustomerLogo> builder)

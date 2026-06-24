@@ -4,6 +4,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Identity.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration mapping rules for the UserGroupRole entity.
+/// </summary>
 public class UserGroupRoleConfiguration : IEntityTypeConfiguration<UserGroupRole>
 {
     public void Configure(EntityTypeBuilder<UserGroupRole> builder)

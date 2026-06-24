@@ -8,6 +8,9 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.TenantFeatureDefinitions.GetTenantFeatureDefinitions;
 
+/// <summary>
+/// Handles the execution of the <see cref="GetTenantFeatureDefinitions"/> query.
+/// </summary>
 public sealed class GetTenantFeatureDefinitionsQueryHandler
     : IRequestHandler<GetTenantFeatureDefinitionsQuery, Result<PagedResult<TenantFeatureDefinitionListResponse>>>
 {

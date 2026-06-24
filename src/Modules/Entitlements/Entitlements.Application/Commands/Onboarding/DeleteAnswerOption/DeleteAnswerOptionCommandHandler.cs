@@ -6,6 +6,9 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.Onboarding.DeleteAnswerOption;
 
+/// <summary>
+/// Handles the execution of the <see cref="DeleteAnswerOption"/> command.
+/// </summary>
 public sealed class DeleteAnswerOptionCommandHandler
     : IRequestHandler<DeleteAnswerOptionCommand, Result>
 {

@@ -7,6 +7,9 @@ using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.User;
 
+/// <summary>
+/// Handles the execution of the <see cref="BulkDeleteUsers"/> command.
+/// </summary>
 public sealed class BulkDeleteUsersCommandHandler : IRequestHandler<BulkDeleteUsersCommand, Result<int>>
 {
     private readonly IUserRepository _userRepository;

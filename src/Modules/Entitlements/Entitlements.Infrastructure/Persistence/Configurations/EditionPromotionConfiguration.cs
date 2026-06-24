@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Entitlements.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration mapping rules for the EditionPromotion entity.
+/// </summary>
 public class EditionPromotionConfiguration : IEntityTypeConfiguration<EditionPromotion>
 {
     public void Configure(EntityTypeBuilder<EditionPromotion> builder)

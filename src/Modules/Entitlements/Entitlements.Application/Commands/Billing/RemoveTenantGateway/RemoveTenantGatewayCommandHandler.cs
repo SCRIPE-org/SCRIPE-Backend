@@ -6,6 +6,9 @@ using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Commands.Billing.RemoveTenantGateway;
 
+/// <summary>
+/// Handles the execution of the <see cref="RemoveTenantGateway"/> command.
+/// </summary>
 public sealed class RemoveTenantGatewayCommandHandler : IRequestHandler<RemoveTenantGatewayCommand, Result>
 {
     private readonly ITenantPaymentGatewayRepository _repository;

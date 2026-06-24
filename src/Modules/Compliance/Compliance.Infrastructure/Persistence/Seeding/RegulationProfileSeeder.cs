@@ -4,6 +4,9 @@ using Microsoft.Extensions.Logging;
 
 namespace Compliance.Infrastructure.Persistence.Seeding;
 
+/// <summary>
+/// Defines the public type in the Compliance module.
+/// </summary>
 public static class RegulationProfileSeeder
 {
     public static async Task EnsureAsync(ComplianceDbContext context, ILogger logger, CancellationToken ct)

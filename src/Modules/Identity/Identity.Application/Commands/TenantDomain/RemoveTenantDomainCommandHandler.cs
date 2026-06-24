@@ -16,6 +16,9 @@ namespace Identity.Application.Commands.TenantDomain;
 //  REMOVE TENANT DOMAIN
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
+/// <summary>
+/// Handles the execution of the <see cref="RemoveTenantDomain"/> command.
+/// </summary>
 public sealed class RemoveTenantDomainCommandHandler
     : IRequestHandler<RemoveTenantDomainCommand, Result>
 {

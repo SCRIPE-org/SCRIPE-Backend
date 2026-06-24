@@ -8,6 +8,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Entitlements.Application.Commands.Onboarding.UpdateAnswerOptionConditions;
 
+/// <summary>
+/// Handles the execution of the <see cref="UpdateAnswerOptionConditions"/> command.
+/// </summary>
 public sealed class UpdateAnswerOptionConditionsCommandHandler
     : IRequestHandler<UpdateAnswerOptionConditionsCommand, Result>
 {

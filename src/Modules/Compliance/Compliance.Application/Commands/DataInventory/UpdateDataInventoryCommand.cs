@@ -5,6 +5,9 @@ using Core.Application.Common;
 
 namespace Compliance.Application.Commands.DataInventory;
 
+/// <summary>
+/// Command to update data inventory.
+/// </summary>
 public sealed record UpdateDataInventoryCommand(
     Guid Id,
     string ModuleName,

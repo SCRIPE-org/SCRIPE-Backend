@@ -8,6 +8,9 @@ using AstraFlow.Mediator;
 
 namespace Identity.Application.Commands.UserGroup;
 
+/// <summary>
+/// Handles the execution of the <see cref="BulkDeleteAllUserGroups"/> command.
+/// </summary>
 public sealed class BulkDeleteAllUserGroupsCommandHandler(
     IUserGroupRepository repository,
     IFeatureChecker featureChecker,
@@ -59,6 +62,9 @@ public sealed class BulkDeleteAllUserGroupsCommandHandler(
     }
 }
 
+/// <summary>
+/// Handles the execution of the <see cref="BulkUpdateAllUserGroupsStatus"/> command.
+/// </summary>
 public sealed class BulkUpdateAllUserGroupsStatusCommandHandler(
     IUserGroupRepository repository,
     IFeatureChecker featureChecker,

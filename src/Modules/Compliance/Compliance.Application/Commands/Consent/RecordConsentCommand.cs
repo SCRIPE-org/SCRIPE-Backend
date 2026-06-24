@@ -4,6 +4,9 @@ using Core.Application.Common;
 
 namespace Compliance.Application.Commands.Consent;
 
+/// <summary>
+/// Command to record consent.
+/// </summary>
 public sealed record RecordConsentCommand(
     Guid TenantId,
     SubjectType SubjectType,

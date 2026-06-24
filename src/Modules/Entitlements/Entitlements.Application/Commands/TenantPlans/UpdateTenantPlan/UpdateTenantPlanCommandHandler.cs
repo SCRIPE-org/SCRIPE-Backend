@@ -9,6 +9,9 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.TenantPlans.UpdateTenantPlan;
 
+/// <summary>
+/// Handles the execution of the <see cref="UpdateTenantPlan"/> command.
+/// </summary>
 public sealed class UpdateTenantPlanCommandHandler : IRequestHandler<UpdateTenantPlanCommand, Result>
 {
     private readonly ITenantPlanRepository _plans;

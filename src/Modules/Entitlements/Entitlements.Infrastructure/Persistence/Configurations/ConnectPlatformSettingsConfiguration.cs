@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Entitlements.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration mapping rules for the ConnectPlatformSettings entity.
+/// </summary>
 public class ConnectPlatformSettingsConfiguration : IEntityTypeConfiguration<ConnectPlatformSettings>
 {
     public void Configure(EntityTypeBuilder<ConnectPlatformSettings> builder)

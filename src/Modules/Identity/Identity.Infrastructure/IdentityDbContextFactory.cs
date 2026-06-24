@@ -104,6 +104,9 @@ public abstract class BaseIdentityDbContextFactory<TContext> : IDesignTimeDbCont
     }
 }
 
+/// <summary>
+/// Defines the Sql Server Identity Db Context Factory type in the Identity module.
+/// </summary>
 public class SqlServerIdentityDbContextFactory
     : BaseIdentityDbContextFactory<SqlServerIdentityDbContext>
 {
@@ -121,6 +124,9 @@ public class SqlServerIdentityDbContextFactory
     }
 }
 
+/// <summary>
+/// Defines the Oracle Identity Db Context Factory type in the Identity module.
+/// </summary>
 public class OracleIdentityDbContextFactory : BaseIdentityDbContextFactory<OracleIdentityDbContext>
 {
     protected override string ProviderName => DatabaseProvider.Oracle.ToString();
@@ -141,6 +147,9 @@ public class OracleIdentityDbContextFactory : BaseIdentityDbContextFactory<Oracl
     }
 }
 
+/// <summary>
+/// Defines the Postgre Sql Identity Db Context Factory type in the Identity module.
+/// </summary>
 public class PostgreSqlIdentityDbContextFactory
     : BaseIdentityDbContextFactory<PostgreSqlIdentityDbContext>
 {

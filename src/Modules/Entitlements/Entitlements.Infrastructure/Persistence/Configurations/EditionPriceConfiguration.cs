@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Entitlements.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration mapping rules for the EditionPrice entity.
+/// </summary>
 public class EditionPriceConfiguration : IEntityTypeConfiguration<EditionPrice>
 {
     public void Configure(EntityTypeBuilder<EditionPrice> builder)

@@ -13,6 +13,9 @@ namespace Identity.Application.Commands.UserGroup;
 // SET RESTRICTIONS
 // ═══════════════════════════════════════════════════════════════
 
+/// <summary>
+/// Handles the execution of the <see cref="SetGroupRestrictions"/> command.
+/// </summary>
 public sealed class SetGroupRestrictionsCommandHandler
     : IRequestHandler<SetGroupRestrictionsCommand, Result>
 {

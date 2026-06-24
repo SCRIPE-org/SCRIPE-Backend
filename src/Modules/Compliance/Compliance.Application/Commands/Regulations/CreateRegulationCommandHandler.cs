@@ -5,6 +5,9 @@ using Compliance.Domain.Interfaces;
 
 namespace Compliance.Application.Commands.Regulations;
 
+/// <summary>
+/// Handles the execution of the <see cref="CreateRegulation"/> command.
+/// </summary>
 public sealed class CreateRegulationCommandHandler(IComplianceUnitOfWork unitOfWork, IRegulationProfileRepository repository) : IRequestHandler<CreateRegulationCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(CreateRegulationCommand request, CancellationToken cancellationToken)

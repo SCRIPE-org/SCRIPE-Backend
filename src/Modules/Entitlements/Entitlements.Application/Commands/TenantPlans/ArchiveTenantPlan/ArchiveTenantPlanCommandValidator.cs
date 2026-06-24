@@ -4,6 +4,9 @@ using FluentValidation;
 
 namespace Entitlements.Application.Commands.TenantPlans.ArchiveTenantPlan;
 
+/// <summary>
+/// Defines the Archive Tenant Plan Command Validator type in the Entitlements module.
+/// </summary>
 public sealed class ArchiveTenantPlanCommandValidator : AbstractValidator<ArchiveTenantPlanCommand>
 {
     public ArchiveTenantPlanCommandValidator(ILocalizer l)

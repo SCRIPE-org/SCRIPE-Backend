@@ -10,6 +10,9 @@ using AstraFlow.Mediator;
 
 namespace Identity.Application.Commands.Auth;
 
+/// <summary>
+/// Handles the execution of the <see cref="EnableUser2FA"/> command.
+/// </summary>
 public sealed class EnableUser2FACommandHandler
     : IRequestHandler<EnableUser2FACommand, Result<Enable2FAResult>>
 {

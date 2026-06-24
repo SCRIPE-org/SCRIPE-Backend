@@ -7,6 +7,9 @@ using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Admin;
 
+/// <summary>
+/// Handles the execution of the <see cref="BulkUpdateAdminsStatus"/> command.
+/// </summary>
 public sealed class BulkUpdateAdminsStatusCommandHandler
     : IRequestHandler<BulkUpdateAdminsStatusCommand, Result<int>>
 {

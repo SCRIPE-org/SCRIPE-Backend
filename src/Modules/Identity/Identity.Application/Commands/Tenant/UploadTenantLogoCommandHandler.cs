@@ -9,6 +9,9 @@ using AstraFlow.Mediator;
 
 namespace Identity.Application.Commands.Tenant;
 
+/// <summary>
+/// Handles the execution of the <see cref="UploadTenantLogo"/> command.
+/// </summary>
 public sealed class UploadTenantLogoCommandHandler
     : IRequestHandler<UploadTenantLogoCommand, Result<string>>
 {

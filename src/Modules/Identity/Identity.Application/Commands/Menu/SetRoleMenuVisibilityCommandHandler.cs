@@ -4,6 +4,9 @@ using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Menu;
 
+/// <summary>
+/// Handles the execution of the <see cref="SetRoleMenuVisibility"/> command.
+/// </summary>
 public sealed class SetRoleMenuVisibilityCommandHandler
     : IRequestHandler<SetRoleMenuVisibilityCommand, Result>
 {

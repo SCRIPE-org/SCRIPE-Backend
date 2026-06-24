@@ -5,6 +5,9 @@ using Compliance.Domain.Interfaces;
 using Core.Application.Common;
 namespace Compliance.Application.Commands.Dsr;
 
+/// <summary>
+/// Handles the execution of the <see cref="CancelDsr"/> command.
+/// </summary>
 public sealed class CancelDsrCommandHandler(
     IDataSubjectRequestRepository dsrRepo,
     IComplianceUnitOfWork uow

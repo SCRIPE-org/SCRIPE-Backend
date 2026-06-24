@@ -5,6 +5,9 @@ using Compliance.Domain.Interfaces;
 using Core.Application.Common;
 namespace Compliance.Application.Commands.Regulations;
 
+/// <summary>
+/// Handles the execution of the <see cref="UpdateRegulation"/> command.
+/// </summary>
 public sealed class UpdateRegulationCommandHandler(IComplianceUnitOfWork uow, IRegulationProfileRepository repository) : IRequestHandler<UpdateRegulationCommand, Result>
 {
     public async Task<Result> Handle(UpdateRegulationCommand request, CancellationToken cancellationToken)

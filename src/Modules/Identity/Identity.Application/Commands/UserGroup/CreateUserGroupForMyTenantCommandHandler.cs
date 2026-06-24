@@ -13,6 +13,9 @@ namespace Identity.Application.Commands.UserGroup;
 // CREATE FOR MY TENANT
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
+/// <summary>
+/// Handles the execution of the <see cref="CreateUserGroupForMyTenant"/> command.
+/// </summary>
 public sealed class CreateUserGroupForMyTenantCommandHandler
     : IRequestHandler<CreateUserGroupForMyTenantCommand, Result<string>>
 {

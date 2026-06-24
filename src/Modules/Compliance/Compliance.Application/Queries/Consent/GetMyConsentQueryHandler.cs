@@ -5,6 +5,9 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 namespace Compliance.Application.Queries.Consent;
 
+/// <summary>
+/// Handles the execution of the <see cref="GetMyConsent"/> query.
+/// </summary>
 public sealed class GetMyConsentQueryHandler(
     IConsentSnapshotRepository snapshotRepo,
     IIdEncryptionService enc

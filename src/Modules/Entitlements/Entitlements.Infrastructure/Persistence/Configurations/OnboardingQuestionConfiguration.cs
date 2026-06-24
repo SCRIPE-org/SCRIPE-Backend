@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Entitlements.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration mapping rules for the OnboardingQuestion entity.
+/// </summary>
 public class OnboardingQuestionConfiguration : IEntityTypeConfiguration<OnboardingQuestion>
 {
     public void Configure(EntityTypeBuilder<OnboardingQuestion> builder)

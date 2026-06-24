@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Entitlements.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Repository implementation for managing database operations on PaymobEventLog entities.
+/// </summary>
 public sealed class PaymobEventLogRepository
     : Repository<PaymobEventLog, Guid>, IPaymobEventLogRepository
 {

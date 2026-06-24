@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Entitlements.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration mapping rules for the RecommendationRule entity.
+/// </summary>
 public class RecommendationRuleConfiguration : IEntityTypeConfiguration<RecommendationRule>
 {
     public void Configure(EntityTypeBuilder<RecommendationRule> builder)

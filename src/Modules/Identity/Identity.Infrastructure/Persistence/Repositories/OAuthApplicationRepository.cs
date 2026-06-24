@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Repository implementation for managing database operations on OAuthApplication entities.
+/// </summary>
 public class OAuthApplicationRepository
     : Repository<OAuthApplication, Guid>,
         IOAuthApplicationRepository

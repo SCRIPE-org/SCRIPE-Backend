@@ -4,6 +4,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Identity.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration mapping rules for the WebAuthnChallenge entity.
+/// </summary>
 public class WebAuthnChallengeConfiguration : IEntityTypeConfiguration<WebAuthnChallenge>
 {
     public void Configure(EntityTypeBuilder<WebAuthnChallenge> builder)

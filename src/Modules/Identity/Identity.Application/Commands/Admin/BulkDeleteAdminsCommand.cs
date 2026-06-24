@@ -4,6 +4,9 @@ using Core.Application.Common;
 
 namespace Identity.Application.Commands.Admin;
 
+/// <summary>
+/// Command to bulk delete admins.
+/// </summary>
 public sealed record BulkDeleteAdminsCommand(
     string? TenantId = null,
     string? Search = null,

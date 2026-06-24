@@ -5,10 +5,19 @@ using AstraFlow.Mediator;
 
 namespace Identity.Application.Queries.GetOidcIdentity;
 
+/// <summary>
+/// Query to fetch get oidc identity information.
+/// </summary>
 public sealed record GetOidcIdentityQuery(string RefreshToken) : IQuery<Result<OidcIdentityDto>>;
 
+/// <summary>
+/// Data transfer object representing a oidc identity dto.
+/// </summary>
 public record OidcIdentityDto(Guid Id, string Username, bool IsAdmin, Guid? TenantId);
 
+/// <summary>
+/// Handles the execution of the <see cref="GetOidcIdentity"/> query.
+/// </summary>
 public class GetOidcIdentityQueryHandler
     : IRequestHandler<GetOidcIdentityQuery, Result<OidcIdentityDto>>
 {

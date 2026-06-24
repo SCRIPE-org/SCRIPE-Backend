@@ -6,6 +6,9 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.SignupContent.ReorderSignupCustomerLogos;
 
+/// <summary>
+/// Handles the execution of the <see cref="ReorderSignupCustomerLogos"/> command.
+/// </summary>
 public sealed class ReorderSignupCustomerLogosCommandHandler
     : IRequestHandler<ReorderSignupCustomerLogosCommand, Result>
 {

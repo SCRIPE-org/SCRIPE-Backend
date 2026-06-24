@@ -12,6 +12,9 @@ using static Core.Application.Emails.ScripeEmailTheme;
 
 namespace Entitlements.Application.Commands.Billing.SendInvoiceEmail;
 
+/// <summary>
+/// Handles the execution of the <see cref="SendInvoiceEmail"/> command.
+/// </summary>
 public sealed class SendInvoiceEmailCommandHandler : IRequestHandler<SendInvoiceEmailCommand, Result>
 {
     private readonly IInvoiceRepository _invoiceRepo;

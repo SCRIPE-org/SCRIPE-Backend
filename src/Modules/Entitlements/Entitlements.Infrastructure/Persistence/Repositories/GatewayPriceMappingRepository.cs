@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Entitlements.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Repository implementation for managing database operations on GatewayPriceMapping entities.
+/// </summary>
 public sealed class GatewayPriceMappingRepository : IGatewayPriceMappingRepository
 {
     private readonly EntitlementsDbContext _db;

@@ -12,6 +12,9 @@ namespace Entitlements.Application.Commands.TenantPlans.ArchiveTenantPlan;
 // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // ARCHIVE TENANT PLAN (Published â†’ Archived)
 // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+/// <summary>
+/// Handles the execution of the <see cref="ArchiveTenantPlan"/> command.
+/// </summary>
 public sealed class ArchiveTenantPlanCommandHandler : IRequestHandler<ArchiveTenantPlanCommand, Result>
 {
     private readonly ITenantPlanRepository _plans;

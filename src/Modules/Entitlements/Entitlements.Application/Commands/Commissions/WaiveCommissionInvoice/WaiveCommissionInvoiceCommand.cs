@@ -7,4 +7,7 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.Commissions.WaiveCommissionInvoice;
 
+/// <summary>
+/// Command to waive commission invoice.
+/// </summary>
 public sealed record WaiveCommissionInvoiceCommand(string InvoiceId, string Reason) : ICommand;

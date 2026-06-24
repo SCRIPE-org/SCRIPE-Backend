@@ -3,6 +3,9 @@ using AstraFlow.Mediator;
 
 namespace Compliance.Application.Commands.Retention;
 
+/// <summary>
+/// Handles the execution of the <see cref="UpdateRetentionPolicy"/> command.
+/// </summary>
 public sealed class UpdateRetentionPolicyCommandHandler(
     IRetentionPolicyRepository policyRepo,
     IComplianceUnitOfWork uow

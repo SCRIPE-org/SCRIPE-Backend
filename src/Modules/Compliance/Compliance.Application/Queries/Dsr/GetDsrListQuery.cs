@@ -5,6 +5,9 @@ using Core.Application.Common;
 
 namespace Compliance.Application.Queries.Dsr;
 
+/// <summary>
+/// Query to fetch get dsr list information.
+/// </summary>
 public sealed record GetDsrListQuery(
     Guid? TenantId,
     DsrStatus? Status,

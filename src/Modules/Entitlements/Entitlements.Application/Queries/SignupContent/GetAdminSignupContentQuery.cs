@@ -16,6 +16,9 @@ public sealed record AdminSignupContentDto(
     IReadOnlyList<AdminCustomerLogoDto> CustomerLogos
 );
 
+/// <summary>
+/// Data transfer object representing a admin welcome content dto.
+/// </summary>
 public sealed record AdminWelcomeContentDto(
     string Id,
     string Key,
@@ -31,6 +34,9 @@ public sealed record AdminWelcomeContentDto(
     bool IsSystem
 );
 
+/// <summary>
+/// Data transfer object representing a admin trust mark dto.
+/// </summary>
 public sealed record AdminTrustMarkDto(
     string Id,
     string Key,
@@ -44,6 +50,9 @@ public sealed record AdminTrustMarkDto(
     bool IsRealData
 );
 
+/// <summary>
+/// Data transfer object representing a admin customer logo dto.
+/// </summary>
 public sealed record AdminCustomerLogoDto(
     string Id,
     string Key,

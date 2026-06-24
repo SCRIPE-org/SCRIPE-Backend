@@ -8,6 +8,9 @@ using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Menu;
 
+/// <summary>
+/// Handles the execution of the <see cref="CreateMenuItem"/> command.
+/// </summary>
 public sealed class CreateMenuItemCommandHandler : IRequestHandler<CreateMenuItemCommand, Result<Guid>>
 {
     private readonly IMenuItemRepository _menuItemRepository;

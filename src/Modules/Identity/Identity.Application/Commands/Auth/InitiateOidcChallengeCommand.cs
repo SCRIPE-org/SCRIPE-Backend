@@ -6,17 +6,26 @@ using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Auth;
 
+/// <summary>
+/// Data transfer object representing a oidc challenge result dto.
+/// </summary>
 public sealed record OidcChallengeResultDto(
     string AuthorizationUrl,
     string CodeVerifier,
     string State
 );
 
+/// <summary>
+/// Command to initiate oidc challenge.
+/// </summary>
 public sealed record InitiateOidcChallengeCommand(
     string ProviderId, // Encrypted
     string CallbackUrl
 ) : ICommand<OidcChallengeResultDto>;
 
+/// <summary>
+/// Handles the execution of the <see cref="InitiateOidcChallenge"/> command.
+/// </summary>
 public sealed class InitiateOidcChallengeCommandHandler
     : IRequestHandler<InitiateOidcChallengeCommand, Result<OidcChallengeResultDto>>
 {

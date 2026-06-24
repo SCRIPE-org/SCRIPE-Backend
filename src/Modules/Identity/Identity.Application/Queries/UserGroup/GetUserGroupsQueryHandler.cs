@@ -12,6 +12,9 @@ namespace Identity.Application.Queries.UserGroup;
 // GET PAGINATED LIST (all tenants - super admin)
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
+/// <summary>
+/// Handles the execution of the <see cref="GetUserGroups"/> query.
+/// </summary>
 public sealed class GetUserGroupsQueryHandler
     : IRequestHandler<GetUserGroupsQuery, Result<PagedResult<UserGroupListItemResponse>>>
 {

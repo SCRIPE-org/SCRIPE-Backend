@@ -4,6 +4,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Entitlements.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration mapping rules for the StripeEventLog entity.
+/// </summary>
 public class StripeEventLogConfiguration : IEntityTypeConfiguration<StripeEventLog>
 {
     public void Configure(EntityTypeBuilder<StripeEventLog> builder)

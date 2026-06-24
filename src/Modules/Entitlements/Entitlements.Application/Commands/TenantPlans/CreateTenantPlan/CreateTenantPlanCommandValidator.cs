@@ -4,6 +4,9 @@ using FluentValidation;
 
 namespace Entitlements.Application.Commands.TenantPlans.CreateTenantPlan;
 
+/// <summary>
+/// Defines the Create Tenant Plan Command Validator type in the Entitlements module.
+/// </summary>
 public sealed class CreateTenantPlanCommandValidator : AbstractValidator<CreateTenantPlanCommand>
 {
     public CreateTenantPlanCommandValidator(ILocalizer l)

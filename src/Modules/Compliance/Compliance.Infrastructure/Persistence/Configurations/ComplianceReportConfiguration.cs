@@ -4,6 +4,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Compliance.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration mapping rules for the ComplianceReport entity.
+/// </summary>
 public class ComplianceReportConfiguration : IEntityTypeConfiguration<ComplianceReport>
 {
     public void Configure(EntityTypeBuilder<ComplianceReport> builder)

@@ -3,6 +3,9 @@ using FluentValidation;
 
 namespace Entitlements.Application.Commands.Onboarding.CreateAnswerOption;
 
+/// <summary>
+/// Defines the Create Answer Option Command Validator type in the Entitlements module.
+/// </summary>
 public sealed class CreateAnswerOptionCommandValidator : AbstractValidator<CreateAnswerOptionCommand>
 {
     public CreateAnswerOptionCommandValidator()

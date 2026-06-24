@@ -6,6 +6,9 @@ using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Menu;
 
+/// <summary>
+/// Handles the execution of the <see cref="GetMyMenuOverrides"/> query.
+/// </summary>
 public sealed class GetMyMenuOverridesQueryHandler
     : IRequestHandler<GetMyMenuOverridesQuery, Result<IReadOnlyList<MenuOverrideDto>>>
 {

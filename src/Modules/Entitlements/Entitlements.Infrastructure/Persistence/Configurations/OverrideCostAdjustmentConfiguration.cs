@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Entitlements.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration mapping rules for the OverrideCostAdjustment entity.
+/// </summary>
 public class OverrideCostAdjustmentConfiguration : IEntityTypeConfiguration<OverrideCostAdjustment>
 {
     public void Configure(EntityTypeBuilder<OverrideCostAdjustment> builder)

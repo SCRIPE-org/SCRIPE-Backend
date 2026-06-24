@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Entitlements.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration mapping rules for the UserSubscription entity.
+/// </summary>
 public class UserSubscriptionConfiguration : IEntityTypeConfiguration<UserSubscription>
 {
     public void Configure(EntityTypeBuilder<UserSubscription> builder)

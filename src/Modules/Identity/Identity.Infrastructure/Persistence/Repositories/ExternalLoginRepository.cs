@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Repository implementation for managing database operations on ExternalLogin entities.
+/// </summary>
 public class ExternalLoginRepository : Repository<ExternalLogin, Guid>, IExternalLoginRepository
 {
     private readonly IdentityDbContext _context;

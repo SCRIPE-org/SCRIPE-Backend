@@ -9,12 +9,18 @@ using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Auth;
 
+/// <summary>
+/// Command to complete oidc workspace selection.
+/// </summary>
 public sealed record CompleteOidcWorkspaceSelectionCommand(
     string Token,
     string TenantId, // Encrypted
     string? IpAddress
 ) : ICommand<OidcAuthResult>;
 
+/// <summary>
+/// Handles the execution of the <see cref="CompleteOidcWorkspaceSelection"/> command.
+/// </summary>
 public sealed class CompleteOidcWorkspaceSelectionCommandHandler
     : IRequestHandler<CompleteOidcWorkspaceSelectionCommand, Result<OidcAuthResult>>
 {

@@ -4,6 +4,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Identity.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration mapping rules for the TenantPermission entity.
+/// </summary>
 public class TenantPermissionConfiguration : IEntityTypeConfiguration<TenantPermission>
 {
     public void Configure(EntityTypeBuilder<TenantPermission> builder)

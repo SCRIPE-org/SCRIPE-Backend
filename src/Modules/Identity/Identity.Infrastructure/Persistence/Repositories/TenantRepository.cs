@@ -8,6 +8,9 @@ using Microsoft.EntityFrameworkCore.Metadata;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Repository implementation for managing database operations on Tenant entities.
+/// </summary>
 public class TenantRepository : Repository<Tenant, Guid>, ITenantRepository
 {
     public TenantRepository(IdentityDbContext context)

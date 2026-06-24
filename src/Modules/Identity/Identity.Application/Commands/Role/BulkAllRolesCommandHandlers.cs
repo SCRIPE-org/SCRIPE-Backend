@@ -8,6 +8,9 @@ using AstraFlow.Mediator;
 
 namespace Identity.Application.Commands.Role;
 
+/// <summary>
+/// Handles the execution of the <see cref="BulkDeleteAllRoles"/> command.
+/// </summary>
 public sealed class BulkDeleteAllRolesCommandHandler(
     IRoleRepository repository,
     ICurrentUser currentUser,

@@ -7,9 +7,15 @@ using OpenIddict.Abstractions;
 
 namespace Identity.Application.Queries.GetOidcProfileClaims;
 
+/// <summary>
+/// Query to fetch get oidc profile claims information.
+/// </summary>
 public sealed record GetOidcProfileClaimsQuery(Guid UserId, bool IsAdmin, IEnumerable<string> Scopes)
     : IQuery<Result<OidcProfileDto>>;
 
+/// <summary>
+/// Data transfer object representing a oidc profile dto.
+/// </summary>
 public record OidcProfileDto(
     string? Email,
     string? FirstName,
@@ -19,6 +25,9 @@ public record OidcProfileDto(
     bool IsEmailVerified
 );
 
+/// <summary>
+/// Handles the execution of the <see cref="GetOidcProfileClaims"/> query.
+/// </summary>
 public class GetOidcProfileClaimsQueryHandler
     : IRequestHandler<GetOidcProfileClaimsQuery, Result<OidcProfileDto>>
 {

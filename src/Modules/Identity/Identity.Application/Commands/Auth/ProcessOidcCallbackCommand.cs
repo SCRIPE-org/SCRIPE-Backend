@@ -10,6 +10,9 @@ using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Auth;
 
+/// <summary>
+/// Data transfer object representing a oidc workspace dto.
+/// </summary>
 public sealed record OidcWorkspaceDto(
     string TenantId,
     string TenantCode,
@@ -21,6 +24,9 @@ public sealed record OidcWorkspaceDto(
     bool IsPasswordVerified
 );
 
+/// <summary>
+/// Data transfer object representing a oidc auth result.
+/// </summary>
 public sealed record OidcAuthResult(
     bool RequiresWorkspaceSelection,
     bool NoLinkedAccount = false,
@@ -40,6 +46,9 @@ public sealed record OidcAuthResult(
     string? EditionName = null
 );
 
+/// <summary>
+/// Command to process oidc callback.
+/// </summary>
 public sealed record ProcessOidcCallbackCommand(
     string ProviderId, // Encrypted
     string Code,
@@ -49,6 +58,9 @@ public sealed record ProcessOidcCallbackCommand(
     string? IpAddress
 ) : ICommand<OidcAuthResult>;
 
+/// <summary>
+/// Handles the execution of the <see cref="ProcessOidcCallback"/> command.
+/// </summary>
 public sealed class ProcessOidcCallbackCommandHandler
     : IRequestHandler<ProcessOidcCallbackCommand, Result<OidcAuthResult>>
 {

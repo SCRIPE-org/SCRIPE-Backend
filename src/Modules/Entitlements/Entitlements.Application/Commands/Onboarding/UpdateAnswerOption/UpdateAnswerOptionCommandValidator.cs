@@ -3,6 +3,9 @@ using FluentValidation;
 
 namespace Entitlements.Application.Commands.Onboarding.UpdateAnswerOption;
 
+/// <summary>
+/// Defines the Update Answer Option Command Validator type in the Entitlements module.
+/// </summary>
 public sealed class UpdateAnswerOptionCommandValidator : AbstractValidator<UpdateAnswerOptionCommand>
 {
     public UpdateAnswerOptionCommandValidator()

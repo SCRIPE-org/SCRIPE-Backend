@@ -10,6 +10,9 @@ namespace Identity.Application.Commands.Workspace;
 
 // ── Create ──────────────────────────────────────────────────────────────────
 
+/// <summary>
+/// Handles the execution of the <see cref="CreateWorkspace"/> command.
+/// </summary>
 public sealed class CreateWorkspaceCommandHandler : IRequestHandler<CreateWorkspaceCommand, Result<Guid>>
 {
     private readonly IWorkspaceRepository _workspaceRepository;
@@ -61,6 +64,9 @@ public sealed class CreateWorkspaceCommandHandler : IRequestHandler<CreateWorksp
 
 // ── Update ──────────────────────────────────────────────────────────────────
 
+/// <summary>
+/// Handles the execution of the <see cref="UpdateWorkspace"/> command.
+/// </summary>
 public sealed class UpdateWorkspaceCommandHandler : IRequestHandler<UpdateWorkspaceCommand, Result>
 {
     private readonly IWorkspaceRepository _workspaceRepository;
@@ -102,6 +108,9 @@ public sealed class UpdateWorkspaceCommandHandler : IRequestHandler<UpdateWorksp
 
 // ── Delete ──────────────────────────────────────────────────────────────────
 
+/// <summary>
+/// Handles the execution of the <see cref="DeleteWorkspace"/> command.
+/// </summary>
 public sealed class DeleteWorkspaceCommandHandler : IRequestHandler<DeleteWorkspaceCommand, Result>
 {
     private readonly IWorkspaceRepository _workspaceRepository;
@@ -141,6 +150,9 @@ public sealed class DeleteWorkspaceCommandHandler : IRequestHandler<DeleteWorksp
 
 // ── Reorder ──────────────────────────────────────────────────────────────────
 
+/// <summary>
+/// Handles the execution of the <see cref="ReorderWorkspaces"/> command.
+/// </summary>
 public sealed class ReorderWorkspacesCommandHandler : IRequestHandler<ReorderWorkspacesCommand, Result>
 {
     private readonly IWorkspaceRepository _workspaceRepository;

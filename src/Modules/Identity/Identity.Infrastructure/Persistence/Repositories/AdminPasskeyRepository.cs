@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Repository implementation for managing database operations on AdminPasskey entities.
+/// </summary>
 public class AdminPasskeyRepository : Repository<AdminPasskey, Guid>, IAdminPasskeyRepository
 {
     public AdminPasskeyRepository(IdentityDbContext context) : base(context) { }

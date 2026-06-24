@@ -5,6 +5,9 @@ using Core.Application.Common;
 
 namespace Compliance.Application.Commands.Regulations;
 
+/// <summary>
+/// Command to update consent purpose.
+/// </summary>
 public sealed record UpdateConsentPurposeCommand(
     Guid PurposeId,
     string Key,

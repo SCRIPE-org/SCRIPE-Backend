@@ -5,6 +5,9 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 namespace Compliance.Application.Queries.Reports;
 
+/// <summary>
+/// Handles the execution of the <see cref="GetComplianceReportById"/> query.
+/// </summary>
 public sealed class GetComplianceReportByIdQueryHandler(
     IComplianceReportRepository reportRepo,
     IIdEncryptionService enc

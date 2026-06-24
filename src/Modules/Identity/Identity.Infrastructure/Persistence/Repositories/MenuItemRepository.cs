@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Repository implementation for managing database operations on MenuItem entities.
+/// </summary>
 public class MenuItemRepository : Repository<MenuItem, Guid>, IMenuItemRepository
 {
     public MenuItemRepository(IdentityDbContext context)

@@ -11,4 +11,7 @@ public sealed record RequestMagicLinkLoginCommand(
     string? TenantId = null
 ) : ICommand<MagicLinkRequestResult>;
 
+/// <summary>
+/// Data transfer object representing a magic link request result.
+/// </summary>
 public sealed record MagicLinkRequestResult(bool Sent);

@@ -16,6 +16,9 @@ namespace Identity.Application.Commands.TenantDomain;
 //  VERIFY TENANT DOMAIN (DNS TXT record check)
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
+/// <summary>
+/// Handles the execution of the <see cref="VerifyTenantDomain"/> command.
+/// </summary>
 public sealed class VerifyTenantDomainCommandHandler
     : IRequestHandler<VerifyTenantDomainCommand, Result<TenantDomainResponse>>
 {

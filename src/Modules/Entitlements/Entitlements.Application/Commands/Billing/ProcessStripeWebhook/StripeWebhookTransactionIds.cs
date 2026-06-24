@@ -2,6 +2,9 @@ using Core.Application.Abstractions.Payment;
 
 namespace Entitlements.Application.Commands.Billing.ProcessStripeWebhook;
 
+/// <summary>
+/// Defines the public type in the Entitlements module.
+/// </summary>
 public static class StripeWebhookTransactionIds
 {
     public static string Resolve(WebhookVerificationResult verification, string? paymentIntentId = null)

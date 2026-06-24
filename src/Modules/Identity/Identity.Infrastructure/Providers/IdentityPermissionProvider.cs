@@ -3,6 +3,9 @@ using Core.Application.Abstractions.Seeding;
 
 namespace Identity.Infrastructure.Persistence.Seeding;
 
+/// <summary>
+/// Defines the Identity Permission Provider type in the Identity module.
+/// </summary>
 public sealed class IdentityPermissionProvider : IModulePermissionProvider
 {
     public string ModuleName => "Identity";

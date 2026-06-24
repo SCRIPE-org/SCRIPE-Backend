@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Entitlements.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration mapping rules for the TrialNotification entity.
+/// </summary>
 public class TrialNotificationConfiguration : IEntityTypeConfiguration<TrialNotification>
 {
     public void Configure(EntityTypeBuilder<TrialNotification> builder)

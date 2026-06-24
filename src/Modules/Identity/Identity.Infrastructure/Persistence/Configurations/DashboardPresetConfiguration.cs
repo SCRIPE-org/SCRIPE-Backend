@@ -4,6 +4,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Identity.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration mapping rules for the DashboardPreset entity.
+/// </summary>
 public class DashboardPresetConfiguration : IEntityTypeConfiguration<DashboardPreset>
 {
     public void Configure(EntityTypeBuilder<DashboardPreset> builder)

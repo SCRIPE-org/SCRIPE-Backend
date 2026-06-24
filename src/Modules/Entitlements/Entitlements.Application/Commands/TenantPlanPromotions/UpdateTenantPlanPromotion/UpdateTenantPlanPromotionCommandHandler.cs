@@ -10,6 +10,9 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.TenantPlanPromotions.UpdateTenantPlanPromotion;
 
+/// <summary>
+/// Handles the execution of the <see cref="UpdateTenantPlanPromotion"/> command.
+/// </summary>
 public sealed class UpdateTenantPlanPromotionCommandHandler
     : IRequestHandler<UpdateTenantPlanPromotionCommand, Result>
 {

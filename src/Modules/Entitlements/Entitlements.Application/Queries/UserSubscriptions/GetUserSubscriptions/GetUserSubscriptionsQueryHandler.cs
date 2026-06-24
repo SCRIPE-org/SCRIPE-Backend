@@ -9,6 +9,9 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.UserSubscriptions.GetUserSubscriptions;
 
+/// <summary>
+/// Handles the execution of the <see cref="GetUserSubscriptions"/> query.
+/// </summary>
 public sealed class GetUserSubscriptionsQueryHandler
     : IRequestHandler<GetUserSubscriptionsQuery, Result<PagedResult<UserSubscriptionListResponse>>>
 {

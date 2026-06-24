@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Entitlements.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration mapping rules for the EditionCategory entity.
+/// </summary>
 public class EditionCategoryConfiguration : IEntityTypeConfiguration<EditionCategory>
 {
     public void Configure(EntityTypeBuilder<EditionCategory> builder)

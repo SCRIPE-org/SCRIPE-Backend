@@ -4,6 +4,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Repository implementation for managing database operations on RoleMenuItem entities.
+/// </summary>
 public class RoleMenuItemRepository : IRoleMenuItemRepository
 {
     private readonly IdentityDbContext _context;

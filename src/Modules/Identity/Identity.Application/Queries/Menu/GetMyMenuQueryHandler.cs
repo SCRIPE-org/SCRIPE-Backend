@@ -8,6 +8,9 @@ using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Menu;
 
+/// <summary>
+/// Handles the execution of the <see cref="GetMyMenu"/> query.
+/// </summary>
 public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Result<MyMenuResponse>>
 {
     // Permissions that indicate the admin can manage subscriptions/upgrades.

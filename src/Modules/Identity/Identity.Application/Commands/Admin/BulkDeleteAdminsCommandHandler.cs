@@ -7,6 +7,9 @@ using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Admin;
 
+/// <summary>
+/// Handles the execution of the <see cref="BulkDeleteAdmins"/> command.
+/// </summary>
 public sealed class BulkDeleteAdminsCommandHandler : IRequestHandler<BulkDeleteAdminsCommand, Result<int>>
 {
     private readonly IAdminRepository _adminRepository;

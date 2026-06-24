@@ -2,6 +2,9 @@ using System.Text.Json;
 
 namespace Entitlements.Application.Commands.Billing.ProcessStripeWebhook;
 
+/// <summary>
+/// Defines the public type in the Entitlements module.
+/// </summary>
 public static class StripeWebhookSafeMetadata
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);

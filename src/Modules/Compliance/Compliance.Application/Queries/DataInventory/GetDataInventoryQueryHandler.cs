@@ -6,6 +6,9 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 namespace Compliance.Application.Queries.DataInventory;
 
+/// <summary>
+/// Handles the execution of the <see cref="GetDataInventory"/> query.
+/// </summary>
 public sealed class GetDataInventoryQueryHandler(
     IDataInventoryRepository inventoryRepo,
     IIdEncryptionService enc

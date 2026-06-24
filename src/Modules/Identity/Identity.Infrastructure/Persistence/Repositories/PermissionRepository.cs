@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Repository implementation for managing database operations on Permission entities.
+/// </summary>
 public class PermissionRepository : Repository<Permission, Guid>, IPermissionRepository
 {
     public PermissionRepository(IdentityDbContext context)

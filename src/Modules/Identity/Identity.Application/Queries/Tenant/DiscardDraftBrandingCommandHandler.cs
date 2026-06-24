@@ -14,6 +14,9 @@ namespace Identity.Application.Queries.Tenant;
 // DISCARD DRAFT
 // ═══════════════════════════════════════════════════════════
 
+/// <summary>
+/// Handles the execution of the <see cref="DiscardDraftBranding"/> command.
+/// </summary>
 public sealed class DiscardDraftBrandingCommandHandler
     : IRequestHandler<DiscardDraftBrandingCommand, Result>
 {

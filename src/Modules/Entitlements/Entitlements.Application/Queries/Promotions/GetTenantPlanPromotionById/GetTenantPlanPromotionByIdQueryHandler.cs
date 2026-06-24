@@ -9,6 +9,9 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Promotions.GetTenantPlanPromotionById;
 
+/// <summary>
+/// Handles the execution of the <see cref="GetTenantPlanPromotionById"/> query.
+/// </summary>
 public sealed class GetTenantPlanPromotionByIdQueryHandler
     : IRequestHandler<GetTenantPlanPromotionByIdQuery, Result<TenantPlanPromotionResponse>>
 {

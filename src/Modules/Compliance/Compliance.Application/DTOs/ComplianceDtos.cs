@@ -5,6 +5,9 @@ namespace Compliance.Application.DTOs;
 
 // ── Regulation Profiles ──────────────────────────────────────────────────────
 
+/// <summary>
+/// Data transfer object representing a regulation profile response.
+/// </summary>
 public record RegulationProfileResponse(
     string Id,
     string Code,
@@ -16,6 +19,9 @@ public record RegulationProfileResponse(
     List<ConsentPurposeResponse> Purposes
 );
 
+/// <summary>
+/// Data transfer object representing a consent purpose response.
+/// </summary>
 public record ConsentPurposeResponse(
     string Id,
     string Key,
@@ -29,6 +35,9 @@ public record ConsentPurposeResponse(
 
 // ── Consent ──────────────────────────────────────────────────────────────────
 
+/// <summary>
+/// Data transfer object representing a record consent request.
+/// </summary>
 public record RecordConsentRequest(
     string PurposeId,
     ConsentAction Action,
@@ -38,6 +47,9 @@ public record RecordConsentRequest(
     string CollectionMethod = "settings"
 );
 
+/// <summary>
+/// Data transfer object representing a consent status response.
+/// </summary>
 public record ConsentStatusResponse(
     string PurposeId,
     string PurposeKey,
@@ -47,6 +59,9 @@ public record ConsentStatusResponse(
     DateTime LastUpdatedAt
 );
 
+/// <summary>
+/// Data transfer object representing a consent analytics response.
+/// </summary>
 public record ConsentAnalyticsResponse(
     Dictionary<string, double> OptInRates,   // purposeKey → % opted-in
     int TotalSubjects,
@@ -56,6 +71,9 @@ public record ConsentAnalyticsResponse(
 
 // ── Data Subject Requests ─────────────────────────────────────────────────────
 
+/// <summary>
+/// Data transfer object representing a submit dsr request.
+/// </summary>
 public record SubmitDsrRequest(
     DsrRequestType RequestType,
     string RegulationCode,
@@ -66,11 +84,17 @@ public record SubmitDsrRequest(
     SubjectType? SubjectType
 );
 
+/// <summary>
+/// Data transfer object representing a review dsr request.
+/// </summary>
 public record ReviewDsrRequest(
     bool IsApproved,
     string? Resolution
 );
 
+/// <summary>
+/// Data transfer object representing a dsr list response.
+/// </summary>
 public record DsrListResponse(
     string Id,
     string SubjectEmail,
@@ -84,6 +108,9 @@ public record DsrListResponse(
     DateTime CreatedAt
 );
 
+/// <summary>
+/// Data transfer object representing a dsr detail response.
+/// </summary>
 public record DsrDetailResponse(
     string Id,
     string SubjectEmail,
@@ -106,6 +133,9 @@ public record DsrDetailResponse(
     List<DsrModuleExecutionResponse> ModuleExecutions
 );
 
+/// <summary>
+/// Data transfer object representing a dsr status history response.
+/// </summary>
 public record DsrStatusHistoryResponse(
     DsrStatus FromStatus,
     DsrStatus ToStatus,
@@ -114,6 +144,9 @@ public record DsrStatusHistoryResponse(
     DateTime OccurredAt
 );
 
+/// <summary>
+/// Data transfer object representing a dsr module execution response.
+/// </summary>
 public record DsrModuleExecutionResponse(
     string ModuleName,
     bool IsCompleted,
@@ -125,6 +158,9 @@ public record DsrModuleExecutionResponse(
 
 // ── Retention Policies ────────────────────────────────────────────────────────
 
+/// <summary>
+/// Data transfer object representing a retention policy response.
+/// </summary>
 public record RetentionPolicyResponse(
     string Id,
     RetentionCategory Category,
@@ -137,6 +173,9 @@ public record RetentionPolicyResponse(
     List<RetentionExecutionResponse> RecentExecutions
 );
 
+/// <summary>
+/// Data transfer object representing a update retention policy request.
+/// </summary>
 public record UpdateRetentionPolicyRequest(
     string PolicyId,
     int RetentionDays,
@@ -145,6 +184,9 @@ public record UpdateRetentionPolicyRequest(
 )
 { public byte[]? RowVersion { get; set; } }
 
+/// <summary>
+/// Data transfer object representing a retention execution response.
+/// </summary>
 public record RetentionExecutionResponse(
     string Id,
     int RecordsProcessed,
@@ -158,6 +200,9 @@ public record RetentionExecutionResponse(
 
 // ── Compliance Dashboard ──────────────────────────────────────────────────────
 
+/// <summary>
+/// Data transfer object representing a compliance dashboard response.
+/// </summary>
 public record ComplianceDashboardResponse(
     int OpenDsrCount,
     int PendingDsrCount,
@@ -169,6 +214,9 @@ public record ComplianceDashboardResponse(
     List<DsrListResponse> RecentDsrs
 );
 
+/// <summary>
+/// Data transfer object representing a regulation coverage response.
+/// </summary>
 public record RegulationCoverageResponse(
     string Code,
     string Name,
@@ -176,6 +224,9 @@ public record RegulationCoverageResponse(
     int TenantsUsingCount
 );
 
+/// <summary>
+/// Data transfer object representing a compliance dashboard export response.
+/// </summary>
 public record ComplianceDashboardExportResponse(
     string? DownloadUrl,
     DateTime ExpiresAt,
@@ -184,6 +235,9 @@ public record ComplianceDashboardExportResponse(
 
 // ── Data Inventory ────────────────────────────────────────────────────────────
 
+/// <summary>
+/// Data transfer object representing a data inventory item response.
+/// </summary>
 public record DataInventoryItemResponse(
     string Id,
     string ModuleName,
@@ -198,6 +252,9 @@ public record DataInventoryItemResponse(
 
 // ── Compliance Reports ────────────────────────────────────────────────────────
 
+/// <summary>
+/// Data transfer object representing a compliance report response.
+/// </summary>
 public record ComplianceReportResponse(
     string Id,
     string ReportType,
@@ -211,6 +268,9 @@ public record ComplianceReportResponse(
     DateTime? GeneratedAt
 );
 
+/// <summary>
+/// Data transfer object representing a generate report request.
+/// </summary>
 public record GenerateReportRequest(
     string ReportType,
     string? RegulationCode,

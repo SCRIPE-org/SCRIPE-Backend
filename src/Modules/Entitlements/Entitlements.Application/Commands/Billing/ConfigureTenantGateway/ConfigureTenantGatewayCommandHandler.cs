@@ -9,6 +9,9 @@ using Microsoft.Extensions.Logging;
 
 namespace Entitlements.Application.Commands.Billing.ConfigureTenantGateway;
 
+/// <summary>
+/// Handles the execution of the <see cref="ConfigureTenantGateway"/> command.
+/// </summary>
 public sealed class ConfigureTenantGatewayCommandHandler : IRequestHandler<ConfigureTenantGatewayCommand, Result<Guid>>
 {
     private readonly ITenantPaymentGatewayRepository _repository;

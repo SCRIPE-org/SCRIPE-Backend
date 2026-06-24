@@ -4,6 +4,9 @@ using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Infrastructure.Services;
 
+/// <summary>
+/// Defines the Tenant Payment Gateway Context type in the Entitlements module.
+/// </summary>
 public class TenantPaymentGatewayContext : ITenantPaymentGatewayContext
 {
     public bool HasOverride { get; private set; }
