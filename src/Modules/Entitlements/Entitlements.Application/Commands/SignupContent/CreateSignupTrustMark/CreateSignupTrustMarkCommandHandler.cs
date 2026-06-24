@@ -9,7 +9,8 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Commands.SignupContent.CreateSignupTrustMark;
 
 /// <summary>
-/// Handles the execution of the <see cref="CreateSignupTrustMark"/> command.
+/// Executes the business operations for processing the <see cref="CreateSignupTrustMark"/> command.
+/// Integrates with atomic database tracking changes, and ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
 public sealed class CreateSignupTrustMarkCommandHandler
     : IRequestHandler<CreateSignupTrustMarkCommand, Result<string>>

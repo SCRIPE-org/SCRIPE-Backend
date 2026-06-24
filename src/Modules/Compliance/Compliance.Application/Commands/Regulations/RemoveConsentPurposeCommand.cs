@@ -5,6 +5,7 @@ using Core.Application.Common;
 namespace Compliance.Application.Commands.Regulations;
 
 /// <summary>
-/// Command to remove consent purpose.
+/// Command payload record used to execute state changes for remove consent purpose command.
+/// Contains fields such as PurposeId.
 /// </summary>
 public sealed record RemoveConsentPurposeCommand(Guid PurposeId) : ICommand;

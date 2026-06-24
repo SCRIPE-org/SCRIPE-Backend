@@ -5,7 +5,8 @@ using Core.Application.Common;
 namespace Entitlements.Application.Commands.Onboarding.Rules.CreateRecommendationRule;
 
 /// <summary>
-/// Command to create a new RecommendationRule for the Intelligence Engine scoring.
+/// Command payload record used to execute state changes for create recommendation rule command.
+/// Contains fields such as Name, EditionCategoryId, ConditionJson, RecommendedTierLevel.
 /// </summary>
 public sealed record CreateRecommendationRuleCommand(
     string Name,

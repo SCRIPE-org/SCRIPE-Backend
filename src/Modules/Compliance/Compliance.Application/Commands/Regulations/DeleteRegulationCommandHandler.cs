@@ -6,7 +6,8 @@ using Compliance.Domain.Interfaces;
 namespace Compliance.Application.Commands.Regulations;
 
 /// <summary>
-/// Handles the execution of the <see cref="DeleteRegulation"/> command.
+/// Executes the business operations for processing the <see cref="DeleteRegulation"/> command.
+/// Integrates with atomic database tracking changes to validate rules, update records, and persist changes.
 /// </summary>
 public sealed class DeleteRegulationCommandHandler(IComplianceUnitOfWork unitOfWork, IRegulationProfileRepository repository) : IRequestHandler<DeleteRegulationCommand, Result>
 {

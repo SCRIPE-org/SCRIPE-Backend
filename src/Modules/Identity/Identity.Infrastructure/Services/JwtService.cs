@@ -9,7 +9,7 @@ using Microsoft.IdentityModel.Tokens;
 namespace Identity.Infrastructure.Services;
 
 /// <summary>
-/// Defines the Jwt Options type in the Identity module.
+/// Defines utility methods and parameters for the Jwt Options component within the identity, billing, or system layers.
 /// </summary>
 public class JwtOptions
 {
@@ -22,7 +22,7 @@ public class JwtOptions
 }
 
 /// <summary>
-/// Defines the Jwt Service type in the Identity module.
+/// Defines utility methods and parameters for the Jwt Service component within the identity, billing, or system layers.
 /// </summary>
 public sealed class JwtService : IJwtService
 {

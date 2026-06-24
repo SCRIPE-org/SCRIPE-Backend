@@ -6,7 +6,7 @@ using Entitlements.Domain.Entities;
 namespace Entitlements.Application.Abstractions;
 
 /// <summary>
-/// Interface defining operations for stripe webhook helper.
+/// Interface detailing the abstract methods and method signatures for handling stripe webhook helper actions.
 /// </summary>
 public interface IStripeWebhookHelper
 {

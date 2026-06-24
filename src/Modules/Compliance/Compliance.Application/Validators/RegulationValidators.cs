@@ -9,7 +9,7 @@ using FluentValidation;
 namespace Compliance.Application.Validators;
 
 /// <summary>
-/// Defines the Create Regulation Command Validator type in the Compliance module.
+/// Defines utility methods and parameters for the Create Regulation Command Validator component within the identity, billing, or system layers.
 /// </summary>
 public class CreateRegulationCommandValidator : AbstractValidator<CreateRegulationCommand>
 {
@@ -35,7 +35,7 @@ public class CreateRegulationCommandValidator : AbstractValidator<CreateRegulati
 }
 
 /// <summary>
-/// Defines the Update Regulation Command Validator type in the Compliance module.
+/// Defines utility methods and parameters for the Update Regulation Command Validator component within the identity, billing, or system layers.
 /// </summary>
 public class UpdateRegulationCommandValidator : AbstractValidator<UpdateRegulationCommand>
 {
@@ -60,7 +60,7 @@ public class UpdateRegulationCommandValidator : AbstractValidator<UpdateRegulati
 }
 
 /// <summary>
-/// Defines the Add Consent Purpose Command Validator type in the Compliance module.
+/// Defines utility methods and parameters for the Add Consent Purpose Command Validator component within the identity, billing, or system layers.
 /// </summary>
 public class AddConsentPurposeCommandValidator : AbstractValidator<AddConsentPurposeCommand>
 {
@@ -88,7 +88,7 @@ public class AddConsentPurposeCommandValidator : AbstractValidator<AddConsentPur
 }
 
 /// <summary>
-/// Defines the Update Consent Purpose Command Validator type in the Compliance module.
+/// Defines utility methods and parameters for the Update Consent Purpose Command Validator component within the identity, billing, or system layers.
 /// </summary>
 public class UpdateConsentPurposeCommandValidator : AbstractValidator<UpdateConsentPurposeCommand>
 {

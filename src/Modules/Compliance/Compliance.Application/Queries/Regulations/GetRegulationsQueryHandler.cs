@@ -6,7 +6,8 @@ using Core.Application.Common;
 namespace Compliance.Application.Queries.Regulations;
 
 /// <summary>
-/// Handles the execution of the <see cref="GetRegulations"/> query.
+/// Executes read operations to resolve the <see cref="GetRegulations"/> query.
+/// Fetches target data views from the database repositories, mapping output fields to clean responses.
 /// </summary>
 public sealed class GetRegulationsQueryHandler(
     IRegulationProfileRepository regulationRepo,

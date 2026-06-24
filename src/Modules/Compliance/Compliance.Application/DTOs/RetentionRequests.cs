@@ -1,7 +1,7 @@
 namespace Compliance.Application.DTOs;
 
 /// <summary>
-/// Data transfer object representing a create retention policy request.
+/// Defines utility methods and parameters for the Create Retention Policy Request component within the identity, billing, or system layers.
 /// </summary>
 public record CreateRetentionPolicyRequest(
     string Category,

@@ -1,7 +1,7 @@
 namespace Plugins.Domain.Enums;
 
 /// <summary>
-/// Defines the execution architecture tier of a plugin.
+/// Defines utility methods and parameters for the Plugin Tier component within the identity, billing, or system layers.
 /// </summary>
 public enum PluginTier
 {

@@ -7,7 +7,8 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Queries.Billing.GetTenantGateways;
 
 /// <summary>
-/// Handles the execution of the <see cref="GetTenantGateways"/> query.
+/// Executes read operations to resolve the <see cref="GetTenantGateways"/> query.
+/// Fetches target data views from the database repositories, mapping output fields to clean responses.
 /// </summary>
 public sealed class GetTenantGatewaysQueryHandler : IRequestHandler<GetTenantGatewaysQuery, Result<IReadOnlyList<TenantGatewayResponse>>>
 {

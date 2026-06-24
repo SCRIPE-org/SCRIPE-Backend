@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Entitlements.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-/// Repository implementation for <see cref="PendingSignupSession"/>.
+/// Defines utility methods and parameters for the Pending Signup Session Repository component within the identity, billing, or system layers.
 /// </summary>
 public class PendingSignupSessionRepository
     : Repository<PendingSignupSession, Guid>, IPendingSignupSessionRepository

@@ -33,7 +33,7 @@ public record AnalyticsOverviewResponse
 }
 
 /// <summary>
-/// Defines the Monthly Mrr Point type in the Entitlements module.
+/// Defines utility methods and parameters for the Monthly Mrr Point component within the identity, billing, or system layers.
 /// </summary>
 public record MonthlyMrrPoint(DateTime Month, decimal Mrr, decimal Revenue, int ActiveCount);
 
@@ -53,7 +53,7 @@ public record MrrMovementResponse
 }
 
 /// <summary>
-/// Defines the Mrr Movement Point type in the Entitlements module.
+/// Defines utility methods and parameters for the Mrr Movement Point component within the identity, billing, or system layers.
 /// </summary>
 public record MrrMovementPoint(
     DateTime Month,
@@ -77,7 +77,7 @@ public record CohortAnalysisResponse
 }
 
 /// <summary>
-/// Defines the Cohort Row type in the Entitlements module.
+/// Defines utility methods and parameters for the Cohort Row component within the identity, billing, or system layers.
 /// </summary>
 public record CohortRow(
     DateTime CohortMonth,
@@ -86,7 +86,7 @@ public record CohortRow(
 );
 
 /// <summary>
-/// Defines the Cohort Cell type in the Entitlements module.
+/// Defines utility methods and parameters for the Cohort Cell component within the identity, billing, or system layers.
 /// </summary>
 public record CohortCell(int MonthIndex, int ActiveCount, decimal RetentionPercent);
 
@@ -99,7 +99,7 @@ public record LtvAnalysisResponse
 }
 
 /// <summary>
-/// Defines the Edition Ltv type in the Entitlements module.
+/// Defines utility methods and parameters for the Edition Ltv component within the identity, billing, or system layers.
 /// </summary>
 public record EditionLtv(
     string EditionId,
@@ -126,7 +126,7 @@ public record RevenueForecastResponse
 }
 
 /// <summary>
-/// Defines the Forecast Point type in the Entitlements module.
+/// Defines utility methods and parameters for the Forecast Point component within the identity, billing, or system layers.
 /// </summary>
 public record ForecastPoint(
     DateTime Month,

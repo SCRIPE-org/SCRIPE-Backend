@@ -7,7 +7,8 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Queries.Workspace;
 
 /// <summary>
-/// Handles the execution of the <see cref="GetAllWorkspaces"/> query.
+/// Executes read operations to resolve the <see cref="GetAllWorkspaces"/> query.
+/// Fetches target data views from the database repositories, mapping output fields to clean responses.
 /// </summary>
 public sealed class GetAllWorkspacesQueryHandler
     : IRequestHandler<GetAllWorkspacesQuery, Result<IReadOnlyList<WorkspaceResponse>>>

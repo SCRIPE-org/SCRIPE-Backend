@@ -12,7 +12,8 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Queries.Pricing.PreviewPrice;
 
 /// <summary>
-/// Handles the execution of the <see cref="PreviewPrice"/> query.
+/// Executes read operations to resolve the <see cref="PreviewPrice"/> query.
+/// Fetches target data views from the database repositories, mapping output fields to clean responses.
 /// </summary>
 public sealed class PreviewPriceQueryHandler : IRequestHandler<PreviewPriceQuery, Result<decimal>>
 {

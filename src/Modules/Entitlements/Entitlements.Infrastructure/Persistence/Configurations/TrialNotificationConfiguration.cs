@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace Entitlements.Infrastructure.Persistence.Configurations;
 
 /// <summary>
-/// Entity Framework configuration mapping rules for the TrialNotification entity.
+/// Entity Framework configuration defining tables, database indexes, maximum string lengths, decimal precisions, and foreign key relations for TrialNotification records.
 /// </summary>
 public class TrialNotificationConfiguration : IEntityTypeConfiguration<TrialNotification>
 {

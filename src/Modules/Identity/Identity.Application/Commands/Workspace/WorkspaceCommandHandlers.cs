@@ -11,7 +11,8 @@ namespace Identity.Application.Commands.Workspace;
 // ── Create ──────────────────────────────────────────────────────────────────
 
 /// <summary>
-/// Handles the execution of the <see cref="CreateWorkspace"/> command.
+/// Executes the business operations for processing the <see cref="CreateWorkspace"/> command.
+/// Integrates with atomic database tracking changes, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
 public sealed class CreateWorkspaceCommandHandler : IRequestHandler<CreateWorkspaceCommand, Result<Guid>>
 {
@@ -65,7 +66,8 @@ public sealed class CreateWorkspaceCommandHandler : IRequestHandler<CreateWorksp
 // ── Update ──────────────────────────────────────────────────────────────────
 
 /// <summary>
-/// Handles the execution of the <see cref="UpdateWorkspace"/> command.
+/// Executes the business operations for processing the <see cref="UpdateWorkspace"/> command.
+/// Integrates with atomic database tracking changes, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
 public sealed class UpdateWorkspaceCommandHandler : IRequestHandler<UpdateWorkspaceCommand, Result>
 {
@@ -109,7 +111,8 @@ public sealed class UpdateWorkspaceCommandHandler : IRequestHandler<UpdateWorksp
 // ── Delete ──────────────────────────────────────────────────────────────────
 
 /// <summary>
-/// Handles the execution of the <see cref="DeleteWorkspace"/> command.
+/// Executes the business operations for processing the <see cref="DeleteWorkspace"/> command.
+/// Integrates with atomic database tracking changes, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
 public sealed class DeleteWorkspaceCommandHandler : IRequestHandler<DeleteWorkspaceCommand, Result>
 {
@@ -151,7 +154,8 @@ public sealed class DeleteWorkspaceCommandHandler : IRequestHandler<DeleteWorksp
 // ── Reorder ──────────────────────────────────────────────────────────────────
 
 /// <summary>
-/// Handles the execution of the <see cref="ReorderWorkspaces"/> command.
+/// Executes the business operations for processing the <see cref="ReorderWorkspaces"/> command.
+/// Integrates with atomic database tracking changes, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
 public sealed class ReorderWorkspacesCommandHandler : IRequestHandler<ReorderWorkspacesCommand, Result>
 {

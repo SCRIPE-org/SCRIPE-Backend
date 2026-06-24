@@ -14,7 +14,8 @@ public sealed record SearchRecipientsQuery(string Search)
     : IQuery<Result<IReadOnlyList<RecipientSearchResult>>>;
 
 /// <summary>
-/// Handles the execution of the <see cref="SearchRecipients"/> query.
+/// Executes read operations to resolve the <see cref="SearchRecipients"/> query.
+/// Fetches target data views from the database repositories, mapping output fields to clean responses.
 /// </summary>
 public sealed class SearchRecipientsQueryHandler
     : IRequestHandler<SearchRecipientsQuery, Result<IReadOnlyList<RecipientSearchResult>>>

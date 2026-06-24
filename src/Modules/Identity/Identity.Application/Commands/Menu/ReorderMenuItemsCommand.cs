@@ -5,7 +5,8 @@ using Core.Application.Common;
 namespace Identity.Application.Commands.Menu;
 
 /// <summary>
-/// Command to reorder menu items (drag-drop) — invalidates menu cache.
+/// Command payload record used to execute state changes for reorder menu items command.
+/// Contains fields such as Id.
 /// </summary>
 public sealed record ReorderMenuItemsCommand(IReadOnlyList<ReorderItem> Items)
     : ICommand,

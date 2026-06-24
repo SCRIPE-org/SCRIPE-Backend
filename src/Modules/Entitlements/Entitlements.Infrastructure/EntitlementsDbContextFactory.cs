@@ -98,7 +98,7 @@ public abstract class BaseEntitlementsDbContextFactory<TContext> : IDesignTimeDb
 }
 
 /// <summary>
-/// Defines the Sql Server Entitlements Db Context Factory type in the Entitlements module.
+/// Defines utility methods and parameters for the Sql Server Entitlements Db Context Factory component within the identity, billing, or system layers.
 /// </summary>
 public class SqlServerEntitlementsDbContextFactory : BaseEntitlementsDbContextFactory
 <SqlServerEntitlementsDbContext>
@@ -114,7 +114,7 @@ public class SqlServerEntitlementsDbContextFactory : BaseEntitlementsDbContextFa
 }
 
 /// <summary>
-/// Defines the Oracle Entitlements Db Context Factory type in the Entitlements module.
+/// Defines utility methods and parameters for the Oracle Entitlements Db Context Factory component within the identity, billing, or system layers.
 /// </summary>
 public class OracleEntitlementsDbContextFactory : BaseEntitlementsDbContextFactory
 <OracleEntitlementsDbContext>
@@ -133,7 +133,7 @@ public class OracleEntitlementsDbContextFactory : BaseEntitlementsDbContextFacto
 }
 
 /// <summary>
-/// Defines the Postgre Sql Entitlements Db Context Factory type in the Entitlements module.
+/// Defines utility methods and parameters for the Postgre Sql Entitlements Db Context Factory component within the identity, billing, or system layers.
 /// </summary>
 public class PostgreSqlEntitlementsDbContextFactory :
 BaseEntitlementsDbContextFactory<PostgreSqlEntitlementsDbContext>

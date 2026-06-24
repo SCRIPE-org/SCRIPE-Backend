@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace Entitlements.Infrastructure.Persistence.Configurations;
 
 /// <summary>
-/// Entity Framework configuration mapping rules for the CommissionLedgerEntry entity.
+/// Entity Framework configuration defining tables, database indexes, maximum string lengths, decimal precisions, and foreign key relations for CommissionLedgerEntry records.
 /// </summary>
 public sealed class CommissionLedgerEntryConfiguration : IEntityTypeConfiguration<CommissionLedgerEntry>
 {
@@ -45,7 +45,7 @@ public sealed class CommissionLedgerEntryConfiguration : IEntityTypeConfiguratio
 }
 
 /// <summary>
-/// Entity Framework configuration mapping rules for the CommissionInvoice entity.
+/// Entity Framework configuration defining tables, database indexes, maximum string lengths, decimal precisions, and foreign key relations for CommissionInvoice records.
 /// </summary>
 public sealed class CommissionInvoiceConfiguration : IEntityTypeConfiguration<CommissionInvoice>
 {
@@ -92,7 +92,7 @@ public sealed class CommissionInvoiceConfiguration : IEntityTypeConfiguration<Co
 }
 
 /// <summary>
-/// Entity Framework configuration mapping rules for the GatewayPriceMapping entity.
+/// Entity Framework configuration defining tables, database indexes, maximum string lengths, decimal precisions, and foreign key relations for GatewayPriceMapping records.
 /// </summary>
 public sealed class GatewayPriceMappingConfiguration : IEntityTypeConfiguration<GatewayPriceMapping>
 {

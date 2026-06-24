@@ -7,7 +7,8 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Queries.Menu;
 
 /// <summary>
-/// Handles the execution of the <see cref="GetMyMenuOverrides"/> query.
+/// Executes read operations to resolve the <see cref="GetMyMenuOverrides"/> query.
+/// Fetches target data views from the database repositories, mapping output fields to clean responses.
 /// </summary>
 public sealed class GetMyMenuOverridesQueryHandler
     : IRequestHandler<GetMyMenuOverridesQuery, Result<IReadOnlyList<MenuOverrideDto>>>

@@ -1,7 +1,7 @@
 namespace Plugins.Domain.Enums;
 
 /// <summary>
-/// Defines the visibility and access scope of a plugin definition.
+/// Defines utility methods and parameters for the Plugin Scope component within the identity, billing, or system layers.
 /// </summary>
 public enum PluginScope
 {

@@ -1,7 +1,7 @@
 namespace Identity.Application.DTOs.User;
 
 /// <summary>
-/// Data transfer object representing a bulk users filter request.
+/// Defines utility methods and parameters for the Bulk Users Filter Request component within the identity, billing, or system layers.
 /// </summary>
 public sealed record BulkUsersFilterRequest(
     string? Search = null,

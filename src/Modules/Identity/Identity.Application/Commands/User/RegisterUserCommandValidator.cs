@@ -3,7 +3,7 @@ using FluentValidation;
 namespace Identity.Application.Commands.User;
 
 /// <summary>
-/// Defines the Register User Command Validator type in the Identity module.
+/// Defines utility methods and parameters for the Register User Command Validator component within the identity, billing, or system layers.
 /// </summary>
 public sealed class RegisterUserCommandValidator : AbstractValidator<RegisterUserCommand>
 {

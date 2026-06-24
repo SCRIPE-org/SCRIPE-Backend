@@ -6,7 +6,8 @@ using Core.Application.Common;
 namespace Compliance.Application.Commands.Regulations;
 
 /// <summary>
-/// Command to update regulation.
+/// Command payload record used to execute state changes for update regulation command.
+/// Contains fields such as Id, Code, Name, Jurisdiction.
 /// </summary>
 public sealed record UpdateRegulationCommand(
     Guid Id,

@@ -6,7 +6,8 @@ using Entitlements.Application.DTOs.Onboarding;
 namespace Entitlements.Application.Commands.Onboarding.Questions.CreateOnboardingQuestion;
 
 /// <summary>
-/// Command to create a new OnboardingQuestion with its answer options.
+/// Command payload record used to execute state changes for create onboarding question command.
+/// Contains fields such as Key, EditionCategoryId, QuestionType, MinSelections.
 /// </summary>
 public sealed record CreateOnboardingQuestionCommand(
     string Key,

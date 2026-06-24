@@ -50,7 +50,7 @@ public interface ISamlServerService
 }
 
 /// <summary>
-/// Defines the Saml Authn Request Context type in the Identity module.
+/// Defines utility methods and parameters for the Saml Authn Request Context component within the identity, billing, or system layers.
 /// </summary>
 public class SamlAuthnRequestContext
 {

@@ -6,7 +6,8 @@ using Core.Application.Common;
 namespace Compliance.Application.Commands.DataInventory;
 
 /// <summary>
-/// Command to update data inventory.
+/// Command payload record used to execute state changes for update data inventory command.
+/// Contains fields such as Id, ModuleName, EntityName, FieldName.
 /// </summary>
 public sealed record UpdateDataInventoryCommand(
     Guid Id,

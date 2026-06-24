@@ -6,7 +6,8 @@ using Core.Application.Common;
 namespace Compliance.Application.Commands.Retention;
 
 /// <summary>
-/// Command to delete retention policy.
+/// Command payload record used to execute state changes for delete retention policy command.
+/// Contains fields such as TenantId.
 /// </summary>
 public sealed record DeleteRetentionPolicyCommand(Guid TenantId, Guid PolicyId) : ICommand, IInvalidatesCache
 {

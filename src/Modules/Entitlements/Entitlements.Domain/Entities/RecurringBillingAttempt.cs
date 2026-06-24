@@ -46,7 +46,8 @@ public class RecurringBillingAttempt : AuditableEntity<Guid>
 }
 
 /// <summary>
-/// Domain entity class representing a Recurring Billing Attempt Status.
+/// Domain entity class representing a Recurring Billing Attempt Status record.
+/// Inherits from AuditableEntity to track audit logs (CreatedAt, CreatedBy, UpdatedAt, UpdatedBy, IsDeleted) and optimistic concurrency fields.
 /// </summary>
 public enum RecurringBillingAttemptStatus
 {
@@ -59,7 +60,8 @@ public enum RecurringBillingAttemptStatus
 }
 
 /// <summary>
-/// Domain entity class representing a Recurring Billing Subject Type.
+/// Domain entity class representing a Recurring Billing Subject Type record.
+/// Inherits from AuditableEntity to track audit logs (CreatedAt, CreatedBy, UpdatedAt, UpdatedBy, IsDeleted) and optimistic concurrency fields.
 /// </summary>
 public enum RecurringBillingSubjectType
 {

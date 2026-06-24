@@ -6,7 +6,8 @@ using Core.Application.Common;
 namespace Compliance.Application.Commands.DataInventory;
 
 /// <summary>
-/// Command to delete data inventory.
+/// Command payload record used to execute state changes for delete data inventory command.
+/// Contains fields such as Id.
 /// </summary>
 public sealed record DeleteDataInventoryCommand(Guid Id) : ICommand, IInvalidatesCache
 {

@@ -5,6 +5,7 @@ using Core.Application.Common;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Command to request password reset via email OTP.
+/// Command payload record used to execute state changes for request password reset command.
+/// Contains fields such as Email.
 /// </summary>
 public sealed record RequestPasswordResetCommand(string Email) : ICommand<OtpSendResponse>;

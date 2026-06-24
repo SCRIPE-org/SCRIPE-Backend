@@ -1,7 +1,7 @@
 namespace Compliance.Application.DTOs;
 
 /// <summary>
-/// Data transfer object representing a create regulation request.
+/// Defines utility methods and parameters for the Create Regulation Request component within the identity, billing, or system layers.
 /// </summary>
 public record CreateRegulationRequest(
     string Code,
@@ -14,7 +14,7 @@ public record CreateRegulationRequest(
 );
 
 /// <summary>
-/// Data transfer object representing a update regulation request.
+/// Defines utility methods and parameters for the Update Regulation Request component within the identity, billing, or system layers.
 /// </summary>
 public record UpdateRegulationRequest(
     string Code,
@@ -28,7 +28,7 @@ public record UpdateRegulationRequest(
 { public byte[]? RowVersion { get; set; } }
 
 /// <summary>
-/// Data transfer object representing a add consent purpose request.
+/// Defines utility methods and parameters for the Add Consent Purpose Request component within the identity, billing, or system layers.
 /// </summary>
 public record AddConsentPurposeRequest(
     string Key,
@@ -40,7 +40,7 @@ public record AddConsentPurposeRequest(
 );
 
 /// <summary>
-/// Data transfer object representing a update consent purpose request.
+/// Defines utility methods and parameters for the Update Consent Purpose Request component within the identity, billing, or system layers.
 /// </summary>
 public record UpdateConsentPurposeRequest(
     string Key,

@@ -9,7 +9,7 @@ using FluentValidation;
 namespace Compliance.Application.Validators;
 
 /// <summary>
-/// Defines the Create Retention Policy Command Validator type in the Compliance module.
+/// Defines utility methods and parameters for the Create Retention Policy Command Validator component within the identity, billing, or system layers.
 /// </summary>
 public class CreateRetentionPolicyCommandValidator : AbstractValidator<CreateRetentionPolicyCommand>
 {
@@ -37,7 +37,7 @@ public class CreateRetentionPolicyCommandValidator : AbstractValidator<CreateRet
 }
 
 /// <summary>
-/// Defines the Update Retention Policy Command Validator type in the Compliance module.
+/// Defines utility methods and parameters for the Update Retention Policy Command Validator component within the identity, billing, or system layers.
 /// </summary>
 public class UpdateRetentionPolicyCommandValidator : AbstractValidator<UpdateRetentionPolicyCommand>
 {

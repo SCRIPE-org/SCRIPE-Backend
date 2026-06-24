@@ -8,7 +8,7 @@ using Entitlements.Domain.Entities;
 namespace Entitlements.Application.Mapping;
 
 /// <summary>
-/// Defines the Entitlements Mapping Rule type in the Entitlements module.
+/// Defines utility methods and parameters for the Entitlements Mapping Rule component within the identity, billing, or system layers.
 /// </summary>
 public sealed class EntitlementsMappingRule : IDeclaredObjectMappingRule
 {

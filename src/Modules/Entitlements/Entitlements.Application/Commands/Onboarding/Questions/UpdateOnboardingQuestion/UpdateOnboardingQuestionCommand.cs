@@ -6,7 +6,8 @@ using Entitlements.Application.DTOs.Onboarding;
 namespace Entitlements.Application.Commands.Onboarding.Questions.UpdateOnboardingQuestion;
 
 /// <summary>
-/// Command to update an existing OnboardingQuestion and sync its answer options.
+/// Command payload record used to execute state changes for update onboarding question command.
+/// Contains fields such as Id, Key, EditionCategoryId, QuestionType.
 /// </summary>
 public sealed record UpdateOnboardingQuestionCommand(
     string Id,

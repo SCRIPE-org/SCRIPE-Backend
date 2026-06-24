@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace Compliance.Infrastructure.Persistence.Configurations;
 
 /// <summary>
-/// Entity Framework configuration mapping rules for the ComplianceReport entity.
+/// Entity Framework configuration defining tables, database indexes, maximum string lengths, decimal precisions, and foreign key relations for ComplianceReport records.
 /// </summary>
 public class ComplianceReportConfiguration : IEntityTypeConfiguration<ComplianceReport>
 {

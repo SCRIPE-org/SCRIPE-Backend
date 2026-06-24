@@ -17,7 +17,8 @@ namespace Identity.Application.Commands.TenantDomain;
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>
-/// Handles the execution of the <see cref="AddTenantDomain"/> command.
+/// Executes the business operations for processing the <see cref="AddTenantDomain"/> command.
+/// Integrates with atomic database tracking changes, and ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
 public sealed class AddTenantDomainCommandHandler
     : IRequestHandler<AddTenantDomainCommand, Result<TenantDomainResponse>>

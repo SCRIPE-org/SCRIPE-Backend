@@ -4,7 +4,7 @@ using Identity.Domain.Entities;
 namespace Identity.Domain.Interfaces;
 
 /// <summary>
-/// Repository interface for QR cross-device login sessions.
+/// Interface detailing the abstract methods and method signatures for handling qr login session repository actions.
 /// </summary>
 public interface IQrLoginSessionRepository : IRepository<QrLoginSession, Guid>
 {

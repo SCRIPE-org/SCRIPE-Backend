@@ -10,7 +10,7 @@ using Core.Application.Common;
 namespace Entitlements.Application.Queries.Editions.GetSignupRecommendation;
 
 /// <summary>
-/// Data transfer object representing a signup recommendation result.
+/// Defines utility methods and parameters for the Signup Recommendation Result component within the identity, billing, or system layers.
 /// </summary>
 public sealed record SignupRecommendationResult(
     string RecommendedTier,
@@ -21,7 +21,8 @@ public sealed record SignupRecommendationResult(
 );
 
 /// <summary>
-/// Query to fetch get signup recommendation information.
+/// Query criteria record used to fetch records for get signup recommendation query.
+/// Contains fields such as Vertical, TeamSize, Priorities, Currency.
 /// </summary>
 public sealed record GetSignupRecommendationQuery(
     string? Vertical,
@@ -32,7 +33,8 @@ public sealed record GetSignupRecommendationQuery(
 ) : IQuery<Result<SignupRecommendationResult>>;
 
 /// <summary>
-/// Handles the execution of the <see cref="GetSignupRecommendation"/> query.
+/// Executes read operations to resolve the <see cref="GetSignupRecommendation"/> query.
+/// Fetches target data views from the database repositories, mapping output fields to clean responses.
 /// </summary>
 public sealed class GetSignupRecommendationQueryHandler(
     IPublicEditionProvider editionProvider

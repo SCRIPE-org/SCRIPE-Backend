@@ -5,7 +5,7 @@ using FluentValidation;
 namespace Entitlements.Application.Commands.UserSubscriptions.RenewUserSubscription;
 
 /// <summary>
-/// Defines the Renew User Subscription Command Validator type in the Entitlements module.
+/// Defines utility methods and parameters for the Renew User Subscription Command Validator component within the identity, billing, or system layers.
 /// </summary>
 public sealed class RenewUserSubscriptionCommandValidator
     : AbstractValidator<RenewUserSubscriptionCommand>

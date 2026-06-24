@@ -1,7 +1,8 @@
 namespace Compliance.Application.Commands.Dsr;
 
 /// <summary>
-/// Command to review dsr.
+/// Command payload record used to execute state changes for review dsr command.
+/// Contains fields such as DsrId, IsApproved, ReviewingAdminId, Resolution.
 /// </summary>
 public sealed record ReviewDsrCommand(
     Guid DsrId,

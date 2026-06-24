@@ -5,7 +5,8 @@ using Core.Application.Common;
 namespace Compliance.Application.Queries.Consent;
 
 /// <summary>
-/// Handles the execution of the <see cref="GetConsentAnalytics"/> query.
+/// Executes read operations to resolve the <see cref="GetConsentAnalytics"/> query.
+/// Fetches target data views from the database repositories, mapping output fields to clean responses.
 /// </summary>
 public sealed class GetConsentAnalyticsQueryHandler(
     IConsentSnapshotRepository snapshotRepo,

@@ -5,7 +5,7 @@ using FluentValidation;
 namespace Entitlements.Application.Commands.TenantPlans.DeleteTenantPlan;
 
 /// <summary>
-/// Defines the Delete Tenant Plan Command Validator type in the Entitlements module.
+/// Defines utility methods and parameters for the Delete Tenant Plan Command Validator component within the identity, billing, or system layers.
 /// </summary>
 public sealed class DeleteTenantPlanCommandValidator : AbstractValidator<DeleteTenantPlanCommand>
 {

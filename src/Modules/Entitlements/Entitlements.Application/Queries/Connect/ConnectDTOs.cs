@@ -8,7 +8,7 @@ namespace Entitlements.Application.Queries.Connect;
 
 
 /// <summary>
-/// Data transfer object representing a connect account response.
+/// Defines utility methods and parameters for the Connect Account Response component within the identity, billing, or system layers.
 /// </summary>
 public sealed record ConnectAccountResponse(
     string Id,
@@ -33,7 +33,7 @@ public sealed record ConnectAccountResponse(
 );
 
 /// <summary>
-/// Data transfer object representing a connect account list response.
+/// Defines utility methods and parameters for the Connect Account List Response component within the identity, billing, or system layers.
 /// </summary>
 public sealed record ConnectAccountListResponse(
     string Id,
@@ -50,7 +50,7 @@ public sealed record ConnectAccountListResponse(
 );
 
 /// <summary>
-/// Data transfer object representing a commission response.
+/// Defines utility methods and parameters for the Commission Response component within the identity, billing, or system layers.
 /// </summary>
 public sealed record CommissionResponse(
     string Id,
@@ -70,7 +70,7 @@ public sealed record CommissionResponse(
 );
 
 /// <summary>
-/// Data transfer object representing a commission dashboard response.
+/// Defines utility methods and parameters for the Commission Dashboard Response component within the identity, billing, or system layers.
 /// </summary>
 public sealed record CommissionDashboardResponse(
     decimal TotalCommission,
@@ -83,7 +83,7 @@ public sealed record CommissionDashboardResponse(
 );
 
 /// <summary>
-/// Defines the Commission Trend Point type in the Entitlements module.
+/// Defines utility methods and parameters for the Commission Trend Point component within the identity, billing, or system layers.
 /// </summary>
 public sealed record CommissionTrendPoint(
     DateTime Date,
@@ -92,7 +92,7 @@ public sealed record CommissionTrendPoint(
 );
 
 /// <summary>
-/// Data transfer object representing a top tenant response.
+/// Defines utility methods and parameters for the Top Tenant Response component within the identity, billing, or system layers.
 /// </summary>
 public sealed record TopTenantResponse(
     string TenantId,
@@ -101,7 +101,7 @@ public sealed record TopTenantResponse(
 );
 
 /// <summary>
-/// Data transfer object representing a payout history response.
+/// Defines utility methods and parameters for the Payout History Response component within the identity, billing, or system layers.
 /// </summary>
 public sealed record PayoutHistoryResponse(
     string TenantId,

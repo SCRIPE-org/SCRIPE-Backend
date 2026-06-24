@@ -4,8 +4,7 @@ using Entitlements.Domain.Entities;
 namespace Entitlements.Domain.Interfaces;
 
 /// <summary>
-/// Repository interface for Tenant Plans (Tier 2).
-/// Scoped to the tenant that owns the plan — callers must enforce TenantId filtering.
+/// Interface detailing the abstract methods and method signatures for handling tenant plan repository actions.
 /// </summary>
 public interface ITenantPlanRepository : IRepository<TenantPlan, Guid>
 {

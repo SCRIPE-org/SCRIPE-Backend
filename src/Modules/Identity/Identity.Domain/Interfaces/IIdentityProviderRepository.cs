@@ -4,8 +4,7 @@ using Identity.Domain.Entities;
 namespace Identity.Domain.Interfaces;
 
 /// <summary>
-/// Repository interface for IdentityProvider entities.
-/// Manages per-tenant OIDC/OAuth2 provider configurations.
+/// Interface detailing the abstract methods and method signatures for handling identity provider repository actions.
 /// </summary>
 public interface IIdentityProviderRepository : IRepository<IdentityProvider, Guid>
 {

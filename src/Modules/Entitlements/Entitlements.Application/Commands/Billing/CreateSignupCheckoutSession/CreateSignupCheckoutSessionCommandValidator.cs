@@ -3,7 +3,7 @@ using FluentValidation;
 namespace Entitlements.Application.Commands.Billing.CreateSignupCheckoutSession;
 
 /// <summary>
-/// Defines the Create Signup Checkout Session Command Validator type in the Entitlements module.
+/// Defines utility methods and parameters for the Create Signup Checkout Session Command Validator component within the identity, billing, or system layers.
 /// </summary>
 public sealed class CreateSignupCheckoutSessionCommandValidator
     : AbstractValidator<CreateSignupCheckoutSessionCommand>

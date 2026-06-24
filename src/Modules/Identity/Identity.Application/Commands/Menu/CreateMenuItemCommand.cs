@@ -5,7 +5,8 @@ using Core.Application.Common;
 namespace Identity.Application.Commands.Menu;
 
 /// <summary>
-/// Command to create a new menu item — invalidates menu cache
+/// Command payload record used to execute state changes for create menu item command.
+/// Contains fields such as Slug, NameEn, NameAr, Href.
 /// </summary>
 public sealed record CreateMenuItemCommand(
     string Slug,

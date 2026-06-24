@@ -7,7 +7,7 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Data transfer object representing a oidc challenge result dto.
+/// Defines utility methods and parameters for the Oidc Challenge Result Dto component within the identity, billing, or system layers.
 /// </summary>
 public sealed record OidcChallengeResultDto(
     string AuthorizationUrl,
@@ -16,7 +16,8 @@ public sealed record OidcChallengeResultDto(
 );
 
 /// <summary>
-/// Command to initiate oidc challenge.
+/// Command payload record used to execute state changes for initiate oidc challenge command.
+/// Contains fields such as ProviderId, CallbackUrl.
 /// </summary>
 public sealed record InitiateOidcChallengeCommand(
     string ProviderId, // Encrypted
@@ -24,7 +25,8 @@ public sealed record InitiateOidcChallengeCommand(
 ) : ICommand<OidcChallengeResultDto>;
 
 /// <summary>
-/// Handles the execution of the <see cref="InitiateOidcChallenge"/> command.
+/// Executes the business operations for processing the <see cref="InitiateOidcChallenge"/> command.
+/// Integrates with ID parameter decryption checks to validate rules, update records, and persist changes.
 /// </summary>
 public sealed class InitiateOidcChallengeCommandHandler
     : IRequestHandler<InitiateOidcChallengeCommand, Result<OidcChallengeResultDto>>

@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Entitlements.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-/// Repository implementation for managing database operations on SignupContentSettings entities.
+/// Defines utility methods and parameters for the Signup Content Settings Repository component within the identity, billing, or system layers.
 /// </summary>
 public class SignupContentSettingsRepository
     : Repository<SignupContentSettings, Guid>, ISignupContentSettingsRepository

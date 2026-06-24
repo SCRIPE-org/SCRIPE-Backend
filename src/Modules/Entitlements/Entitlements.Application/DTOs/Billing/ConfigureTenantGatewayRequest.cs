@@ -4,7 +4,7 @@ using Core.Domain.Enums;
 namespace Entitlements.Application.DTOs.Billing;
 
 /// <summary>
-/// Data transfer object representing a configure tenant gateway request.
+/// Defines utility methods and parameters for the Configure Tenant Gateway Request component within the identity, billing, or system layers.
 /// </summary>
 public record ConfigureTenantGatewayRequest(
     PaymentGatewayType GatewayType,

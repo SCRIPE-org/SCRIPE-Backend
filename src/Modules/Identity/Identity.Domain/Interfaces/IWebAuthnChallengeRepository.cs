@@ -4,7 +4,7 @@ using Identity.Domain.Entities;
 namespace Identity.Domain.Interfaces;
 
 /// <summary>
-/// Repository interface for WebAuthn ceremony challenges.
+/// Interface detailing the abstract methods and method signatures for handling web authn challenge repository actions.
 /// </summary>
 public interface IWebAuthnChallengeRepository : IRepository<WebAuthnChallenge, Guid>
 {

@@ -3,7 +3,7 @@ using Core.Domain.Entities;
 namespace Core.Domain.Abstractions;
 
 /// <summary>
-/// Repository interface for sent email logs (audit trail).
+/// Interface detailing the abstract methods and method signatures for handling sent email log repository actions.
 /// </summary>
 public interface ISentEmailLogRepository
 {

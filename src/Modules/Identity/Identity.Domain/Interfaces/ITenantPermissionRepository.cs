@@ -3,7 +3,7 @@ using Identity.Domain.Entities;
 namespace Identity.Domain.Interfaces;
 
 /// <summary>
-/// Repository interface for TenantPermission entity
+/// Interface detailing the abstract methods and method signatures for handling tenant permission repository actions.
 /// </summary>
 public interface ITenantPermissionRepository
 {

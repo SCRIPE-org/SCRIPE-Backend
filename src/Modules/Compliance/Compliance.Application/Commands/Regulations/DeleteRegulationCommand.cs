@@ -6,7 +6,8 @@ using Core.Application.Common;
 namespace Compliance.Application.Commands.Regulations;
 
 /// <summary>
-/// Command to delete regulation.
+/// Command payload record used to execute state changes for delete regulation command.
+/// Contains fields such as Id.
 /// </summary>
 public sealed record DeleteRegulationCommand(Guid Id) : ICommand, IInvalidatesCache
 {

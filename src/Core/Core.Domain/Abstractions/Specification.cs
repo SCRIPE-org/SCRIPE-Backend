@@ -11,7 +11,7 @@ namespace Core.Domain.Abstractions;
 public abstract class Specification<T> : ISpecification<T>
 {
     /// <summary>
-    /// Defines the specification's filter expression. Must be implemented by all concrete specs.
+    /// Defines utility methods and parameters for the public component within the identity, billing, or system layers.
     /// </summary>
     public abstract Expression<Func<T, bool>> ToExpression();
 

@@ -34,7 +34,7 @@ public interface ITenantPasswordValidator
 }
 
 /// <summary>
-/// Data transfer object representing the password policy settings for a tenant.
+/// Defines utility methods and parameters for the Tenant Password Policy Dto component within the identity, billing, or system layers.
 /// </summary>
 public sealed record TenantPasswordPolicyDto(
     int MinLength,

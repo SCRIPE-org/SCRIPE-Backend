@@ -5,7 +5,7 @@ using Entitlements.Domain.Entities;
 namespace Entitlements.Application.Abstractions;
 
 /// <summary>
-/// Interface defining operations for stripe webhook event processor.
+/// Interface detailing the abstract methods and method signatures for handling stripe webhook event processor actions.
 /// </summary>
 public interface IStripeWebhookEventProcessor
 {

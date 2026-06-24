@@ -9,7 +9,7 @@ using FluentValidation;
 namespace Compliance.Application.Validators;
 
 /// <summary>
-/// Defines the Create Data Inventory Command Validator type in the Compliance module.
+/// Defines utility methods and parameters for the Create Data Inventory Command Validator component within the identity, billing, or system layers.
 /// </summary>
 public class CreateDataInventoryCommandValidator : AbstractValidator<CreateDataInventoryCommand>
 {
@@ -50,7 +50,7 @@ public class CreateDataInventoryCommandValidator : AbstractValidator<CreateDataI
 }
 
 /// <summary>
-/// Defines the Update Data Inventory Command Validator type in the Compliance module.
+/// Defines utility methods and parameters for the Update Data Inventory Command Validator component within the identity, billing, or system layers.
 /// </summary>
 public class UpdateDataInventoryCommandValidator : AbstractValidator<UpdateDataInventoryCommand>
 {

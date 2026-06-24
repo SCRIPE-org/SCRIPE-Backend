@@ -4,7 +4,7 @@ using Entitlements.Domain.Entities;
 namespace Entitlements.Domain.Interfaces;
 
 /// <summary>
-/// Repository interface for Tenant Plan Promotions (Tier 2).
+/// Interface detailing the abstract methods and method signatures for handling tenant plan promotion repository actions.
 /// </summary>
 public interface ITenantPlanPromotionRepository : IRepository<TenantPlanPromotion, Guid>
 {

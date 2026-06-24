@@ -13,7 +13,8 @@ namespace Identity.Application.Queries.UserGroup;
 // ═══════════════════════════════════════════════════════════════
 
 /// <summary>
-/// Handles the execution of the <see cref="GetUserGroupsByTenant"/> query.
+/// Executes read operations to resolve the <see cref="GetUserGroupsByTenant"/> query.
+/// Fetches target data views from the database repositories, mapping output fields to clean responses.
 /// </summary>
 public sealed class GetUserGroupsByTenantQueryHandler
     : IRequestHandler<GetUserGroupsByTenantQuery, Result<IReadOnlyList<UserGroupListItemResponse>>>

@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace Compliance.Infrastructure.Persistence.Configurations;
 
 /// <summary>
-/// Entity Framework configuration mapping rules for the ConsentPurpose entity.
+/// Entity Framework configuration defining tables, database indexes, maximum string lengths, decimal precisions, and foreign key relations for ConsentPurpose records.
 /// </summary>
 public class ConsentPurposeConfiguration : IEntityTypeConfiguration<ConsentPurpose>
 {

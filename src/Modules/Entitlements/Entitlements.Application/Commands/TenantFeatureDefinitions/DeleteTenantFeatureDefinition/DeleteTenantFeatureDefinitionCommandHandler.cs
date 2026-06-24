@@ -10,7 +10,8 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Commands.TenantFeatureDefinitions.DeleteTenantFeatureDefinition;
 
 /// <summary>
-/// Handles the execution of the <see cref="DeleteTenantFeatureDefinition"/> command.
+/// Executes the business operations for processing the <see cref="DeleteTenantFeatureDefinition"/> command.
+/// Integrates with atomic database tracking changes, and ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
 public sealed class DeleteTenantFeatureDefinitionCommandHandler
     : IRequestHandler<DeleteTenantFeatureDefinitionCommand, Result>

@@ -3,9 +3,8 @@ using Marketplace.Domain.Enums;
 namespace Marketplace.Domain.Entities;
 
 /// <summary>
-/// Defines the pricing strategy for an app listing.
-/// Each listing has exactly one pricing configuration which determines
-/// whether the app is free, paid once, subscription-based, or usage-based.
+/// Domain entity class representing a App Pricing record.
+/// Inherits from AuditableEntity to track audit logs (CreatedAt, CreatedBy, UpdatedAt, UpdatedBy, IsDeleted) and optimistic concurrency fields.
 /// </summary>
 public class AppPricing : AuditableEntity<Guid>
 {

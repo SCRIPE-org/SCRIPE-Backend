@@ -4,8 +4,7 @@ using Identity.Domain.Entities;
 namespace Identity.Domain.Interfaces;
 
 /// <summary>
-/// Repository interface for OAuthApplication entities.
-/// Manages third-party OAuth app registrations for the OIDC Server.
+/// Interface detailing the abstract methods and method signatures for handling o auth application repository actions.
 /// </summary>
 public interface IOAuthApplicationRepository : IRepository<OAuthApplication, Guid>
 {

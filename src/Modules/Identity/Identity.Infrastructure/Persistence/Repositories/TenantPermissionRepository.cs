@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Identity.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-/// Repository implementation for managing database operations on TenantPermission entities.
+/// Defines utility methods and parameters for the Tenant Permission Repository component within the identity, billing, or system layers.
 /// </summary>
 public class TenantPermissionRepository : ITenantPermissionRepository
 {

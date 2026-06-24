@@ -13,7 +13,8 @@ namespace Entitlements.Application.Queries.TenantPlans.GetTenantPlans;
 // GET TENANT PLANS (Paginated)
 // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 /// <summary>
-/// Handles the execution of the <see cref="GetTenantPlans"/> query.
+/// Executes read operations to resolve the <see cref="GetTenantPlans"/> query.
+/// Fetches target data views from the database repositories, mapping output fields to clean responses.
 /// </summary>
 public sealed class GetTenantPlansQueryHandler
     : IRequestHandler<GetTenantPlansQuery, Result<PagedResult<TenantPlanListResponse>>>

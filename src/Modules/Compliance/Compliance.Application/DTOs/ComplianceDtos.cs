@@ -6,7 +6,7 @@ namespace Compliance.Application.DTOs;
 // ── Regulation Profiles ──────────────────────────────────────────────────────
 
 /// <summary>
-/// Data transfer object representing a regulation profile response.
+/// Defines utility methods and parameters for the Regulation Profile Response component within the identity, billing, or system layers.
 /// </summary>
 public record RegulationProfileResponse(
     string Id,
@@ -20,7 +20,7 @@ public record RegulationProfileResponse(
 );
 
 /// <summary>
-/// Data transfer object representing a consent purpose response.
+/// Defines utility methods and parameters for the Consent Purpose Response component within the identity, billing, or system layers.
 /// </summary>
 public record ConsentPurposeResponse(
     string Id,
@@ -36,7 +36,7 @@ public record ConsentPurposeResponse(
 // ── Consent ──────────────────────────────────────────────────────────────────
 
 /// <summary>
-/// Data transfer object representing a record consent request.
+/// Defines utility methods and parameters for the Record Consent Request component within the identity, billing, or system layers.
 /// </summary>
 public record RecordConsentRequest(
     string PurposeId,
@@ -48,7 +48,7 @@ public record RecordConsentRequest(
 );
 
 /// <summary>
-/// Data transfer object representing a consent status response.
+/// Defines utility methods and parameters for the Consent Status Response component within the identity, billing, or system layers.
 /// </summary>
 public record ConsentStatusResponse(
     string PurposeId,
@@ -60,7 +60,7 @@ public record ConsentStatusResponse(
 );
 
 /// <summary>
-/// Data transfer object representing a consent analytics response.
+/// Defines utility methods and parameters for the Consent Analytics Response component within the identity, billing, or system layers.
 /// </summary>
 public record ConsentAnalyticsResponse(
     Dictionary<string, double> OptInRates,   // purposeKey → % opted-in
@@ -72,7 +72,7 @@ public record ConsentAnalyticsResponse(
 // ── Data Subject Requests ─────────────────────────────────────────────────────
 
 /// <summary>
-/// Data transfer object representing a submit dsr request.
+/// Defines utility methods and parameters for the Submit Dsr Request component within the identity, billing, or system layers.
 /// </summary>
 public record SubmitDsrRequest(
     DsrRequestType RequestType,
@@ -85,7 +85,7 @@ public record SubmitDsrRequest(
 );
 
 /// <summary>
-/// Data transfer object representing a review dsr request.
+/// Defines utility methods and parameters for the Review Dsr Request component within the identity, billing, or system layers.
 /// </summary>
 public record ReviewDsrRequest(
     bool IsApproved,
@@ -93,7 +93,7 @@ public record ReviewDsrRequest(
 );
 
 /// <summary>
-/// Data transfer object representing a dsr list response.
+/// Defines utility methods and parameters for the Dsr List Response component within the identity, billing, or system layers.
 /// </summary>
 public record DsrListResponse(
     string Id,
@@ -109,7 +109,7 @@ public record DsrListResponse(
 );
 
 /// <summary>
-/// Data transfer object representing a dsr detail response.
+/// Defines utility methods and parameters for the Dsr Detail Response component within the identity, billing, or system layers.
 /// </summary>
 public record DsrDetailResponse(
     string Id,
@@ -134,7 +134,7 @@ public record DsrDetailResponse(
 );
 
 /// <summary>
-/// Data transfer object representing a dsr status history response.
+/// Defines utility methods and parameters for the Dsr Status History Response component within the identity, billing, or system layers.
 /// </summary>
 public record DsrStatusHistoryResponse(
     DsrStatus FromStatus,
@@ -145,7 +145,7 @@ public record DsrStatusHistoryResponse(
 );
 
 /// <summary>
-/// Data transfer object representing a dsr module execution response.
+/// Defines utility methods and parameters for the Dsr Module Execution Response component within the identity, billing, or system layers.
 /// </summary>
 public record DsrModuleExecutionResponse(
     string ModuleName,
@@ -159,7 +159,7 @@ public record DsrModuleExecutionResponse(
 // ── Retention Policies ────────────────────────────────────────────────────────
 
 /// <summary>
-/// Data transfer object representing a retention policy response.
+/// Defines utility methods and parameters for the Retention Policy Response component within the identity, billing, or system layers.
 /// </summary>
 public record RetentionPolicyResponse(
     string Id,
@@ -174,7 +174,7 @@ public record RetentionPolicyResponse(
 );
 
 /// <summary>
-/// Data transfer object representing a update retention policy request.
+/// Defines utility methods and parameters for the Update Retention Policy Request component within the identity, billing, or system layers.
 /// </summary>
 public record UpdateRetentionPolicyRequest(
     string PolicyId,
@@ -185,7 +185,7 @@ public record UpdateRetentionPolicyRequest(
 { public byte[]? RowVersion { get; set; } }
 
 /// <summary>
-/// Data transfer object representing a retention execution response.
+/// Defines utility methods and parameters for the Retention Execution Response component within the identity, billing, or system layers.
 /// </summary>
 public record RetentionExecutionResponse(
     string Id,
@@ -201,7 +201,7 @@ public record RetentionExecutionResponse(
 // ── Compliance Dashboard ──────────────────────────────────────────────────────
 
 /// <summary>
-/// Data transfer object representing a compliance dashboard response.
+/// Defines utility methods and parameters for the Compliance Dashboard Response component within the identity, billing, or system layers.
 /// </summary>
 public record ComplianceDashboardResponse(
     int OpenDsrCount,
@@ -215,7 +215,7 @@ public record ComplianceDashboardResponse(
 );
 
 /// <summary>
-/// Data transfer object representing a regulation coverage response.
+/// Defines utility methods and parameters for the Regulation Coverage Response component within the identity, billing, or system layers.
 /// </summary>
 public record RegulationCoverageResponse(
     string Code,
@@ -225,7 +225,7 @@ public record RegulationCoverageResponse(
 );
 
 /// <summary>
-/// Data transfer object representing a compliance dashboard export response.
+/// Defines utility methods and parameters for the Compliance Dashboard Export Response component within the identity, billing, or system layers.
 /// </summary>
 public record ComplianceDashboardExportResponse(
     string? DownloadUrl,
@@ -236,7 +236,7 @@ public record ComplianceDashboardExportResponse(
 // ── Data Inventory ────────────────────────────────────────────────────────────
 
 /// <summary>
-/// Data transfer object representing a data inventory item response.
+/// Defines utility methods and parameters for the Data Inventory Item Response component within the identity, billing, or system layers.
 /// </summary>
 public record DataInventoryItemResponse(
     string Id,
@@ -253,7 +253,7 @@ public record DataInventoryItemResponse(
 // ── Compliance Reports ────────────────────────────────────────────────────────
 
 /// <summary>
-/// Data transfer object representing a compliance report response.
+/// Defines utility methods and parameters for the Compliance Report Response component within the identity, billing, or system layers.
 /// </summary>
 public record ComplianceReportResponse(
     string Id,
@@ -269,7 +269,7 @@ public record ComplianceReportResponse(
 );
 
 /// <summary>
-/// Data transfer object representing a generate report request.
+/// Defines utility methods and parameters for the Generate Report Request component within the identity, billing, or system layers.
 /// </summary>
 public record GenerateReportRequest(
     string ReportType,

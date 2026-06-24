@@ -1,7 +1,7 @@
 namespace Identity.Application.DTOs.UserGroup;
 
 /// <summary>
-/// Data transfer object representing a bulk user groups action request.
+/// Defines utility methods and parameters for the Bulk User Groups Action Request component within the identity, billing, or system layers.
 /// </summary>
 public class BulkUserGroupsActionRequest
 {

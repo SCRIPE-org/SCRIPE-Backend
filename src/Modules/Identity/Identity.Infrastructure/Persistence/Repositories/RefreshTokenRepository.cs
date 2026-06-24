@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Identity.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-/// Repository implementation for managing database operations on RefreshToken entities.
+/// Defines utility methods and parameters for the Refresh Token Repository component within the identity, billing, or system layers.
 /// </summary>
 public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTokenRepository
 {

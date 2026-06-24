@@ -14,7 +14,7 @@ public sealed class ExternalAuthSettings
 }
 
 /// <summary>
-/// Defines the Google Auth Settings type in the Identity module.
+/// Defines utility methods and parameters for the Google Auth Settings component within the identity, billing, or system layers.
 /// </summary>
 public sealed class GoogleAuthSettings
 {
@@ -23,7 +23,7 @@ public sealed class GoogleAuthSettings
 }
 
 /// <summary>
-/// Defines the Facebook Auth Settings type in the Identity module.
+/// Defines utility methods and parameters for the Facebook Auth Settings component within the identity, billing, or system layers.
 /// </summary>
 public sealed class FacebookAuthSettings
 {
@@ -32,7 +32,7 @@ public sealed class FacebookAuthSettings
 }
 
 /// <summary>
-/// Defines the Apple Auth Settings type in the Identity module.
+/// Defines utility methods and parameters for the Apple Auth Settings component within the identity, billing, or system layers.
 /// </summary>
 public sealed class AppleAuthSettings
 {
@@ -43,7 +43,7 @@ public sealed class AppleAuthSettings
 }
 
 /// <summary>
-/// Defines the Microsoft Auth Settings type in the Identity module.
+/// Defines utility methods and parameters for the Microsoft Auth Settings component within the identity, billing, or system layers.
 /// </summary>
 public sealed class MicrosoftAuthSettings
 {

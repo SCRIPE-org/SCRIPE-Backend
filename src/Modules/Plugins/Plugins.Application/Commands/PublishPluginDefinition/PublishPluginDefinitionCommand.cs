@@ -1,12 +1,8 @@
 namespace Plugins.Application.Commands.PublishPluginDefinition;
 
 /// <summary>
-/// Command to publish a plugin definition, making it available in the tenant catalog.
-///
-/// Business Rules:
-///   - Only Draft or Approved definitions can be published.
-///   - Already-published definitions return a validation error.
-///   - Platform-admin only — requires "plugins_definition.create" permission.
+/// Command payload record used to execute state changes for publish plugin definition command.
+/// Contains fields such as Id.
 /// </summary>
 public sealed record PublishPluginDefinitionCommand(
     /// <summary>The unique identifier of the plugin definition to publish.</summary>

@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Identity.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-/// Repository interface for managing database operations on dentityProvider entities.
+/// Defines utility methods and parameters for the Identity Provider Repository component within the identity, billing, or system layers.
 /// </summary>
 public class IdentityProviderRepository
     : Repository<IdentityProvider, Guid>,

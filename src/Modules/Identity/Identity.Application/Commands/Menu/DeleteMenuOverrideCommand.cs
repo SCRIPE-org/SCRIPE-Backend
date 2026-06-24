@@ -6,8 +6,8 @@ using Core.Application.Common;
 namespace Identity.Application.Commands.Menu;
 
 /// <summary>
-/// Command to delete a menu override by its ID.
-/// Invalidates the MenuItems cache so the tree re-fetches fresh data.
+/// Command payload record used to execute state changes for delete menu override command.
+/// Contains fields such as Id, RequiredFeatureName.
 /// </summary>
 public sealed record DeleteMenuOverrideCommand(Guid Id)
     : ICommand,

@@ -7,7 +7,8 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Commands.SignupContent.UpdateSignupWelcomeContent;
 
 /// <summary>
-/// Handles the execution of the <see cref="UpdateSignupWelcomeContent"/> command.
+/// Executes the business operations for processing the <see cref="UpdateSignupWelcomeContent"/> command.
+/// Integrates with atomic database tracking changes to validate rules, update records, and persist changes.
 /// </summary>
 public sealed class UpdateSignupWelcomeContentCommandHandler
     : IRequestHandler<UpdateSignupWelcomeContentCommand, Result>

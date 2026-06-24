@@ -5,7 +5,8 @@ using Core.Application.Common;
 namespace Compliance.Application.Commands.Consent;
 
 /// <summary>
-/// Command to record consent.
+/// Command payload record used to execute state changes for record consent command.
+/// Contains fields such as TenantId, SubjectId, PurposeId, ConsentVersion.
 /// </summary>
 public sealed record RecordConsentCommand(
     Guid TenantId,

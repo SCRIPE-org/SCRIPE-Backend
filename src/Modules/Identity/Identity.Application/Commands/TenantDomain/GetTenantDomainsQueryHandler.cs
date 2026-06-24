@@ -16,7 +16,8 @@ namespace Identity.Application.Commands.TenantDomain;
 // ═══════════════════════════════════════════════════════════════
 
 /// <summary>
-/// Handles the execution of the <see cref="GetTenantDomains"/> query.
+/// Executes read operations to resolve the <see cref="GetTenantDomains"/> query.
+/// Fetches target data views from the database repositories, mapping output fields to clean responses.
 /// </summary>
 public sealed class GetTenantDomainsQueryHandler
     : IRequestHandler<GetTenantDomainsQuery, Result<TenantDomainsListResponse>>

@@ -3,7 +3,7 @@ using Core.Domain.Entities;
 namespace Core.Domain.Abstractions;
 
 /// <summary>
-/// Repository interface for message templates (email/SMS).
+/// Interface detailing the abstract methods and method signatures for handling message template repository actions.
 /// </summary>
 public interface IMessageTemplateRepository
 {

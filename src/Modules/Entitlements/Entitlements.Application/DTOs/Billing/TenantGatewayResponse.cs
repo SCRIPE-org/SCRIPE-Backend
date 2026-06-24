@@ -4,7 +4,7 @@ using Core.Domain.Enums;
 namespace Entitlements.Application.DTOs.Billing;
 
 /// <summary>
-/// Data transfer object representing a tenant gateway response.
+/// Defines utility methods and parameters for the Tenant Gateway Response component within the identity, billing, or system layers.
 /// </summary>
 public record TenantGatewayResponse(
     Guid Id,

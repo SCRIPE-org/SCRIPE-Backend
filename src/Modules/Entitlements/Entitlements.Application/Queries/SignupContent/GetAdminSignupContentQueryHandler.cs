@@ -6,7 +6,8 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Queries.SignupContent;
 
 /// <summary>
-/// Handles the execution of the <see cref="GetAdminSignupContent"/> query.
+/// Executes read operations to resolve the <see cref="GetAdminSignupContent"/> query.
+/// Fetches target data views from the database repositories, mapping output fields to clean responses.
 /// </summary>
 public sealed class GetAdminSignupContentQueryHandler
     : IRequestHandler<GetAdminSignupContentQuery, Result<AdminSignupContentDto>>

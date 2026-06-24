@@ -6,7 +6,8 @@ using Core.Application.Common;
 namespace Compliance.Application.Commands.Regulations;
 
 /// <summary>
-/// Command to update consent purpose.
+/// Command payload record used to execute state changes for update consent purpose command.
+/// Contains fields such as PurposeId, Key, Name, Description.
 /// </summary>
 public sealed record UpdateConsentPurposeCommand(
     Guid PurposeId,

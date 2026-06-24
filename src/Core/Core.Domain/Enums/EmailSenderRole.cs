@@ -1,15 +1,7 @@
 namespace Core.Domain.Enums;
 
 /// <summary>
-/// Defines the logical sender identity for outbound email.
-/// Each role maps to a distinct Google Workspace group alias while
-/// sharing a single authenticated SMTP account (admin-seif@scripe.org).
-///
-/// Role → From address mapping is configured in appsettings.json
-/// under <c>Email:Senders:{Role}</c>.
-///
-/// Gmail Workspace "Send As" or Group aliases let admin-seif@scripe.org
-/// send on behalf of any alias — no additional passwords required.
+/// Defines utility methods and parameters for the Email Sender Role component within the identity, billing, or system layers.
 /// </summary>
 public enum EmailSenderRole
 {

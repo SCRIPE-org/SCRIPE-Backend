@@ -6,7 +6,8 @@ using Core.Application.Common;
 namespace Compliance.Application.Queries.Reports;
 
 /// <summary>
-/// Handles the execution of the <see cref="GetComplianceReports"/> query.
+/// Executes read operations to resolve the <see cref="GetComplianceReports"/> query.
+/// Fetches target data views from the database repositories, mapping output fields to clean responses.
 /// </summary>
 public sealed class GetComplianceReportsQueryHandler(
     IComplianceReportRepository reportRepo,

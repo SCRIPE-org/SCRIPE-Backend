@@ -8,8 +8,8 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Commands.RecycleBin;
 
 /// <summary>
-/// Command to bulk-restore soft-deleted items from the recycle bin.
-/// Each item is identified by its entity type and encrypted ID.
+/// Command payload record used to execute state changes for bulk restore deleted items command.
+/// Contains fields such as RequiredFeatureName, EntityType.
 /// </summary>
 public sealed record BulkRestoreDeletedItemsCommand(List<BulkRestoreItem> Items)
     : ICommand<int>,
@@ -19,7 +19,7 @@ public sealed record BulkRestoreDeletedItemsCommand(List<BulkRestoreItem> Items)
 }
 
 /// <summary>
-/// Defines the Bulk Restore Item type in the Identity module.
+/// Defines utility methods and parameters for the Bulk Restore Item component within the identity, billing, or system layers.
 /// </summary>
 public sealed record BulkRestoreItem(string EntityType, string Id, bool RestoreAdmins = false);
 

@@ -12,6 +12,6 @@ public sealed record RequestMagicLinkLoginCommand(
 ) : ICommand<MagicLinkRequestResult>;
 
 /// <summary>
-/// Data transfer object representing a magic link request result.
+/// Defines utility methods and parameters for the Magic Link Request Result component within the identity, billing, or system layers.
 /// </summary>
 public sealed record MagicLinkRequestResult(bool Sent);

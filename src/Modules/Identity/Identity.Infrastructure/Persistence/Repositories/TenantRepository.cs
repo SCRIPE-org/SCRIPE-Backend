@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore.Metadata;
 namespace Identity.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-/// Repository implementation for managing database operations on Tenant entities.
+/// Defines utility methods and parameters for the Tenant Repository component within the identity, billing, or system layers.
 /// </summary>
 public class TenantRepository : Repository<Tenant, Guid>, ITenantRepository
 {

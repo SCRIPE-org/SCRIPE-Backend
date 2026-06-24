@@ -10,7 +10,8 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Queries.Promotions.GetTenantPlanPromotions;
 
 /// <summary>
-/// Handles the execution of the <see cref="GetTenantPlanPromotions"/> query.
+/// Executes read operations to resolve the <see cref="GetTenantPlanPromotions"/> query.
+/// Fetches target data views from the database repositories, mapping output fields to clean responses.
 /// </summary>
 public sealed class GetTenantPlanPromotionsQueryHandler
     : IRequestHandler<GetTenantPlanPromotionsQuery, Result<PagedResult<TenantPlanPromotionListResponse>>>

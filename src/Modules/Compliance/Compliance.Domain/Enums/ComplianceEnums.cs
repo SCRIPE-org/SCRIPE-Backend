@@ -1,7 +1,7 @@
 namespace Compliance.Domain.Enums;
 
 /// <summary>
-/// Enumeration defining the Subject Type states.
+/// Defines utility methods and parameters for the Subject Type component within the identity, billing, or system layers.
 /// </summary>
 public enum SubjectType
 {
@@ -10,7 +10,7 @@ public enum SubjectType
 }
 
 /// <summary>
-/// Enumeration defining the Consent Action states.
+/// Defines utility methods and parameters for the Consent Action component within the identity, billing, or system layers.
 /// </summary>
 public enum ConsentAction
 {
@@ -19,7 +19,7 @@ public enum ConsentAction
 }
 
 /// <summary>
-/// Enumeration defining the Dsr Request Type states.
+/// Defines utility methods and parameters for the Dsr Request Type component within the identity, billing, or system layers.
 /// </summary>
 public enum DsrRequestType
 {
@@ -30,7 +30,7 @@ public enum DsrRequestType
 }
 
 /// <summary>
-/// Enumeration defining the Dsr Status states.
+/// Defines utility methods and parameters for the Dsr Status component within the identity, billing, or system layers.
 /// </summary>
 public enum DsrStatus
 {
@@ -45,7 +45,7 @@ public enum DsrStatus
 }
 
 /// <summary>
-/// Enumeration defining the Retention Category states.
+/// Defines utility methods and parameters for the Retention Category component within the identity, billing, or system layers.
 /// </summary>
 public enum RetentionCategory
 {

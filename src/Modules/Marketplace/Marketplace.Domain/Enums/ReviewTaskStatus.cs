@@ -1,7 +1,7 @@
 namespace Marketplace.Domain.Enums;
 
 /// <summary>
-/// Defines the lifecycle stages of an admin review task for app submissions.
+/// Defines utility methods and parameters for the Review Task Status component within the identity, billing, or system layers.
 /// </summary>
 public enum ReviewTaskStatus
 {

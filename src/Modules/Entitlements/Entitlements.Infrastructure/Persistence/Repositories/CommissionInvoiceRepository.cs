@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Entitlements.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-/// Repository implementation for managing database operations on CommissionInvoice entities.
+/// Defines utility methods and parameters for the Commission Invoice Repository component within the identity, billing, or system layers.
 /// </summary>
 public sealed class CommissionInvoiceRepository : ICommissionInvoiceRepository
 {

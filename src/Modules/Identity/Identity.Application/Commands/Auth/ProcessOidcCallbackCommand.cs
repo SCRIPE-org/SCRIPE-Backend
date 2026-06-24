@@ -11,7 +11,7 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Data transfer object representing a oidc workspace dto.
+/// Defines utility methods and parameters for the Oidc Workspace Dto component within the identity, billing, or system layers.
 /// </summary>
 public sealed record OidcWorkspaceDto(
     string TenantId,
@@ -25,7 +25,7 @@ public sealed record OidcWorkspaceDto(
 );
 
 /// <summary>
-/// Data transfer object representing a oidc auth result.
+/// Defines utility methods and parameters for the Oidc Auth Result component within the identity, billing, or system layers.
 /// </summary>
 public sealed record OidcAuthResult(
     bool RequiresWorkspaceSelection,
@@ -47,7 +47,8 @@ public sealed record OidcAuthResult(
 );
 
 /// <summary>
-/// Command to process oidc callback.
+/// Command payload record used to execute state changes for process oidc callback command.
+/// Contains fields such as ProviderId, Code, CodeVerifier, State.
 /// </summary>
 public sealed record ProcessOidcCallbackCommand(
     string ProviderId, // Encrypted
@@ -59,7 +60,8 @@ public sealed record ProcessOidcCallbackCommand(
 ) : ICommand<OidcAuthResult>;
 
 /// <summary>
-/// Handles the execution of the <see cref="ProcessOidcCallback"/> command.
+/// Executes the business operations for processing the <see cref="ProcessOidcCallback"/> command.
+/// Integrates with atomic database tracking changes, and ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
 public sealed class ProcessOidcCallbackCommandHandler
     : IRequestHandler<ProcessOidcCallbackCommand, Result<OidcAuthResult>>

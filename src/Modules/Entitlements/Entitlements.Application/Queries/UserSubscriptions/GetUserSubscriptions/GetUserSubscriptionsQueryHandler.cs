@@ -10,7 +10,8 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Queries.UserSubscriptions.GetUserSubscriptions;
 
 /// <summary>
-/// Handles the execution of the <see cref="GetUserSubscriptions"/> query.
+/// Executes read operations to resolve the <see cref="GetUserSubscriptions"/> query.
+/// Fetches target data views from the database repositories, mapping output fields to clean responses.
 /// </summary>
 public sealed class GetUserSubscriptionsQueryHandler
     : IRequestHandler<GetUserSubscriptionsQuery, Result<PagedResult<UserSubscriptionListResponse>>>

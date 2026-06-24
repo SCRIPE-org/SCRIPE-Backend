@@ -6,7 +6,8 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Commands.SignupContent.SetSignupContentMode;
 
 /// <summary>
-/// Handles the execution of the <see cref="SetSignupContentMode"/> command.
+/// Executes the business operations for processing the <see cref="SetSignupContentMode"/> command.
+/// Integrates with atomic database tracking changes, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
 public sealed class SetSignupContentModeCommandHandler
     : IRequestHandler<SetSignupContentModeCommand, Result>

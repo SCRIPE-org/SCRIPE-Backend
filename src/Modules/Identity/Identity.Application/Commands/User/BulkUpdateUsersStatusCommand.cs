@@ -4,7 +4,8 @@ using Core.Application.Common;
 namespace Identity.Application.Commands.User;
 
 /// <summary>
-/// Command to bulk update users status.
+/// Command payload record used to execute state changes for bulk update users status command.
+/// Contains fields such as IsActive, Search, CurrentStatus.
 /// </summary>
 public sealed record BulkUpdateUsersStatusCommand(
     IEnumerable<Guid>? Ids,

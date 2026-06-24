@@ -7,7 +7,8 @@ using Core.Application.Common;
 namespace Entitlements.Application.Commands.EditionCategories.CreateEditionCategory;
 
 /// <summary>
-/// Command to create a new edition category.
+/// Command payload record used to execute state changes for create edition category command.
+/// Contains fields such as Name, DisplayNameEn, DisplayNameAr, Description.
 /// </summary>
 public sealed record CreateEditionCategoryCommand(
     string Name,

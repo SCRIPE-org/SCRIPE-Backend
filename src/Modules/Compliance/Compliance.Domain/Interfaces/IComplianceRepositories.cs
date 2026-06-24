@@ -5,7 +5,7 @@ using Core.Domain.Abstractions;
 namespace Compliance.Domain.Interfaces;
 
 /// <summary>
-/// Repository interface for managing database operations on RegulationProfile entities.
+/// Interface detailing the abstract methods and method signatures for handling regulation profile repository actions.
 /// </summary>
 public interface IRegulationProfileRepository : IRepository<RegulationProfile, Guid>
 {
@@ -14,7 +14,7 @@ public interface IRegulationProfileRepository : IRepository<RegulationProfile, G
 }
 
 /// <summary>
-/// Repository interface for managing database operations on ConsentPurpose entities.
+/// Interface detailing the abstract methods and method signatures for handling consent purpose repository actions.
 /// </summary>
 public interface IConsentPurposeRepository : IRepository<ConsentPurpose, Guid>
 {
@@ -23,7 +23,7 @@ public interface IConsentPurposeRepository : IRepository<ConsentPurpose, Guid>
 }
 
 /// <summary>
-/// Repository interface for managing database operations on ConsentRecord entities.
+/// Interface detailing the abstract methods and method signatures for handling consent record repository actions.
 /// </summary>
 public interface IConsentRecordRepository : IRepository<ConsentRecord, Guid>
 {
@@ -32,7 +32,7 @@ public interface IConsentRecordRepository : IRepository<ConsentRecord, Guid>
 }
 
 /// <summary>
-/// Repository interface for managing database operations on ConsentSnapshot entities.
+/// Interface detailing the abstract methods and method signatures for handling consent snapshot repository actions.
 /// </summary>
 public interface IConsentSnapshotRepository : IRepository<ConsentSnapshot, Guid>
 {
@@ -54,7 +54,7 @@ public interface IConsentSnapshotRepository : IRepository<ConsentSnapshot, Guid>
 }
 
 /// <summary>
-/// Repository interface for managing database operations on DataSubjectRequest entities.
+/// Interface detailing the abstract methods and method signatures for handling data subject request repository actions.
 /// </summary>
 public interface IDataSubjectRequestRepository : IRepository<DataSubjectRequest, Guid>
 {
@@ -73,7 +73,7 @@ public interface IDataSubjectRequestRepository : IRepository<DataSubjectRequest,
 }
 
 /// <summary>
-/// Repository interface for managing database operations on DsrModuleExecution entities.
+/// Interface detailing the abstract methods and method signatures for handling dsr module execution repository actions.
 /// </summary>
 public interface IDsrModuleExecutionRepository : IRepository<DsrModuleExecution, Guid>
 {
@@ -82,7 +82,7 @@ public interface IDsrModuleExecutionRepository : IRepository<DsrModuleExecution,
 }
 
 /// <summary>
-/// Repository interface for managing database operations on RetentionPolicy entities.
+/// Interface detailing the abstract methods and method signatures for handling retention policy repository actions.
 /// </summary>
 public interface IRetentionPolicyRepository : IRepository<RetentionPolicy, Guid>
 {
@@ -91,7 +91,7 @@ public interface IRetentionPolicyRepository : IRepository<RetentionPolicy, Guid>
 }
 
 /// <summary>
-/// Repository interface for managing database operations on RetentionExecution entities.
+/// Interface detailing the abstract methods and method signatures for handling retention execution repository actions.
 /// </summary>
 public interface IRetentionExecutionRepository : IRepository<RetentionExecution, Guid>
 {
@@ -99,7 +99,7 @@ public interface IRetentionExecutionRepository : IRepository<RetentionExecution,
 }
 
 /// <summary>
-/// Repository interface for managing database operations on DataInventory entities.
+/// Interface detailing the abstract methods and method signatures for handling data inventory repository actions.
 /// </summary>
 public interface IDataInventoryRepository : IRepository<DataInventoryItem, Guid>
 {
@@ -119,7 +119,7 @@ public interface IDataInventoryRepository : IRepository<DataInventoryItem, Guid>
 
 
 /// <summary>
-/// Repository interface for managing database operations on ComplianceReport entities.
+/// Interface detailing the abstract methods and method signatures for handling compliance report repository actions.
 /// </summary>
 public interface IComplianceReportRepository : IRepository<ComplianceReport, Guid>
 {

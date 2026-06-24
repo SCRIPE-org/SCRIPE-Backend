@@ -7,7 +7,8 @@ using Core.Application.Common;
 namespace Compliance.Application.Queries.Dashboard;
 
 /// <summary>
-/// Handles the execution of the <see cref="GetComplianceDashboard"/> query.
+/// Executes read operations to resolve the <see cref="GetComplianceDashboard"/> query.
+/// Fetches target data views from the database repositories, mapping output fields to clean responses.
 /// </summary>
 public sealed class GetComplianceDashboardQueryHandler(
     IDataSubjectRequestRepository dsrRepo,

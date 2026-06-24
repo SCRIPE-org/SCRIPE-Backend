@@ -4,7 +4,7 @@ using Core.Domain.Enums;
 namespace Entitlements.Application.DTOs;
 
 /// <summary>
-/// Data transfer object representing a commission invoice response.
+/// Defines utility methods and parameters for the Commission Invoice Response component within the identity, billing, or system layers.
 /// </summary>
 public record CommissionInvoiceResponse(
     Guid Id,

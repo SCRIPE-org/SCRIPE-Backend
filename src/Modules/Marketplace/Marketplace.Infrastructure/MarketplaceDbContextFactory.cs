@@ -97,7 +97,7 @@ public abstract class BaseMarketplaceDbContextFactory<TContext> : IDesignTimeDbC
 }
 
 /// <summary>
-/// Defines the Sql Server Marketplace Db Context Factory type in the Marketplace module.
+/// Defines utility methods and parameters for the Sql Server Marketplace Db Context Factory component within the identity, billing, or system layers.
 /// </summary>
 public class SqlServerMarketplaceDbContextFactory : BaseMarketplaceDbContextFactory
 <SqlServerMarketplaceDbContext>
@@ -113,7 +113,7 @@ public class SqlServerMarketplaceDbContextFactory : BaseMarketplaceDbContextFact
 }
 
 /// <summary>
-/// Defines the Oracle Marketplace Db Context Factory type in the Marketplace module.
+/// Defines utility methods and parameters for the Oracle Marketplace Db Context Factory component within the identity, billing, or system layers.
 /// </summary>
 public class OracleMarketplaceDbContextFactory : BaseMarketplaceDbContextFactory
 <OracleMarketplaceDbContext>
@@ -132,7 +132,7 @@ public class OracleMarketplaceDbContextFactory : BaseMarketplaceDbContextFactory
 }
 
 /// <summary>
-/// Defines the Postgre Sql Marketplace Db Context Factory type in the Marketplace module.
+/// Defines utility methods and parameters for the Postgre Sql Marketplace Db Context Factory component within the identity, billing, or system layers.
 /// </summary>
 public class PostgreSqlMarketplaceDbContextFactory :
 BaseMarketplaceDbContextFactory<PostgreSqlMarketplaceDbContext>

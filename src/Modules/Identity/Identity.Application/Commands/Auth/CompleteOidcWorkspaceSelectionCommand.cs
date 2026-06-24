@@ -10,7 +10,8 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Command to complete oidc workspace selection.
+/// Command payload record used to execute state changes for complete oidc workspace selection command.
+/// Contains fields such as Token, TenantId, IpAddress.
 /// </summary>
 public sealed record CompleteOidcWorkspaceSelectionCommand(
     string Token,
@@ -19,7 +20,8 @@ public sealed record CompleteOidcWorkspaceSelectionCommand(
 ) : ICommand<OidcAuthResult>;
 
 /// <summary>
-/// Handles the execution of the <see cref="CompleteOidcWorkspaceSelection"/> command.
+/// Executes the business operations for processing the <see cref="CompleteOidcWorkspaceSelection"/> command.
+/// Integrates with atomic database tracking changes, and ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
 public sealed class CompleteOidcWorkspaceSelectionCommandHandler
     : IRequestHandler<CompleteOidcWorkspaceSelectionCommand, Result<OidcAuthResult>>

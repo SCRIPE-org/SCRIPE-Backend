@@ -5,7 +5,8 @@ using Core.Application.Common;
 namespace Identity.Application.Commands.Menu;
 
 /// <summary>
-/// Command to set role-level menu item visibility — invalidates menu cache.
+/// Command payload record used to execute state changes for set role menu visibility command.
+/// Contains fields such as RoleId.
 /// </summary>
 public sealed record SetRoleMenuVisibilityCommand(Guid RoleId, Guid MenuItemId, bool IsVisible)
     : ICommand,

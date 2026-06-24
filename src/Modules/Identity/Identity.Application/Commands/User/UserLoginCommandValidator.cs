@@ -3,7 +3,7 @@ using FluentValidation;
 namespace Identity.Application.Commands.User;
 
 /// <summary>
-/// Defines the User Login Command Validator type in the Identity module.
+/// Defines utility methods and parameters for the User Login Command Validator component within the identity, billing, or system layers.
 /// </summary>
 public sealed class UserLoginCommandValidator : AbstractValidator<UserLoginCommand>
 {

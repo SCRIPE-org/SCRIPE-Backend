@@ -3,7 +3,7 @@ using Core.Domain.Abstractions;
 namespace Entitlements.Domain.Interfaces;
 
 /// <summary>
-/// Repository interface for managing database operations on PaymobEventLog entities.
+/// Interface detailing the abstract methods and method signatures for handling paymob event log repository actions.
 /// </summary>
 public interface IPaymobEventLogRepository : IRepository<Entities.PaymobEventLog, Guid>
 {

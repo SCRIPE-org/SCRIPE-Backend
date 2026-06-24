@@ -4,8 +4,7 @@ using Entitlements.Domain.Entities;
 namespace Entitlements.Domain.Interfaces;
 
 /// <summary>
-/// Repository interface for User Subscriptions (Tier 2).
-/// All queries are implicitly scoped to TenantId for data isolation.
+/// Interface detailing the abstract methods and method signatures for handling user subscription repository actions.
 /// </summary>
 public interface IUserSubscriptionRepository : IRepository<UserSubscription, Guid>
 {

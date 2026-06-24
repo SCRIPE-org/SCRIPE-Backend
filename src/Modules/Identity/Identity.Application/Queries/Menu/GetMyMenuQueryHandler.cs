@@ -9,7 +9,8 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Queries.Menu;
 
 /// <summary>
-/// Handles the execution of the <see cref="GetMyMenu"/> query.
+/// Executes read operations to resolve the <see cref="GetMyMenu"/> query.
+/// Queries the database using read-only optimization filters (AsNoTracking) to fetch specific detailed fields without tracking overhead.
 /// </summary>
 public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Result<MyMenuResponse>>
 {

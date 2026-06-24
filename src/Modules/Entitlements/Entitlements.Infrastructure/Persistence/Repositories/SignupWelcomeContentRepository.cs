@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Entitlements.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-/// Repository implementation for the signup welcome screen content.
+/// Defines utility methods and parameters for the Signup Welcome Content Repository component within the identity, billing, or system layers.
 /// </summary>
 public class SignupWelcomeContentRepository
     : Repository<SignupWelcomeContent, Guid>, ISignupWelcomeContentRepository

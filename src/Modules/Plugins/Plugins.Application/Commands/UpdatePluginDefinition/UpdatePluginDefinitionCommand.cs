@@ -5,9 +5,8 @@ using AstraFlow.Mediator;
 namespace Plugins.Application.Commands.UpdatePluginDefinition;
 
 /// <summary>
-/// Command to update the metadata of an existing plugin definition.
-/// Allows updating name, description, tier, scope, and all URL/integration fields.
-/// The plugin Key is immutable once registered.
+/// Command payload record used to execute state changes for update plugin definition command.
+/// Contains fields such as Id, Name, NameAr, Description.
 /// </summary>
 public sealed record UpdatePluginDefinitionCommand(
     /// <summary>The unique identifier of the plugin definition to update.</summary>

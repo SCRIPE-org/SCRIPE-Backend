@@ -5,7 +5,8 @@ using Core.Application.Common;
 namespace Compliance.Application.Queries.Retention;
 
 /// <summary>
-/// Query to fetch get retention executions information.
+/// Query criteria record used to fetch records for get retention executions query.
+/// Contains fields such as TenantId, Page, PageSize.
 /// </summary>
 public sealed record GetRetentionExecutionsQuery(
     Guid TenantId,

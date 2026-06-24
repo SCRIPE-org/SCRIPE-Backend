@@ -17,7 +17,7 @@ public sealed record AdminSignupContentDto(
 );
 
 /// <summary>
-/// Data transfer object representing a admin welcome content dto.
+/// Defines utility methods and parameters for the Admin Welcome Content Dto component within the identity, billing, or system layers.
 /// </summary>
 public sealed record AdminWelcomeContentDto(
     string Id,
@@ -35,7 +35,7 @@ public sealed record AdminWelcomeContentDto(
 );
 
 /// <summary>
-/// Data transfer object representing a admin trust mark dto.
+/// Defines utility methods and parameters for the Admin Trust Mark Dto component within the identity, billing, or system layers.
 /// </summary>
 public sealed record AdminTrustMarkDto(
     string Id,
@@ -51,7 +51,7 @@ public sealed record AdminTrustMarkDto(
 );
 
 /// <summary>
-/// Data transfer object representing a admin customer logo dto.
+/// Defines utility methods and parameters for the Admin Customer Logo Dto component within the identity, billing, or system layers.
 /// </summary>
 public sealed record AdminCustomerLogoDto(
     string Id,

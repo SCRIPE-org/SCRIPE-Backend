@@ -4,8 +4,8 @@ using Core.Application.Common;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Command to verify 2FA code during login.
-/// TenantId enables deterministic tenant-aware admin resolution.
+/// Command payload record used to execute state changes for verify2 f a command.
+/// Contains fields such as Identifier, Password, TwoFactorCode, TenantId.
 /// </summary>
 public sealed record Verify2FACommand(
     string Identifier,

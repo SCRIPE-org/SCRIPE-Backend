@@ -7,7 +7,8 @@ using Core.Application.Common;
 namespace Entitlements.Application.Commands.EditionCategories.DeleteEditionCategory;
 
 /// <summary>
-/// Command to delete an edition category (soft delete).
+/// Command payload record used to execute state changes for delete edition category command.
+/// Contains fields such as Id, WebhookEventType.
 /// </summary>
 public sealed record DeleteEditionCategoryCommand(string Id) : ICommand, IInvalidatesCache, IWebhookEmitter
 {

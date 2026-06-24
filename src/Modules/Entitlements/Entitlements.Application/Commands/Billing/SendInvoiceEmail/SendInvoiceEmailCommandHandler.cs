@@ -13,7 +13,8 @@ using static Core.Application.Emails.ScripeEmailTheme;
 namespace Entitlements.Application.Commands.Billing.SendInvoiceEmail;
 
 /// <summary>
-/// Handles the execution of the <see cref="SendInvoiceEmail"/> command.
+/// Executes the business operations for processing the <see cref="SendInvoiceEmail"/> command.
+/// Integrates with ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
 public sealed class SendInvoiceEmailCommandHandler : IRequestHandler<SendInvoiceEmailCommand, Result>
 {

@@ -5,8 +5,8 @@ using Core.Application.Common;
 namespace Entitlements.Application.Commands.Onboarding.Questions.DeleteOnboardingQuestion;
 
 /// <summary>
-/// Command to soft-delete an OnboardingQuestion.
-/// System-seeded questions are protected from deletion.
+/// Command payload record used to execute state changes for delete onboarding question command.
+/// Contains fields such as Id, WebhookEventType.
 /// </summary>
 public sealed record DeleteOnboardingQuestionCommand(string Id)
     : ICommand, IInvalidatesCache, IWebhookEmitter

@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace Identity.Infrastructure.Persistence.Configurations;
 
 /// <summary>
-/// Entity Framework configuration mapping rules for the OtpCode entity.
+/// Entity Framework configuration defining tables, database indexes, maximum string lengths, decimal precisions, and foreign key relations for OtpCode records.
 /// </summary>
 public class OtpCodeConfiguration : IEntityTypeConfiguration<OtpCode>
 {

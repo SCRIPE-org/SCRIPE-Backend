@@ -14,7 +14,7 @@ namespace Compliance.Infrastructure.Persistence.Repositories;
 //  RegulationProfileRepository
 // ─────────────────────────────────────────────────────────────────────────────
 /// <summary>
-/// Repository implementation for managing database operations on RegulationProfile entities.
+/// Defines utility methods and parameters for the Regulation Profile Repository component within the identity, billing, or system layers.
 /// </summary>
 public class RegulationProfileRepository(ComplianceDbContext context)
     : Repository<RegulationProfile, Guid>(context), IRegulationProfileRepository
@@ -28,7 +28,7 @@ public class RegulationProfileRepository(ComplianceDbContext context)
 //  ConsentPurposeRepository
 // ─────────────────────────────────────────────────────────────────────────────
 /// <summary>
-/// Repository implementation for managing database operations on ConsentPurpose entities.
+/// Defines utility methods and parameters for the Consent Purpose Repository component within the identity, billing, or system layers.
 /// </summary>
 public class ConsentPurposeRepository(ComplianceDbContext context)
     : Repository<ConsentPurpose, Guid>(context), IConsentPurposeRepository
@@ -46,7 +46,7 @@ public class ConsentPurposeRepository(ComplianceDbContext context)
 //  ConsentRecordRepository
 // ─────────────────────────────────────────────────────────────────────────────
 /// <summary>
-/// Repository implementation for managing database operations on ConsentRecord entities.
+/// Defines utility methods and parameters for the Consent Record Repository component within the identity, billing, or system layers.
 /// </summary>
 public class ConsentRecordRepository(ComplianceDbContext context)
     : Repository<ConsentRecord, Guid>(context), IConsentRecordRepository
@@ -65,7 +65,7 @@ public class ConsentRecordRepository(ComplianceDbContext context)
 //  ConsentSnapshotRepository
 // ─────────────────────────────────────────────────────────────────────────────
 /// <summary>
-/// Repository implementation for managing database operations on ConsentSnapshot entities.
+/// Defines utility methods and parameters for the Consent Snapshot Repository component within the identity, billing, or system layers.
 /// </summary>
 public class ConsentSnapshotRepository(ComplianceDbContext context)
     : Repository<ConsentSnapshot, Guid>(context), IConsentSnapshotRepository
@@ -126,7 +126,7 @@ public class ConsentSnapshotRepository(ComplianceDbContext context)
 //  DataSubjectRequestRepository
 // ─────────────────────────────────────────────────────────────────────────────
 /// <summary>
-/// Repository implementation for managing database operations on DataSubjectRequest entities.
+/// Defines utility methods and parameters for the Data Subject Request Repository component within the identity, billing, or system layers.
 /// </summary>
 public class DataSubjectRequestRepository(ComplianceDbContext context)
     : Repository<DataSubjectRequest, Guid>(context), IDataSubjectRequestRepository
@@ -166,7 +166,7 @@ public class DataSubjectRequestRepository(ComplianceDbContext context)
 //  DsrModuleExecutionRepository
 // ─────────────────────────────────────────────────────────────────────────────
 /// <summary>
-/// Repository implementation for managing database operations on DsrModuleExecution entities.
+/// Defines utility methods and parameters for the Dsr Module Execution Repository component within the identity, billing, or system layers.
 /// </summary>
 public class DsrModuleExecutionRepository(ComplianceDbContext context)
     : Repository<DsrModuleExecution, Guid>(context), IDsrModuleExecutionRepository
@@ -184,7 +184,7 @@ public class DsrModuleExecutionRepository(ComplianceDbContext context)
 //  RetentionPolicyRepository
 // ─────────────────────────────────────────────────────────────────────────────
 /// <summary>
-/// Repository implementation for managing database operations on RetentionPolicy entities.
+/// Defines utility methods and parameters for the Retention Policy Repository component within the identity, billing, or system layers.
 /// </summary>
 public class RetentionPolicyRepository(ComplianceDbContext context)
     : Repository<RetentionPolicy, Guid>(context), IRetentionPolicyRepository
@@ -205,7 +205,7 @@ public class RetentionPolicyRepository(ComplianceDbContext context)
 //  RetentionExecutionRepository
 // ─────────────────────────────────────────────────────────────────────────────
 /// <summary>
-/// Repository implementation for managing database operations on RetentionExecution entities.
+/// Defines utility methods and parameters for the Retention Execution Repository component within the identity, billing, or system layers.
 /// </summary>
 public class RetentionExecutionRepository(ComplianceDbContext context)
     : Repository<RetentionExecution, Guid>(context), IRetentionExecutionRepository
@@ -222,7 +222,7 @@ public class RetentionExecutionRepository(ComplianceDbContext context)
 //  DataInventoryRepository
 // ─────────────────────────────────────────────────────────────────────────────
 /// <summary>
-/// Repository implementation for managing database operations on DataInventory entities.
+/// Defines utility methods and parameters for the Data Inventory Repository component within the identity, billing, or system layers.
 /// </summary>
 public class DataInventoryRepository(ComplianceDbContext context)
     : Repository<DataInventoryItem, Guid>(context), IDataInventoryRepository
@@ -281,7 +281,7 @@ public class DataInventoryRepository(ComplianceDbContext context)
 //  ComplianceReportRepository
 // ─────────────────────────────────────────────────────────────────────────────
 /// <summary>
-/// Repository implementation for managing database operations on ComplianceReport entities.
+/// Defines utility methods and parameters for the Compliance Report Repository component within the identity, billing, or system layers.
 /// </summary>
 public class ComplianceReportRepository(ComplianceDbContext context)
     : Repository<ComplianceReport, Guid>(context), IComplianceReportRepository

@@ -5,7 +5,8 @@ using Core.Application.Common;
 namespace Identity.Application.Commands.Menu;
 
 /// <summary>
-/// Command to update an existing menu item — invalidates menu cache
+/// Command payload record used to execute state changes for update menu item command.
+/// Contains fields such as Id, Slug, NameEn, NameAr.
 /// </summary>
 public sealed record UpdateMenuItemCommand(
     Guid Id,

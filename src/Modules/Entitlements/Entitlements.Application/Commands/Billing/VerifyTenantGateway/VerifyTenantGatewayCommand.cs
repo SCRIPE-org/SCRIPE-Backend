@@ -6,6 +6,7 @@ using Core.Application.Common;
 namespace Entitlements.Application.Commands.Billing.VerifyTenantGateway;
 
 /// <summary>
-/// Command to verify tenant gateway.
+/// Command payload record used to execute state changes for verify tenant gateway command.
+/// Contains fields such as TenantId.
 /// </summary>
 public sealed record VerifyTenantGatewayCommand(Guid TenantId, PaymentGatewayType GatewayType) : ICommand<bool>;

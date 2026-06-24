@@ -8,6 +8,7 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Commands.Commissions.WaiveCommissionInvoice;
 
 /// <summary>
-/// Command to waive commission invoice.
+/// Command payload record used to execute state changes for waive commission invoice command.
+/// Contains fields such as InvoiceId.
 /// </summary>
 public sealed record WaiveCommissionInvoiceCommand(string InvoiceId, string Reason) : ICommand;

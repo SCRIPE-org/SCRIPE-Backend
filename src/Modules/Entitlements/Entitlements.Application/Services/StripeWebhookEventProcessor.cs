@@ -11,7 +11,7 @@ using Microsoft.Extensions.Logging;
 namespace Entitlements.Application.Services;
 
 /// <summary>
-/// Defines the Stripe Webhook Event Processor type in the Entitlements module.
+/// Defines utility methods and parameters for the Stripe Webhook Event Processor component within the identity, billing, or system layers.
 /// </summary>
 public sealed class StripeWebhookEventProcessor(
     IStripeEventLogRepository stripeEventLogRepo,

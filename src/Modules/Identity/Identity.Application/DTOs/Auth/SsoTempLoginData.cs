@@ -1,7 +1,7 @@
 namespace Identity.Application.DTOs.Auth;
 
 /// <summary>
-/// Defines the Sso Temp Login Data type in the Identity module.
+/// Defines utility methods and parameters for the Sso Temp Login Data component within the identity, billing, or system layers.
 /// </summary>
 public class SsoTempLoginData
 {

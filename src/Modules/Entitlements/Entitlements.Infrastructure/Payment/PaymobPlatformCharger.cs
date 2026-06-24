@@ -11,7 +11,7 @@ using Microsoft.Extensions.Options;
 namespace Entitlements.Infrastructure.Payment;
 
 /// <summary>
-/// Defines the Paymob Charge Outcome type in the Entitlements module.
+/// Defines utility methods and parameters for the Paymob Charge Outcome component within the identity, billing, or system layers.
 /// </summary>
 public enum PaymobChargeOutcome
 {
@@ -21,7 +21,7 @@ public enum PaymobChargeOutcome
 }
 
 /// <summary>
-/// Defines the Paymob Order State type in the Entitlements module.
+/// Defines utility methods and parameters for the Paymob Order State component within the identity, billing, or system layers.
 /// </summary>
 public enum PaymobOrderState
 {
@@ -34,7 +34,7 @@ public enum PaymobOrderState
 }
 
 /// <summary>
-/// Data transfer object representing a paymob charge result.
+/// Defines utility methods and parameters for the Paymob Charge Result component within the identity, billing, or system layers.
 /// </summary>
 public sealed record PaymobChargeResult(
     PaymobChargeOutcome Outcome,
@@ -45,7 +45,7 @@ public sealed record PaymobChargeResult(
 }
 
 /// <summary>
-/// Defines the Paymob Order Status type in the Entitlements module.
+/// Defines utility methods and parameters for the Paymob Order Status component within the identity, billing, or system layers.
 /// </summary>
 public sealed record PaymobOrderStatus(
     PaymobOrderState State,
@@ -53,7 +53,7 @@ public sealed record PaymobOrderStatus(
     string? FailureReason);
 
 /// <summary>
-/// Interface defining operations for paymob recurring charge client.
+/// Interface detailing the abstract methods and method signatures for handling paymob recurring charge client actions.
 /// </summary>
 public interface IPaymobRecurringChargeClient
 {

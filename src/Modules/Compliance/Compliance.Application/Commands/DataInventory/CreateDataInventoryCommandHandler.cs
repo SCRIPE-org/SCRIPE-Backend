@@ -6,7 +6,8 @@ using Compliance.Domain.Interfaces;
 namespace Compliance.Application.Commands.DataInventory;
 
 /// <summary>
-/// Handles the execution of the <see cref="CreateDataInventory"/> command.
+/// Executes the business operations for processing the <see cref="CreateDataInventory"/> command.
+/// Integrates with atomic database tracking changes to validate rules, update records, and persist changes.
 /// </summary>
 public sealed class CreateDataInventoryCommandHandler(IComplianceUnitOfWork unitOfWork, IDataInventoryRepository repository) : IRequestHandler<CreateDataInventoryCommand, Result<Guid>>
 {

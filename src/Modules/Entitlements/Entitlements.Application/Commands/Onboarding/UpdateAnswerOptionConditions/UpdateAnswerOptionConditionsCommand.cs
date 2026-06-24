@@ -19,7 +19,7 @@ public sealed record UpdateAnswerOptionConditionsCommand(
 }
 
 /// <summary>
-/// Data transfer object representing a answer option condition dto.
+/// Defines utility methods and parameters for the Answer Option Condition Dto component within the identity, billing, or system layers.
 /// </summary>
 public sealed record AnswerOptionConditionDto(
     string DependsOnQuestionKey,

@@ -5,7 +5,8 @@ using Core.Application.Common;
 namespace Compliance.Application.Queries.Reports;
 
 /// <summary>
-/// Query to fetch download compliance report information.
+/// Query criteria record used to fetch records for download compliance report query.
+/// Contains fields such as ReportId, TenantIdEncrypted, Format.
 /// </summary>
 public sealed record DownloadComplianceReportQuery(
     Guid ReportId,

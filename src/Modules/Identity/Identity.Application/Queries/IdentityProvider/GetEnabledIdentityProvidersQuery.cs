@@ -6,7 +6,7 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Queries.IdentityProvider;
 
 /// <summary>
-/// Data transfer object representing a enabled identity provider dto.
+/// Defines utility methods and parameters for the Enabled Identity Provider Dto component within the identity, billing, or system layers.
 /// </summary>
 public sealed record EnabledIdentityProviderDto(
     string Id,
@@ -20,7 +20,8 @@ public sealed record EnabledIdentityProviderDto(
 );
 
 /// <summary>
-/// Query to fetch get enabled identity providers information.
+/// Query criteria record used to fetch records for get enabled identity providers query.
+/// Contains fields such as TenantId, IsAdminFlow, Mode.
 /// </summary>
 public sealed record GetEnabledIdentityProvidersQuery(
     Guid? TenantId,
@@ -29,7 +30,8 @@ public sealed record GetEnabledIdentityProvidersQuery(
 ) : IQuery<Result<IReadOnlyList<EnabledIdentityProviderDto>>>;
 
 /// <summary>
-/// Handles the execution of the <see cref="GetEnabledIdentityProviders"/> query.
+/// Executes read operations to resolve the <see cref="GetEnabledIdentityProviders"/> query.
+/// Fetches target data views from the database repositories, mapping output fields to clean responses.
 /// </summary>
 public sealed class GetEnabledIdentityProvidersQueryHandler
     : IRequestHandler<GetEnabledIdentityProvidersQuery, Result<IReadOnlyList<EnabledIdentityProviderDto>>>

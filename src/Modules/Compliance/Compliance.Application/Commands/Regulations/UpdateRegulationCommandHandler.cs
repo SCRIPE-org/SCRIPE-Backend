@@ -6,7 +6,8 @@ using Core.Application.Common;
 namespace Compliance.Application.Commands.Regulations;
 
 /// <summary>
-/// Handles the execution of the <see cref="UpdateRegulation"/> command.
+/// Executes the business operations for processing the <see cref="UpdateRegulation"/> command.
+/// Integrates with atomic database tracking changes to validate rules, update records, and persist changes.
 /// </summary>
 public sealed class UpdateRegulationCommandHandler(IComplianceUnitOfWork uow, IRegulationProfileRepository repository) : IRequestHandler<UpdateRegulationCommand, Result>
 {

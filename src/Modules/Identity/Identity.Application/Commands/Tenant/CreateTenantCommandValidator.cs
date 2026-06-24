@@ -4,7 +4,7 @@ using FluentValidation;
 namespace Identity.Application.Commands.Tenant;
 
 /// <summary>
-/// Defines the Create Tenant Command Validator type in the Identity module.
+/// Defines utility methods and parameters for the Create Tenant Command Validator component within the identity, billing, or system layers.
 /// </summary>
 public class CreateTenantCommandValidator : AbstractValidator<CreateTenantCommand>
 {

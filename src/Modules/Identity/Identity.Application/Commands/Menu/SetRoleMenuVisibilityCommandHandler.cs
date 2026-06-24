@@ -5,7 +5,8 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Commands.Menu;
 
 /// <summary>
-/// Handles the execution of the <see cref="SetRoleMenuVisibility"/> command.
+/// Executes the business operations for processing the <see cref="SetRoleMenuVisibility"/> command.
+/// Coordinates mutations and saves modifications into repository storage.
 /// </summary>
 public sealed class SetRoleMenuVisibilityCommandHandler
     : IRequestHandler<SetRoleMenuVisibilityCommand, Result>

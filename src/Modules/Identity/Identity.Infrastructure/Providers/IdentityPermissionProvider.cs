@@ -4,7 +4,7 @@ using Core.Application.Abstractions.Seeding;
 namespace Identity.Infrastructure.Persistence.Seeding;
 
 /// <summary>
-/// Defines the Identity Permission Provider type in the Identity module.
+/// Defines utility methods and parameters for the Identity Permission Provider component within the identity, billing, or system layers.
 /// </summary>
 public sealed class IdentityPermissionProvider : IModulePermissionProvider
 {

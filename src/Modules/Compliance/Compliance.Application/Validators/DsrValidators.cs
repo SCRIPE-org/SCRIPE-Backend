@@ -9,7 +9,7 @@ using FluentValidation;
 namespace Compliance.Application.Validators;
 
 /// <summary>
-/// Defines the Submit Dsr Command Validator type in the Compliance module.
+/// Defines utility methods and parameters for the Submit Dsr Command Validator component within the identity, billing, or system layers.
 /// </summary>
 public class SubmitDsrCommandValidator : AbstractValidator<SubmitDsrCommand>
 {
@@ -40,7 +40,7 @@ public class SubmitDsrCommandValidator : AbstractValidator<SubmitDsrCommand>
 }
 
 /// <summary>
-/// Defines the Review Dsr Command Validator type in the Compliance module.
+/// Defines utility methods and parameters for the Review Dsr Command Validator component within the identity, billing, or system layers.
 /// </summary>
 public class ReviewDsrCommandValidator : AbstractValidator<ReviewDsrCommand>
 {
@@ -59,7 +59,7 @@ public class ReviewDsrCommandValidator : AbstractValidator<ReviewDsrCommand>
 }
 
 /// <summary>
-/// Defines the Cancel Dsr Command Validator type in the Compliance module.
+/// Defines utility methods and parameters for the Cancel Dsr Command Validator component within the identity, billing, or system layers.
 /// </summary>
 public class CancelDsrCommandValidator : AbstractValidator<CancelDsrCommand>
 {
@@ -78,7 +78,7 @@ public class CancelDsrCommandValidator : AbstractValidator<CancelDsrCommand>
 }
 
 /// <summary>
-/// Defines the Confirm Erasure Command Validator type in the Compliance module.
+/// Defines utility methods and parameters for the Confirm Erasure Command Validator component within the identity, billing, or system layers.
 /// </summary>
 public class ConfirmErasureCommandValidator : AbstractValidator<ConfirmErasureCommand>
 {

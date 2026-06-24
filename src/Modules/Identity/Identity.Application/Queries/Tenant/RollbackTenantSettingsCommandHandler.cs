@@ -15,7 +15,8 @@ namespace Identity.Application.Queries.Tenant;
 // ═══════════════════════════════════════════════════════════
 
 /// <summary>
-/// Handles the execution of the <see cref="RollbackTenantSettings"/> command.
+/// Executes the business operations for processing the <see cref="RollbackTenantSettings"/> command.
+/// Integrates with atomic database tracking changes, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
 public sealed class RollbackTenantSettingsCommandHandler
     : IRequestHandler<RollbackTenantSettingsCommand, Result>

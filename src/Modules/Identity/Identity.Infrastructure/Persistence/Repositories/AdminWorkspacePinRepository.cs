@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Identity.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-/// Repository implementation for managing database operations on AdminWorkspacePin entities.
+/// Defines utility methods and parameters for the Admin Workspace Pin Repository component within the identity, billing, or system layers.
 /// </summary>
 public class AdminWorkspacePinRepository : IAdminWorkspacePinRepository
 {

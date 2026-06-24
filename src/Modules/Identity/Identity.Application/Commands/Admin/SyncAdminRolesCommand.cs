@@ -13,7 +13,8 @@ public sealed record RoleAssignmentDto(
 );
 
 /// <summary>
-/// Command to sync admin roles.
+/// Command payload record used to execute state changes for sync admin roles command.
+/// Contains fields such as AdminId, ScopeTenantId.
 /// </summary>
 public sealed record SyncAdminRolesCommand(
     string AdminId,
