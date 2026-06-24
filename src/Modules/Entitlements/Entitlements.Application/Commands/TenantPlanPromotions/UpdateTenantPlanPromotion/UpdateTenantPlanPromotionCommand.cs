@@ -26,5 +26,7 @@ public sealed record UpdateTenantPlanPromotionCommand(
     bool IsStackable
 ) : ICommand, IInvalidatesCache
 {
+    public byte[]? RowVersion { get; set; }
+
     public string[] CachePrefixesToInvalidate => ["TenantPlanPromotions:"];
 }

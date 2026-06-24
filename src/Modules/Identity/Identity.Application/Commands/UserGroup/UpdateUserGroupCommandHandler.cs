@@ -13,6 +13,16 @@ namespace Identity.Application.Commands.UserGroup;
 // UPDATE
 // ═══════════════════════════════════════════════════════════════
 
+/// <summary>
+/// Command handler that coordinates updates to existing User Group definitions.
+/// 
+/// Process Flow:
+/// 1. Decrypts the incoming group identifier using <see cref="IIdEncryptionService"/>.
+/// 2. Validates existence of the group record from the repository, returning a localized not-found error if missing.
+/// 3. Updates multi-lingual metadata columns (names and descriptions in English and Arabic) and status options.
+/// 4. Synchronizes group-role associations if roles are included in the request request body.
+/// 5. Commits all database updates atomically using the identity unit of work unit pattern.
+/// </summary>
 public sealed class UpdateUserGroupCommandHandler : IRequestHandler<UpdateUserGroupCommand, Result>
 {
     private readonly IUserGroupRepository _repo;

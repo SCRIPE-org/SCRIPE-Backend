@@ -12,6 +12,10 @@ public sealed record RoleAssignmentDto(
     bool InheritToChildren = true
 );
 
+/// <summary>
+/// Command payload record used to execute state changes for sync admin roles command.
+/// Contains fields such as AdminId, ScopeTenantId.
+/// </summary>
 public sealed record SyncAdminRolesCommand(
     string AdminId,
     IReadOnlyList<RoleAssignmentDto> Assignments,

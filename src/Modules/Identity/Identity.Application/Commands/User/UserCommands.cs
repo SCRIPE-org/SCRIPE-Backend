@@ -1,3 +1,4 @@
+using Core.Application.Caching;
 using Core.Application.Abstractions;
 using AstraFlow.Mediator;
 using Core.Application.Common;
@@ -5,7 +6,8 @@ using Core.Application.Common;
 namespace Identity.Application.Commands.User;
 
 /// <summary>
-/// Command to update user profile
+/// Command payload record used to execute state changes for update user command.
+/// Contains fields such as Id, FirstName, LastName, MiddleName.
 /// </summary>
 public sealed record UpdateUserCommand(
     string Id,
@@ -18,13 +20,18 @@ public sealed record UpdateUserCommand(
     string? Government,
     string? City,
     string? Notes
-) : ICommand, IWebhookEmitter
+) : ICommand, IWebhookEmitter, IInvalidatesCache
 {
+    public byte[]? RowVersion { get; set; }
+
+    public string[] CachePrefixesToInvalidate => ["User:"];
+
     public string WebhookEventType => "user.updated";
 }
 
 /// <summary>
-/// Command to delete user (soft delete)
+/// Command payload record used to execute state changes for delete user command.
+/// Contains fields such as Id, WebhookEventType, Id, ResolveWebhookEventType.
 /// </summary>
 public sealed record DeleteUserCommand(string Id) : ICommand, IWebhookEmitter
 {
@@ -32,7 +39,8 @@ public sealed record DeleteUserCommand(string Id) : ICommand, IWebhookEmitter
 }
 
 /// <summary>
-/// Command to activate/deactivate user
+/// Command payload record used to execute state changes for set user active command.
+/// Contains fields such as Id, ResolveWebhookEventType, Id, RequiredFeatureName.
 /// </summary>
 public sealed record SetUserActiveCommand(string Id, bool IsActive) : ICommand, IWebhookEmitterDynamic
 {
@@ -40,7 +48,8 @@ public sealed record SetUserActiveCommand(string Id, bool IsActive) : ICommand, 
 }
 
 /// <summary>
-/// Command to unlock a locked user account
+/// Command payload record used to execute state changes for unlock user command.
+/// Contains fields such as Id, RequiredFeatureName.
 /// </summary>
 public sealed record UnlockUserCommand(string Id) : ICommand, IRequireFeature
 {

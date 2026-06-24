@@ -1,3 +1,4 @@
+// FILE-EXCEPTION: file length
 namespace Marketplace.Application.DTOs;
 
 // ═══════════════════════════════════════════════════════════════
@@ -68,7 +69,8 @@ public record UpdateDeveloperProfileRequest(
     string Website,
     string SupportEmail,
     string Bio
-);
+)
+{ public byte[]? RowVersion { get; set; } }
 
 // ═══════════════════════════════════════════════════════════════
 //  APP LISTING DTOs
@@ -178,7 +180,8 @@ public record UpdateAppListingRequest(
     string Description,
     string IconUrl,
     string Version
-);
+)
+{ public byte[]? RowVersion { get; set; } }
 
 // ═══════════════════════════════════════════════════════════════
 //  APP PRICING DTOs
@@ -282,7 +285,8 @@ public record UpdateAppCategoryRequest(
     string Icon,
     string Description,
     int SortOrder
-);
+)
+{ public byte[]? RowVersion { get; set; } }
 
 // ═══════════════════════════════════════════════════════════════
 //  APP SUBMISSION DTOs

@@ -2,6 +2,9 @@ using Identity.Domain.Entities;
 
 namespace Identity.Domain.Interfaces;
 
+/// <summary>
+/// Interface detailing the abstract methods and method signatures for handling role permission repository actions.
+/// </summary>
 public interface IRolePermissionRepository
 {
     Task<List<RolePermission>> GetByRoleIdAsync(Guid roleId, CancellationToken ct = default);

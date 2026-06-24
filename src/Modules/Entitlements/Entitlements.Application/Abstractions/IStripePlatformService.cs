@@ -27,6 +27,9 @@ public interface IStripePlatformService
 
 // ── Result DTOs (placed here to keep Application layer Stripe-SDK-free) ──
 
+/// <summary>
+/// Defines utility methods and parameters for the Platform Account Info component within the identity, billing, or system layers.
+/// </summary>
 public sealed record PlatformAccountInfo(
     string AccountId,
     string? BusinessName,
@@ -43,14 +46,23 @@ public sealed record PlatformAccountInfo(
     string? StatementDescriptor
 );
 
+/// <summary>
+/// Defines utility methods and parameters for the Platform Balance Info component within the identity, billing, or system layers.
+/// </summary>
 public sealed record PlatformBalanceInfo(
     List<BalanceAmount> Available,
     List<BalanceAmount> Pending,
     List<BalanceAmount> ConnectReserved
 );
 
+/// <summary>
+/// Defines utility methods and parameters for the Balance Amount component within the identity, billing, or system layers.
+/// </summary>
 public sealed record BalanceAmount(string Currency, long Amount);
 
+/// <summary>
+/// Defines utility methods and parameters for the Platform Balance Transaction component within the identity, billing, or system layers.
+/// </summary>
 public sealed record PlatformBalanceTransaction(
     string Id,
     string Type,
@@ -64,6 +76,9 @@ public sealed record PlatformBalanceTransaction(
     string Status
 );
 
+/// <summary>
+/// Defines utility methods and parameters for the Platform Payout component within the identity, billing, or system layers.
+/// </summary>
 public sealed record PlatformPayout(
     string Id,
     long Amount,
@@ -76,6 +91,9 @@ public sealed record PlatformPayout(
     DateTime Created
 );
 
+/// <summary>
+/// Defines utility methods and parameters for the Platform Stripe Links component within the identity, billing, or system layers.
+/// </summary>
 public sealed record PlatformStripeLinks(
     string Dashboard,
     string Payments,

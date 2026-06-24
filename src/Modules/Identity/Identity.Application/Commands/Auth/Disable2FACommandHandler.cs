@@ -73,7 +73,7 @@ public sealed class Disable2FACommandHandler : IRequestHandler<Disable2FACommand
         {
             codeVerified = admin.VerifyTotpCode(request.TwoFactorCode, _tfaService.VerifyCode);
         }
- 
+
         // If TOTP didn't match, try backup codes
         if (!codeVerified)
         {
@@ -83,12 +83,12 @@ public sealed class Disable2FACommandHandler : IRequestHandler<Disable2FACommand
                 usedBackupCode = true;
             }
         }
- 
+
         if (!codeVerified)
         {
             return Error.Unauthorized(ErrorCodes.TwoFactorInvalidCode, _l["twoFactor.invalidCode"]);
         }
- 
+
         // Clear 2FA data
         admin.DisableTwoFactor();
 

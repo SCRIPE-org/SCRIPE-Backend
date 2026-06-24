@@ -4,6 +4,9 @@ using Microsoft.Extensions.Logging;
 
 namespace Compliance.Infrastructure.Persistence.Seeding;
 
+/// <summary>
+/// Defines utility methods and parameters for the public component within the identity, billing, or system layers.
+/// </summary>
 public static class DataInventorySeeder
 {
     public static async Task EnsureAsync(ComplianceDbContext context, ILogger logger, CancellationToken ct)

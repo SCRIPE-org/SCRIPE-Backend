@@ -1,17 +1,26 @@
 namespace Compliance.Domain.Enums;
 
+/// <summary>
+/// Defines utility methods and parameters for the Subject Type component within the identity, billing, or system layers.
+/// </summary>
 public enum SubjectType
 {
     Admin = 0,
     User = 1,
 }
 
+/// <summary>
+/// Defines utility methods and parameters for the Consent Action component within the identity, billing, or system layers.
+/// </summary>
 public enum ConsentAction
 {
     Granted = 0,
     Withdrawn = 1,
 }
 
+/// <summary>
+/// Defines utility methods and parameters for the Dsr Request Type component within the identity, billing, or system layers.
+/// </summary>
 public enum DsrRequestType
 {
     Export = 0,
@@ -20,6 +29,9 @@ public enum DsrRequestType
     Restriction = 3,
 }
 
+/// <summary>
+/// Defines utility methods and parameters for the Dsr Status component within the identity, billing, or system layers.
+/// </summary>
 public enum DsrStatus
 {
     Pending = 0,
@@ -32,6 +44,9 @@ public enum DsrStatus
     Cancelled = 7,
 }
 
+/// <summary>
+/// Defines utility methods and parameters for the Retention Category component within the identity, billing, or system layers.
+/// </summary>
 public enum RetentionCategory
 {
     UserProfile = 0,

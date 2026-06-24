@@ -50,7 +50,7 @@ public class CommissionInvoicesController : ControllerBase
         [FromQuery] DateTime? toDate = null,
         CancellationToken ct = default)
     {
-        pageSize = Math.Clamp(pageSize, 1, 100);
+        pageSize = Math.Min(pageSize, 100);
         page = Math.Max(page, 1);
 
         if (fromDate.HasValue && toDate.HasValue && (toDate.Value - fromDate.Value).TotalDays > 366)

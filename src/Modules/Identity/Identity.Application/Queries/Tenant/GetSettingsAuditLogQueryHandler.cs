@@ -14,6 +14,10 @@ namespace Identity.Application.Queries.Tenant;
 // GET SETTINGS AUDIT LOG (version history)
 // ═══════════════════════════════════════════════════════════
 
+/// <summary>
+/// Executes read operations to resolve the <see cref="GetSettingsAuditLog"/> query.
+/// Fetches target data views from the database repositories, mapping output fields to clean responses.
+/// </summary>
 public sealed class GetSettingsAuditLogQueryHandler
     : IRequestHandler<GetSettingsAuditLogQuery, Result<PagedResult<SettingsAuditLogEntry>>>
 {

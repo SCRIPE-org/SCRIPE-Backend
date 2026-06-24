@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Defines utility methods and parameters for the Workspace Repository component within the identity, billing, or system layers.
+/// </summary>
 public class WorkspaceRepository : Repository<Workspace, Guid>, IWorkspaceRepository
 {
     public WorkspaceRepository(IdentityDbContext context)

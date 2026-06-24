@@ -65,6 +65,7 @@ public class ComplianceRetentionController(ISender mediator, ICurrentUser curren
         [FromQuery] int pageSize = 20,
         CancellationToken ct = default)
     {
+        pageSize = Math.Min(pageSize, 100);
         var tenantId = currentUser.TenantId ?? Guid.Empty;
         var result = await mediator.Send(new GetRetentionExecutionsQuery(tenantId, page, pageSize), ct);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });

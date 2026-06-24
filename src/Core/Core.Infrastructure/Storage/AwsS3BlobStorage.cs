@@ -27,7 +27,7 @@ public sealed class AwsS3BlobStorage : IBlobStorage
         _settings = settings.Value;
 
         var config = new AmazonS3Config();
-        
+
         if (!string.IsNullOrEmpty(_settings.ConnectionString))
         {
             config.ServiceURL = _settings.ConnectionString;

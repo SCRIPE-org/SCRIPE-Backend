@@ -5,8 +5,8 @@ using Core.Application.Common;
 namespace Entitlements.Application.Commands.Onboarding.Rules.DeleteRecommendationRule;
 
 /// <summary>
-/// Command to soft-delete a RecommendationRule.
-/// System-seeded rules are protected from deletion.
+/// Command payload record used to execute state changes for delete recommendation rule command.
+/// Contains fields such as Id, WebhookEventType.
 /// </summary>
 public sealed record DeleteRecommendationRuleCommand(string Id)
     : ICommand, IInvalidatesCache, IWebhookEmitter

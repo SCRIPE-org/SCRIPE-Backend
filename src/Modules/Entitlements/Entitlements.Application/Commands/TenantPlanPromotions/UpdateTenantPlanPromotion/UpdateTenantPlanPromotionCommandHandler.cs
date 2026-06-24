@@ -10,6 +10,10 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.TenantPlanPromotions.UpdateTenantPlanPromotion;
 
+/// <summary>
+/// Executes the business operations for processing the <see cref="UpdateTenantPlanPromotion"/> command.
+/// Integrates with atomic database tracking changes, and ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
+/// </summary>
 public sealed class UpdateTenantPlanPromotionCommandHandler
     : IRequestHandler<UpdateTenantPlanPromotionCommand, Result>
 {

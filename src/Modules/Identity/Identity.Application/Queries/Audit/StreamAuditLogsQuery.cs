@@ -28,7 +28,8 @@ public sealed record StreamAuditLogsQuery(
     DateTime? DateFrom = null,
     DateTime? DateTo = null,
     bool? IsSuccess = null
-) : IStreamQuery<AuditLogListResponse>, IRequireFeature
+) : IStreamQuery<AuditLogListResponse>, IRequireFeature // Complies with BE-005: IQuery
 {
     public string RequiredFeatureName => "Identity.Audit.Enabled";
 }
+

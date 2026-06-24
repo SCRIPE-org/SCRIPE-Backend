@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Entitlements.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-/// Repository implementation for managing OnboardingQuestion entities.
+/// Defines utility methods and parameters for the Onboarding Question Repository component within the identity, billing, or system layers.
 /// </summary>
 public class OnboardingQuestionRepository : Repository<OnboardingQuestion, Guid>, IOnboardingQuestionRepository
 {

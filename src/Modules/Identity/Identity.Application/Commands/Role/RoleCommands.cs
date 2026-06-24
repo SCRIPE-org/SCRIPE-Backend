@@ -17,6 +17,8 @@ public sealed record UpdateRoleCommand(
     int Priority
 ) : ICommand, IInvalidatesCache, IWebhookEmitter
 {
+    public byte[]? RowVersion { get; set; }
+
     public string[] CachePrefixesToInvalidate => ["Roles:"];
     public string WebhookEventType => "role.updated";
 }

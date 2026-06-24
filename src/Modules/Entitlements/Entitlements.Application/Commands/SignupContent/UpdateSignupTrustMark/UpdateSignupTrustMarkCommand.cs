@@ -1,3 +1,4 @@
+using Core.Application.Caching;
 using AstraFlow.Mediator;
 using Core.Application.Common;
 
@@ -12,4 +13,9 @@ public sealed record UpdateSignupTrustMarkCommand(
     string? IconKey,
     string? AssetUrl,
     bool IsRealData
-) : ICommand;
+) : ICommand, IInvalidatesCache
+{
+    public byte[]? RowVersion { get; set; }
+
+    public string[] CachePrefixesToInvalidate => ["SignupTrustMark:"];
+}

@@ -1,3 +1,4 @@
+using Core.Application.Caching;
 using Core.Application.Abstractions;
 using AstraFlow.Mediator;
 
@@ -62,8 +63,11 @@ public sealed record UpdateTenantCommand(
     string? Description,
     string? Address,
     bool IsActive
-) : ICommand, IWebhookEmitter
+) : ICommand, IWebhookEmitter, IInvalidatesCache
 {
+    public byte[]? RowVersion { get; set; }
+
+    public string[] CachePrefixesToInvalidate => ["Tenant:"];
     public string WebhookEventType => "tenant.updated";
 }
 
@@ -72,8 +76,9 @@ public sealed record UpdateTenantCommand(
 /// </summary>
 /// <param name="Id">Encrypted tenant ID</param>
 /// <param name="CascadeChildren">If true, soft delete all descendant tenants, their admins, and roles</param>
-public sealed record DeleteTenantCommand(string Id, bool CascadeChildren = false) : ICommand, IWebhookEmitter
+public sealed record DeleteTenantCommand(string Id, bool CascadeChildren = false) : ICommand, IWebhookEmitter, IInvalidatesCache
 {
+    public string[] CachePrefixesToInvalidate => ["Tenant:"];
     public string WebhookEventType => "tenant.deleted";
 }
 
@@ -86,8 +91,12 @@ public sealed record DeleteTenantCommand(string Id, bool CascadeChildren = false
 public sealed record UpdateTenantPermissionsCommand(string TenantId, List<string> PermissionIds)
     : ICommand,
         IRequireFeature,
-        IWebhookEmitter
+        IWebhookEmitter,
+        IInvalidatesCache
 {
+    public byte[]? RowVersion { get; set; }
+
+    public string[] CachePrefixesToInvalidate => ["Tenant:"];
     public string RequiredFeatureName => "Tenancy.PermissionCustomize.Enabled";
     public string WebhookEventType => "tenant.permissions_updated";
 }

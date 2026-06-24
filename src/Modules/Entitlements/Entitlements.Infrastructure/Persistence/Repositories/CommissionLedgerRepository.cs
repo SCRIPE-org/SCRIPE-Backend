@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Entitlements.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Defines utility methods and parameters for the Commission Ledger Repository component within the identity, billing, or system layers.
+/// </summary>
 public sealed class CommissionLedgerRepository : ICommissionLedgerRepository
 {
     private readonly EntitlementsDbContext _db;

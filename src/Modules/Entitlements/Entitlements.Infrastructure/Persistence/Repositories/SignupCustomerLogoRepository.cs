@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Entitlements.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-/// Repository implementation for signup welcome-screen customer logos.
+/// Defines utility methods and parameters for the Signup Customer Logo Repository component within the identity, billing, or system layers.
 /// </summary>
 public class SignupCustomerLogoRepository
     : Repository<SignupCustomerLogo, Guid>, ISignupCustomerLogoRepository

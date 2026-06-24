@@ -54,5 +54,5 @@ public class EditionVersion : AuditableEntity<Guid>
     public Guid? PublishedBy { get; set; }
 
     // ── Navigation ──
-    public Edition Edition { get; set; } = null!;
+    public virtual Edition Edition { get; set; } = null!;
 }

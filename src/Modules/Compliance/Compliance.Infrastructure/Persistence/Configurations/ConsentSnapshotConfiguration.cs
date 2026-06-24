@@ -4,6 +4,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Compliance.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration defining tables, database indexes, maximum string lengths, decimal precisions, and foreign key relations for ConsentSnapshot records.
+/// </summary>
 public class ConsentSnapshotConfiguration : IEntityTypeConfiguration<ConsentSnapshot>
 {
     public void Configure(EntityTypeBuilder<ConsentSnapshot> builder)

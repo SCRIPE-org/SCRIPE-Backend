@@ -4,6 +4,9 @@ using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Infrastructure.Services;
 
+/// <summary>
+/// Defines utility methods and parameters for the Tenant Payment Gateway Context component within the identity, billing, or system layers.
+/// </summary>
 public class TenantPaymentGatewayContext : ITenantPaymentGatewayContext
 {
     public bool HasOverride { get; private set; }

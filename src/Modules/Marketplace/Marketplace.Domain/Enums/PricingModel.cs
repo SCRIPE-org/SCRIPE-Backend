@@ -1,8 +1,7 @@
 namespace Marketplace.Domain.Enums;
 
 /// <summary>
-/// Defines the pricing model for an app listing in the marketplace.
-/// Determines how users are charged and what billing infrastructure is used.
+/// Defines utility methods and parameters for the Pricing Model component within the identity, billing, or system layers.
 /// </summary>
 public enum PricingModel
 {

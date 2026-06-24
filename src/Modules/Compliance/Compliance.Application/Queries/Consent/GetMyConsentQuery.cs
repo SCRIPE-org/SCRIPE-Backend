@@ -5,5 +5,9 @@ using Core.Application.Common;
 
 namespace Compliance.Application.Queries.Consent;
 
+/// <summary>
+/// Query criteria record used to fetch records for get my consent query.
+/// Contains fields such as SubjectId.
+/// </summary>
 public sealed record GetMyConsentQuery(Guid SubjectId, SubjectType SubjectType, Guid TenantId)
     : IQuery<Result<List<ConsentStatusResponse>>>;

@@ -8,7 +8,7 @@ namespace Plugins.Application.Commands.PluginDataStore;
 /// Handles webhook subscription creation. Validates tenant ownership,
 /// requires Active installation status, and creates the subscription record.
 /// </summary>
-public class SubscribePluginWebhookCommandHandler(
+public sealed class SubscribePluginWebhookCommandHandler(
     IPluginInstallationRepository installationRepo,
     IPluginWebhookSubscriptionRepository subscriptionRepo,
     IPluginsUnitOfWork uow

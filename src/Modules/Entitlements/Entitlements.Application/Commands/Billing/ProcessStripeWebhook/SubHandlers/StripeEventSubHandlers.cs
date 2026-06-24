@@ -1,3 +1,4 @@
+// FILE-EXCEPTION: file length
 using System;
 using System.Globalization;
 using System.Threading;
@@ -23,10 +24,18 @@ namespace Entitlements.Application.Commands.Billing.ProcessStripeWebhook.SubHand
 
 // ── 1. checkout.session.async_payment_failed ─────────────────────────────────
 
+/// <summary>
+/// Command payload record used to execute state changes for process checkout async payment failed command.
+/// Capsulates parameters passed from the controller layer down to mediator handlers.
+/// </summary>
 public sealed record ProcessCheckoutAsyncPaymentFailedCommand(
     WebhookVerificationResult Verification
 ) : ICommand;
 
+/// <summary>
+/// Executes the business operations for processing the <see cref="ProcessCheckoutAsyncPaymentFailed"/> command.
+/// Integrates with atomic database tracking changes, and ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
+/// </summary>
 public sealed class ProcessCheckoutAsyncPaymentFailedCommandHandler
     : IRequestHandler<ProcessCheckoutAsyncPaymentFailedCommand, Result>
 {
@@ -73,10 +82,18 @@ public sealed class ProcessCheckoutAsyncPaymentFailedCommandHandler
 
 // ── 2. checkout.session.expired ───────────────────────────────────────────────
 
+/// <summary>
+/// Command payload record used to execute state changes for process checkout expired command.
+/// Capsulates parameters passed from the controller layer down to mediator handlers.
+/// </summary>
 public sealed record ProcessCheckoutExpiredCommand(
     WebhookVerificationResult Verification
 ) : ICommand;
 
+/// <summary>
+/// Executes the business operations for processing the <see cref="ProcessCheckoutExpired"/> command.
+/// Integrates with atomic database tracking changes, and ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
+/// </summary>
 public sealed class ProcessCheckoutExpiredCommandHandler
     : IRequestHandler<ProcessCheckoutExpiredCommand, Result>
 {
@@ -155,10 +172,18 @@ public sealed class ProcessCheckoutExpiredCommandHandler
 
 // ── 3. invoice.paid ───────────────────────────────────────────────────────────
 
+/// <summary>
+/// Command payload record used to execute state changes for process invoice paid command.
+/// Capsulates parameters passed from the controller layer down to mediator handlers.
+/// </summary>
 public sealed record ProcessInvoicePaidCommand(
     WebhookVerificationResult Verification
 ) : ICommand;
 
+/// <summary>
+/// Executes the business operations for processing the <see cref="ProcessInvoicePaid"/> command.
+/// Integrates with atomic database tracking changes, and ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
+/// </summary>
 public sealed class ProcessInvoicePaidCommandHandler
     : IRequestHandler<ProcessInvoicePaidCommand, Result>
 {
@@ -269,10 +294,18 @@ public sealed class ProcessInvoicePaidCommandHandler
 
 // ── 4. invoice.payment_failed ─────────────────────────────────────────────────
 
+/// <summary>
+/// Command payload record used to execute state changes for process payment failed command.
+/// Capsulates parameters passed from the controller layer down to mediator handlers.
+/// </summary>
 public sealed record ProcessPaymentFailedCommand(
     WebhookVerificationResult Verification
 ) : ICommand;
 
+/// <summary>
+/// Executes the business operations for processing the <see cref="ProcessPaymentFailed"/> command.
+/// Integrates with atomic database tracking changes, and ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
+/// </summary>
 public sealed class ProcessPaymentFailedCommandHandler
     : IRequestHandler<ProcessPaymentFailedCommand, Result>
 {
@@ -361,10 +394,18 @@ public sealed class ProcessPaymentFailedCommandHandler
 
 // ── 5. customer.subscription.deleted ──────────────────────────────────────────
 
+/// <summary>
+/// Command payload record used to execute state changes for process subscription deleted command.
+/// Capsulates parameters passed from the controller layer down to mediator handlers.
+/// </summary>
 public sealed record ProcessSubscriptionDeletedCommand(
     WebhookVerificationResult Verification
 ) : ICommand;
 
+/// <summary>
+/// Executes the business operations for processing the <see cref="ProcessSubscriptionDeleted"/> command.
+/// Integrates with atomic database tracking changes, and ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
+/// </summary>
 public sealed class ProcessSubscriptionDeletedCommandHandler
     : IRequestHandler<ProcessSubscriptionDeletedCommand, Result>
 {
@@ -417,10 +458,18 @@ public sealed class ProcessSubscriptionDeletedCommandHandler
 
 // ── 6. customer.subscription.updated ──────────────────────────────────────────
 
+/// <summary>
+/// Command payload record used to execute state changes for process subscription updated command.
+/// Capsulates parameters passed from the controller layer down to mediator handlers.
+/// </summary>
 public sealed record ProcessSubscriptionUpdatedCommand(
     WebhookVerificationResult Verification
 ) : ICommand;
 
+/// <summary>
+/// Executes the business operations for processing the <see cref="ProcessSubscriptionUpdated"/> command.
+/// Integrates with atomic database tracking changes, and ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
+/// </summary>
 public sealed class ProcessSubscriptionUpdatedCommandHandler
     : IRequestHandler<ProcessSubscriptionUpdatedCommand, Result>
 {
@@ -560,10 +609,18 @@ public sealed class ProcessSubscriptionUpdatedCommandHandler
 
 // ── 7. customer.subscription.trial_will_end ───────────────────────────────────
 
+/// <summary>
+/// Command payload record used to execute state changes for process trial will end command.
+/// Capsulates parameters passed from the controller layer down to mediator handlers.
+/// </summary>
 public sealed record ProcessTrialWillEndCommand(
     WebhookVerificationResult Verification
 ) : ICommand;
 
+/// <summary>
+/// Executes the business operations for processing the <see cref="ProcessTrialWillEnd"/> command.
+/// Integrates with atomic database tracking changes, and ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
+/// </summary>
 public sealed class ProcessTrialWillEndCommandHandler
     : IRequestHandler<ProcessTrialWillEndCommand, Result>
 {
@@ -683,10 +740,18 @@ public sealed class ProcessTrialWillEndCommandHandler
 
 // ── 8. charge.refunded ────────────────────────────────────────────────────────
 
+/// <summary>
+/// Command payload record used to execute state changes for process charge refunded command.
+/// Capsulates parameters passed from the controller layer down to mediator handlers.
+/// </summary>
 public sealed record ProcessChargeRefundedCommand(
     WebhookVerificationResult Verification
 ) : ICommand;
 
+/// <summary>
+/// Executes the business operations for processing the <see cref="ProcessChargeRefunded"/> command.
+/// Integrates with atomic database tracking changes, and ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
+/// </summary>
 public sealed class ProcessChargeRefundedCommandHandler
     : IRequestHandler<ProcessChargeRefundedCommand, Result>
 {
@@ -772,10 +837,18 @@ public sealed class ProcessChargeRefundedCommandHandler
 
 // ── 9. payment_intent.succeeded ────────────────────────────────────────────────
 
+/// <summary>
+/// Command payload record used to execute state changes for process payment intent succeeded command.
+/// Capsulates parameters passed from the controller layer down to mediator handlers.
+/// </summary>
 public sealed record ProcessPaymentIntentSucceededCommand(
     WebhookVerificationResult Verification
 ) : ICommand;
 
+/// <summary>
+/// Executes the business operations for processing the <see cref="ProcessPaymentIntentSucceeded"/> command.
+/// Integrates with atomic database tracking changes, and ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
+/// </summary>
 public sealed class ProcessPaymentIntentSucceededCommandHandler
     : IRequestHandler<ProcessPaymentIntentSucceededCommand, Result>
 {

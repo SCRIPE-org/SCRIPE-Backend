@@ -8,7 +8,7 @@ namespace Identity.Domain.Entities;
 /// Uses polymorphic FK: AdminId OR UserId — never both.
 /// An external login linked to an Admin CANNOT be used to authenticate as a User, and vice versa.
 /// </summary>
-public class ExternalLogin : Entity<Guid>
+public class ExternalLogin : AuditableEntity<Guid>
 {
     /// <summary>
     /// FK → Admin. Mutually exclusive with UserId.

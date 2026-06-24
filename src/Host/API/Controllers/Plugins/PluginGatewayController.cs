@@ -72,9 +72,14 @@ public class PluginGatewayController(
         }
 
         // Forward headers (excluding hop-by-hop headers)
-        var forwardHeaders = Request.Headers
-            .Where(h => !IsHopByHopHeader(h.Key))
-            .ToDictionary(h => h.Key, h => h.Value.ToString());
+        var forwardHeaders = new Dictionary<string, string>();
+        foreach (var h in Request.Headers)
+        {
+            if (!IsHopByHopHeader(h.Key))
+            {
+                forwardHeaders[h.Key] = h.Value.ToString();
+            }
+        }
 
         var pluginRequest = new PluginApiRequest(
             InstallationId: decryptedInstallationId,

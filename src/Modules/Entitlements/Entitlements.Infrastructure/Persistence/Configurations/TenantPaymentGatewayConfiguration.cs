@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Entitlements.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration defining tables, database indexes, maximum string lengths, decimal precisions, and foreign key relations for TenantPaymentGateway records.
+/// </summary>
 public class TenantPaymentGatewayConfiguration : IEntityTypeConfiguration<TenantPaymentGateway>
 {
     public void Configure(EntityTypeBuilder<TenantPaymentGateway> builder)

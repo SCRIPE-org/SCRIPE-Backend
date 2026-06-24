@@ -5,7 +5,11 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 namespace Compliance.Application.Queries.Dsr;
 
-public class GetDsrByIdQueryHandler(
+/// <summary>
+/// Executes read operations to resolve the <see cref="GetDsrById"/> query.
+/// Fetches target data views from the database repositories, mapping output fields to clean responses.
+/// </summary>
+public sealed class GetDsrByIdQueryHandler(
     IDataSubjectRequestRepository dsrRepo,
     IIdEncryptionService enc
 ) : IRequestHandler<GetDsrByIdQuery, Result<DsrDetailResponse>>

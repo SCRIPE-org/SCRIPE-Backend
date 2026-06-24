@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Entitlements.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration defining tables, database indexes, maximum string lengths, decimal precisions, and foreign key relations for EditionPromotion records.
+/// </summary>
 public class EditionPromotionConfiguration : IEntityTypeConfiguration<EditionPromotion>
 {
     public void Configure(EntityTypeBuilder<EditionPromotion> builder)
@@ -15,7 +18,7 @@ public class EditionPromotionConfiguration : IEntityTypeConfiguration<EditionPro
         builder.Property(p => p.Name).IsRequired().HasMaxLength(200);
         builder.Property(p => p.Description).HasMaxLength(500);
         builder.Property(p => p.Type).HasConversion<string>().HasMaxLength(20);
-        builder.Property(p => p.DiscountValue).HasColumnType("decimal(18,2)");
+        builder.Property(p => p.DiscountValue).HasPrecision(18, 2).HasColumnType("decimal(18,2)");
         builder.Property(p => p.DiscountCurrency).HasConversion<string>().HasMaxLength(10);
         builder.Property(p => p.ApplicableCycle).HasConversion<string>().HasMaxLength(20);
         builder.Property(p => p.PromoCode).HasMaxLength(50);

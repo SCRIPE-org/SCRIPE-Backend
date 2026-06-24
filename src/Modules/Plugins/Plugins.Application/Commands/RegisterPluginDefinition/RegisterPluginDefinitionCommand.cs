@@ -4,8 +4,8 @@ using AstraFlow.Mediator;
 namespace Plugins.Application.Commands.RegisterPluginDefinition;
 
 /// <summary>
-/// Command to register a new plugin definition with full metadata, tier configuration,
-/// and optional developer association. Created in Draft status.
+/// Command payload record used to execute state changes for register plugin definition command.
+/// Contains fields such as Key, Name, NameAr, Description.
 /// </summary>
 public sealed record RegisterPluginDefinitionCommand(
     string Key,

@@ -11,4 +11,5 @@ public sealed record UpdateRoleRequest(
     [MaxLength(500)] string? DescriptionEn,
     [MaxLength(500)] string? DescriptionAr,
     int Priority
-);
+)
+{ public byte[]? RowVersion { get; set; } }

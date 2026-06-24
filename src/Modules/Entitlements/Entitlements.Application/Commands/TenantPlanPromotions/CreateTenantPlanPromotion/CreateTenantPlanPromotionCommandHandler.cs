@@ -10,6 +10,10 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.TenantPlanPromotions.CreateTenantPlanPromotion;
 
+/// <summary>
+/// Executes the business operations for processing the <see cref="CreateTenantPlanPromotion"/> command.
+/// Integrates with atomic database tracking changes, and ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
+/// </summary>
 public sealed class CreateTenantPlanPromotionCommandHandler
     : IRequestHandler<CreateTenantPlanPromotionCommand, Result<string>>
 {

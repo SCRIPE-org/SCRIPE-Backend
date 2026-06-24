@@ -4,6 +4,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Identity.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration defining tables, database indexes, maximum string lengths, decimal precisions, and foreign key relations for WebAuthnChallenge records.
+/// </summary>
 public class WebAuthnChallengeConfiguration : IEntityTypeConfiguration<WebAuthnChallenge>
 {
     public void Configure(EntityTypeBuilder<WebAuthnChallenge> builder)

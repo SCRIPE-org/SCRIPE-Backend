@@ -5,8 +5,8 @@ using Core.Application.Common;
 namespace Entitlements.Application.Commands.Billing.ProcessPayPalWebhook;
 
 /// <summary>
-/// Command to process an incoming PayPal webhook event.
-/// Contains the raw payload and serialized signature headers for verification.
+/// Command payload record used to execute state changes for process pay pal webhook command.
+/// Contains fields such as Payload, SignatureHeaders.
 /// </summary>
 public sealed record ProcessPayPalWebhookCommand(
     string Payload,

@@ -1,12 +1,8 @@
 namespace Plugins.Application.Commands.DeprecatePluginDefinition;
 
 /// <summary>
-/// Command to deprecate a plugin definition.
-///
-/// Business Rules:
-///   - Only Published definitions can be deprecated.
-///   - Deprecated plugins are hidden from the catalog but existing installations remain active.
-///   - Platform-admin only — requires "plugins_definition.update" permission.
+/// Command payload record used to execute state changes for deprecate plugin definition command.
+/// Contains fields such as Id.
 /// </summary>
 public sealed record DeprecatePluginDefinitionCommand(
     /// <summary>The unique identifier of the plugin definition to deprecate.</summary>

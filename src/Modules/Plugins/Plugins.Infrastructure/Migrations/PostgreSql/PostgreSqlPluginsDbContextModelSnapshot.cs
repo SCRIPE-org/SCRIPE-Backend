@@ -241,7 +241,8 @@ namespace Plugins.Infrastructure.Migrations.PostgreSql
 
                     b.Property<string>("ValueJson")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
                         .HasColumnName("value_json");
 
                     b.Property<long>("ValueSizeBytes")
@@ -346,7 +347,8 @@ namespace Plugins.Infrastructure.Migrations.PostgreSql
 
                     b.Property<string>("ManifestJson")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
                         .HasColumnName("manifest_json");
 
                     b.Property<DateTime?>("ModifiedAt")
@@ -421,6 +423,14 @@ namespace Plugins.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
@@ -469,6 +479,14 @@ namespace Plugins.Infrastructure.Migrations.PostgreSql
                     b.Property<bool>("IsSuccess")
                         .HasColumnType("boolean")
                         .HasColumnName("is_success");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -701,7 +719,8 @@ namespace Plugins.Infrastructure.Migrations.PostgreSql
 
                     b.Property<string>("ManifestJson")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
                         .HasColumnName("manifest_json");
 
                     b.Property<DateTime?>("ModifiedAt")

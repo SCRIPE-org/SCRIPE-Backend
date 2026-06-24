@@ -13,18 +13,27 @@ public sealed class ExternalAuthSettings
     public MicrosoftAuthSettings? Microsoft { get; set; }
 }
 
+/// <summary>
+/// Defines utility methods and parameters for the Google Auth Settings component within the identity, billing, or system layers.
+/// </summary>
 public sealed class GoogleAuthSettings
 {
     public string? ClientId { get; set; }
     public string? ClientSecret { get; set; }
 }
 
+/// <summary>
+/// Defines utility methods and parameters for the Facebook Auth Settings component within the identity, billing, or system layers.
+/// </summary>
 public sealed class FacebookAuthSettings
 {
     public string AppId { get; set; } = null!;
     public string AppSecret { get; set; } = null!;
 }
 
+/// <summary>
+/// Defines utility methods and parameters for the Apple Auth Settings component within the identity, billing, or system layers.
+/// </summary>
 public sealed class AppleAuthSettings
 {
     public string? ClientId { get; set; }
@@ -33,6 +42,9 @@ public sealed class AppleAuthSettings
     public string? PrivateKey { get; set; }
 }
 
+/// <summary>
+/// Defines utility methods and parameters for the Microsoft Auth Settings component within the identity, billing, or system layers.
+/// </summary>
 public sealed class MicrosoftAuthSettings
 {
     public string? ClientId { get; set; }

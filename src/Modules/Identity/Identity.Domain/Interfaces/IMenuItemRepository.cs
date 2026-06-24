@@ -4,7 +4,7 @@ using Identity.Domain.Entities;
 namespace Identity.Domain.Interfaces;
 
 /// <summary>
-/// Repository interface for MenuItem entity.
+/// Interface detailing the abstract methods and method signatures for handling menu item repository actions.
 /// </summary>
 public interface IMenuItemRepository : IRepository<MenuItem, Guid>
 {

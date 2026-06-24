@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Entitlements.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration defining tables, database indexes, maximum string lengths, decimal precisions, and foreign key relations for TenantSubscription records.
+/// </summary>
 public class TenantSubscriptionConfiguration : IEntityTypeConfiguration<TenantSubscription>
 {
     public void Configure(EntityTypeBuilder<TenantSubscription> builder)
@@ -36,16 +39,16 @@ public class TenantSubscriptionConfiguration : IEntityTypeConfiguration<TenantSu
 
         // Pricing fields
         builder.Property(s => s.Currency).HasConversion<string>().HasMaxLength(10);
-        builder.Property(s => s.BaseAmount).HasColumnType("decimal(18,2)");
-        builder.Property(s => s.AdjustmentAmount).HasColumnType("decimal(18,2)");
-        builder.Property(s => s.TotalAmount).HasColumnType("decimal(18,2)");
-        builder.Property(s => s.TotalAmountUsd).HasColumnType("decimal(18,2)");
-        builder.Property(s => s.ExchangeRateToUsd).HasColumnType("decimal(18,6)");
+        builder.Property(s => s.BaseAmount).HasPrecision(18, 2).HasColumnType("decimal(18,2)");
+        builder.Property(s => s.AdjustmentAmount).HasPrecision(18, 2).HasColumnType("decimal(18,2)");
+        builder.Property(s => s.TotalAmount).HasPrecision(18, 2).HasColumnType("decimal(18,2)");
+        builder.Property(s => s.TotalAmountUsd).HasPrecision(18, 2).HasColumnType("decimal(18,2)");
+        builder.Property(s => s.ExchangeRateToUsd).HasPrecision(18, 6).HasColumnType("decimal(18,6)");
 
         // Promotion tracking
         builder.Property(s => s.AppliedPromoCode).HasMaxLength(50);
         builder.Property(s => s.AppliedPromotionName).HasMaxLength(200);
-        builder.Property(s => s.PromotionDiscount).HasColumnType("decimal(18,2)");
+        builder.Property(s => s.PromotionDiscount).HasPrecision(18, 2).HasColumnType("decimal(18,2)");
 
         // Payment gateway integration
         builder.Property(s => s.GatewayCustomerId).HasMaxLength(255);
@@ -54,7 +57,7 @@ public class TenantSubscriptionConfiguration : IEntityTypeConfiguration<TenantSu
 
         // Refund tracking
         builder.Property(s => s.RefundType).HasConversion<string>().HasMaxLength(50);
-        builder.Property(s => s.RefundAmount).HasColumnType("decimal(18,2)");
+        builder.Property(s => s.RefundAmount).HasPrecision(18, 2).HasColumnType("decimal(18,2)");
         builder.Property(s => s.RefundReason).HasMaxLength(500);
         builder.Property(s => s.SuspensionReason).HasMaxLength(500);
     }

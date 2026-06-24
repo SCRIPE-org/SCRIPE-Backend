@@ -8,7 +8,7 @@ namespace Compliance.Domain.Entities;
 /// NEVER updated or deleted — forms the legal audit trail.
 /// Base class: Entity (not AuditableEntity) to prevent soft-delete or UpdatedAt confusion.
 /// </summary>
-public class ConsentRecord : Entity<Guid>
+public class ConsentRecord : AuditableEntity<Guid>
 {
     public Guid TenantId { get; set; }
 

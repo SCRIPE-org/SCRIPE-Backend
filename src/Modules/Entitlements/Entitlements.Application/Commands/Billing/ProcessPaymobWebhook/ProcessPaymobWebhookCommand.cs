@@ -5,8 +5,8 @@ using Core.Application.Common;
 namespace Entitlements.Application.Commands.Billing.ProcessPaymobWebhook;
 
 /// <summary>
-/// Command to process an incoming Paymob webhook callback.
-/// Contains the raw payload and HMAC-SHA512 signature for verification.
+/// Command payload record used to execute state changes for process paymob webhook command.
+/// Contains fields such as Payload, HmacSignature.
 /// </summary>
 public sealed record ProcessPaymobWebhookCommand(
     string Payload,

@@ -32,6 +32,9 @@ public record AnalyticsOverviewResponse
     public IReadOnlyList<MonthlyMrrPoint> MrrTrend { get; init; } = Array.Empty<MonthlyMrrPoint>();
 }
 
+/// <summary>
+/// Defines utility methods and parameters for the Monthly Mrr Point component within the identity, billing, or system layers.
+/// </summary>
 public record MonthlyMrrPoint(DateTime Month, decimal Mrr, decimal Revenue, int ActiveCount);
 
 /// <summary>
@@ -49,6 +52,9 @@ public record MrrMovementResponse
     public string Currency { get; init; } = "USD";
 }
 
+/// <summary>
+/// Defines utility methods and parameters for the Mrr Movement Point component within the identity, billing, or system layers.
+/// </summary>
 public record MrrMovementPoint(
     DateTime Month,
     decimal MrrStart,
@@ -70,12 +76,18 @@ public record CohortAnalysisResponse
     public int MaxMonthsTracked { get; init; }
 }
 
+/// <summary>
+/// Defines utility methods and parameters for the Cohort Row component within the identity, billing, or system layers.
+/// </summary>
 public record CohortRow(
     DateTime CohortMonth,
     int InitialCount,
     IReadOnlyList<CohortCell> Retention
 );
 
+/// <summary>
+/// Defines utility methods and parameters for the Cohort Cell component within the identity, billing, or system layers.
+/// </summary>
 public record CohortCell(int MonthIndex, int ActiveCount, decimal RetentionPercent);
 
 /// <summary>
@@ -86,6 +98,9 @@ public record LtvAnalysisResponse
     public IReadOnlyList<EditionLtv> Editions { get; init; } = Array.Empty<EditionLtv>();
 }
 
+/// <summary>
+/// Defines utility methods and parameters for the Edition Ltv component within the identity, billing, or system layers.
+/// </summary>
 public record EditionLtv(
     string EditionId,
     string EditionName,
@@ -110,6 +125,9 @@ public record RevenueForecastResponse
     public string Currency { get; init; } = "USD";
 }
 
+/// <summary>
+/// Defines utility methods and parameters for the Forecast Point component within the identity, billing, or system layers.
+/// </summary>
 public record ForecastPoint(
     DateTime Month,
     decimal Mrr,
@@ -182,7 +200,8 @@ public record UpdateReportPreferenceRequest(
     bool IncludeHealthScores,
     bool IncludeForecasting,
     string Currency
-);
+)
+{ public byte[]? RowVersion { get; set; } }
 
 /// <summary>
 /// Export analytics request.

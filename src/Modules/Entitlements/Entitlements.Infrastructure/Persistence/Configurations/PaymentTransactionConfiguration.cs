@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Entitlements.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration defining tables, database indexes, maximum string lengths, decimal precisions, and foreign key relations for PaymentTransaction records.
+/// </summary>
 public class PaymentTransactionConfiguration : IEntityTypeConfiguration<PaymentTransaction>
 {
     public void Configure(EntityTypeBuilder<PaymentTransaction> builder)
@@ -15,7 +18,7 @@ public class PaymentTransactionConfiguration : IEntityTypeConfiguration<PaymentT
         builder.Property(t => t.Gateway).HasConversion<string>().HasMaxLength(50);
         builder.Property(t => t.GatewayTransactionId).HasMaxLength(255);
         builder.Property(t => t.GatewayCustomerId).HasMaxLength(255);
-        builder.Property(t => t.Amount).HasColumnType("decimal(18,2)");
+        builder.Property(t => t.Amount).HasPrecision(18, 2).HasColumnType("decimal(18,2)");
         builder.Property(t => t.Currency).HasConversion<string>().HasMaxLength(10);
         builder.Property(t => t.Status).HasConversion<string>().HasMaxLength(50);
         builder.Property(t => t.FailureReason).HasMaxLength(1000);

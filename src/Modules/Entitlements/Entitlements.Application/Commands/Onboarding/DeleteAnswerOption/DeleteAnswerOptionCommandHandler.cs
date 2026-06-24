@@ -6,6 +6,10 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.Onboarding.DeleteAnswerOption;
 
+/// <summary>
+/// Executes the business operations for processing the <see cref="DeleteAnswerOption"/> command.
+/// Integrates with atomic database tracking changes, and ID parameter decryption checks to validate rules, update records, and persist changes.
+/// </summary>
 public sealed class DeleteAnswerOptionCommandHandler
     : IRequestHandler<DeleteAnswerOptionCommand, Result>
 {

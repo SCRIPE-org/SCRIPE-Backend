@@ -173,6 +173,7 @@ public class PluginCatalogController(
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetLogs(string installationId, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default)
     {
+        pageSize = Math.Min(pageSize, 100);
         if (currentUser.EffectiveTenantId is null)
             return BadRequest(new { error = "A tenant context is required. Please select a tenant first." });
         var tenantId = currentUser.EffectiveTenantId.Value;

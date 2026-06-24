@@ -5,7 +5,11 @@ using Compliance.Domain.Interfaces;
 
 namespace Compliance.Application.Commands.Regulations;
 
-public class RemoveConsentPurposeCommandHandler(IComplianceUnitOfWork unitOfWork, IConsentPurposeRepository repository) : IRequestHandler<RemoveConsentPurposeCommand, Result>
+/// <summary>
+/// Executes the business operations for processing the <see cref="RemoveConsentPurpose"/> command.
+/// Integrates with atomic database tracking changes to validate rules, update records, and persist changes.
+/// </summary>
+public sealed class RemoveConsentPurposeCommandHandler(IComplianceUnitOfWork unitOfWork, IConsentPurposeRepository repository) : IRequestHandler<RemoveConsentPurposeCommand, Result>
 {
     public async Task<Result> Handle(RemoveConsentPurposeCommand request, CancellationToken cancellationToken)
     {

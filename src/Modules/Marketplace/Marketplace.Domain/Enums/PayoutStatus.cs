@@ -1,7 +1,7 @@
 namespace Marketplace.Domain.Enums;
 
 /// <summary>
-/// Defines the lifecycle stages of a developer payout transfer.
+/// Defines utility methods and parameters for the Payout Status component within the identity, billing, or system layers.
 /// </summary>
 public enum PayoutStatus
 {

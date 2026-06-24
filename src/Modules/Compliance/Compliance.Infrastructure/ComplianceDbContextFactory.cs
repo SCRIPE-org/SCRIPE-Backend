@@ -96,6 +96,9 @@ public abstract class BaseComplianceDbContextFactory<TContext> : IDesignTimeDbCo
     }
 }
 
+/// <summary>
+/// Defines utility methods and parameters for the Sql Server Compliance Db Context Factory component within the identity, billing, or system layers.
+/// </summary>
 public class SqlServerComplianceDbContextFactory : BaseComplianceDbContextFactory
 <SqlServerComplianceDbContext>
 {
@@ -109,6 +112,9 @@ public class SqlServerComplianceDbContextFactory : BaseComplianceDbContextFactor
     }
 }
 
+/// <summary>
+/// Defines utility methods and parameters for the Oracle Compliance Db Context Factory component within the identity, billing, or system layers.
+/// </summary>
 public class OracleComplianceDbContextFactory : BaseComplianceDbContextFactory
 <OracleComplianceDbContext>
 {
@@ -125,6 +131,9 @@ public class OracleComplianceDbContextFactory : BaseComplianceDbContextFactory
     }
 }
 
+/// <summary>
+/// Defines utility methods and parameters for the Postgre Sql Compliance Db Context Factory component within the identity, billing, or system layers.
+/// </summary>
 public class PostgreSqlComplianceDbContextFactory :
 BaseComplianceDbContextFactory<PostgreSqlComplianceDbContext>
 {

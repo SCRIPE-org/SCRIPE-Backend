@@ -62,5 +62,5 @@ public class PaymentTransaction : AuditableEntity<Guid>
     // ── Navigation ──
 
     /// <summary>The parent invoice (null for standalone audit transactions).</summary>
-    public Invoice? Invoice { get; set; }
+    public virtual Invoice? Invoice { get; set; }
 }

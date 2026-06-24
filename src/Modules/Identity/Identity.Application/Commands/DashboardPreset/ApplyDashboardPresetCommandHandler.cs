@@ -15,6 +15,10 @@ namespace Identity.Application.Commands.DashboardPreset;
 // APPLY DASHBOARD PRESET TO CURRENT TENANT
 // ═══════════════════════════════════════════════════════════
 
+/// <summary>
+/// Executes the business operations for processing the <see cref="ApplyDashboardPreset"/> command.
+/// Integrates with atomic database tracking changes, and ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
+/// </summary>
 public sealed class ApplyDashboardPresetCommandHandler
     : IRequestHandler<ApplyDashboardPresetCommand, Result>
 {

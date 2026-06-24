@@ -7,6 +7,10 @@ using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Role;
 
+/// <summary>
+/// Executes the business operations for processing the <see cref="CloneRole"/> command.
+/// Integrates with localized response localization codes to validate rules, update records, and persist changes.
+/// </summary>
 public sealed class CloneRoleCommandHandler : IRequestHandler<CloneRoleCommand, Result<Guid>>
 {
     private readonly IRoleRepository _roleRepository;

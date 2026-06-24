@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Entitlements.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration defining tables, database indexes, maximum string lengths, decimal precisions, and foreign key relations for UserSubscription records.
+/// </summary>
 public class UserSubscriptionConfiguration : IEntityTypeConfiguration<UserSubscription>
 {
     public void Configure(EntityTypeBuilder<UserSubscription> builder)
@@ -16,7 +19,7 @@ public class UserSubscriptionConfiguration : IEntityTypeConfiguration<UserSubscr
         builder.Property(s => s.ExternalRef).HasMaxLength(255);
         builder.Property(s => s.Notes).HasMaxLength(1000);
         builder.Property(s => s.PromotionCode).HasMaxLength(50);
-        builder.Property(s => s.DiscountAmount).HasColumnType("decimal(18,2)");
+        builder.Property(s => s.DiscountAmount).HasPrecision(18, 2).HasColumnType("decimal(18,2)");
         builder.Property(s => s.OriginalPrice).HasColumnType("decimal(18,2)");
         builder.Property(s => s.PaymentMethod).HasMaxLength(50);
         builder.Property(s => s.ExternalPaymentId).HasMaxLength(255);

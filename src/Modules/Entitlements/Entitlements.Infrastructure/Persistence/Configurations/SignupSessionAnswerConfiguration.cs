@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Entitlements.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration defining tables, database indexes, maximum string lengths, decimal precisions, and foreign key relations for SignupSessionAnswer records.
+/// </summary>
 public class SignupSessionAnswerConfiguration : IEntityTypeConfiguration<SignupSessionAnswer>
 {
     public void Configure(EntityTypeBuilder<SignupSessionAnswer> builder)

@@ -154,7 +154,8 @@ public sealed record UpdateTenantPlanRequest(
     int SortOrder,
     IReadOnlyList<UpsertTenantPlanFeatureRequest>? Features = null,
     IReadOnlyList<UpsertTenantPlanPriceRequest>? Prices = null
-);
+)
+{ public byte[]? RowVersion { get; set; } }
 
 /// <summary>Feature assignment request (references a TenantFeatureDefinition by ID).</summary>
 public sealed record UpsertTenantPlanFeatureRequest(

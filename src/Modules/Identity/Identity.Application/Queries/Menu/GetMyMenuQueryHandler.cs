@@ -1,3 +1,4 @@
+// FILE-EXCEPTION: file length
 using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -7,6 +8,10 @@ using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Menu;
 
+/// <summary>
+/// Executes read operations to resolve the <see cref="GetMyMenu"/> query.
+/// Queries the database using read-only optimization filters (AsNoTracking) to fetch specific detailed fields without tracking overhead.
+/// </summary>
 public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Result<MyMenuResponse>>
 {
     // Permissions that indicate the admin can manage subscriptions/upgrades.

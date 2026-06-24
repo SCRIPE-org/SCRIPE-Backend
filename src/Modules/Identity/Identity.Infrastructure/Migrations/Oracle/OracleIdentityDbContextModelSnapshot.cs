@@ -1295,6 +1295,43 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("ADMINID");
 
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATEDAT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATEDBY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETEDAT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETEDBY");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISDELETED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIEDAT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIEDBY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
                     b.Property<DateTime>("PinnedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("PINNEDAT");
@@ -1455,6 +1492,14 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("ADMINID");
 
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATEDAT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATEDBY");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("DELETEDAT");
@@ -1492,6 +1537,14 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.Property<DateTime>("LinkedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("LINKEDAT");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIEDAT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIEDBY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -2333,6 +2386,14 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(10)")
                         .HasColumnName("CODE");
 
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATEDAT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATEDBY");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("DELETEDAT");
@@ -2366,6 +2427,14 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.Property<int>("MaxAttempts")
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("MAXATTEMPTS");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIEDAT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIEDBY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -2411,6 +2480,14 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(100)")
                         .HasColumnName("CATEGORY");
 
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATEDAT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATEDBY");
+
                     b.Property<string>("DefaultScope")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -2450,6 +2527,14 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.Property<bool>("IsSystem")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ISSYSTEM");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIEDAT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIEDBY");
 
                     b.Property<string>("NameAr")
                         .HasMaxLength(200)
@@ -2607,6 +2692,10 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("CREATEDAT");
 
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATEDBY");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("DELETEDAT");
@@ -2640,6 +2729,14 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ISDELETED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIEDAT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIEDBY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -2962,6 +3059,14 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("CHANGEDBYADMINID");
 
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATEDAT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATEDBY");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("DELETEDAT");
@@ -2977,6 +3082,14 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ISDELETED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIEDAT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIEDBY");
 
                     b.Property<string>("NewValueJson")
                         .HasColumnType("CLOB")
@@ -3940,6 +4053,14 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("APPLIEDAT");
 
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATEDAT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATEDBY");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("DELETEDAT");
@@ -3963,6 +4084,14 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.Property<bool>("MergeMode")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("MERGEMODE");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIEDAT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIEDBY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -4443,6 +4572,14 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(200)")
                         .HasColumnName("CHALLENGE");
 
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATEDAT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATEDBY");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("DELETEDAT");
@@ -4466,6 +4603,14 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.Property<bool>("IsUsed")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ISUSED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIEDAT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIEDBY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)

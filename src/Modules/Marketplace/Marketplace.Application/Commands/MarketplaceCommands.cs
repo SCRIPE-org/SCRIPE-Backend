@@ -1,3 +1,4 @@
+using Core.Application.Caching;
 using Core.Application.Abstractions;
 using Marketplace.Application.DTOs;
 
@@ -16,8 +17,10 @@ public sealed record RegisterDeveloperProfileCommand(
     string Website,
     string SupportEmail,
     string Bio
-) : ICommand<Guid>, IRequireFeature
+) : ICommand<Guid>, IRequireFeature, IInvalidatesCache
 {
+    public string[] CachePrefixesToInvalidate => ["RegisterDeveloperProfile:"];
+
     public string RequiredFeatureName => "Marketplace.SubmitApps";
 }
 
@@ -28,7 +31,8 @@ public sealed record UpdateDeveloperProfileCommand(
     string Website,
     string SupportEmail,
     string Bio
-) : ICommand<bool>;
+) : ICommand<bool>
+{ public byte[]? RowVersion { get; set; } }
 
 /// <summary>Admin-only command that marks a developer as verified, enabling paid app publishing.</summary>
 public sealed record VerifyDeveloperCommand(Guid Id) : ICommand<bool>;
@@ -57,7 +61,8 @@ public sealed record UpdateAppListingCommand(
     string Description,
     string IconUrl,
     string Version
-) : ICommand<bool>;
+) : ICommand<bool>
+{ public byte[]? RowVersion { get; set; } }
 
 /// <summary>Makes an app listing visible in the public storefront.</summary>
 public sealed record PublishAppListingCommand(Guid Id) : ICommand<bool>;
@@ -107,7 +112,8 @@ public sealed record UpdateAppCategoryCommand(
     string Icon,
     string Description,
     int SortOrder
-) : ICommand<bool>;
+) : ICommand<bool>
+{ public byte[]? RowVersion { get; set; } }
 
 /// <summary>Soft-deletes a marketplace category (listings are unaffected).</summary>
 public sealed record DeleteAppCategoryCommand(Guid Id) : ICommand<bool>;

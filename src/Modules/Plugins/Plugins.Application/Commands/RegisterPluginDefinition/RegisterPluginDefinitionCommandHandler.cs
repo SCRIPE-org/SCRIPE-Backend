@@ -10,7 +10,7 @@ namespace Plugins.Application.Commands.RegisterPluginDefinition;
 /// validates the manifest JSON structure and required fields,
 /// maps all metadata fields, and persists the new definition in Draft status.
 /// </summary>
-public class RegisterPluginDefinitionCommandHandler(
+public sealed class RegisterPluginDefinitionCommandHandler(
     IPluginDefinitionRepository pluginRepo,
     IPluginsUnitOfWork uow
 ) : IRequestHandler<RegisterPluginDefinitionCommand, Result<Guid>>

@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Entitlements.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration defining tables, database indexes, maximum string lengths, decimal precisions, and foreign key relations for Invoice records.
+/// </summary>
 public class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
 {
     public void Configure(EntityTypeBuilder<Invoice> builder)
@@ -15,10 +18,10 @@ public class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
         builder.Property(i => i.InvoiceNumber).IsRequired().HasMaxLength(50);
         builder.Property(i => i.SequenceNumber).ValueGeneratedOnAdd(); // DB auto-increment
         builder.Property(i => i.Currency).HasConversion<string>().HasMaxLength(10);
-        builder.Property(i => i.SubTotal).HasColumnType("decimal(18,2)");
-        builder.Property(i => i.DiscountAmount).HasColumnType("decimal(18,2)");
-        builder.Property(i => i.TaxAmount).HasColumnType("decimal(18,2)");
-        builder.Property(i => i.Total).HasColumnType("decimal(18,2)");
+        builder.Property(i => i.SubTotal).HasPrecision(18, 2).HasColumnType("decimal(18,2)");
+        builder.Property(i => i.DiscountAmount).HasPrecision(18, 2).HasColumnType("decimal(18,2)");
+        builder.Property(i => i.TaxAmount).HasPrecision(18, 2).HasColumnType("decimal(18,2)");
+        builder.Property(i => i.Total).HasPrecision(18, 2).HasColumnType("decimal(18,2)");
         builder.Property(i => i.Status).HasConversion<string>().HasMaxLength(50);
         builder.Property(i => i.BillingCycle).HasConversion<string>().HasMaxLength(20);
         builder.Property(i => i.StripeInvoiceId).HasMaxLength(255);

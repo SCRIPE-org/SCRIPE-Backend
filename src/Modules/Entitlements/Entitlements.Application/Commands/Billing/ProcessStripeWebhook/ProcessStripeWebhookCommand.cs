@@ -5,8 +5,8 @@ using Core.Application.Common;
 namespace Entitlements.Application.Commands.Billing.ProcessStripeWebhook;
 
 /// <summary>
-/// Command to process an incoming Stripe webhook event.
-/// Contains the raw payload and signature for HMAC verification.
+/// Command payload record used to execute state changes for process stripe webhook command.
+/// Contains fields such as Payload, SignatureHeader.
 /// </summary>
 public sealed record ProcessStripeWebhookCommand(
     string Payload,

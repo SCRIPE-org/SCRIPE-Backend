@@ -68,10 +68,22 @@ public sealed record SubscriptionExportRow(
     DateTime? RefundedAt
 );
 
+/// <summary>
+/// Defines utility methods and parameters for the Status Distribution component within the identity, billing, or system layers.
+/// </summary>
 public sealed record StatusDistribution(string Status, int Count, double Percentage);
 
+/// <summary>
+/// Defines utility methods and parameters for the Type Distribution component within the identity, billing, or system layers.
+/// </summary>
 public sealed record TypeDistribution(string Type, int Count, double Percentage);
 
+/// <summary>
+/// Defines utility methods and parameters for the Currency Distribution component within the identity, billing, or system layers.
+/// </summary>
 public sealed record CurrencyDistribution(string Currency, int Count, decimal TotalAmount);
 
+/// <summary>
+/// Defines utility methods and parameters for the Edition Distribution component within the identity, billing, or system layers.
+/// </summary>
 public sealed record EditionDistribution(string EditionName, int Count, decimal TotalRevenue);

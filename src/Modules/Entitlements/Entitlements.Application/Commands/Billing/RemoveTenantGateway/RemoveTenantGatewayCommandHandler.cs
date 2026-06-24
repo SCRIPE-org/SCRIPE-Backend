@@ -6,7 +6,11 @@ using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Commands.Billing.RemoveTenantGateway;
 
-public class RemoveTenantGatewayCommandHandler : IRequestHandler<RemoveTenantGatewayCommand, Result>
+/// <summary>
+/// Executes the business operations for processing the <see cref="RemoveTenantGateway"/> command.
+/// Integrates with atomic database tracking changes to validate rules, update records, and persist changes.
+/// </summary>
+public sealed class RemoveTenantGatewayCommandHandler : IRequestHandler<RemoveTenantGatewayCommand, Result>
 {
     private readonly ITenantPaymentGatewayRepository _repository;
     private readonly IEntitlementsUnitOfWork _uow;

@@ -45,6 +45,10 @@ public class RecurringBillingAttempt : AuditableEntity<Guid>
     public Guid ConcurrencyStamp { get; set; } = Guid.NewGuid();
 }
 
+/// <summary>
+/// Domain entity class representing a Recurring Billing Attempt Status record.
+/// Inherits from AuditableEntity to track audit logs (CreatedAt, CreatedBy, UpdatedAt, UpdatedBy, IsDeleted) and optimistic concurrency fields.
+/// </summary>
 public enum RecurringBillingAttemptStatus
 {
     Reserved = 0,
@@ -55,6 +59,10 @@ public enum RecurringBillingAttemptStatus
     RequiresReview = 5,
 }
 
+/// <summary>
+/// Domain entity class representing a Recurring Billing Subject Type record.
+/// Inherits from AuditableEntity to track audit logs (CreatedAt, CreatedBy, UpdatedAt, UpdatedBy, IsDeleted) and optimistic concurrency fields.
+/// </summary>
 public enum RecurringBillingSubjectType
 {
     TenantSubscription = 1,

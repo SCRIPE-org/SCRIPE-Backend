@@ -12,6 +12,10 @@ namespace Entitlements.Application.Commands.TenantPlans.CreateTenantPlan;
 // -------------------------------------------------------------------------------------------------------
 // CREATE TENANT PLAN
 // -------------------------------------------------------------------------------------------------------
+/// <summary>
+/// Executes the business operations for processing the <see cref="CreateTenantPlan"/> command.
+/// Integrates with atomic database tracking changes, and ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
+/// </summary>
 public sealed class CreateTenantPlanCommandHandler : IRequestHandler<CreateTenantPlanCommand, Result<string>>
 {
     private readonly ITenantPlanRepository _plans;

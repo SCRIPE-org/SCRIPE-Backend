@@ -16,6 +16,9 @@ public sealed record AdminSignupContentDto(
     IReadOnlyList<AdminCustomerLogoDto> CustomerLogos
 );
 
+/// <summary>
+/// Defines utility methods and parameters for the Admin Welcome Content Dto component within the identity, billing, or system layers.
+/// </summary>
 public sealed record AdminWelcomeContentDto(
     string Id,
     string Key,
@@ -31,6 +34,9 @@ public sealed record AdminWelcomeContentDto(
     bool IsSystem
 );
 
+/// <summary>
+/// Defines utility methods and parameters for the Admin Trust Mark Dto component within the identity, billing, or system layers.
+/// </summary>
 public sealed record AdminTrustMarkDto(
     string Id,
     string Key,
@@ -44,6 +50,9 @@ public sealed record AdminTrustMarkDto(
     bool IsRealData
 );
 
+/// <summary>
+/// Defines utility methods and parameters for the Admin Customer Logo Dto component within the identity, billing, or system layers.
+/// </summary>
 public sealed record AdminCustomerLogoDto(
     string Id,
     string Key,

@@ -4,6 +4,10 @@ using Core.Application.Common;
 
 namespace Identity.Application.Commands.Admin;
 
+/// <summary>
+/// Command payload record used to execute state changes for bulk delete admins command.
+/// Contains fields such as TenantId, Search, IsActive, RequiredFeatureName.
+/// </summary>
 public sealed record BulkDeleteAdminsCommand(
     string? TenantId = null,
     string? Search = null,

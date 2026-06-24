@@ -1,3 +1,4 @@
+using Core.Application.Caching;
 using AstraFlow.Mediator;
 using Core.Application.Common;
 
@@ -17,4 +18,9 @@ public sealed record UpdateSignupWelcomeContentCommand(
     int TrustedByCount,
     string TrustedByLabelEn,
     string TrustedByLabelAr
-) : ICommand;
+) : ICommand, IInvalidatesCache
+{
+    public byte[]? RowVersion { get; set; }
+
+    public string[] CachePrefixesToInvalidate => ["SignupWelcomeContent:"];
+}

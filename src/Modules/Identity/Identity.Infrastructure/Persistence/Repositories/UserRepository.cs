@@ -7,6 +7,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Defines utility methods and parameters for the User Repository component within the identity, billing, or system layers.
+/// </summary>
 public class UserRepository : Repository<User, Guid>, IUserRepository
 {
     public UserRepository(IdentityDbContext context)

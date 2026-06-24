@@ -5,8 +5,8 @@ using AstraFlow.Mediator;
 namespace Plugins.Application.Commands.InstallPlugin;
 
 /// <summary>
-/// Command to install a published plugin into a tenant.
-/// Requires the "Plugins.MarketplaceInstall" feature to be enabled.
+/// Command payload record used to execute state changes for install plugin command.
+/// Contains fields such as PluginDefinitionId, TenantId, InstalledByUserId, SettingsJson.
 /// </summary>
 public sealed record InstallPluginCommand(
     Guid PluginDefinitionId,

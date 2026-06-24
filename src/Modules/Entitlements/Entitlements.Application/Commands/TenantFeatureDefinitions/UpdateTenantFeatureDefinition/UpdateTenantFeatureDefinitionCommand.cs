@@ -22,5 +22,7 @@ public sealed record UpdateTenantFeatureDefinitionCommand(
     bool IsActive
 ) : ICommand, IInvalidatesCache
 {
+    public byte[]? RowVersion { get; set; }
+
     public string[] CachePrefixesToInvalidate => ["TenantFeatureDefinitions:"];
 }

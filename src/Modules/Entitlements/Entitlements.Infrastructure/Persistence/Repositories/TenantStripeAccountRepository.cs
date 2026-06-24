@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Entitlements.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-/// Repository implementation for TenantStripeAccount.
+/// Defines utility methods and parameters for the Tenant Stripe Account Repository component within the identity, billing, or system layers.
 /// </summary>
 public class TenantStripeAccountRepository : Repository<TenantStripeAccount, Guid>, ITenantStripeAccountRepository
 {

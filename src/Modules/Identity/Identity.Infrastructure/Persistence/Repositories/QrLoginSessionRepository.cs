@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Defines utility methods and parameters for the Qr Login Session Repository component within the identity, billing, or system layers.
+/// </summary>
 public class QrLoginSessionRepository : Repository<QrLoginSession, Guid>, IQrLoginSessionRepository
 {
     public QrLoginSessionRepository(IdentityDbContext context) : base(context) { }

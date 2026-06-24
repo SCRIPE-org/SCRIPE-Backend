@@ -100,7 +100,7 @@ public sealed class OtpService : IOtpService
         otp.Attempts++;
 
         var storedBytes = System.Text.Encoding.UTF8.GetBytes(otp.Code.PadRight(code.Length, '\0'));
-        var inputBytes  = System.Text.Encoding.UTF8.GetBytes(code.PadRight(otp.Code.Length, '\0'));
+        var inputBytes = System.Text.Encoding.UTF8.GetBytes(code.PadRight(otp.Code.Length, '\0'));
         if (!CryptographicOperations.FixedTimeEquals(storedBytes, inputBytes))
         {
             await _unitOfWork.SaveChangesAsync(ct);
@@ -141,7 +141,7 @@ public sealed class OtpService : IOtpService
             return new OtpVerificationResult(false, "Maximum verification attempts exceeded", 0);
 
         var storedBytes = System.Text.Encoding.UTF8.GetBytes(otp.Code.PadRight(code.Length, '\0'));
-        var inputBytes  = System.Text.Encoding.UTF8.GetBytes(code.PadRight(otp.Code.Length, '\0'));
+        var inputBytes = System.Text.Encoding.UTF8.GetBytes(code.PadRight(otp.Code.Length, '\0'));
         if (!CryptographicOperations.FixedTimeEquals(storedBytes, inputBytes))
         {
             // PeekOtpAsync counts wrong guesses but does NOT invalidate — only VerifyOtpAsync does.

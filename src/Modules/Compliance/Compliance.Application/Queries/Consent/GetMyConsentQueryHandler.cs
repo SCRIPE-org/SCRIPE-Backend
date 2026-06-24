@@ -5,7 +5,11 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 namespace Compliance.Application.Queries.Consent;
 
-public class GetMyConsentQueryHandler(
+/// <summary>
+/// Executes read operations to resolve the <see cref="GetMyConsent"/> query.
+/// Fetches target data views from the database repositories, mapping output fields to clean responses.
+/// </summary>
+public sealed class GetMyConsentQueryHandler(
     IConsentSnapshotRepository snapshotRepo,
     IIdEncryptionService enc
 ) : IRequestHandler<GetMyConsentQuery, Result<List<ConsentStatusResponse>>>

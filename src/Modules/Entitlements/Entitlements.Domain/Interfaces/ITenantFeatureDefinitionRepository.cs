@@ -4,8 +4,7 @@ using Entitlements.Domain.Entities;
 namespace Entitlements.Domain.Interfaces;
 
 /// <summary>
-/// Repository interface for Tenant Feature Definitions (Tier 2 Feature Catalog).
-/// Scoped to the tenant that owns the definition — callers must enforce TenantId filtering.
+/// Interface detailing the abstract methods and method signatures for handling tenant feature definition repository actions.
 /// </summary>
 public interface ITenantFeatureDefinitionRepository : IRepository<TenantFeatureDefinition, Guid>
 {

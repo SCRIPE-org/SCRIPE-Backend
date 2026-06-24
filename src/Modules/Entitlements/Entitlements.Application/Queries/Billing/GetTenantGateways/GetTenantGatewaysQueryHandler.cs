@@ -6,7 +6,11 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Billing.GetTenantGateways;
 
-public class GetTenantGatewaysQueryHandler : IRequestHandler<GetTenantGatewaysQuery, Result<IReadOnlyList<TenantGatewayResponse>>>
+/// <summary>
+/// Executes read operations to resolve the <see cref="GetTenantGateways"/> query.
+/// Fetches target data views from the database repositories, mapping output fields to clean responses.
+/// </summary>
+public sealed class GetTenantGatewaysQueryHandler : IRequestHandler<GetTenantGatewaysQuery, Result<IReadOnlyList<TenantGatewayResponse>>>
 {
     private readonly ITenantPaymentGatewayRepository _repository;
 

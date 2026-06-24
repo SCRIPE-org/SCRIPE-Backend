@@ -6,7 +6,11 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 namespace Compliance.Application.Queries.Regulations;
 
-public class GetRegulationByIdQueryHandler(
+/// <summary>
+/// Executes read operations to resolve the <see cref="GetRegulationById"/> query.
+/// Fetches target data views from the database repositories, mapping output fields to clean responses.
+/// </summary>
+public sealed class GetRegulationByIdQueryHandler(
     IRegulationProfileRepository regulationRepo,
     IConsentPurposeRepository purposeRepo,
     IIdEncryptionService enc

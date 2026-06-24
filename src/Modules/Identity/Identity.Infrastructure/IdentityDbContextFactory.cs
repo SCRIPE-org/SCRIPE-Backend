@@ -104,6 +104,9 @@ public abstract class BaseIdentityDbContextFactory<TContext> : IDesignTimeDbCont
     }
 }
 
+/// <summary>
+/// Defines utility methods and parameters for the Sql Server Identity Db Context Factory component within the identity, billing, or system layers.
+/// </summary>
 public class SqlServerIdentityDbContextFactory
     : BaseIdentityDbContextFactory<SqlServerIdentityDbContext>
 {
@@ -121,6 +124,9 @@ public class SqlServerIdentityDbContextFactory
     }
 }
 
+/// <summary>
+/// Defines utility methods and parameters for the Oracle Identity Db Context Factory component within the identity, billing, or system layers.
+/// </summary>
 public class OracleIdentityDbContextFactory : BaseIdentityDbContextFactory<OracleIdentityDbContext>
 {
     protected override string ProviderName => DatabaseProvider.Oracle.ToString();
@@ -141,6 +147,9 @@ public class OracleIdentityDbContextFactory : BaseIdentityDbContextFactory<Oracl
     }
 }
 
+/// <summary>
+/// Defines utility methods and parameters for the Postgre Sql Identity Db Context Factory component within the identity, billing, or system layers.
+/// </summary>
 public class PostgreSqlIdentityDbContextFactory
     : BaseIdentityDbContextFactory<PostgreSqlIdentityDbContext>
 {

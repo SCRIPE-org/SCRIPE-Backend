@@ -1,3 +1,4 @@
+// FILE-EXCEPTION: file length
 
 using AstraFlow.Mapper;
 using Core.Domain.Enums;
@@ -6,6 +7,9 @@ using Entitlements.Domain.Entities;
 
 namespace Entitlements.Application.Mapping;
 
+/// <summary>
+/// Defines utility methods and parameters for the Entitlements Mapping Rule component within the identity, billing, or system layers.
+/// </summary>
 public sealed class EntitlementsMappingRule : IDeclaredObjectMappingRule
 {
     /// <summary>

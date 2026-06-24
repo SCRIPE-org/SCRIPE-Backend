@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Entitlements.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration defining tables, database indexes, maximum string lengths, decimal precisions, and foreign key relations for OperationalAlert records.
+/// </summary>
 public class OperationalAlertConfiguration : IEntityTypeConfiguration<OperationalAlert>
 {
     public void Configure(EntityTypeBuilder<OperationalAlert> builder)

@@ -4,6 +4,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Identity.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration defining tables, database indexes, maximum string lengths, decimal precisions, and foreign key relations for RoleMenuItem records.
+/// </summary>
 public class RoleMenuItemConfiguration : IEntityTypeConfiguration<RoleMenuItem>
 {
     public void Configure(EntityTypeBuilder<RoleMenuItem> builder)

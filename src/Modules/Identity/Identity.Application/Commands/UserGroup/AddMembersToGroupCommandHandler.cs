@@ -13,6 +13,10 @@ namespace Identity.Application.Commands.UserGroup;
 // ADD MEMBERS
 // ═══════════════════════════════════════════════════════════════
 
+/// <summary>
+/// Executes the business operations for processing the <see cref="AddMembersToGroup"/> command.
+/// Integrates with ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
+/// </summary>
 public sealed class AddMembersToGroupCommandHandler : IRequestHandler<AddMembersToGroupCommand, Result>
 {
     private readonly IUserGroupRepository _repo;

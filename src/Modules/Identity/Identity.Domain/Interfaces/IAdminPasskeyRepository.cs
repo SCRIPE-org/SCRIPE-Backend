@@ -4,7 +4,7 @@ using Identity.Domain.Entities;
 namespace Identity.Domain.Interfaces;
 
 /// <summary>
-/// Repository interface for AdminPasskey (WebAuthn/FIDO2 credentials).
+/// Interface detailing the abstract methods and method signatures for handling admin passkey repository actions.
 /// </summary>
 public interface IAdminPasskeyRepository : IRepository<AdminPasskey, Guid>
 {

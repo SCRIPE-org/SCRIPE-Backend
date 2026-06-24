@@ -1,8 +1,7 @@
 namespace Marketplace.Domain.Enums;
 
 /// <summary>
-/// Defines the lifecycle stages of an app submission through the review pipeline.
-/// Submissions progress linearly unless revisions are requested.
+/// Defines utility methods and parameters for the Submission Status component within the identity, billing, or system layers.
 /// </summary>
 public enum SubmissionStatus
 {

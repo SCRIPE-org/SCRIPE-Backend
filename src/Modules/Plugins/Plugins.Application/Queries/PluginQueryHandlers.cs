@@ -10,7 +10,7 @@ namespace Plugins.Application.Queries;
 /// Handles retrieval of all plugin installations for a specific tenant.
 /// Returns installation details with plugin definition metadata.
 /// </summary>
-public class GetInstalledPluginsQueryHandler(
+public sealed class GetInstalledPluginsQueryHandler(
     IPluginInstallationRepository installationRepo,
     IIdEncryptionService idEncryption
 ) : IRequestHandler<GetInstalledPluginsQuery, Result<List<PluginInstallationResponse>>>
@@ -41,7 +41,7 @@ public class GetInstalledPluginsQueryHandler(
 /// Handles plugin catalog retrieval. Returns all published plugins with
 /// an IsInstalled flag indicating whether each plugin is installed for the tenant.
 /// </summary>
-public class GetPluginCatalogQueryHandler(
+public sealed class GetPluginCatalogQueryHandler(
     IPluginDefinitionRepository pluginRepo,
     IPluginInstallationRepository installationRepo,
     IIdEncryptionService idEncryption
@@ -76,7 +76,7 @@ public class GetPluginCatalogQueryHandler(
 /// Returns every definition regardless of status (Draft, Published, Deprecated).
 /// This is the platform-admin "definitions registry" view — NOT the tenant catalog.
 /// </summary>
-public class GetPluginDefinitionsQueryHandler(
+public sealed class GetPluginDefinitionsQueryHandler(
     IPluginDefinitionRepository pluginRepo,
     IIdEncryptionService idEncryption
 ) : IRequestHandler<GetPluginDefinitionsQuery, Result<List<PluginDefinitionResponse>>>
@@ -111,7 +111,7 @@ public class GetPluginDefinitionsQueryHandler(
 /// Handles retrieval of full plugin definition details by ID.
 /// Returns 404 if the plugin definition does not exist.
 /// </summary>
-public class GetPluginDetailsQueryHandler(
+public sealed class GetPluginDetailsQueryHandler(
     IPluginDefinitionRepository pluginRepo,
     IIdEncryptionService idEncryption
 ) : IRequestHandler<GetPluginDetailsQuery, Result<PluginDefinitionResponse>>
@@ -150,7 +150,7 @@ public class GetPluginDetailsQueryHandler(
 /// Validates tenant ownership of the installation before returning logs.
 /// Maps domain entities to PluginExecutionLogResponse DTOs to prevent entity leakage.
 /// </summary>
-public class GetPluginExecutionLogsQueryHandler(
+public sealed class GetPluginExecutionLogsQueryHandler(
     IPluginInstallationRepository installationRepo,
     IPluginExecutionLogRepository logRepo,
     IIdEncryptionService idEncryption
@@ -187,7 +187,7 @@ public class GetPluginExecutionLogsQueryHandler(
 /// Handles retrieval of plugin data store entries filtered by namespace.
 /// Validates tenant ownership of the installation before returning data.
 /// </summary>
-public class GetPluginDataStoreQueryHandler(
+public sealed class GetPluginDataStoreQueryHandler(
     IPluginInstallationRepository installationRepo,
     IPluginDataStoreRepository dataStoreRepo,
     IIdEncryptionService idEncryption

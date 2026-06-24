@@ -8,7 +8,7 @@ namespace Plugins.Application.Commands.RevokePluginPermission;
 /// Handles revocation of a plugin permission grant.
 /// Validates tenant ownership; idempotent if permission was never granted.
 /// </summary>
-public class RevokePluginPermissionCommandHandler(
+public sealed class RevokePluginPermissionCommandHandler(
     IPluginInstallationRepository installationRepo,
     IPluginsUnitOfWork uow
 ) : IRequestHandler<RevokePluginPermissionCommand, Result>

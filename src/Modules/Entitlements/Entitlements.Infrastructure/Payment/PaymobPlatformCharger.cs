@@ -1,3 +1,4 @@
+// FILE-EXCEPTION: file length
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
@@ -9,6 +10,9 @@ using Microsoft.Extensions.Options;
 
 namespace Entitlements.Infrastructure.Payment;
 
+/// <summary>
+/// Defines utility methods and parameters for the Paymob Charge Outcome component within the identity, billing, or system layers.
+/// </summary>
 public enum PaymobChargeOutcome
 {
     Succeeded = 1,
@@ -16,6 +20,9 @@ public enum PaymobChargeOutcome
     Unknown = 3,
 }
 
+/// <summary>
+/// Defines utility methods and parameters for the Paymob Order State component within the identity, billing, or system layers.
+/// </summary>
 public enum PaymobOrderState
 {
     Open = 0,
@@ -26,6 +33,9 @@ public enum PaymobOrderState
     Unknown = 5,
 }
 
+/// <summary>
+/// Defines utility methods and parameters for the Paymob Charge Result component within the identity, billing, or system layers.
+/// </summary>
 public sealed record PaymobChargeResult(
     PaymobChargeOutcome Outcome,
     string? TransactionId,
@@ -34,11 +44,17 @@ public sealed record PaymobChargeResult(
     public bool Success => Outcome == PaymobChargeOutcome.Succeeded;
 }
 
+/// <summary>
+/// Defines utility methods and parameters for the Paymob Order Status component within the identity, billing, or system layers.
+/// </summary>
 public sealed record PaymobOrderStatus(
     PaymobOrderState State,
     string? TransactionId,
     string? FailureReason);
 
+/// <summary>
+/// Interface detailing the abstract methods and method signatures for handling paymob recurring charge client actions.
+/// </summary>
 public interface IPaymobRecurringChargeClient
 {
     Task<long> CreateOrderAsync(

@@ -4,8 +4,7 @@ using Identity.Domain.Entities;
 namespace Identity.Domain.Interfaces;
 
 /// <summary>
-/// Repository interface for TenantMenuOverride entity.
-/// Simplified for 2-scope model (User + Tenant).
+/// Interface detailing the abstract methods and method signatures for handling tenant menu override repository actions.
 /// </summary>
 public interface ITenantMenuOverrideRepository : IRepository<TenantMenuOverride, Guid>
 {

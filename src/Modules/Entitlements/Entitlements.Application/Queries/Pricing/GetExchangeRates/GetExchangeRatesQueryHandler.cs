@@ -11,6 +11,10 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Pricing.GetExchangeRates;
 
+/// <summary>
+/// Executes read operations to resolve the <see cref="GetExchangeRates"/> query.
+/// Fetches target data views from the database repositories, mapping output fields to clean responses.
+/// </summary>
 public sealed class GetExchangeRatesQueryHandler
     : IRequestHandler<GetExchangeRatesQuery, Result<Dictionary<string, decimal>>>
 {

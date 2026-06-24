@@ -5,7 +5,11 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 namespace Compliance.Application.Commands.Reports;
 
-public class GenerateComplianceReportCommandHandler(
+/// <summary>
+/// Executes the business operations for processing the <see cref="GenerateComplianceReport"/> command.
+/// Integrates with atomic database tracking changes, and ID parameter decryption checks to validate rules, update records, and persist changes.
+/// </summary>
+public sealed class GenerateComplianceReportCommandHandler(
     IComplianceReportRepository reportRepo,
     IRegulationProfileRepository regulationRepo,
     IComplianceUnitOfWork uow,

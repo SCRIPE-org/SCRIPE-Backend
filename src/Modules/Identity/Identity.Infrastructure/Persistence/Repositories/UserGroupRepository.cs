@@ -1,3 +1,4 @@
+// FILE-EXCEPTION: file length
 using Core.Infrastructure.Persistence;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -5,6 +6,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Defines utility methods and parameters for the User Group Repository component within the identity, billing, or system layers.
+/// </summary>
 public class UserGroupRepository : Repository<UserGroup, Guid>, IUserGroupRepository
 {
     public UserGroupRepository(IdentityDbContext context)

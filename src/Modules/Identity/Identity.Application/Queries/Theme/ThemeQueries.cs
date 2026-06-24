@@ -131,7 +131,8 @@ public sealed record UpdateThemeCommand(
     bool? HasAccessibilityPreset,
     bool? HasContentBlocks,
     bool? IsSystem
-) : ICommand;
+) : ICommand
+{ public byte[]? RowVersion { get; set; } }
 
 
 /// <summary>

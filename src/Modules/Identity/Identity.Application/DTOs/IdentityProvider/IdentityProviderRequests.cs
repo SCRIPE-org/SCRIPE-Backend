@@ -52,4 +52,5 @@ public sealed record UpdateIdentityProviderRequest(
     string? ButtonColor = null,
     string? ButtonLabel = null,
     int? DisplayOrder = null
-);
+)
+{ public byte[]? RowVersion { get; set; } }

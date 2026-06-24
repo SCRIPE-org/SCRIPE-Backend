@@ -5,7 +5,11 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 namespace Compliance.Application.Queries.Reports;
 
-public class GetComplianceReportsQueryHandler(
+/// <summary>
+/// Executes read operations to resolve the <see cref="GetComplianceReports"/> query.
+/// Fetches target data views from the database repositories, mapping output fields to clean responses.
+/// </summary>
+public sealed class GetComplianceReportsQueryHandler(
     IComplianceReportRepository reportRepo,
     IIdEncryptionService enc
 ) : IRequestHandler<GetComplianceReportsQuery, Result<object>>

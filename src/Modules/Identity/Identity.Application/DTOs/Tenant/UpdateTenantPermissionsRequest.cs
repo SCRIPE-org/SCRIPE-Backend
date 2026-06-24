@@ -5,4 +5,5 @@ namespace Identity.Application.DTOs.Tenant;
 /// </summary>
 public sealed record UpdateTenantPermissionsRequest(
     List<string> PermissionIds
-);
+)
+{ public byte[]? RowVersion { get; set; } }

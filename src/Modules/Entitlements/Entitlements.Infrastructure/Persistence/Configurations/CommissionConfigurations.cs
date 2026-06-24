@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Entitlements.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration defining tables, database indexes, maximum string lengths, decimal precisions, and foreign key relations for CommissionLedgerEntry records.
+/// </summary>
 public sealed class CommissionLedgerEntryConfiguration : IEntityTypeConfiguration<CommissionLedgerEntry>
 {
     public void Configure(EntityTypeBuilder<CommissionLedgerEntry> builder)
@@ -16,14 +19,11 @@ public sealed class CommissionLedgerEntryConfiguration : IEntityTypeConfiguratio
         builder.Property(e => e.TenantId).IsRequired();
         builder.Property(e => e.GatewayTransactionId).HasMaxLength(200).IsRequired();
 
-        builder.Property(e => e.GrossAmount)
-            .HasPrecision(18, 4).IsRequired();
+        builder.Property(e => e.GrossAmount).HasPrecision(18, 4).IsRequired();
 
-        builder.Property(e => e.CommissionRate)
-            .HasPrecision(5, 4).IsRequired(); // e.g. 0.1000 = 10%
+        builder.Property(e => e.CommissionRate).HasPrecision(5, 4).IsRequired(); // e.g. 0.1000 = 10%
 
-        builder.Property(e => e.CommissionAmount)
-            .HasPrecision(18, 4).IsRequired();
+        builder.Property(e => e.CommissionAmount).HasPrecision(18, 4).IsRequired();
 
         builder.Property(e => e.Currency)
             .HasConversion<string>().HasMaxLength(10).IsRequired();
@@ -44,6 +44,9 @@ public sealed class CommissionLedgerEntryConfiguration : IEntityTypeConfiguratio
     }
 }
 
+/// <summary>
+/// Entity Framework configuration defining tables, database indexes, maximum string lengths, decimal precisions, and foreign key relations for CommissionInvoice records.
+/// </summary>
 public sealed class CommissionInvoiceConfiguration : IEntityTypeConfiguration<CommissionInvoice>
 {
     public void Configure(EntityTypeBuilder<CommissionInvoice> builder)
@@ -59,8 +62,7 @@ public sealed class CommissionInvoiceConfiguration : IEntityTypeConfiguration<Co
 
         builder.Property(i => i.SequenceNumber).IsRequired();
 
-        builder.Property(i => i.TotalCommission)
-            .HasPrecision(18, 4).IsRequired();
+        builder.Property(i => i.TotalCommission).HasPrecision(18, 4).IsRequired();
 
         builder.Property(i => i.Currency)
             .HasConversion<string>().HasMaxLength(10).IsRequired();
@@ -89,6 +91,9 @@ public sealed class CommissionInvoiceConfiguration : IEntityTypeConfiguration<Co
     }
 }
 
+/// <summary>
+/// Entity Framework configuration defining tables, database indexes, maximum string lengths, decimal precisions, and foreign key relations for GatewayPriceMapping records.
+/// </summary>
 public sealed class GatewayPriceMappingConfiguration : IEntityTypeConfiguration<GatewayPriceMapping>
 {
     public void Configure(EntityTypeBuilder<GatewayPriceMapping> builder)

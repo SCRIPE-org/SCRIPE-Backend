@@ -10,6 +10,10 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.Promotions.ValidatePromoCode;
 
+/// <summary>
+/// Executes the business operations for processing the <see cref="ValidatePromoCode"/> command.
+/// Integrates with ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
+/// </summary>
 public sealed class ValidatePromoCodeCommandHandler
     : IRequestHandler<ValidatePromoCodeCommand, Result<PromoCodeValidationResult>>
 {

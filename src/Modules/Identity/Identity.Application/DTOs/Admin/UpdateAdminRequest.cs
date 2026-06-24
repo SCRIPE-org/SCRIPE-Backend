@@ -12,4 +12,5 @@ public sealed record UpdateAdminRequest(
     [EmailAddress][MaxLength(200)] string? Email,
     string? Notes,
     bool? IsActive
-);
+)
+{ public byte[]? RowVersion { get; set; } }

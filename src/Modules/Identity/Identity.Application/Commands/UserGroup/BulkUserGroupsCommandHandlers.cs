@@ -7,7 +7,11 @@ using AstraFlow.Mediator;
 
 namespace Identity.Application.Commands.UserGroup;
 
-public class BulkDeleteUserGroupsCommandHandler(
+/// <summary>
+/// Executes the business operations for processing the <see cref="BulkDeleteUserGroups"/> command.
+/// Integrates with ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
+/// </summary>
+public sealed class BulkDeleteUserGroupsCommandHandler(
     IUserGroupRepository repository,
     IIdEncryptionService idEncryption,
     IFeatureChecker featureChecker,
@@ -49,7 +53,11 @@ public class BulkDeleteUserGroupsCommandHandler(
     }
 }
 
-public class BulkUpdateUserGroupsStatusCommandHandler(
+/// <summary>
+/// Executes the business operations for processing the <see cref="BulkUpdateUserGroupsStatus"/> command.
+/// Integrates with ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
+/// </summary>
+public sealed class BulkUpdateUserGroupsStatusCommandHandler(
     IUserGroupRepository repository,
     IIdEncryptionService idEncryption,
     IFeatureChecker featureChecker,

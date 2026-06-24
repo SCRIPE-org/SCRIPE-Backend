@@ -5,7 +5,7 @@ namespace Identity.Domain.Entities;
 /// <summary>
 /// OtpCode entity - PURE DATA CLASS.
 /// </summary>
-public class OtpCode : Entity<Guid>
+public class OtpCode : AuditableEntity<Guid>
 {
     public Guid? UserId { get; set; }
     public Guid? AdminId { get; set; }

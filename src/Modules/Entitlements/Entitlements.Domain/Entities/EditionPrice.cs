@@ -18,7 +18,7 @@ namespace Entitlements.Domain.Entities;
 /// Free editions have NO EditionPrice records (absence = free).
 /// Currencies without explicit records are auto-converted from USD at live rates.
 /// </summary>
-public class EditionPrice : Entity<Guid>
+public class EditionPrice : AuditableEntity<Guid>
 {
     /// <summary>The edition this price belongs to.</summary>
     public Guid EditionId { get; set; }
@@ -46,5 +46,5 @@ public class EditionPrice : Entity<Guid>
     public string? StripePriceId { get; set; }
 
     // ── Navigation ──
-    public Edition Edition { get; set; } = null!;
+    public virtual Edition Edition { get; set; } = null!;
 }

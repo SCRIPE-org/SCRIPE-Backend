@@ -3,6 +3,9 @@ using Entitlements.Domain.Entities;
 
 namespace Entitlements.Domain.Interfaces;
 
+/// <summary>
+/// Interface detailing the abstract methods and method signatures for handling recurring billing attempt repository actions.
+/// </summary>
 public interface IRecurringBillingAttemptRepository
 {
     Task<RecurringBillingAttempt?> GetByIdempotencyKeyAsync(

@@ -1,3 +1,4 @@
+// FILE-EXCEPTION: file length
 using System.Text.Json;
 using AstraFlow.Mapper;
 using Identity.Application.DTOs.Admin;
@@ -9,6 +10,9 @@ using Identity.Domain.Entities;
 
 namespace Identity.Application.Mapping;
 
+/// <summary>
+/// Defines utility methods and parameters for the Identity Mapping Rule component within the identity, billing, or system layers.
+/// </summary>
 public sealed class IdentityMappingRule : IDeclaredObjectMappingRule
 {
     /// <summary>

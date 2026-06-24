@@ -241,7 +241,8 @@ namespace Plugins.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("ValueJson")
                         .IsRequired()
-                        .HasColumnType("CLOB")
+                        .HasMaxLength(4000)
+                        .HasColumnType("VARCHAR2(4000)")
                         .HasColumnName("VALUEJSON");
 
                     b.Property<long>("ValueSizeBytes")
@@ -346,7 +347,8 @@ namespace Plugins.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("ManifestJson")
                         .IsRequired()
-                        .HasColumnType("CLOB")
+                        .HasMaxLength(4000)
+                        .HasColumnType("VARCHAR2(4000)")
                         .HasColumnName("MANIFESTJSON");
 
                     b.Property<DateTime?>("ModifiedAt")
@@ -421,6 +423,14 @@ namespace Plugins.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("ID");
 
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATEDAT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATEDBY");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("DELETEDAT");
@@ -469,6 +479,14 @@ namespace Plugins.Infrastructure.Migrations.Oracle
                     b.Property<bool>("IsSuccess")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ISSUCCESS");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIEDAT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIEDBY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -701,7 +719,8 @@ namespace Plugins.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("ManifestJson")
                         .IsRequired()
-                        .HasColumnType("CLOB")
+                        .HasMaxLength(4000)
+                        .HasColumnType("VARCHAR2(4000)")
                         .HasColumnName("MANIFESTJSON");
 
                     b.Property<DateTime?>("ModifiedAt")

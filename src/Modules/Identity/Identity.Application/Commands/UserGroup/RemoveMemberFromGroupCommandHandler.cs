@@ -13,6 +13,10 @@ namespace Identity.Application.Commands.UserGroup;
 // REMOVE MEMBER
 // ═══════════════════════════════════════════════════════════════
 
+/// <summary>
+/// Executes the business operations for processing the <see cref="RemoveMemberFromGroup"/> command.
+/// Integrates with ID parameter decryption checks to validate rules, update records, and persist changes.
+/// </summary>
 public sealed class RemoveMemberFromGroupCommandHandler
     : IRequestHandler<RemoveMemberFromGroupCommand, Result>
 {

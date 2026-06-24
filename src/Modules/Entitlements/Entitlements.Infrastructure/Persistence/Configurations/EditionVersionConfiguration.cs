@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Entitlements.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration defining tables, database indexes, maximum string lengths, decimal precisions, and foreign key relations for EditionVersion records.
+/// </summary>
 public class EditionVersionConfiguration : IEntityTypeConfiguration<EditionVersion>
 {
     public void Configure(EntityTypeBuilder<EditionVersion> builder)
@@ -16,7 +19,7 @@ public class EditionVersionConfiguration : IEntityTypeConfiguration<EditionVersi
         builder.Property(v => v.ChangeNotes).HasMaxLength(2000);
         builder.Property(v => v.RolloutStrategy).HasConversion<string>().HasMaxLength(50);
         builder.Property(v => v.Status).HasConversion<string>().HasMaxLength(50);
-        builder.Property(v => v.FeatureValuesJson).IsRequired();
+        builder.Property(v => v.FeatureValuesJson).HasMaxLength(4000).IsRequired();
         builder.Property(v => v.PricingSnapshotJson).HasMaxLength(8000);
 
         builder.HasIndex(v => new { v.EditionId, v.VersionNumber }).IsUnique();

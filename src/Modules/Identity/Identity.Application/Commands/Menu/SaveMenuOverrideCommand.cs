@@ -7,9 +7,8 @@ using Core.Application.Common;
 namespace Identity.Application.Commands.Menu;
 
 /// <summary>
-/// Command to save (upsert) a menu override for a specific scope.
-/// TenantId/AdminId are auto-populated from the current user's JWT.
-/// Invalidates the MenuItems cache so the tree re-fetches fresh data.
+/// Command payload record used to execute state changes for save menu override command.
+/// Contains fields such as MenuItemId, NameEnOverride, NameArOverride, OrderOverride.
 /// </summary>
 public sealed record SaveMenuOverrideCommand(
     Guid MenuItemId,

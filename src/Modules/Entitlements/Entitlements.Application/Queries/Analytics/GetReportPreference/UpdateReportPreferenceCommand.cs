@@ -16,4 +16,5 @@ public sealed record UpdateReportPreferenceCommand(
     bool IncludeHealthScores,
     bool IncludeForecasting,
     string Currency
-) : IQuery<Result<ReportPreferenceResponse>>;
+) : IQuery<Result<ReportPreferenceResponse>>
+{ public byte[]? RowVersion { get; set; } }

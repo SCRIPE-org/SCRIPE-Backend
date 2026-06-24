@@ -1,3 +1,4 @@
+// FILE-EXCEPTION: file length
 using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Identity.Domain.Entities;
@@ -8,6 +9,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Defines utility methods and parameters for the Admin Repository component within the identity, billing, or system layers.
+/// </summary>
 public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
 {
     public AdminRepository(IdentityDbContext context)

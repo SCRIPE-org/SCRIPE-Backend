@@ -60,6 +60,6 @@ public class LeadCommunicationLog : AuditableEntity<Guid>
 public enum CommunicationLogStatus
 {
     Pending = 0,
-    Sent    = 1,
-    Failed  = 2,
+    Sent = 1,
+    Failed = 2,
 }

@@ -8,7 +8,7 @@ namespace Plugins.Application.Commands.PluginDataStore;
 /// Handles deletion of a plugin data store entry.
 /// Validates tenant ownership of the installation before deleting.
 /// </summary>
-public class DeletePluginDataCommandHandler(
+public sealed class DeletePluginDataCommandHandler(
     IPluginInstallationRepository installationRepo,
     IPluginDataStoreRepository dataStoreRepo,
     IPluginsUnitOfWork uow

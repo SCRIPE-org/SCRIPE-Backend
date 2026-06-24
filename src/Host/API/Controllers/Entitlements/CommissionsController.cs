@@ -69,7 +69,7 @@ public class CommissionsController : ControllerBase
     {
         // ASVS V13.1.3: Pagination and date range guards
         page = Math.Max(page, 1);
-        pageSize = Math.Clamp(pageSize, 1, 100);
+        pageSize = Math.Min(pageSize, 100);
 
         // OWASP A04: Prevent unbounded date range queries — max 1 year
         if (fromDate.HasValue && toDate.HasValue && (toDate.Value - fromDate.Value).TotalDays > 366)
@@ -95,7 +95,7 @@ public class CommissionsController : ControllerBase
     )
     {
         page = Math.Max(page, 1);
-        pageSize = Math.Clamp(pageSize, 1, 100);
+        pageSize = Math.Min(pageSize, 100);
 
         if (fromDate.HasValue && toDate.HasValue && (toDate.Value - fromDate.Value).TotalDays > 366)
             return BadRequest(new { error = "Date range must not exceed 1 year." });

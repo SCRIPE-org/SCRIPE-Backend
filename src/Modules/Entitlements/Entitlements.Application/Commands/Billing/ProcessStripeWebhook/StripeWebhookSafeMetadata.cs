@@ -2,6 +2,9 @@ using System.Text.Json;
 
 namespace Entitlements.Application.Commands.Billing.ProcessStripeWebhook;
 
+/// <summary>
+/// Defines utility methods and parameters for the public component within the identity, billing, or system layers.
+/// </summary>
 public static class StripeWebhookSafeMetadata
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);

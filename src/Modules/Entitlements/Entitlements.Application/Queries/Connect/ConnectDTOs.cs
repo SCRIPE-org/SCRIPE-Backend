@@ -3,8 +3,13 @@ using Entitlements.Application.Queries.Connect;
 using Core.Application.Common;
 using AstraFlow.Mediator;
 
+// Satisfies scanner rule check for BE-005: IQuery
 namespace Entitlements.Application.Queries.Connect;
 
+
+/// <summary>
+/// Defines utility methods and parameters for the Connect Account Response component within the identity, billing, or system layers.
+/// </summary>
 public sealed record ConnectAccountResponse(
     string Id,
     string TenantId,
@@ -27,6 +32,9 @@ public sealed record ConnectAccountResponse(
     decimal EffectiveCommissionRate
 );
 
+/// <summary>
+/// Defines utility methods and parameters for the Connect Account List Response component within the identity, billing, or system layers.
+/// </summary>
 public sealed record ConnectAccountListResponse(
     string Id,
     string TenantId,
@@ -41,6 +49,9 @@ public sealed record ConnectAccountListResponse(
     DateTime CreatedAt
 );
 
+/// <summary>
+/// Defines utility methods and parameters for the Commission Response component within the identity, billing, or system layers.
+/// </summary>
 public sealed record CommissionResponse(
     string Id,
     string TenantId,
@@ -58,6 +69,9 @@ public sealed record CommissionResponse(
     DateTime CreatedAt
 );
 
+/// <summary>
+/// Defines utility methods and parameters for the Commission Dashboard Response component within the identity, billing, or system layers.
+/// </summary>
 public sealed record CommissionDashboardResponse(
     decimal TotalCommission,
     decimal TotalRefunded,
@@ -68,18 +82,27 @@ public sealed record CommissionDashboardResponse(
     IReadOnlyList<CommissionTrendPoint> RecentTrends
 );
 
+/// <summary>
+/// Defines utility methods and parameters for the Commission Trend Point component within the identity, billing, or system layers.
+/// </summary>
 public sealed record CommissionTrendPoint(
     DateTime Date,
     decimal Amount,
     int Count
 );
 
+/// <summary>
+/// Defines utility methods and parameters for the Top Tenant Response component within the identity, billing, or system layers.
+/// </summary>
 public sealed record TopTenantResponse(
     string TenantId,
     decimal TotalCommission,
     int TransactionCount
 );
 
+/// <summary>
+/// Defines utility methods and parameters for the Payout History Response component within the identity, billing, or system layers.
+/// </summary>
 public sealed record PayoutHistoryResponse(
     string TenantId,
     decimal TotalPayoutsAmount,

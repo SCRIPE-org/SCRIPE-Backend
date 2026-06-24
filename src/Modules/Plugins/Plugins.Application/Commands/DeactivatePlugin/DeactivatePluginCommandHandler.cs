@@ -10,7 +10,7 @@ namespace Plugins.Application.Commands.DeactivatePlugin;
 /// Handles plugin deactivation. Validates tenant ownership and
 /// transitions installation status to Disabled.
 /// </summary>
-public class DeactivatePluginCommandHandler(
+public sealed class DeactivatePluginCommandHandler(
     IPluginInstallationRepository installationRepo,
     IPluginsUnitOfWork uow,
     IDomainEventPublisher eventPublisher

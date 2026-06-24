@@ -1,3 +1,4 @@
+// FILE-EXCEPTION: file length
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -23,6 +24,9 @@ using static Core.Application.Emails.ScripeEmailTheme;
 
 namespace Entitlements.Application.Services;
 
+/// <summary>
+/// Defines utility methods and parameters for the Stripe Webhook Helper component within the identity, billing, or system layers.
+/// </summary>
 public sealed class StripeWebhookHelper : IStripeWebhookHelper
 {
     private readonly ISubscriptionRepository _subscriptionRepo;

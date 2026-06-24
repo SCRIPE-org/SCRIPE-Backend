@@ -5,8 +5,8 @@ using Core.Application.Common;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Command to enable 2FA for the currently logged-in admin.
-/// Returns QR code and backup codes.
+/// Command payload record used to execute state changes for enable2 f a command.
+/// Contains fields such as AdminId, RequiredFeatureName, QrCodeDataUri, ManualEntryKey.
 /// </summary>
 public sealed record Enable2FACommand(Guid AdminId) : ICommand<Enable2FAResult>, IRequireFeature
 {

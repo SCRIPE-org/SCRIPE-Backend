@@ -35,8 +35,7 @@ public sealed class MarketplaceMenuProvider : IModuleMenuProvider
     public string ModuleName => "Marketplace";
 
     /// <summary>
-    /// Defines the Marketplace workspace for the primary navigation rail.
-    /// Workspace key: "admin", sort order: 10, blue hue (220).
+    /// Defines utility methods and parameters for the public component within the identity, billing, or system layers.
     /// </summary>
     public WorkspaceDefinition Workspace => new(
         Key: "marketplace",

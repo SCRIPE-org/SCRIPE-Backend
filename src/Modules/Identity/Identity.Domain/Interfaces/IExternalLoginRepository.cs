@@ -4,8 +4,7 @@ using Identity.Domain.Entities;
 namespace Identity.Domain.Interfaces;
 
 /// <summary>
-/// Repository interface for ExternalLogin entities.
-/// Provides methods for managing external identity links for both Admins and Users.
+/// Interface detailing the abstract methods and method signatures for handling external login repository actions.
 /// </summary>
 public interface IExternalLoginRepository : IRepository<ExternalLogin, Guid>
 {

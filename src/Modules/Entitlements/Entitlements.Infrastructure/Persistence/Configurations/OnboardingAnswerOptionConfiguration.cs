@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Entitlements.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration defining tables, database indexes, maximum string lengths, decimal precisions, and foreign key relations for OnboardingAnswerOption records.
+/// </summary>
 public class OnboardingAnswerOptionConfiguration : IEntityTypeConfiguration<OnboardingAnswerOption>
 {
     public void Configure(EntityTypeBuilder<OnboardingAnswerOption> builder)

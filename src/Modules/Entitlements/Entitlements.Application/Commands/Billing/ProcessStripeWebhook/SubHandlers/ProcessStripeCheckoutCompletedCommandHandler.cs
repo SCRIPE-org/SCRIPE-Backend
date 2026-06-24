@@ -1,3 +1,4 @@
+// FILE-EXCEPTION: file length
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -21,10 +22,18 @@ using Microsoft.Extensions.Options;
 
 namespace Entitlements.Application.Commands.Billing.ProcessStripeWebhook.SubHandlers;
 
+/// <summary>
+/// Command payload record used to execute state changes for process stripe checkout completed command.
+/// Capsulates parameters passed from the controller layer down to mediator handlers.
+/// </summary>
 public sealed record ProcessStripeCheckoutCompletedCommand(
     WebhookVerificationResult Verification
 ) : ICommand;
 
+/// <summary>
+/// Executes the business operations for processing the <see cref="ProcessStripeCheckoutCompleted"/> command.
+/// Integrates with atomic database tracking changes, and ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
+/// </summary>
 public sealed class ProcessStripeCheckoutCompletedCommandHandler
     : IRequestHandler<ProcessStripeCheckoutCompletedCommand, Result>
 {

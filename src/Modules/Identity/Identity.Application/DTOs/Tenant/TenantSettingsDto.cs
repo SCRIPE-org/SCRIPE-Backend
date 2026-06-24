@@ -65,6 +65,8 @@ public record TenantSettingsResponse
 /// </summary>
 public record UpdateTenantSettingsRequest
 {
+    public byte[]? RowVersion { get; set; }
+
     // Quota settings (null = don't change)
     public int? MaxAdmins { get; init; }
     public int? MaxRoles { get; init; }

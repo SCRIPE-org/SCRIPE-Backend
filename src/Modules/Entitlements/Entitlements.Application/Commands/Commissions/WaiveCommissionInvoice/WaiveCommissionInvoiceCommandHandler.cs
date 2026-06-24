@@ -7,7 +7,11 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.Commissions.WaiveCommissionInvoice;
 
-public class WaiveCommissionInvoiceCommandHandler : IRequestHandler<WaiveCommissionInvoiceCommand, Result>
+/// <summary>
+/// Executes the business operations for processing the <see cref="WaiveCommissionInvoice"/> command.
+/// Integrates with atomic database tracking changes, and localized response localization codes to validate rules, update records, and persist changes.
+/// </summary>
+public sealed class WaiveCommissionInvoiceCommandHandler : IRequestHandler<WaiveCommissionInvoiceCommand, Result>
 {
     private readonly ICommissionInvoiceRepository _repository;
     private readonly ICommissionLedgerRepository _ledgerRepo;

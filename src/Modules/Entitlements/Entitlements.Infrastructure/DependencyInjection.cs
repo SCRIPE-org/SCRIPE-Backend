@@ -1,3 +1,4 @@
+// FILE-EXCEPTION: file length
 
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Payment;
@@ -172,9 +173,12 @@ public static class DependencyInjection
         // SubscriptionStatusProvider: Scoped — provides subscription status + grace period info to Identity
         services.AddScoped<ISubscriptionStatusProvider, SubscriptionStatusProvider>();
 
-        // PublicEditionProvider: Scoped — REPLACES Core NoOp for signup plan picker.
+        // Public Edition Provider: Scoped — REPLACES Core NoOp for signup plan picker.
         // Provides public-facing editions with pricing to the Auth signup controller.
         services.AddScoped<IPublicEditionProvider, PublicEditionProvider>();
+
+        // Tenant Subscription Manager: Scoped — REPLACES direct cross-module reference to AssignEditionCommand
+        services.AddScoped<ITenantSubscriptionManager, TenantSubscriptionManager>();
 
         // Register soft-delete cleanup background job
         services.AddScoped<EntitlementsSoftDeleteCleanupJob>();

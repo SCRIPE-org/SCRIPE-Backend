@@ -12,6 +12,10 @@ namespace Identity.Application.Queries.UserGroup;
 // GET MY TENANT GROUPS
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
+/// <summary>
+/// Executes read operations to resolve the <see cref="GetMyTenantUserGroups"/> query.
+/// Fetches target data views from the database repositories, mapping output fields to clean responses.
+/// </summary>
 public sealed class GetMyTenantUserGroupsQueryHandler
     : IRequestHandler<GetMyTenantUserGroupsQuery, Result<PagedResult<UserGroupListItemResponse>>>
 {

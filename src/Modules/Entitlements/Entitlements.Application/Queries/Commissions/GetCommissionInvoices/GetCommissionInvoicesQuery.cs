@@ -8,6 +8,10 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Commissions.GetCommissionInvoices;
 
+/// <summary>
+/// Query criteria record used to fetch records for get commission invoices query.
+/// Contains fields such as TenantId, Page, PageSize, Status.
+/// </summary>
 public sealed record GetCommissionInvoicesQuery(
     string? TenantId,
     int Page,

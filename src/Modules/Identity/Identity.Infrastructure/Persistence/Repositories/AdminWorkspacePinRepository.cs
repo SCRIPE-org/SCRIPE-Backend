@@ -4,6 +4,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Defines utility methods and parameters for the Admin Workspace Pin Repository component within the identity, billing, or system layers.
+/// </summary>
 public class AdminWorkspacePinRepository : IAdminWorkspacePinRepository
 {
     private readonly IdentityDbContext _context;

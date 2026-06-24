@@ -3,7 +3,11 @@ using AstraFlow.Mediator;
 
 namespace Compliance.Application.Commands.Retention;
 
-public class UpdateRetentionPolicyCommandHandler(
+/// <summary>
+/// Executes the business operations for processing the <see cref="UpdateRetentionPolicy"/> command.
+/// Integrates with atomic database tracking changes to validate rules, update records, and persist changes.
+/// </summary>
+public sealed class UpdateRetentionPolicyCommandHandler(
     IRetentionPolicyRepository policyRepo,
     IComplianceUnitOfWork uow
 ) : IRequestHandler<UpdateRetentionPolicyCommand, Result>

@@ -10,4 +10,5 @@ public sealed record UpdateTenantRequest(
     [MaxLength(500)] string? Description,
     [MaxLength(500)] string? Address,
     bool? IsActive
-);
+)
+{ public byte[]? RowVersion { get; set; } }

@@ -7,9 +7,16 @@ using OpenIddict.Abstractions;
 
 namespace Identity.Application.Queries.GetOidcProfileClaims;
 
+/// <summary>
+/// Query criteria record used to fetch records for get oidc profile claims query.
+/// Contains fields such as UserId, Email, FirstName, LastName.
+/// </summary>
 public sealed record GetOidcProfileClaimsQuery(Guid UserId, bool IsAdmin, IEnumerable<string> Scopes)
     : IQuery<Result<OidcProfileDto>>;
 
+/// <summary>
+/// Defines utility methods and parameters for the Oidc Profile Dto component within the identity, billing, or system layers.
+/// </summary>
 public record OidcProfileDto(
     string? Email,
     string? FirstName,
@@ -19,6 +26,10 @@ public record OidcProfileDto(
     bool IsEmailVerified
 );
 
+/// <summary>
+/// Executes read operations to resolve the <see cref="GetOidcProfileClaims"/> query.
+/// Fetches target data views from the database repositories, mapping output fields to clean responses.
+/// </summary>
 public class GetOidcProfileClaimsQueryHandler
     : IRequestHandler<GetOidcProfileClaimsQuery, Result<OidcProfileDto>>
 {

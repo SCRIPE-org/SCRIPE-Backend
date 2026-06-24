@@ -119,10 +119,10 @@ public class UserSubscription : AuditableEntity<Guid>
 
     // ── Navigation ──
     /// <summary>The tenant plan this subscription is for.</summary>
-    public TenantPlan TenantPlan { get; set; } = null!;
+    public virtual TenantPlan TenantPlan { get; set; } = null!;
 
     /// <summary>The promotion used (nullable — may be deleted).</summary>
-    public TenantPlanPromotion? Promotion { get; set; }
+    public virtual TenantPlanPromotion? Promotion { get; set; }
 
     // ── Computed helpers (not persisted) ── 
 

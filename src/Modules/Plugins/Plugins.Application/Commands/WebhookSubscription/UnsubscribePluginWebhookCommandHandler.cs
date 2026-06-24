@@ -8,7 +8,7 @@ namespace Plugins.Application.Commands.PluginDataStore;
 /// Handles webhook unsubscription. Validates tenant ownership and
 /// permanently deletes the subscription record.
 /// </summary>
-public class UnsubscribePluginWebhookCommandHandler(
+public sealed class UnsubscribePluginWebhookCommandHandler(
     IPluginWebhookSubscriptionRepository subscriptionRepo,
     IPluginsUnitOfWork uow
 ) : IRequestHandler<UnsubscribePluginWebhookCommand, Result>

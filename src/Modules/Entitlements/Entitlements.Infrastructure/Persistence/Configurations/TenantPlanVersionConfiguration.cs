@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Entitlements.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration defining tables, database indexes, maximum string lengths, decimal precisions, and foreign key relations for TenantPlanVersion records.
+/// </summary>
 public class TenantPlanVersionConfiguration : IEntityTypeConfiguration<TenantPlanVersion>
 {
     public void Configure(EntityTypeBuilder<TenantPlanVersion> builder)
@@ -13,7 +16,7 @@ public class TenantPlanVersionConfiguration : IEntityTypeConfiguration<TenantPla
         builder.HasKey(v => v.Id);
 
         builder.Property(v => v.ChangeNotes).HasMaxLength(2000);
-        builder.Property(v => v.FeatureValuesJson).IsRequired();
+        builder.Property(v => v.FeatureValuesJson).HasMaxLength(4000).IsRequired();
         builder.Property(v => v.Status).HasConversion<string>().HasMaxLength(20);
 
         // Composite unique: one version number per plan

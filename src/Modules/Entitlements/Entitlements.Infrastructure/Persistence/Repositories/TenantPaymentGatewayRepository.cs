@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Entitlements.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Defines utility methods and parameters for the Tenant Payment Gateway Repository component within the identity, billing, or system layers.
+/// </summary>
 public class TenantPaymentGatewayRepository : ITenantPaymentGatewayRepository
 {
     private readonly EntitlementsDbContext _dbContext;

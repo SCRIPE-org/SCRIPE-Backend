@@ -1,7 +1,7 @@
 namespace Core.Domain.Enums;
 
 /// <summary>
-/// Defines the event scoping boundaries for a webhook subscription.
+/// Defines utility methods and parameters for the Webhook Scope component within the identity, billing, or system layers.
 /// </summary>
 public enum WebhookScope
 {

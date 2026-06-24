@@ -7,6 +7,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Entitlements.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Defines utility methods and parameters for the Tenant Plan Promotion Repository component within the identity, billing, or system layers.
+/// </summary>
 public sealed class TenantPlanPromotionRepository : Repository<TenantPlanPromotion, Guid>, ITenantPlanPromotionRepository
 {
     public TenantPlanPromotionRepository(EntitlementsDbContext context) : base(context) { }

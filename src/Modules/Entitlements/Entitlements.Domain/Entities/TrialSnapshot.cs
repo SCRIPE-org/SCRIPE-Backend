@@ -31,5 +31,5 @@ public class TrialSnapshot : AuditableEntity<Guid>
     public DateTime CapturedAt { get; set; } = DateTime.UtcNow;
 
     // ── Navigation ──
-    public TenantSubscription Subscription { get; set; } = null!;
+    public virtual TenantSubscription Subscription { get; set; } = null!;
 }

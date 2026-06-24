@@ -5,10 +5,21 @@ using AstraFlow.Mediator;
 
 namespace Identity.Application.Queries.GetOidcIdentity;
 
+/// <summary>
+/// Query criteria record used to fetch records for get oidc identity query.
+/// Contains fields such as RefreshToken, Id.
+/// </summary>
 public sealed record GetOidcIdentityQuery(string RefreshToken) : IQuery<Result<OidcIdentityDto>>;
 
+/// <summary>
+/// Defines utility methods and parameters for the Oidc Identity Dto component within the identity, billing, or system layers.
+/// </summary>
 public record OidcIdentityDto(Guid Id, string Username, bool IsAdmin, Guid? TenantId);
 
+/// <summary>
+/// Executes read operations to resolve the <see cref="GetOidcIdentity"/> query.
+/// Fetches target data views from the database repositories, mapping output fields to clean responses.
+/// </summary>
 public class GetOidcIdentityQueryHandler
     : IRequestHandler<GetOidcIdentityQuery, Result<OidcIdentityDto>>
 {

@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Entitlements.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration defining tables, database indexes, maximum string lengths, decimal precisions, and foreign key relations for TenantPlanFeature records.
+/// </summary>
 public class TenantPlanFeatureConfiguration : IEntityTypeConfiguration<TenantPlanFeature>
 {
     public void Configure(EntityTypeBuilder<TenantPlanFeature> builder)

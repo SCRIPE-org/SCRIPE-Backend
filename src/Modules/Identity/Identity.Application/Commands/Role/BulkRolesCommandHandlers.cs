@@ -6,7 +6,11 @@ using AstraFlow.Mediator;
 
 namespace Identity.Application.Commands.Role;
 
-public class BulkDeleteRolesCommandHandler(
+/// <summary>
+/// Executes the business operations for processing the <see cref="BulkDeleteRoles"/> command.
+/// Integrates with localized response localization codes to validate rules, update records, and persist changes.
+/// </summary>
+public sealed class BulkDeleteRolesCommandHandler(
     IRoleRepository repository,
     IFeatureChecker featureChecker,
     ICurrentUser currentUser,

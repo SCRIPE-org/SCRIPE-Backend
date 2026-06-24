@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Entitlements.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-/// Repository implementation for managing RecommendationRule entities.
+/// Defines utility methods and parameters for the Recommendation Rule Repository component within the identity, billing, or system layers.
 /// </summary>
 public class RecommendationRuleRepository : Repository<RecommendationRule, Guid>, IRecommendationRuleRepository
 {

@@ -10,7 +10,7 @@ namespace Plugins.Application.Commands.PluginDataStore;
 /// Handles upsert of a plugin data store entry. Validates tenant ownership,
 /// enforces storage quota via IFeatureChecker, and creates or updates the entry.
 /// </summary>
-public class SetPluginDataCommandHandler(
+public sealed class SetPluginDataCommandHandler(
     IPluginInstallationRepository installationRepo,
     IPluginDataStoreRepository dataStoreRepo,
     IFeatureChecker featureChecker,

@@ -4,6 +4,9 @@ using FluentValidation;
 
 namespace Entitlements.Application.Commands.TenantPlans.UpdateTenantPlan;
 
+/// <summary>
+/// Defines utility methods and parameters for the Update Tenant Plan Command Validator component within the identity, billing, or system layers.
+/// </summary>
 public sealed class UpdateTenantPlanCommandValidator : AbstractValidator<UpdateTenantPlanCommand>
 {
     public UpdateTenantPlanCommandValidator(ILocalizer l)

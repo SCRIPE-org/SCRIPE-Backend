@@ -5,7 +5,11 @@ using Compliance.Domain.Interfaces;
 
 namespace Compliance.Application.Commands.Retention;
 
-public class DeleteRetentionPolicyCommandHandler(IComplianceUnitOfWork unitOfWork, IRetentionPolicyRepository repository) : IRequestHandler<DeleteRetentionPolicyCommand, Result>
+/// <summary>
+/// Executes the business operations for processing the <see cref="DeleteRetentionPolicy"/> command.
+/// Integrates with atomic database tracking changes to validate rules, update records, and persist changes.
+/// </summary>
+public sealed class DeleteRetentionPolicyCommandHandler(IComplianceUnitOfWork unitOfWork, IRetentionPolicyRepository repository) : IRequestHandler<DeleteRetentionPolicyCommand, Result>
 {
     public async Task<Result> Handle(DeleteRetentionPolicyCommand request, CancellationToken cancellationToken)
     {

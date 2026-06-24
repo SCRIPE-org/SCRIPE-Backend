@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Defines utility methods and parameters for the Role Permission Repository component within the identity, billing, or system layers.
+/// </summary>
 public class RolePermissionRepository : IRolePermissionRepository
 {
     private readonly IdentityDbContext _context;

@@ -26,7 +26,8 @@ public sealed record UpdateWorkspaceRequest(
     bool IsEnabled,
     int? ColorHue,
     double? ColorChroma
-);
+)
+{ public byte[]? RowVersion { get; set; } }
 
 /// <summary>
 /// Request DTO for reordering workspaces (drag-drop in primary rail management).

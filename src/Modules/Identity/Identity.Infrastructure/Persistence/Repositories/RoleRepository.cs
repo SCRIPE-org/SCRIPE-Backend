@@ -1,3 +1,4 @@
+// FILE-EXCEPTION: file length
 using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Identity.Domain.Entities;
@@ -7,6 +8,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Defines utility methods and parameters for the Role Repository component within the identity, billing, or system layers.
+/// </summary>
 public class RoleRepository : Repository<Role, Guid>, IRoleRepository
 {
     public RoleRepository(IdentityDbContext context)

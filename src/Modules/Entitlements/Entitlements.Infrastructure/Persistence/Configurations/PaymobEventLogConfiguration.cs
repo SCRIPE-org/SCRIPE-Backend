@@ -4,6 +4,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Entitlements.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration defining tables, database indexes, maximum string lengths, decimal precisions, and foreign key relations for PaymobEventLog records.
+/// </summary>
 public sealed class PaymobEventLogConfiguration : IEntityTypeConfiguration<PaymobEventLog>
 {
     public void Configure(EntityTypeBuilder<PaymobEventLog> builder)

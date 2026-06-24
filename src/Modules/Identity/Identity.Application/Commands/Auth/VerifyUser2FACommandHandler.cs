@@ -10,7 +10,11 @@ using AstraFlow.Mediator;
 
 namespace Identity.Application.Commands.Auth;
 
-public class VerifyUser2FACommandHandler
+/// <summary>
+/// Executes the business operations for processing the <see cref="VerifyUser2FA"/> command.
+/// Integrates with atomic database tracking changes, and localized response localization codes to validate rules, update records, and persist changes.
+/// </summary>
+public sealed class VerifyUser2FACommandHandler
     : IRequestHandler<VerifyUser2FACommand, Result<TokenResponse>>
 {
     private readonly IUserRepository _userRepository;
@@ -68,7 +72,7 @@ public class VerifyUser2FACommandHandler
 
         // 2. Verify Code (TOTP or Backup Code)
         bool isBackupCode = false;
- 
+
         // 1. Try TOTP code first
         if (user.VerifyTotpCode(request.Code, _tfaService.VerifyCode))
         {
@@ -84,7 +88,7 @@ public class VerifyUser2FACommandHandler
                 Error.Validation(ErrorCodes.TwoFactorInvalidCode, _l["twoFactor.invalidCode"])
             );
         }
- 
+
         // 3. Prevent Replay Attacks (Code Reuse) - Only for TOTP (Backup codes are already removed)
         if (!isBackupCode)
         {

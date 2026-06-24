@@ -38,6 +38,8 @@ public sealed record UpdateTenantPlanCommand(
     IReadOnlyList<UpsertTenantPlanPriceRequest>? Prices
 ) : ICommand, IInvalidatesCache, IWebhookEmitter
 {
+    public byte[]? RowVersion { get; set; }
+
     public string[] CachePrefixesToInvalidate => ["TenantPlans:"];
     public string WebhookEventType => "tenant_plan.updated";
 }

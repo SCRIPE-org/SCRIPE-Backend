@@ -2,6 +2,9 @@ using FluentValidation;
 
 namespace Entitlements.Application.Commands.Onboarding.ReorderAnswerOptions;
 
+/// <summary>
+/// Defines utility methods and parameters for the Reorder Answer Options Command Validator component within the identity, billing, or system layers.
+/// </summary>
 public sealed class ReorderAnswerOptionsCommandValidator : AbstractValidator<ReorderAnswerOptionsCommand>
 {
     public ReorderAnswerOptionsCommandValidator()

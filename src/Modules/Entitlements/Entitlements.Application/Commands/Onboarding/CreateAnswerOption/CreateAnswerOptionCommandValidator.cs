@@ -3,6 +3,9 @@ using FluentValidation;
 
 namespace Entitlements.Application.Commands.Onboarding.CreateAnswerOption;
 
+/// <summary>
+/// Defines utility methods and parameters for the Create Answer Option Command Validator component within the identity, billing, or system layers.
+/// </summary>
 public sealed class CreateAnswerOptionCommandValidator : AbstractValidator<CreateAnswerOptionCommand>
 {
     public CreateAnswerOptionCommandValidator()

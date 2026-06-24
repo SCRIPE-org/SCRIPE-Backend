@@ -41,4 +41,5 @@ public sealed record UpdateOAuthApplicationRequest(
     string? Description = null,
     int? AccessTokenLifetimeMinutes = null,
     int? RefreshTokenLifetimeDays = null
-);
+)
+{ public byte[]? RowVersion { get; set; } }

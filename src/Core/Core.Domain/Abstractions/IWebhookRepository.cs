@@ -4,7 +4,7 @@ using Core.Domain.Enums;
 namespace Core.Domain.Abstractions;
 
 /// <summary>
-/// Repository interface for webhook subscriptions and delivery logs.
+/// Interface detailing the abstract methods and method signatures for handling webhook repository actions.
 /// </summary>
 public interface IWebhookRepository
 {

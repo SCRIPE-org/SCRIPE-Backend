@@ -14,6 +14,10 @@ namespace Identity.Application.Queries.Tenant;
 // ADMIN PREFERENCES (GET / UPDATE) — per-admin settings
 // ═══════════════════════════════════════════════════════════
 
+/// <summary>
+/// Executes read operations to resolve the <see cref="GetMyAdminSettings"/> query.
+/// Fetches target data views from the database repositories, mapping output fields to clean responses.
+/// </summary>
 public sealed class GetMyAdminSettingsQueryHandler
     : IRequestHandler<GetMyAdminSettingsQuery, Result<AdminSettingsResponse>>
 {

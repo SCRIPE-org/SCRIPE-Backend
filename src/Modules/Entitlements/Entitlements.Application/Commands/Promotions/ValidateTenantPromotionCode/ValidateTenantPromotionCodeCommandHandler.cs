@@ -10,6 +10,10 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.Promotions.ValidateTenantPromotionCode;
 
+/// <summary>
+/// Executes the business operations for processing the <see cref="ValidateTenantPromotionCode"/> command.
+/// Integrates with ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
+/// </summary>
 public sealed class ValidateTenantPromotionCodeCommandHandler
     : IRequestHandler<ValidateTenantPromotionCodeCommand, Result<TenantPlanPromotionResponse>>
 {

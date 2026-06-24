@@ -3,9 +3,8 @@ using AstraFlow.Mediator;
 namespace Plugins.Application.Commands.UpgradePlugin;
 
 /// <summary>
-/// Command to roll back a plugin installation to its previously active version.
-/// Safe to use when an upgrade introduces regressions or compatibility issues.
-/// Requires the Plugins.MarketplaceInstall feature to be enabled for the tenant.
+/// Command payload record used to execute state changes for rollback plugin installation command.
+/// Contains fields such as InstallationId, TenantId, PreviousVersionId.
 /// </summary>
 public sealed record RollbackPluginInstallationCommand(
     Guid InstallationId,

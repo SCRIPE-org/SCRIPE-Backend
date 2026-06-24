@@ -792,6 +792,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnName("DeletedBy");
 
                     b.Property<decimal>("GlobalCommissionRate")
+                        .HasPrecision(5, 4)
                         .HasColumnType("decimal(5,4)")
                         .HasColumnName("GlobalCommissionRate");
 
@@ -1180,6 +1181,14 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("Id");
 
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("CreatedAt");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("CreatedBy");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("DeletedAt");
@@ -1226,6 +1235,14 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasDefaultValue(false)
                         .HasColumnName("IsHighlight");
 
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("ModifiedAt");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("ModifiedBy");
+
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)")
@@ -1259,6 +1276,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnName("Id");
 
                     b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("Amount");
 
@@ -1267,6 +1285,14 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)")
                         .HasColumnName("BillingCycle");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("CreatedAt");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("CreatedBy");
 
                     b.Property<string>("Currency")
                         .IsRequired()
@@ -1293,6 +1319,14 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit")
                         .HasColumnName("IsDeleted");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("ModifiedAt");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("ModifiedBy");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -1359,6 +1393,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnName("DiscountCurrency");
 
                     b.Property<decimal>("DiscountValue")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("DiscountValue");
 
@@ -1528,7 +1563,8 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.Property<string>("FeatureValuesJson")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)")
                         .HasColumnName("FeatureValuesJson");
 
                     b.Property<bool>("IsActive")
@@ -1837,6 +1873,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnName("DeletedBy");
 
                     b.Property<decimal>("DiscountAmount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("DiscountAmount");
 
@@ -1904,6 +1941,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnName("StripePaymentIntentId");
 
                     b.Property<decimal>("SubTotal")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("SubTotal");
 
@@ -1912,6 +1950,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnName("SubscriptionId");
 
                     b.Property<decimal>("TaxAmount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("TaxAmount");
 
@@ -1920,6 +1959,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnName("TenantId");
 
                     b.Property<decimal>("Total")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("Total");
 
@@ -2000,10 +2040,12 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnName("Quantity");
 
                     b.Property<decimal>("Total")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("Total");
 
                     b.Property<decimal>("UnitPrice")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("UnitPrice");
 
@@ -2080,6 +2122,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.Property<string>("BodyHtml")
                         .IsRequired()
+                        .HasMaxLength(100000)
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("BodyHtml");
 
@@ -2602,6 +2645,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnName("Id");
 
                     b.Property<decimal>("AmountUsd")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("AmountUsd");
 
@@ -2669,6 +2713,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnName("Id");
 
                     b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("Amount");
 
@@ -3009,10 +3054,12 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnName("CollectedAt");
 
                     b.Property<decimal>("CommissionAmount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("CommissionAmount");
 
                     b.Property<decimal>("CommissionRate")
+                        .HasPrecision(5, 4)
                         .HasColumnType("decimal(5,4)")
                         .HasColumnName("CommissionRate");
 
@@ -3039,6 +3086,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnName("DeletedBy");
 
                     b.Property<decimal>("GrossAmount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("GrossAmount");
 
@@ -3059,6 +3107,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnName("ModifiedBy");
 
                     b.Property<decimal>("NetAmount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("NetAmount");
 
@@ -3819,6 +3868,14 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnType("datetime2")
                         .HasColumnName("AnsweredAt");
 
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("CreatedAt");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("CreatedBy");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("DeletedAt");
@@ -3834,6 +3891,14 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit")
                         .HasColumnName("IsDeleted");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("ModifiedAt");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("ModifiedBy");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -4719,6 +4784,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnName("Id");
 
                     b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("Amount");
 
@@ -4727,6 +4793,14 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)")
                         .HasColumnName("BillingCycle");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("CreatedAt");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("CreatedBy");
 
                     b.Property<string>("Currency")
                         .IsRequired()
@@ -4749,6 +4823,14 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit")
                         .HasColumnName("IsDeleted");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("ModifiedAt");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("ModifiedBy");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -4819,6 +4901,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnName("DiscountType");
 
                     b.Property<decimal>("DiscountValue")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("DiscountValue");
 
@@ -4923,7 +5006,8 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.Property<string>("FeatureValuesJson")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)")
                         .HasColumnName("FeatureValuesJson");
 
                     b.Property<bool>("IsActive")
@@ -5093,6 +5177,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnName("TenantId");
 
                     b.Property<decimal>("TotalPayoutsAmount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("TotalPayoutsAmount");
 
@@ -5123,6 +5208,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnName("Id");
 
                     b.Property<decimal>("AdjustmentAmount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("AdjustmentAmount");
 
@@ -5141,6 +5227,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnName("AppliedPromotionName");
 
                     b.Property<decimal>("BaseAmount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("BaseAmount");
 
@@ -5197,6 +5284,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnName("EndDate");
 
                     b.Property<decimal>("ExchangeRateToUsd")
+                        .HasPrecision(18, 6)
                         .HasColumnType("decimal(18,6)")
                         .HasColumnName("ExchangeRateToUsd");
 
@@ -5259,6 +5347,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnName("PaymentGateway");
 
                     b.Property<decimal>("PromotionDiscount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("PromotionDiscount");
 
@@ -5267,6 +5356,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnName("PromotionExpiresAt");
 
                     b.Property<decimal>("RefundAmount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("RefundAmount");
 
@@ -5305,10 +5395,12 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnName("TenantId");
 
                     b.Property<decimal>("TotalAmount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("TotalAmount");
 
                     b.Property<decimal>("TotalAmountUsd")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("TotalAmountUsd");
 
@@ -5530,6 +5622,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnName("DeletedBy");
 
                     b.Property<decimal>("DiscountAmount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("DiscountAmount");
 

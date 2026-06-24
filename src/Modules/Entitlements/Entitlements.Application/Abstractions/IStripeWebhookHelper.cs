@@ -5,6 +5,9 @@ using Entitlements.Domain.Entities;
 
 namespace Entitlements.Application.Abstractions;
 
+/// <summary>
+/// Interface detailing the abstract methods and method signatures for handling stripe webhook helper actions.
+/// </summary>
 public interface IStripeWebhookHelper
 {
     Task<Invoice> CreateInvoiceAsync(

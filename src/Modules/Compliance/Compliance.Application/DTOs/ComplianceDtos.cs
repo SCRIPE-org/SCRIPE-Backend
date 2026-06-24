@@ -5,6 +5,9 @@ namespace Compliance.Application.DTOs;
 
 // ── Regulation Profiles ──────────────────────────────────────────────────────
 
+/// <summary>
+/// Defines utility methods and parameters for the Regulation Profile Response component within the identity, billing, or system layers.
+/// </summary>
 public record RegulationProfileResponse(
     string Id,
     string Code,
@@ -16,6 +19,9 @@ public record RegulationProfileResponse(
     List<ConsentPurposeResponse> Purposes
 );
 
+/// <summary>
+/// Defines utility methods and parameters for the Consent Purpose Response component within the identity, billing, or system layers.
+/// </summary>
 public record ConsentPurposeResponse(
     string Id,
     string Key,
@@ -29,6 +35,9 @@ public record ConsentPurposeResponse(
 
 // ── Consent ──────────────────────────────────────────────────────────────────
 
+/// <summary>
+/// Defines utility methods and parameters for the Record Consent Request component within the identity, billing, or system layers.
+/// </summary>
 public record RecordConsentRequest(
     string PurposeId,
     ConsentAction Action,
@@ -38,6 +47,9 @@ public record RecordConsentRequest(
     string CollectionMethod = "settings"
 );
 
+/// <summary>
+/// Defines utility methods and parameters for the Consent Status Response component within the identity, billing, or system layers.
+/// </summary>
 public record ConsentStatusResponse(
     string PurposeId,
     string PurposeKey,
@@ -47,6 +59,9 @@ public record ConsentStatusResponse(
     DateTime LastUpdatedAt
 );
 
+/// <summary>
+/// Defines utility methods and parameters for the Consent Analytics Response component within the identity, billing, or system layers.
+/// </summary>
 public record ConsentAnalyticsResponse(
     Dictionary<string, double> OptInRates,   // purposeKey → % opted-in
     int TotalSubjects,
@@ -56,6 +71,9 @@ public record ConsentAnalyticsResponse(
 
 // ── Data Subject Requests ─────────────────────────────────────────────────────
 
+/// <summary>
+/// Defines utility methods and parameters for the Submit Dsr Request component within the identity, billing, or system layers.
+/// </summary>
 public record SubmitDsrRequest(
     DsrRequestType RequestType,
     string RegulationCode,
@@ -66,11 +84,17 @@ public record SubmitDsrRequest(
     SubjectType? SubjectType
 );
 
+/// <summary>
+/// Defines utility methods and parameters for the Review Dsr Request component within the identity, billing, or system layers.
+/// </summary>
 public record ReviewDsrRequest(
     bool IsApproved,
     string? Resolution
 );
 
+/// <summary>
+/// Defines utility methods and parameters for the Dsr List Response component within the identity, billing, or system layers.
+/// </summary>
 public record DsrListResponse(
     string Id,
     string SubjectEmail,
@@ -84,6 +108,9 @@ public record DsrListResponse(
     DateTime CreatedAt
 );
 
+/// <summary>
+/// Defines utility methods and parameters for the Dsr Detail Response component within the identity, billing, or system layers.
+/// </summary>
 public record DsrDetailResponse(
     string Id,
     string SubjectEmail,
@@ -106,6 +133,9 @@ public record DsrDetailResponse(
     List<DsrModuleExecutionResponse> ModuleExecutions
 );
 
+/// <summary>
+/// Defines utility methods and parameters for the Dsr Status History Response component within the identity, billing, or system layers.
+/// </summary>
 public record DsrStatusHistoryResponse(
     DsrStatus FromStatus,
     DsrStatus ToStatus,
@@ -114,6 +144,9 @@ public record DsrStatusHistoryResponse(
     DateTime OccurredAt
 );
 
+/// <summary>
+/// Defines utility methods and parameters for the Dsr Module Execution Response component within the identity, billing, or system layers.
+/// </summary>
 public record DsrModuleExecutionResponse(
     string ModuleName,
     bool IsCompleted,
@@ -125,6 +158,9 @@ public record DsrModuleExecutionResponse(
 
 // ── Retention Policies ────────────────────────────────────────────────────────
 
+/// <summary>
+/// Defines utility methods and parameters for the Retention Policy Response component within the identity, billing, or system layers.
+/// </summary>
 public record RetentionPolicyResponse(
     string Id,
     RetentionCategory Category,
@@ -137,13 +173,20 @@ public record RetentionPolicyResponse(
     List<RetentionExecutionResponse> RecentExecutions
 );
 
+/// <summary>
+/// Defines utility methods and parameters for the Update Retention Policy Request component within the identity, billing, or system layers.
+/// </summary>
 public record UpdateRetentionPolicyRequest(
     string PolicyId,
     int RetentionDays,
     string ExpiryAction,
     bool IsActive
-);
+)
+{ public byte[]? RowVersion { get; set; } }
 
+/// <summary>
+/// Defines utility methods and parameters for the Retention Execution Response component within the identity, billing, or system layers.
+/// </summary>
 public record RetentionExecutionResponse(
     string Id,
     int RecordsProcessed,
@@ -157,6 +200,9 @@ public record RetentionExecutionResponse(
 
 // ── Compliance Dashboard ──────────────────────────────────────────────────────
 
+/// <summary>
+/// Defines utility methods and parameters for the Compliance Dashboard Response component within the identity, billing, or system layers.
+/// </summary>
 public record ComplianceDashboardResponse(
     int OpenDsrCount,
     int PendingDsrCount,
@@ -168,6 +214,9 @@ public record ComplianceDashboardResponse(
     List<DsrListResponse> RecentDsrs
 );
 
+/// <summary>
+/// Defines utility methods and parameters for the Regulation Coverage Response component within the identity, billing, or system layers.
+/// </summary>
 public record RegulationCoverageResponse(
     string Code,
     string Name,
@@ -175,6 +224,9 @@ public record RegulationCoverageResponse(
     int TenantsUsingCount
 );
 
+/// <summary>
+/// Defines utility methods and parameters for the Compliance Dashboard Export Response component within the identity, billing, or system layers.
+/// </summary>
 public record ComplianceDashboardExportResponse(
     string? DownloadUrl,
     DateTime ExpiresAt,
@@ -183,6 +235,9 @@ public record ComplianceDashboardExportResponse(
 
 // ── Data Inventory ────────────────────────────────────────────────────────────
 
+/// <summary>
+/// Defines utility methods and parameters for the Data Inventory Item Response component within the identity, billing, or system layers.
+/// </summary>
 public record DataInventoryItemResponse(
     string Id,
     string ModuleName,
@@ -197,6 +252,9 @@ public record DataInventoryItemResponse(
 
 // ── Compliance Reports ────────────────────────────────────────────────────────
 
+/// <summary>
+/// Defines utility methods and parameters for the Compliance Report Response component within the identity, billing, or system layers.
+/// </summary>
 public record ComplianceReportResponse(
     string Id,
     string ReportType,
@@ -210,6 +268,9 @@ public record ComplianceReportResponse(
     DateTime? GeneratedAt
 );
 
+/// <summary>
+/// Defines utility methods and parameters for the Generate Report Request component within the identity, billing, or system layers.
+/// </summary>
 public record GenerateReportRequest(
     string ReportType,
     string? RegulationCode,

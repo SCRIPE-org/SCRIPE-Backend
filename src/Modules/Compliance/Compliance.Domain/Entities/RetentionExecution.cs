@@ -6,7 +6,7 @@ namespace Compliance.Domain.Entities;
 /// Log of each retention enforcement job execution for a specific policy.
 /// Provides an audit trail of what data was anonymized/deleted and when.
 /// </summary>
-public class RetentionExecution : Entity<Guid>
+public class RetentionExecution : AuditableEntity<Guid>
 {
     public Guid RetentionPolicyId { get; set; }
 

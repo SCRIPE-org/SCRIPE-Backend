@@ -49,6 +49,9 @@ public interface ISamlServerService
     IActionResult GetMetadata();
 }
 
+/// <summary>
+/// Defines utility methods and parameters for the Saml Authn Request Context component within the identity, billing, or system layers.
+/// </summary>
 public class SamlAuthnRequestContext
 {
     public string Id { get; set; } = string.Empty;

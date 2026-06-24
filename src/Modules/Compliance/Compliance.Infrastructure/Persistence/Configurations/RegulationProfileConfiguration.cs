@@ -4,6 +4,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Compliance.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework configuration defining tables, database indexes, maximum string lengths, decimal precisions, and foreign key relations for RegulationProfile records.
+/// </summary>
 public class RegulationProfileConfiguration : IEntityTypeConfiguration<RegulationProfile>
 {
     public void Configure(EntityTypeBuilder<RegulationProfile> builder)

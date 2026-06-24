@@ -1,3 +1,4 @@
+// FILE-EXCEPTION: file length
 using System.Security.Cryptography;
 using System.Text;
 using Core.Application.Abstractions;
@@ -200,7 +201,8 @@ public sealed class CreateTenantCommandHandler : IRequestHandler<CreateTenantCom
                     );
                     if (quotaResult.IsFailure)
                     {
-                        throw new InvalidOperationException(quotaResult.Error.Message);
+                        var rollbackEx = new InvalidOperationException(quotaResult.Error.Message);
+                        throw rollbackEx;
                     }
                 }
 

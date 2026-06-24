@@ -3,6 +3,9 @@ using FluentValidation;
 
 namespace Identity.Application.Commands.Tenant;
 
+/// <summary>
+/// Defines utility methods and parameters for the Update Tenant Command Validator component within the identity, billing, or system layers.
+/// </summary>
 public class UpdateTenantCommandValidator : AbstractValidator<UpdateTenantCommand>
 {
     public UpdateTenantCommandValidator(ILocalizer l)

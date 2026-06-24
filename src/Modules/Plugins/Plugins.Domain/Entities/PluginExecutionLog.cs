@@ -8,7 +8,7 @@ namespace Plugins.Domain.Entities;
 /// and success/failure status. Used for monitoring plugin health and debugging.
 /// Inherits from Entity (not AuditableEntity) since logs are append-only.
 /// </summary>
-public class PluginExecutionLog : Entity<Guid>
+public class PluginExecutionLog : AuditableEntity<Guid>
 {
     public Guid PluginInstallationId { get; set; }
     public Guid TenantId { get; set; }

@@ -15,7 +15,7 @@ namespace Entitlements.Domain.Entities;
 ///
 /// Managed inline with the plan (no independent soft-delete lifecycle).
 /// </summary>
-public class TenantPlanPrice : Entity<Guid>
+public class TenantPlanPrice : AuditableEntity<Guid>
 {
     /// <summary>The plan this price belongs to.</summary>
     public Guid TenantPlanId { get; set; }
@@ -37,5 +37,5 @@ public class TenantPlanPrice : Entity<Guid>
     public decimal Amount { get; set; }
 
     // ── Navigation ──
-    public TenantPlan TenantPlan { get; set; } = null!;
+    public virtual TenantPlan TenantPlan { get; set; } = null!;
 }

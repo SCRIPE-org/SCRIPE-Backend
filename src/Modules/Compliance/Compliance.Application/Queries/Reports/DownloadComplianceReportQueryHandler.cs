@@ -12,7 +12,7 @@ namespace Compliance.Application.Queries.Reports;
 /// All format-building logic belongs here — NOT in the controller.
 /// Controller responsibility: send query, return File(result). Nothing else.
 /// </summary>
-public class DownloadComplianceReportQueryHandler(
+public sealed class DownloadComplianceReportQueryHandler(
     IComplianceReportRepository reportRepo
 ) : IRequestHandler<DownloadComplianceReportQuery, Result<ReportFileDownload>>
 {

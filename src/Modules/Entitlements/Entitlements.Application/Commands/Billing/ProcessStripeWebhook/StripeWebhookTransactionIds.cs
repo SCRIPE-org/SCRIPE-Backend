@@ -2,6 +2,9 @@ using Core.Application.Abstractions.Payment;
 
 namespace Entitlements.Application.Commands.Billing.ProcessStripeWebhook;
 
+/// <summary>
+/// Defines utility methods and parameters for the public component within the identity, billing, or system layers.
+/// </summary>
 public static class StripeWebhookTransactionIds
 {
     public static string Resolve(WebhookVerificationResult verification, string? paymentIntentId = null)

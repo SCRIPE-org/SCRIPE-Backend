@@ -4,6 +4,9 @@ using FluentValidation;
 
 namespace Entitlements.Application.Commands.TenantPlans.CreateTenantPlan;
 
+/// <summary>
+/// Defines utility methods and parameters for the Create Tenant Plan Command Validator component within the identity, billing, or system layers.
+/// </summary>
 public sealed class CreateTenantPlanCommandValidator : AbstractValidator<CreateTenantPlanCommand>
 {
     public CreateTenantPlanCommandValidator(ILocalizer l)

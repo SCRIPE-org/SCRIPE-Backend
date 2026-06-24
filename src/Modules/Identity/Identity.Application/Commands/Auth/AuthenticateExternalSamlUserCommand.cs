@@ -16,9 +16,8 @@ public sealed record SamlAuthResult(
 );
 
 /// <summary>
-/// Command to authenticate an externally validated SAML user.
-/// Checks external login mappings, triggers auto-linking, primes permission cache,
-/// and issues session tokens.
+/// Command payload record used to execute state changes for authenticate external saml user command.
+/// Contains fields such as ProviderId, Subject, Email, Name.
 /// </summary>
 public sealed record AuthenticateExternalSamlUserCommand(
     Guid ProviderId,

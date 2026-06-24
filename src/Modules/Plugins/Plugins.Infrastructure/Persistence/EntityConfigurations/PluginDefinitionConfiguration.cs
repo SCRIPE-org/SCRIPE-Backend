@@ -16,7 +16,7 @@ public class PluginDefinitionConfiguration : IEntityTypeConfiguration<PluginDefi
         builder.Property(x => x.NameAr).HasMaxLength(200).IsRequired();
         builder.Property(x => x.Description).HasMaxLength(2000).IsRequired();
         builder.Property(x => x.DescriptionAr).HasMaxLength(2000).IsRequired();
-        builder.Property(x => x.ManifestJson).IsRequired();
+        builder.Property(x => x.ManifestJson).HasMaxLength(4000).IsRequired();
         builder.Property(x => x.IconUrl).HasMaxLength(500);
         builder.Property(x => x.ScreenshotsJson);
         builder.Property(x => x.WorkspaceKey).HasMaxLength(100);

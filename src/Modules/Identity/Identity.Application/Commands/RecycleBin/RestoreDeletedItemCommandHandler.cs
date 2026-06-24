@@ -8,7 +8,8 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Commands.RecycleBin;
 
 /// <summary>
-/// Command to restore a soft-deleted item from the recycle bin
+/// Command payload record used to execute state changes for restore deleted item command.
+/// Contains fields such as EntityType, Id, RestoreAdmins, RequiredFeatureName.
 /// </summary>
 public sealed record RestoreDeletedItemCommand(
     string EntityType,

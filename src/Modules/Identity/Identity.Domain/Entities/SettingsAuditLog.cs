@@ -9,7 +9,7 @@ namespace Identity.Domain.Entities;
 /// Used for version history, rollback, and compliance auditing.
 /// Cannot be modified or deleted by any admin.
 /// </summary>
-public class SettingsAuditLog : Entity<Guid>
+public class SettingsAuditLog : AuditableEntity<Guid>
 {
     /// <summary>
     /// The tenant whose settings were changed. Null for system-level changes.

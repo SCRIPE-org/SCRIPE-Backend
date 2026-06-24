@@ -57,7 +57,8 @@ public sealed record UpdateEditionRequest(
     // ── Self-Service Controls ──
     bool? IsSelfServiceEnabled = null,
     bool? IsContactSalesOnly = null
-);
+)
+{ public byte[]? RowVersion { get; set; } }
 
 /// <summary>Request DTO for setting a feature value on an edition.</summary>
 public sealed record SetEditionFeatureRequest(

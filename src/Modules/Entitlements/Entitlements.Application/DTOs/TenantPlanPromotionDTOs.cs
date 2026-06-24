@@ -78,7 +78,8 @@ public sealed record UpdateTenantPlanPromotionRequest(
     string? ApplicableCycles,
     bool IsAutoApplied,
     bool IsStackable
-);
+)
+{ public byte[]? RowVersion { get; set; } }
 
 /// <summary>Request body for validating a promo code (end-user facing).</summary>
 public sealed record ValidatePromotionCodeRequest(

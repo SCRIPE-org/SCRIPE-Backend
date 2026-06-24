@@ -4,7 +4,11 @@ using Compliance.Domain.Interfaces;
 using Core.Application.Common;
 namespace Compliance.Application.Queries.Consent;
 
-public class GetConsentAnalyticsQueryHandler(
+/// <summary>
+/// Executes read operations to resolve the <see cref="GetConsentAnalytics"/> query.
+/// Fetches target data views from the database repositories, mapping output fields to clean responses.
+/// </summary>
+public sealed class GetConsentAnalyticsQueryHandler(
     IConsentSnapshotRepository snapshotRepo,
     IConsentPurposeRepository purposeRepo
 ) : IRequestHandler<GetConsentAnalyticsQuery, Result<ConsentAnalyticsResponse>>

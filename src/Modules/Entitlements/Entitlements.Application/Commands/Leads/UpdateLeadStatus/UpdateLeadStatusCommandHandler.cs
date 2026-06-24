@@ -160,15 +160,15 @@ public sealed class UpdateLeadStatusCommandHandler
         if (!string.IsNullOrWhiteSpace(request.EmailSubjectOverride) &&
             !string.IsNullOrWhiteSpace(request.EmailBodyOverride))
         {
-            var isFullHtml = request.EmailBodyOverride.Contains("<html") || 
+            var isFullHtml = request.EmailBodyOverride.Contains("<html") ||
                              request.EmailBodyOverride.Contains("<body") ||
                              request.EmailBodyOverride.Contains("</style>");
-            
+
             if (isFullHtml)
             {
                 return (request.EmailSubjectOverride, request.EmailBodyOverride);
             }
-            
+
             var bodyHtml = Page(
                 title: request.EmailSubjectOverride,
                 tagline: $"An update for {lead.ContactName} at {lead.CompanyName}",
@@ -176,7 +176,7 @@ public sealed class UpdateLeadStatusCommandHandler
                 logoUrl: logoUrl,
                 rtl: false,
                 preheader: request.EmailSubjectOverride);
-                
+
             return (request.EmailSubjectOverride, bodyHtml);
         }
 
@@ -185,8 +185,8 @@ public sealed class UpdateLeadStatusCommandHandler
             LeadStatus.Contacted => BuildContactedEmail(lead, logoUrl),
             LeadStatus.Qualified => BuildQualifiedEmail(lead, logoUrl),
             LeadStatus.Converted => BuildConvertedEmail(lead, logoUrl),
-            LeadStatus.Closed    => BuildClosedEmail(lead, logoUrl),
-            _                    => BuildGenericEmail(lead, request.NewStatus.ToString(), logoUrl),
+            LeadStatus.Closed => BuildClosedEmail(lead, logoUrl),
+            _ => BuildGenericEmail(lead, request.NewStatus.ToString(), logoUrl),
         };
     }
 

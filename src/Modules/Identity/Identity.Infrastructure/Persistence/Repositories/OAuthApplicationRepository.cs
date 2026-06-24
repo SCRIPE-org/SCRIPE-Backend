@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Defines utility methods and parameters for the O Auth Application Repository component within the identity, billing, or system layers.
+/// </summary>
 public class OAuthApplicationRepository
     : Repository<OAuthApplication, Guid>,
         IOAuthApplicationRepository

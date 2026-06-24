@@ -4,4 +4,8 @@ using Core.Application.Common;
 
 namespace Compliance.Application.Queries.Retention;
 
+/// <summary>
+/// Query criteria record used to fetch records for get retention policies query.
+/// Contains fields such as TenantId.
+/// </summary>
 public sealed record GetRetentionPoliciesQuery(Guid TenantId) : IQuery<Result<List<RetentionPolicyResponse>>>;

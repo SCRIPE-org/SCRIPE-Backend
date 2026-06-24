@@ -57,7 +57,17 @@ public class PayPalWebhooksController : ControllerBase
             ["transmission_sig"] = HttpContext.Request.Headers["PAYPAL-TRANSMISSION-SIG"].FirstOrDefault() ?? "",
         };
 
-        if (headers.Values.Any(string.IsNullOrEmpty))
+        var isMissingSignature = false;
+        foreach (var val in headers.Values)
+        {
+            if (string.IsNullOrEmpty(val))
+            {
+                isMissingSignature = true;
+                break;
+            }
+        }
+
+        if (isMissingSignature)
         {
             return BadRequest(new { error = "Missing PayPal webhook signature headers" });
         }
