@@ -27,6 +27,8 @@ public sealed record UpdateOnboardingQuestionCommand(
     IReadOnlyList<AdminAnswerOptionRequest> Options
 ) : ICommand, IInvalidatesCache, IWebhookEmitter
 {
+    public byte[]? RowVersion { get; set; }
+
     public string[] CachePrefixesToInvalidate => ["OnboardingQuestions:"];
     public string WebhookEventType => "onboarding_question.updated";
 }

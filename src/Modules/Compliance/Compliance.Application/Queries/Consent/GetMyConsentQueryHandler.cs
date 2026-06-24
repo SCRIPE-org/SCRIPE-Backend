@@ -5,7 +5,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 namespace Compliance.Application.Queries.Consent;
 
-public class GetMyConsentQueryHandler(
+public sealed class GetMyConsentQueryHandler(
     IConsentSnapshotRepository snapshotRepo,
     IIdEncryptionService enc
 ) : IRequestHandler<GetMyConsentQuery, Result<List<ConsentStatusResponse>>>

@@ -80,9 +80,9 @@ public sealed class CompleteOidcWorkspaceSelectionCommandHandler
             }
 
             var allMatchingAdmins = await _adminRepository.FindByEmailAcrossTenantsAsync(loginData.Email, ct);
-            var adminPartial = allMatchingAdmins.FirstOrDefault(a => 
-                a.IsActive && 
-                a.IsAccountActivated && 
+            var adminPartial = allMatchingAdmins.FirstOrDefault(a =>
+                a.IsActive &&
+                a.IsAccountActivated &&
                 a.TenantId == targetTenantId);
 
             if (adminPartial == null)

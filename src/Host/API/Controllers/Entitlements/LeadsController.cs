@@ -553,7 +553,7 @@ public sealed record AddLeadNoteRequest(string Note);
 /// <summary>Request body for POST /leads/{id}/send-email.</summary>
 public sealed record SendLeadEmailRequest(
     [Required][MaxLength(500)] string Subject,
-    [Required][MinLength(10)]  string BodyHtml,
+    [Required][MinLength(10)] string BodyHtml,
     string? TemplateKey = null
 );
 

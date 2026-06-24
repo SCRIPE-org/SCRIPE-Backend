@@ -26,12 +26,10 @@ namespace API.Controllers;
 public class CurrencyController : ControllerBase
 {
     private readonly ISender _mediator;
-    private readonly ICurrencyExchangeService _exchangeService;
 
-    public CurrencyController(ISender mediator, ICurrencyExchangeService exchangeService)
+    public CurrencyController(ISender mediator)
     {
         _mediator = mediator;
-        _exchangeService = exchangeService;
     }
 
     /// <summary>Get all exchange rates relative to a base currency.</summary>
@@ -53,31 +51,34 @@ public class CurrencyController : ControllerBase
     /// <summary>Get the last time exchange rates were updated.</summary>
     [HttpGet("rates/last-updated")]
     [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetLastUpdated()
+    public async Task<IActionResult> GetLastUpdated(CancellationToken ct = default)
     {
-        var lastUpdated = await _exchangeService.GetLastUpdateTimeAsync();
-        return Ok(new { lastUpdated });
+        var result = await _mediator.Send(new GetLastExchangeRatesUpdateQuery(), ct);
+        return result.IsSuccess
+            ? Ok(new { lastUpdated = result.Value })
+            : BadRequest(new { error = result.Error.Message });
     }
 
     /// <summary>Force refresh exchange rates from external API.</summary>
     [HttpPost("rates/refresh")]
     [PermissionRequired("editions.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> RefreshRates()
+    public async Task<IActionResult> RefreshRates(CancellationToken ct = default)
     {
-        await _exchangeService.RefreshRatesAsync();
-        return NoContent();
+        var result = await _mediator.Send(new RefreshExchangeRatesCommand(), ct);
+        return result.IsSuccess
+            ? NoContent()
+            : BadRequest(new { error = result.Error.Message });
     }
 
     /// <summary>Get list of all supported currencies.</summary>
     [HttpGet("supported")]
-    [ProducesResponseType(typeof(List<object>), StatusCodes.Status200OK)]
-    public IActionResult GetSupportedCurrencies()
+    [ProducesResponseType(typeof(List<SupportedCurrencyResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetSupportedCurrencies(CancellationToken ct = default)
     {
-        var currencies = Enum.GetValues<Currency>()
-            .Select(c => new { code = c.ToString(), value = (int)c })
-            .ToList();
-
-        return Ok(currencies);
+        var result = await _mediator.Send(new GetSupportedCurrenciesQuery(), ct);
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
     }
 }

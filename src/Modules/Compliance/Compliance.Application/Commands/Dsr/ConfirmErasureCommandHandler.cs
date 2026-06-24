@@ -4,7 +4,7 @@ using Compliance.Domain.Interfaces;
 using Core.Application.Common;
 namespace Compliance.Application.Commands.Dsr;
 
-public class ConfirmErasureCommandHandler(
+public sealed class ConfirmErasureCommandHandler(
     IDataSubjectRequestRepository dsrRepo,
     IComplianceUnitOfWork uow
 ) : IRequestHandler<ConfirmErasureCommand, Result>

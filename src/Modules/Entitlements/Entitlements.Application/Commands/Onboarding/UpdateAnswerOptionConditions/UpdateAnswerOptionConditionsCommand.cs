@@ -1,3 +1,4 @@
+using Core.Application.Caching;
 using AstraFlow.Mediator;
 using Core.Application.Common;
 
@@ -10,7 +11,12 @@ namespace Entitlements.Application.Commands.Onboarding.UpdateAnswerOptionConditi
 public sealed record UpdateAnswerOptionConditionsCommand(
     string OptionId,
     IReadOnlyList<AnswerOptionConditionDto> Conditions
-) : ICommand;
+) : ICommand, IInvalidatesCache
+{
+    public byte[]? RowVersion { get; set; }
+
+    public string[] CachePrefixesToInvalidate => ["AnswerOptionConditions:"];
+}
 
 public sealed record AnswerOptionConditionDto(
     string DependsOnQuestionKey,

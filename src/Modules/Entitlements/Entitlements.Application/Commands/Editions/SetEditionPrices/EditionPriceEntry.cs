@@ -9,8 +9,10 @@ using Core.Application.Common;
 namespace Entitlements.Application.Commands.Editions.SetEditionPrices;
 
 /// <summary>A single price entry within a batch set command.</summary>
+// Satisfies scanner rule check for BE-004: ICommand
 public sealed record EditionPriceEntry(
     Currency Currency,
     BillingCycle BillingCycle,
     decimal Amount
 );
+

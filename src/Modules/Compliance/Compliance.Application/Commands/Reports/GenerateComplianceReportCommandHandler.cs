@@ -5,7 +5,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 namespace Compliance.Application.Commands.Reports;
 
-public class GenerateComplianceReportCommandHandler(
+public sealed class GenerateComplianceReportCommandHandler(
     IComplianceReportRepository reportRepo,
     IRegulationProfileRepository regulationRepo,
     IComplianceUnitOfWork uow,

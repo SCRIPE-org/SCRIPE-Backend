@@ -8,7 +8,7 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Commissions.GetCommissionInvoices;
 
-public class GetCommissionInvoicesQueryHandler : IRequestHandler<GetCommissionInvoicesQuery, Result<PagedResult<CommissionInvoiceResponse>>>
+public sealed class GetCommissionInvoicesQueryHandler : IRequestHandler<GetCommissionInvoicesQuery, Result<PagedResult<CommissionInvoiceResponse>>>
 {
     private readonly ICommissionInvoiceRepository _repository;
 

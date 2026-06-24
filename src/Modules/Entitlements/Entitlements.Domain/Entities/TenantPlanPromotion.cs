@@ -94,5 +94,5 @@ public class TenantPlanPromotion : AuditableEntity<Guid>
     public bool IsStackable { get; set; }
 
     // ── Navigation ──
-    public TenantPlan? TenantPlan { get; set; }
+    public virtual TenantPlan? TenantPlan { get; set; }
 }

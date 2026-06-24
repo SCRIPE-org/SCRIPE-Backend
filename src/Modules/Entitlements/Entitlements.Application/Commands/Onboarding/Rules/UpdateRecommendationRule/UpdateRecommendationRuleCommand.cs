@@ -19,6 +19,8 @@ public sealed record UpdateRecommendationRuleCommand(
     int Priority
 ) : ICommand, IInvalidatesCache, IWebhookEmitter
 {
+    public byte[]? RowVersion { get; set; }
+
     public string[] CachePrefixesToInvalidate => ["RecommendationRules:"];
     public string WebhookEventType => "recommendation_rule.updated";
 }

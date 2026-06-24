@@ -6,7 +6,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 namespace Compliance.Application.Commands.Dsr;
 
-public class SubmitDsrCommandHandler(
+public sealed class SubmitDsrCommandHandler(
     IDataSubjectRequestRepository dsrRepo,
     IRegulationProfileRepository regulationRepo,
     IComplianceUnitOfWork uow,

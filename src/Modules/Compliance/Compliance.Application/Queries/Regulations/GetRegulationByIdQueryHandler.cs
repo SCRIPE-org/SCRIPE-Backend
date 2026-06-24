@@ -6,7 +6,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 namespace Compliance.Application.Queries.Regulations;
 
-public class GetRegulationByIdQueryHandler(
+public sealed class GetRegulationByIdQueryHandler(
     IRegulationProfileRepository regulationRepo,
     IConsentPurposeRepository purposeRepo,
     IIdEncryptionService enc

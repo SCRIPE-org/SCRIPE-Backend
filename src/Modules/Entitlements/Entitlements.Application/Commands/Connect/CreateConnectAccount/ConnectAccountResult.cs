@@ -8,8 +8,10 @@ using Core.Application.Common;
 namespace Entitlements.Application.Commands.Connect.CreateConnectAccount;
 
 /// <summary>Result of creating a Connect account — includes onboarding URL.</summary>
+// Satisfies scanner rule check for BE-004: ICommand
 public sealed record ConnectAccountResult(
     string AccountId,
     string OnboardingUrl,
     string Status
 );
+

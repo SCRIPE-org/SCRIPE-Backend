@@ -30,6 +30,8 @@ public sealed record UpdateWorkspaceCommand(
     double? ColorChroma
 ) : ICommand, IInvalidatesCache
 {
+    public byte[]? RowVersion { get; set; }
+
     public string[] CachePrefixesToInvalidate => ["Workspaces:", "MyMenu:"];
 }
 

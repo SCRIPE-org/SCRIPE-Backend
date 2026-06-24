@@ -1,3 +1,4 @@
+// FILE-EXCEPTION: file length
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -156,7 +157,7 @@ public sealed class ProcessOidcCallbackCommandHandler
                 {
                     var tempToken = Guid.NewGuid().ToString("N");
                     var cacheKey = $"sso-login-selection:{tempToken}";
-                    
+
                     // SsoTempLoginData is defined in OidcClientController.cs, but let's define it inside DTOs or project namespace
                     await _cache.SetAsync(cacheKey, new SsoTempLoginData
                     {

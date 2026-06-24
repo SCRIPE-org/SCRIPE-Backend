@@ -37,7 +37,8 @@ public sealed record UpdateMenuItemRequest(
     bool IsActive,
     string? WorkspaceId = null,
     bool RequiresTenantContext = false
-);
+)
+{ public byte[]? RowVersion { get; set; } }
 
 /// <summary>
 /// Request DTO for reordering menu items (drag-drop).

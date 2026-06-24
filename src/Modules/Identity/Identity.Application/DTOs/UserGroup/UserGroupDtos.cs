@@ -94,7 +94,8 @@ public sealed record UpdateUserGroupRequest(
     [MaxLength(500)] string? DescriptionAr,
     [Required][MinLength(1)] IReadOnlyList<string> RoleIds,
     bool IsActive
-);
+)
+{ public byte[]? RowVersion { get; set; } }
 
 /// <summary>
 /// Request DTO for adding members to a user group

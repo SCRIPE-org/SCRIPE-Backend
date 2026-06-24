@@ -60,9 +60,15 @@ public sealed class VerifySignupOtpCommandHandler
                 Error: "Invalid or expired verification code");
         }
 
+        var secret = _configuration["Jwt:Secret"];
+        if (string.IsNullOrEmpty(secret))
+        {
+            return Error.Problem("jwt_not_configured", "Jwt:Secret not configured");
+        }
+
         // Generate a signed verification token proving email ownership
         // Token format: base64url(email|timestamp|nonce|hmac)
-        var token = GenerateVerificationToken(email);
+        var token = GenerateVerificationToken(email, secret);
 
         _logger.LogInformation(
             "Signup OTP verified for email hash {EmailHash}",
@@ -79,11 +85,8 @@ public sealed class VerifySignupOtpCommandHandler
     /// Token is valid for 15 minutes.
     /// Format: base64url(email|timestamp|nonce) + "." + base64url(hmac)
     /// </summary>
-    private string GenerateVerificationToken(string email)
+    private string GenerateVerificationToken(string email, string secret)
     {
-        var secret = _configuration["Jwt:Secret"]
-            ?? throw new InvalidOperationException("Jwt:Secret not configured");
-
         var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var nonce = Convert.ToBase64String(RandomNumberGenerator.GetBytes(16));
         var payload = $"{email}|{timestamp}|{nonce}";
@@ -98,6 +101,7 @@ public sealed class VerifySignupOtpCommandHandler
 
         return $"{payloadBase64}.{hashBase64}";
     }
+
 
     /// <summary>
     /// Verify a previously issued verification token.

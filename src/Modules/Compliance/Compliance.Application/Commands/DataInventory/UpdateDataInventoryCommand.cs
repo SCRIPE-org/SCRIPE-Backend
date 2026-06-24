@@ -1,3 +1,4 @@
+using Core.Application.Caching;
 using Core.Application.Abstractions;
 using AstraFlow.Mediator;
 using Core.Application.Common;
@@ -14,4 +15,9 @@ public sealed record UpdateDataInventoryCommand(
     bool IsErasable,
     bool IsExportable,
     string LegalBasis
-) : ICommand;
+) : ICommand, IInvalidatesCache
+{
+    public byte[]? RowVersion { get; set; }
+
+    public string[] CachePrefixesToInvalidate => ["DataInventory:"];
+}

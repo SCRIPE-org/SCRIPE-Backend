@@ -1,3 +1,4 @@
+using Core.Application.Caching;
 using Core.Application.Abstractions;
 using AstraFlow.Mediator;
 using Core.Application.Common;
@@ -15,8 +16,12 @@ public sealed record UpdateAdminCommand(
     string? Email,
     string? Notes,
     bool? IsActive
-) : ICommand, IWebhookEmitter
+) : ICommand, IWebhookEmitter, IInvalidatesCache
 {
+    public byte[]? RowVersion { get; set; }
+
+    public string[] CachePrefixesToInvalidate => ["Admin:"];
+
     public string WebhookEventType => "admin.updated";
 }
 

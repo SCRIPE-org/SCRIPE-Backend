@@ -184,11 +184,11 @@ public class Edition : AuditableEntity<Guid>
     public string? StripeProductId { get; set; }
 
     // ── Navigation ──
-    public Edition? FallbackEdition { get; set; }
-    public ICollection<EditionFeature> Features { get; set; } = new List<EditionFeature>();
-    public ICollection<EditionPrice> Prices { get; set; } = new List<EditionPrice>();
-    public ICollection<TenantSubscription> Subscriptions { get; set; } =
+    public virtual Edition? FallbackEdition { get; set; }
+    public virtual ICollection<EditionFeature> Features { get; set; } = new List<EditionFeature>();
+    public virtual ICollection<EditionPrice> Prices { get; set; } = new List<EditionPrice>();
+    public virtual ICollection<TenantSubscription> Subscriptions { get; set; } =
         new List<TenantSubscription>();
-    public ICollection<EditionVersion> Versions { get; set; } = new List<EditionVersion>();
+    public virtual ICollection<EditionVersion> Versions { get; set; } = new List<EditionVersion>();
     public ICollection<EditionPromotion> Promotions { get; set; } = new List<EditionPromotion>();
 }

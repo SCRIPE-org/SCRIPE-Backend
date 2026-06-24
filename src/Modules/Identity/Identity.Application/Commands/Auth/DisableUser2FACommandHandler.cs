@@ -8,7 +8,7 @@ using AstraFlow.Mediator;
 
 namespace Identity.Application.Commands.Auth;
 
-public class DisableUser2FACommandHandler : IRequestHandler<DisableUser2FACommand, Result<bool>>
+public sealed class DisableUser2FACommandHandler : IRequestHandler<DisableUser2FACommand, Result<bool>>
 {
     private readonly IUserRepository _userRepository;
     private readonly IPasswordHasher _passwordHasher;

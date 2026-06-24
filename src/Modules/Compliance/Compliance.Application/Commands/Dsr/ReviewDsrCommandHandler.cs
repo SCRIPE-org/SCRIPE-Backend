@@ -5,7 +5,7 @@ using Compliance.Domain.Interfaces;
 using Core.Application.Common;
 namespace Compliance.Application.Commands.Dsr;
 
-public class ReviewDsrCommandHandler(
+public sealed class ReviewDsrCommandHandler(
     IDataSubjectRequestRepository dsrRepo,
     IComplianceUnitOfWork uow
 ) : IRequestHandler<ReviewDsrCommand, Result>

@@ -231,12 +231,16 @@ public class OnboardingQuestionsController : ControllerBase
         [FromBody] UpdateConditionsRequest body,
         CancellationToken ct = default)
     {
+        var conditions = new List<AnswerOptionConditionDto>();
+        foreach (var c in body.Conditions)
+        {
+            conditions.Add(new AnswerOptionConditionDto(c.DependsOnQuestionKey, c.MatchValues, c.MatchMode));
+        }
+
         var result = await _mediator.Send(
             new UpdateAnswerOptionConditionsCommand(
                 OptionId: optionId,
-                Conditions: body.Conditions.Select(c =>
-                    new AnswerOptionConditionDto(c.DependsOnQuestionKey, c.MatchValues, c.MatchMode)
-                ).ToList()
+                Conditions: conditions
             ), ct);
 
         if (!result.IsSuccess)

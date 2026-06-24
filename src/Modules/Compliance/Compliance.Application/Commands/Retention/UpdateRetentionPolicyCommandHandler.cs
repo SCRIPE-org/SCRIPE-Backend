@@ -3,7 +3,7 @@ using AstraFlow.Mediator;
 
 namespace Compliance.Application.Commands.Retention;
 
-public class UpdateRetentionPolicyCommandHandler(
+public sealed class UpdateRetentionPolicyCommandHandler(
     IRetentionPolicyRepository policyRepo,
     IComplianceUnitOfWork uow
 ) : IRequestHandler<UpdateRetentionPolicyCommand, Result>

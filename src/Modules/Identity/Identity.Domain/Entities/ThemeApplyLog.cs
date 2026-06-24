@@ -7,7 +7,7 @@ namespace Identity.Domain.Entities;
 /// Append-only log of theme applications.
 /// Tracks which themes are applied by which tenants for analytics and audit purposes.
 /// </summary>
-public class ThemeApplyLog : Entity<Guid>
+public class ThemeApplyLog : AuditableEntity<Guid>
 {
     /// <summary>
     /// The tenant that applied the theme.

@@ -6,7 +6,7 @@ namespace Entitlements.Domain.Entities;
 /// Junction table binding an Edition to a Feature with a specific value override.
 /// Example: Edition "Pro" → Feature "Identity.MaxAdmins" → Value "25".
 /// </summary>
-public class EditionFeature : Entity<Guid>
+public class EditionFeature : AuditableEntity<Guid>
 {
     public Guid EditionId { get; set; }
     public Guid FeatureId { get; set; }
@@ -46,6 +46,6 @@ public class EditionFeature : Entity<Guid>
     public int HighlightOrder { get; set; }
 
     // ── Navigation ──
-    public Edition Edition { get; set; } = null!;
-    public Feature Feature { get; set; } = null!;
+    public virtual Edition Edition { get; set; } = null!;
+    public virtual Feature Feature { get; set; } = null!;
 }

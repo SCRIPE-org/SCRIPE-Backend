@@ -6,7 +6,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 namespace Compliance.Application.Queries.Dashboard;
 
-public class GetComplianceDashboardQueryHandler(
+public sealed class GetComplianceDashboardQueryHandler(
     IDataSubjectRequestRepository dsrRepo,
     IConsentSnapshotRepository snapshotRepo,
     IRegulationProfileRepository regulationRepo,

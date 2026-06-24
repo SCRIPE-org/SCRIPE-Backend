@@ -15,4 +15,5 @@ public sealed record UpdateUserRequest(
     [MaxLength(100)] string? Government,
     [MaxLength(100)] string? City,
     string? Notes
-);
+)
+{ public byte[]? RowVersion { get; set; } }

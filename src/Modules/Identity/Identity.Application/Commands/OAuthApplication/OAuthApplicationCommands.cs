@@ -1,3 +1,4 @@
+using Core.Application.Caching;
 using Core.Application.Abstractions;
 using AstraFlow.Mediator;
 
@@ -24,8 +25,10 @@ public sealed record CreateOAuthApplicationCommand(
     string? Description,
     int? AccessTokenLifetimeMinutes,
     int? RefreshTokenLifetimeDays
-) : ICommand<CreateOAuthApplicationResult>, IWebhookEmitter
+) : ICommand<CreateOAuthApplicationResult>, IWebhookEmitter, IInvalidatesCache
 {
+    public string[] CachePrefixesToInvalidate => ["OAuthApplication:"];
+
     public string WebhookEventType => "oauth_app.created";
 }
 
@@ -60,6 +63,8 @@ public sealed record UpdateOAuthApplicationCommand(
     int? RefreshTokenLifetimeDays
 ) : ICommand, IWebhookEmitter
 {
+    public byte[]? RowVersion { get; set; }
+
     public string WebhookEventType => "oauth_app.updated";
 }
 

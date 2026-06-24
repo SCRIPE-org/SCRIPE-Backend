@@ -1,3 +1,4 @@
+using Core.Application.Caching;
 using AstraFlow.Mediator;
 using Identity.Application.DTOs.Tenant;
 using Core.Application.Common;
@@ -23,7 +24,10 @@ public sealed record SaveDashboardPresetCommand(
     string? Category = null,
     string? AccentColor = null,
     string? TagsJson = null
-) : ICommand<string>; // Returns encrypted ID
+) : ICommand<string>, IInvalidatesCache
+{
+    public string[] CachePrefixesToInvalidate => ["SaveDashboardPreset:"];
+} // Returns encrypted ID
 
 /// <summary>
 /// Apply a dashboard preset to the current tenant's DashboardThemeJson.

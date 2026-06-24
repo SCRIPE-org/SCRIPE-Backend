@@ -8,7 +8,7 @@ using AstraFlow.Mediator;
 
 namespace Identity.Application.Commands.UserGroup;
 
-public class BulkDeleteAllUserGroupsCommandHandler(
+public sealed class BulkDeleteAllUserGroupsCommandHandler(
     IUserGroupRepository repository,
     IFeatureChecker featureChecker,
     ICurrentUser currentUser,
@@ -38,7 +38,7 @@ public class BulkDeleteAllUserGroupsCommandHandler(
         if (!string.IsNullOrEmpty(request.Filter.TenantId))
         {
             if (!Guid.TryParse(request.Filter.TenantId, out var parsedTenantId))
-                throw new ArgumentException("Invalid TenantId format.");
+                return Error.Validation(ErrorCodes.InvalidId, "Invalid TenantId format.");
             tenantId = parsedTenantId;
         }
 
@@ -59,7 +59,7 @@ public class BulkDeleteAllUserGroupsCommandHandler(
     }
 }
 
-public class BulkUpdateAllUserGroupsStatusCommandHandler(
+public sealed class BulkUpdateAllUserGroupsStatusCommandHandler(
     IUserGroupRepository repository,
     IFeatureChecker featureChecker,
     ICurrentUser currentUser,
@@ -89,7 +89,7 @@ public class BulkUpdateAllUserGroupsStatusCommandHandler(
         if (!string.IsNullOrEmpty(request.Filter.TenantId))
         {
             if (!Guid.TryParse(request.Filter.TenantId, out var parsedTenantId))
-                throw new ArgumentException("Invalid TenantId format.");
+                return Error.Validation(ErrorCodes.InvalidId, "Invalid TenantId format.");
             tenantId = parsedTenantId;
         }
 

@@ -1,3 +1,4 @@
+using Core.Application.Caching;
 using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.DeletePluginDefinition;
@@ -13,4 +14,7 @@ namespace Plugins.Application.Commands.DeletePluginDefinition;
 public sealed record DeletePluginDefinitionCommand(
     /// <summary>The unique identifier of the plugin definition to delete.</summary>
     Guid Id
-) : ICommand<bool>;
+) : ICommand<bool>, IInvalidatesCache
+{
+    public string[] CachePrefixesToInvalidate => ["PluginDefinition:"];
+}

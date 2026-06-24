@@ -7,7 +7,7 @@ namespace Compliance.Domain.Entities;
 /// Append-only audit trail of DSR status transitions.
 /// Every time a DSR moves to a new status, a new row is inserted — never updated.
 /// </summary>
-public class DsrStatusHistory : Entity<Guid>
+public class DsrStatusHistory : AuditableEntity<Guid>
 {
     public Guid DataSubjectRequestId { get; set; }
 

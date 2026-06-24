@@ -23,11 +23,9 @@ namespace Identity.Domain.Entities;
 /// This is a documented exception to the project convention.
 /// ───────────────────────────────────────────────────────────────────────────────
 /// </summary>
-public class AdminWorkspacePin
+public class AdminWorkspacePin : AuditableEntity<Guid>
 {
     private AdminWorkspacePin() { }
-
-    public Guid Id { get; private set; }
 
     /// <summary>The admin who owns this pin.</summary>
     public Guid AdminId { get; private set; }

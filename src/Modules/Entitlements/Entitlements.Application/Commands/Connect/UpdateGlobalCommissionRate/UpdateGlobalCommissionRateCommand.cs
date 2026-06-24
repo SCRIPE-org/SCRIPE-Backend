@@ -11,4 +11,9 @@ namespace Entitlements.Application.Commands.Connect.UpdateGlobalCommissionRate;
 /// Update the global default commission rate for all tenants.
 /// </summary>
 public sealed record UpdateGlobalCommissionRateCommand(decimal Rate)
-    : ICommand;
+    : ICommand, IInvalidatesCache
+{
+    public byte[]? RowVersion { get; set; }
+
+    public string[] CachePrefixesToInvalidate => ["GlobalCommissionRate:"];
+}

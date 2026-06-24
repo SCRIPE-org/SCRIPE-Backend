@@ -60,5 +60,5 @@ public class Feature : AuditableEntity<Guid>
     public bool IsMarketingOnly { get; set; }
 
     // ── Navigation ──
-    public ICollection<EditionFeature> EditionFeatures { get; set; } = new List<EditionFeature>();
+    public virtual ICollection<EditionFeature> EditionFeatures { get; set; } = new List<EditionFeature>();
 }

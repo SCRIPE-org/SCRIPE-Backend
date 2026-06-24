@@ -5,7 +5,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 namespace Compliance.Application.Queries.Retention;
 
-public class GetRetentionPoliciesQueryHandler(
+public sealed class GetRetentionPoliciesQueryHandler(
     IRetentionPolicyRepository policyRepo,
     IRetentionExecutionRepository executionRepo,
     IIdEncryptionService enc

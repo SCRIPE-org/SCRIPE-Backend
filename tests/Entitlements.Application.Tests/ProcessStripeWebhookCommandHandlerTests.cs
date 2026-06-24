@@ -434,11 +434,11 @@ public class ProcessStripeWebhookCommandHandlerTests
             .Returns(new StripeEventLog
             {
                 Id = Guid.NewGuid(),
-            StripeEventId = verification.EventId,
-            EventType = verification.EventType,
-            Status = "Completed",
-            AttemptCount = 2,
-        });
+                StripeEventId = verification.EventId,
+                EventType = verification.EventType,
+                Status = "Completed",
+                AttemptCount = 2,
+            });
 
         var result = await _sut.Handle(new ProcessStripeWebhookCommand(ValidPayload, ValidSignature), CancellationToken.None);
 

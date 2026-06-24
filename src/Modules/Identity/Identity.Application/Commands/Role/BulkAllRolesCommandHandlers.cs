@@ -8,7 +8,7 @@ using AstraFlow.Mediator;
 
 namespace Identity.Application.Commands.Role;
 
-public class BulkDeleteAllRolesCommandHandler(
+public sealed class BulkDeleteAllRolesCommandHandler(
     IRoleRepository repository,
     ICurrentUser currentUser,
     IFeatureChecker featureChecker,
@@ -38,7 +38,7 @@ public class BulkDeleteAllRolesCommandHandler(
         if (!string.IsNullOrEmpty(request.Filter.TenantId))
         {
             if (!Guid.TryParse(request.Filter.TenantId, out var parsedTenantId))
-                throw new ArgumentException("Invalid TenantId format.");
+                return Error.Validation("Invalid TenantId format.");
             tenantId = parsedTenantId;
         }
 

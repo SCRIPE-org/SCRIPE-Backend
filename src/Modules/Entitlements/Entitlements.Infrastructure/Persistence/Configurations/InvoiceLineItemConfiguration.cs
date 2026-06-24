@@ -13,8 +13,8 @@ public class InvoiceLineItemConfiguration : IEntityTypeConfiguration<InvoiceLine
         builder.HasKey(li => li.Id);
 
         builder.Property(li => li.Description).IsRequired().HasMaxLength(500);
-        builder.Property(li => li.UnitPrice).HasColumnType("decimal(18,2)");
-        builder.Property(li => li.Total).HasColumnType("decimal(18,2)");
+        builder.Property(li => li.UnitPrice).HasPrecision(18, 2).HasColumnType("decimal(18,2)");
+        builder.Property(li => li.Total).HasPrecision(18, 2).HasColumnType("decimal(18,2)");
 
         builder.HasIndex(li => li.InvoiceId);
         builder.HasIndex(li => li.IsDeleted);

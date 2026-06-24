@@ -1,7 +1,5 @@
 using Core.Application.Abstractions;
 using Core.Domain.Enums;
-using Entitlements.Application.Commands.Subscriptions.AssignEdition;
-using Entitlements.Domain.Entities;
 using Identity.Application.Commands.Tenant;
 using AstraFlow.Mediator;
 using Identity.Domain.Interfaces;
@@ -23,17 +21,20 @@ namespace Identity.Infrastructure.Services;
 public sealed class TenantProvisioner : ITenantProvisioner
 {
     private readonly ISender _mediator;
+    private readonly ITenantSubscriptionManager _subscriptionManager;
     private readonly ITenantRepository _tenantRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILogger<TenantProvisioner> _logger;
 
     public TenantProvisioner(
         ISender mediator,
+        ITenantSubscriptionManager subscriptionManager,
         ITenantRepository tenantRepository,
         IIdEncryptionService idEncryption,
         ILogger<TenantProvisioner> logger)
     {
         _mediator = mediator;
+        _subscriptionManager = subscriptionManager;
         _tenantRepository = tenantRepository;
         _idEncryption = idEncryption;
         _logger = logger;
@@ -101,25 +102,16 @@ public sealed class TenantProvisioner : ITenantProvisioner
 
         try
         {
-            var currency_ = Enum.TryParse<Currency>(currency ?? "USD", ignoreCase: true, out var cur)
-                ? cur : Currency.USD;
-
-            SubscriptionType? subType = null;
-            if (!string.IsNullOrWhiteSpace(subscriptionType) &&
-                Enum.TryParse<SubscriptionType>(subscriptionType, ignoreCase: true, out var parsed))
-                subType = parsed;
-
-            var assignResult = await _mediator.Send(
-                new AssignEditionCommand(
-                    TenantId: r.TenantId,
-                    EditionId: encryptedEditionId,
-                    Type: subType,
-                    EndDate: null,
-                    Currency: currency_,
-                    SkipPayment: true,              // provisioner always bypasses payment
-                    NegotiatedAmount: negotiatedAmount,
-                    NegotiatedCurrency: negotiatedCurrency
-                ), ct);
+            var assignResult = await _subscriptionManager.AssignEditionAsync(
+                tenantId: r.TenantId,
+                editionId: encryptedEditionId,
+                subscriptionType: subscriptionType,
+                endDate: null,
+                currency: currency ?? "USD",
+                skipPayment: true,              // provisioner always bypasses payment
+                negotiatedAmount: negotiatedAmount,
+                negotiatedCurrency: negotiatedCurrency,
+                ct: ct);
 
             if (assignResult.IsSuccess)
             {
@@ -200,25 +192,16 @@ public sealed class TenantProvisioner : ITenantProvisioner
 
         try
         {
-            var currency_ = Enum.TryParse<Currency>(currency ?? "USD", ignoreCase: true, out var cur)
-                ? cur : Currency.USD;
-
-            SubscriptionType? subType = null;
-            if (!string.IsNullOrWhiteSpace(subscriptionType) &&
-                Enum.TryParse<SubscriptionType>(subscriptionType, ignoreCase: true, out var parsed))
-                subType = parsed;
-
-            var assignResult = await _mediator.Send(
-                new AssignEditionCommand(
-                    TenantId: encryptedTenantId,
-                    EditionId: encryptedEditionId,
-                    Type: subType,
-                    EndDate: null,
-                    Currency: currency_,
-                    SkipPayment: true,
-                    NegotiatedAmount: negotiatedAmount,
-                    NegotiatedCurrency: negotiatedCurrency
-                ), ct);
+            var assignResult = await _subscriptionManager.AssignEditionAsync(
+                tenantId: encryptedTenantId,
+                editionId: encryptedEditionId,
+                subscriptionType: subscriptionType,
+                endDate: null,
+                currency: currency ?? "USD",
+                skipPayment: true,
+                negotiatedAmount: negotiatedAmount,
+                negotiatedCurrency: negotiatedCurrency,
+                ct: ct);
 
             if (assignResult.IsSuccess)
             {

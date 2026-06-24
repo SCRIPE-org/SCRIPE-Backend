@@ -1,3 +1,4 @@
+using Core.Application.Caching;
 using AstraFlow.Mediator;
 using Core.Application.Common;
 
@@ -15,4 +16,9 @@ public sealed record UpdateAnswerOptionCommand(
     string? IconKey,
     int SignalWeight,
     int RelevanceBoost
-) : ICommand;
+) : ICommand, IInvalidatesCache
+{
+    public byte[]? RowVersion { get; set; }
+
+    public string[] CachePrefixesToInvalidate => ["AnswerOption:"];
+}

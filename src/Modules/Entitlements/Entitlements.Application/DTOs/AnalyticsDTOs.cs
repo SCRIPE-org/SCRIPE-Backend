@@ -182,7 +182,8 @@ public record UpdateReportPreferenceRequest(
     bool IncludeHealthScores,
     bool IncludeForecasting,
     string Currency
-);
+)
+{ public byte[]? RowVersion { get; set; } }
 
 /// <summary>
 /// Export analytics request.

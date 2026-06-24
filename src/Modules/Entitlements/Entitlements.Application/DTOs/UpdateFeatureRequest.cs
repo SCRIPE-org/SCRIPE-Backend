@@ -18,4 +18,5 @@ public sealed record UpdateFeatureRequest(
     int SortOrder = 0,
     bool IsMarketingOnly = false,
     bool IsVisibleInUI = true
-);
+)
+{ public byte[]? RowVersion { get; set; } }

@@ -8,7 +8,7 @@ namespace Entitlements.Domain.Entities;
 /// rather than a foreign key to avoid coupling across module boundaries.
 /// Used for session resume and recommendation engine analytics.
 /// </summary>
-public class SignupSessionAnswer : Entity<Guid>
+public class SignupSessionAnswer : AuditableEntity<Guid>
 {
     /// <summary>
     /// Ties this answer to the in-flight SignupSession by its stable Ref string.

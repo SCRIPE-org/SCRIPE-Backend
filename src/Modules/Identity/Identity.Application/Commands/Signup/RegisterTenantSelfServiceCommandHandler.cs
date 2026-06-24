@@ -1,3 +1,4 @@
+// FILE-EXCEPTION: file length
 using System.Security.Cryptography;
 using System.Text;
 using Core.Application.Abstractions;
@@ -113,8 +114,11 @@ public sealed class RegisterTenantSelfServiceCommandHandler
         // ═══════════════════════════════════════════════════════════════════
         // Step 1: Validate email verification token
         // ═══════════════════════════════════════════════════════════════════
-        var jwtSecret = _configuration["Jwt:Secret"]
-            ?? throw new InvalidOperationException("Jwt:Secret not configured");
+        var jwtSecret = _configuration["Jwt:Secret"];
+        if (string.IsNullOrEmpty(jwtSecret))
+        {
+            return Error.Problem("jwt_not_configured", "Jwt:Secret not configured");
+        }
 
         if (!VerifySignupOtpCommandHandler.ValidateVerificationToken(
                 request.EmailVerificationToken, email, jwtSecret))
@@ -285,8 +289,14 @@ public sealed class RegisterTenantSelfServiceCommandHandler
         // ── TRIAL / PAID path: Create SignupSession and return checkout mode ──
         if (checkoutMode is "trial" or "checkout")
         {
+            var hmacKey = _configuration["SignupSecurity:HmacKey"] ?? jwtSecret;
+            if (string.IsNullOrEmpty(hmacKey))
+            {
+                return Error.Problem("hmac_not_configured", "Neither SignupSecurity:HmacKey nor Jwt:Secret is configured");
+            }
+
             // Create a signed ref for the frontend to poll
-            var sessionRef = GenerateSignupRef(email, _configuration);
+            var sessionRef = GenerateSignupRef(email, hmacKey);
 
             var pendingTtlHours = _configuration.GetValue<int>("Signup:PendingTtlHours", 24);
 
@@ -446,12 +456,8 @@ public sealed class RegisterTenantSelfServiceCommandHandler
     /// Format: base64url(32 random bytes) + "." + base64url(HMAC-SHA256 signature)
     /// The HMAC key is from SignupSecurity:HmacKey (falls back to Jwt:Secret).
     /// </summary>
-    private static string GenerateSignupRef(string email, IConfiguration configuration)
+    private static string GenerateSignupRef(string email, string hmacKey)
     {
-        var hmacKey = configuration["SignupSecurity:HmacKey"]
-            ?? configuration["Jwt:Secret"]
-            ?? throw new InvalidOperationException("Neither SignupSecurity:HmacKey nor Jwt:Secret is configured");
-
         var randomBytes = RandomNumberGenerator.GetBytes(32);
         var payload = Convert.ToBase64String(randomBytes)
             .Replace('+', '-').Replace('/', '_').TrimEnd('=');

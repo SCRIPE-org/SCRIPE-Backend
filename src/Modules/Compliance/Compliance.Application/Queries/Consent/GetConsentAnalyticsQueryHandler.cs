@@ -4,7 +4,7 @@ using Compliance.Domain.Interfaces;
 using Core.Application.Common;
 namespace Compliance.Application.Queries.Consent;
 
-public class GetConsentAnalyticsQueryHandler(
+public sealed class GetConsentAnalyticsQueryHandler(
     IConsentSnapshotRepository snapshotRepo,
     IConsentPurposeRepository purposeRepo
 ) : IRequestHandler<GetConsentAnalyticsQuery, Result<ConsentAnalyticsResponse>>

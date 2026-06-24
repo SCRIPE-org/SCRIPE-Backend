@@ -15,10 +15,10 @@ public class PlatformCommissionConfiguration : IEntityTypeConfiguration<Platform
         builder.Property(c => c.StripePaymentIntentId).HasMaxLength(255).IsRequired();
         builder.Property(c => c.StripeTransferId).HasMaxLength(255);
         builder.Property(c => c.StripeChargeId).HasMaxLength(255);
-        builder.Property(c => c.GrossAmount).HasColumnType("decimal(18,2)");
-        builder.Property(c => c.CommissionAmount).HasColumnType("decimal(18,2)");
-        builder.Property(c => c.CommissionRate).HasColumnType("decimal(5,4)");
-        builder.Property(c => c.NetAmount).HasColumnType("decimal(18,2)");
+        builder.Property(c => c.GrossAmount).HasPrecision(18, 2).HasColumnType("decimal(18,2)");
+        builder.Property(c => c.CommissionAmount).HasPrecision(18, 2).HasColumnType("decimal(18,2)");
+        builder.Property(c => c.CommissionRate).HasPrecision(5, 4).HasColumnType("decimal(5,4)");
+        builder.Property(c => c.NetAmount).HasPrecision(18, 2).HasColumnType("decimal(18,2)");
         builder.Property(c => c.Currency).HasMaxLength(3).IsRequired();
         builder.Property(c => c.RefundedAmount).HasColumnType("decimal(18,2)");
         builder.Property(c => c.Status).HasConversion<string>().HasMaxLength(30);

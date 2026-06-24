@@ -51,15 +51,15 @@ public sealed class SendLeadEmailCommandHandler
         ITenantUrlResolver urlResolver,
         ILogger<SendLeadEmailCommandHandler> logger)
     {
-        _leadRepository     = leadRepository;
-        _commLogRepository  = commLogRepository;
+        _leadRepository = leadRepository;
+        _commLogRepository = commLogRepository;
         _activityRepository = activityRepository;
-        _emailSender        = emailSender;
-        _unitOfWork         = unitOfWork;
-        _idEncryption       = idEncryption;
-        _currentUser        = currentUser;
-        _urlResolver        = urlResolver;
-        _logger             = logger;
+        _emailSender = emailSender;
+        _unitOfWork = unitOfWork;
+        _idEncryption = idEncryption;
+        _currentUser = currentUser;
+        _urlResolver = urlResolver;
+        _logger = logger;
     }
 
     public async Task<Result<Guid>> Handle(
@@ -109,16 +109,16 @@ public sealed class SendLeadEmailCommandHandler
         // ── 7. Attempt email send ──────────────────────────────────────────────
         var log = new LeadCommunicationLog
         {
-            LeadId          = leadId,
-            Subject         = request.Subject,
-            BodyHtml        = bodyHtml,
-            BodyText        = bodyText,
-            SentByAdminId   = sentByAdminId,
+            LeadId = leadId,
+            Subject = request.Subject,
+            BodyHtml = bodyHtml,
+            BodyText = bodyText,
+            SentByAdminId = sentByAdminId,
             SentByAdminName = actorName,
-            RecipientEmail  = lead.Email,
-            RecipientName   = lead.ContactName,
-            TemplateKey     = request.TemplateKey,
-            SenderRole      = EmailSenderRole.Sales,
+            RecipientEmail = lead.Email,
+            RecipientName = lead.ContactName,
+            TemplateKey = request.TemplateKey,
+            SenderRole = EmailSenderRole.Sales,
         };
 
         try
@@ -136,8 +136,8 @@ public sealed class SendLeadEmailCommandHandler
                 "Failed to send email to lead {LeadId} ({Email})",
                 leadId, lead.Email);
 
-            log.Status       = CommunicationLogStatus.Failed;
-            log.SentAt       = DateTime.UtcNow;
+            log.Status = CommunicationLogStatus.Failed;
+            log.SentAt = DateTime.UtcNow;
             log.ErrorMessage = ex.Message;
 
             await _commLogRepository.AddAsync(log, ct);
@@ -151,17 +151,17 @@ public sealed class SendLeadEmailCommandHandler
 
         await _activityRepository.AddAsync(new LeadActivity
         {
-            LeadId       = leadId,
-            Type         = LeadActivityType.EmailSent,
-            Summary      = $"Email sent: \"{request.Subject}\"",
-            Note         = request.TemplateKey is not null
+            LeadId = leadId,
+            Type = LeadActivityType.EmailSent,
+            Summary = $"Email sent: \"{request.Subject}\"",
+            Note = request.TemplateKey is not null
                                ? $"Template: {request.TemplateKey}"
                                : null,
-            ActorName    = actorName,
+            ActorName = actorName,
             ActorAdminId = (_currentUser.IsAuthenticated && _currentUser.Id.HasValue)
                                ? _idEncryption.Encrypt(_currentUser.Id.Value)
                                : null,
-            OccurredAt   = DateTime.UtcNow,
+            OccurredAt = DateTime.UtcNow,
         }, ct);
 
         await _unitOfWork.SaveChangesAsync(ct);

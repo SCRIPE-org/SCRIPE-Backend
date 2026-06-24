@@ -8,7 +8,7 @@ namespace Compliance.Domain.Entities;
 /// Enables fast consent queries without scanning the full ledger.
 /// The ledger (ConsentRecord) remains the source of truth for audit purposes.
 /// </summary>
-public class ConsentSnapshot : Entity<Guid>
+public class ConsentSnapshot : AuditableEntity<Guid>
 {
     public Guid TenantId { get; set; }
 

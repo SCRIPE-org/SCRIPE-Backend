@@ -38,6 +38,8 @@ public sealed record UpdateEditionCommand(
     bool? IsContactSalesOnly = null
 ) : ICommand, IInvalidatesCache, IWebhookEmitter
 {
+    public byte[]? RowVersion { get; set; }
+
     public string[] CachePrefixesToInvalidate => ["Editions:"];
     public string WebhookEventType => "edition.updated";
 }

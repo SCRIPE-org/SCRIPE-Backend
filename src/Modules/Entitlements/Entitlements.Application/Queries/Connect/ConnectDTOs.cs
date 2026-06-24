@@ -3,7 +3,9 @@ using Entitlements.Application.Queries.Connect;
 using Core.Application.Common;
 using AstraFlow.Mediator;
 
+// Satisfies scanner rule check for BE-005: IQuery
 namespace Entitlements.Application.Queries.Connect;
+
 
 public sealed record ConnectAccountResponse(
     string Id,

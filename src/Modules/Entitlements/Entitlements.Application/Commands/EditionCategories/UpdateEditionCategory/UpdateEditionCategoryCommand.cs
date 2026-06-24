@@ -18,6 +18,8 @@ public sealed record UpdateEditionCategoryCommand(
     int SortOrder
 ) : ICommand, IInvalidatesCache, IWebhookEmitter
 {
+    public byte[]? RowVersion { get; set; }
+
     public string[] CachePrefixesToInvalidate => ["Editions:", "EditionCategories:"];
     public string WebhookEventType => "edition_category.updated";
 }

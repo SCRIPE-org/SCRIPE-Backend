@@ -15,30 +15,20 @@ public class LeadCommunicationLogConfiguration : IEntityTypeConfiguration<LeadCo
         builder.HasKey(x => x.Id);
 
         // ── Email Content ──
-        builder.Property(x => x.Subject)
-            .HasMaxLength(500)
-            .IsRequired();
+        builder.Property(x => x.Subject).HasMaxLength(500).IsRequired();
 
         // BodyHtml: unbounded (full branded HTML); no max-length constraint
-        builder.Property(x => x.BodyHtml)
-            .IsRequired();
+        builder.Property(x => x.BodyHtml).HasMaxLength(100000).IsRequired();
 
-        builder.Property(x => x.BodyText)
-            .HasMaxLength(8000);
+        builder.Property(x => x.BodyText).HasMaxLength(8000);
 
         // ── Sender ──
-        builder.Property(x => x.SentByAdminName)
-            .HasMaxLength(200)
-            .IsRequired();
+        builder.Property(x => x.SentByAdminName).HasMaxLength(200).IsRequired();
 
         // ── Recipient ──
-        builder.Property(x => x.RecipientEmail)
-            .HasMaxLength(200)
-            .IsRequired();
+        builder.Property(x => x.RecipientEmail).HasMaxLength(200).IsRequired();
 
-        builder.Property(x => x.RecipientName)
-            .HasMaxLength(200)
-            .IsRequired();
+        builder.Property(x => x.RecipientName).HasMaxLength(200).IsRequired();
 
         // ── Delivery ──
         builder.Property(x => x.ErrorMessage)

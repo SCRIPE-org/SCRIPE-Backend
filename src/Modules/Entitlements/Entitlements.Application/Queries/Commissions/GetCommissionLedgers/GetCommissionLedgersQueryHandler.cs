@@ -18,7 +18,7 @@ namespace Entitlements.Application.Queries.Commissions.GetCommissionLedgers;
 /// Both sources are queried in parallel, normalised to CommissionLedgerResponse,
 /// merged, sorted by CreatedAt descending, then paginated in memory.
 /// </summary>
-public class GetCommissionLedgersQueryHandler
+public sealed class GetCommissionLedgersQueryHandler
     : IRequestHandler<GetCommissionLedgersQuery, Result<PagedResult<CommissionLedgerResponse>>>
 {
     private readonly ICommissionLedgerRepository _ledgerRepo;

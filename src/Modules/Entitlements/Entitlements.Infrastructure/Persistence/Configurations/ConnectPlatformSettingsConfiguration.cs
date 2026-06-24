@@ -12,7 +12,7 @@ public class ConnectPlatformSettingsConfiguration : IEntityTypeConfiguration<Con
         builder.ToTable("ConnectPlatformSettings");
         builder.HasKey(s => s.Id);
 
-        builder.Property(s => s.GlobalCommissionRate).HasColumnType("decimal(5,4)");
+        builder.Property(s => s.GlobalCommissionRate).HasPrecision(5, 4).HasColumnType("decimal(5,4)");
 
         // No complex indexes needed — singleton access is always by PK
         builder.HasIndex(s => s.IsDeleted);

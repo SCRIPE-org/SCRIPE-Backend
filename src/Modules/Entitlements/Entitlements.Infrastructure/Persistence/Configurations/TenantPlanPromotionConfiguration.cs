@@ -15,7 +15,7 @@ public class TenantPlanPromotionConfiguration : IEntityTypeConfiguration<TenantP
         builder.Property(p => p.Code).IsRequired().HasMaxLength(50);
         builder.Property(p => p.Description).HasMaxLength(500);
         builder.Property(p => p.DiscountType).HasConversion<string>().HasMaxLength(20);
-        builder.Property(p => p.DiscountValue).HasColumnType("decimal(18,2)");
+        builder.Property(p => p.DiscountValue).HasPrecision(18, 2).HasColumnType("decimal(18,2)");
         builder.Property(p => p.MinimumAmount).HasColumnType("decimal(18,2)");
         builder.Property(p => p.ApplicableCycles).HasMaxLength(100);
 

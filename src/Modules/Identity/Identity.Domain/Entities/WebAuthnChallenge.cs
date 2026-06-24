@@ -7,7 +7,7 @@ namespace Identity.Domain.Entities;
 /// Challenges are bound to a specific origin and ceremony type, with a 5-minute TTL.
 /// Single-use: marked as used after verification to prevent replay attacks.
 /// </summary>
-public class WebAuthnChallenge : Entity<Guid>
+public class WebAuthnChallenge : AuditableEntity<Guid>
 {
     /// <summary>
     /// Cryptographically random challenge bytes (base64url encoded).

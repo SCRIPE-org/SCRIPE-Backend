@@ -10,7 +10,7 @@ using AstraFlow.Mediator;
 
 namespace Identity.Application.Commands.Auth;
 
-public class EnableUser2FACommandHandler
+public sealed class EnableUser2FACommandHandler
     : IRequestHandler<EnableUser2FACommand, Result<Enable2FAResult>>
 {
     private readonly IUserRepository _userRepository;

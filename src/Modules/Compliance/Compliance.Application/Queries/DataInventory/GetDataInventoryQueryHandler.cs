@@ -6,7 +6,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 namespace Compliance.Application.Queries.DataInventory;
 
-public class GetDataInventoryQueryHandler(
+public sealed class GetDataInventoryQueryHandler(
     IDataInventoryRepository inventoryRepo,
     IIdEncryptionService enc
 ) : IRequestHandler<GetDataInventoryQuery, Result<object>>

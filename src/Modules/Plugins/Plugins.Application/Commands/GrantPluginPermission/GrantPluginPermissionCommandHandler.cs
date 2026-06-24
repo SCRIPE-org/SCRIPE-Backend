@@ -8,7 +8,7 @@ namespace Plugins.Application.Commands.GrantPluginPermission;
 /// Handles granting a specific platform permission to a plugin installation.
 /// Validates tenant ownership and prevents duplicate grants (idempotent).
 /// </summary>
-public class GrantPluginPermissionCommandHandler(
+public sealed class GrantPluginPermissionCommandHandler(
     IPluginInstallationRepository installationRepo,
     IPluginsUnitOfWork uow
 ) : IRequestHandler<GrantPluginPermissionCommand, Result>

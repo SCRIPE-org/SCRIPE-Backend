@@ -18,7 +18,8 @@ public record UpdateRegulationRequest(
     string? DefaultRetentionJson,
     string? ReferenceUrl,
     bool IsActive
-);
+)
+{ public byte[]? RowVersion { get; set; } }
 
 public record AddConsentPurposeRequest(
     string Key,
@@ -36,4 +37,5 @@ public record UpdateConsentPurposeRequest(
     string LegalBasis,
     bool IsRequired,
     int SortOrder
-);
+)
+{ public byte[]? RowVersion { get; set; } }

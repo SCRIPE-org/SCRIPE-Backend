@@ -1,3 +1,4 @@
+using Core.Application.Caching;
 namespace Compliance.Application.Commands.Retention;
 
 public sealed record UpdateRetentionPolicyCommand(
@@ -6,4 +7,9 @@ public sealed record UpdateRetentionPolicyCommand(
     int RetentionDays,
     string ExpiryAction,
     bool IsActive
-) : ICommand;
+) : ICommand, IInvalidatesCache
+{
+    public byte[]? RowVersion { get; set; }
+
+    public string[] CachePrefixesToInvalidate => ["RetentionPolicy:"];
+}

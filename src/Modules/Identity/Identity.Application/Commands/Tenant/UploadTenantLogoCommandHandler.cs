@@ -9,7 +9,7 @@ using AstraFlow.Mediator;
 
 namespace Identity.Application.Commands.Tenant;
 
-public class UploadTenantLogoCommandHandler
+public sealed class UploadTenantLogoCommandHandler
     : IRequestHandler<UploadTenantLogoCommand, Result<string>>
 {
     private readonly ITenantRepository _tenantRepository;

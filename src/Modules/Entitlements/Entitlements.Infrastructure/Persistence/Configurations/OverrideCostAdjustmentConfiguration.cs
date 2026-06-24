@@ -12,7 +12,7 @@ public class OverrideCostAdjustmentConfiguration : IEntityTypeConfiguration<Over
         builder.ToTable("OverrideCostAdjustments");
         builder.HasKey(a => a.Id);
 
-        builder.Property(a => a.AmountUsd).HasColumnType("decimal(18,2)");
+        builder.Property(a => a.AmountUsd).HasPrecision(18, 2).HasColumnType("decimal(18,2)");
         builder.Property(a => a.Reason).HasMaxLength(500);
 
         // 1:1 with TenantFeatureOverride.

@@ -65,5 +65,5 @@ public class TenantFeatureDefinition : AuditableEntity<Guid>
     // ── Navigation ──
 
     /// <summary>All plan-feature pivot records referencing this definition.</summary>
-    public ICollection<TenantPlanFeature> PlanFeatures { get; set; } = new List<TenantPlanFeature>();
+    public virtual ICollection<TenantPlanFeature> PlanFeatures { get; set; } = new List<TenantPlanFeature>();
 }

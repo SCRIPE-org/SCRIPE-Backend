@@ -15,7 +15,7 @@ public class EditionPromotionConfiguration : IEntityTypeConfiguration<EditionPro
         builder.Property(p => p.Name).IsRequired().HasMaxLength(200);
         builder.Property(p => p.Description).HasMaxLength(500);
         builder.Property(p => p.Type).HasConversion<string>().HasMaxLength(20);
-        builder.Property(p => p.DiscountValue).HasColumnType("decimal(18,2)");
+        builder.Property(p => p.DiscountValue).HasPrecision(18, 2).HasColumnType("decimal(18,2)");
         builder.Property(p => p.DiscountCurrency).HasConversion<string>().HasMaxLength(10);
         builder.Property(p => p.ApplicableCycle).HasConversion<string>().HasMaxLength(20);
         builder.Property(p => p.PromoCode).HasMaxLength(50);

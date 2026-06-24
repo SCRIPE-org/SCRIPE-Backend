@@ -7,7 +7,7 @@ using AstraFlow.Mediator;
 
 namespace Identity.Application.Commands.UserGroup;
 
-public class BulkDeleteUserGroupsCommandHandler(
+public sealed class BulkDeleteUserGroupsCommandHandler(
     IUserGroupRepository repository,
     IIdEncryptionService idEncryption,
     IFeatureChecker featureChecker,
@@ -49,7 +49,7 @@ public class BulkDeleteUserGroupsCommandHandler(
     }
 }
 
-public class BulkUpdateUserGroupsStatusCommandHandler(
+public sealed class BulkUpdateUserGroupsStatusCommandHandler(
     IUserGroupRepository repository,
     IIdEncryptionService idEncryption,
     IFeatureChecker featureChecker,

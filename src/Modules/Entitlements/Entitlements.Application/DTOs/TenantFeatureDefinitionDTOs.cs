@@ -62,7 +62,8 @@ public sealed record UpdateTenantFeatureDefinitionRequest(
     string? Description,
     int SortOrder,
     bool IsActive
-);
+)
+{ public byte[]? RowVersion { get; set; } }
 
 // ──────────────────────────────────────────────────────────────────
 // GROUPED RESPONSE DTOs

@@ -5,7 +5,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 namespace Compliance.Application.Queries.Reports;
 
-public class GetComplianceReportsQueryHandler(
+public sealed class GetComplianceReportsQueryHandler(
     IComplianceReportRepository reportRepo,
     IIdEncryptionService enc
 ) : IRequestHandler<GetComplianceReportsQuery, Result<object>>

@@ -1,3 +1,4 @@
+using Core.Application.Caching;
 using Core.Application.Abstractions;
 using AstraFlow.Mediator;
 using Core.Application.Common;
@@ -18,8 +19,12 @@ public sealed record UpdateUserCommand(
     string? Government,
     string? City,
     string? Notes
-) : ICommand, IWebhookEmitter
+) : ICommand, IWebhookEmitter, IInvalidatesCache
 {
+    public byte[]? RowVersion { get; set; }
+
+    public string[] CachePrefixesToInvalidate => ["User:"];
+
     public string WebhookEventType => "user.updated";
 }
 

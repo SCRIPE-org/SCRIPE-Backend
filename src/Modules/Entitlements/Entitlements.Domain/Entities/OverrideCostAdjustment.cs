@@ -37,5 +37,5 @@ public class OverrideCostAdjustment : AuditableEntity<Guid>
     public string? Reason { get; set; }
 
     // ── Navigation ──
-    public TenantFeatureOverride Override { get; set; } = null!;
+    public virtual TenantFeatureOverride Override { get; set; } = null!;
 }

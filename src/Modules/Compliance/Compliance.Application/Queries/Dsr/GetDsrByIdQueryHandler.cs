@@ -5,7 +5,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 namespace Compliance.Application.Queries.Dsr;
 
-public class GetDsrByIdQueryHandler(
+public sealed class GetDsrByIdQueryHandler(
     IDataSubjectRequestRepository dsrRepo,
     IIdEncryptionService enc
 ) : IRequestHandler<GetDsrByIdQuery, Result<DsrDetailResponse>>

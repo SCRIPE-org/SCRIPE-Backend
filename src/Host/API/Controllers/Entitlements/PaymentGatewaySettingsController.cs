@@ -41,20 +41,24 @@ public class PaymentGatewaySettingsController : ControllerBase
         var enabled = _resolver.GetEnabledGateways();
         var defaultGateway = _resolver.DefaultGatewayType;
 
-        var gateways = Enum.GetValues<PaymentGatewayType>()
-            .Where(g => g != PaymentGatewayType.Manual && g != PaymentGatewayType.StripeConnect) // Manual and StripeConnect are excluded from config settings
-            .Select(g => new GatewayStatusDto
+        var gateways = new List<GatewayStatusDto>();
+        foreach (var g in Enum.GetValues<PaymentGatewayType>())
+        {
+            if (g != PaymentGatewayType.Manual && g != PaymentGatewayType.StripeConnect) // Manual and StripeConnect are excluded from config settings
             {
-                Gateway = g.ToString(),
-                Enabled = enabled.Contains(g),
-                IsDefault = g == defaultGateway,
-                SupportsRecurring = g is PaymentGatewayType.Stripe or PaymentGatewayType.Paymob,
-                SupportsBillingPortal = g == PaymentGatewayType.Stripe,
-                SupportedFeatures = GetFeaturesForGateway(g),
-                RequiresApiKeys = true,
-                RegionNote = GetRegionNote(g),
-            })
-            .ToList();
+                gateways.Add(new GatewayStatusDto
+                {
+                    Gateway = g.ToString(),
+                    Enabled = enabled.Contains(g),
+                    IsDefault = g == defaultGateway,
+                    SupportsRecurring = g is PaymentGatewayType.Stripe or PaymentGatewayType.Paymob,
+                    SupportsBillingPortal = g == PaymentGatewayType.Stripe,
+                    SupportedFeatures = GetFeaturesForGateway(g),
+                    RequiresApiKeys = true,
+                    RegionNote = GetRegionNote(g),
+                });
+            }
+        }
 
         return Ok(new
         {

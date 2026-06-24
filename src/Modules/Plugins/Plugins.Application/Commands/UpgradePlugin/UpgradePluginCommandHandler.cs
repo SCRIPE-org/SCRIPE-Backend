@@ -10,7 +10,7 @@ namespace Plugins.Application.Commands.UpgradePlugin;
 /// Handles plugin version upgrades. Validates tenant ownership, verifies the new version
 /// belongs to the same plugin definition, and updates the installation's version reference.
 /// </summary>
-public class UpgradePluginCommandHandler(
+public sealed class UpgradePluginCommandHandler(
     IPluginInstallationRepository installationRepo,
     IPluginVersionRepository versionRepo,
     IPluginsUnitOfWork uow,

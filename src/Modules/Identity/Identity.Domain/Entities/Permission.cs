@@ -5,7 +5,7 @@ namespace Identity.Domain.Entities;
 /// <summary>
 /// Permission entity - PURE DATA CLASS.
 /// </summary>
-public class Permission : Entity<Guid>
+public class Permission : AuditableEntity<Guid>
 {
     [Required]
     [MaxLength(100)]

@@ -11,7 +11,7 @@ namespace Plugins.Application.Commands.UninstallPlugin;
 /// transitions status to Uninstalling, and soft-deletes the installation record.
 /// Raises <see cref="PluginUninstalledEvent"/> for cleanup handlers and webhook dispatch.
 /// </summary>
-public class UninstallPluginCommandHandler(
+public sealed class UninstallPluginCommandHandler(
     IPluginInstallationRepository installationRepo,
     IPluginsUnitOfWork uow,
     IDomainEventPublisher eventPublisher

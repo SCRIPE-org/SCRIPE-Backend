@@ -142,7 +142,8 @@ public record UpdateRetentionPolicyRequest(
     int RetentionDays,
     string ExpiryAction,
     bool IsActive
-);
+)
+{ public byte[]? RowVersion { get; set; } }
 
 public record RetentionExecutionResponse(
     string Id,

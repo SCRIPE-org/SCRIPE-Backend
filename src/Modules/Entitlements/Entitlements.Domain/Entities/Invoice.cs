@@ -86,11 +86,11 @@ public class Invoice : AuditableEntity<Guid>
     // ── Navigation ──
 
     /// <summary>The subscription this invoice belongs to.</summary>
-    public TenantSubscription? Subscription { get; set; }
+    public virtual TenantSubscription? Subscription { get; set; }
 
     /// <summary>Line items on this invoice.</summary>
-    public ICollection<InvoiceLineItem> LineItems { get; set; } = new List<InvoiceLineItem>();
+    public virtual ICollection<InvoiceLineItem> LineItems { get; set; } = new List<InvoiceLineItem>();
 
     /// <summary>Payment transaction attempts for this invoice.</summary>
-    public ICollection<PaymentTransaction> Transactions { get; set; } = new List<PaymentTransaction>();
+    public virtual ICollection<PaymentTransaction> Transactions { get; set; } = new List<PaymentTransaction>();
 }

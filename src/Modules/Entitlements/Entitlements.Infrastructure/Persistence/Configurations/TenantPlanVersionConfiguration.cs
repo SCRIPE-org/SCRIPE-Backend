@@ -13,7 +13,7 @@ public class TenantPlanVersionConfiguration : IEntityTypeConfiguration<TenantPla
         builder.HasKey(v => v.Id);
 
         builder.Property(v => v.ChangeNotes).HasMaxLength(2000);
-        builder.Property(v => v.FeatureValuesJson).IsRequired();
+        builder.Property(v => v.FeatureValuesJson).HasMaxLength(4000).IsRequired();
         builder.Property(v => v.Status).HasConversion<string>().HasMaxLength(20);
 
         // Composite unique: one version number per plan

@@ -241,7 +241,8 @@ namespace Plugins.Infrastructure.Migrations.SqlServer
 
                     b.Property<string>("ValueJson")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)")
                         .HasColumnName("ValueJson");
 
                     b.Property<long>("ValueSizeBytes")
@@ -346,7 +347,8 @@ namespace Plugins.Infrastructure.Migrations.SqlServer
 
                     b.Property<string>("ManifestJson")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)")
                         .HasColumnName("ManifestJson");
 
                     b.Property<DateTime?>("ModifiedAt")
@@ -421,6 +423,14 @@ namespace Plugins.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("Id");
 
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("CreatedAt");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("CreatedBy");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("DeletedAt");
@@ -469,6 +479,14 @@ namespace Plugins.Infrastructure.Migrations.SqlServer
                     b.Property<bool>("IsSuccess")
                         .HasColumnType("bit")
                         .HasColumnName("IsSuccess");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("ModifiedAt");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("ModifiedBy");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -701,7 +719,8 @@ namespace Plugins.Infrastructure.Migrations.SqlServer
 
                     b.Property<string>("ManifestJson")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)")
                         .HasColumnName("ManifestJson");
 
                     b.Property<DateTime?>("ModifiedAt")

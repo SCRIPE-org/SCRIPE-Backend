@@ -5,7 +5,7 @@ namespace Identity.Domain.Entities;
 /// <summary>
 /// RefreshToken entity - PURE DATA CLASS.
 /// </summary>
-public class RefreshToken : Entity<Guid>
+public class RefreshToken : AuditableEntity<Guid>
 {
     public Guid? UserId { get; set; }
     public Guid? AdminId { get; set; }
@@ -22,7 +22,6 @@ public class RefreshToken : Entity<Guid>
     public string Token { get; set; } = null!;
 
     public DateTime ExpiresAt { get; set; }
-    public DateTime CreatedAt { get; set; }
     public DateTime? RevokedAt { get; set; }
 
     [MaxLength(500)]

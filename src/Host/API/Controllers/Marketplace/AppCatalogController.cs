@@ -82,7 +82,15 @@ public class AppCatalogController(
     {
         var decryptedPluginId = idEncryption.Decrypt(request.PluginId);
         var decryptedDeveloperProfileId = idEncryption.Decrypt(request.DeveloperProfileId);
-        var decryptedCategoryIds = request.CategoryIds?.Select(idEncryption.Decrypt).ToList();
+        List<Guid>? decryptedCategoryIds = null;
+        if (request.CategoryIds != null)
+        {
+            decryptedCategoryIds = new List<Guid>();
+            foreach (var catId in request.CategoryIds)
+            {
+                decryptedCategoryIds.Add(idEncryption.Decrypt(catId));
+            }
+        }
 
         var command = new CreateAppListingCommand(
             decryptedPluginId, decryptedDeveloperProfileId, request.Name,

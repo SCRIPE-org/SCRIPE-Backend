@@ -1,3 +1,4 @@
+using Core.Application.Caching;
 using Core.Application.Abstractions;
 using AstraFlow.Mediator;
 
@@ -29,8 +30,10 @@ public sealed record CreateIdentityProviderCommand(
     string? ButtonColor,
     string? ButtonLabel,
     int DisplayOrder
-) : ICommand<string>, IWebhookEmitter
+) : ICommand<string>, IWebhookEmitter, IInvalidatesCache
 {
+    public string[] CachePrefixesToInvalidate => ["IdentityProvider:"];
+
     public string WebhookEventType => "identity_provider.created";
 }
 
@@ -62,6 +65,8 @@ public sealed record UpdateIdentityProviderCommand(
     int? DisplayOrder
 ) : ICommand, IWebhookEmitter
 {
+    public byte[]? RowVersion { get; set; }
+
     public string WebhookEventType => "identity_provider.updated";
 }
 

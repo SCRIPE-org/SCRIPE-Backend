@@ -1,3 +1,4 @@
+using Core.Application.Caching;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
@@ -15,8 +16,10 @@ public sealed record CreateUserGroupCommand(
     string? DescriptionAr,
     IReadOnlyList<string> RoleIds,
     Guid? TenantId
-) : ICommand<string>, IRequireFeature, IWebhookEmitter
+) : ICommand<string>, IRequireFeature, IWebhookEmitter, IInvalidatesCache
 {
+    public string[] CachePrefixesToInvalidate => ["UserGroup:"];
+
     public string RequiredFeatureName => "Identity.UserGroups.Enabled";
     public string WebhookEventType => "user_group.created";
 }
@@ -50,6 +53,8 @@ public sealed record UpdateUserGroupCommand(
     bool IsActive
 ) : ICommand, IWebhookEmitter
 {
+    public byte[]? RowVersion { get; set; }
+
     public string WebhookEventType => "user_group.updated";
 }
 

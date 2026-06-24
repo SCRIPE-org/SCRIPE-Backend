@@ -7,7 +7,7 @@ namespace Compliance.Domain.Entities;
 /// Enables partial completion — if one module fails, others can still complete.
 /// The DsrExecutionJob retries failed modules on the next run.
 /// </summary>
-public class DsrModuleExecution : Entity<Guid>
+public class DsrModuleExecution : AuditableEntity<Guid>
 {
     public Guid DataSubjectRequestId { get; set; }
 

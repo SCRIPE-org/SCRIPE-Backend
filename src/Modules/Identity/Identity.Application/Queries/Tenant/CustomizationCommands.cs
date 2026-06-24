@@ -45,10 +45,11 @@ public sealed record UpdateSystemSettingsCommand(
     string? DefaultPrivacyPolicyUrl = null,
     string? DashboardThemeJson = null,
     string? DraftDashboardThemeJson = null
-) : IQuery<Result>;
+) : IQuery<Result>
+{ public byte[]? RowVersion { get; set; } }
 
 /// <summary>Update current admin's personal settings (per-admin preferences).</summary>
-public sealed record UpdateMyAdminSettingsCommand(string? AdminSettingsJson = null) : IQuery<Result>;
+public sealed record UpdateMyAdminSettingsCommand(string? AdminSettingsJson = null) : IQuery<Result> { public byte[]? RowVersion { get; set; } }
 
 /// <summary>
 /// Update settings for a specific tenant (system admin drilldown).
@@ -93,7 +94,8 @@ public sealed record UpdateTenantSettingsCommand(
     string? TermsOfServiceUrl = null,
     string? PrivacyPolicyUrl = null,
     string? DraftDashboardThemeJson = null
-) : IQuery<Result>;
+) : IQuery<Result>
+{ public byte[]? RowVersion { get; set; } }
 
 /// <summary>
 /// Update settings for the current user's own tenant (self-service).
@@ -140,4 +142,5 @@ public sealed record UpdateMyTenantSettingsCommand(
     string? TermsOfServiceUrl = null,
     string? PrivacyPolicyUrl = null,
     string? DraftDashboardThemeJson = null
-) : IQuery<Result>;
+) : IQuery<Result>
+{ public byte[]? RowVersion { get; set; } }

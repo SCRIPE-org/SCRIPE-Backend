@@ -127,7 +127,7 @@ public class TenantStripeConnectController : ControllerBase
     {
         // ASVS V13.1.3: Pagination guards
         page = Math.Max(page, 1);
-        pageSize = Math.Clamp(pageSize, 1, 100);
+        pageSize = Math.Min(pageSize, 100);
 
         // OWASP A04: Date range guard — max 1 year
         if (fromDate.HasValue && toDate.HasValue && (toDate.Value - fromDate.Value).TotalDays > 366)

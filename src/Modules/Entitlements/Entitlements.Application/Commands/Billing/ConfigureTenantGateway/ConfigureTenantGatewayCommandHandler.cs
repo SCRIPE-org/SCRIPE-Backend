@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Entitlements.Application.Commands.Billing.ConfigureTenantGateway;
 
-public class ConfigureTenantGatewayCommandHandler : IRequestHandler<ConfigureTenantGatewayCommand, Result<Guid>>
+public sealed class ConfigureTenantGatewayCommandHandler : IRequestHandler<ConfigureTenantGatewayCommand, Result<Guid>>
 {
     private readonly ITenantPaymentGatewayRepository _repository;
     private readonly IEntitlementsUnitOfWork _uow;

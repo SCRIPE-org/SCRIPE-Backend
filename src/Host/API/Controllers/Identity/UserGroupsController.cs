@@ -327,12 +327,14 @@ public class UserGroupsController : ControllerBase
         [FromBody] SetGroupRestrictionsRequest request
     )
     {
-        var restrictions = request
-            .Restrictions.Select(r => new GroupRestrictionInput(
+        var restrictions = new List<GroupRestrictionInput>();
+        foreach (var r in request.Restrictions)
+        {
+            restrictions.Add(new GroupRestrictionInput(
                 r.PermissionCode,
                 r.RestrictedFields
-            ))
-            .ToList();
+            ));
+        }
 
         var command = new SetGroupRestrictionsCommand(groupId, restrictions);
         var result = await _mediator.Send(command);

@@ -32,6 +32,6 @@ public class TenantPlanFeature : Entity<Guid>
     public string Value { get; set; } = string.Empty;
 
     // ── Navigation ──
-    public TenantPlan TenantPlan { get; set; } = null!;
-    public TenantFeatureDefinition TenantFeatureDefinition { get; set; } = null!;
+    public virtual TenantPlan TenantPlan { get; set; } = null!;
+    public virtual TenantFeatureDefinition TenantFeatureDefinition { get; set; } = null!;
 }

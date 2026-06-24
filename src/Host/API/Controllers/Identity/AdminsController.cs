@@ -526,13 +526,15 @@ public class AdminsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> SyncRoles(string id, [FromBody] SyncRolesRequest request)
     {
-        var assignments = request
-            .Assignments.Select(a => new RoleAssignmentDto(
+        var assignments = new List<RoleAssignmentDto>();
+        foreach (var a in request.Assignments)
+        {
+            assignments.Add(new RoleAssignmentDto(
                 a.RoleId,
                 a.TenantId,
                 a.InheritToChildren
-            ))
-            .ToList();
+            ));
+        }
 
         var result = await _mediator.Send(
             new SyncAdminRolesCommand(id, assignments, request.ScopeTenantId)

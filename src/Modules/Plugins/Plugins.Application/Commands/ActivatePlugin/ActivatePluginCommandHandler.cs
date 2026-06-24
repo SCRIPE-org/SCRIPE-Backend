@@ -10,7 +10,7 @@ namespace Plugins.Application.Commands.ActivatePlugin;
 /// Handles plugin activation. Validates tenant ownership,
 /// transitions installation to Active status. Idempotent if already active.
 /// </summary>
-public class ActivatePluginCommandHandler(
+public sealed class ActivatePluginCommandHandler(
     IPluginInstallationRepository installationRepo,
     IPluginsUnitOfWork uow,
     IDomainEventPublisher eventPublisher

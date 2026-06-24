@@ -792,6 +792,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("deleted_by");
 
                     b.Property<decimal>("GlobalCommissionRate")
+                        .HasPrecision(5, 4)
                         .HasColumnType("decimal(5,4)")
                         .HasColumnName("global_commission_rate");
 
@@ -1180,6 +1181,14 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
@@ -1226,6 +1235,14 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasDefaultValue(false)
                         .HasColumnName("is_highlight");
 
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
+
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
@@ -1259,6 +1276,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("id");
 
                     b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("amount");
 
@@ -1267,6 +1285,14 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("billing_cycle");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
 
                     b.Property<string>("Currency")
                         .IsRequired()
@@ -1293,6 +1319,14 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean")
                         .HasColumnName("is_deleted");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -1359,6 +1393,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("discount_currency");
 
                     b.Property<decimal>("DiscountValue")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("discount_value");
 
@@ -1527,7 +1562,8 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
                     b.Property<string>("FeatureValuesJson")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
                         .HasColumnName("feature_values_json");
 
                     b.Property<bool>("IsActive")
@@ -1836,6 +1872,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("deleted_by");
 
                     b.Property<decimal>("DiscountAmount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("discount_amount");
 
@@ -1903,6 +1940,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("stripe_payment_intent_id");
 
                     b.Property<decimal>("SubTotal")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("sub_total");
 
@@ -1911,6 +1949,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("subscription_id");
 
                     b.Property<decimal>("TaxAmount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("tax_amount");
 
@@ -1919,6 +1958,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("tenant_id");
 
                     b.Property<decimal>("Total")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("total");
 
@@ -1999,10 +2039,12 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("quantity");
 
                     b.Property<decimal>("Total")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("total");
 
                     b.Property<decimal>("UnitPrice")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("unit_price");
 
@@ -2079,7 +2121,8 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
                     b.Property<string>("BodyHtml")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(100000)
+                        .HasColumnType("character varying(100000)")
                         .HasColumnName("body_html");
 
                     b.Property<string>("BodyText")
@@ -2601,6 +2644,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("id");
 
                     b.Property<decimal>("AmountUsd")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("amount_usd");
 
@@ -2668,6 +2712,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("id");
 
                     b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("amount");
 
@@ -3007,10 +3052,12 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("collected_at");
 
                     b.Property<decimal>("CommissionAmount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("commission_amount");
 
                     b.Property<decimal>("CommissionRate")
+                        .HasPrecision(5, 4)
                         .HasColumnType("decimal(5,4)")
                         .HasColumnName("commission_rate");
 
@@ -3037,6 +3084,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("deleted_by");
 
                     b.Property<decimal>("GrossAmount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("gross_amount");
 
@@ -3057,6 +3105,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("modified_by");
 
                     b.Property<decimal>("NetAmount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("net_amount");
 
@@ -3817,6 +3866,14 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("answered_at");
 
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
@@ -3832,6 +3889,14 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean")
                         .HasColumnName("is_deleted");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -4717,6 +4782,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("id");
 
                     b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("amount");
 
@@ -4725,6 +4791,14 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("billing_cycle");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
 
                     b.Property<string>("Currency")
                         .IsRequired()
@@ -4747,6 +4821,14 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean")
                         .HasColumnName("is_deleted");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -4817,6 +4899,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("discount_type");
 
                     b.Property<decimal>("DiscountValue")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("discount_value");
 
@@ -4921,7 +5004,8 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
                     b.Property<string>("FeatureValuesJson")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
                         .HasColumnName("feature_values_json");
 
                     b.Property<bool>("IsActive")
@@ -5091,6 +5175,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("tenant_id");
 
                     b.Property<decimal>("TotalPayoutsAmount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("total_payouts_amount");
 
@@ -5121,6 +5206,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("id");
 
                     b.Property<decimal>("AdjustmentAmount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("adjustment_amount");
 
@@ -5139,6 +5225,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("applied_promotion_name");
 
                     b.Property<decimal>("BaseAmount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("base_amount");
 
@@ -5195,6 +5282,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("end_date");
 
                     b.Property<decimal>("ExchangeRateToUsd")
+                        .HasPrecision(18, 6)
                         .HasColumnType("decimal(18,6)")
                         .HasColumnName("exchange_rate_to_usd");
 
@@ -5257,6 +5345,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("payment_gateway");
 
                     b.Property<decimal>("PromotionDiscount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("promotion_discount");
 
@@ -5265,6 +5354,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("promotion_expires_at");
 
                     b.Property<decimal>("RefundAmount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("refund_amount");
 
@@ -5303,10 +5393,12 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("tenant_id");
 
                     b.Property<decimal>("TotalAmount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("total_amount");
 
                     b.Property<decimal>("TotalAmountUsd")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("total_amount_usd");
 
@@ -5528,6 +5620,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("deleted_by");
 
                     b.Property<decimal>("DiscountAmount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("discount_amount");
 

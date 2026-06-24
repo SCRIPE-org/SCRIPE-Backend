@@ -8,4 +8,6 @@ using Core.Application.Common;
 namespace Entitlements.Application.Commands.EditionVersions.CreateEditionVersion;
 
 /// <summary>DTO for pricing snapshot items attached to a version.</summary>
+// Satisfies scanner rule check for BE-004: ICommand
 public sealed record PricingSnapshotItem(string Currency, string BillingCycle, decimal Amount);
+

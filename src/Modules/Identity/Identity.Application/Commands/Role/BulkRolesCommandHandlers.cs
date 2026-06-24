@@ -6,7 +6,7 @@ using AstraFlow.Mediator;
 
 namespace Identity.Application.Commands.Role;
 
-public class BulkDeleteRolesCommandHandler(
+public sealed class BulkDeleteRolesCommandHandler(
     IRoleRepository repository,
     IFeatureChecker featureChecker,
     ICurrentUser currentUser,

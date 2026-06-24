@@ -792,6 +792,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnName("DELETEDBY");
 
                     b.Property<decimal>("GlobalCommissionRate")
+                        .HasPrecision(5, 4)
                         .HasColumnType("decimal(5,4)")
                         .HasColumnName("GLOBALCOMMISSIONRATE");
 
@@ -1180,6 +1181,14 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("ID");
 
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATEDAT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATEDBY");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("DELETEDAT");
@@ -1226,6 +1235,14 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasDefaultValue(false)
                         .HasColumnName("ISHIGHLIGHT");
 
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIEDAT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIEDBY");
+
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
                         .HasColumnType("VARCHAR2(500)")
@@ -1259,6 +1276,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnName("ID");
 
                     b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("AMOUNT");
 
@@ -1267,6 +1285,14 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasMaxLength(20)
                         .HasColumnType("NVARCHAR2(20)")
                         .HasColumnName("BILLINGCYCLE");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATEDAT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATEDBY");
 
                     b.Property<string>("Currency")
                         .IsRequired()
@@ -1293,6 +1319,14 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ISDELETED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIEDAT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIEDBY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -1359,6 +1393,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnName("DISCOUNTCURRENCY");
 
                     b.Property<decimal>("DiscountValue")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("DISCOUNTVALUE");
 
@@ -1528,7 +1563,8 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("FeatureValuesJson")
                         .IsRequired()
-                        .HasColumnType("CLOB")
+                        .HasMaxLength(4000)
+                        .HasColumnType("VARCHAR2(4000)")
                         .HasColumnName("FEATUREVALUESJSON");
 
                     b.Property<bool>("IsActive")
@@ -1837,6 +1873,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnName("DELETEDBY");
 
                     b.Property<decimal>("DiscountAmount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("DISCOUNTAMOUNT");
 
@@ -1904,6 +1941,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnName("STRIPEPAYMENTINTENTID");
 
                     b.Property<decimal>("SubTotal")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("SUBTOTAL");
 
@@ -1912,6 +1950,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnName("SUBSCRIPTIONID");
 
                     b.Property<decimal>("TaxAmount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("TAXAMOUNT");
 
@@ -1920,6 +1959,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnName("TENANTID");
 
                     b.Property<decimal>("Total")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("TOTAL");
 
@@ -2000,10 +2040,12 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnName("QUANTITY");
 
                     b.Property<decimal>("Total")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("TOTAL");
 
                     b.Property<decimal>("UnitPrice")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("UNITPRICE");
 
@@ -2080,6 +2122,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("BodyHtml")
                         .IsRequired()
+                        .HasMaxLength(100000)
                         .HasColumnType("CLOB")
                         .HasColumnName("BODYHTML");
 
@@ -2602,6 +2645,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnName("ID");
 
                     b.Property<decimal>("AmountUsd")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("AMOUNTUSD");
 
@@ -2669,6 +2713,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnName("ID");
 
                     b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("AMOUNT");
 
@@ -3009,10 +3054,12 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnName("COLLECTEDAT");
 
                     b.Property<decimal>("CommissionAmount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("COMMISSIONAMOUNT");
 
                     b.Property<decimal>("CommissionRate")
+                        .HasPrecision(5, 4)
                         .HasColumnType("decimal(5,4)")
                         .HasColumnName("COMMISSIONRATE");
 
@@ -3039,6 +3086,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnName("DELETEDBY");
 
                     b.Property<decimal>("GrossAmount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("GROSSAMOUNT");
 
@@ -3059,6 +3107,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnName("MODIFIEDBY");
 
                     b.Property<decimal>("NetAmount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("NETAMOUNT");
 
@@ -3819,6 +3868,14 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("ANSWEREDAT");
 
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATEDAT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATEDBY");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("DELETEDAT");
@@ -3834,6 +3891,14 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ISDELETED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIEDAT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIEDBY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -4719,6 +4784,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnName("ID");
 
                     b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("AMOUNT");
 
@@ -4727,6 +4793,14 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasMaxLength(20)
                         .HasColumnType("NVARCHAR2(20)")
                         .HasColumnName("BILLINGCYCLE");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATEDAT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATEDBY");
 
                     b.Property<string>("Currency")
                         .IsRequired()
@@ -4749,6 +4823,14 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ISDELETED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIEDAT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIEDBY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -4819,6 +4901,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnName("DISCOUNTTYPE");
 
                     b.Property<decimal>("DiscountValue")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("DISCOUNTVALUE");
 
@@ -4923,7 +5006,8 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("FeatureValuesJson")
                         .IsRequired()
-                        .HasColumnType("CLOB")
+                        .HasMaxLength(4000)
+                        .HasColumnType("VARCHAR2(4000)")
                         .HasColumnName("FEATUREVALUESJSON");
 
                     b.Property<bool>("IsActive")
@@ -5093,6 +5177,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnName("TENANTID");
 
                     b.Property<decimal>("TotalPayoutsAmount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("TOTALPAYOUTSAMOUNT");
 
@@ -5123,6 +5208,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnName("ID");
 
                     b.Property<decimal>("AdjustmentAmount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("ADJUSTMENTAMOUNT");
 
@@ -5141,6 +5227,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnName("APPLIEDPROMOTIONNAME");
 
                     b.Property<decimal>("BaseAmount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("BASEAMOUNT");
 
@@ -5197,6 +5284,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnName("ENDDATE");
 
                     b.Property<decimal>("ExchangeRateToUsd")
+                        .HasPrecision(18, 6)
                         .HasColumnType("decimal(18,6)")
                         .HasColumnName("EXCHANGERATETOUSD");
 
@@ -5259,6 +5347,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnName("PAYMENTGATEWAY");
 
                     b.Property<decimal>("PromotionDiscount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("PROMOTIONDISCOUNT");
 
@@ -5267,6 +5356,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnName("PROMOTIONEXPIRESAT");
 
                     b.Property<decimal>("RefundAmount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("REFUNDAMOUNT");
 
@@ -5305,10 +5395,12 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnName("TENANTID");
 
                     b.Property<decimal>("TotalAmount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("TOTALAMOUNT");
 
                     b.Property<decimal>("TotalAmountUsd")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("TOTALAMOUNTUSD");
 
@@ -5530,6 +5622,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnName("DELETEDBY");
 
                     b.Property<decimal>("DiscountAmount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("DISCOUNTAMOUNT");
 

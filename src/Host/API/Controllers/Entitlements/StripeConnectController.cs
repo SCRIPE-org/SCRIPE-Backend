@@ -76,7 +76,7 @@ public class StripeConnectController : ControllerBase
     {
         // ASVS V13.1.3: Pagination guard — prevent resource exhaustion
         page = Math.Max(page, 1);
-        pageSize = Math.Clamp(pageSize, 1, 100);
+        pageSize = Math.Min(pageSize, 100);
 
         var result = await _mediator.Send(
             new GetConnectAccountsQuery(page, pageSize, search, status), ct);
@@ -219,7 +219,7 @@ public class StripeConnectController : ControllerBase
     )
     {
         page = Math.Max(page, 1);
-        pageSize = Math.Clamp(pageSize, 1, 20);
+        pageSize = Math.Min(pageSize, 20);
 
         var result = await _mediator.Send(
             new GetTenantPayoutsQuery(tenantId, page, pageSize), ct);

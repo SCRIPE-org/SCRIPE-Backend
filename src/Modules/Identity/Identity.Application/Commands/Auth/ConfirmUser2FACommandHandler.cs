@@ -7,7 +7,7 @@ using AstraFlow.Mediator;
 
 namespace Identity.Application.Commands.Auth;
 
-public class ConfirmUser2FACommandHandler : IRequestHandler<ConfirmUser2FACommand, Result<bool>>
+public sealed class ConfirmUser2FACommandHandler : IRequestHandler<ConfirmUser2FACommand, Result<bool>>
 {
     private readonly IUserRepository _userRepository;
     private readonly ITfaService _tfaService;

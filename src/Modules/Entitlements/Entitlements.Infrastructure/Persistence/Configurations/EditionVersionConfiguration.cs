@@ -16,7 +16,7 @@ public class EditionVersionConfiguration : IEntityTypeConfiguration<EditionVersi
         builder.Property(v => v.ChangeNotes).HasMaxLength(2000);
         builder.Property(v => v.RolloutStrategy).HasConversion<string>().HasMaxLength(50);
         builder.Property(v => v.Status).HasConversion<string>().HasMaxLength(50);
-        builder.Property(v => v.FeatureValuesJson).IsRequired();
+        builder.Property(v => v.FeatureValuesJson).HasMaxLength(4000).IsRequired();
         builder.Property(v => v.PricingSnapshotJson).HasMaxLength(8000);
 
         builder.HasIndex(v => new { v.EditionId, v.VersionNumber }).IsUnique();

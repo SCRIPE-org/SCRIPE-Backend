@@ -8,9 +8,9 @@ public class OtpTimingTests
     public void FixedTimeEquals_CorrectVsIncorrect_SameByteLength_DoesNotLeakTiming()
     {
         // Arrange
-        const string correct  = "123456";
-        const string wrong    = "654321";
-        const int iterations  = 500;
+        const string correct = "123456";
+        const string wrong = "654321";
+        const int iterations = 500;
         long Measure(string input)
         {
             var sw = Stopwatch.StartNew();
@@ -26,7 +26,7 @@ public class OtpTimingTests
 
         // Act
         var correctMs = Measure(correct);
-        var wrongMs   = Measure(wrong);
+        var wrongMs = Measure(wrong);
 
         // Assert — constant-time: divergence under 10ms over 500 iterations
         Assert.True(Math.Abs(correctMs - wrongMs) < 10,

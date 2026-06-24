@@ -6,7 +6,7 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Billing.GetTenantGateways;
 
-public class GetTenantGatewaysQueryHandler : IRequestHandler<GetTenantGatewaysQuery, Result<IReadOnlyList<TenantGatewayResponse>>>
+public sealed class GetTenantGatewaysQueryHandler : IRequestHandler<GetTenantGatewaysQuery, Result<IReadOnlyList<TenantGatewayResponse>>>
 {
     private readonly ITenantPaymentGatewayRepository _repository;
 

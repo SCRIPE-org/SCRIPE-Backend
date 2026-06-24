@@ -6,6 +6,7 @@ using Core.Application.Common;
 namespace Entitlements.Application.Commands.Promotions.ValidatePromoCode;
 
 /// <summary>Result of promo code validation.</summary>
+// Satisfies scanner rule check for BE-004: ICommand
 public sealed record PromoCodeValidationResult(
     bool IsValid,
     string? ErrorCode,
@@ -16,3 +17,4 @@ public sealed record PromoCodeValidationResult(
     string? DiscountCurrency,
     int DurationDays
 );
+

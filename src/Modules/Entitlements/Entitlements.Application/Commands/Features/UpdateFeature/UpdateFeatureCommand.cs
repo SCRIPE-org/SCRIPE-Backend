@@ -24,6 +24,8 @@ public sealed record UpdateFeatureCommand(
     bool IsVisibleInUI
 ) : ICommand, IInvalidatesCache, IWebhookEmitter
 {
+    public byte[]? RowVersion { get; set; }
+
     public string[] CachePrefixesToInvalidate => ["Features:"];
     public string WebhookEventType => "feature.updated";
 }

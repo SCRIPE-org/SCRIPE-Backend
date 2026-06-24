@@ -12,7 +12,7 @@ namespace Plugins.Application.Commands.InstallPlugin;
 /// checks for duplicate installations, resolves the latest version, and creates
 /// the installation record with Active status.
 /// </summary>
-public class InstallPluginCommandHandler(
+public sealed class InstallPluginCommandHandler(
     IPluginDefinitionRepository pluginRepo,
     IPluginVersionRepository versionRepo,
     IPluginInstallationRepository installationRepo,

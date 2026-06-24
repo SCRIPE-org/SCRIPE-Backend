@@ -1,3 +1,4 @@
+using Core.Application.Caching;
 using AstraFlow.Mediator;
 using Core.Application.Common;
 
@@ -13,4 +14,9 @@ public sealed record UpdateMyProfileCommand(
     string? FirstName,
     string? LastName,
     string? PhoneNumber
-) : ICommand;
+) : ICommand, IInvalidatesCache
+{
+    public byte[]? RowVersion { get; set; }
+
+    public string[] CachePrefixesToInvalidate => ["MyProfile:"];
+}

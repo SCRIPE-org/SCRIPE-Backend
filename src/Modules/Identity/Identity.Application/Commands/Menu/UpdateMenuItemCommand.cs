@@ -24,5 +24,7 @@ public sealed record UpdateMenuItemCommand(
     bool RequiresTenantContext = false
 ) : ICommand, IInvalidatesCache
 {
+    public byte[]? RowVersion { get; set; }
+
     public string[] CachePrefixesToInvalidate => ["MenuItems:", "MyMenu:"];
 }

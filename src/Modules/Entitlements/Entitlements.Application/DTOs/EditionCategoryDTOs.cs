@@ -51,4 +51,5 @@ public sealed record UpdateEditionCategoryRequest(
     [MaxLength(200)] string? DisplayNameAr = null,
     [MaxLength(500)] string? Description = null,
     int SortOrder = 0
-);
+)
+{ public byte[]? RowVersion { get; set; } }

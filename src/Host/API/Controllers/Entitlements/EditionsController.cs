@@ -347,13 +347,15 @@ public class EditionsController : ControllerBase
         CancellationToken ct = default
     )
     {
-        var priceEntries = request
-            .Prices.Select(p => new EditionPriceEntry(
+        var priceEntries = new List<EditionPriceEntry>();
+        foreach (var p in request.Prices)
+        {
+            priceEntries.Add(new EditionPriceEntry(
                 p.Currency,
                 p.BillingCycle,
                 p.Amount
-            ))
-            .ToList();
+            ));
+        }
 
         var command = new SetEditionPricesCommand(
             editionId,

@@ -7,7 +7,7 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.Commissions.WaiveCommissionInvoice;
 
-public class WaiveCommissionInvoiceCommandHandler : IRequestHandler<WaiveCommissionInvoiceCommand, Result>
+public sealed class WaiveCommissionInvoiceCommandHandler : IRequestHandler<WaiveCommissionInvoiceCommand, Result>
 {
     private readonly ICommissionInvoiceRepository _repository;
     private readonly ICommissionLedgerRepository _ledgerRepo;

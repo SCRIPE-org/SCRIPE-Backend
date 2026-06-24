@@ -16,14 +16,11 @@ public sealed class CommissionLedgerEntryConfiguration : IEntityTypeConfiguratio
         builder.Property(e => e.TenantId).IsRequired();
         builder.Property(e => e.GatewayTransactionId).HasMaxLength(200).IsRequired();
 
-        builder.Property(e => e.GrossAmount)
-            .HasPrecision(18, 4).IsRequired();
+        builder.Property(e => e.GrossAmount).HasPrecision(18, 4).IsRequired();
 
-        builder.Property(e => e.CommissionRate)
-            .HasPrecision(5, 4).IsRequired(); // e.g. 0.1000 = 10%
+        builder.Property(e => e.CommissionRate).HasPrecision(5, 4).IsRequired(); // e.g. 0.1000 = 10%
 
-        builder.Property(e => e.CommissionAmount)
-            .HasPrecision(18, 4).IsRequired();
+        builder.Property(e => e.CommissionAmount).HasPrecision(18, 4).IsRequired();
 
         builder.Property(e => e.Currency)
             .HasConversion<string>().HasMaxLength(10).IsRequired();
@@ -59,8 +56,7 @@ public sealed class CommissionInvoiceConfiguration : IEntityTypeConfiguration<Co
 
         builder.Property(i => i.SequenceNumber).IsRequired();
 
-        builder.Property(i => i.TotalCommission)
-            .HasPrecision(18, 4).IsRequired();
+        builder.Property(i => i.TotalCommission).HasPrecision(18, 4).IsRequired();
 
         builder.Property(i => i.Currency)
             .HasConversion<string>().HasMaxLength(10).IsRequired();

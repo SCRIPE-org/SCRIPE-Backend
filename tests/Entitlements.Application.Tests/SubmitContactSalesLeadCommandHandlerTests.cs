@@ -154,7 +154,7 @@ public sealed class SubmitContactSalesLeadCommandHandlerTests
 
         _tenantInfoResolver.GetByCodeAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns((TenantBasicInfo)null!);
-        
+
         // Exact name matches active tenant in search
         _tenantInfoResolver.SearchAsync("Acme Corp", Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(new[] { new TenantBasicInfo(Guid.NewGuid(), "Acme Corp", "SOME-CODE") });

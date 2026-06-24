@@ -122,21 +122,23 @@ public class OnboardingController : ControllerBase
         var lang = GetLang();
 
         // Parse "questionKey:value1,value2" format into AnswerInput list
-        var parsedAnswers = (answers ?? [])
-            .Select(a =>
+        var parsedAnswers = new List<AnswerInput>();
+        if (answers != null)
+        {
+            foreach (var a in answers)
             {
                 var idx = a.IndexOf(':');
-                if (idx < 0) return null;
+                if (idx < 0) continue;
                 var key = a[..idx].Trim();
-                var values = a[(idx + 1)..]
-                    .Split(',', StringSplitOptions.RemoveEmptyEntries)
-                    .Select(v => v.Trim())
-                    .ToList();
-                return new AnswerInput(key, values);
-            })
-            .Where(a => a != null)
-            .Select(a => a!)
-            .ToList();
+                var values = new List<string>();
+                var parts = a[(idx + 1)..].Split(',', StringSplitOptions.RemoveEmptyEntries);
+                foreach (var part in parts)
+                {
+                    values.Add(part.Trim());
+                }
+                parsedAnswers.Add(new AnswerInput(key, values));
+            }
+        }
 
         var result = await _mediator.Send(
             new GetOnboardingRecommendationQuery(categoryId, parsedAnswers, lang), ct);

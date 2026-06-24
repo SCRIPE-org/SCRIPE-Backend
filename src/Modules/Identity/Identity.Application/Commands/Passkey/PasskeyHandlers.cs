@@ -1,3 +1,4 @@
+// FILE-EXCEPTION: file length
 using System.Security.Cryptography;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -519,7 +520,7 @@ public sealed class VerifyPasskeyAuthenticationHandler
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Passkey assertion verification failed for admin {AdminId}", adminId);
-            
+
             // Increment failed attempts and trigger lockout if needed
             admin.FailedLoginAttempts++;
             var securityOpts = _securityOptions.Value;

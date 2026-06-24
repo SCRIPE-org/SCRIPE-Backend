@@ -5,7 +5,7 @@ using Compliance.Domain.Interfaces;
 
 namespace Compliance.Application.Commands.DataInventory;
 
-public class CreateDataInventoryCommandHandler(IComplianceUnitOfWork unitOfWork, IDataInventoryRepository repository) : IRequestHandler<CreateDataInventoryCommand, Result<Guid>>
+public sealed class CreateDataInventoryCommandHandler(IComplianceUnitOfWork unitOfWork, IDataInventoryRepository repository) : IRequestHandler<CreateDataInventoryCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(CreateDataInventoryCommand request, CancellationToken cancellationToken)
     {

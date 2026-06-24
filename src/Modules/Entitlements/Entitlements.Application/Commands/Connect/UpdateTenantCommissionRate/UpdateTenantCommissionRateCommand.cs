@@ -15,5 +15,7 @@ public sealed record UpdateTenantCommissionRateCommand(
     decimal? Rate
 ) : ICommand, IInvalidatesCache
 {
+    public byte[]? RowVersion { get; set; }
+
     public string[] CachePrefixesToInvalidate => ["ConnectAccounts:"];
 }
