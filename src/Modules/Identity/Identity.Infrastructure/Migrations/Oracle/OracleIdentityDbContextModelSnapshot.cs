@@ -2757,6 +2757,10 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(200)")
                         .HasColumnName("REVOKEDREASON");
 
+                    b.Property<bool>("StaySignedIn")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("STAYSIGNEDIN");
+
                     b.Property<string>("Token")
                         .IsRequired()
                         .HasMaxLength(500)

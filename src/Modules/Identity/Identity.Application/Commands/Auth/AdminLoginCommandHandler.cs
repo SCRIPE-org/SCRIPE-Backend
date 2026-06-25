@@ -492,7 +492,8 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
             AdminId = admin.Id,
             Token = refreshTokenValue,
             CreatedAt = DateTime.UtcNow,
-            ExpiresAt = DateTime.UtcNow.AddDays(7),
+            ExpiresAt = request.StaySignedIn ? DateTime.UtcNow.AddDays(7) : DateTime.UtcNow.AddHours(24),
+            StaySignedIn = request.StaySignedIn,
             DeviceInfo = request.DeviceInfo,
             IpAddress = request.IpAddress,
         };
@@ -582,6 +583,7 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
             AccessToken: accessToken,
             RefreshToken: refreshTokenValue,
             ExpiresAt: DateTime.UtcNow.AddHours(1),
+            StaySignedIn: request.StaySignedIn,
             MustChangePassword: admin.MustChangePassword,
             SubscriptionStatus: subscriptionStatus,
             GracePhase: gracePhase,

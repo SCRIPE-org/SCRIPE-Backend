@@ -88,7 +88,8 @@ public sealed class RefreshTokenCommandHandler : IRequestHandler<RefreshTokenCom
             ImpersonatorAdminId = token.ImpersonatorAdminId,
             Token = newRefreshTokenValue,
             CreatedAt = DateTime.UtcNow,
-            ExpiresAt = DateTime.UtcNow.AddDays(7),
+            ExpiresAt = token.StaySignedIn ? DateTime.UtcNow.AddDays(7) : DateTime.UtcNow.AddHours(24),
+            StaySignedIn = token.StaySignedIn,
             DeviceInfo = request.DeviceInfo,
             IpAddress = request.IpAddress,
         };
@@ -189,6 +190,7 @@ public sealed class RefreshTokenCommandHandler : IRequestHandler<RefreshTokenCom
             AccessToken: accessToken,
             RefreshToken: newRefreshTokenValue,
             ExpiresAt: DateTime.UtcNow.AddHours(1),
+            StaySignedIn: token.StaySignedIn,
             MustChangePassword: mustChangePassword,
             SubscriptionStatus: subscriptionStatus,
             GracePhase: gracePhase,

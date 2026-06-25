@@ -2757,6 +2757,10 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(200)")
                         .HasColumnName("RevokedReason");
 
+                    b.Property<bool>("StaySignedIn")
+                        .HasColumnType("bit")
+                        .HasColumnName("StaySignedIn");
+
                     b.Property<string>("Token")
                         .IsRequired()
                         .HasMaxLength(500)

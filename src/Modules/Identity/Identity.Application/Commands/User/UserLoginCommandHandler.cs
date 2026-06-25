@@ -112,7 +112,8 @@ public sealed class UserLoginCommandHandler : IRequestHandler<UserLoginCommand, 
             UserId = user.Id,
             Token = refreshTokenValue,
             CreatedAt = DateTime.UtcNow,
-            ExpiresAt = DateTime.UtcNow.AddDays(7),
+            ExpiresAt = request.StaySignedIn ? DateTime.UtcNow.AddDays(7) : DateTime.UtcNow.AddHours(24),
+            StaySignedIn = request.StaySignedIn,
             DeviceInfo = request.DeviceInfo,
             IpAddress = request.IpAddress,
         };
@@ -127,7 +128,8 @@ public sealed class UserLoginCommandHandler : IRequestHandler<UserLoginCommand, 
         return new TokenResponse(
             AccessToken: accessToken,
             RefreshToken: refreshTokenValue,
-            ExpiresAt: DateTime.UtcNow.AddHours(1)
+            ExpiresAt: DateTime.UtcNow.AddHours(1),
+            StaySignedIn: request.StaySignedIn
         );
     }
 }

@@ -19,5 +19,6 @@ public sealed record AdminLoginCommand(
     /// authenticates the admin directly against the platform (TenantId = null),
     /// preventing the workspace picker infinite loop.
     /// </summary>
-    bool IsPlatformAdmin = false
+    bool IsPlatformAdmin = false,
+    bool StaySignedIn = false
 ) : ICommand<TokenResponse>;

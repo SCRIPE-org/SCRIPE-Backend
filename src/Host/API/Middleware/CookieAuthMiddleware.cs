@@ -167,16 +167,24 @@ public class CookieAuthMiddleware
 
                     if (!string.IsNullOrEmpty(refreshToken))
                     {
-                        // Set httpOnly cookie with refresh token
-                        SetRefreshTokenCookie(context, refreshToken);
+                        var staySignedIn = false;
+                        if (root.TryGetProperty("staySignedIn", out var staySignedInElement) || root.TryGetProperty("StaySignedIn", out staySignedInElement))
+                        {
+                            staySignedIn = staySignedInElement.GetBoolean();
+                        }
 
-                        // Surgically remove refreshToken using mutable JSON DOM.
+                        // Set httpOnly cookie with refresh token
+                        SetRefreshTokenCookie(context, refreshToken, staySignedIn);
+
+                        // Surgically remove refreshToken and staySignedIn using mutable JSON DOM.
                         // This preserves all serializer settings (camelCase, nulls, etc.)
                         // and avoids the double-encoding bug that manual Dictionary
                         // reconstruction caused with nested objects like userProfile.
                         var node = System.Text.Json.Nodes.JsonNode.Parse(responseBody)!.AsObject();
                         node.Remove("refreshToken");
                         node.Remove("RefreshToken");
+                        node.Remove("staySignedIn");
+                        node.Remove("StaySignedIn");
                         var modifiedBytes = JsonSerializer.SerializeToUtf8Bytes(node);
 
                         context.Response.ContentLength = modifiedBytes.Length;
@@ -247,7 +255,7 @@ public class CookieAuthMiddleware
         return false;
     }
 
-    private void SetRefreshTokenCookie(HttpContext context, string refreshToken)
+    private void SetRefreshTokenCookie(HttpContext context, string refreshToken, bool staySignedIn)
     {
         context.Response.Cookies.Append(
             _cookieName,
@@ -258,7 +266,7 @@ public class CookieAuthMiddleware
                 Secure = !_env.IsDevelopment(),
                 SameSite = _env.IsDevelopment() ? SameSiteMode.Lax : SameSiteMode.None,
                 Path = "/", // Must be "/" so Next.js middleware can read it for server-side route guard
-                MaxAge = _options.CookieMaxAge,
+                MaxAge = staySignedIn ? _options.CookieMaxAge : null,
             }
         );
     }

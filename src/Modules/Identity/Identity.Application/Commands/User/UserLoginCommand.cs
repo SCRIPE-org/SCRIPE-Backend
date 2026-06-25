@@ -11,5 +11,6 @@ public sealed record UserLoginCommand(
     string Username,
     string Password,
     string? DeviceInfo,
-    string? IpAddress
+    string? IpAddress,
+    bool StaySignedIn = false
 ) : ICommand<TokenResponse>;

@@ -8,6 +8,7 @@ public sealed record TokenResponse(
     string RefreshToken,
     DateTime ExpiresAt,
     bool Requires2FA = false,
+    bool StaySignedIn = false,
     /// <summary>When true, the admin must change their password before accessing the system.</summary>
     bool MustChangePassword = false,
     /// <summary>Current subscription status (Active, PendingPayment, PastDue, etc.).</summary>

@@ -17,6 +17,7 @@ public class RefreshTokenConfiguration : IEntityTypeConfiguration<RefreshToken>
         builder.Property(rt => rt.Token).IsRequired().HasMaxLength(500);
         builder.Property(rt => rt.DeviceInfo).HasMaxLength(500);
         builder.Property(rt => rt.IpAddress).HasMaxLength(50);
+        builder.Property(rt => rt.StaySignedIn).IsRequired();
         builder.Property(rt => rt.ReplacedByToken).HasMaxLength(500);
         builder.Property(rt => rt.RevokedReason).HasMaxLength(200);
 

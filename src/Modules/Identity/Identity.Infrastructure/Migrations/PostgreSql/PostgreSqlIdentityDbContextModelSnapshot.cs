@@ -2752,6 +2752,10 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(200)")
                         .HasColumnName("revoked_reason");
 
+                    b.Property<bool>("StaySignedIn")
+                        .HasColumnType("boolean")
+                        .HasColumnName("stay_signed_in");
+
                     b.Property<string>("Token")
                         .IsRequired()
                         .HasMaxLength(500)
