@@ -9,18 +9,21 @@ using Microsoft.EntityFrameworkCore.Storage;
 
 namespace API.IntegrationTests.Persistence;
 
-public sealed class RoleAndUserGroupRepositoryTests
+[Collection("DatabaseCollection")]
+public sealed class RoleAndUserGroupRepositoryTests : BaseIntegrationTest
 {
+    public RoleAndUserGroupRepositoryTests(TestWebApplicationFactory factory) : base(factory)
+    {
+    }
+
     [Fact]
     public async Task RoleGetExistingIdsAsync_ShouldReturnOnlyDistinctActiveIdsWithoutTracking()
     {
         var roleAId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
         var roleBId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
         var deletedRoleId = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
-        var databaseName = Guid.NewGuid().ToString();
-        var databaseRoot = new InMemoryDatabaseRoot();
 
-        await using (var context = CreateContext(databaseName, databaseRoot))
+        await using (var context = CreateContext())
         {
             var deletedRole = CreateRole(deletedRoleId, "DELETED");
             deletedRole.IsDeleted = true;
@@ -34,7 +37,7 @@ public sealed class RoleAndUserGroupRepositoryTests
             await context.SaveChangesAsync();
         }
 
-        await using (var context = CreateContext(databaseName, databaseRoot))
+        await using (var context = CreateContext())
         {
             var repository = new RoleRepository(context);
 
@@ -60,10 +63,8 @@ public sealed class RoleAndUserGroupRepositoryTests
         var roleAId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
         var roleBId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
         var deletedRoleId = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
-        var databaseName = Guid.NewGuid().ToString();
-        var databaseRoot = new InMemoryDatabaseRoot();
 
-        await using (var context = CreateContext(databaseName, databaseRoot))
+        await using (var context = CreateContext())
         {
             var deletedRole = CreateRole(deletedRoleId, "DELETED");
             deletedRole.IsDeleted = true;
@@ -77,7 +78,7 @@ public sealed class RoleAndUserGroupRepositoryTests
             await context.SaveChangesAsync();
         }
 
-        await using (var context = CreateContext(databaseName, databaseRoot))
+        await using (var context = CreateContext())
         {
             var repository = new RoleRepository(context);
 
@@ -103,10 +104,8 @@ public sealed class RoleAndUserGroupRepositoryTests
         var groupAId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
         var groupBId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
         var deletedGroupId = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
-        var databaseName = Guid.NewGuid().ToString();
-        var databaseRoot = new InMemoryDatabaseRoot();
 
-        await using (var context = CreateContext(databaseName, databaseRoot))
+        await using (var context = CreateContext())
         {
             var deletedGroup = CreateGroup(deletedGroupId, "DELETED");
             deletedGroup.IsDeleted = true;
@@ -120,7 +119,7 @@ public sealed class RoleAndUserGroupRepositoryTests
             await context.SaveChangesAsync();
         }
 
-        await using (var context = CreateContext(databaseName, databaseRoot))
+        await using (var context = CreateContext())
         {
             var repository = new UserGroupRepository(context);
 
@@ -140,24 +139,21 @@ public sealed class RoleAndUserGroupRepositoryTests
         }
     }
 
-    private static SqlServerIdentityDbContext CreateContext(
-        string databaseName,
-        InMemoryDatabaseRoot databaseRoot
-    )
+    private PostgreSqlIdentityDbContext CreateContext()
     {
-        var options = new DbContextOptionsBuilder<SqlServerIdentityDbContext>()
-            .UseInMemoryDatabase(databaseName, databaseRoot)
+        var options = new DbContextOptionsBuilder<PostgreSqlIdentityDbContext>()
+            .UseNpgsql(Factory.ConnectionString)
             .Options;
 
-        return new SqlServerIdentityDbContext(options, CreateDatabaseOptions());
+        return new PostgreSqlIdentityDbContext(options, CreateDatabaseOptions());
     }
 
-    private static DatabaseOptions CreateDatabaseOptions()
+    private DatabaseOptions CreateDatabaseOptions()
     {
         return new DatabaseOptions
         {
-            Provider = nameof(DatabaseProvider.SqlServer),
-            ConnectionString = "Data Source=:memory:",
+            Provider = "PostgreSql",
+            ConnectionString = Factory.ConnectionString,
         };
     }
 

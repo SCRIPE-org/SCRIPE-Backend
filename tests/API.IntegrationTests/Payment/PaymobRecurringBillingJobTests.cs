@@ -16,12 +16,16 @@ using Microsoft.Extensions.Logging;
 namespace API.IntegrationTests.Payment;
 
 /// <summary>Verifies recurring Paymob renewal durability and no-blind-retry behavior.</summary>
-public sealed class PaymobRecurringBillingJobTests
+[Collection("DatabaseCollection")]
+public sealed class PaymobRecurringBillingJobTests : BaseIntegrationTest
 {
+    public PaymobRecurringBillingJobTests(TestWebApplicationFactory factory) : base(factory)
+    {
+    }
     [Fact]
     public async Task ExecuteAsync_SuccessfulCharge_ExtendsSubscriptionExactlyOnce()
     {
-        var fixture = await RecurringFixture.CreateAsync(PaymobChargeOutcome.Succeeded);
+        var fixture = await RecurringFixture.CreateAsync(PaymobChargeOutcome.Succeeded, Factory.ConnectionString);
 
         await fixture.Job.ExecuteAsync();
         await fixture.Job.ExecuteAsync();
@@ -44,7 +48,7 @@ public sealed class PaymobRecurringBillingJobTests
     [Fact]
     public async Task ExecuteAsync_UnknownCharge_ReconcilesPaidOrderWithoutSecondCharge()
     {
-        var fixture = await RecurringFixture.CreateAsync(PaymobChargeOutcome.Unknown);
+        var fixture = await RecurringFixture.CreateAsync(PaymobChargeOutcome.Unknown, Factory.ConnectionString);
 
         await fixture.Job.ExecuteAsync();
 
@@ -92,17 +96,15 @@ public sealed class PaymobRecurringBillingJobTests
         public DateTime InitialPeriodEnd { get; }
         public PaymobRecurringBillingJob Job { get; }
 
-        public static async Task<RecurringFixture> CreateAsync(PaymobChargeOutcome outcome)
+        public static async Task<RecurringFixture> CreateAsync(PaymobChargeOutcome outcome, string connectionString)
         {
             var services = new ServiceCollection();
             services.AddLogging();
-            services.AddSingleton(new DatabaseOptions { Provider = "SqlServer" });
-            var databaseRoot = new InMemoryDatabaseRoot();
-            var databaseName = $"paymob-recurring-{Guid.NewGuid():N}";
-            services.AddDbContext<SqlServerEntitlementsDbContext>(options =>
-                options.UseInMemoryDatabase(databaseName, databaseRoot));
+            services.AddSingleton(new DatabaseOptions { Provider = "PostgreSql", ConnectionString = connectionString });
+            services.AddDbContext<PostgreSqlEntitlementsDbContext>(options =>
+                options.UseNpgsql(connectionString));
             services.AddScoped<EntitlementsDbContext>(provider =>
-                provider.GetRequiredService<SqlServerEntitlementsDbContext>());
+                provider.GetRequiredService<PostgreSqlEntitlementsDbContext>());
             services.AddScoped<ISubscriptionRepository, SubscriptionRepository>();
             services.AddScoped<IRecurringBillingAttemptRepository, RecurringBillingAttemptRepository>();
             services.AddScoped<IPaymentTransactionRepository, PaymentTransactionRepository>();

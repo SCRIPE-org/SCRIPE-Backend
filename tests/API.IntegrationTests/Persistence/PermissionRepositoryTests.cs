@@ -9,18 +9,21 @@ using Microsoft.EntityFrameworkCore.Storage;
 
 namespace API.IntegrationTests.Persistence;
 
-public sealed class PermissionRepositoryTests
+[Collection("DatabaseCollection")]
+public sealed class PermissionRepositoryTests : BaseIntegrationTest
 {
+    public PermissionRepositoryTests(TestWebApplicationFactory factory) : base(factory)
+    {
+    }
+
     [Fact]
     public async Task GetByIdsAsync_ShouldReturnOnlyDistinctActivePermissionsWithoutTracking()
     {
         var permissionAId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
         var permissionBId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
         var deletedPermissionId = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
-        var databaseName = Guid.NewGuid().ToString();
-        var databaseRoot = new InMemoryDatabaseRoot();
 
-        await using (var context = CreateContext(databaseName, databaseRoot))
+        await using (var context = CreateContext())
         {
             var deletedPermission = CreatePermission(deletedPermissionId, "deleted", "view");
             deletedPermission.IsDeleted = true;
@@ -34,7 +37,7 @@ public sealed class PermissionRepositoryTests
             await context.SaveChangesAsync();
         }
 
-        await using (var context = CreateContext(databaseName, databaseRoot))
+        await using (var context = CreateContext())
         {
             var repository = new PermissionRepository(context);
 
@@ -56,24 +59,21 @@ public sealed class PermissionRepositoryTests
         }
     }
 
-    private static SqlServerIdentityDbContext CreateContext(
-        string databaseName,
-        InMemoryDatabaseRoot databaseRoot
-    )
+    private PostgreSqlIdentityDbContext CreateContext()
     {
-        var options = new DbContextOptionsBuilder<SqlServerIdentityDbContext>()
-            .UseInMemoryDatabase(databaseName, databaseRoot)
+        var options = new DbContextOptionsBuilder<PostgreSqlIdentityDbContext>()
+            .UseNpgsql(Factory.ConnectionString)
             .Options;
 
-        return new SqlServerIdentityDbContext(options, CreateDatabaseOptions());
+        return new PostgreSqlIdentityDbContext(options, CreateDatabaseOptions());
     }
 
-    private static DatabaseOptions CreateDatabaseOptions()
+    private DatabaseOptions CreateDatabaseOptions()
     {
         return new DatabaseOptions
         {
-            Provider = nameof(DatabaseProvider.SqlServer),
-            ConnectionString = "Data Source=:memory:",
+            Provider = "PostgreSql",
+            ConnectionString = Factory.ConnectionString,
         };
     }
 

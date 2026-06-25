@@ -41,3 +41,4 @@ packages/
 # Other ignores
 *FileHost
 logs/
+TestResults/

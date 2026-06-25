@@ -10,18 +10,21 @@ using Microsoft.EntityFrameworkCore.Storage;
 
 namespace API.IntegrationTests.Persistence;
 
-public sealed class NotificationRepositoryTests
+[Collection("DatabaseCollection")]
+public sealed class NotificationRepositoryTests : BaseIntegrationTest
 {
+    public NotificationRepositoryTests(TestWebApplicationFactory factory) : base(factory)
+    {
+    }
+
     [Fact]
     public async Task MarkAsReadAsync_ShouldUpdateSingleUnreadNotification()
     {
         var userId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
         var targetId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
         var otherId = Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc");
-        var databaseName = Guid.NewGuid().ToString();
-        var databaseRoot = new InMemoryDatabaseRoot();
 
-        await using (var context = CreateContext(databaseName, databaseRoot))
+        await using (var context = CreateContext())
         {
             context.UserNotifications.AddRange(
                 CreateNotification(targetId, userId, isRead: false),
@@ -31,7 +34,7 @@ public sealed class NotificationRepositoryTests
             await context.SaveChangesAsync();
         }
 
-        await using (var context = CreateContext(databaseName, databaseRoot))
+        await using (var context = CreateContext())
         {
             var repository = new NotificationRepository(context);
 
@@ -40,7 +43,7 @@ public sealed class NotificationRepositoryTests
             updated.Should().BeTrue();
         }
 
-        await using (var context = CreateContext(databaseName, databaseRoot))
+        await using (var context = CreateContext())
         {
             var target = await context.UserNotifications.FindAsync(targetId);
             var other = await context.UserNotifications.FindAsync(otherId);
@@ -57,10 +60,8 @@ public sealed class NotificationRepositoryTests
     {
         var userId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
         var otherUserId = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
-        var databaseName = Guid.NewGuid().ToString();
-        var databaseRoot = new InMemoryDatabaseRoot();
 
-        await using (var context = CreateContext(databaseName, databaseRoot))
+        await using (var context = CreateContext())
         {
             context.UserNotifications.AddRange(
                 CreateNotification(Guid.NewGuid(), userId, isRead: false),
@@ -72,7 +73,7 @@ public sealed class NotificationRepositoryTests
             await context.SaveChangesAsync();
         }
 
-        await using (var context = CreateContext(databaseName, databaseRoot))
+        await using (var context = CreateContext())
         {
             var repository = new NotificationRepository(context);
 
@@ -81,7 +82,7 @@ public sealed class NotificationRepositoryTests
             updatedCount.Should().Be(2);
         }
 
-        await using (var context = CreateContext(databaseName, databaseRoot))
+        await using (var context = CreateContext())
         {
             var userNotifications = await context.UserNotifications
                 .Where(notification => notification.UserId == userId)
@@ -103,16 +104,14 @@ public sealed class NotificationRepositoryTests
     public async Task GetByUserIdAsync_ShouldNotTrackListedNotifications()
     {
         var userId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
-        var databaseName = Guid.NewGuid().ToString();
-        var databaseRoot = new InMemoryDatabaseRoot();
 
-        await using (var context = CreateContext(databaseName, databaseRoot))
+        await using (var context = CreateContext())
         {
             context.UserNotifications.Add(CreateNotification(Guid.NewGuid(), userId, isRead: false));
             await context.SaveChangesAsync();
         }
 
-        await using (var context = CreateContext(databaseName, databaseRoot))
+        await using (var context = CreateContext())
         {
             var repository = new NotificationRepository(context);
 
@@ -131,10 +130,8 @@ public sealed class NotificationRepositoryTests
         var otherUserId = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
         var sharedNotificationId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
         var otherNotificationId = Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc");
-        var databaseName = Guid.NewGuid().ToString();
-        var databaseRoot = new InMemoryDatabaseRoot();
 
-        await using (var context = CreateContext(databaseName, databaseRoot))
+        await using (var context = CreateContext())
         {
             context.UserNotifications.AddRange(
                 CreateNotification(sharedNotificationId, userId, isRead: false),
@@ -144,7 +141,7 @@ public sealed class NotificationRepositoryTests
             await context.SaveChangesAsync();
         }
 
-        await using (var context = CreateContext(databaseName, databaseRoot))
+        await using (var context = CreateContext())
         {
             var repository = new NotificationRepository(context);
 
@@ -153,7 +150,7 @@ public sealed class NotificationRepositoryTests
             deleted.Should().BeTrue();
         }
 
-        await using (var context = CreateContext(databaseName, databaseRoot))
+        await using (var context = CreateContext())
         {
             var deletedExists = await context.UserNotifications.AnyAsync(
                 notification => notification.Id == sharedNotificationId
@@ -173,10 +170,8 @@ public sealed class NotificationRepositoryTests
         var ownerUserId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
         var requesterUserId = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
         var notificationId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
-        var databaseName = Guid.NewGuid().ToString();
-        var databaseRoot = new InMemoryDatabaseRoot();
 
-        await using (var context = CreateContext(databaseName, databaseRoot))
+        await using (var context = CreateContext())
         {
             context.UserNotifications.Add(
                 CreateNotification(notificationId, ownerUserId, isRead: false)
@@ -185,7 +180,7 @@ public sealed class NotificationRepositoryTests
             await context.SaveChangesAsync();
         }
 
-        await using (var context = CreateContext(databaseName, databaseRoot))
+        await using (var context = CreateContext())
         {
             var repository = new NotificationRepository(context);
 
@@ -194,7 +189,7 @@ public sealed class NotificationRepositoryTests
             deleted.Should().BeFalse();
         }
 
-        await using (var context = CreateContext(databaseName, databaseRoot))
+        await using (var context = CreateContext())
         {
             var notificationExists = await context.UserNotifications.AnyAsync(
                 notification => notification.Id == notificationId
@@ -204,24 +199,21 @@ public sealed class NotificationRepositoryTests
         }
     }
 
-    private static SqlServerIdentityDbContext CreateContext(
-        string databaseName,
-        InMemoryDatabaseRoot databaseRoot
-    )
+    private PostgreSqlIdentityDbContext CreateContext()
     {
-        var options = new DbContextOptionsBuilder<SqlServerIdentityDbContext>()
-            .UseInMemoryDatabase(databaseName, databaseRoot)
+        var options = new DbContextOptionsBuilder<PostgreSqlIdentityDbContext>()
+            .UseNpgsql(Factory.ConnectionString)
             .Options;
 
-        return new SqlServerIdentityDbContext(options, CreateDatabaseOptions());
+        return new PostgreSqlIdentityDbContext(options, CreateDatabaseOptions());
     }
 
-    private static DatabaseOptions CreateDatabaseOptions()
+    private DatabaseOptions CreateDatabaseOptions()
     {
         return new DatabaseOptions
         {
-            Provider = nameof(DatabaseProvider.SqlServer),
-            ConnectionString = "Data Source=:memory:",
+            Provider = "PostgreSql",
+            ConnectionString = Factory.ConnectionString,
         };
     }
 

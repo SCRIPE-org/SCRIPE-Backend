@@ -16,12 +16,16 @@ using Microsoft.Extensions.DependencyInjection;
 namespace API.IntegrationTests.Payment;
 
 /// <summary>Verifies commission charging durability across ambiguous and retry outcomes.</summary>
-public sealed class CommissionChargeProcessorTests
+[Collection("DatabaseCollection")]
+public sealed class CommissionChargeProcessorTests : BaseIntegrationTest
 {
+    public CommissionChargeProcessorTests(TestWebApplicationFactory factory) : base(factory)
+    {
+    }
     [Fact]
     public async Task PaymobUnknown_ReconcilesSameAttemptWithoutSecondCharge()
     {
-        var fixture = await CommissionFixture.CreateAsync(PaymobChargeOutcome.Unknown);
+        var fixture = await CommissionFixture.CreateAsync(PaymobChargeOutcome.Unknown, Factory.ConnectionString);
 
         var first = await fixture.ProcessAsync();
         first.Status.Should().Be(CommissionChargeProcessingStatus.AwaitingReconciliation);
@@ -50,7 +54,7 @@ public sealed class CommissionChargeProcessorTests
     [Fact]
     public async Task ConfirmedDecline_UsesBackoffThenCreatesNextSequence()
     {
-        var fixture = await CommissionFixture.CreateAsync(PaymobChargeOutcome.Declined);
+        var fixture = await CommissionFixture.CreateAsync(PaymobChargeOutcome.Declined, Factory.ConnectionString);
 
         var first = await fixture.ProcessAsync();
         var premature = await fixture.ProcessAsync();
@@ -76,7 +80,7 @@ public sealed class CommissionChargeProcessorTests
     [Fact]
     public async Task GatewayChangesDuringUnknownOutcome_DoesNotChargeAnotherProvider()
     {
-        var fixture = await CommissionFixture.CreateAsync(PaymobChargeOutcome.Unknown);
+        var fixture = await CommissionFixture.CreateAsync(PaymobChargeOutcome.Unknown, Factory.ConnectionString);
         await fixture.ProcessAsync();
 
         await using (var scope = fixture.Services.CreateAsyncScope())
@@ -123,19 +127,16 @@ public sealed class CommissionChargeProcessorTests
                 .ProcessAsync(InvoiceId);
         }
 
-        public static async Task<CommissionFixture> CreateAsync(PaymobChargeOutcome outcome)
+        public static async Task<CommissionFixture> CreateAsync(PaymobChargeOutcome outcome, string connectionString)
         {
             var services = new ServiceCollection();
             services.AddLogging();
-            services.AddSingleton(new DatabaseOptions { Provider = "SqlServer" });
-            var root = new InMemoryDatabaseRoot();
-            var databaseName = $"commission-{Guid.NewGuid():N}";
-            services.AddDbContext<SqlServerEntitlementsDbContext>(options =>
+            services.AddSingleton(new DatabaseOptions { Provider = "PostgreSql", ConnectionString = connectionString });
+            services.AddDbContext<PostgreSqlEntitlementsDbContext>(options =>
                 options
-                    .UseInMemoryDatabase(databaseName, root)
-                    .ConfigureWarnings(warnings => warnings.Ignore(InMemoryEventId.TransactionIgnoredWarning)));
+                    .UseNpgsql(connectionString));
             services.AddScoped<EntitlementsDbContext>(provider =>
-                provider.GetRequiredService<SqlServerEntitlementsDbContext>());
+                provider.GetRequiredService<PostgreSqlEntitlementsDbContext>());
             services.AddScoped<ICommissionInvoiceRepository, CommissionInvoiceRepository>();
             services.AddScoped<ICommissionChargeAttemptRepository, CommissionChargeAttemptRepository>();
             services.AddScoped<ICommissionLedgerRepository, CommissionLedgerRepository>();

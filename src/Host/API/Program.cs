@@ -29,3 +29,5 @@ app.InitializePostBuild();
 app.ConfigureMiddlewarePipeline(builder.Configuration);
 
 app.Run();
+
+public partial class Program { }
