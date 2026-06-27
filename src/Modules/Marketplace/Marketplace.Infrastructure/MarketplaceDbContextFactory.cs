@@ -17,17 +17,29 @@ public abstract class BaseMarketplaceDbContextFactory<TContext> : IDesignTimeDbC
     public TContext CreateDbContext(string[] args)
     {
         var environment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Development";
+        var isLocalOrDev = !environment.Equals("Production", StringComparison.OrdinalIgnoreCase) && 
+                           !environment.Equals("Staging", StringComparison.OrdinalIgnoreCase);
 
         var hostDir = FindHostDirectory();
-        var configuration = new ConfigurationBuilder()
-        .SetBasePath(hostDir)
-        .AddJsonFile("appsettings.json", optional: false)
-        .AddJsonFile($"appsettings.{environment}.json", optional: true)
-        .AddJsonFile("appsettings.local.json", optional: true)
-        .LoadDotEnvFile(hostDir, ".env")
-        .LoadDotEnvFile(hostDir, $".env.{environment}")
-        .LoadDotEnvFile(hostDir, ".env.local")
-        .Build();
+        var builder = new ConfigurationBuilder()
+            .SetBasePath(hostDir)
+            .AddJsonFile("appsettings.json", optional: false)
+            .AddJsonFile($"appsettings.{environment}.json", optional: true);
+
+        if (isLocalOrDev)
+        {
+            builder.AddJsonFile("appsettings.local.json", optional: true);
+        }
+
+        builder.LoadDotEnvFile(hostDir, ".env")
+            .LoadDotEnvFile(hostDir, $".env.{environment}");
+
+        if (isLocalOrDev)
+        {
+            builder.LoadDotEnvFile(hostDir, ".env.local");
+        }
+
+        var configuration = builder.Build();
 
         var databaseOptions = new DatabaseOptions();
         configuration.GetSection(DatabaseOptions.SectionName).Bind(databaseOptions);
