@@ -32,7 +32,7 @@ public abstract class BaseComplianceDbContextFactory<TContext> : IDesignTimeDbCo
         }
 
         builder.LoadDotEnvFile(hostDir, ".env")
-            .LoadDotEnvFile(hostDir, $".env.{environment}");
+            .LoadDotEnvFile(hostDir, $".env.{environment.ToLowerInvariant()}");
 
         if (isLocalOrDev)
         {

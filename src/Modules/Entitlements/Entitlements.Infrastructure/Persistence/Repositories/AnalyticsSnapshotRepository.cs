@@ -23,6 +23,7 @@ public class AnalyticsSnapshotRepository : IAnalyticsSnapshotRepository
         Guid tenantId, DateTime from, DateTime to, CancellationToken ct = default)
     {
         return await _db.AnalyticsSnapshots
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(s => !s.IsDeleted && s.TenantId == tenantId && s.Month >= from && s.Month <= to)
             .OrderBy(s => s.Month)
@@ -33,6 +34,7 @@ public class AnalyticsSnapshotRepository : IAnalyticsSnapshotRepository
         DateTime from, DateTime to, CancellationToken ct = default)
     {
         return await _db.AnalyticsSnapshots
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(s => !s.IsDeleted && s.TenantId == Guid.Empty && s.Month >= from && s.Month <= to)
             .OrderBy(s => s.Month)
@@ -43,6 +45,7 @@ public class AnalyticsSnapshotRepository : IAnalyticsSnapshotRepository
         Guid tenantId, CancellationToken ct = default)
     {
         return await _db.AnalyticsSnapshots
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(s => !s.IsDeleted && s.TenantId == tenantId)
             .OrderByDescending(s => s.Month)
@@ -52,6 +55,7 @@ public class AnalyticsSnapshotRepository : IAnalyticsSnapshotRepository
     public async Task UpsertAsync(AnalyticsSnapshot snapshot, CancellationToken ct = default)
     {
         var existing = await _db.AnalyticsSnapshots
+            .IgnoreQueryFilters()
             .FirstOrDefaultAsync(s => s.TenantId == snapshot.TenantId && s.Month == snapshot.Month, ct);
 
         if (existing != null)
@@ -97,6 +101,7 @@ public class AnalyticsSnapshotRepository : IAnalyticsSnapshotRepository
         var monthRange = (Min: list.Min(s => s.Month), Max: list.Max(s => s.Month));
 
         var existingMap = await _db.AnalyticsSnapshots
+            .IgnoreQueryFilters()
             .Where(s => tenantIds.Contains(s.TenantId)
                      && s.Month >= monthRange.Min
                      && s.Month <= monthRange.Max)
@@ -143,6 +148,7 @@ public class AnalyticsSnapshotRepository : IAnalyticsSnapshotRepository
         DateTime cohortStart, DateTime cohortEnd, CancellationToken ct = default)
     {
         return await _db.AnalyticsSnapshots
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(s => !s.IsDeleted
                 && s.TenantId != Guid.Empty
@@ -159,6 +165,7 @@ public class AnalyticsSnapshotRepository : IAnalyticsSnapshotRepository
     {
         // Find the latest month that has data
         var latestMonth = await _db.AnalyticsSnapshots
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(s => !s.IsDeleted && s.TenantId != Guid.Empty)
             .MaxAsync(s => (DateTime?)s.Month, ct);
@@ -167,6 +174,7 @@ public class AnalyticsSnapshotRepository : IAnalyticsSnapshotRepository
             return (Array.Empty<AnalyticsSnapshot>(), 0);
 
         var query = _db.AnalyticsSnapshots
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(s => !s.IsDeleted && s.TenantId != Guid.Empty && s.Month == latestMonth.Value);
 
@@ -199,6 +207,7 @@ public class AnalyticsSnapshotRepository : IAnalyticsSnapshotRepository
     public async Task<IReadOnlyList<Guid>> GetTrackedTenantIdsAsync(CancellationToken ct = default)
     {
         return await _db.AnalyticsSnapshots
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(s => !s.IsDeleted && s.TenantId != Guid.Empty)
             .Select(s => s.TenantId)
@@ -210,6 +219,7 @@ public class AnalyticsSnapshotRepository : IAnalyticsSnapshotRepository
     {
         // Use bulk delete — no entity loading, single SQL DELETE statement
         return await _db.AnalyticsSnapshots
+            .IgnoreQueryFilters()
             .Where(s => s.Month < cutoff)
             .ExecuteDeleteAsync(ct);
     }

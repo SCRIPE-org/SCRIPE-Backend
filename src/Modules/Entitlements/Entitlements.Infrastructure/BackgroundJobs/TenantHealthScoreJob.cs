@@ -71,6 +71,7 @@ public sealed class TenantHealthScoreJob : IAutoRegisteredJob
                 {
                     // Get the latest snapshot (written by AnalyticsSnapshotJob at 3 AM)
                     var snapshot = await db.AnalyticsSnapshots
+                        .IgnoreQueryFilters()
                         .FirstOrDefaultAsync(s => s.TenantId == tenantId && s.Month == currentMonthStart, ct);
 
                     if (snapshot == null) continue;
@@ -78,6 +79,7 @@ public sealed class TenantHealthScoreJob : IAutoRegisteredJob
                     // Get previous month snapshot for trend comparison
                     var prevMonth = currentMonthStart.AddMonths(-1);
                     var prevSnapshot = await db.AnalyticsSnapshots
+                        .IgnoreQueryFilters()
                         .AsNoTracking()
                         .FirstOrDefaultAsync(s => s.TenantId == tenantId && s.Month == prevMonth, ct);
 

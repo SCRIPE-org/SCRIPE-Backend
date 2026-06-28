@@ -32,7 +32,7 @@ public abstract class BaseMarketplaceDbContextFactory<TContext> : IDesignTimeDbC
         }
 
         builder.LoadDotEnvFile(hostDir, ".env")
-            .LoadDotEnvFile(hostDir, $".env.{environment}");
+            .LoadDotEnvFile(hostDir, $".env.{environment.ToLowerInvariant()}");
 
         if (isLocalOrDev)
         {

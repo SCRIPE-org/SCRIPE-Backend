@@ -33,7 +33,7 @@ public abstract class BaseEntitlementsDbContextFactory<TContext> : IDesignTimeDb
         }
 
         builder.LoadDotEnvFile(hostDir, ".env")
-            .LoadDotEnvFile(hostDir, $".env.{environment}");
+            .LoadDotEnvFile(hostDir, $".env.{environment.ToLowerInvariant()}");
 
         if (isLocalOrDev)
         {

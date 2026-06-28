@@ -24,15 +24,23 @@ public static class HostConfiguration
 
         // S0.8: Secrets provider chain — override priority: UserSecrets > EnvVars > Secrets.json > appsettings.json
         var brandingEnvPrefix = builder.Configuration["Branding:EnvironmentPrefix"] ?? "SCRIPE_";
-        builder
-            .Configuration.AddJsonFile("appsettings.local.json", optional: true, reloadOnChange: true)
-            .AddJsonFile("appsettings.Secrets.json", optional: true, reloadOnChange: true);
+        var envName = builder.Environment.EnvironmentName;
+        var isLocalOrDev = !envName.Equals("Production", StringComparison.OrdinalIgnoreCase) &&
+                           !envName.Equals("Staging", StringComparison.OrdinalIgnoreCase);
+
+        if (isLocalOrDev)
+        {
+            builder.Configuration.AddJsonFile("appsettings.local.json", optional: true, reloadOnChange: true);
+        }
+        builder.Configuration.AddJsonFile("appsettings.Secrets.json", optional: true, reloadOnChange: true);
 
         // Load .env files so they override the appsettings configurations
-        var envName = builder.Environment.EnvironmentName;
         builder.Configuration.LoadDotEnvFile(".env");
-        builder.Configuration.LoadDotEnvFile($".env.{envName}");
-        builder.Configuration.LoadDotEnvFile(".env.local");
+        builder.Configuration.LoadDotEnvFile($".env.{envName.ToLowerInvariant()}");
+        if (isLocalOrDev)
+        {
+            builder.Configuration.LoadDotEnvFile(".env.local");
+        }
 
         builder.Configuration.AddEnvironmentVariables(brandingEnvPrefix);
         if (builder.Environment.IsDevelopment())
