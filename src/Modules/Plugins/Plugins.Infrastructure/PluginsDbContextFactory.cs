@@ -19,7 +19,7 @@ public abstract class BasePluginsDbContextFactory<TContext> : IDesignTimeDbConte
     public TContext CreateDbContext(string[] args)
     {
         var environment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Development";
-        var isLocalOrDev = !environment.Equals("Production", StringComparison.OrdinalIgnoreCase) && 
+        var isLocalOrDev = !environment.Equals("Production", StringComparison.OrdinalIgnoreCase) &&
                            !environment.Equals("Staging", StringComparison.OrdinalIgnoreCase);
 
         var hostDir = FindHostDirectory();
