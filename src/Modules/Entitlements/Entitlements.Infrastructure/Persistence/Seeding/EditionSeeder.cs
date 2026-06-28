@@ -199,6 +199,9 @@ public static class EditionSeeder
             features: GetEnterpriseFeatureValues(featureByName));
         if (c11) created++; else updated++;
 
+        // Batch SaveChangesAsync to save all 12 editions and 1300+ features in a single roundtrip
+        await unitOfWork.SaveChangesAsync();
+
         // ── 5. Set FallbackEditionId (Pro/Ultra/Enterprise → Free within each category) ──
         await SetFallbackAsync(editionRepo, unitOfWork, gPro, gFree);
         await SetFallbackAsync(editionRepo, unitOfWork, gUltra, gFree);
@@ -209,6 +212,9 @@ public static class EditionSeeder
         await SetFallbackAsync(editionRepo, unitOfWork, hPro, hFree);
         await SetFallbackAsync(editionRepo, unitOfWork, hUltra, hFree);
         await SetFallbackAsync(editionRepo, unitOfWork, hEnterprise, hFree);
+
+        // Batch SaveChangesAsync after setting all fallback IDs
+        await unitOfWork.SaveChangesAsync();
 
         // ── 6. Upsert prices (Standard + Enterprise × 3 currencies × Monthly + Yearly) ──
         // Prices: keyed on (EditionId, Currency, BillingCycle) — upserted, not duplicated.
@@ -381,7 +387,7 @@ public static class EditionSeeder
             Features = features,
         };
         await repo.AddAsync(edition);
-        await unitOfWork.SaveChangesAsync();
+        // SaveChangesAsync is deferred to the batch level in SeedAsync to avoid sequential network roundtrips
         return (edition, true);
     }
 
@@ -394,7 +400,7 @@ public static class EditionSeeder
         if (edition.FallbackEditionId == fallback.Id) return;   // Already set
         edition.FallbackEditionId = fallback.Id;
         repo.Update(edition);
-        await unitOfWork.SaveChangesAsync();
+        // SaveChangesAsync is deferred to the batch level in SeedAsync
     }
 
     private static EditionPrice MakePrice(Guid editionId, Currency currency, BillingCycle cycle, decimal amount) =>
