@@ -71,7 +71,9 @@ public class PluginGatewayController(
             bodyJson = await reader.ReadToEndAsync(ct);
         }
 
-        // Forward headers (excluding hop-by-hop headers)
+        // Forward only safe request headers. User auth/cookie/CSRF headers are
+        // intentionally stripped so tenant session credentials are never leaked
+        // to external plugin services.
         var forwardHeaders = new Dictionary<string, string>();
         foreach (var h in Request.Headers)
         {
@@ -121,5 +123,9 @@ public class PluginGatewayController(
         headerName.Equals("Transfer-Encoding", StringComparison.OrdinalIgnoreCase) ||
         headerName.Equals("Keep-Alive", StringComparison.OrdinalIgnoreCase) ||
         headerName.Equals("Upgrade", StringComparison.OrdinalIgnoreCase) ||
-        headerName.Equals("Host", StringComparison.OrdinalIgnoreCase);
+        headerName.Equals("Host", StringComparison.OrdinalIgnoreCase) ||
+        headerName.Equals("Authorization", StringComparison.OrdinalIgnoreCase) ||
+        headerName.Equals("Cookie", StringComparison.OrdinalIgnoreCase) ||
+        headerName.Equals("Set-Cookie", StringComparison.OrdinalIgnoreCase) ||
+        headerName.Equals("X-CSRF-Token", StringComparison.OrdinalIgnoreCase);
 }

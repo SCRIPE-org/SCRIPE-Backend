@@ -73,7 +73,39 @@ public sealed record RegisterTenantSelfServiceCommand(
 /// <summary>
 /// Get pricing context including client's country, recommended currency, and exchange rates.
 /// </summary>
-public sealed record GetPricingContextQuery(string? CountryCode)
-    : IQuery<PricingContextResponse>;
+public sealed record GetPricingContextQuery(
+    string? IpAddress,
+    string? CfCountryHeader,
+    string? XCountryCodeHeader,
+    string? DebugCountryHeaderOrQuery,
+    bool IsCloudflareOriginVerified
+) : IQuery<PricingContextResponse>;
+
+/// <summary>
+/// Query to list public vertical categories with caching.
+/// </summary>
+public sealed record GetPublicCategoriesQuery(
+    string? Currency,
+    string Lang,
+    string? IpAddress,
+    string? CfCountryHeader,
+    string? XCountryCodeHeader,
+    string? DebugCountryHeaderOrQuery,
+    bool IsCloudflareOriginVerified
+) : IQuery<IReadOnlyList<PublicCategoryDto>>;
+
+/// <summary>
+/// Query to list public editions filtered by category and currency.
+/// </summary>
+public sealed record GetPublicEditionsQuery(
+    string? CategoryId,
+    string? Currency,
+    string Lang,
+    string? IpAddress,
+    string? CfCountryHeader,
+    string? XCountryCodeHeader,
+    string? DebugCountryHeaderOrQuery,
+    bool IsCloudflareOriginVerified
+) : IQuery<IReadOnlyList<PublicEditionDto>>;
 
 

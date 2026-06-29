@@ -56,11 +56,11 @@ public static class ServiceExtensions
                 );
             });
 
-        // Module isolation: filter controllers by MODULE_NAME env var
+        // Module isolation: filter controllers by MODULE_NAME env var and configuration
         // - Monolith (no env var): all controllers load
         // - Gateway: no controllers (YARP proxy only)
-        // - Identity/Inventory/Orders: only that module's controllers
-        mvcBuilder.PartManager.FeatureProviders.Add(new ModuleControllerFeatureProvider());
+        // - Identity/Inventory/Orders: only that module's controllers (or mapped ServerRoles)
+        mvcBuilder.PartManager.FeatureProviders.Add(new ModuleControllerFeatureProvider(builder.Configuration));
         services.AddEndpointsApiExplorer();
 
         // API Versioning

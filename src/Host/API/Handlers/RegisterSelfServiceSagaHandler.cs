@@ -14,6 +14,7 @@ using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace API.Handlers;
 
@@ -21,7 +22,10 @@ public sealed record RegisterSelfServiceSagaCommand(
     SelfServiceSignupRequest Request,
     string? IpAddress,
     string? UserAgent,
-    string? GeoIpCountry
+    string? CfCountryHeader,
+    string? XCountryCodeHeader,
+    string? DebugCountryHeaderOrQuery,
+    bool IsCloudflareOriginVerified
 ) : ICommand<SelfServiceSignupResult>;
 
 public sealed class RegisterSelfServiceSagaCommandHandler(
@@ -33,6 +37,8 @@ public sealed class RegisterSelfServiceSagaCommandHandler(
     IAdminSecurityService adminSecurityService,
     IAdminPermissionCache permissionCache,
     IMapper mapper,
+    IGeoLocationService geoLocation,
+    IOptions<GeoIpOptions> geoOptions,
     ILogger<RegisterSelfServiceSagaCommandHandler> logger
 ) : IRequestHandler<RegisterSelfServiceSagaCommand, Result<SelfServiceSignupResult>>
 {
@@ -41,13 +47,25 @@ public sealed class RegisterSelfServiceSagaCommandHandler(
     {
         var body = command.Request;
 
-        // ── Resolve checkout mode from the edition ──
+        // ── Resolve country code and checkout mode from the edition ──
         // SECURITY: the billing currency is derived from the SERVER-detected country only.
         // The client-submitted body.Region is NOT trusted here — otherwise a caller could
         // submit any region to obtain a cheaper hand-set local price (currency arbitrage).
         // body.Region is still persisted as tenant metadata, but never drives money.
+        var country = GeoIpApplicationHelper.DetectCountry(
+            command.CfCountryHeader,
+            command.XCountryCodeHeader,
+            command.DebugCountryHeaderOrQuery,
+            geoOptions.Value,
+            command.IsCloudflareOriginVerified
+        );
+
+        if (string.IsNullOrWhiteSpace(country))
+        {
+            country = await geoLocation.GetCountryFromIpAsync(command.IpAddress, ct);
+        }
+
         var checkoutMode = "free";
-        var country = command.GeoIpCountry;
         var expectedCurrency = CountryCurrencyMap.Resolve(country);
         var currency = expectedCurrency.ToString();
 

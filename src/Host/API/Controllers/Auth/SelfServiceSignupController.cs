@@ -1,29 +1,23 @@
-using Entitlements.Application.Commands.Subscriptions.AssignEdition;
-using Entitlements.Application.Commands.Subscriptions.AssignEditionSelfService;
-using Entitlements.Application.Commands.Subscriptions.CancelPendingSignupCheckout;
 using Entitlements.Application.Commands.Leads.SubmitContactSalesLead;
 using Entitlements.Application.Queries.Editions.GetSignupRecommendation;
 using Asp.Versioning;
-using API.Helpers;
-using Core.Application.Helpers;
-using API.Handlers;
+using API.Filters;
 using API.Middleware;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Domain.Enums;
-using Core.Infrastructure.Architecture;
+using API.Handlers;
 
-using Entitlements.Domain.Entities;
 using Identity.Application.Commands.Signup;
 using Identity.Application.DTOs.Auth;
 using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
+using Core.Infrastructure.Architecture;
 
 namespace API.Controllers;
+
 
 /// <summary>
 /// Self-service tenant signup endpoints.
@@ -48,6 +42,7 @@ namespace API.Controllers;
 ///   - register: signup policy (5/min per IP)
 ///   - categories/editions/check-subdomain: global fallthrough
 /// </summary>
+[RequireSignupRuntime]
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/auth/signup")]
@@ -55,42 +50,18 @@ namespace API.Controllers;
 public class SelfServiceSignupController : ControllerBase
 {
     private readonly ISender _mediator;
-    private readonly IPublicEditionProvider _editionProvider;
-    private readonly IGeoLocationService _geoLocation;
-    private readonly GeoIpOptions _geoOptions;
-    private readonly ILogger<SelfServiceSignupController> _logger;
 
-    public SelfServiceSignupController(
-        ISender mediator,
-        IPublicEditionProvider editionProvider,
-        IGeoLocationService geoLocation,
-        IOptions<GeoIpOptions> geoOptions,
-        ILogger<SelfServiceSignupController> logger)
+    public SelfServiceSignupController(ISender mediator)
     {
         _mediator = mediator;
-        _editionProvider = editionProvider;
-        _geoLocation = geoLocation;
-        _geoOptions = geoOptions.Value;
-        _logger = logger;
     }
 
-    /// <summary>
-    /// Resolve the visitor's ISO-3166 country — trusted headers first (Cloudflare edge,
-    /// then proxy / debug override when enabled), then a free IP-geolocation fallback.
-    /// UX-only: the billing currency is always re-derived + validated server-side at checkout.
-    /// </summary>
-    private async Task<string?> ResolveCountryAsync(CancellationToken ct)
-    {
-        // CF/proxy headers are only trusted when the request passed Cloudflare origin verification.
-        var originVerified = HttpContext.IsCloudflareOriginVerified();
-
-        var fromHeaders = GeoIpHelper.DetectCountryFromHeaders(Request, _geoOptions, originVerified);
-        if (!string.IsNullOrWhiteSpace(fromHeaders))
-            return fromHeaders;
-
-        var clientIp = GeoIpHelper.GetClientIp(Request);
-        return await _geoLocation.GetCountryFromIpAsync(clientIp, ct);
-    }
+    private string? GetClientIp() => HttpContext.Connection.RemoteIpAddress?.ToString();
+    private string? GetCfCountryHeader() => Request.Headers["CF-IPCountry"].FirstOrDefault();
+    private string? GetXCountryCodeHeader() => Request.Headers["X-Country-Code"].FirstOrDefault();
+    private string? GetDebugCountryHeaderOrQuery() => Request.Query["debugCountry"].FirstOrDefault()
+                                                      ?? Request.Headers["X-Debug-Country"].FirstOrDefault();
+    private bool IsCloudflareOriginVerified() => HttpContext.IsCloudflareOriginVerified();
 
     // ── Pricing context ────────────────────────────────────────────────────────
 
@@ -110,8 +81,13 @@ public class SelfServiceSignupController : ControllerBase
     [ProducesResponseType(typeof(PricingContextResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetPricingContext(CancellationToken ct)
     {
-        var countryCode = await ResolveCountryAsync(ct);
-        var query = new GetPricingContextQuery(countryCode);
+        var query = new GetPricingContextQuery(
+            IpAddress: GetClientIp(),
+            CfCountryHeader: GetCfCountryHeader(),
+            XCountryCodeHeader: GetXCountryCodeHeader(),
+            DebugCountryHeaderOrQuery: GetDebugCountryHeaderOrQuery(),
+            IsCloudflareOriginVerified: IsCloudflareOriginVerified()
+        );
         var result = await _mediator.Send(query, ct);
         return Ok(result);
     }
@@ -130,12 +106,15 @@ public class SelfServiceSignupController : ControllerBase
         [FromQuery] string lang = "en",
         CancellationToken ct = default)
     {
-        if (string.IsNullOrEmpty(currency))
-        {
-            var countryCode = await ResolveCountryAsync(ct);
-            currency = CountryCurrencyMap.Resolve(countryCode).ToString();
-        }
-        var categories = await _editionProvider.GetPublicCategoriesAsync(currency, lang, ct);
+        var categories = await _mediator.Send(new GetPublicCategoriesQuery(
+            Currency: currency,
+            Lang: lang,
+            IpAddress: GetClientIp(),
+            CfCountryHeader: GetCfCountryHeader(),
+            XCountryCodeHeader: GetXCountryCodeHeader(),
+            DebugCountryHeaderOrQuery: GetDebugCountryHeaderOrQuery(),
+            IsCloudflareOriginVerified: IsCloudflareOriginVerified()
+        ), ct);
         return Ok(categories);
     }
 
@@ -154,14 +133,16 @@ public class SelfServiceSignupController : ControllerBase
         [FromQuery] string lang = "en",
         CancellationToken ct = default)
     {
-        // Note: categoryId here is the category KEY slug (e.g. "general"),
-        // not the encrypted ID. The category picker sends the key.
-        if (string.IsNullOrEmpty(currency))
-        {
-            var countryCode = await ResolveCountryAsync(ct);
-            currency = CountryCurrencyMap.Resolve(countryCode).ToString();
-        }
-        var editions = await _editionProvider.GetPublicEditionsAsync(categoryId, currency, lang, ct);
+        var editions = await _mediator.Send(new GetPublicEditionsQuery(
+            CategoryId: categoryId,
+            Currency: currency,
+            Lang: lang,
+            IpAddress: GetClientIp(),
+            CfCountryHeader: GetCfCountryHeader(),
+            XCountryCodeHeader: GetXCountryCodeHeader(),
+            DebugCountryHeaderOrQuery: GetDebugCountryHeaderOrQuery(),
+            IsCloudflareOriginVerified: IsCloudflareOriginVerified()
+        ), ct);
         return Ok(editions);
     }
 
@@ -253,9 +234,12 @@ public class SelfServiceSignupController : ControllerBase
     {
         var result = await _mediator.Send(new RegisterSelfServiceSagaCommand(
             Request: body,
-            IpAddress: HttpContext.Connection.RemoteIpAddress?.ToString(),
+            IpAddress: GetClientIp(),
             UserAgent: Request.Headers.UserAgent.ToString(),
-            GeoIpCountry: await ResolveCountryAsync(ct)
+            CfCountryHeader: GetCfCountryHeader(),
+            XCountryCodeHeader: GetXCountryCodeHeader(),
+            DebugCountryHeaderOrQuery: GetDebugCountryHeaderOrQuery(),
+            IsCloudflareOriginVerified: IsCloudflareOriginVerified()
         ), ct);
 
         if (!result.IsSuccess)
@@ -397,120 +381,28 @@ public class SelfServiceSignupController : ControllerBase
         [FromBody] ChangePlanRequest body,
         CancellationToken ct)
     {
-        // ── 1. Reset the Identity session ──
-        var prepareResult = await _mediator.Send(
-            new PrepareChangePlanCommand(body.SignupRef), ct);
+        var result = await _mediator.Send(new ChangePlanSagaCommand(
+            SignupRef: body.SignupRef,
+            NewEditionId: body.NewEditionId,
+            BillingCycle: body.BillingCycle,
+            SubmittedCurrency: body.Currency,
+            IpAddress: GetClientIp(),
+            CfCountryHeader: GetCfCountryHeader(),
+            XCountryCodeHeader: GetXCountryCodeHeader(),
+            DebugCountryHeaderOrQuery: GetDebugCountryHeaderOrQuery(),
+            IsCloudflareOriginVerified: IsCloudflareOriginVerified()
+        ), ct);
 
-        if (!prepareResult.IsSuccess)
-            return BadRequest(prepareResult.Error);
-
-        var prep = prepareResult.Value;
-
-        // ── 2. Cancel old Entitlements sub + Stripe session (best-effort) ──
-        if (!string.IsNullOrEmpty(prep.SubscriptionId) || !string.IsNullOrEmpty(prep.OldCheckoutSessionId))
+        if (!result.IsSuccess)
         {
-            await _mediator.Send(
-                new CancelPendingSignupCheckoutCommand(prep.SubscriptionId, prep.OldCheckoutSessionId),
-                ct);
-        }
-
-        // ── 3. Resolve checkout mode for the new edition ──
-        var checkoutMode = "checkout";
-        var country = await ResolveCountryAsync(ct);
-        var expectedCurrency = CountryCurrencyMap.Resolve(country);
-        var currency = expectedCurrency.ToString();
-
-        if (!string.IsNullOrWhiteSpace(body.Currency) && !string.Equals(body.Currency, currency, StringComparison.OrdinalIgnoreCase))
-        {
-            _logger.LogWarning("ChangePlan: Currency mismatch. Submitted: {Submitted}, Locked: {Locked} for Country: {Country}. Enforcing locked currency.", body.Currency, currency, country);
-        }
-
-        try
-        {
-            var editions = await _editionProvider.GetPublicEditionsAsync(null, currency, "en", ct);
-            var matchingEdition = editions?.FirstOrDefault(e =>
-                e.Id.Equals(body.NewEditionId, StringComparison.OrdinalIgnoreCase));
-            if (matchingEdition != null)
-                checkoutMode = matchingEdition.CheckoutMode?.ToLowerInvariant() ?? "checkout";
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex,
-                "ChangePlan: failed to resolve checkout mode for edition {EditionId}; defaulting to 'checkout'",
-                body.NewEditionId);
-        }
-
-        if (checkoutMode is "free" or "contact-sales")
-            return BadRequest(new
+            if (result.Error.Code == "checkout_init_failed")
             {
-                error = "invalid_edition",
-                message = "This edition cannot be selected via change-plan. Use register or contact-sales."
-            });
-
-        // ── 4. Create new Entitlements subscription + Stripe session ──
-        var assignResult = await _mediator.Send(
-            new AssignEditionSelfServiceCommand(
-                TenantId: prep.TenantId,
-                EditionId: body.NewEditionId,
-                Currency: expectedCurrency,
-                BillingCycle: body.BillingCycle,
-                CheckoutMode: checkoutMode,
-                CustomerEmail: prep.CustomerEmail
-            ), ct);
-
-        if (!assignResult.IsSuccess)
-        {
-            _logger.LogError(
-                "ChangePlan: edition assignment failed for tenant {TenantId}: {Error}",
-                prep.TenantId, assignResult.Error.Message);
-            return StatusCode(StatusCodes.Status503ServiceUnavailable,
-                new
-                {
-                    error = "checkout_init_failed",
-                    message = "Unable to initialize checkout. Please try again in a few moments."
-                });
+                return StatusCode(StatusCodes.Status503ServiceUnavailable, new { error = "checkout_init_failed", message = result.Error.Message });
+            }
+            return BadRequest(result.Error);
         }
 
-        var assign = assignResult.Value;
-        if (string.IsNullOrEmpty(assign.CheckoutUrl) || string.IsNullOrEmpty(assign.CheckoutSessionId))
-        {
-            _logger.LogError(
-                "ChangePlan: assign succeeded but returned no checkout URL for tenant {TenantId}.",
-                prep.TenantId);
-            return StatusCode(StatusCodes.Status503ServiceUnavailable,
-                new { error = "checkout_init_failed", message = "Unable to initialize checkout." });
-        }
-
-        // ── 5. Attach new checkout to the SignupSession ──
-        var attachResult = await _mediator.Send(
-            new AttachCheckoutToSignupSessionCommand(
-                SignupRef: body.SignupRef,
-                CheckoutSessionId: assign.CheckoutSessionId,
-                SubscriptionId: assign.SubscriptionId,
-                BillingCycle: body.BillingCycle,
-                Currency: currency
-            ), ct);
-
-        if (!attachResult.IsSuccess)
-        {
-            _logger.LogError(
-                "ChangePlan: failed to attach checkout {SessionId} to session: {Error}",
-                assign.CheckoutSessionId, attachResult.Error.Message);
-
-            // Compensate: cancel the just-created subscription + session
-            await _mediator.Send(
-                new CancelPendingSignupCheckoutCommand(assign.SubscriptionId, assign.CheckoutSessionId),
-                ct);
-
-            return StatusCode(StatusCodes.Status503ServiceUnavailable,
-                new
-                {
-                    error = "checkout_init_failed",
-                    message = "Unable to complete plan change. Please try again."
-                });
-        }
-
-        return Ok(new { checkoutUrl = assign.CheckoutUrl });
+        return Ok(new { checkoutUrl = result.Value.CheckoutUrl });
     }
 
     // ── Phase 5: Contact-sales lead ──────────────────────────────────────────

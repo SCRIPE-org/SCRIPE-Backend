@@ -127,11 +127,13 @@ public static class PostBuildInitialization
             !string.IsNullOrWhiteSpace(moduleName) &&
             !moduleName.Equals("Gateway", StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException(
-                $"Self-service signup requires monolith deployment (in-process SignupCheckoutCompletedEvent / " +
-                $"SubscriptionChangedEvent between Entitlements and Identity). " +
-                $"Current MODULE_NAME=\"{moduleName}\". " +
-                "Either set Signup:Enabled=false for this service or run as monolith (MODULE_NAME=\"\").");
+            startupLogger.LogCritical(
+                "SIGNUP TOPOLOGY: Self-service signup requires monolith deployment until the " +
+                "SignupCheckoutCompletedEvent and SubscriptionChangedEvent seams are distributed. " +
+                "Current MODULE_NAME=\"{ModuleName}\". The service will start, but public signup " +
+                "endpoints return 503. Set Signup:Enabled=false for module services or run signup " +
+                "in monolith mode (MODULE_NAME=\"\").",
+                moduleName);
         }
     }
 }

@@ -6,6 +6,9 @@ using Identity.Application;
 using Identity.Infrastructure;
 using Marketplace.Infrastructure;
 using Plugins.Infrastructure;
+using Microsoft.Extensions.Configuration;
+using System.Linq;
+using System.Collections.Generic;
 
 namespace API.Extensions;
 
@@ -38,8 +41,9 @@ public static class ModuleRegistration
         // ═══════════════════════════════════════════════════════════
         // Module Registration (conditional in microservice mode)
         // ═══════════════════════════════════════════════════════════
-        var moduleName = Environment.GetEnvironmentVariable("MODULE_NAME") ?? "";
-        var isMonolith = string.IsNullOrEmpty(moduleName);
+        var rawModuleName = Environment.GetEnvironmentVariable("MODULE_NAME") ?? "";
+        var moduleName = new DynamicModuleName(rawModuleName, builder.Configuration);
+        var isMonolith = string.IsNullOrEmpty(rawModuleName);
 
         // Collect mediator assembly markers for active modules
         var mediatorAssemblies = new List<Type> { typeof(ModuleRegistration) };
@@ -79,4 +83,65 @@ public static class ModuleRegistration
         // Register Core Application (mediator, behaviors, Domain Events, Caching)
         builder.Services.AddCoreApplication(builder.Configuration, mediatorAssemblies.ToArray());
     }
+}
+
+/// <summary>
+/// Helper class to resolve configured DI services for the current server role dynamically.
+/// </summary>
+public class DynamicModuleName
+{
+    private readonly string _rawName;
+    private readonly List<string> _activeServices = new();
+
+    public DynamicModuleName(string rawName, IConfiguration configuration)
+    {
+        _rawName = rawName;
+
+        if (string.IsNullOrEmpty(rawName))
+            return;
+
+        // Get configured list of active services under ServerRoles config
+        var servicesSection = configuration.GetSection($"Architecture:ServerRoles:{rawName}:Services");
+        if (servicesSection.Exists())
+        {
+            _activeServices.AddRange(servicesSection.GetChildren().Select(s => s.Value!));
+        }
+        else
+        {
+            // Fallback for default roles or missing config key
+            _activeServices.Add(rawName);
+            if (rawName.Equals("Identity", StringComparison.OrdinalIgnoreCase) ||
+                rawName.Equals("Auth", StringComparison.OrdinalIgnoreCase))
+            {
+                // Identity and Auth roles default to loading both Identity and Entitlements
+                _activeServices.Add("Identity");
+                _activeServices.Add("Entitlements");
+            }
+        }
+    }
+
+    public bool Equals(string? other, StringComparison comparisonType)
+    {
+        if (other == null) return false;
+
+        // Match if raw name matches (compatibility/exact match)
+        if (other.Equals(_rawName, comparisonType)) return true;
+
+        // Match if the target service module is active under this ServerRole
+        return _activeServices.Contains(other, StringComparer.OrdinalIgnoreCase);
+    }
+
+    public override bool Equals(object? obj)
+    {
+        if (obj is string str)
+            return Equals(str, StringComparison.OrdinalIgnoreCase);
+        return base.Equals(obj);
+    }
+
+    public override int GetHashCode()
+    {
+        return _rawName.GetHashCode();
+    }
+
+    public static implicit operator string(DynamicModuleName d) => d._rawName;
 }
