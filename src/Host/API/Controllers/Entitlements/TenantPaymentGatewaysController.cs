@@ -15,6 +15,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
 using Core.Application.Common;
+using Core.Infrastructure.Architecture;
 namespace Host.API.Controllers.Entitlements;
 
 /// <summary>
@@ -30,6 +31,7 @@ namespace Host.API.Controllers.Entitlements;
 [ApiController]
 [Route("api/v{version:apiVersion}/tenant-gateways")]
 [ApiVersion("1.0")]
+[BelongsToModule("Entitlements")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]
