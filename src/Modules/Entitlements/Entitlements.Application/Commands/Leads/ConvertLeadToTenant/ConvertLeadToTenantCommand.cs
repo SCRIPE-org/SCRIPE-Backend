@@ -72,7 +72,12 @@ public sealed record ConvertLeadToTenantCommand(
     /// Applied to the tenant via IFeatureOverrideService after provisioning.
     /// Null or empty = use edition defaults for all features.
     /// </summary>
-    Dictionary<string, string>? FeatureOverrides = null
+    Dictionary<string, string>? FeatureOverrides = null,
+
+    /// <summary>
+    /// Admin override — activates subscription without payment.
+    /// </summary>
+    bool SkipPayment = false
 ) : ICommand<ConvertLeadToTenantResult>;
 
 

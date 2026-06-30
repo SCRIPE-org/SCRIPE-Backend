@@ -1,47 +1,32 @@
-
 using Core.Infrastructure.Architecture;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 
 namespace API.Extensions;
 
 /// <summary>
-/// YARP reverse proxy gateway configuration for microservice mode.
-/// In monolith mode, this is a no-op — all modules are in-process.
+/// YARP reverse proxy gateway configuration.
+/// Gateway is an explicit server role: MODULE_NAME=Gateway plus Architecture:Mode=Microservice.
+/// Other server roles must not map reverse proxy endpoints just because the architecture mode is Microservice.
 /// </summary>
 public static class GatewayConfiguration
 {
     /// <summary>
-    /// Add YARP gateway services if running in Microservice mode.
-    /// In Monolith mode, this is a no-op.
+    /// Add YARP gateway services only for the explicit Gateway server role.
     /// </summary>
     public static IServiceCollection AddGatewayConfiguration(
         this IServiceCollection services,
         IConfiguration configuration
     )
     {
-        var archOptions = new ArchitectureOptions();
-        configuration.GetSection(ArchitectureOptions.SectionName).Bind(archOptions);
-
-        if (!archOptions.IsMicroservice)
-        {
-            // Monolith mode — no gateway needed, all modules are in-process
-            return services;
-        }
-
-        // Microservice mode — configure YARP reverse proxy
-        // Routes are built dynamically from ServiceDiscovery config
         var discoveryOptions = new ServiceDiscoveryOptions();
         configuration.GetSection(ServiceDiscoveryOptions.SectionName).Bind(discoveryOptions);
 
-        if (discoveryOptions.Services.Count == 0)
+        if (!ShouldEnableGateway(configuration, discoveryOptions))
         {
-            // No services configured — nothing to proxy
             return services;
         }
 
-        // Build YARP configuration from service discovery
         var routes = new List<Yarp.ReverseProxy.Configuration.RouteConfig>();
         var clusters = new List<Yarp.ReverseProxy.Configuration.ClusterConfig>();
 
@@ -92,21 +77,42 @@ public static class GatewayConfiguration
     }
 
     /// <summary>
-    /// Map YARP reverse proxy endpoints if running in Microservice mode.
+    /// Map YARP reverse proxy endpoints only for the explicit Gateway server role.
     /// </summary>
     public static WebApplication UseGatewayConfiguration(
         this WebApplication app,
         IConfiguration configuration
     )
     {
-        var archOptions = new ArchitectureOptions();
-        configuration.GetSection(ArchitectureOptions.SectionName).Bind(archOptions);
+        var discoveryOptions = new ServiceDiscoveryOptions();
+        configuration.GetSection(ServiceDiscoveryOptions.SectionName).Bind(discoveryOptions);
 
-        if (archOptions.IsMicroservice)
+        if (ShouldEnableGateway(configuration, discoveryOptions))
         {
             app.MapReverseProxy();
         }
 
         return app;
+    }
+
+    internal static bool ShouldEnableGateway(IConfiguration configuration, ServiceDiscoveryOptions? discoveryOptions = null)
+    {
+        var archOptions = new ArchitectureOptions();
+        configuration.GetSection(ArchitectureOptions.SectionName).Bind(archOptions);
+
+        var moduleName = Environment.GetEnvironmentVariable("MODULE_NAME");
+        if (!archOptions.IsMicroservice ||
+            !string.Equals(moduleName, "Gateway", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        discoveryOptions ??= new ServiceDiscoveryOptions();
+        if (discoveryOptions.Services.Count == 0)
+        {
+            configuration.GetSection(ServiceDiscoveryOptions.SectionName).Bind(discoveryOptions);
+        }
+
+        return discoveryOptions.Services.Count > 0;
     }
 }

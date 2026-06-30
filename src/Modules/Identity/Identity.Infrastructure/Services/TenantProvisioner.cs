@@ -50,7 +50,8 @@ public sealed class TenantProvisioner : ITenantProvisioner
         string? description = null,
         decimal? negotiatedAmount = null,
         string? negotiatedCurrency = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        bool skipPayment = false)
     {
         // ── Phase 1: Create Tenant + Roles + Admin ────────────────────────────────
         var createResult = await _mediator.Send(
@@ -67,7 +68,7 @@ public sealed class TenantProvisioner : ITenantProvisioner
                 Currency: currency ?? "USD",
                 PromotionId: null,
                 PromoCode: null,
-                SkipPayment: true,              // admin conversion → no payment required
+                SkipPayment: skipPayment,
                 NegotiatedAmount: negotiatedAmount,
                 NegotiatedCurrency: negotiatedCurrency ?? currency
             ), ct);
@@ -83,7 +84,8 @@ public sealed class TenantProvisioner : ITenantProvisioner
                 currency,
                 negotiatedAmount,
                 negotiatedCurrency,
-                ct);
+                ct,
+                skipPayment);
 
             if (recovered is not null)
                 return recovered;
@@ -108,7 +110,7 @@ public sealed class TenantProvisioner : ITenantProvisioner
                 subscriptionType: subscriptionType,
                 endDate: null,
                 currency: currency ?? "USD",
-                skipPayment: true,              // provisioner always bypasses payment
+                skipPayment: skipPayment,
                 negotiatedAmount: negotiatedAmount,
                 negotiatedCurrency: negotiatedCurrency,
                 ct: ct);
@@ -174,7 +176,8 @@ public sealed class TenantProvisioner : ITenantProvisioner
         string? currency,
         decimal? negotiatedAmount,
         string? negotiatedCurrency,
-        CancellationToken ct)
+        CancellationToken ct,
+        bool skipPayment)
     {
         if (string.IsNullOrWhiteSpace(code) ||
             !code.StartsWith("signup-", StringComparison.OrdinalIgnoreCase))
@@ -198,7 +201,7 @@ public sealed class TenantProvisioner : ITenantProvisioner
                 subscriptionType: subscriptionType,
                 endDate: null,
                 currency: currency ?? "USD",
-                skipPayment: true,
+                skipPayment: skipPayment,
                 negotiatedAmount: negotiatedAmount,
                 negotiatedCurrency: negotiatedCurrency,
                 ct: ct);

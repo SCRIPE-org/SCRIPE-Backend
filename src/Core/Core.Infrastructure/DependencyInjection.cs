@@ -103,9 +103,6 @@ public static class DependencyInjection
         // Register Data Scope Service (for permission-based data access control)
         services.AddScoped<IDataScopeService, DataScopeService>();
 
-        // Register Feature Flag Service (configuration-based feature toggles)
-        services.AddScoped<IFeatureFlagService, FeatureFlagService>();
-
         // Register default (no-op) Feature Checker for edition-based feature gating.
         // The Entitlements module overrides this with the real implementation.
         services.AddSingleton<IFeatureChecker, Features.NoOpFeatureChecker>();

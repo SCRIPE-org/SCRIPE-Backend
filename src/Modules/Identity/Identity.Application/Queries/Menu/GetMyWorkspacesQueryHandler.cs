@@ -25,7 +25,6 @@ public sealed class GetMyWorkspacesQueryHandler
     private readonly IWorkspaceRepository _workspaceRepository;
     private readonly IMenuItemRepository _menuItemRepository;
     private readonly ICurrentUser _currentUser;
-    private readonly IFeatureFlagService _featureFlagService;
     private readonly IFeatureChecker _featureChecker;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IAdminWorkspacePinRepository _pinRepository;
@@ -44,7 +43,6 @@ public sealed class GetMyWorkspacesQueryHandler
         IWorkspaceRepository workspaceRepository,
         IMenuItemRepository menuItemRepository,
         ICurrentUser currentUser,
-        IFeatureFlagService featureFlagService,
         IFeatureChecker featureChecker,
         IIdEncryptionService idEncryption,
         IAdminWorkspacePinRepository pinRepository
@@ -53,7 +51,6 @@ public sealed class GetMyWorkspacesQueryHandler
         _workspaceRepository = workspaceRepository;
         _menuItemRepository = menuItemRepository;
         _currentUser = currentUser;
-        _featureFlagService = featureFlagService;
         _featureChecker = featureChecker;
         _idEncryption = idEncryption;
         _pinRepository = pinRepository;
@@ -84,18 +81,16 @@ public sealed class GetMyWorkspacesQueryHandler
             .ToList();
 
         var unlockedFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (hasTenantContext)
+        if (isSuperAdmin)
+        {
+            unlockedFlags.UnionWith(moduleWorkspaces.Select(w => w.FeatureFlag!));
+        }
+        else if (hasTenantContext)
         {
             foreach (var mw in moduleWorkspaces)
             {
                 var flag = mw.FeatureFlag!;
-                if (_featureFlagService.IsEnabledForTenant(flag, adminTenantId))
-                {
-                    unlockedFlags.Add(flag);
-                    continue;
-                }
-                var bySubscription = await _featureChecker.IsEnabledAsync(adminTenantId!.Value, flag, ct);
-                if (bySubscription)
+                if (await _featureChecker.IsEnabledAsync(adminTenantId!.Value, flag, ct))
                     unlockedFlags.Add(flag);
             }
         }

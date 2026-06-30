@@ -19,7 +19,6 @@ public sealed class ToggleWorkspacePinCommandHandler : IRequestHandler<ToggleWor
     private readonly IAdminWorkspacePinRepository _pinRepository;
     private readonly IMenuItemRepository _menuItemRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
-    private readonly IFeatureFlagService _featureFlagService;
     private readonly IFeatureChecker _featureChecker;
 
     public ToggleWorkspacePinCommandHandler(
@@ -28,7 +27,6 @@ public sealed class ToggleWorkspacePinCommandHandler : IRequestHandler<ToggleWor
         IAdminWorkspacePinRepository pinRepository,
         IMenuItemRepository menuItemRepository,
         IIdentityUnitOfWork unitOfWork,
-        IFeatureFlagService featureFlagService,
         IFeatureChecker featureChecker
     )
     {
@@ -37,7 +35,6 @@ public sealed class ToggleWorkspacePinCommandHandler : IRequestHandler<ToggleWor
         _pinRepository = pinRepository;
         _menuItemRepository = menuItemRepository;
         _unitOfWork = unitOfWork;
-        _featureFlagService = featureFlagService;
         _featureChecker = featureChecker;
     }
 
@@ -62,9 +59,7 @@ public sealed class ToggleWorkspacePinCommandHandler : IRequestHandler<ToggleWor
             if (!tenantId.HasValue)
                 return Error.Forbidden("workspace.locked", "You do not have access to this workspace.");
 
-            // Check config override first, then subscription licensing
-            var isUnlocked =
-                _featureFlagService.IsEnabledForTenant(workspace.FeatureFlag, tenantId)
+            var isUnlocked = _currentUser.IsSuperAdmin
                 || await _featureChecker.IsEnabledAsync(tenantId.Value, workspace.FeatureFlag, ct);
 
             if (!isUnlocked)

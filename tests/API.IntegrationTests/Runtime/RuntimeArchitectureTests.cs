@@ -1,0 +1,343 @@
+using System.Reflection;
+using API.Extensions;
+using API.Filters;
+using Core.Application.Settings;
+using Core.Infrastructure.Architecture;
+using FluentAssertions;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ApplicationParts;
+using Microsoft.AspNetCore.Mvc.Controllers;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace API.IntegrationTests.Runtime;
+
+public sealed class RuntimeArchitectureTests
+{
+    [Fact]
+    [Trait("Category", "RuntimeArchitecture")]
+    public void ApiControllers_AllHaveBelongsToModule()
+    {
+        var missing = GetApiControllerTypes()
+            .Where(t => t.GetCustomAttribute<BelongsToModuleAttribute>(inherit: false) is null)
+            .Select(t => t.FullName)
+            .OrderBy(name => name)
+            .ToList();
+
+        missing.Should().BeEmpty("every Host/API controller must declare its runtime controller label");
+    }
+
+    [Theory]
+    [MemberData(nameof(ControllerExposureCases))]
+    [Trait("Category", "RuntimeArchitecture")]
+    public void ModuleControllerFeatureProvider_FiltersControllersByServerRole(
+        string? moduleName,
+        string[] expectedLabels,
+        string[] forbiddenLabels)
+    {
+        using var _ = new EnvironmentVariableScope("MODULE_NAME", moduleName);
+        var feature = CreateControllerFeature();
+
+        new ModuleControllerFeatureProvider(CreateRuntimeConfiguration()).PopulateFeature([], feature);
+
+        var labels = feature.Controllers
+            .Select(t => t.GetCustomAttribute<BelongsToModuleAttribute>()?.ModuleName)
+            .Where(label => !string.IsNullOrWhiteSpace(label))
+            .Cast<string>()
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(label => label)
+            .ToList();
+
+        labels.Should().BeEquivalentTo(expectedLabels);
+        if (forbiddenLabels.Length > 0)
+        {
+            labels.Should().NotContain(forbiddenLabels);
+        }
+
+    }
+
+    [Theory]
+    [InlineData(null, true, true)]
+    [InlineData("Identity", true, true)]
+    [InlineData("Auth", true, true)]
+    [InlineData("Entitlements", false, false)]
+    [InlineData("Gateway", false, false)]
+    [Trait("Category", "RuntimeArchitecture")]
+    public void SignupControllers_AreVisibleOnlyOnSignupCapableRuntimeSurfaces(
+        string? moduleName,
+        bool expectSelfServiceSignup,
+        bool expectCheckoutSignup)
+    {
+        using var _ = new EnvironmentVariableScope("MODULE_NAME", moduleName);
+        var feature = CreateControllerFeature();
+
+        new ModuleControllerFeatureProvider(CreateRuntimeConfiguration()).PopulateFeature([], feature);
+
+        var names = feature.Controllers.Select(t => t.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        names.Contains("SelfServiceSignupController").Should().Be(expectSelfServiceSignup);
+        names.Contains("SignupCheckoutController").Should().Be(expectCheckoutSignup);
+    }
+
+    [Theory]
+    [InlineData("Identity", true, true)]
+    [InlineData("Auth", true, true)]
+    [InlineData("Entitlements", false, true)]
+    [InlineData("Compliance", false, false)]
+    [InlineData("Plugins", false, false)]
+    [InlineData("Marketplace", false, false)]
+    [InlineData("Gateway", false, false)]
+    [Trait("Category", "RuntimeArchitecture")]
+    public void DynamicModuleName_MapsServerRolesToServiceModules(
+        string moduleName,
+        bool expectsIdentityServices,
+        bool expectsEntitlementsServices)
+    {
+        var dynamicModuleName = new DynamicModuleName(moduleName, CreateRuntimeConfiguration());
+
+        dynamicModuleName.Equals("Identity", StringComparison.OrdinalIgnoreCase).Should().Be(expectsIdentityServices);
+        dynamicModuleName.Equals("Entitlements", StringComparison.OrdinalIgnoreCase).Should().Be(expectsEntitlementsServices);
+    }
+
+    [Theory]
+    [InlineData("Gateway", "Microservice", true, true)]
+    [InlineData("Identity", "Microservice", true, false)]
+    [InlineData("Gateway", "Monolith", true, false)]
+    [InlineData("Gateway", "Microservice", false, false)]
+    [Trait("Category", "RuntimeArchitecture")]
+    public void GatewayConfiguration_RegistersYarpOnlyForGatewayServerRole(
+        string moduleName,
+        string architectureMode,
+        bool includeServiceDiscovery,
+        bool expectedYarpRegistration)
+    {
+        using var _ = new EnvironmentVariableScope("MODULE_NAME", moduleName);
+        var services = new ServiceCollection();
+
+        services.AddGatewayConfiguration(CreateRuntimeConfiguration(architectureMode, includeServiceDiscovery));
+
+        services.Any(d => d.ServiceType.FullName == "Yarp.ReverseProxy.Configuration.IProxyConfigProvider")
+            .Should()
+            .Be(expectedYarpRegistration);
+    }
+
+    [Theory]
+    [InlineData(null, true, false)]
+    [InlineData("Identity", true, false)]
+    [InlineData("Auth", true, false)]
+    [InlineData("Entitlements", true, true)]
+    [InlineData("Plugins", true, true)]
+    [InlineData("Gateway", true, true)]
+    [InlineData("Identity", false, true)]
+    [Trait("Category", "RuntimeArchitecture")]
+    public void RequireSignupRuntimeAttribute_AllowsOnlyMonolithOrCompositeSignupRoles(
+        string? moduleName,
+        bool signupEnabled,
+        bool expectBlocked)
+    {
+        using var _ = new EnvironmentVariableScope("MODULE_NAME", moduleName);
+        var context = CreateSignupActionContext(signupEnabled);
+
+        new RequireSignupRuntimeAttribute().OnActionExecuting(context);
+
+        if (expectBlocked)
+        {
+            context.Result.Should().BeOfType<ObjectResult>();
+            ((ObjectResult)context.Result!).StatusCode.Should().Be(StatusCodes.Status503ServiceUnavailable);
+        }
+        else
+        {
+            context.Result.Should().BeNull();
+        }
+    }
+
+    [Fact]
+    [Trait("Category", "RuntimeArchitecture")]
+    public void RabbitMqEventBus_IsDocumentedByCodeAsInProcessFallback_NotDistributedMessaging()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            FindBackendRoot(),
+            "src", "Core", "Core.Infrastructure", "Events", "RabbitMqEventBus.cs"));
+
+        source.Should().Contain("current implementation falls back");
+        source.Should().Contain("_fallback.PublishAsync");
+    }
+
+    [Fact]
+    [Trait("Category", "RuntimeArchitecture")]
+    public void FeatureFlags_DoNotDeclareMissingBusinessModules()
+    {
+        var config = new ConfigurationBuilder()
+            .AddJsonFile(Path.Combine(FindBackendRoot(), "src", "Host", "API", "appsettings.json"))
+            .Build();
+
+        config.GetSection("FeatureFlags:Modules.CRM").Exists().Should().BeFalse();
+        config.GetSection("FeatureFlags:Modules.HRMS").Exists().Should().BeFalse();
+        config.GetSection("FeatureFlags:Modules.Inventory").Exists().Should().BeFalse();
+        config.GetSection("FeatureFlags:Modules.Accounting").Exists().Should().BeFalse();
+        config.GetSection("FeatureFlags:Modules.Payroll").Exists().Should().BeFalse();
+    }
+
+    [Fact]
+    [Trait("Category", "RuntimeArchitecture")]
+    public void EntitlementsBoundaryComments_FenceKnownTemporaryBusinessConcepts()
+    {
+        var backendRoot = FindBackendRoot();
+        var requiredBoundaryFiles = new[]
+        {
+            Path.Combine(backendRoot, "src", "Modules", "Entitlements", "Entitlements.Domain", "Entities", "Invoice.cs"),
+            Path.Combine(backendRoot, "src", "Modules", "Entitlements", "Entitlements.Domain", "Entities", "TenantPlan.cs"),
+            Path.Combine(backendRoot, "src", "Modules", "Entitlements", "Entitlements.Domain", "Entities", "UserSubscription.cs"),
+            Path.Combine(backendRoot, "src", "Modules", "Entitlements", "Entitlements.Domain", "Entities", "PlatformLead.cs"),
+        };
+
+        foreach (var file in requiredBoundaryFiles)
+        {
+            File.ReadAllText(file).Should()
+                .Match(s => s.Contains("Boundary note") ||
+                            s.Contains("This is not a tenant-customer business invoice"), file);
+        }
+    }
+
+    public static TheoryData<string?, string[], string[]> ControllerExposureCases => new()
+    {
+        {
+            null,
+            ["Auth", "Communication", "Compliance", "Customization", "Entitlements", "Identity", "Marketplace", "Media", "Plugins", "System"],
+            []
+        },
+        {
+            "Identity",
+            ["Auth", "Communication", "Customization", "Identity", "Media", "System"],
+            ["Compliance", "Entitlements", "Marketplace", "Plugins"]
+        },
+        {
+            "Auth",
+            ["Auth", "Communication", "Customization", "Media", "System"],
+            ["Compliance", "Entitlements", "Identity", "Marketplace", "Plugins"]
+        },
+        { "Entitlements", ["Entitlements"], ["Auth", "Compliance", "Identity", "Marketplace", "Plugins"] },
+        { "Compliance", ["Compliance"], ["Auth", "Entitlements", "Identity", "Marketplace", "Plugins"] },
+        { "Plugins", ["Plugins"], ["Auth", "Compliance", "Entitlements", "Identity", "Marketplace"] },
+        { "Marketplace", ["Marketplace"], ["Auth", "Compliance", "Entitlements", "Identity", "Plugins"] },
+        { "Gateway", [], ["Auth", "Compliance", "Entitlements", "Identity", "Marketplace", "Plugins"] },
+    };
+
+    private static ControllerFeature CreateControllerFeature()
+    {
+        var feature = new ControllerFeature();
+        foreach (var controllerType in GetApiControllerTypes())
+        {
+            feature.Controllers.Add(controllerType.GetTypeInfo());
+        }
+
+        return feature;
+    }
+
+    private static IReadOnlyList<Type> GetApiControllerTypes() => typeof(Program).Assembly
+        .GetTypes()
+        .Where(t => typeof(ControllerBase).IsAssignableFrom(t))
+        .Where(t => t.GetCustomAttribute<ApiControllerAttribute>(inherit: false) is not null)
+        .OrderBy(t => t.Name)
+        .ToList();
+
+    private static IConfiguration CreateRuntimeConfiguration(
+        string architectureMode = "Microservice",
+        bool includeServiceDiscovery = true)
+    {
+        var values = new Dictionary<string, string?>
+        {
+            ["Architecture:Mode"] = architectureMode,
+            ["Architecture:ServerRoles:Identity:Controllers:0"] = "Identity",
+            ["Architecture:ServerRoles:Identity:Controllers:1"] = "Auth",
+            ["Architecture:ServerRoles:Identity:Controllers:2"] = "System",
+            ["Architecture:ServerRoles:Identity:Controllers:3"] = "Communication",
+            ["Architecture:ServerRoles:Identity:Controllers:4"] = "Media",
+            ["Architecture:ServerRoles:Identity:Controllers:5"] = "Customization",
+            ["Architecture:ServerRoles:Identity:Services:0"] = "Identity",
+            ["Architecture:ServerRoles:Identity:Services:1"] = "Entitlements",
+            ["Architecture:ServerRoles:Auth:Controllers:0"] = "Auth",
+            ["Architecture:ServerRoles:Auth:Controllers:1"] = "System",
+            ["Architecture:ServerRoles:Auth:Controllers:2"] = "Communication",
+            ["Architecture:ServerRoles:Auth:Controllers:3"] = "Media",
+            ["Architecture:ServerRoles:Auth:Controllers:4"] = "Customization",
+            ["Architecture:ServerRoles:Auth:Services:0"] = "Identity",
+            ["Architecture:ServerRoles:Auth:Services:1"] = "Entitlements",
+            ["Architecture:ServerRoles:Entitlements:Controllers:0"] = "Entitlements",
+            ["Architecture:ServerRoles:Entitlements:Services:0"] = "Entitlements",
+            ["Architecture:ServerRoles:Compliance:Controllers:0"] = "Compliance",
+            ["Architecture:ServerRoles:Compliance:Services:0"] = "Compliance",
+            ["Architecture:ServerRoles:Plugins:Controllers:0"] = "Plugins",
+            ["Architecture:ServerRoles:Plugins:Services:0"] = "Plugins",
+            ["Architecture:ServerRoles:Marketplace:Controllers:0"] = "Marketplace",
+            ["Architecture:ServerRoles:Marketplace:Services:0"] = "Marketplace",
+        };
+
+        if (includeServiceDiscovery)
+        {
+            values["ServiceDiscovery:Services:Identity"] = "http://localhost:5001";
+            values["ServiceDiscovery:Services:Entitlements"] = "http://localhost:5004";
+        }
+
+        return new ConfigurationBuilder().AddInMemoryCollection(values).Build();
+    }
+
+    private static ActionExecutingContext CreateSignupActionContext(bool signupEnabled)
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton(CreateRuntimeConfiguration());
+        services.AddLogging();
+        services.Configure<SignupSettings>(o => o.Enabled = signupEnabled);
+
+        var httpContext = new DefaultHttpContext
+        {
+            RequestServices = services.BuildServiceProvider()
+        };
+
+        var actionContext = new ActionContext(
+            httpContext,
+            new RouteData(),
+            new ControllerActionDescriptor());
+
+        return new ActionExecutingContext(
+            actionContext,
+            [],
+            new Dictionary<string, object?>(),
+            controller: new object());
+    }
+
+    private static string FindBackendRoot()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null)
+        {
+            var appsettings = Path.Combine(directory.FullName, "src", "Host", "API", "appsettings.json");
+            if (File.Exists(appsettings))
+            {
+                return directory.FullName;
+            }
+
+            directory = directory.Parent;
+        }
+
+        throw new DirectoryNotFoundException("Could not locate SCRIPE-Backend root from test output directory.");
+    }
+
+    private sealed class EnvironmentVariableScope : IDisposable
+    {
+        private readonly string _name;
+        private readonly string? _previousValue;
+
+        public EnvironmentVariableScope(string name, string? value)
+        {
+            _name = name;
+            _previousValue = Environment.GetEnvironmentVariable(name);
+            Environment.SetEnvironmentVariable(name, value);
+        }
+
+        public void Dispose() => Environment.SetEnvironmentVariable(_name, _previousValue);
+    }
+}

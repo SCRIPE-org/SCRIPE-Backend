@@ -123,6 +123,7 @@ public sealed class ConvertLeadToTenantCommandHandler
                 description: $"Converted from lead — {lead.ContactName}",
                 negotiatedAmount: request.NegotiatedAmount,
                 negotiatedCurrency: request.NegotiatedCurrency ?? request.Currency,
+                skipPayment: request.SkipPayment,
                 ct: ct);
         }
         catch (Exception ex)

@@ -12,6 +12,11 @@ namespace Entitlements.Domain.Entities;
 /// Outbox:        lead creation fires a LeadSubmittedEvent via the Entitlements outbox.
 ///
 /// Admin panel: list, detail, status transitions, convert deep-link (Phase 5).
+///
+/// Boundary note: this is a SCRIPE platform sales lead captured during signup/contact-sales.
+/// It is not tenant CRM data. Future tenant Accounts, Contacts, Leads, Deals,
+/// activities, and pipelines should live in a dedicated CRM module instead of
+/// reusing this platform-sales entity.
 /// </summary>
 public class PlatformLead : Entity<Guid>
 {

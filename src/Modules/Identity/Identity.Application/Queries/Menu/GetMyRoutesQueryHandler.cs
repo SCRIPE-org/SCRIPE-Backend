@@ -21,7 +21,7 @@ public sealed class GetMyRoutesQueryHandler : IRequestHandler<GetMyRoutesQuery, 
     private readonly IWorkspaceRepository _workspaceRepository;
     private readonly ITenantMenuOverrideRepository _overrideRepository;
     private readonly ICurrentUser _currentUser;
-    private readonly IFeatureFlagService _featureFlagService;
+    private readonly IFeatureChecker _featureChecker;
 
     public GetMyRoutesQueryHandler(
         IMenuItemRepository menuItemRepository,
@@ -30,7 +30,7 @@ public sealed class GetMyRoutesQueryHandler : IRequestHandler<GetMyRoutesQuery, 
         IWorkspaceRepository workspaceRepository,
         ITenantMenuOverrideRepository overrideRepository,
         ICurrentUser currentUser,
-        IFeatureFlagService featureFlagService
+        IFeatureChecker featureChecker
     )
     {
         _menuItemRepository = menuItemRepository;
@@ -39,7 +39,7 @@ public sealed class GetMyRoutesQueryHandler : IRequestHandler<GetMyRoutesQuery, 
         _workspaceRepository = workspaceRepository;
         _overrideRepository = overrideRepository;
         _currentUser = currentUser;
-        _featureFlagService = featureFlagService;
+        _featureChecker = featureChecker;
     }
 
     public async Task<Result<MyRoutesResponse>> Handle(GetMyRoutesQuery request, CancellationToken ct)
@@ -64,9 +64,15 @@ public sealed class GetMyRoutesQueryHandler : IRequestHandler<GetMyRoutesQuery, 
         var explicitlyHidden = roleMenuItems.Where(rm => !rm.IsVisible).Select(rm => rm.MenuItemId).ToHashSet();
         explicitlyHidden.ExceptWith(explicitlyVisible);
 
+        var enabledFeatureFlags = await ResolveEnabledFeatureFlagsAsync(
+            allMenuItems.Select(m => m.FeatureFlag),
+            adminTenantId,
+            isSuperAdmin,
+            ct);
+
         // 3. Filter visible items
         var visibleItems = allMenuItems
-            .Where(m => IsVisible(m, adminPermissions, adminTenantId, isSuperAdmin, explicitlyVisible, explicitlyHidden))
+            .Where(m => IsVisible(m, adminPermissions, adminTenantId, isSuperAdmin, explicitlyVisible, explicitlyHidden, enabledFeatureFlags))
             .ToList();
 
         // 4. Apply tenant/user overrides (hidden items removed)
@@ -104,13 +110,47 @@ public sealed class GetMyRoutesQueryHandler : IRequestHandler<GetMyRoutesQuery, 
         );
     }
 
+    private async Task<HashSet<string>> ResolveEnabledFeatureFlagsAsync(
+        IEnumerable<string?> featureFlags,
+        Guid? tenantId,
+        bool isSuperAdmin,
+        CancellationToken ct)
+    {
+        var flags = featureFlags
+            .Where(flag => !string.IsNullOrWhiteSpace(flag))
+            .Select(flag => flag!)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var enabled = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (flags.Count == 0)
+            return enabled;
+
+        if (isSuperAdmin)
+        {
+            enabled.UnionWith(flags);
+            return enabled;
+        }
+
+        if (!tenantId.HasValue)
+            return enabled;
+
+        foreach (var flag in flags)
+        {
+            if (await _featureChecker.IsEnabledAsync(tenantId.Value, flag, ct))
+                enabled.Add(flag);
+        }
+
+        return enabled;
+    }
     private bool IsVisible(
         Identity.Domain.Entities.MenuItem item,
         HashSet<string> permissions,
         Guid? adminTenantId,
         bool isSuperAdmin,
         HashSet<Guid> explicitlyVisible,
-        HashSet<Guid> explicitlyHidden
+        HashSet<Guid> explicitlyHidden,
+        HashSet<string> enabledFeatureFlags
     )
     {
         // SuperAdmin bypasses ALL visibility gates — they must be able to reach
@@ -126,7 +166,7 @@ public sealed class GetMyRoutesQueryHandler : IRequestHandler<GetMyRoutesQuery, 
         if (explicitlyHidden.Contains(item.Id)) return false;
         if (explicitlyVisible.Contains(item.Id)) return true;
 
-        if (!string.IsNullOrEmpty(item.FeatureFlag) && !_featureFlagService.IsEnabledForCurrentUser(item.FeatureFlag))
+        if (!string.IsNullOrEmpty(item.FeatureFlag) && !enabledFeatureFlags.Contains(item.FeatureFlag))
             return false;
 
         if (!string.IsNullOrEmpty(item.Resource) && !permissions.Contains($"{item.Resource}.view"))

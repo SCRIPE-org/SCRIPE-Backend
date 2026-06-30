@@ -477,7 +477,8 @@ public sealed class ProcessStripeCheckoutCompletedCommandHandler
                 description: $"Direct Stripe checkout pending session {pendingSession.Id}",
                 negotiatedAmount: editionPrice.Amount,
                 negotiatedCurrency: currency.ToString(),
-                ct: ct);
+                ct: ct,
+                skipPayment: true);
         }
         catch (Exception ex)
         {

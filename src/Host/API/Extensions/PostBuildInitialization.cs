@@ -113,27 +113,45 @@ public static class PostBuildInitialization
 
 
         // ═══════════════════════════════════════════════════════════
-        // G15 monolith guard (HARD STOP):
-        // The self-service signup saga depends on in-process cross-module events
-        // (SignupCheckoutCompletedEvent: Entitlements → Identity; SubscriptionChangedEvent
-        // for permission sync). In single-module (microservice) deployment those events
-        // are silently LOST — paid tenants would never activate and would have zero
-        // permissions. Refuse to start rather than corrupt signups.
-        // v2 fix path: outbox + message bus at this exact event seam.
-        // ═══════════════════════════════════════════════════════════
+        // Signup topology guard:
+        // Self-service signup is supported in monolith and in composite Auth/Identity
+        // server roles that load both Identity and Entitlements in the same process.
+        // It is not a true distributed microservice flow yet: SignupCheckoutCompletedEvent
+        // and SubscriptionChangedEvent still require in-process handlers until the event
+        // bus is implemented with real cross-process delivery.
         var moduleName = Environment.GetEnvironmentVariable("MODULE_NAME");
         var signupEnabled = app.Configuration.GetValue<bool>("Signup:Enabled", true);
-        if (signupEnabled &&
-            !string.IsNullOrWhiteSpace(moduleName) &&
-            !moduleName.Equals("Gateway", StringComparison.OrdinalIgnoreCase))
+        if (signupEnabled && !string.IsNullOrWhiteSpace(moduleName))
         {
-            startupLogger.LogCritical(
-                "SIGNUP TOPOLOGY: Self-service signup requires monolith deployment until the " +
-                "SignupCheckoutCompletedEvent and SubscriptionChangedEvent seams are distributed. " +
-                "Current MODULE_NAME=\"{ModuleName}\". The service will start, but public signup " +
-                "endpoints return 503. Set Signup:Enabled=false for module services or run signup " +
-                "in monolith mode (MODULE_NAME=\"\").",
-                moduleName);
+            var activeServices = app.Configuration
+                .GetSection($"Architecture:ServerRoles:{moduleName}:Services")
+                .GetChildren()
+                .Select(s => s.Value)
+                .Where(s => !string.IsNullOrWhiteSpace(s))
+                .Cast<string>()
+                .ToList();
+
+            if (activeServices.Count == 0 &&
+                (moduleName.Equals("Auth", StringComparison.OrdinalIgnoreCase) ||
+                 moduleName.Equals("Identity", StringComparison.OrdinalIgnoreCase)))
+            {
+                activeServices.Add("Identity");
+                activeServices.Add("Entitlements");
+            }
+
+            var hasSignupTopology = activeServices.Contains("Identity", StringComparer.OrdinalIgnoreCase)
+                && activeServices.Contains("Entitlements", StringComparer.OrdinalIgnoreCase);
+
+            if (!hasSignupTopology)
+            {
+                startupLogger.LogCritical(
+                    "SIGNUP TOPOLOGY: Self-service signup requires monolith deployment or a composite " +
+                    "Auth/Identity server role that loads both Identity and Entitlements in the same process. " +
+                    "Current MODULE_NAME=\"{ModuleName}\". Public signup endpoints guarded by " +
+                    "RequireSignupRuntimeAttribute return 503 in this topology. This is not a true " +
+                    "distributed microservice signup flow until cross-process event delivery is implemented.",
+                    moduleName);
+            }
         }
     }
 }

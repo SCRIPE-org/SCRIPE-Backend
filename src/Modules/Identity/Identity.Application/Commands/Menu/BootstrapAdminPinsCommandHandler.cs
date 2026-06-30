@@ -27,7 +27,6 @@ public sealed class BootstrapAdminPinsCommandHandler : IRequestHandler<Bootstrap
     private readonly IMenuItemRepository _menuItemRepository;
     private readonly IAdminWorkspacePinRepository _pinRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
-    private readonly IFeatureFlagService _featureFlagService;
     private readonly IFeatureChecker _featureChecker;
 
     public BootstrapAdminPinsCommandHandler(
@@ -36,7 +35,6 @@ public sealed class BootstrapAdminPinsCommandHandler : IRequestHandler<Bootstrap
         IMenuItemRepository menuItemRepository,
         IAdminWorkspacePinRepository pinRepository,
         IIdentityUnitOfWork unitOfWork,
-        IFeatureFlagService featureFlagService,
         IFeatureChecker featureChecker
     )
     {
@@ -45,7 +43,6 @@ public sealed class BootstrapAdminPinsCommandHandler : IRequestHandler<Bootstrap
         _menuItemRepository = menuItemRepository;
         _pinRepository = pinRepository;
         _unitOfWork = unitOfWork;
-        _featureFlagService = featureFlagService;
         _featureChecker = featureChecker;
     }
 
@@ -74,24 +71,22 @@ public sealed class BootstrapAdminPinsCommandHandler : IRequestHandler<Bootstrap
             (!hasTenantContext && w.ContextScope == WorkspaceContextScope.PlatformOnly)
         ).ToList();
 
-        // Gate 3 prep: Pre-compute module unlock status (same hybrid logic as query handlers)
+        // Gate 3 prep: Pre-compute module unlock status from Entitlements-owned feature definitions
         var moduleWorkspaces = contextFiltered
             .Where(w => w.Type == WorkspaceType.Module && !string.IsNullOrEmpty(w.FeatureFlag))
             .ToList();
 
         var unlockedFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (hasTenantContext)
+        if (isSuperAdmin)
+        {
+            unlockedFlags.UnionWith(moduleWorkspaces.Select(w => w.FeatureFlag!));
+        }
+        else if (hasTenantContext)
         {
             foreach (var mw in moduleWorkspaces)
             {
                 var flag = mw.FeatureFlag!;
-                if (_featureFlagService.IsEnabledForTenant(flag, tenantContext))
-                {
-                    unlockedFlags.Add(flag);
-                    continue;
-                }
-                var bySubscription = await _featureChecker.IsEnabledAsync(tenantContext!.Value, flag, ct);
-                if (bySubscription)
+                if (await _featureChecker.IsEnabledAsync(tenantContext!.Value, flag, ct))
                     unlockedFlags.Add(flag);
             }
         }

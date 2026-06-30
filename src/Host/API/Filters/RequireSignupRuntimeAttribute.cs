@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -34,27 +35,20 @@ public sealed class RequireSignupRuntimeAttribute : ActionFilterAttribute
         }
 
         var moduleName = Environment.GetEnvironmentVariable("MODULE_NAME");
-        if (string.IsNullOrWhiteSpace(moduleName) ||
-            moduleName.Equals("Gateway", StringComparison.OrdinalIgnoreCase))
+
+        // Monolith mode loads all modules in one process and is the canonical signup topology.
+        if (string.IsNullOrWhiteSpace(moduleName))
         {
             return;
         }
 
         var configuration = context.HttpContext.RequestServices.GetRequiredService<IConfiguration>();
+        var activeServices = ResolveActiveServices(moduleName, configuration);
 
-        // Find which services the current server role is loading
-        var activeServices = configuration
-            .GetSection($"Architecture:ServerRoles:{moduleName}:Services")
-            .GetChildren()
-            .Select(s => s.Value!)
-            .ToList();
+        var hasSignupTopology = activeServices.Contains("Identity", StringComparer.OrdinalIgnoreCase)
+            && activeServices.Contains("Entitlements", StringComparer.OrdinalIgnoreCase);
 
-        // Fallback: If not configured, and it's Auth or Identity, default to loading Entitlements
-        var hasEntitlements = activeServices.Count == 0
-            ? moduleName.Equals("Auth", StringComparison.OrdinalIgnoreCase) || moduleName.Equals("Identity", StringComparison.OrdinalIgnoreCase)
-            : activeServices.Contains("Entitlements", StringComparer.OrdinalIgnoreCase);
-
-        if (hasEntitlements)
+        if (hasSignupTopology)
         {
             return;
         }
@@ -64,7 +58,7 @@ public sealed class RequireSignupRuntimeAttribute : ActionFilterAttribute
 
         logger.LogWarning(
             "Self-service signup request rejected because MODULE_NAME={ModuleName}. " +
-            "This role does not register Entitlements services.",
+            "Signup requires a monolith or composite server role that loads both Identity and Entitlements services.",
             moduleName);
 
         context.Result = new ObjectResult(new
@@ -75,5 +69,29 @@ public sealed class RequireSignupRuntimeAttribute : ActionFilterAttribute
         {
             StatusCode = StatusCodes.Status503ServiceUnavailable
         };
+    }
+
+    private static IReadOnlyCollection<string> ResolveActiveServices(string moduleName, IConfiguration configuration)
+    {
+        var activeServices = configuration
+            .GetSection($"Architecture:ServerRoles:{moduleName}:Services")
+            .GetChildren()
+            .Select(s => s.Value)
+            .Where(s => !string.IsNullOrWhiteSpace(s))
+            .Cast<string>()
+            .ToList();
+
+        if (activeServices.Count > 0)
+        {
+            return activeServices;
+        }
+
+        if (moduleName.Equals("Auth", StringComparison.OrdinalIgnoreCase) ||
+            moduleName.Equals("Identity", StringComparison.OrdinalIgnoreCase))
+        {
+            return ["Identity", "Entitlements"];
+        }
+
+        return [moduleName];
     }
 }

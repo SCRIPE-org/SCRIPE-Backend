@@ -380,7 +380,7 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
             // Paid + pricing = 0 (free edition) → Active
             Status =
                 finalType == SubscriptionType.Trial ? SubscriptionStatus.Trialing
-                : (finalTotalAmount > 0 && !request.SkipPayment && !hasNegotiatedPrice)
+                : (finalTotalAmount > 0 && !request.SkipPayment)
                     ? SubscriptionStatus.PendingPayment
                 : SubscriptionStatus.Active,
             StartDate = DateTime.UtcNow,
@@ -390,12 +390,11 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
                 calculatedEndDate.HasValue && edition.GracePeriodDays > 0
                     ? calculatedEndDate.Value.AddDays(edition.GracePeriodDays)
                     : null,
-            // Active when: trial, free, skip-payment, or negotiated custom price
+            // Active when: trial, free, skip-payment
             IsActive =
                 (finalType == SubscriptionType.Trial)
                 || (finalTotalAmount <= 0)
-                || request.SkipPayment
-                || hasNegotiatedPrice,
+                || request.SkipPayment,
             ExpiryBehavior = request.ExpiryBehavior,
             // ── Pricing fields ──
             Currency = finalCurrency,
