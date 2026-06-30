@@ -58,3 +58,13 @@ public class AuthenticatedAttribute : AuthorizeAttribute
         Policy = "Authenticated";
     }
 }
+
+/// <summary>
+/// Restricts access to internal cross-module microservice calls.
+/// Requires a valid internal API key in the 'X-Internal-Key' header.
+/// </summary>
+[AttributeUsage(AttributeTargets.Method | AttributeTargets.Class)]
+public class InternalServiceOnlyAttribute : Attribute
+{
+}
+

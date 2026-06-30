@@ -3,6 +3,8 @@ using API.Extensions;
 using API.Filters;
 using Core.Application.Settings;
 using Core.Infrastructure.Architecture;
+using Core.Infrastructure.BackgroundJobs;
+using Core.Infrastructure;
 using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -156,14 +158,15 @@ public sealed class RuntimeArchitectureTests
 
     [Fact]
     [Trait("Category", "RuntimeArchitecture")]
-    public void RabbitMqEventBus_IsDocumentedByCodeAsInProcessFallback_NotDistributedMessaging()
+    public void RabbitMqEventBus_UsesMassTransitPublishEndpoint()
     {
         var source = File.ReadAllText(Path.Combine(
             FindBackendRoot(),
             "src", "Core", "Core.Infrastructure", "Events", "RabbitMqEventBus.cs"));
 
-        source.Should().Contain("current implementation falls back");
-        source.Should().Contain("_fallback.PublishAsync");
+        source.Should().Contain("IPublishEndpoint");
+        source.Should().Contain("_publishEndpoint.Publish");
+        source.Should().NotContain("_fallback.PublishAsync");
     }
 
     [Fact]
@@ -307,6 +310,114 @@ public sealed class RuntimeArchitectureTests
             [],
             new Dictionary<string, object?>(),
             controller: new object());
+    }
+
+    [Fact]
+    [Trait("Category", "RuntimeArchitecture")]
+    public async Task DeploymentModeValidator_GatewayWithoutServiceDiscovery_Throws()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Architecture:Mode"] = "Gateway",
+            })
+            .Build();
+
+        var archOptions = Microsoft.Extensions.Options.Options.Create(new ArchitectureOptions { Mode = "Gateway" });
+        using var _ = new EnvironmentVariableScope("MODULE_NAME", "Gateway");
+
+        var validator = new DeploymentModeValidator(
+            configuration,
+            archOptions,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<DeploymentModeValidator>.Instance);
+
+        var act = () => validator.StartAsync(CancellationToken.None);
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*Gateway mode requires 'ServiceDiscovery:Services'*");
+    }
+
+    [Fact]
+    [Trait("Category", "RuntimeArchitecture")]
+    public void GatewayMode_DiscoversZeroBackgroundJobs()
+    {
+        using var _ = new EnvironmentVariableScope("MODULE_NAME", "Gateway");
+        var services = new ServiceCollection();
+        
+        services.AddTransient<IAutoRegisteredJob, MockIdentityJob>();
+        services.AddTransient<IAutoRegisteredJob, MockOutboxJob>();
+
+        var config = new ConfigurationBuilder().Build();
+        services.AddSingleton<IConfiguration>(config);
+        
+        var settings = new BackgroundJobsSettings { Enabled = true };
+        
+        var method = typeof(BackgroundJobsConfiguration)
+            .GetMethod("DiscoverJobs", BindingFlags.NonPublic | BindingFlags.Static)!;
+            
+        var sp = services.BuildServiceProvider();
+        var result = (System.Collections.IList)method.Invoke(null, [sp, settings])!;
+
+        result.Count.Should().Be(0, "Gateway must run zero background jobs");
+    }
+
+    [Fact]
+    [Trait("Category", "RuntimeArchitecture")]
+    public void MicroserviceMode_FiltersUnownedBackgroundJobs()
+    {
+        using var _ = new EnvironmentVariableScope("MODULE_NAME", "Entitlements");
+        var services = new ServiceCollection();
+        
+        services.AddTransient<IAutoRegisteredJob, MockIdentityJob>();
+        services.AddTransient<IAutoRegisteredJob, MockOutboxJob>(); // no ownership = runs everywhere
+
+        var config = new ConfigurationBuilder().Build();
+        services.AddSingleton<IConfiguration>(config);
+        
+        var settings = new BackgroundJobsSettings { Enabled = true };
+        
+        var method = typeof(BackgroundJobsConfiguration)
+            .GetMethod("DiscoverJobs", BindingFlags.NonPublic | BindingFlags.Static)!;
+            
+        var sp = services.BuildServiceProvider();
+        var result = (System.Collections.IList)method.Invoke(null, [sp, settings])!;
+
+        result.Count.Should().Be(1);
+        var jobType = result[0]!.GetType().GetProperty("JobType")!.GetValue(result[0]) as Type;
+        jobType.Should().Be(typeof(MockOutboxJob));
+    }
+
+    [Fact]
+    [Trait("Category", "RuntimeArchitecture")]
+    public void CoreJwtAuth_IsAvailableForNonIdentityServices()
+    {
+        var services = new ServiceCollection();
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Jwt:Secret"] = "super-secret-key-that-is-at-least-32-chars-long"
+            })
+            .Build();
+
+        services.AddJwtAuthentication(config);
+        var sp = services.BuildServiceProvider();
+
+        var authService = sp.GetService<Microsoft.AspNetCore.Authentication.IAuthenticationService>();
+        authService.Should().NotBeNull("JWT Authentication should be registered at Core level");
+    }
+
+    [JobOwnership("Identity")]
+    private class MockIdentityJob : IAutoRegisteredJob
+    {
+        public string JobId => "mock-identity";
+        public string CronExpression => "* * * * *";
+        public Task ExecuteAsync(CancellationToken ct) => Task.CompletedTask;
+    }
+
+    private class MockOutboxJob : IAutoRegisteredJob
+    {
+        public string JobId => "mock-outbox";
+        public string CronExpression => "* * * * *";
+        public Task ExecuteAsync(CancellationToken ct) => Task.CompletedTask;
     }
 
     private static string FindBackendRoot()

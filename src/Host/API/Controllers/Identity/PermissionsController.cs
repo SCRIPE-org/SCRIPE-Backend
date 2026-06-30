@@ -1,10 +1,12 @@
 
 using Asp.Versioning;
+using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.DTOs.Permission;
 using global::Identity.Application.Queries.Permission;
 using AstraFlow.Mediator;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 using Core.Application.Common;
@@ -23,10 +25,17 @@ namespace API.Controllers;
 public class PermissionsController : ControllerBase
 {
     private readonly ISender _mediator;
+    private readonly IPermissionReader _permissionReader;
+    private readonly IAdminPermissionCache _permissionCache;
 
-    public PermissionsController(ISender mediator)
+    public PermissionsController(
+        ISender mediator,
+        IPermissionReader permissionReader,
+        IAdminPermissionCache permissionCache)
     {
         _mediator = mediator;
+        _permissionReader = permissionReader;
+        _permissionCache = permissionCache;
     }
 
     /// <summary>
@@ -115,6 +124,78 @@ public class PermissionsController : ControllerBase
         return result.IsSuccess
             ? Ok(result.Value)
             : BadRequest(new { error = result.Error.Message });
+    }
+
+    // ─── Internal Cross-Module Endpoints (Microservices) ──────
+
+    [HttpGet("internal/by-module/{moduleName}")]
+    [AllowAnonymous]
+    [InternalServiceOnly]
+    [ApiExplorerSettings(IgnoreApi = true)]
+    public async Task<IActionResult> GetPermissionIdsByModule(string moduleName, CancellationToken ct)
+    {
+        var ids = await _permissionReader.GetPermissionIdsByModuleAsync(moduleName, ct);
+        return Ok(ids);
+    }
+
+    [HttpPost("internal/by-modules")]
+    [AllowAnonymous]
+    [InternalServiceOnly]
+    [ApiExplorerSettings(IgnoreApi = true)]
+    public async Task<IActionResult> GetPermissionIdsByModules([FromBody] List<string> modules, CancellationToken ct)
+    {
+        var ids = await _permissionReader.GetPermissionIdsByModulesAsync(modules, ct);
+        return Ok(ids);
+    }
+
+    [HttpGet("internal/admin/{adminId}/permissions")]
+    [AllowAnonymous]
+    [InternalServiceOnly]
+    [ApiExplorerSettings(IgnoreApi = true)]
+    public async Task<IActionResult> GetAdminPermissions(Guid adminId, CancellationToken ct)
+    {
+        var permissions = await _permissionCache.GetPermissionsAsync(adminId, ct);
+        return Ok(permissions);
+    }
+
+    [HttpGet("internal/admin/{adminId}/roles")]
+    [AllowAnonymous]
+    [InternalServiceOnly]
+    [ApiExplorerSettings(IgnoreApi = true)]
+    public async Task<IActionResult> GetAdminRoles(Guid adminId, CancellationToken ct)
+    {
+        var roles = await _permissionCache.GetRolesAsync(adminId, ct);
+        return Ok(roles);
+    }
+
+    [HttpGet("internal/admin/{adminId}/restricted-fields")]
+    [AllowAnonymous]
+    [InternalServiceOnly]
+    [ApiExplorerSettings(IgnoreApi = true)]
+    public async Task<IActionResult> GetAdminRestrictedFields(Guid adminId, CancellationToken ct)
+    {
+        var fields = await _permissionCache.GetRestrictedFieldsAsync(adminId, ct);
+        return Ok(fields);
+    }
+
+    [HttpGet("internal/admin/{adminId}/permission-scopes")]
+    [AllowAnonymous]
+    [InternalServiceOnly]
+    [ApiExplorerSettings(IgnoreApi = true)]
+    public async Task<IActionResult> GetAdminPermissionScopes(Guid adminId, CancellationToken ct)
+    {
+        var scopes = await _permissionCache.GetPermissionScopesAsync(adminId, ct);
+        return Ok(scopes);
+    }
+
+    [HttpGet("internal/admin/{adminId}/is-system-protected")]
+    [AllowAnonymous]
+    [InternalServiceOnly]
+    [ApiExplorerSettings(IgnoreApi = true)]
+    public async Task<IActionResult> GetAdminIsSystemProtected(Guid adminId, CancellationToken ct)
+    {
+        var isProtected = await _permissionCache.GetIsSystemProtectedAdminAsync(adminId, ct);
+        return Ok(isProtected);
     }
 }
 

@@ -1,4 +1,4 @@
-﻿using Core.Domain.Entities;
+using Core.Domain.Entities;
 using Core.Infrastructure.BackgroundJobs;
 using Identity.Domain.Entities;
 using Identity.Infrastructure.Persistence;
@@ -18,6 +18,7 @@ namespace Identity.Infrastructure.BackgroundJobs;
 /// All configuration is shared via SoftDeleteCleanupOptions ("BackgroundJobs:SoftDeleteCleanup").
 /// Runs daily at 3:00 AM by default.
 /// </summary>
+[JobOwnership("Identity")]
 public class IdentitySoftDeleteCleanupJob : SoftDeleteCleanupJob<IdentityDbContext>
 {
     public IdentitySoftDeleteCleanupJob(

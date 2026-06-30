@@ -11,6 +11,7 @@ namespace Core.Infrastructure.BackgroundJobs;
 /// <summary>
 /// Background job that processes the persistent webhook retry queue.
 /// </summary>
+[JobOwnership("Identity")]
 public sealed partial class WebhookRetryJob : RecurringJobBase
 {
     private readonly IServiceScopeFactory _scopeFactory;

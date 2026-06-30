@@ -45,6 +45,7 @@ public static class ServiceExtensions
             .AddControllers(options =>
             {
                 options.Filters.Add<API.Filters.RestrictedFieldsAuthorizationFilter>();
+                options.Filters.Add<Core.Infrastructure.Security.InternalServiceOnlyFilter>();
             })
             .AddJsonOptions(options =>
             {

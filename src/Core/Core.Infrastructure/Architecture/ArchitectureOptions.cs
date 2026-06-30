@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Configuration;
+
 namespace Core.Infrastructure.Architecture;
 
 /// <summary>
@@ -12,8 +14,19 @@ public enum ArchitectureMode
     Monolith,
 
     /// <summary>
-    /// Modules can run independently as separate services.
-    /// Events go through message broker, databases can be isolated, gateway routes requests.
+    /// A composed server role loading selected module services and exposing selected controllers.
+    /// Used for scaling specific groups of services together.
+    /// </summary>
+    ServerRole,
+
+    /// <summary>
+    /// Gateway process exposing no business controllers and routing traffic to downstream services.
+    /// </summary>
+    Gateway,
+
+    /// <summary>
+    /// Modules run independently as separate services (one module per process).
+    /// Events go through message broker, databases are isolated.
     /// </summary>
     Microservice,
 }
@@ -32,13 +45,62 @@ public class ArchitectureOptions
     public string Mode { get; set; } = nameof(ArchitectureMode.Monolith);
 
     /// <summary>
-    /// Get the resolved architecture mode
+    /// Get the resolved architecture mode from configuration (Monolith or Microservice)
     /// </summary>
     public ArchitectureMode GetMode()
     {
         if (Enum.TryParse<ArchitectureMode>(Mode, true, out var mode))
             return mode;
         return ArchitectureMode.Monolith;
+    }
+
+    /// <summary>
+    /// Resolves the true effective runtime mode of the current process using configuration and environment variables.
+    /// </summary>
+    public ArchitectureMode GetEffectiveMode(IConfiguration configuration)
+    {
+        var moduleName = Environment.GetEnvironmentVariable("MODULE_NAME");
+
+        if (string.IsNullOrEmpty(moduleName))
+        {
+            return ArchitectureMode.Monolith;
+        }
+
+        if (string.Equals(moduleName, "Gateway", StringComparison.OrdinalIgnoreCase))
+        {
+            return ArchitectureMode.Gateway;
+        }
+
+        // If Mode is set to Monolith in appsettings but MODULE_NAME is set, it behaves as a ServerRole
+        var mode = GetMode();
+        if (mode == ArchitectureMode.Monolith)
+        {
+            return ArchitectureMode.ServerRole;
+        }
+
+        // Under Microservice mode, check if the role is composite (loads multiple services)
+        var services = new List<string>();
+        var servicesSection = configuration.GetSection($"Architecture:ServerRoles:{moduleName}:Services");
+        if (servicesSection.Exists())
+        {
+            services.AddRange(servicesSection.GetChildren().Select(s => s.Value!));
+        }
+        else
+        {
+            // Default fallback for Identity/Auth
+            if (string.Equals(moduleName, "Identity", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(moduleName, "Auth", StringComparison.OrdinalIgnoreCase))
+            {
+                services.Add("Identity");
+                services.Add("Entitlements");
+            }
+            else
+            {
+                services.Add(moduleName);
+            }
+        }
+
+        return services.Count > 1 ? ArchitectureMode.ServerRole : ArchitectureMode.Microservice;
     }
 
     /// <summary>
@@ -51,3 +113,4 @@ public class ArchitectureOptions
     /// </summary>
     public bool IsMicroservice => GetMode() == ArchitectureMode.Microservice;
 }
+

@@ -342,111 +342,67 @@ public static class DependencyInjection
         services.AddScoped<Core.Application.Abstractions.Compliance.IUserDataRestrictor,
             Identity.Infrastructure.Compliance.IdentityUserDataRestrictor>();
 
-        // Configure JWT Authentication
-        var jwtSecret = configuration["Jwt:Secret"];
-        if (string.IsNullOrWhiteSpace(jwtSecret))
+        // Configure Identity-specific database validation for JWT (Workstream 2)
+        services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
         {
-            jwtSecret = "change-this-to-a-secure-secret-key-min-32-chars";
-        }
-        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret));
+            options.Events ??= new JwtBearerEvents();
 
-        services
-            .AddAuthentication(options =>
+            options.Events.OnTokenValidated = async context =>
             {
-                options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-                options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-            })
-            .AddJwtBearer(options =>
-            {
-                options.TokenValidationParameters = new TokenValidationParameters
+                try
                 {
-                    ValidateIssuer = true,
-                    ValidateAudience = true,
-                    ValidateLifetime = true,
-                    ValidateIssuerSigningKey = true,
-                    ValidIssuer = configuration["Jwt:Issuer"] ?? configuration["Branding:PlatformName"] ?? "SCRIPE",
-                    ValidAudience = configuration["Jwt:Audience"] ?? configuration["Branding:PlatformName"] ?? "SCRIPE",
-                    IssuerSigningKey = key,
-                    ClockSkew = TimeSpan.Zero,
-                };
+                    // Get the user/admin ID from the standard claim
+                    var idClaim = context
+                        .Principal?.FindFirst(ClaimTypes.NameIdentifier)
+                        ?.Value;
+                    var isAdmin = context.Principal?.FindFirst("admin")?.Value == "true";
 
-                // Validate that the user still exists in the database
-                // This prevents old JWT tokens from working after user is deleted or DB is reset
-                options.Events = new JwtBearerEvents
+                    if (
+                        string.IsNullOrEmpty(idClaim) || !Guid.TryParse(idClaim, out var id)
+                    )
+                    {
+                        context.Fail("Invalid token: missing or invalid ID claim");
+                        return;
+                    }
+
+                    using var scope = context.HttpContext.RequestServices.CreateScope();
+
+                    var dbContext = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
+
+                    if (isAdmin)
+                    {
+                        // Check if admin exists (bypassing global query filters because tenantId is not resolved in HttpContext yet)
+                        var admin = await dbContext.Admins
+                            .IgnoreQueryFilters()
+                            .FirstOrDefaultAsync(a => a.Id == id && !a.IsDeleted, context.HttpContext.RequestAborted);
+
+                        if (admin == null || !admin.IsActive)
+                        {
+                            context.Fail("Admin no longer exists or is inactive");
+                            return;
+                        }
+                    }
+                    else
+                    {
+                        // Check if user exists (bypassing global query filters)
+                        var user = await dbContext.Users
+                            .IgnoreQueryFilters()
+                            .FirstOrDefaultAsync(u => u.Id == id && !u.IsDeleted, context.HttpContext.RequestAborted);
+
+                        if (user == null || !user.IsActive)
+                        {
+                            context.Fail("User no longer exists or is inactive");
+                            return;
+                        }
+                    }
+                }
+                catch (OperationCanceledException)
                 {
-                    // SignalR JWT support: WebSockets cannot send HTTP headers,
-                    // so the token is passed via query string during negotiation.
-                    OnMessageReceived = context =>
-                    {
-                        var accessToken = context.Request.Query["access_token"];
-                        var path = context.HttpContext.Request.Path;
-
-                        // Only extract from query string for hub endpoints
-                        if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/hubs"))
-                        {
-                            context.Token = accessToken;
-                        }
-
-                        return Task.CompletedTask;
-                    },
-
-                    OnTokenValidated = async context =>
-                    {
-                        try
-                        {
-                            // Get the user/admin ID from the standard claim
-                            var idClaim = context
-                                .Principal?.FindFirst(ClaimTypes.NameIdentifier)
-                                ?.Value;
-                            var isAdmin = context.Principal?.FindFirst("admin")?.Value == "true";
-
-                            if (
-                                string.IsNullOrEmpty(idClaim) || !Guid.TryParse(idClaim, out var id)
-                            )
-                            {
-                                context.Fail("Invalid token: missing or invalid ID claim");
-                                return;
-                            }
-
-                            using var scope = context.HttpContext.RequestServices.CreateScope();
-
-                            var dbContext = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
-
-                            if (isAdmin)
-                            {
-                                // Check if admin exists (bypassing global query filters because tenantId is not resolved in HttpContext yet)
-                                var admin = await dbContext.Admins
-                                    .IgnoreQueryFilters()
-                                    .FirstOrDefaultAsync(a => a.Id == id && !a.IsDeleted, context.HttpContext.RequestAborted);
-
-                                if (admin == null || !admin.IsActive)
-                                {
-                                    context.Fail("Admin no longer exists or is inactive");
-                                    return;
-                                }
-                            }
-                            else
-                            {
-                                // Check if user exists (bypassing global query filters)
-                                var user = await dbContext.Users
-                                    .IgnoreQueryFilters()
-                                    .FirstOrDefaultAsync(u => u.Id == id && !u.IsDeleted, context.HttpContext.RequestAborted);
-
-                                if (user == null || !user.IsActive)
-                                {
-                                    context.Fail("User no longer exists or is inactive");
-                                    return;
-                                }
-                            }
-                        }
-                        catch (OperationCanceledException)
-                        {
-                            // Request was cancelled (user navigated away) - this is normal, just mark as failed silently
-                            context.Fail("Request cancelled");
-                        }
-                    },
-                };
-            });
+                    // Request was cancelled (user navigated away) - this is normal, just mark as failed silently
+                    context.Fail("Request cancelled");
+                }
+            };
+        });
 
         // ─── OIDC Session Cookie Authentication ───────────────────
         // Used exclusively by the /connect/authorize endpoint for OpenIddict

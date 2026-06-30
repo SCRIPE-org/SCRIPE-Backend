@@ -16,6 +16,7 @@ namespace Identity.Infrastructure.BackgroundJobs;
 /// Schedule: hourly (can be overridden via appsettings.json BackgroundJobs.Jobs.identity-signup-session-cleanup)
 /// Default retention: 7 days (Signup:SessionRetentionDays)
 /// </summary>
+[JobOwnership("Identity")]
 public class SignupSessionCleanupJob(
     ISignupSessionRepository sessions,
     IConfiguration configuration,

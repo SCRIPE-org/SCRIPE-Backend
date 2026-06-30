@@ -14,11 +14,15 @@ using Core.Infrastructure.Persistence;
 using Core.Infrastructure.Sagas;
 using Core.Infrastructure.Services;
 using Core.Infrastructure.Services.Export;
+using Core.Infrastructure.Security;
 using Core.Infrastructure.Settings;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.Tokens;
+using MassTransit;
 using Oracle.EntityFrameworkCore.Infrastructure;
 
 namespace Core.Infrastructure;
@@ -79,9 +83,57 @@ public static class DependencyInjection
         // Register Permission Checker
         services.AddScoped<IPermissionChecker, PermissionChecker>();
 
-        // Register default (no-op) AdminPermissionCache.
-        // The Identity module overrides this with the real implementation.
-        services.AddSingleton<IAdminPermissionCache, NullAdminPermissionCache>();
+        // Resolve active services for the current role
+        var moduleName = Environment.GetEnvironmentVariable("MODULE_NAME");
+        var isMonolith = string.IsNullOrEmpty(moduleName);
+        var activeServices = new List<string>();
+        if (!isMonolith)
+        {
+            var servicesSection = configuration.GetSection($"Architecture:ServerRoles:{moduleName}:Services");
+            if (servicesSection.Exists())
+            {
+                activeServices.AddRange(servicesSection.GetChildren().Select(s => s.Value!));
+            }
+            else
+            {
+                activeServices.Add(moduleName!);
+                if (string.Equals(moduleName, "Identity", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(moduleName, "Auth", StringComparison.OrdinalIgnoreCase))
+                {
+                    activeServices.Add("Identity");
+                    activeServices.Add("Entitlements");
+                }
+            }
+        }
+
+        // Register default (no-op) or HTTP-based AdminPermissionCache and PermissionReader.
+        if (isMonolith || activeServices.Contains("Identity", StringComparer.OrdinalIgnoreCase))
+        {
+            services.AddSingleton<IAdminPermissionCache, NullAdminPermissionCache>();
+        }
+        else
+        {
+            var identityUrl = configuration["ServiceDiscovery:Services:Identity"] ?? "http://localhost:5001";
+            var internalKey = configuration[InternalServiceOnlyFilter.InternalApiKeyConfigPath]
+                ?? "SCRIPE_DEV_INTERNAL_KEY_not_for_production";
+
+            // Register the request signer as a transient so each HttpClient factory call gets its own instance
+            services.AddTransient(_ => new Security.InternalServiceRequestSigner(internalKey));
+
+            services.AddHttpClient<IAdminPermissionCache, HttpAdminPermissionCache>(client =>
+            {
+                client.BaseAddress = new Uri(identityUrl);
+            })
+            .AddHttpMessageHandler<Security.InternalServiceRequestSigner>()
+            .AddStandardResilienceHandler();
+
+            services.AddHttpClient<IPermissionReader, HttpPermissionReader>(client =>
+            {
+                client.BaseAddress = new Uri(identityUrl);
+            })
+            .AddHttpMessageHandler<Security.InternalServiceRequestSigner>()
+            .AddStandardResilienceHandler();
+        }
 
         // Register default (no-op) EmailSender.
         // The Identity module overrides this with SmtpEmailSender or DevEmailSender.
@@ -103,9 +155,27 @@ public static class DependencyInjection
         // Register Data Scope Service (for permission-based data access control)
         services.AddScoped<IDataScopeService, DataScopeService>();
 
-        // Register default (no-op) Feature Checker for edition-based feature gating.
-        // The Entitlements module overrides this with the real implementation.
-        services.AddSingleton<IFeatureChecker, Features.NoOpFeatureChecker>();
+        // Register default (no-op) or HTTP-based Feature Checker for edition-based feature gating.
+        if (isMonolith || activeServices.Contains("Entitlements", StringComparer.OrdinalIgnoreCase))
+        {
+            services.AddSingleton<IFeatureChecker, Features.NoOpFeatureChecker>();
+        }
+        else
+        {
+            var entitlementsUrl = configuration["ServiceDiscovery:Services:Entitlements"] ?? "http://localhost:5004";
+            var internalKey = configuration[InternalServiceOnlyFilter.InternalApiKeyConfigPath]
+                ?? "SCRIPE_DEV_INTERNAL_KEY_not_for_production";
+
+            // Signer may already be registered from the Identity block above; AddTransient is idempotent
+            services.AddTransient(_ => new Security.InternalServiceRequestSigner(internalKey));
+
+            services.AddHttpClient<IFeatureChecker, HttpFeatureChecker>(client =>
+            {
+                client.BaseAddress = new Uri(entitlementsUrl);
+            })
+            .AddHttpMessageHandler<Security.InternalServiceRequestSigner>()
+            .AddStandardResilienceHandler();
+        }
 
         // Register default (no-op) Quota Counter Service for resource counting.
         // The Entitlements module overrides this with the real QuotaCounterService.
@@ -245,6 +315,9 @@ public static class DependencyInjection
         // Phase 3: Distributed Systems Infrastructure
         // ═══════════════════════════════════════════════════════════════
 
+        // Register JWT Authentication for all services (Workstream 2)
+        services.AddJwtAuthentication(configuration);
+
         // ── Event Bus (config-driven: InProcess | RabbitMQ) ──
         services.Configure<EventBusOptions>(configuration.GetSection(EventBusOptions.SectionName));
         var eventBusProvider =
@@ -254,6 +327,72 @@ public static class DependencyInjection
         if (eventBusProvider.Equals("RabbitMQ", StringComparison.OrdinalIgnoreCase))
         {
             services.AddSingleton<IEventBus, RabbitMqEventBus>();
+
+            // Register MassTransit RabbitMQ integration (Workstream 3 - "Greatest ever")
+            services.AddMassTransit(x =>
+            {
+                var moduleName = Environment.GetEnvironmentVariable("MODULE_NAME");
+                var prefix = string.IsNullOrEmpty(moduleName) ? "monolith" : moduleName.ToLowerInvariant();
+
+                // Scan and load all local module assemblies to discover integration event types
+                var assemblies = new List<System.Reflection.Assembly> { typeof(IIntegrationEvent).Assembly };
+                var path = AppDomain.CurrentDomain.BaseDirectory;
+                foreach (var file in Directory.GetFiles(path, "*.dll"))
+                {
+                    var fileName = Path.GetFileName(file);
+                    if (fileName.Contains("Application") || fileName.Contains("Infrastructure") || fileName.Contains("Core"))
+                    {
+                        try
+                        {
+                            var assembly = System.Reflection.Assembly.LoadFrom(file);
+                            if (!assemblies.Contains(assembly))
+                            {
+                                assemblies.Add(assembly);
+                            }
+                        }
+                        catch
+                        {
+                            // Ignore load failures for native or unrelated DLLs
+                        }
+                    }
+                }
+
+                var integrationEventTypes = assemblies
+                    .SelectMany(a => a.GetTypes())
+                    .Where(t => typeof(IIntegrationEvent).IsAssignableFrom(t) && !t.IsInterface && !t.IsAbstract && t != typeof(IntegrationEvent))
+                    .ToList();
+
+                // Dynamically register generic consumers for each discovered integration event
+                foreach (var eventType in integrationEventTypes)
+                {
+                    var consumerType = typeof(IntegrationEventConsumer<>).MakeGenericType(eventType);
+                    x.AddConsumer(consumerType);
+                }
+
+                x.UsingRabbitMq((context, cfg) =>
+                {
+                    var options = configuration.GetSection(EventBusOptions.SectionName).Get<EventBusOptions>() ?? new EventBusOptions();
+                    cfg.Host(options.RabbitMqHost ?? "localhost", "/", h =>
+                    {
+                        h.Username(options.RabbitMqUsername ?? "guest");
+                        h.Password(options.RabbitMqPassword ?? "guest");
+                    });
+
+                    // Use the prefix to ensure each service gets its own queues (prevent queue competing/stealing)
+                    cfg.ConfigureEndpoints(context, new KebabCaseEndpointNameFormatter(prefix, false));
+                });
+            });
+
+            // Integrate MassTransit health check with ASP.NET Core readiness/deep health checks
+            services.Configure<Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckServiceOptions>(options =>
+            {
+                var check = options.Registrations.FirstOrDefault(r => r.Name == "masstransit");
+                if (check != null)
+                {
+                    check.Tags.Add("ready");
+                    check.Tags.Add("deep");
+                }
+            });
         }
         else
         {
@@ -302,7 +441,63 @@ public static class DependencyInjection
         // ── Module Registry ──
         services.AddSingleton<ModuleRegistry>();
 
+        // Register Deployment Mode Validator (Workstream 1)
+        services.AddHostedService<DeploymentModeValidator>();
+
         return services;
     }
 
+    /// <summary>
+    /// Helper method to register JWT Authentication in Core for all services (Workstream 2)
+    /// </summary>
+    public static IServiceCollection AddJwtAuthentication(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        var jwtSecret = configuration["Jwt:Secret"];
+        if (string.IsNullOrWhiteSpace(jwtSecret))
+        {
+            jwtSecret = "change-this-to-a-secure-secret-key-min-32-chars";
+        }
+        var key = new SymmetricSecurityKey(System.Text.Encoding.UTF8.GetBytes(jwtSecret));
+
+        services
+            .AddAuthentication(options =>
+            {
+                options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+                options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+            })
+            .AddJwtBearer(options =>
+            {
+                options.TokenValidationParameters = new TokenValidationParameters
+                {
+                    ValidateIssuer = true,
+                    ValidateAudience = true,
+                    ValidateLifetime = true,
+                    ValidateIssuerSigningKey = true,
+                    ValidIssuer = configuration["Jwt:Issuer"] ?? configuration["Branding:PlatformName"] ?? "SCRIPE",
+                    ValidAudience = configuration["Jwt:Audience"] ?? configuration["Branding:PlatformName"] ?? "SCRIPE",
+                    IssuerSigningKey = key,
+                    ClockSkew = TimeSpan.Zero,
+                };
+
+                options.Events = new JwtBearerEvents
+                {
+                    OnMessageReceived = context =>
+                    {
+                        var accessToken = context.Request.Query["access_token"];
+                        var path = context.HttpContext.Request.Path;
+
+                        if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/hubs"))
+                        {
+                            context.Token = accessToken;
+                        }
+
+                        return Task.CompletedTask;
+                    }
+                };
+            });
+
+        return services;
+    }
 }

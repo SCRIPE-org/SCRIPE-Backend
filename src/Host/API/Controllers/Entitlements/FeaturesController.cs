@@ -6,6 +6,7 @@ using Entitlements.Application.Queries.Features.GetFeatures;
 using Entitlements.Application.Queries.Features.GetGroupedFeatures;
 using Entitlements.Application.Queries.Features.GetTenantEffectiveFeatures;
 using Asp.Versioning;
+using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
@@ -32,10 +33,12 @@ namespace API.Controllers;
 public class FeaturesController : ControllerBase
 {
     private readonly ISender _mediator;
+    private readonly IFeatureChecker _featureChecker;
 
-    public FeaturesController(ISender mediator)
+    public FeaturesController(ISender mediator, IFeatureChecker featureChecker)
     {
         _mediator = mediator;
+        _featureChecker = featureChecker;
     }
 
     /// <summary>Get paginated list of features.</summary>
@@ -210,6 +213,38 @@ public class FeaturesController : ControllerBase
         return result.IsSuccess
             ? Ok(result.Value)
             : BadRequest(new { error = result.Error.Message });
+    }
+
+    // ─── Internal Cross-Module Endpoints (Microservices) ──────
+
+    [HttpGet("internal/check-enabled")]
+    [AllowAnonymous]
+    [InternalServiceOnly]
+    [ApiExplorerSettings(IgnoreApi = true)]
+    public async Task<IActionResult> CheckEnabled([FromQuery] Guid tenantId, [FromQuery] string featureName, CancellationToken ct)
+    {
+        var enabled = await _featureChecker.IsEnabledAsync(tenantId, featureName, ct);
+        return Ok(enabled);
+    }
+
+    [HttpGet("internal/limit")]
+    [AllowAnonymous]
+    [InternalServiceOnly]
+    [ApiExplorerSettings(IgnoreApi = true)]
+    public async Task<IActionResult> GetLimit([FromQuery] Guid tenantId, [FromQuery] string featureName, CancellationToken ct)
+    {
+        var limit = await _featureChecker.GetLimitAsync(tenantId, featureName, ct);
+        return Ok(limit);
+    }
+
+    [HttpGet("internal/tier")]
+    [AllowAnonymous]
+    [InternalServiceOnly]
+    [ApiExplorerSettings(IgnoreApi = true)]
+    public async Task<IActionResult> GetTenantTier([FromQuery] Guid tenantId, CancellationToken ct)
+    {
+        var tier = await _featureChecker.GetTenantTierLevelAsync(tenantId, ct);
+        return Ok(tier);
     }
 }
 

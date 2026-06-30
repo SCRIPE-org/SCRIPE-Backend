@@ -8,6 +8,7 @@ namespace Core.Infrastructure.BackgroundJobs;
 /// <summary>
 /// Recurring job that processes pending deferred emails across all providers.
 /// </summary>
+[JobOwnership("Identity")]
 public partial class EmailProcessingJob : IAutoRegisteredJob
 {
     private readonly IServiceScopeFactory _scopeFactory;
