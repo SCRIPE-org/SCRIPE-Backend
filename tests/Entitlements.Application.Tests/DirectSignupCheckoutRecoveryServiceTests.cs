@@ -87,7 +87,8 @@ public class DirectSignupCheckoutRecoveryServiceTests
                 Arg.Any<string?>(),
                 49.99m,
                 "USD",
-                Arg.Any<CancellationToken>())
+                Arg.Any<CancellationToken>(),
+                true)
             .Returns(new TenantProvisionResult(
                 encryptedTenantId,
                 "enc_admin",
@@ -174,7 +175,8 @@ public class DirectSignupCheckoutRecoveryServiceTests
                 Arg.Any<string?>(),
                 49.99m,
                 "USD",
-                Arg.Any<CancellationToken>())
+                Arg.Any<CancellationToken>(),
+                true)
             .Returns(new TenantProvisionResult(
                 encryptedTenantId,
                 "enc_admin",
@@ -247,7 +249,8 @@ public class DirectSignupCheckoutRecoveryServiceTests
             Arg.Any<string?>(),
             Arg.Any<decimal?>(),
             Arg.Any<string?>(),
-            Arg.Any<CancellationToken>());
+            Arg.Any<CancellationToken>(),
+            Arg.Any<bool>());
     }
 
     [Fact]
@@ -291,7 +294,8 @@ public class DirectSignupCheckoutRecoveryServiceTests
             Arg.Any<string?>(),
             Arg.Any<decimal?>(),
             Arg.Any<string?>(),
-            Arg.Any<CancellationToken>());
+            Arg.Any<CancellationToken>(),
+            Arg.Any<bool>());
     }
 
     [Fact]
@@ -335,7 +339,8 @@ public class DirectSignupCheckoutRecoveryServiceTests
                 Arg.Any<string?>(),
                 49.99m,
                 "USD",
-                Arg.Any<CancellationToken>())
+                Arg.Any<CancellationToken>(),
+                true)
             .Returns<Task<TenantProvisionResult>>(_ => throw new TimeoutException("gateway timeout"));
 
         var result = await CreateSut().RecoverPaidSessionAsync(
@@ -394,7 +399,8 @@ public class DirectSignupCheckoutRecoveryServiceTests
                 Arg.Any<string?>(),
                 49.99m,
                 "USD",
-                Arg.Any<CancellationToken>())
+                Arg.Any<CancellationToken>(),
+                true)
             .Returns(new TenantProvisionResult(
                 encryptedTenantId,
                 string.Empty,
@@ -456,7 +462,8 @@ public class DirectSignupCheckoutRecoveryServiceTests
             Arg.Any<string?>(),
             Arg.Any<decimal?>(),
             Arg.Any<string?>(),
-            Arg.Any<CancellationToken>());
+            Arg.Any<CancellationToken>(),
+            Arg.Any<bool>());
     }
 
     private DirectSignupCheckoutRecoveryService CreateSut() =>

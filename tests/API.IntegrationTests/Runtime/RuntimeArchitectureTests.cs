@@ -171,17 +171,28 @@ public sealed class RuntimeArchitectureTests
 
     [Fact]
     [Trait("Category", "RuntimeArchitecture")]
-    public void FeatureFlags_DoNotDeclareMissingBusinessModules()
+    public void Configuration_DoesNotUseLegacyFeatureFlagsSection()
     {
-        var config = new ConfigurationBuilder()
-            .AddJsonFile(Path.Combine(FindBackendRoot(), "src", "Host", "API", "appsettings.json"))
-            .Build();
+        var backendRoot = FindBackendRoot();
+        var apiRoot = Path.Combine(backendRoot, "src", "Host", "API");
+        var configFiles = new[]
+        {
+            "appsettings.json",
+            "appsettings.example.json",
+            "appsettings.Oracle.example.json",
+        };
 
-        config.GetSection("FeatureFlags:Modules.CRM").Exists().Should().BeFalse();
-        config.GetSection("FeatureFlags:Modules.HRMS").Exists().Should().BeFalse();
-        config.GetSection("FeatureFlags:Modules.Inventory").Exists().Should().BeFalse();
-        config.GetSection("FeatureFlags:Modules.Accounting").Exists().Should().BeFalse();
-        config.GetSection("FeatureFlags:Modules.Payroll").Exists().Should().BeFalse();
+        foreach (var fileName in configFiles)
+        {
+            var config = new ConfigurationBuilder()
+                .AddJsonFile(Path.Combine(apiRoot, fileName))
+                .Build();
+
+            config.GetSection("FeatureFlags").Exists().Should().BeFalse($"{fileName} must not use appsettings feature flags");
+        }
+
+        var envExample = File.ReadAllText(Path.Combine(apiRoot, ".env.example"));
+        envExample.Should().NotContain("FeatureFlags__");
     }
 
     [Fact]
