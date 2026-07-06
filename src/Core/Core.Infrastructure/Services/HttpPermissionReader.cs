@@ -44,7 +44,7 @@ public class HttpPermissionReader : IPermissionReader
                 "api/v1/Permissions/internal/by-modules",
                 requiredModules,
                 ct);
-            
+
             if (response.IsSuccessStatusCode)
             {
                 var result = await response.Content.ReadFromJsonAsync<List<Guid>>(cancellationToken: ct);

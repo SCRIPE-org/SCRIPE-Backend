@@ -353,18 +353,18 @@ public sealed class RuntimeArchitectureTests
     {
         using var _ = new EnvironmentVariableScope("MODULE_NAME", "Gateway");
         var services = new ServiceCollection();
-        
+
         services.AddTransient<IAutoRegisteredJob, MockIdentityJob>();
         services.AddTransient<IAutoRegisteredJob, MockOutboxJob>();
 
         var config = new ConfigurationBuilder().Build();
         services.AddSingleton<IConfiguration>(config);
-        
+
         var settings = new BackgroundJobsSettings { Enabled = true };
-        
+
         var method = typeof(BackgroundJobsConfiguration)
             .GetMethod("DiscoverJobs", BindingFlags.NonPublic | BindingFlags.Static)!;
-            
+
         var sp = services.BuildServiceProvider();
         var result = (System.Collections.IList)method.Invoke(null, [sp, settings])!;
 
@@ -377,18 +377,18 @@ public sealed class RuntimeArchitectureTests
     {
         using var _ = new EnvironmentVariableScope("MODULE_NAME", "Entitlements");
         var services = new ServiceCollection();
-        
+
         services.AddTransient<IAutoRegisteredJob, MockIdentityJob>();
         services.AddTransient<IAutoRegisteredJob, MockOutboxJob>(); // no ownership = runs everywhere
 
         var config = new ConfigurationBuilder().Build();
         services.AddSingleton<IConfiguration>(config);
-        
+
         var settings = new BackgroundJobsSettings { Enabled = true };
-        
+
         var method = typeof(BackgroundJobsConfiguration)
             .GetMethod("DiscoverJobs", BindingFlags.NonPublic | BindingFlags.Static)!;
-            
+
         var sp = services.BuildServiceProvider();
         var result = (System.Collections.IList)method.Invoke(null, [sp, settings])!;
 
