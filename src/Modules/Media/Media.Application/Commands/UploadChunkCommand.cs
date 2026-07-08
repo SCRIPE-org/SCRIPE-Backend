@@ -9,14 +9,23 @@ using Media.Domain.Entities;
 
 namespace Media.Application.Commands;
 
+/// <summary>
+/// Command to upload a single chunk of a file.
+/// </summary>
 public record UploadChunkCommand(
     Guid SessionId,
     int ChunkIndex,
     byte[] ChunkData
 ) : ICommand<UploadChunkResult>;
 
+/// <summary>
+/// Result of uploading a file chunk.
+/// </summary>
 public record UploadChunkResult(bool IsComplete, Guid? FileId, MediaFileResponse? FileResponse);
 
+/// <summary>
+/// Handler for UploadChunkCommand.
+/// </summary>
 public sealed class UploadChunkCommandHandler : IRequestHandler<UploadChunkCommand, Result<UploadChunkResult>>
 {
     private readonly IRepository<MediaFile, Guid> _repository;

@@ -220,24 +220,25 @@ public sealed class RuntimeArchitectureTests
     {
         {
             null,
-            ["Auth", "Communication", "Compliance", "Customization", "Entitlements", "Identity", "Marketplace", "Media", "Plugins", "System"],
+            ["Auth", "Communication", "Compliance", "Customization", "Entitlements", "Identity", "Integrations", "Marketplace", "Media", "Plugins", "System"],
             []
         },
         {
             "Identity",
             ["Auth", "Communication", "Customization", "Identity", "Media", "System"],
-            ["Compliance", "Entitlements", "Marketplace", "Plugins"]
+            ["Compliance", "Entitlements", "Integrations", "Marketplace", "Plugins"]
         },
         {
             "Auth",
             ["Auth", "Communication", "Customization", "Media", "System"],
-            ["Compliance", "Entitlements", "Identity", "Marketplace", "Plugins"]
+            ["Compliance", "Entitlements", "Identity", "Integrations", "Marketplace", "Plugins"]
         },
-        { "Entitlements", ["Entitlements"], ["Auth", "Compliance", "Identity", "Marketplace", "Plugins"] },
-        { "Compliance", ["Compliance"], ["Auth", "Entitlements", "Identity", "Marketplace", "Plugins"] },
-        { "Plugins", ["Plugins"], ["Auth", "Compliance", "Entitlements", "Identity", "Marketplace"] },
-        { "Marketplace", ["Marketplace"], ["Auth", "Compliance", "Entitlements", "Identity", "Plugins"] },
-        { "Gateway", [], ["Auth", "Compliance", "Entitlements", "Identity", "Marketplace", "Plugins"] },
+        { "Entitlements", ["Entitlements"], ["Auth", "Compliance", "Identity", "Integrations", "Marketplace", "Plugins"] },
+        { "Compliance", ["Compliance"], ["Auth", "Entitlements", "Identity", "Integrations", "Marketplace", "Plugins"] },
+        { "Plugins", ["Plugins"], ["Auth", "Compliance", "Entitlements", "Identity", "Integrations", "Marketplace"] },
+        { "Marketplace", ["Marketplace"], ["Auth", "Compliance", "Entitlements", "Identity", "Integrations", "Plugins"] },
+        { "Integrations", ["Integrations"], ["Auth", "Compliance", "Entitlements", "Identity", "Marketplace", "Plugins"] },
+        { "Gateway", [], ["Auth", "Compliance", "Entitlements", "Identity", "Integrations", "Marketplace", "Plugins"] },
     };
 
     private static ControllerFeature CreateControllerFeature()
@@ -288,6 +289,8 @@ public sealed class RuntimeArchitectureTests
             ["Architecture:ServerRoles:Plugins:Services:0"] = "Plugins",
             ["Architecture:ServerRoles:Marketplace:Controllers:0"] = "Marketplace",
             ["Architecture:ServerRoles:Marketplace:Services:0"] = "Marketplace",
+            ["Architecture:ServerRoles:Integrations:Controllers:0"] = "Integrations",
+            ["Architecture:ServerRoles:Integrations:Services:0"] = "Integrations",
         };
 
         if (includeServiceDiscovery)

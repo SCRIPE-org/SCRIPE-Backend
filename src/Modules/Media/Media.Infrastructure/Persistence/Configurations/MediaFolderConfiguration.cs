@@ -4,6 +4,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Media.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework Core configuration for the MediaFolder entity.
+/// </summary>
 public class MediaFolderConfiguration : IEntityTypeConfiguration<MediaFolder>
 {
     public void Configure(EntityTypeBuilder<MediaFolder> builder)

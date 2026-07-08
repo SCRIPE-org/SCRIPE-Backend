@@ -18,16 +18,40 @@ public abstract class BaseMediaDbContextFactory<TContext> : IDesignTimeDbContext
             {
             var environment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Development";
 
+            var isLocalOrDev = !environment.Equals("Production", StringComparison.OrdinalIgnoreCase) &&
+                               !environment.Equals("Staging", StringComparison.OrdinalIgnoreCase);
+
             var hostDir = FindHostDirectory();
-            var configuration = new ConfigurationBuilder()
-            .SetBasePath(hostDir)
-            .AddJsonFile("appsettings.json", optional: false)
-            .AddJsonFile($"appsettings.{environment}.json", optional: true)
-            .AddJsonFile("appsettings.local.json", optional: true)
-            .LoadDotEnvFile(hostDir, ".env")
-            .LoadDotEnvFile(hostDir, $".env.{environment}")
-            .LoadDotEnvFile(hostDir, ".env.local")
-            .Build();
+            var builder = new ConfigurationBuilder()
+                .SetBasePath(hostDir)
+                .AddJsonFile("appsettings.json", optional: false)
+                .AddJsonFile($"appsettings.{environment}.json", optional: true);
+
+            if (isLocalOrDev)
+            {
+                builder.AddJsonFile("appsettings.local.json", optional: true);
+
+                var devEnvFile = $".env.{environment.ToLowerInvariant()}";
+                var hasDevEnv = File.Exists(Path.Combine(hostDir, devEnvFile));
+                var hasLocalEnv = File.Exists(Path.Combine(hostDir, ".env.local"));
+
+                if (hasDevEnv || hasLocalEnv)
+                {
+                    if (hasDevEnv) builder.LoadDotEnvFile(hostDir, devEnvFile);
+                    if (hasLocalEnv) builder.LoadDotEnvFile(hostDir, ".env.local");
+                }
+                else
+                {
+                    builder.LoadDotEnvFile(hostDir, ".env");
+                }
+            }
+            else
+            {
+                builder.LoadDotEnvFile(hostDir, ".env")
+                    .LoadDotEnvFile(hostDir, $".env.{environment.ToLowerInvariant()}");
+            }
+
+            var configuration = builder.Build();
 
             var databaseOptions = new DatabaseOptions();
             configuration.GetSection(DatabaseOptions.SectionName).Bind(databaseOptions);
@@ -96,8 +120,10 @@ public abstract class BaseMediaDbContextFactory<TContext> : IDesignTimeDbContext
                   }
                   }
 
-                  public class SqlServerMediaDbContextFactory : BaseMediaDbContextFactory
-                  <SqlServerMediaDbContext>
+                  /// <summary>
+/// Design-time DbContext factory for SQL Server Media module database.
+/// </summary>
+public class SqlServerMediaDbContextFactory : BaseMediaDbContextFactory<SqlServerMediaDbContext>
                         {
                         protected override string ProviderName => DatabaseProvider.SqlServer.ToString();
 
@@ -109,8 +135,10 @@ public abstract class BaseMediaDbContextFactory<TContext> : IDesignTimeDbContext
                         }
                         }
 
-                        public class OracleMediaDbContextFactory : BaseMediaDbContextFactory
-                        <OracleMediaDbContext>
+                        /// <summary>
+/// Design-time DbContext factory for Oracle Media module database.
+/// </summary>
+public class OracleMediaDbContextFactory : BaseMediaDbContextFactory<OracleMediaDbContext>
                               {
                               protected override string ProviderName => DatabaseProvider.Oracle.ToString();
 
@@ -125,8 +153,10 @@ public abstract class BaseMediaDbContextFactory<TContext> : IDesignTimeDbContext
                               }
                               }
 
-                              public class PostgreSqlMediaDbContextFactory :
-                              BaseMediaDbContextFactory<PostgreSqlMediaDbContext>
+                              /// <summary>
+/// Design-time DbContext factory for PostgreSQL Media module database.
+/// </summary>
+public class PostgreSqlMediaDbContextFactory : BaseMediaDbContextFactory<PostgreSqlMediaDbContext>
                                     {
                                     protected override string ProviderName => DatabaseProvider.PostgreSql.ToString();
 

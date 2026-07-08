@@ -3,6 +3,9 @@ using Core.Domain.Primitives;
 
 namespace Media.Domain.Entities;
 
+/// <summary>
+/// Domain entity representing a temporary access grant for a media file.
+/// </summary>
 public class MediaAccessGrant : AuditableEntity<Guid>
 {
     public Guid MediaFileId { get; set; }

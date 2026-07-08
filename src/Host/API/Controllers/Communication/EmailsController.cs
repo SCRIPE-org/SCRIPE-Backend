@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using global::Communication.Application.Commands;
 
 namespace API.Controllers;
 
@@ -57,12 +58,10 @@ public class EmailsController : ControllerBase
     private const long MaxAttachmentSize = 10 * 1024 * 1024; // 10 MB
 
     private readonly ISender _mediator;
-    private readonly IFileService _fileService;
 
-    public EmailsController(ISender mediator, IFileService fileService)
+    public EmailsController(ISender mediator)
     {
         _mediator = mediator;
-        _fileService = fileService;
     }
 
     /// <summary>
@@ -240,15 +239,11 @@ public class EmailsController : ControllerBase
             );
 
         using var stream = file.OpenReadStream();
-        var uniqueFileName = _fileService.GenerateUniqueFileName(file.FileName);
-        var url = await _fileService.SaveFileAsync(
-            stream,
-            file.FileName,
-            "email-images",
-            uniqueFileName
-        );
+        var result = await _mediator.Send(new UploadEmailImageCommand(file.FileName, stream));
+        if (!result.IsSuccess)
+            return BadRequest(new { error = result.Error.Message });
 
-        return Ok(new UploadResult(url));
+        return Ok(new UploadResult(result.Value));
     }
 
     /// <summary>
@@ -279,20 +274,16 @@ public class EmailsController : ControllerBase
             );
 
         using var stream = file.OpenReadStream();
-        var uniqueFileName = _fileService.GenerateUniqueFileName(file.FileName);
-        var url = await _fileService.SaveFileAsync(
-            stream,
-            file.FileName,
-            "email-attachments",
-            uniqueFileName
-        );
+        var result = await _mediator.Send(new UploadEmailAttachmentCommand(file.FileName, file.Length, file.ContentType ?? "application/octet-stream", stream));
+        if (!result.IsSuccess)
+            return BadRequest(new { error = result.Error.Message });
 
         return Ok(
             new AttachmentResult(
-                file.FileName,
-                file.Length,
-                url,
-                file.ContentType ?? "application/octet-stream"
+                result.Value.FileName,
+                result.Value.Size,
+                result.Value.Url,
+                result.Value.ContentType
             )
         );
     }

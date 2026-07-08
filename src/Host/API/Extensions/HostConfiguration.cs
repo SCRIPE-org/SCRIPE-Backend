@@ -35,11 +35,33 @@ public static class HostConfiguration
         builder.Configuration.AddJsonFile("appsettings.Secrets.json", optional: true, reloadOnChange: true);
 
         // Load .env files so they override the appsettings configurations
-        builder.Configuration.LoadDotEnvFile(".env");
-        builder.Configuration.LoadDotEnvFile($".env.{envName.ToLowerInvariant()}");
         if (isLocalOrDev)
         {
-            builder.Configuration.LoadDotEnvFile(".env.local");
+            var devEnvFile = $".env.{envName.ToLowerInvariant()}";
+            var hasDevEnv = HasDotEnvFile(devEnvFile);
+            var hasLocalEnv = HasDotEnvFile(".env.local");
+
+            if (hasDevEnv || hasLocalEnv)
+            {
+                if (hasDevEnv)
+                {
+                    builder.Configuration.LoadDotEnvFile(devEnvFile);
+                }
+                if (hasLocalEnv)
+                {
+                    builder.Configuration.LoadDotEnvFile(".env.local");
+                }
+            }
+            else
+            {
+                // Fallback to default .env if neither dev nor local file exists
+                builder.Configuration.LoadDotEnvFile(".env");
+            }
+        }
+        else
+        {
+            builder.Configuration.LoadDotEnvFile(".env");
+            builder.Configuration.LoadDotEnvFile($".env.{envName.ToLowerInvariant()}");
         }
 
         builder.Configuration.AddEnvironmentVariables(brandingEnvPrefix);
@@ -55,6 +77,15 @@ public static class HostConfiguration
         var brandingServiceName = builder.Configuration["Branding:ServiceName"] ?? "SCRIPE";
         var brandingMetricsPrefix = builder.Configuration["Branding:MetricsPrefix"] ?? "scripe";
         Core.Infrastructure.Observability.ScripeDiagnostics.Initialize(brandingServiceName, brandingMetricsPrefix);
+    }
+
+    private static bool HasDotEnvFile(string fileName)
+    {
+        var filePath = System.IO.Path.Combine(System.AppContext.BaseDirectory, fileName);
+        if (System.IO.File.Exists(filePath)) return true;
+
+        filePath = System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(), fileName);
+        return System.IO.File.Exists(filePath);
     }
 
     private static void LoadDotEnvFile(this IConfigurationBuilder configBuilder, string fileName)

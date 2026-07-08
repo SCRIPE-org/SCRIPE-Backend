@@ -32,12 +32,26 @@ public abstract class BaseEntitlementsDbContextFactory<TContext> : IDesignTimeDb
             builder.AddJsonFile("appsettings.local.json", optional: true);
         }
 
-        builder.LoadDotEnvFile(hostDir, ".env")
-            .LoadDotEnvFile(hostDir, $".env.{environment.ToLowerInvariant()}");
-
         if (isLocalOrDev)
         {
-            builder.LoadDotEnvFile(hostDir, ".env.local");
+            var devEnvFile = $".env.{environment.ToLowerInvariant()}";
+            var hasDevEnv = File.Exists(Path.Combine(hostDir, devEnvFile));
+            var hasLocalEnv = File.Exists(Path.Combine(hostDir, ".env.local"));
+
+            if (hasDevEnv || hasLocalEnv)
+            {
+                if (hasDevEnv) builder.LoadDotEnvFile(hostDir, devEnvFile);
+                if (hasLocalEnv) builder.LoadDotEnvFile(hostDir, ".env.local");
+            }
+            else
+            {
+                builder.LoadDotEnvFile(hostDir, ".env");
+            }
+        }
+        else
+        {
+            builder.LoadDotEnvFile(hostDir, ".env")
+                .LoadDotEnvFile(hostDir, $".env.{environment.ToLowerInvariant()}");
         }
 
         var configuration = builder.Build();

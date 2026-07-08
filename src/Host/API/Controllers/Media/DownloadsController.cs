@@ -3,6 +3,9 @@ using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Http;
+using AstraFlow.Mediator;
+using global::Media.Application.Queries;
 
 namespace API.Controllers;
 
@@ -15,15 +18,15 @@ namespace API.Controllers;
 [BelongsToModule("Media")]
 public class DownloadsController : ControllerBase
 {
-    private readonly IDownloadService _downloadService;
+    private readonly ISender _mediator;
     private readonly ILogger<DownloadsController> _logger;
 
     public DownloadsController(
-        IDownloadService downloadService,
+        ISender mediator,
         ILogger<DownloadsController> logger
     )
     {
-        _downloadService = downloadService;
+        _mediator = mediator;
         _logger = logger;
     }
 
@@ -38,7 +41,7 @@ public class DownloadsController : ControllerBase
             return BadRequest("File path is required");
         }
 
-        var info = await _downloadService.GetDownloadInfoAsync(filePath, ct);
+        var info = await _mediator.Send(new GetDownloadInfoQuery(filePath));
         if (info is null)
         {
             return NotFound();
@@ -53,7 +56,7 @@ public class DownloadsController : ControllerBase
         // Handle Range requests for resumable downloads
         var (rangeStart, rangeEnd) = ParseRangeHeader(info.FileSize);
 
-        var stream = await _downloadService.GetFileStreamAsync(filePath, rangeStart, rangeEnd, ct);
+        var stream = await _mediator.Send(new GetFileStreamQuery(filePath, rangeStart, rangeEnd));
         if (stream is null)
         {
             return NotFound();
@@ -92,17 +95,17 @@ public class DownloadsController : ControllerBase
             return BadRequest("File path is required");
         }
 
-        var info = await _downloadService.GetDownloadInfoAsync(request.FilePath, ct);
+        var info = await _mediator.Send(new GetDownloadInfoQuery(request.FilePath));
         if (info is null)
         {
             return NotFound();
         }
 
-        var sessionId = await _downloadService.CreateDownloadSessionAsync(
+        var sessionResult = await _mediator.Send(new CreateDownloadSessionCommand(
             request.FilePath,
-            TimeSpan.FromHours(request.ExpirationHours ?? 1),
-            ct
-        );
+            TimeSpan.FromHours(request.ExpirationHours ?? 1)
+        ));
+        var sessionId = sessionResult.Value;
 
         return Ok(new { sessionId, expiresIn = $"{request.ExpirationHours ?? 1} hours" });
     }
@@ -113,7 +116,7 @@ public class DownloadsController : ControllerBase
     [HttpGet("session/{sessionId}")]
     public async Task<IActionResult> DownloadBySession(string sessionId, CancellationToken ct)
     {
-        var filePath = await _downloadService.ValidateSessionAsync(sessionId, ct);
+        var filePath = await _mediator.Send(new ValidateSessionQuery(sessionId));
         if (filePath is null)
         {
             return NotFound("Invalid or expired session");

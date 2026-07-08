@@ -3,6 +3,9 @@ using Core.Domain.Primitives;
 
 namespace Media.Domain.Entities;
 
+/// <summary>
+/// Domain entity representing a directory folder for organizing media files.
+/// </summary>
 public class MediaFolder : AuditableEntity<Guid>
 {
     [Required]

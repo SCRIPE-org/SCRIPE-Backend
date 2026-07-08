@@ -3,6 +3,9 @@ using Core.Domain.Primitives;
 
 namespace Media.Domain.Entities;
 
+/// <summary>
+/// Domain entity representing a stored media file.
+/// </summary>
 public class MediaFile : AuditableEntity<Guid>
 {
     [Required]

@@ -5,6 +5,9 @@ using Core.Application.Abstractions;
 
 namespace Media.Application.Commands;
 
+/// <summary>
+/// Command to start a chunked file upload session.
+/// </summary>
 public record StartUploadSessionCommand(
     Guid TenantId,
     string Name,
@@ -14,8 +17,14 @@ public record StartUploadSessionCommand(
     Guid? FolderId
 ) : ICommand<StartUploadSessionResult>;
 
+/// <summary>
+/// Result of starting a chunked file upload session.
+/// </summary>
 public record StartUploadSessionResult(Guid SessionId);
 
+/// <summary>
+/// Handler for StartUploadSessionCommand.
+/// </summary>
 public sealed class StartUploadSessionCommandHandler : IRequestHandler<StartUploadSessionCommand, Result<StartUploadSessionResult>>
 {
     public async Task<Result<StartUploadSessionResult>> Handle(StartUploadSessionCommand request, CancellationToken ct)
@@ -52,6 +61,9 @@ public sealed class StartUploadSessionCommandHandler : IRequestHandler<StartUplo
     }
 }
 
+/// <summary>
+/// Metadata for an active upload session.
+/// </summary>
 public record UploadSessionMetadata(
     Guid TenantId,
     string Name,

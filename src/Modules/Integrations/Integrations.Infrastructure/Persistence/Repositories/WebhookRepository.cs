@@ -8,6 +8,9 @@ using Integrations.Infrastructure.Persistence;
 
 namespace Integrations.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Webhook subscription repository implementation.
+/// </summary>
 public sealed class WebhookRepository : IWebhookRepository
 {
     private readonly IntegrationsDbContext _db;

@@ -4,6 +4,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Media.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// Entity Framework Core configuration for the MediaAccessGrant entity.
+/// </summary>
 public class MediaAccessGrantConfiguration : IEntityTypeConfiguration<MediaAccessGrant>
 {
     public void Configure(EntityTypeBuilder<MediaAccessGrant> builder)
