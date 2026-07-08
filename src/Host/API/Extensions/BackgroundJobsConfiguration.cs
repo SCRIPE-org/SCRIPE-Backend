@@ -7,6 +7,9 @@ using Hangfire.MemoryStorage;
 using Hangfire.SqlServer;
 using Quartz;
 using Marketplace.Infrastructure.BackgroundJobs;
+using Communication.Infrastructure.BackgroundJobs;
+using Integrations.Infrastructure.BackgroundJobs;
+using Media.Infrastructure.BackgroundJobs;
 
 namespace API.Extensions;
 

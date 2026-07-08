@@ -54,6 +54,9 @@ services:
       - ServiceDiscovery__Services__Compliance=http://compliance:8080
       - ServiceDiscovery__Services__Marketplace=http://marketplace:8080
       - ServiceDiscovery__Services__Plugins=http://plugins:8080
+      - ServiceDiscovery__Services__Communication=http://communication:8080
+      - ServiceDiscovery__Services__Integrations=http://integrations:8080
+      - ServiceDiscovery__Services__Media=http://media:8080
       # Observability: send telemetry to Aspire Dashboard
       - Observability__OtlpEndpoint=http://aspire-dashboard:18889
     depends_on:
@@ -187,6 +190,72 @@ services:
         condition: service_healthy
       aspire-dashboard:
         condition: service_started
+    networks:
+      - scripe-network
+
+
+ # ── Communication Module -- Port 5008 (uses SQL Server) ──
+  communication:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "5008:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - MODULE_NAME=Communication
+      - Cache__RedisConnectionString=redis:6379
+      - EventBus__RabbitMqHost=rabbitmq
+      - Database__Modules__Communication__ConnectionString=Server=host.docker.internal\SEIF;Database=Communication;User Id=sa;Password=15987412;TrustServerCertificate=True;
+    depends_on:
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - scripe-network
+
+
+ # ── Integrations Module -- Port 5009 (uses SQL Server) ──
+  integrations:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "5009:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - MODULE_NAME=Integrations
+      - Cache__RedisConnectionString=redis:6379
+      - EventBus__RabbitMqHost=rabbitmq
+      - Database__Modules__Integrations__ConnectionString=Server=host.docker.internal\SEIF;Database=Integrations;User Id=sa;Password=15987412;TrustServerCertificate=True;
+    depends_on:
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - scripe-network
+
+
+ # ── Media Module -- Port 5010 (uses SQL Server) ──
+  media:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "5010:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - MODULE_NAME=Media
+      - Cache__RedisConnectionString=redis:6379
+      - EventBus__RabbitMqHost=rabbitmq
+      - Database__Modules__Media__ConnectionString=Server=host.docker.internal\SEIF;Database=Media;User Id=sa;Password=15987412;TrustServerCertificate=True;
+    depends_on:
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
     networks:
       - scripe-network
 

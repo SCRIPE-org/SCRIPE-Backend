@@ -6,6 +6,8 @@ using Identity.Application;
 using Identity.Infrastructure;
 using Marketplace.Infrastructure;
 using Plugins.Infrastructure;
+using Integrations.Infrastructure;
+using Media.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using System.Linq;
 using System.Collections.Generic;
@@ -28,6 +30,7 @@ namespace API.Extensions;
 /// IMPORTANT: The scripe CLI (new-module / remove-module) auto-wires this file.
 /// The CLI pattern-matches on:
 ///   1. "using {Module}.Infrastructure;" imports at the top
+using Communication.Infrastructure;
 ///   2. "if (isMonolith || moduleName.Equals(..." conditional blocks
 ///   3. "builder.Services.AddCoreApplication(" as the insertion anchor
 /// Do NOT change these patterns without updating the CLI accordingly.
@@ -79,6 +82,24 @@ public static class ModuleRegistration
         {
             mediatorAssemblies.Add(typeof(Marketplace.Application.DependencyInjection));
             builder.Services.AddMarketplaceModule(builder.Configuration);
+        }
+
+        if (isMonolith || moduleName.Equals("Communication", StringComparison.OrdinalIgnoreCase))
+        {
+            mediatorAssemblies.Add(typeof(Communication.Application.DependencyInjection));
+            builder.Services.AddCommunicationModule(builder.Configuration);
+        }
+
+        if (isMonolith || moduleName.Equals("Integrations", StringComparison.OrdinalIgnoreCase))
+        {
+            mediatorAssemblies.Add(typeof(Integrations.Application.DependencyInjection));
+            builder.Services.AddIntegrationsModule(builder.Configuration);
+        }
+
+        if (isMonolith || moduleName.Equals("Media", StringComparison.OrdinalIgnoreCase))
+        {
+            mediatorAssemblies.Add(typeof(Media.Application.DependencyInjection));
+            builder.Services.AddMediaModule(builder.Configuration);
         }
 
         // Register Core Application (mediator, behaviors, Domain Events, Caching)

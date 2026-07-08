@@ -168,13 +168,12 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                 }.AsReadOnly()
             ),
             // ═══════════════════════════════════════════════════
-            //  GROUP 5: Messaging
-            //  NOTE: SortOrder 5 — leaves 3 & 4 for Entitlements/Payments
+            //  GROUP 5: Communication
             // ═══════════════════════════════════════════════════
             new(
-                Slug: "messaging-group",
-                NameEn: "Messaging",
-                NameAr: "الرسائل",
+                Slug: "communication-group",
+                NameEn: "Communication",
+                NameAr: "الاتصالات",
                 Icon: "Mail",
                 SortOrder: 5,
                 Children: new List<MenuItemDefinition>
@@ -183,7 +182,7 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                         Slug: "email-composer",
                         NameEn: "Email Composer",
                         NameAr: "محرر البريد الإلكتروني",
-                        Route: "/messaging/email-composer",
+                        Route: "/communication/message-composer",
                         Icon: "Mail",
                         SortOrder: 1,
                         Resource: "emails"
@@ -192,7 +191,7 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                         Slug: "notifications-page",
                         NameEn: "Notification Sender",
                         NameAr: "مُرسل الإشعارات",
-                        Route: "/messaging/notifications",
+                        Route: "/communication/notifications",
                         Icon: "Bell",
                         SortOrder: 2,
                         Resource: "notifications"
@@ -201,20 +200,64 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                         Slug: "message-templates",
                         NameEn: "Message Templates",
                         NameAr: "قوالب الرسائل",
-                        Route: "/messaging/templates",
+                        Route: "/communication/templates",
                         Icon: "FileText",
                         SortOrder: 3,
                         Resource: "message_templates"
-                    ),
+                    )
+                }.AsReadOnly()
+            ),
+            // ═══════════════════════════════════════════════════
+            //  GROUP 6: Integrations
+            // ═══════════════════════════════════════════════════
+            new(
+                Slug: "integrations-group",
+                NameEn: "Integrations",
+                NameAr: "التكاملات",
+                Icon: "Plug",
+                SortOrder: 6,
+                Children: new List<MenuItemDefinition>
+                {
                     new(
                         Slug: "webhooks",
                         NameEn: "Webhooks",
                         NameAr: "الويب هوك",
-                        Route: "/messaging/webhooks",
+                        Route: "/integrations/webhooks",
                         Icon: "Webhook",
-                        SortOrder: 4,
+                        SortOrder: 1,
                         Resource: "webhooks"
                     ),
+                    new(
+                        Slug: "apikeys",
+                        NameEn: "API Keys",
+                        NameAr: "مفاتيح API",
+                        Route: "/integrations/apikeys",
+                        Icon: "Key",
+                        SortOrder: 2,
+                        Resource: "apikeys"
+                    )
+                }.AsReadOnly()
+            ),
+            // ═══════════════════════════════════════════════════
+            //  GROUP 10: Media Library
+            // ═══════════════════════════════════════════════════
+            new(
+                Slug: "media-group",
+                NameEn: "Media Library",
+                NameAr: "مكتبة الوسائط",
+                Icon: "FolderTree",
+                SortOrder: 10,
+                Children: new List<MenuItemDefinition>
+                {
+                    new(
+                        Slug: "media",
+                        NameEn: "Media Library",
+                        NameAr: "مكتبة الوسائط",
+                        Route: "/media",
+                        Icon: "FolderTree",
+                        SortOrder: 1,
+                        Resource: "media"
+                    )
                 }.AsReadOnly()
             ),
             // ═══════════════════════════════════════════════════

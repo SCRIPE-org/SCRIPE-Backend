@@ -11,6 +11,7 @@ using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace API.Controllers;
 
@@ -22,6 +23,7 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/emails")]
 [Authorize]
 [AdminOnly]
+[EnableRateLimiting("per-user")]
 [BelongsToModule("Communication")]
 public class EmailsController : ControllerBase
 {

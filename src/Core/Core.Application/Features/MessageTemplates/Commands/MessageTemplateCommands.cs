@@ -37,3 +37,7 @@ public record UpdateMessageTemplateCommand(
 public record DeleteMessageTemplateCommand(string Id) : ICommand;
 
 public record CloneMessageTemplateCommand(string Id, string? NewKeySuffix) : ICommand<string>;
+
+public record PublishMessageTemplateCommand(string Id) : ICommand;
+
+public record ArchiveMessageTemplateCommand(string Id) : ICommand;

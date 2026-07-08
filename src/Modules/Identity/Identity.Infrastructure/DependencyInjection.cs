@@ -104,14 +104,9 @@ public static class DependencyInjection
         services.AddScoped<ISignupSessionRepository, SignupSessionRepository>();
 
 
-        // Messaging & Communication Center (Phase 10)
-        services.AddScoped<IMessageTemplateRepository, MessageTemplateRepository>();
-        services.AddScoped<ISentEmailLogRepository, SentEmailLogRepository>();
-        services.AddScoped<ITemplateRenderer, TemplateRenderer>();
-        services.AddScoped<EmailJobProcessor>();
+
 
         // Webhook System (Phase 10.5 — Persistent Retry Architecture)
-        services.AddScoped<IWebhookRepository, WebhookRepository>();
         services.AddScoped<IWebhookDeliveryEngine, Core.Infrastructure.Services.WebhookDeliveryEngine>();
         services.AddScoped<IWebhookService, Core.Infrastructure.Services.WebhookService>();
         services.AddHttpClient(
@@ -201,8 +196,6 @@ public static class DependencyInjection
         services.Configure<VerificationSettings>(
             configuration.GetSection(VerificationSettings.SectionName)
         );
-        services.Configure<EmailSettings>(configuration.GetSection(EmailSettings.SectionName));
-        services.Configure<SmsSettings>(configuration.GetSection(SmsSettings.SectionName));
         services.Configure<ExternalAuthSettings>(
             configuration.GetSection(ExternalAuthSettings.SectionName)
         );
@@ -217,31 +210,9 @@ public static class DependencyInjection
         services.Configure<WebAuthnOptions>(configuration.GetSection(WebAuthnOptions.SectionName));
         services.AddScoped<IWebAuthnService, Fido2WebAuthnService>();
 
-        // Register Email service (Dev or Prod based on config)
-        var emailMode = configuration[$"{EmailSettings.SectionName}:Mode"] ?? "Dev";
-        if (emailMode.Equals("Prod", StringComparison.OrdinalIgnoreCase))
-        {
-            services.AddScoped<IEmailSender, SmtpEmailSender>();
-        }
-        else
-        {
-            services.AddScoped<IEmailSender, DevEmailSender>();
-        }
-
         // Register Tenant URL Resolver (subdomain-aware URL generation for emails)
         // Must be in Identity.Infrastructure because it depends on ITenantDomainRepository
         services.AddScoped<ITenantUrlResolver, TenantUrlResolver>();
-
-        // Register SMS service (Dev or Prod based on config)
-        var smsMode = configuration[$"{SmsSettings.SectionName}:Mode"] ?? "Dev";
-        if (smsMode.Equals("Prod", StringComparison.OrdinalIgnoreCase))
-        {
-            services.AddHttpClient<ISmsSender, TwilioSmsSender>();
-        }
-        else
-        {
-            services.AddScoped<ISmsSender, DevSmsSender>();
-        }
 
         // Register External Auth service
         services.AddHttpClient<IExternalAuthService, ExternalAuthService>();

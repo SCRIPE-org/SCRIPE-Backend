@@ -133,7 +133,6 @@ public class IdentitySoftDeleteCleanupJob : SoftDeleteCleanupJob<IdentityDbConte
             typeof(TenantSettings), // FK → Tenant (one-to-one)
             typeof(RefreshToken), // FK → Admin/User
             typeof(OtpCode), // FK → Admin/User
-            typeof(SentEmailLog), // FK → Tenant
             typeof(WebhookSubscription), // FK → Tenant
             // 3. Main entities
             typeof(Admin), // FK → Tenant

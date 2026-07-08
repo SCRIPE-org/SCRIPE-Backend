@@ -1,4 +1,5 @@
 
+// FENCE: Future CRM/Leads
 namespace Entitlements.Domain.Entities;
 
 /// <summary>

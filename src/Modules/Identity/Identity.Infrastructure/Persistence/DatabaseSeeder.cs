@@ -126,24 +126,6 @@ public class DatabaseSeeder : IHostedService
             _logger.LogWarning("No IModuleMenuProvider registrations found. Menu items will not be seeded.");
         }
 
-        // ── 6. Message Templates — seed once ────────────────────────────────
-        //    Logo URL is baked from the configured frontend base URL so seeded
-        //    emails render the SCRIPE logo (served at {FrontendBaseUrl}/app-logo.png).
-        var tenancySettings = scope
-            .ServiceProvider.GetRequiredService<
-                Microsoft.Extensions.Options.IOptions<Core.Application.Settings.TenancySettings>
-            >()
-            .Value;
-        var emailLogoUrl = Core.Application.Emails.ScripeEmailTheme.LogoUrl(
-            tenancySettings.FrontendBaseUrl
-        );
-        await MessageTemplateSeeder.SeedIfEmptyAsync(
-            context,
-            _logger,
-            cancellationToken,
-            emailLogoUrl
-        );
-
         // ── 7. Login Themes — seed once ─────────────────────────────────────
         await LoginThemeSeeder.SeedIfEmptyAsync(context, _logger, cancellationToken);
 
