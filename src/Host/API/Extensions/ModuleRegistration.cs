@@ -11,6 +11,7 @@ using Media.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using System.Linq;
 using System.Collections.Generic;
+using Communication.Infrastructure;
 
 namespace API.Extensions;
 
@@ -30,7 +31,6 @@ namespace API.Extensions;
 /// IMPORTANT: The scripe CLI (new-module / remove-module) auto-wires this file.
 /// The CLI pattern-matches on:
 ///   1. "using {Module}.Infrastructure;" imports at the top
-using Communication.Infrastructure;
 ///   2. "if (isMonolith || moduleName.Equals(..." conditional blocks
 ///   3. "builder.Services.AddCoreApplication(" as the insertion anchor
 /// Do NOT change these patterns without updating the CLI accordingly.
