@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Identity.Infrastructure.Migrations.Oracle
 {
     /// <inheritdoc />
-    public partial class Init : Migration
+    public partial class Initial : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -115,40 +115,6 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 });
 
             migrationBuilder.CreateTable(
-                name: "MESSAGETEMPLATES",
-                columns: table => new
-                {
-                    ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
-                    KEY = table.Column<string>(type: "VARCHAR2(100)", maxLength: 100, nullable: false),
-                    CHANNEL = table.Column<string>(type: "NVARCHAR2(10)", maxLength: 10, nullable: false),
-                    SUBJECT = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true),
-                    BODY = table.Column<string>(type: "CLOB", maxLength: 50000, nullable: false),
-                    LANGUAGE = table.Column<string>(type: "VARCHAR2(10)", maxLength: 10, nullable: false),
-                    ISACTIVE = table.Column<bool>(type: "NUMBER(1)", nullable: false),
-                    TENANTID = table.Column<Guid>(type: "RAW(16)", nullable: true),
-                    DESCRIPTION = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true),
-                    PLACEHOLDERSCHEMA = table.Column<string>(type: "VARCHAR2(4000)", maxLength: 4000, nullable: true),
-                    DESIGNVARIABLES = table.Column<string>(type: "VARCHAR2(2000)", maxLength: 2000, nullable: true),
-                    VERSION = table.Column<int>(type: "NUMBER(10)", nullable: false),
-                    CATEGORY = table.Column<string>(type: "VARCHAR2(50)", maxLength: 50, nullable: true),
-                    TAGS = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true),
-                    USAGECOUNT = table.Column<int>(type: "NUMBER(10)", nullable: false),
-                    LASTUSEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
-                    ISDELETED = table.Column<bool>(type: "NUMBER(1)", nullable: false),
-                    DELETEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
-                    DELETEDBY = table.Column<Guid>(type: "RAW(16)", nullable: true),
-                    NOTES = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true),
-                    CREATEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: false),
-                    CREATEDBY = table.Column<Guid>(type: "RAW(16)", nullable: true),
-                    MODIFIEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
-                    MODIFIEDBY = table.Column<Guid>(type: "RAW(16)", nullable: true)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_MESSAGETEMPLATES", x => x.ID);
-                });
-
-            migrationBuilder.CreateTable(
                 name: "NOTIFICATIONPREFERENCES",
                 columns: table => new
                 {
@@ -248,38 +214,6 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     ISACTIVE = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     DELETEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
                     DELETEDBY = table.Column<Guid>(type: "RAW(16)", nullable: true),
-                    NOTES = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_PERMISSIONS", x => x.ID);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "SENTEMAILLOGS",
-                columns: table => new
-                {
-                    ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
-                    TO = table.Column<string>(type: "VARCHAR2(200)", maxLength: 200, nullable: false),
-                    SUBJECT = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: false),
-                    BODY = table.Column<string>(type: "CLOB", nullable: false),
-                    STATUS = table.Column<string>(type: "NVARCHAR2(20)", maxLength: 20, nullable: false),
-                    SENTAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
-                    SCHEDULEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: false),
-                    ERRORMESSAGE = table.Column<string>(type: "VARCHAR2(2000)", maxLength: 2000, nullable: true),
-                    SENTBYADMINID = table.Column<Guid>(type: "RAW(16)", nullable: false),
-                    TEMPLATEKEY = table.Column<string>(type: "VARCHAR2(100)", maxLength: 100, nullable: true),
-                    RECIPIENTTYPE = table.Column<string>(type: "NVARCHAR2(20)", maxLength: 20, nullable: false),
-                    RECIPIENTID = table.Column<Guid>(type: "RAW(16)", nullable: true),
-                    CC = table.Column<string>(type: "VARCHAR2(2000)", maxLength: 2000, nullable: true),
-                    BCC = table.Column<string>(type: "VARCHAR2(2000)", maxLength: 2000, nullable: true),
-                    RETRYCOUNT = table.Column<int>(type: "NUMBER(10)", nullable: false),
-                    ORIGINALEMAILID = table.Column<Guid>(type: "RAW(16)", nullable: true),
-                    ATTACHMENTS = table.Column<string>(type: "VARCHAR2(4000)", maxLength: 4000, nullable: true),
-                    ISDELETED = table.Column<bool>(type: "NUMBER(1)", nullable: false),
-                    ISACTIVE = table.Column<bool>(type: "NUMBER(1)", nullable: false),
-                    DELETEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
-                    DELETEDBY = table.Column<Guid>(type: "RAW(16)", nullable: true),
                     NOTES = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true),
                     CREATEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: false),
                     CREATEDBY = table.Column<Guid>(type: "RAW(16)", nullable: true),
@@ -288,7 +222,37 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_SENTEMAILLOGS", x => x.ID);
+                    table.PrimaryKey("PK_PERMISSIONS", x => x.ID);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "SIGNUPSESSIONS",
+                columns: table => new
+                {
+                    ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
+                    REF = table.Column<string>(type: "VARCHAR2(128)", maxLength: 128, nullable: false),
+                    TENANTID = table.Column<Guid>(type: "RAW(16)", nullable: true),
+                    SUBSCRIPTIONID = table.Column<Guid>(type: "RAW(16)", nullable: true),
+                    EMAIL = table.Column<string>(type: "VARCHAR2(256)", maxLength: 256, nullable: false),
+                    EDITIONID = table.Column<Guid>(type: "RAW(16)", nullable: false),
+                    BILLINGCYCLE = table.Column<int>(type: "NUMBER(10)", nullable: false),
+                    CURRENCY = table.Column<int>(type: "NUMBER(10)", nullable: false),
+                    DEFAULTLOCALE = table.Column<string>(type: "VARCHAR2(10)", maxLength: 10, nullable: false),
+                    STATUS = table.Column<int>(type: "NUMBER(10)", nullable: false),
+                    ACTIVECHECKOUTSESSIONID = table.Column<string>(type: "VARCHAR2(255)", maxLength: 255, nullable: true),
+                    USEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
+                    EXPIRESAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: false),
+                    CREATEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: false, defaultValueSql: "GETUTCDATE()"),
+                    ROWVERSION = table.Column<byte[]>(type: "RAW(8)", rowVersion: true, nullable: false),
+                    ISDELETED = table.Column<bool>(type: "NUMBER(1)", nullable: false),
+                    ISACTIVE = table.Column<bool>(type: "NUMBER(1)", nullable: false),
+                    DELETEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
+                    DELETEDBY = table.Column<Guid>(type: "RAW(16)", nullable: true),
+                    NOTES = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_SIGNUPSESSIONS", x => x.ID);
                 });
 
             migrationBuilder.CreateTable(
@@ -334,8 +298,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
-                    NAME = table.Column<string>(type: "VARCHAR2(200)", maxLength: 200, nullable: false),
-                    CODE = table.Column<string>(type: "VARCHAR2(50)", maxLength: 50, nullable: false),
+                    NAME = table.Column<string>(type: "VARCHAR2(100)", maxLength: 100, nullable: false),
+                    CODE = table.Column<string>(type: "VARCHAR2(100)", maxLength: 100, nullable: false),
                     PARENTTENANTID = table.Column<Guid>(type: "RAW(16)", nullable: true),
                     HIERARCHYLEVEL = table.Column<int>(type: "NUMBER(10)", nullable: false),
                     HIERARCHYPATH = table.Column<string>(type: "VARCHAR2(1000)", maxLength: 1000, nullable: false),
@@ -387,42 +351,6 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_USERNOTIFICATIONS", x => x.ID);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "WebhookSubscriptions",
-                columns: table => new
-                {
-                    ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
-                    TENANTID = table.Column<Guid>(type: "RAW(16)", nullable: true),
-                    SCOPE = table.Column<int>(type: "NUMBER(10)", nullable: false),
-                    URL = table.Column<string>(type: "VARCHAR2(2048)", maxLength: 2048, nullable: false),
-                    DESCRIPTION = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true),
-                    EVENTS = table.Column<string>(type: "NCLOB", maxLength: 4000, nullable: false),
-                    SECRET = table.Column<string>(type: "VARCHAR2(128)", maxLength: 128, nullable: false),
-                    PREVIOUSSECRET = table.Column<string>(type: "VARCHAR2(128)", maxLength: 128, nullable: true),
-                    PREVIOUSSECRETEXPIRESAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
-                    MAXRETRIES = table.Column<int>(type: "NUMBER(10)", nullable: false),
-                    CONSECUTIVEFAILURES = table.Column<int>(type: "NUMBER(10)", nullable: false),
-                    MAXCONSECUTIVEFAILURES = table.Column<int>(type: "NUMBER(10)", nullable: false),
-                    LASTDELIVERYAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
-                    LASTDELIVERYSTATUS = table.Column<string>(type: "VARCHAR2(200)", maxLength: 200, nullable: true),
-                    TOTALDELIVERIES = table.Column<long>(type: "NUMBER(19)", nullable: false),
-                    SUCCESSFULDELIVERIES = table.Column<long>(type: "NUMBER(19)", nullable: false),
-                    FAILEDDELIVERIES = table.Column<long>(type: "NUMBER(19)", nullable: false),
-                    ISDELETED = table.Column<bool>(type: "NUMBER(1)", nullable: false),
-                    ISACTIVE = table.Column<bool>(type: "NUMBER(1)", nullable: false),
-                    DELETEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
-                    DELETEDBY = table.Column<Guid>(type: "RAW(16)", nullable: true),
-                    NOTES = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true),
-                    CREATEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: false),
-                    CREATEDBY = table.Column<Guid>(type: "RAW(16)", nullable: true),
-                    MODIFIEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
-                    MODIFIEDBY = table.Column<Guid>(type: "RAW(16)", nullable: true)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_WebhookSubscriptions", x => x.ID);
                 });
 
             migrationBuilder.CreateTable(
@@ -710,9 +638,9 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
-                    NAMEEN = table.Column<string>(type: "VARCHAR2(100)", maxLength: 100, nullable: false),
-                    NAMEAR = table.Column<string>(type: "VARCHAR2(100)", maxLength: 100, nullable: false),
-                    CODE = table.Column<string>(type: "VARCHAR2(50)", maxLength: 50, nullable: false),
+                    NAMEEN = table.Column<string>(type: "VARCHAR2(150)", maxLength: 150, nullable: false),
+                    NAMEAR = table.Column<string>(type: "VARCHAR2(150)", maxLength: 150, nullable: false),
+                    CODE = table.Column<string>(type: "VARCHAR2(150)", maxLength: 150, nullable: false),
                     DESCRIPTIONEN = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true),
                     DESCRIPTIONAR = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true),
                     TENANTID = table.Column<Guid>(type: "RAW(16)", nullable: true),
@@ -962,40 +890,6 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 });
 
             migrationBuilder.CreateTable(
-                name: "WebhookDeliveryLogs",
-                columns: table => new
-                {
-                    ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
-                    SUBSCRIPTIONID = table.Column<Guid>(type: "RAW(16)", nullable: false),
-                    EVENTDELIVERYID = table.Column<Guid>(type: "RAW(16)", nullable: false),
-                    EVENTTENANTID = table.Column<Guid>(type: "RAW(16)", nullable: true),
-                    EVENTTYPE = table.Column<string>(type: "VARCHAR2(200)", maxLength: 200, nullable: false),
-                    PAYLOADJSON = table.Column<string>(type: "CLOB", nullable: false),
-                    REQUESTURL = table.Column<string>(type: "VARCHAR2(2048)", maxLength: 2048, nullable: false),
-                    REQUESTHEADERS = table.Column<string>(type: "CLOB", nullable: true),
-                    HTTPSTATUSCODE = table.Column<int>(type: "NUMBER(10)", nullable: false),
-                    RESPONSEBODY = table.Column<string>(type: "VARCHAR2(2048)", maxLength: 2048, nullable: true),
-                    ERRORMESSAGE = table.Column<string>(type: "VARCHAR2(2000)", maxLength: 2000, nullable: true),
-                    STATUS = table.Column<int>(type: "NUMBER(10)", nullable: false),
-                    NEXTRETRYAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
-                    MAXATTEMPTS = table.Column<int>(type: "NUMBER(10)", nullable: false),
-                    ATTEMPTNUMBER = table.Column<int>(type: "NUMBER(10)", nullable: false),
-                    LATENCYMS = table.Column<double>(type: "BINARY_DOUBLE", nullable: false),
-                    ISSUCCESS = table.Column<bool>(type: "NUMBER(1)", nullable: false),
-                    CREATEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_WebhookDeliveryLogs", x => x.ID);
-                    table.ForeignKey(
-                        name: "FK_WebhookDeliveryLogs_WebhookSubscriptions_SUBSCRIPTIONID",
-                        column: x => x.SUBSCRIPTIONID,
-                        principalTable: "WebhookSubscriptions",
-                        principalColumn: "ID",
-                        onDelete: ReferentialAction.Cascade);
-                });
-
-            migrationBuilder.CreateTable(
                 name: "MENUITEMS",
                 columns: table => new
                 {
@@ -1119,7 +1013,16 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     TENANTID = table.Column<Guid>(type: "RAW(16)", nullable: true),
                     WORKSPACEID = table.Column<Guid>(type: "RAW(16)", nullable: false),
                     SORTORDER = table.Column<int>(type: "NUMBER(10)", nullable: false),
-                    PINNEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: false)
+                    PINNEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: false),
+                    ISDELETED = table.Column<bool>(type: "NUMBER(1)", nullable: false),
+                    ISACTIVE = table.Column<bool>(type: "NUMBER(1)", nullable: false),
+                    DELETEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
+                    DELETEDBY = table.Column<Guid>(type: "RAW(16)", nullable: true),
+                    NOTES = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true),
+                    CREATEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: false),
+                    CREATEDBY = table.Column<Guid>(type: "RAW(16)", nullable: true),
+                    MODIFIEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
+                    MODIFIEDBY = table.Column<Guid>(type: "RAW(16)", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -1188,7 +1091,11 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     ISACTIVE = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     DELETEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
                     DELETEDBY = table.Column<Guid>(type: "RAW(16)", nullable: true),
-                    NOTES = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true)
+                    NOTES = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true),
+                    CREATEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: false),
+                    CREATEDBY = table.Column<Guid>(type: "RAW(16)", nullable: true),
+                    MODIFIEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
+                    MODIFIEDBY = table.Column<Guid>(type: "RAW(16)", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -1260,7 +1167,11 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     ISACTIVE = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     DELETEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
                     DELETEDBY = table.Column<Guid>(type: "RAW(16)", nullable: true),
-                    NOTES = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true)
+                    NOTES = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true),
+                    CREATEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: false),
+                    CREATEDBY = table.Column<Guid>(type: "RAW(16)", nullable: true),
+                    MODIFIEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
+                    MODIFIEDBY = table.Column<Guid>(type: "RAW(16)", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -1298,7 +1209,11 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     ISACTIVE = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     DELETEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
                     DELETEDBY = table.Column<Guid>(type: "RAW(16)", nullable: true),
-                    NOTES = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true)
+                    NOTES = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true),
+                    CREATEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: false),
+                    CREATEDBY = table.Column<Guid>(type: "RAW(16)", nullable: true),
+                    MODIFIEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
+                    MODIFIEDBY = table.Column<Guid>(type: "RAW(16)", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -1506,7 +1421,11 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     ISACTIVE = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     DELETEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
                     DELETEDBY = table.Column<Guid>(type: "RAW(16)", nullable: true),
-                    NOTES = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true)
+                    NOTES = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true),
+                    CREATEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: false),
+                    CREATEDBY = table.Column<Guid>(type: "RAW(16)", nullable: true),
+                    MODIFIEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
+                    MODIFIEDBY = table.Column<Guid>(type: "RAW(16)", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -1549,7 +1468,11 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     ISACTIVE = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     DELETEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
                     DELETEDBY = table.Column<Guid>(type: "RAW(16)", nullable: true),
-                    NOTES = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true)
+                    NOTES = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true),
+                    CREATEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: false),
+                    CREATEDBY = table.Column<Guid>(type: "RAW(16)", nullable: true),
+                    MODIFIEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
+                    MODIFIEDBY = table.Column<Guid>(type: "RAW(16)", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -1578,17 +1501,21 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     IMPERSONATORADMINID = table.Column<Guid>(type: "RAW(16)", nullable: true),
                     TOKEN = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: false),
                     EXPIRESAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: false),
-                    CREATEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: false),
                     REVOKEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
                     REPLACEDBYTOKEN = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true),
                     REVOKEDREASON = table.Column<string>(type: "VARCHAR2(200)", maxLength: 200, nullable: true),
                     DEVICEINFO = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true),
                     IPADDRESS = table.Column<string>(type: "VARCHAR2(50)", maxLength: 50, nullable: true),
+                    STAYSIGNEDIN = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     ISACTIVE = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     ISDELETED = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     DELETEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
                     DELETEDBY = table.Column<Guid>(type: "RAW(16)", nullable: true),
-                    NOTES = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true)
+                    NOTES = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true),
+                    CREATEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: false),
+                    CREATEDBY = table.Column<Guid>(type: "RAW(16)", nullable: true),
+                    MODIFIEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
+                    MODIFIEDBY = table.Column<Guid>(type: "RAW(16)", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -1890,8 +1817,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
             migrationBuilder.CreateIndex(
                 name: "IX_EXTERNALLOGINS_PROVIDERNAME_PROVIDERKEY",
                 table: "EXTERNALLOGINS",
-                columns: new[] { "PROVIDERNAME", "PROVIDERKEY" },
-                unique: true);
+                columns: new[] { "PROVIDERNAME", "PROVIDERKEY" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_EXTERNALLOGINS_USERID",
@@ -2012,13 +1938,6 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 name: "IX_MENUITEMS_WORKSPACEID",
                 table: "MENUITEMS",
                 column: "WORKSPACEID");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_MESSAGETEMPLATES_KEY_LANGUAGE_TENANTID",
-                table: "MESSAGETEMPLATES",
-                columns: new[] { "KEY", "LANGUAGE", "TENANTID" },
-                unique: true,
-                filter: "\"TENANTID\" IS NOT NULL");
 
             migrationBuilder.CreateIndex(
                 name: "IX_NOTIFICATIONPREFERENCES_USERID_CHANNEL_CATEGORY",
@@ -2216,16 +2135,6 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 columns: new[] { "TENANTID", "ISDELETED" });
 
             migrationBuilder.CreateIndex(
-                name: "IX_SENTEMAILLOGS_CREATEDAT",
-                table: "SENTEMAILLOGS",
-                column: "CREATEDAT");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_SENTEMAILLOGS_SENTBYADMINID",
-                table: "SENTEMAILLOGS",
-                column: "SENTBYADMINID");
-
-            migrationBuilder.CreateIndex(
                 name: "IX_SETTINGSAUDITLOGS_CHANGEDBYADMINID",
                 table: "SETTINGSAUDITLOGS",
                 column: "CHANGEDBYADMINID");
@@ -2244,6 +2153,27 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 name: "IX_SETTINGSAUDITLOGS_TENANTID_VERSIONNUMBER",
                 table: "SETTINGSAUDITLOGS",
                 columns: new[] { "TENANTID", "VERSIONNUMBER" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_SIGNUPSESSIONS_ACTIVECHECKOUTSESSIONID",
+                table: "SIGNUPSESSIONS",
+                column: "ACTIVECHECKOUTSESSIONID");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_SIGNUPSESSIONS_REF",
+                table: "SIGNUPSESSIONS",
+                column: "REF",
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_SIGNUPSESSIONS_STATUS_EXPIRESAT",
+                table: "SIGNUPSESSIONS",
+                columns: new[] { "STATUS", "EXPIRESAT" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_SIGNUPSESSIONS_TENANTID",
+                table: "SIGNUPSESSIONS",
+                column: "TENANTID");
 
             migrationBuilder.CreateIndex(
                 name: "IX_TENANTDOMAINS_DOMAIN",
@@ -2489,61 +2419,6 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 column: "EXPIRESAT");
 
             migrationBuilder.CreateIndex(
-                name: "IX_WebhookDeliveryLogs_CREATEDAT",
-                table: "WebhookDeliveryLogs",
-                column: "CREATEDAT");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_WebhookDeliveryLogs_EVENTDELIVERYID",
-                table: "WebhookDeliveryLogs",
-                column: "EVENTDELIVERYID");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_WebhookDeliveryLogs_EVENTTENANTID",
-                table: "WebhookDeliveryLogs",
-                column: "EVENTTENANTID");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_WebhookDeliveryLogs_ISSUCCESS",
-                table: "WebhookDeliveryLogs",
-                column: "ISSUCCESS");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_WebhookDeliveryLogs_STATUS_NEXTRETRYAT",
-                table: "WebhookDeliveryLogs",
-                columns: new[] { "STATUS", "NEXTRETRYAT" });
-
-            migrationBuilder.CreateIndex(
-                name: "IX_WebhookDeliveryLogs_SUBSCRIPTIONID",
-                table: "WebhookDeliveryLogs",
-                column: "SUBSCRIPTIONID");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_WebhookDeliveryLogs_SUBSCRIPTIONID_CREATEDAT",
-                table: "WebhookDeliveryLogs",
-                columns: new[] { "SUBSCRIPTIONID", "CREATEDAT" });
-
-            migrationBuilder.CreateIndex(
-                name: "IX_WebhookSubscriptions_ISACTIVE",
-                table: "WebhookSubscriptions",
-                column: "ISACTIVE");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_WebhookSubscriptions_ISACTIVE_TENANTID",
-                table: "WebhookSubscriptions",
-                columns: new[] { "ISACTIVE", "TENANTID" });
-
-            migrationBuilder.CreateIndex(
-                name: "IX_WebhookSubscriptions_ISDELETED",
-                table: "WebhookSubscriptions",
-                column: "ISDELETED");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_WebhookSubscriptions_TENANTID",
-                table: "WebhookSubscriptions",
-                column: "TENANTID");
-
-            migrationBuilder.CreateIndex(
                 name: "IX_WORKSPACES_ISDELETED",
                 table: "WORKSPACES",
                 column: "ISDELETED");
@@ -2596,9 +2471,6 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 name: "LOGINTHEMEPURCHASES");
 
             migrationBuilder.DropTable(
-                name: "MESSAGETEMPLATES");
-
-            migrationBuilder.DropTable(
                 name: "NOTIFICATIONPREFERENCES");
 
             migrationBuilder.DropTable(
@@ -2629,10 +2501,10 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 name: "ROLEPERMISSIONS");
 
             migrationBuilder.DropTable(
-                name: "SENTEMAILLOGS");
+                name: "SETTINGSAUDITLOGS");
 
             migrationBuilder.DropTable(
-                name: "SETTINGSAUDITLOGS");
+                name: "SIGNUPSESSIONS");
 
             migrationBuilder.DropTable(
                 name: "SYSTEMSETTINGS");
@@ -2668,9 +2540,6 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 name: "WEBAUTHNCHALLENGES");
 
             migrationBuilder.DropTable(
-                name: "WebhookDeliveryLogs");
-
-            migrationBuilder.DropTable(
                 name: "IDENTITYPROVIDERS");
 
             migrationBuilder.DropTable(
@@ -2696,9 +2565,6 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.DropTable(
                 name: "ADMINS");
-
-            migrationBuilder.DropTable(
-                name: "WebhookSubscriptions");
 
             migrationBuilder.DropTable(
                 name: "OpenIddictApplications");

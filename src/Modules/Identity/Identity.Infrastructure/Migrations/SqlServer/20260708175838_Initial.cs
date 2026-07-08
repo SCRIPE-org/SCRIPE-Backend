@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Identity.Infrastructure.Migrations.SqlServer
 {
     /// <inheritdoc />
-    public partial class Init : Migration
+    public partial class Initial : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -115,40 +115,6 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 });
 
             migrationBuilder.CreateTable(
-                name: "MessageTemplates",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    Key = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
-                    Channel = table.Column<string>(type: "nvarchar(10)", maxLength: 10, nullable: false),
-                    Subject = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
-                    Body = table.Column<string>(type: "nvarchar(max)", maxLength: 50000, nullable: false),
-                    Language = table.Column<string>(type: "nvarchar(10)", maxLength: 10, nullable: false),
-                    IsActive = table.Column<bool>(type: "bit", nullable: false),
-                    TenantId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Description = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
-                    PlaceholderSchema = table.Column<string>(type: "nvarchar(4000)", maxLength: 4000, nullable: true),
-                    DesignVariables = table.Column<string>(type: "nvarchar(2000)", maxLength: 2000, nullable: true),
-                    Version = table.Column<int>(type: "int", nullable: false),
-                    Category = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: true),
-                    Tags = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
-                    UsageCount = table.Column<int>(type: "int", nullable: false),
-                    LastUsedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    IsDeleted = table.Column<bool>(type: "bit", nullable: false),
-                    DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
-                    CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
-                    CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_MessageTemplates", x => x.Id);
-                });
-
-            migrationBuilder.CreateTable(
                 name: "NotificationPreferences",
                 columns: table => new
                 {
@@ -248,38 +214,6 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_Permissions", x => x.Id);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "SentEmailLogs",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    To = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: false),
-                    Subject = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: false),
-                    Body = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    Status = table.Column<string>(type: "nvarchar(20)", maxLength: 20, nullable: false),
-                    SentAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    ScheduledAt = table.Column<DateTime>(type: "datetime2", nullable: false),
-                    ErrorMessage = table.Column<string>(type: "nvarchar(2000)", maxLength: 2000, nullable: true),
-                    SentByAdminId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    TemplateKey = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
-                    RecipientType = table.Column<string>(type: "nvarchar(20)", maxLength: 20, nullable: false),
-                    RecipientId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Cc = table.Column<string>(type: "nvarchar(2000)", maxLength: 2000, nullable: true),
-                    Bcc = table.Column<string>(type: "nvarchar(2000)", maxLength: 2000, nullable: true),
-                    RetryCount = table.Column<int>(type: "int", nullable: false),
-                    OriginalEmailId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Attachments = table.Column<string>(type: "nvarchar(4000)", maxLength: 4000, nullable: true),
-                    IsDeleted = table.Column<bool>(type: "bit", nullable: false),
-                    IsActive = table.Column<bool>(type: "bit", nullable: false),
-                    DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
@@ -288,7 +222,37 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_SentEmailLogs", x => x.Id);
+                    table.PrimaryKey("PK_Permissions", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "SignupSessions",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
+                    Ref = table.Column<string>(type: "nvarchar(128)", maxLength: 128, nullable: false),
+                    TenantId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
+                    SubscriptionId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
+                    Email = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: false),
+                    EditionId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
+                    BillingCycle = table.Column<int>(type: "int", nullable: false),
+                    Currency = table.Column<int>(type: "int", nullable: false),
+                    DefaultLocale = table.Column<string>(type: "nvarchar(10)", maxLength: 10, nullable: false),
+                    Status = table.Column<int>(type: "int", nullable: false),
+                    ActiveCheckoutSessionId = table.Column<string>(type: "nvarchar(255)", maxLength: 255, nullable: true),
+                    UsedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
+                    ExpiresAt = table.Column<DateTime>(type: "datetime2", nullable: false),
+                    CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false, defaultValueSql: "GETUTCDATE()"),
+                    RowVersion = table.Column<byte[]>(type: "rowversion", rowVersion: true, nullable: false),
+                    IsDeleted = table.Column<bool>(type: "bit", nullable: false),
+                    IsActive = table.Column<bool>(type: "bit", nullable: false),
+                    DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
+                    DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
+                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_SignupSessions", x => x.Id);
                 });
 
             migrationBuilder.CreateTable(
@@ -334,8 +298,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    Name = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: false),
-                    Code = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
+                    Name = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
+                    Code = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
                     ParentTenantId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     HierarchyLevel = table.Column<int>(type: "int", nullable: false),
                     HierarchyPath = table.Column<string>(type: "nvarchar(1000)", maxLength: 1000, nullable: false),
@@ -387,42 +351,6 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_UserNotifications", x => x.Id);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "WebhookSubscriptions",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    TenantId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Scope = table.Column<int>(type: "int", nullable: false),
-                    Url = table.Column<string>(type: "nvarchar(2048)", maxLength: 2048, nullable: false),
-                    Description = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
-                    Events = table.Column<string>(type: "nvarchar(4000)", maxLength: 4000, nullable: false),
-                    Secret = table.Column<string>(type: "nvarchar(128)", maxLength: 128, nullable: false),
-                    PreviousSecret = table.Column<string>(type: "nvarchar(128)", maxLength: 128, nullable: true),
-                    PreviousSecretExpiresAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    MaxRetries = table.Column<int>(type: "int", nullable: false),
-                    ConsecutiveFailures = table.Column<int>(type: "int", nullable: false),
-                    MaxConsecutiveFailures = table.Column<int>(type: "int", nullable: false),
-                    LastDeliveryAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    LastDeliveryStatus = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: true),
-                    TotalDeliveries = table.Column<long>(type: "bigint", nullable: false),
-                    SuccessfulDeliveries = table.Column<long>(type: "bigint", nullable: false),
-                    FailedDeliveries = table.Column<long>(type: "bigint", nullable: false),
-                    IsDeleted = table.Column<bool>(type: "bit", nullable: false),
-                    IsActive = table.Column<bool>(type: "bit", nullable: false),
-                    DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
-                    CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
-                    CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_WebhookSubscriptions", x => x.Id);
                 });
 
             migrationBuilder.CreateTable(
@@ -710,9 +638,9 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    NameEn = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
-                    NameAr = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
-                    Code = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
+                    NameEn = table.Column<string>(type: "nvarchar(150)", maxLength: 150, nullable: false),
+                    NameAr = table.Column<string>(type: "nvarchar(150)", maxLength: 150, nullable: false),
+                    Code = table.Column<string>(type: "nvarchar(150)", maxLength: 150, nullable: false),
                     DescriptionEn = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
                     DescriptionAr = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
                     TenantId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
@@ -962,40 +890,6 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 });
 
             migrationBuilder.CreateTable(
-                name: "WebhookDeliveryLogs",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    SubscriptionId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    EventDeliveryId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    EventTenantId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    EventType = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: false),
-                    PayloadJson = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    RequestUrl = table.Column<string>(type: "nvarchar(2048)", maxLength: 2048, nullable: false),
-                    RequestHeaders = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    HttpStatusCode = table.Column<int>(type: "int", nullable: false),
-                    ResponseBody = table.Column<string>(type: "nvarchar(2048)", maxLength: 2048, nullable: true),
-                    ErrorMessage = table.Column<string>(type: "nvarchar(2000)", maxLength: 2000, nullable: true),
-                    Status = table.Column<int>(type: "int", nullable: false),
-                    NextRetryAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    MaxAttempts = table.Column<int>(type: "int", nullable: false),
-                    AttemptNumber = table.Column<int>(type: "int", nullable: false),
-                    LatencyMs = table.Column<double>(type: "float", nullable: false),
-                    IsSuccess = table.Column<bool>(type: "bit", nullable: false),
-                    CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_WebhookDeliveryLogs", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_WebhookDeliveryLogs_WebhookSubscriptions_SubscriptionId",
-                        column: x => x.SubscriptionId,
-                        principalTable: "WebhookSubscriptions",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                });
-
-            migrationBuilder.CreateTable(
                 name: "MenuItems",
                 columns: table => new
                 {
@@ -1119,7 +1013,16 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     TenantId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     WorkspaceId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     SortOrder = table.Column<int>(type: "int", nullable: false),
-                    PinnedAt = table.Column<DateTime>(type: "datetime2", nullable: false)
+                    PinnedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
+                    IsDeleted = table.Column<bool>(type: "bit", nullable: false),
+                    IsActive = table.Column<bool>(type: "bit", nullable: false),
+                    DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
+                    DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
+                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
+                    CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
+                    ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
+                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -1188,7 +1091,11 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true)
+                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
+                    CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
+                    ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
+                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -1260,7 +1167,11 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true)
+                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
+                    CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
+                    ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
+                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -1298,7 +1209,11 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true)
+                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
+                    CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
+                    ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
+                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -1506,7 +1421,11 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true)
+                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
+                    CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
+                    ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
+                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -1549,7 +1468,11 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true)
+                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
+                    CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
+                    ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
+                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -1578,17 +1501,21 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     ImpersonatorAdminId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     Token = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: false),
                     ExpiresAt = table.Column<DateTime>(type: "datetime2", nullable: false),
-                    CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     RevokedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     ReplacedByToken = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
                     RevokedReason = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: true),
                     DeviceInfo = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
                     IpAddress = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: true),
+                    StaySignedIn = table.Column<bool>(type: "bit", nullable: false),
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true)
+                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
+                    CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
+                    ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
+                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -1890,8 +1817,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
             migrationBuilder.CreateIndex(
                 name: "IX_ExternalLogins_ProviderName_ProviderKey",
                 table: "ExternalLogins",
-                columns: new[] { "ProviderName", "ProviderKey" },
-                unique: true);
+                columns: new[] { "ProviderName", "ProviderKey" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_ExternalLogins_UserId",
@@ -2012,13 +1938,6 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 name: "IX_MenuItems_WorkspaceId",
                 table: "MenuItems",
                 column: "WorkspaceId");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_MessageTemplates_Key_Language_TenantId",
-                table: "MessageTemplates",
-                columns: new[] { "Key", "Language", "TenantId" },
-                unique: true,
-                filter: "[TenantId] IS NOT NULL");
 
             migrationBuilder.CreateIndex(
                 name: "IX_NotificationPreferences_UserId_Channel_Category",
@@ -2216,16 +2135,6 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 columns: new[] { "TenantId", "IsDeleted" });
 
             migrationBuilder.CreateIndex(
-                name: "IX_SentEmailLogs_CreatedAt",
-                table: "SentEmailLogs",
-                column: "CreatedAt");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_SentEmailLogs_SentByAdminId",
-                table: "SentEmailLogs",
-                column: "SentByAdminId");
-
-            migrationBuilder.CreateIndex(
                 name: "IX_SettingsAuditLogs_ChangedByAdminId",
                 table: "SettingsAuditLogs",
                 column: "ChangedByAdminId");
@@ -2244,6 +2153,27 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 name: "IX_SettingsAuditLogs_TenantId_VersionNumber",
                 table: "SettingsAuditLogs",
                 columns: new[] { "TenantId", "VersionNumber" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_SignupSessions_ActiveCheckoutSessionId",
+                table: "SignupSessions",
+                column: "ActiveCheckoutSessionId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_SignupSessions_Ref",
+                table: "SignupSessions",
+                column: "Ref",
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_SignupSessions_Status_ExpiresAt",
+                table: "SignupSessions",
+                columns: new[] { "Status", "ExpiresAt" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_SignupSessions_TenantId",
+                table: "SignupSessions",
+                column: "TenantId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_TenantDomains_Domain",
@@ -2489,61 +2419,6 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 column: "ExpiresAt");
 
             migrationBuilder.CreateIndex(
-                name: "IX_WebhookDeliveryLogs_CreatedAt",
-                table: "WebhookDeliveryLogs",
-                column: "CreatedAt");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_WebhookDeliveryLogs_EventDeliveryId",
-                table: "WebhookDeliveryLogs",
-                column: "EventDeliveryId");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_WebhookDeliveryLogs_EventTenantId",
-                table: "WebhookDeliveryLogs",
-                column: "EventTenantId");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_WebhookDeliveryLogs_IsSuccess",
-                table: "WebhookDeliveryLogs",
-                column: "IsSuccess");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_WebhookDeliveryLogs_Status_NextRetryAt",
-                table: "WebhookDeliveryLogs",
-                columns: new[] { "Status", "NextRetryAt" });
-
-            migrationBuilder.CreateIndex(
-                name: "IX_WebhookDeliveryLogs_SubscriptionId",
-                table: "WebhookDeliveryLogs",
-                column: "SubscriptionId");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_WebhookDeliveryLogs_SubscriptionId_CreatedAt",
-                table: "WebhookDeliveryLogs",
-                columns: new[] { "SubscriptionId", "CreatedAt" });
-
-            migrationBuilder.CreateIndex(
-                name: "IX_WebhookSubscriptions_IsActive",
-                table: "WebhookSubscriptions",
-                column: "IsActive");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_WebhookSubscriptions_IsActive_TenantId",
-                table: "WebhookSubscriptions",
-                columns: new[] { "IsActive", "TenantId" });
-
-            migrationBuilder.CreateIndex(
-                name: "IX_WebhookSubscriptions_IsDeleted",
-                table: "WebhookSubscriptions",
-                column: "IsDeleted");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_WebhookSubscriptions_TenantId",
-                table: "WebhookSubscriptions",
-                column: "TenantId");
-
-            migrationBuilder.CreateIndex(
                 name: "IX_Workspaces_IsDeleted",
                 table: "Workspaces",
                 column: "IsDeleted");
@@ -2596,9 +2471,6 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 name: "LoginThemePurchases");
 
             migrationBuilder.DropTable(
-                name: "MessageTemplates");
-
-            migrationBuilder.DropTable(
                 name: "NotificationPreferences");
 
             migrationBuilder.DropTable(
@@ -2629,10 +2501,10 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 name: "RolePermissions");
 
             migrationBuilder.DropTable(
-                name: "SentEmailLogs");
+                name: "SettingsAuditLogs");
 
             migrationBuilder.DropTable(
-                name: "SettingsAuditLogs");
+                name: "SignupSessions");
 
             migrationBuilder.DropTable(
                 name: "SystemSettings");
@@ -2668,9 +2540,6 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 name: "WebAuthnChallenges");
 
             migrationBuilder.DropTable(
-                name: "WebhookDeliveryLogs");
-
-            migrationBuilder.DropTable(
                 name: "IdentityProviders");
 
             migrationBuilder.DropTable(
@@ -2696,9 +2565,6 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
             migrationBuilder.DropTable(
                 name: "Admins");
-
-            migrationBuilder.DropTable(
-                name: "WebhookSubscriptions");
 
             migrationBuilder.DropTable(
                 name: "OpenIddictApplications");

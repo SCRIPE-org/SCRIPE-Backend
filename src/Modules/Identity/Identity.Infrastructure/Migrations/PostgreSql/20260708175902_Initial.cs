@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Identity.Infrastructure.Migrations.PostgreSql
 {
     /// <inheritdoc />
-    public partial class Init : Migration
+    public partial class Initial : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -115,40 +115,6 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 });
 
             migrationBuilder.CreateTable(
-                name: "message_templates",
-                columns: table => new
-                {
-                    id = table.Column<Guid>(type: "uuid", nullable: false),
-                    key = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
-                    channel = table.Column<string>(type: "character varying(10)", maxLength: 10, nullable: false),
-                    subject = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
-                    body = table.Column<string>(type: "character varying(50000)", maxLength: 50000, nullable: false),
-                    language = table.Column<string>(type: "character varying(10)", maxLength: 10, nullable: false),
-                    is_active = table.Column<bool>(type: "boolean", nullable: false),
-                    tenant_id = table.Column<Guid>(type: "uuid", nullable: true),
-                    description = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
-                    placeholder_schema = table.Column<string>(type: "character varying(4000)", maxLength: 4000, nullable: true),
-                    design_variables = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: true),
-                    version = table.Column<int>(type: "integer", nullable: false),
-                    category = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: true),
-                    tags = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
-                    usage_count = table.Column<int>(type: "integer", nullable: false),
-                    last_used_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
-                    is_deleted = table.Column<bool>(type: "boolean", nullable: false),
-                    deleted_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
-                    deleted_by = table.Column<Guid>(type: "uuid", nullable: true),
-                    notes = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
-                    created_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
-                    created_by = table.Column<Guid>(type: "uuid", nullable: true),
-                    modified_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
-                    modified_by = table.Column<Guid>(type: "uuid", nullable: true)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_message_templates", x => x.id);
-                });
-
-            migrationBuilder.CreateTable(
                 name: "notification_preferences",
                 columns: table => new
                 {
@@ -248,38 +214,6 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     is_active = table.Column<bool>(type: "boolean", nullable: false),
                     deleted_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                     deleted_by = table.Column<Guid>(type: "uuid", nullable: true),
-                    notes = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_permissions", x => x.id);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "sent_email_logs",
-                columns: table => new
-                {
-                    id = table.Column<Guid>(type: "uuid", nullable: false),
-                    to = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                    subject = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
-                    body = table.Column<string>(type: "text", nullable: false),
-                    status = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
-                    sent_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
-                    scheduled_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
-                    error_message = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: true),
-                    sent_by_admin_id = table.Column<Guid>(type: "uuid", nullable: false),
-                    template_key = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true),
-                    recipient_type = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
-                    recipient_id = table.Column<Guid>(type: "uuid", nullable: true),
-                    cc = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: true),
-                    bcc = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: true),
-                    retry_count = table.Column<int>(type: "integer", nullable: false),
-                    original_email_id = table.Column<Guid>(type: "uuid", nullable: true),
-                    attachments = table.Column<string>(type: "character varying(4000)", maxLength: 4000, nullable: true),
-                    is_deleted = table.Column<bool>(type: "boolean", nullable: false),
-                    is_active = table.Column<bool>(type: "boolean", nullable: false),
-                    deleted_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
-                    deleted_by = table.Column<Guid>(type: "uuid", nullable: true),
                     notes = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
                     created_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                     created_by = table.Column<Guid>(type: "uuid", nullable: true),
@@ -288,7 +222,37 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_sent_email_logs", x => x.id);
+                    table.PrimaryKey("PK_permissions", x => x.id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "signup_sessions",
+                columns: table => new
+                {
+                    id = table.Column<Guid>(type: "uuid", nullable: false),
+                    @ref = table.Column<string>(name: "ref", type: "character varying(128)", maxLength: 128, nullable: false),
+                    tenant_id = table.Column<Guid>(type: "uuid", nullable: true),
+                    subscription_id = table.Column<Guid>(type: "uuid", nullable: true),
+                    email = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: false),
+                    edition_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    billing_cycle = table.Column<int>(type: "integer", nullable: false),
+                    currency = table.Column<int>(type: "integer", nullable: false),
+                    default_locale = table.Column<string>(type: "character varying(10)", maxLength: 10, nullable: false),
+                    status = table.Column<int>(type: "integer", nullable: false),
+                    active_checkout_session_id = table.Column<string>(type: "character varying(255)", maxLength: 255, nullable: true),
+                    used_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    expires_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    created_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false, defaultValueSql: "GETUTCDATE()"),
+                    row_version = table.Column<byte[]>(type: "bytea", rowVersion: true, nullable: false),
+                    is_deleted = table.Column<bool>(type: "boolean", nullable: false),
+                    is_active = table.Column<bool>(type: "boolean", nullable: false),
+                    deleted_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    deleted_by = table.Column<Guid>(type: "uuid", nullable: true),
+                    notes = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_signup_sessions", x => x.id);
                 });
 
             migrationBuilder.CreateTable(
@@ -334,8 +298,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 columns: table => new
                 {
                     id = table.Column<Guid>(type: "uuid", nullable: false),
-                    name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                    code = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
+                    name = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
+                    code = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
                     parent_tenant_id = table.Column<Guid>(type: "uuid", nullable: true),
                     hierarchy_level = table.Column<int>(type: "integer", nullable: false),
                     hierarchy_path = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: false),
@@ -387,42 +351,6 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_user_notifications", x => x.id);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "WebhookSubscriptions",
-                columns: table => new
-                {
-                    id = table.Column<Guid>(type: "uuid", nullable: false),
-                    tenant_id = table.Column<Guid>(type: "uuid", nullable: true),
-                    scope = table.Column<int>(type: "integer", nullable: false),
-                    url = table.Column<string>(type: "character varying(2048)", maxLength: 2048, nullable: false),
-                    description = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
-                    events = table.Column<string>(type: "character varying(4000)", maxLength: 4000, nullable: false),
-                    secret = table.Column<string>(type: "character varying(128)", maxLength: 128, nullable: false),
-                    previous_secret = table.Column<string>(type: "character varying(128)", maxLength: 128, nullable: true),
-                    previous_secret_expires_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
-                    max_retries = table.Column<int>(type: "integer", nullable: false),
-                    consecutive_failures = table.Column<int>(type: "integer", nullable: false),
-                    max_consecutive_failures = table.Column<int>(type: "integer", nullable: false),
-                    last_delivery_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
-                    last_delivery_status = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
-                    total_deliveries = table.Column<long>(type: "bigint", nullable: false),
-                    successful_deliveries = table.Column<long>(type: "bigint", nullable: false),
-                    failed_deliveries = table.Column<long>(type: "bigint", nullable: false),
-                    is_deleted = table.Column<bool>(type: "boolean", nullable: false),
-                    is_active = table.Column<bool>(type: "boolean", nullable: false),
-                    deleted_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
-                    deleted_by = table.Column<Guid>(type: "uuid", nullable: true),
-                    notes = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
-                    created_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
-                    created_by = table.Column<Guid>(type: "uuid", nullable: true),
-                    modified_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
-                    modified_by = table.Column<Guid>(type: "uuid", nullable: true)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_WebhookSubscriptions", x => x.id);
                 });
 
             migrationBuilder.CreateTable(
@@ -710,9 +638,9 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 columns: table => new
                 {
                     id = table.Column<Guid>(type: "uuid", nullable: false),
-                    name_en = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
-                    name_ar = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
-                    code = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
+                    name_en = table.Column<string>(type: "character varying(150)", maxLength: 150, nullable: false),
+                    name_ar = table.Column<string>(type: "character varying(150)", maxLength: 150, nullable: false),
+                    code = table.Column<string>(type: "character varying(150)", maxLength: 150, nullable: false),
                     description_en = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
                     description_ar = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
                     tenant_id = table.Column<Guid>(type: "uuid", nullable: true),
@@ -962,40 +890,6 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 });
 
             migrationBuilder.CreateTable(
-                name: "WebhookDeliveryLogs",
-                columns: table => new
-                {
-                    id = table.Column<Guid>(type: "uuid", nullable: false),
-                    subscription_id = table.Column<Guid>(type: "uuid", nullable: false),
-                    event_delivery_id = table.Column<Guid>(type: "uuid", nullable: false),
-                    event_tenant_id = table.Column<Guid>(type: "uuid", nullable: true),
-                    event_type = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                    payload_json = table.Column<string>(type: "text", nullable: false),
-                    request_url = table.Column<string>(type: "character varying(2048)", maxLength: 2048, nullable: false),
-                    request_headers = table.Column<string>(type: "text", nullable: true),
-                    http_status_code = table.Column<int>(type: "integer", nullable: false),
-                    response_body = table.Column<string>(type: "character varying(2048)", maxLength: 2048, nullable: true),
-                    error_message = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: true),
-                    status = table.Column<int>(type: "integer", nullable: false),
-                    next_retry_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
-                    max_attempts = table.Column<int>(type: "integer", nullable: false),
-                    attempt_number = table.Column<int>(type: "integer", nullable: false),
-                    latency_ms = table.Column<double>(type: "double precision", nullable: false),
-                    is_success = table.Column<bool>(type: "boolean", nullable: false),
-                    created_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_WebhookDeliveryLogs", x => x.id);
-                    table.ForeignKey(
-                        name: "FK_WebhookDeliveryLogs_WebhookSubscriptions_subscription_id",
-                        column: x => x.subscription_id,
-                        principalTable: "WebhookSubscriptions",
-                        principalColumn: "id",
-                        onDelete: ReferentialAction.Cascade);
-                });
-
-            migrationBuilder.CreateTable(
                 name: "menu_items",
                 columns: table => new
                 {
@@ -1119,7 +1013,16 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     tenant_id = table.Column<Guid>(type: "uuid", nullable: true),
                     workspace_id = table.Column<Guid>(type: "uuid", nullable: false),
                     sort_order = table.Column<int>(type: "integer", nullable: false),
-                    pinned_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
+                    pinned_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    is_deleted = table.Column<bool>(type: "boolean", nullable: false),
+                    is_active = table.Column<bool>(type: "boolean", nullable: false),
+                    deleted_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    deleted_by = table.Column<Guid>(type: "uuid", nullable: true),
+                    notes = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
+                    created_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    created_by = table.Column<Guid>(type: "uuid", nullable: true),
+                    modified_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    modified_by = table.Column<Guid>(type: "uuid", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -1188,7 +1091,11 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     is_active = table.Column<bool>(type: "boolean", nullable: false),
                     deleted_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                     deleted_by = table.Column<Guid>(type: "uuid", nullable: true),
-                    notes = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true)
+                    notes = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
+                    created_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    created_by = table.Column<Guid>(type: "uuid", nullable: true),
+                    modified_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    modified_by = table.Column<Guid>(type: "uuid", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -1260,7 +1167,11 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     is_active = table.Column<bool>(type: "boolean", nullable: false),
                     deleted_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                     deleted_by = table.Column<Guid>(type: "uuid", nullable: true),
-                    notes = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true)
+                    notes = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
+                    created_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    created_by = table.Column<Guid>(type: "uuid", nullable: true),
+                    modified_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    modified_by = table.Column<Guid>(type: "uuid", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -1298,7 +1209,11 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     is_active = table.Column<bool>(type: "boolean", nullable: false),
                     deleted_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                     deleted_by = table.Column<Guid>(type: "uuid", nullable: true),
-                    notes = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true)
+                    notes = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
+                    created_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    created_by = table.Column<Guid>(type: "uuid", nullable: true),
+                    modified_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    modified_by = table.Column<Guid>(type: "uuid", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -1506,7 +1421,11 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     is_active = table.Column<bool>(type: "boolean", nullable: false),
                     deleted_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                     deleted_by = table.Column<Guid>(type: "uuid", nullable: true),
-                    notes = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true)
+                    notes = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
+                    created_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    created_by = table.Column<Guid>(type: "uuid", nullable: true),
+                    modified_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    modified_by = table.Column<Guid>(type: "uuid", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -1549,7 +1468,11 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     is_active = table.Column<bool>(type: "boolean", nullable: false),
                     deleted_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                     deleted_by = table.Column<Guid>(type: "uuid", nullable: true),
-                    notes = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true)
+                    notes = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
+                    created_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    created_by = table.Column<Guid>(type: "uuid", nullable: true),
+                    modified_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    modified_by = table.Column<Guid>(type: "uuid", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -1578,17 +1501,21 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     impersonator_admin_id = table.Column<Guid>(type: "uuid", nullable: true),
                     token = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
                     expires_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
-                    created_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                     revoked_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                     replaced_by_token = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
                     revoked_reason = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
                     device_info = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
                     ip_address = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: true),
+                    stay_signed_in = table.Column<bool>(type: "boolean", nullable: false),
                     is_active = table.Column<bool>(type: "boolean", nullable: false),
                     is_deleted = table.Column<bool>(type: "boolean", nullable: false),
                     deleted_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                     deleted_by = table.Column<Guid>(type: "uuid", nullable: true),
-                    notes = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true)
+                    notes = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
+                    created_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    created_by = table.Column<Guid>(type: "uuid", nullable: true),
+                    modified_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    modified_by = table.Column<Guid>(type: "uuid", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -1887,8 +1814,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
             migrationBuilder.CreateIndex(
                 name: "IX_external_logins_provider_name_provider_key",
                 table: "external_logins",
-                columns: new[] { "provider_name", "provider_key" },
-                unique: true);
+                columns: new[] { "provider_name", "provider_key" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_external_logins_user_id",
@@ -2008,12 +1934,6 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 name: "IX_menu_items_workspace_id",
                 table: "menu_items",
                 column: "workspace_id");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_message_templates_key_language_tenant_id",
-                table: "message_templates",
-                columns: new[] { "key", "language", "tenant_id" },
-                unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_notification_preferences_user_id_channel_category",
@@ -2207,16 +2127,6 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 columns: new[] { "tenant_id", "is_deleted" });
 
             migrationBuilder.CreateIndex(
-                name: "IX_sent_email_logs_created_at",
-                table: "sent_email_logs",
-                column: "created_at");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_sent_email_logs_sent_by_admin_id",
-                table: "sent_email_logs",
-                column: "sent_by_admin_id");
-
-            migrationBuilder.CreateIndex(
                 name: "IX_settings_audit_logs_changed_by_admin_id",
                 table: "settings_audit_logs",
                 column: "changed_by_admin_id");
@@ -2235,6 +2145,27 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 name: "IX_settings_audit_logs_tenant_id_version_number",
                 table: "settings_audit_logs",
                 columns: new[] { "tenant_id", "version_number" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_signup_sessions_active_checkout_session_id",
+                table: "signup_sessions",
+                column: "active_checkout_session_id");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_signup_sessions_ref",
+                table: "signup_sessions",
+                column: "ref",
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_signup_sessions_status_expires_at",
+                table: "signup_sessions",
+                columns: new[] { "status", "expires_at" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_signup_sessions_tenant_id",
+                table: "signup_sessions",
+                column: "tenant_id");
 
             migrationBuilder.CreateIndex(
                 name: "IX_tenant_domains_domain",
@@ -2477,61 +2408,6 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 column: "expires_at");
 
             migrationBuilder.CreateIndex(
-                name: "IX_WebhookDeliveryLogs_created_at",
-                table: "WebhookDeliveryLogs",
-                column: "created_at");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_WebhookDeliveryLogs_event_delivery_id",
-                table: "WebhookDeliveryLogs",
-                column: "event_delivery_id");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_WebhookDeliveryLogs_event_tenant_id",
-                table: "WebhookDeliveryLogs",
-                column: "event_tenant_id");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_WebhookDeliveryLogs_is_success",
-                table: "WebhookDeliveryLogs",
-                column: "is_success");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_WebhookDeliveryLogs_status_next_retry_at",
-                table: "WebhookDeliveryLogs",
-                columns: new[] { "status", "next_retry_at" });
-
-            migrationBuilder.CreateIndex(
-                name: "IX_WebhookDeliveryLogs_subscription_id",
-                table: "WebhookDeliveryLogs",
-                column: "subscription_id");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_WebhookDeliveryLogs_subscription_id_created_at",
-                table: "WebhookDeliveryLogs",
-                columns: new[] { "subscription_id", "created_at" });
-
-            migrationBuilder.CreateIndex(
-                name: "IX_WebhookSubscriptions_is_active",
-                table: "WebhookSubscriptions",
-                column: "is_active");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_WebhookSubscriptions_is_active_tenant_id",
-                table: "WebhookSubscriptions",
-                columns: new[] { "is_active", "tenant_id" });
-
-            migrationBuilder.CreateIndex(
-                name: "IX_WebhookSubscriptions_is_deleted",
-                table: "WebhookSubscriptions",
-                column: "is_deleted");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_WebhookSubscriptions_tenant_id",
-                table: "WebhookSubscriptions",
-                column: "tenant_id");
-
-            migrationBuilder.CreateIndex(
                 name: "IX_workspaces_is_deleted",
                 table: "workspaces",
                 column: "is_deleted");
@@ -2584,9 +2460,6 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 name: "login_theme_purchases");
 
             migrationBuilder.DropTable(
-                name: "message_templates");
-
-            migrationBuilder.DropTable(
                 name: "notification_preferences");
 
             migrationBuilder.DropTable(
@@ -2617,10 +2490,10 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 name: "role_permissions");
 
             migrationBuilder.DropTable(
-                name: "sent_email_logs");
+                name: "settings_audit_logs");
 
             migrationBuilder.DropTable(
-                name: "settings_audit_logs");
+                name: "signup_sessions");
 
             migrationBuilder.DropTable(
                 name: "system_settings");
@@ -2656,9 +2529,6 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 name: "web_authn_challenges");
 
             migrationBuilder.DropTable(
-                name: "WebhookDeliveryLogs");
-
-            migrationBuilder.DropTable(
                 name: "identity_providers");
 
             migrationBuilder.DropTable(
@@ -2684,9 +2554,6 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
             migrationBuilder.DropTable(
                 name: "admins");
-
-            migrationBuilder.DropTable(
-                name: "WebhookSubscriptions");
 
             migrationBuilder.DropTable(
                 name: "OpenIddictApplications");
