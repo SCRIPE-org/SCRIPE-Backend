@@ -166,6 +166,8 @@ public static class MiddlewarePipeline
         // P5.2: httpOnly cookie middleware — intercepts auth responses to set refresh token as httpOnly cookie
         app.UseCookieAuth();
 
+        app.UseMiddleware<ApiKeyUsageMiddleware>();
+
         app.UseAuthentication();
 
         // S0.15: CSRF protection — validates double-submit cookie on all mutations
