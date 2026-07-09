@@ -1,0 +1,283 @@
+using FluentAssertions;
+using NSubstitute;
+using AstraFlow.Mediator;
+using Core.Application.Common;
+using Core.Application.Abstractions;
+using Core.Domain.Abstractions;
+using Integrations.Application.Commands;
+using Integrations.Application.Queries;
+using Integrations.Application.DTOs;
+using Integrations.Application.Abstractions;
+using Integrations.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+using System.Linq.Expressions;
+using Microsoft.EntityFrameworkCore.Query;
+
+namespace Integrations.Application.Tests.Commands;
+
+public sealed class ApiKeyCommandsAndQueriesTests
+{
+    private readonly IRepository<ApiKey, Guid> _apiKeyRepo = Substitute.For<IRepository<ApiKey, Guid>>();
+    private readonly IRepository<ApiKeyUsageLog, Guid> _usageLogRepo = Substitute.For<IRepository<ApiKeyUsageLog, Guid>>();
+    private readonly IRepository<ApiKeyDailyStats, Guid> _dailyStatsRepo = Substitute.For<IRepository<ApiKeyDailyStats, Guid>>();
+    private readonly IRepository<ApiKeyScopeChangeLog, Guid> _scopeLogRepo = Substitute.For<IRepository<ApiKeyScopeChangeLog, Guid>>();
+    private readonly IIntegrationsUnitOfWork _unitOfWork = Substitute.For<IIntegrationsUnitOfWork>();
+    private readonly ICacheService _cache = Substitute.For<ICacheService>();
+
+    [Fact]
+    public async Task Handle_CreateApiKey_ShouldGeneratePlainTextKeyAndHashSuccessfully()
+    {
+        // Arrange
+        var command = new CreateApiKeyCommand(Guid.NewGuid(), "Test Key", "apikeys.view", 30);
+        var handler = new CreateApiKeyCommandHandler(_apiKeyRepo, _unitOfWork);
+
+        // Act
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.PlainTextKey.Should().StartWith("sc_live_");
+        result.Value.Id.Should().NotBeEmpty();
+
+        await _apiKeyRepo.Received(1).AddAsync(Arg.Any<ApiKey>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_UpdateApiKey_ShouldModifyFieldsAndLogScopeChange_WhenScopesAreDifferent()
+    {
+        // Arrange
+        var keyId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var existingKey = new ApiKey
+        {
+            Id = keyId,
+            TenantId = tenantId,
+            Name = "Old Name",
+            Scopes = "apikeys.view",
+            Prefix = "prefix",
+            KeyHash = "hash"
+        };
+
+        _apiKeyRepo.GetByIdAsync(keyId, Arg.Any<CancellationToken>()).Returns(existingKey);
+
+        var command = new UpdateApiKeyCommand(
+            keyId, tenantId, "New Name", "New Desc", "apikeys.view,apikeys.create",
+            200, 15, 5000, 15, 90, "127.0.0.1", "user-123", "User Name"
+        );
+
+        var handler = new UpdateApiKeyCommandHandler(_apiKeyRepo, _scopeLogRepo, _unitOfWork);
+
+        // Act
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        existingKey.Name.Should().Be("New Name");
+        existingKey.Description.Should().Be("New Desc");
+        existingKey.Scopes.Should().Be("apikeys.view,apikeys.create");
+        existingKey.RateLimitPerMinute.Should().Be(200);
+        existingKey.BurstAllowancePercent.Should().Be(15);
+        existingKey.MonthlyQuota.Should().Be(5000);
+        existingKey.QuotaResetDay.Should().Be(15);
+        existingKey.AlertThresholdPercent.Should().Be(90);
+        existingKey.IpWhitelist.Should().Be("127.0.0.1");
+
+        await _scopeLogRepo.Received(1).AddAsync(Arg.Is<ApiKeyScopeChangeLog>(l => 
+            l.ApiKeyId == keyId &&
+            l.PreviousScopes == "apikeys.view" &&
+            l.NewScopes == "apikeys.view,apikeys.create" &&
+            l.ChangedByUserId == "user-123" &&
+            l.ChangedByUserName == "User Name"
+        ), Arg.Any<CancellationToken>());
+
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_RotateApiKey_ShouldGenerateNewHashedSecretAndResetUsageTracking()
+    {
+        // Arrange
+        var keyId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var existingKey = new ApiKey
+        {
+            Id = keyId,
+            TenantId = tenantId,
+            Name = "Rotate Test",
+            Scopes = "apikeys.view",
+            Prefix = "old_prefix",
+            KeyHash = "old_hash",
+            LastUsedAt = DateTime.UtcNow,
+            LastUsedFromIp = "192.168.1.1"
+        };
+
+        _apiKeyRepo.GetByIdAsync(keyId, Arg.Any<CancellationToken>()).Returns(existingKey);
+        var handler = new RotateApiKeyCommandHandler(_apiKeyRepo, _unitOfWork);
+        var command = new RotateApiKeyCommand(keyId, tenantId);
+
+        // Act
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.PlainTextKey.Should().StartWith("sc_live_");
+        existingKey.Prefix.Should().NotBe("old_prefix");
+        existingKey.KeyHash.Should().NotBe("old_hash");
+        existingKey.LastUsedAt.Should().BeNull();
+        existingKey.LastUsedFromIp.Should().BeNull();
+
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_DeleteApiKey_ShouldVerifyTenantAndCallDeleteRepositorySynchronously()
+    {
+        // Arrange
+        var keyId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var existingKey = new ApiKey { Id = keyId, TenantId = tenantId };
+
+        _apiKeyRepo.GetByIdAsync(keyId, Arg.Any<CancellationToken>()).Returns(existingKey);
+
+        _usageLogRepo.AsQueryable().Returns(new TestAsyncEnumerable<ApiKeyUsageLog>(new List<ApiKeyUsageLog>()));
+        _dailyStatsRepo.AsQueryable().Returns(new TestAsyncEnumerable<ApiKeyDailyStats>(new List<ApiKeyDailyStats>()));
+        _scopeLogRepo.AsQueryable().Returns(new TestAsyncEnumerable<ApiKeyScopeChangeLog>(new List<ApiKeyScopeChangeLog>()));
+
+        var handler = new DeleteApiKeyCommandHandler(
+            _apiKeyRepo, _usageLogRepo, _dailyStatsRepo, _scopeLogRepo, _unitOfWork
+        );
+        var command = new DeleteApiKeyCommand(keyId, tenantId);
+
+        // Act
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        _apiKeyRepo.Received(1).Delete(existingKey);
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_GetApiKeyStatsQuery_ShouldAssembleRealTimeRedisAndDbTelemetryCounters()
+    {
+        // Arrange
+        var keyId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var existingKey = new ApiKey
+        {
+            Id = keyId,
+            TenantId = tenantId,
+            RateLimitPerMinute = 150,
+            MonthlyQuota = 10000,
+            TotalHits = 100,
+            TotalSuccessHits = 90,
+            TotalFailureHits = 10,
+            DailyStats = new List<ApiKeyDailyStats>()
+        };
+
+        _apiKeyRepo.AsQueryable().Returns(new TestAsyncEnumerable<ApiKey>(new[] { existingKey }));
+        _cache.GetAsync<string>(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns("1500");
+
+        var handler = new GetApiKeyStatsQueryHandler(_apiKeyRepo, _cache);
+        var query = new GetApiKeyStatsQuery(keyId, tenantId);
+
+        // Act
+        var result = await handler.Handle(query, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.TotalHits.Should().Be(100);
+        result.Value.SuccessRatePercent.Should().Be(90.0);
+        result.Value.CurrentMonthHits.Should().Be(1500);
+        result.Value.MonthlyQuotaUsedPercent.Should().Be(15.0); // (1500 / 10000) * 100
+        result.Value.CurrentMinuteHits.Should().Be(1500);
+    }
+}
+
+// --- EF Core Async Query Mock Helpers ---
+
+public class TestAsyncQueryProvider<TEntity> : IAsyncQueryProvider
+{
+    private readonly IQueryProvider _inner;
+
+    public TestAsyncQueryProvider(IQueryProvider inner)
+    {
+        _inner = inner;
+    }
+
+    public IQueryable CreateQuery(Expression expression)
+    {
+        return new TestAsyncEnumerable<TEntity>(expression);
+    }
+
+    public IQueryable<TElement> CreateQuery<TElement>(Expression expression)
+    {
+        return new TestAsyncEnumerable<TElement>(expression);
+    }
+
+    public object? Execute(Expression expression)
+    {
+        return _inner.Execute(expression);
+    }
+
+    public TResult Execute<TResult>(Expression expression)
+    {
+        return _inner.Execute<TResult>(expression);
+    }
+
+    public TResult ExecuteAsync<TResult>(Expression expression, CancellationToken cancellationToken)
+    {
+        var expectedResultType = typeof(TResult).GetGenericArguments()[0];
+        var executionResult = typeof(IQueryProvider)
+            .GetMethods()
+            .First(method => method.Name == nameof(IQueryProvider.Execute) && method.IsGenericMethod)
+            .MakeGenericMethod(expectedResultType)
+            .Invoke(_inner, new[] { expression });
+
+        return (TResult)typeof(Task).GetMethod(nameof(Task.FromResult))!
+            .MakeGenericMethod(expectedResultType)
+            .Invoke(null, new[] { executionResult })!;
+    }
+}
+
+public class TestAsyncEnumerable<T> : EnumerableQuery<T>, IAsyncEnumerable<T>, IQueryable<T>
+{
+    public TestAsyncEnumerable(IEnumerable<T> enumerable)
+        : base(enumerable)
+    { }
+
+    public TestAsyncEnumerable(Expression expression)
+        : base(expression)
+    { }
+
+    public IAsyncEnumerator<T> GetAsyncEnumerator(CancellationToken cancellationToken = default)
+    {
+        return new TestAsyncEnumerator<T>(this.AsEnumerable().GetEnumerator());
+    }
+
+    IQueryProvider IQueryable.Provider => new TestAsyncQueryProvider<T>(this);
+}
+
+public class TestAsyncEnumerator<T> : IAsyncEnumerator<T>
+{
+    private readonly IEnumerator<T> _inner;
+
+    public TestAsyncEnumerator(IEnumerator<T> inner)
+    {
+        _inner = inner;
+    }
+
+    public T Current => _inner.Current;
+
+    public ValueTask DisposeAsync()
+    {
+        _inner.Dispose();
+        return ValueTask.CompletedTask;
+    }
+
+    public ValueTask<bool> MoveNextAsync()
+    {
+        return ValueTask.FromResult(_inner.MoveNext());
+    }
+}

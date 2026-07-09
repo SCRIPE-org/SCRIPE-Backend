@@ -38,18 +38,21 @@ public sealed class DeleteApiKeyCommandHandler : IRequestHandler<DeleteApiKeyCom
         if (key == null || key.TenantId != request.TenantId)
             return Result.Failure(Error.NotFound("API key not found."));
 
-        // Hard-delete logs and stats first via repositories to respect Clean Architecture boundaries
-        await _usageLogRepository.AsQueryable()
+        // Fetch and delete associated telemetry records using Repository patterns for mockability in tests
+        var logs = await _usageLogRepository.AsQueryable()
             .Where(l => l.ApiKeyId == request.KeyId)
-            .ExecuteDeleteAsync(ct);
+            .ToListAsync(ct);
+        _usageLogRepository.DeleteRange(logs);
 
-        await _dailyStatsRepository.AsQueryable()
+        var stats = await _dailyStatsRepository.AsQueryable()
             .Where(s => s.ApiKeyId == request.KeyId)
-            .ExecuteDeleteAsync(ct);
+            .ToListAsync(ct);
+        _dailyStatsRepository.DeleteRange(stats);
 
-        await _scopeChangeLogRepository.AsQueryable()
+        var scopeChanges = await _scopeChangeLogRepository.AsQueryable()
             .Where(s => s.ApiKeyId == request.KeyId)
-            .ExecuteDeleteAsync(ct);
+            .ToListAsync(ct);
+        _scopeChangeLogRepository.DeleteRange(scopeChanges);
 
         // Hard-delete the key itself via write repository
         _apiKeyRepository.Delete(key);
