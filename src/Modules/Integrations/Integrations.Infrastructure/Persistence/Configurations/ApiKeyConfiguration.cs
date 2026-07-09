@@ -14,7 +14,12 @@ public class ApiKeyConfiguration : IEntityTypeConfiguration<ApiKey>
         builder.Property(x => x.Name).HasMaxLength(100).IsRequired();
         builder.Property(x => x.Prefix).HasMaxLength(10).IsRequired();
         builder.Property(x => x.KeyHash).HasMaxLength(100).IsRequired();
-        builder.Property(x => x.Scopes).HasMaxLength(1000).IsRequired();
+        
+        // Unbounded Scopes to handle arbitrarily large numbers of permissions across all providers:
+        // - SQL Server: nvarchar(max)
+        // - PostgreSQL: text
+        // - Oracle: nclob/clob
+        builder.Property(x => x.Scopes).IsRequired();
 
         builder.HasIndex(x => x.KeyHash).IsUnique();
         builder.HasIndex(x => x.TenantId);

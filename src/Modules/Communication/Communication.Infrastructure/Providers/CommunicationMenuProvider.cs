@@ -23,35 +23,57 @@ public sealed class CommunicationMenuProvider : IModuleMenuProvider
     public string ModuleName => "Communication";
 
     public WorkspaceDefinition Workspace => new(
-        Key: "communication",
-        NameEn: "Communication",
-        NameAr: "الاتصالات",
-        Icon: "LayoutGrid",
-        SortOrder: 10,
-        ColorHue: 205,
-        ColorChroma: 0.18,
-        Type: WorkspaceType.Module,
-        ContextScope: WorkspaceContextScope.TenantOnly
-        ,
-        FeatureFlag: "Communication.Access"
-        ,
-        HomeRoute: "/communication"
-                    );
+        Key: "admin",
+        NameEn: "Administration",
+        NameAr: "الإدارة",
+        Icon: "ShieldCheck",
+        SortOrder: 1,
+        ColorHue: 270,
+        ColorChroma: 0.22,
+        HomeRoute: "/overview"
+    );
 
     public IReadOnlyList<MenuItemDefinition> GetMenuItems() =>
         new List<MenuItemDefinition>
         {
             // ═══════════════════════════════════════════════════
-            //  GROUP:  Management
+            //  GROUP: Communication
             // ═══════════════════════════════════════════════════
             new(
                 Slug: "communication-group",
                 NameEn: "Communication",
                 NameAr: "الاتصالات",
-                Icon: "LayoutGrid",
-                SortOrder: 1,
+                Icon: "Mail",
+                SortOrder: 5,
                 Children: new List<MenuItemDefinition>
                 {
+                    new(
+                        Slug: "email-composer",
+                        NameEn: "Email Composer",
+                        NameAr: "محرر البريد الإلكتروني",
+                        Route: "/communication/message-composer",
+                        Icon: "Mail",
+                        SortOrder: 1,
+                        Resource: "emails"
+                    ),
+                    new(
+                        Slug: "notifications-page",
+                        NameEn: "Notification Sender",
+                        NameAr: "مُرسل الإشعارات",
+                        Route: "/communication/notifications",
+                        Icon: "Bell",
+                        SortOrder: 2,
+                        Resource: "notifications"
+                    ),
+                    new(
+                        Slug: "message-templates",
+                        NameEn: "Message Templates",
+                        NameAr: "قوالب الرسائل",
+                        Route: "/communication/templates",
+                        Icon: "FileText",
+                        SortOrder: 3,
+                        Resource: "message_templates"
+                    )
                 }.AsReadOnly()
             ),
         }.AsReadOnly();

@@ -392,8 +392,7 @@ namespace Integrations.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("Scopes")
                         .IsRequired()
-                        .HasMaxLength(1000)
-                        .HasColumnType("VARCHAR2(1000)")
+                        .HasColumnType("CLOB")
                         .HasColumnName("SCOPES");
 
                     b.Property<Guid>("TenantId")

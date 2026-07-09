@@ -69,11 +69,10 @@ public static class DependencyInjection
         // Register module seeder for CLI seed command (scripe db seed)
         services.AddSingleton<IModuleSeeder, MediaModuleSeeder>();
 
-        // Register permission + menu providers (auto-discovered by DatabaseSeeder at startup)
-        // The DatabaseSeeder calls GetServices<IModulePermissionProvider>() and
-        // GetServices<IModuleMenuProvider>() — no manual edits to PermissionSeeder.cs needed.
+        // Register permission, menu, and feature providers (auto-discovered by DatabaseSeeder/FeatureSeeder at startup)
         services.AddSingleton<IModulePermissionProvider, MediaPermissionProvider>();
         services.AddSingleton<IModuleMenuProvider, MediaMenuProvider>();
+        services.AddSingleton<IModuleFeatureProvider, MediaFeatureProvider>();
 
         return services;
     }

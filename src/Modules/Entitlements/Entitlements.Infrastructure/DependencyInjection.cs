@@ -376,8 +376,6 @@ public static class DependencyInjection
         services.AddSingleton<IModuleMenuProvider, EntitlementsMenuProvider>();
         // EntitlementsFeatureProvider  → Entitlements.* + Compliance.* features
         services.AddSingleton<IModuleFeatureProvider, EntitlementsFeatureProvider>();
-        // PlatformCoreFeatureProvider  → Communication.* / Media.* / Plugins.* / Marketplace.*
-        services.AddSingleton<IModuleFeatureProvider, PlatformCoreFeatureProvider>();
 
         // Register module in the Module Registry
         services.AddSingleton<IModuleRegistration>(new EntitlementsModuleRegistration());

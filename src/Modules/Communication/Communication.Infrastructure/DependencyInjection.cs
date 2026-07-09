@@ -102,11 +102,10 @@ public static class DependencyInjection
         services.AddSingleton<IModuleSeeder>(sp => sp.GetRequiredService<CommunicationModuleSeeder>());
         services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<CommunicationModuleSeeder>());
 
-        // Register permission + menu providers (auto-discovered by DatabaseSeeder at startup)
-        // The DatabaseSeeder calls GetServices<IModulePermissionProvider>() and
-        // GetServices<IModuleMenuProvider>() — no manual edits to PermissionSeeder.cs needed.
+        // Register permission, menu, and feature providers (auto-discovered by DatabaseSeeder/FeatureSeeder at startup)
         services.AddSingleton<IModulePermissionProvider, CommunicationPermissionProvider>();
         services.AddSingleton<IModuleMenuProvider, CommunicationMenuProvider>();
+        services.AddSingleton<IModuleFeatureProvider, CommunicationFeatureProvider>();
 
         return services;
     }

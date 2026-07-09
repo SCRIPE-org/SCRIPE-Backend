@@ -23,39 +23,48 @@ public sealed class IntegrationsMenuProvider : IModuleMenuProvider
     public string ModuleName => "Integrations";
 
     public WorkspaceDefinition Workspace => new(
-        Key: "integrations",
-        NameEn: "Integrations",
-        NameAr: "Integrations",
-        Icon: "LayoutGrid",
-        SortOrder: 10,
-        ColorHue: 171,
-        ColorChroma: 0.18,
-        Type: WorkspaceType.Module,
-        ContextScope: WorkspaceContextScope.TenantOnly
-        ,
-        FeatureFlag: "Integrations.Access"
-        ,
-        HomeRoute: "/integrations"
-                    );
+        Key: "admin",
+        NameEn: "Administration",
+        NameAr: "الإدارة",
+        Icon: "ShieldCheck",
+        SortOrder: 1,
+        ColorHue: 270,
+        ColorChroma: 0.22,
+        HomeRoute: "/overview"
+    );
 
     public IReadOnlyList<MenuItemDefinition> GetMenuItems() =>
         new List<MenuItemDefinition>
         {
             // ═══════════════════════════════════════════════════
-            //  GROUP: Integration Management
+            //  GROUP: Integrations
             // ═══════════════════════════════════════════════════
             new(
                 Slug: "integrations-group",
                 NameEn: "Integrations",
-                NameAr: "Integrations",
-                Icon: "LayoutGrid",
-                SortOrder: 1,
+                NameAr: "التكاملات",
+                Icon: "Plug",
+                SortOrder: 6,
                 Children: new List<MenuItemDefinition>
                 {
-                    new(Slug: "integrations", NameEn: "Integrations",
-                        NameAr: "Integrations",
-                        Route: "/integrations", Icon: "List", SortOrder: 1,
-                        Resource: "integrations"),
+                    new(
+                        Slug: "webhooks",
+                        NameEn: "Webhooks",
+                        NameAr: "الويب هوك",
+                        Route: "/integrations/webhooks",
+                        Icon: "Webhook",
+                        SortOrder: 1,
+                        Resource: "webhooks"
+                    ),
+                    new(
+                        Slug: "apikeys",
+                        NameEn: "API Keys",
+                        NameAr: "مفاتيح API",
+                        Route: "/integrations/apikeys",
+                        Icon: "Key",
+                        SortOrder: 2,
+                        Resource: "apikeys"
+                    )
                 }.AsReadOnly()
             ),
         }.AsReadOnly();
