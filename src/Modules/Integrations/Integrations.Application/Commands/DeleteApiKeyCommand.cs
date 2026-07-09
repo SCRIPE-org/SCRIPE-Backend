@@ -1,6 +1,6 @@
 using AstraFlow.Mediator;
-using Core.Application.Common;
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using Core.Domain.Abstractions;
 using Integrations.Application.Abstractions;
 using Integrations.Domain.Entities;
@@ -23,7 +23,8 @@ public sealed class DeleteApiKeyCommandHandler : IRequestHandler<DeleteApiKeyCom
         IRepository<ApiKeyUsageLog, Guid> usageLogRepository,
         IRepository<ApiKeyDailyStats, Guid> dailyStatsRepository,
         IRepository<ApiKeyScopeChangeLog, Guid> scopeChangeLogRepository,
-        IIntegrationsUnitOfWork unitOfWork)
+        IIntegrationsUnitOfWork unitOfWork
+    )
     {
         _apiKeyRepository = apiKeyRepository;
         _usageLogRepository = usageLogRepository;
@@ -39,17 +40,20 @@ public sealed class DeleteApiKeyCommandHandler : IRequestHandler<DeleteApiKeyCom
             return Result.Failure(Error.NotFound("API key not found."));
 
         // Fetch and delete associated telemetry records using Repository patterns for mockability in tests
-        var logs = await _usageLogRepository.AsQueryable()
+        var logs = await _usageLogRepository
+            .AsQueryable()
             .Where(l => l.ApiKeyId == request.KeyId)
             .ToListAsync(ct);
         _usageLogRepository.DeleteRange(logs);
 
-        var stats = await _dailyStatsRepository.AsQueryable()
+        var stats = await _dailyStatsRepository
+            .AsQueryable()
             .Where(s => s.ApiKeyId == request.KeyId)
             .ToListAsync(ct);
         _dailyStatsRepository.DeleteRange(stats);
 
-        var scopeChanges = await _scopeChangeLogRepository.AsQueryable()
+        var scopeChanges = await _scopeChangeLogRepository
+            .AsQueryable()
             .Where(s => s.ApiKeyId == request.KeyId)
             .ToListAsync(ct);
         _scopeChangeLogRepository.DeleteRange(scopeChanges);
