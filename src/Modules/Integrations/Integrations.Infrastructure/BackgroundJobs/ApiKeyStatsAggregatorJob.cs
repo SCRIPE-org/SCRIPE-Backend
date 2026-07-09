@@ -1,0 +1,113 @@
+using Core.Infrastructure.BackgroundJobs;
+using Core.Application.Abstractions;
+using Integrations.Domain.Entities;
+using Integrations.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+
+namespace Integrations.Infrastructure.BackgroundJobs;
+
+/// <summary>
+/// Syncs Redis counters → ApiKey.TotalHits/TotalSuccessHits/TotalFailureHits.
+/// Also aggregates hourly logs into ApiKeyDailyStats.
+/// Default: every minute in dev; configurable via appsettings.json per-job override.
+/// </summary>
+public class ApiKeyStatsAggregatorJob(
+    IntegrationsDbContext db,
+    ICacheService cache,
+    ILogger<ApiKeyStatsAggregatorJob> logger) : IAutoRegisteredJob
+{
+    public string JobId => "integrations-stats-aggregator";
+    public string CronExpression => "* * * * *";  // every minute
+
+    public async Task ExecuteAsync(CancellationToken ct = default)
+    {
+        var keys = await db.Set<ApiKey>()
+            .Where(k => !k.IsDeleted && k.RevokedAt == null)
+            .AsNoTracking()
+            .Select(k => new { k.Id })
+            .ToListAsync(ct);
+
+        foreach (var keyRef in keys)
+        {
+            try
+            {
+                var id = keyRef.Id;
+                var now = DateTime.UtcNow;
+
+                // Read Redis counters
+                var totalHitsKey = $"hits:apikey:{id}:total";
+                var successHitsKey = $"hits:apikey:{id}:success";
+                var failureHitsKey = $"hits:apikey:{id}:failure";
+
+                // cache.GetAsync accepts `where T : class`. Since long is not a class, we fetch as string and parse.
+                var totalHitsStr = await cache.GetAsync<string>(totalHitsKey, ct);
+                var successHitsStr = await cache.GetAsync<string>(successHitsKey, ct);
+                var failureHitsStr = await cache.GetAsync<string>(failureHitsKey, ct);
+
+                var totalHits = totalHitsStr != null ? long.Parse(totalHitsStr) : 0L;
+                var successHits = successHitsStr != null ? long.Parse(successHitsStr) : 0L;
+                var failureHits = failureHitsStr != null ? long.Parse(failureHitsStr) : 0L;
+
+                if (totalHits == 0) continue;
+
+                // Update ApiKey counters
+                await db.Set<ApiKey>()
+                    .Where(k => k.Id == id)
+                    .ExecuteUpdateAsync(s => s
+                        .SetProperty(k => k.TotalHits, totalHits)
+                        .SetProperty(k => k.TotalSuccessHits, successHits)
+                        .SetProperty(k => k.TotalFailureHits, failureHits), ct);
+
+                // Upsert today's DailyStats from UsageLogs
+                var today = DateOnly.FromDateTime(now);
+                var dayStart = today.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+                var dayEnd = dayStart.AddDays(1);
+
+                var dayStats = await db.Set<ApiKeyUsageLog>()
+                    .Where(l => l.ApiKeyId == id && l.RequestedAt >= dayStart && l.RequestedAt < dayEnd)
+                    .GroupBy(_ => 1)
+                    .Select(g => new
+                    {
+                        Total = g.LongCount(),
+                        Success = g.LongCount(l => l.StatusCode >= 200 && l.StatusCode < 300),
+                        Failure = g.LongCount(l => l.StatusCode >= 400),
+                        AvgMs = g.Any() ? g.Average(l => (double)l.ResponseTimeMs) : 0.0
+                    })
+                    .FirstOrDefaultAsync(ct);
+
+                if (dayStats == null) continue;
+
+                var existing = await db.Set<ApiKeyDailyStats>()
+                    .FirstOrDefaultAsync(s => s.ApiKeyId == id && s.Date == today, ct);
+
+                if (existing == null)
+                {
+                    db.Set<ApiKeyDailyStats>().Add(new ApiKeyDailyStats
+                    {
+                        Id = Guid.NewGuid(),
+                        ApiKeyId = id,
+                        Date = today,
+                        TotalHits = dayStats.Total,
+                        SuccessHits = dayStats.Success,
+                        FailureHits = dayStats.Failure,
+                        AvgResponseTimeMs = Math.Round(dayStats.AvgMs, 2)
+                    });
+                }
+                else
+                {
+                    existing.TotalHits = dayStats.Total;
+                    existing.SuccessHits = dayStats.Success;
+                    existing.FailureHits = dayStats.Failure;
+                    existing.AvgResponseTimeMs = Math.Round(dayStats.AvgMs, 2);
+                }
+
+                await db.SaveChangesAsync(ct);
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Failed to aggregate stats for API key {KeyId}", keyRef.Id);
+            }
+        }
+    }
+}

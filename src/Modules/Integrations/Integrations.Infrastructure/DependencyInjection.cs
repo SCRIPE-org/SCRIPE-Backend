@@ -69,6 +69,23 @@ public static class DependencyInjection
         services.AddScoped<IAutoRegisteredJob>(sp =>
             sp.GetRequiredService<IntegrationsSoftDeleteCleanupJob>());
 
+        // Register new API Key background jobs (IAutoRegisteredJob — auto-discovered by all providers)
+        services.AddScoped<ApiKeyStatsAggregatorJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<ApiKeyStatsAggregatorJob>());
+
+        services.AddScoped<ApiKeyUsageLogCleanupJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<ApiKeyUsageLogCleanupJob>());
+
+        services.AddScoped<ApiKeyQuotaResetJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<ApiKeyQuotaResetJob>());
+
+        services.AddScoped<ApiKeyQuotaAlertJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<ApiKeyQuotaAlertJob>());
+
         // Register module in the Module Registry
         services.AddSingleton<IModuleRegistration>(new IntegrationsModuleRegistration());
 
