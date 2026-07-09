@@ -222,6 +222,29 @@ _currentUser = currentUser;
     }
 
     /// <summary>
+    /// Permanently delete an API key and all its logs (irreversible)
+    /// </summary>
+    [HttpDelete("apikeys/{id}/permanent")]
+    [PermissionRequired("apikeys.delete")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DeleteApiKeyPermanently(string id, CancellationToken ct = default)
+    {
+        if (!Guid.TryParse(id, out var keyId))
+        {
+            return BadRequest(new { error = "Invalid ID format." });
+        }
+
+        var tenantId = _currentUser.TenantId ?? Guid.Empty;
+        var command = new DeleteApiKeyCommand(keyId, tenantId);
+        var result = await _mediator.Send(command, ct);
+
+        return result.IsSuccess
+            ? NoContent()
+            : NotFound(new { error = result.Error.Message });
+    }
+
+    /// <summary>
     /// Get full detail of a single API key
     /// </summary>
     [HttpGet("apikeys/{id}")]

@@ -94,6 +94,16 @@ public sealed class IntegrationsPermissionProvider : IModulePermissionProvider
                 Category: "Integrations Management",
                 RequiredModule: "Integrations"
             ),
+            new(
+                Resource: "apikeys",
+                Action: "update",
+                DescriptionEn: "Update API key settings and rotate secrets.",
+                DescriptionAr: "تحديث إعدادات وتدوير أسرار مفتاح API.",
+                NameEn: "Update API Key",
+                NameAr: "تحديث مفتاح واجهة برمجة التطبيقات",
+                Category: "Integrations Management",
+                RequiredModule: "Integrations"
+            ),
             // ── Webhooks Management ──
             new(
                 Resource: "webhooks",
