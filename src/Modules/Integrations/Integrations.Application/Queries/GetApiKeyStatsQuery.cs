@@ -48,9 +48,21 @@ public sealed class GetApiKeyStatsQueryHandler : IRequestHandler<GetApiKeyStatsQ
         var currentMonthHits = currentMonthHitsStr != null ? long.Parse(currentMonthHitsStr) : 0L;
         var currentMinuteHits = currentMinuteHitsStr != null ? long.Parse(currentMinuteHitsStr) : 0L;
 
+        var totalHitsKey = $"hits:apikey:{keyId}:total";
+        var successHitsKey = $"hits:apikey:{keyId}:success";
+        var failureHitsKey = $"hits:apikey:{keyId}:failure";
+
+        var totalHitsStr = await _cache.GetAsync<string>(totalHitsKey, ct);
+        var successHitsStr = await _cache.GetAsync<string>(successHitsKey, ct);
+        var failureHitsStr = await _cache.GetAsync<string>(failureHitsKey, ct);
+
+        var totalHits = totalHitsStr != null ? long.Parse(totalHitsStr) : key.TotalHits;
+        var successHits = successHitsStr != null ? long.Parse(successHitsStr) : key.TotalSuccessHits;
+        var failureHits = failureHitsStr != null ? long.Parse(failureHitsStr) : key.TotalFailureHits;
+
         var effectiveRateLimit = key.RateLimitPerMinute ?? PlatformDefaultRateLimit;
-        var successRate = key.TotalHits > 0
-            ? (double)key.TotalSuccessHits / key.TotalHits * 100
+        var successRate = totalHits > 0
+            ? (double)successHits / totalHits * 100
             : 0;
 
         // Avg response time from daily stats
@@ -70,7 +82,7 @@ public sealed class GetApiKeyStatsQueryHandler : IRequestHandler<GetApiKeyStatsQ
             : 0;
 
         return Result<ApiKeyStatsResponse>.Success(new ApiKeyStatsResponse(
-            key.TotalHits, key.TotalSuccessHits, key.TotalFailureHits,
+            totalHits, successHits, failureHits,
             Math.Round(successRate, 1),
             Math.Round(avgResponseMs, 1),
             key.LastUsedAt, key.LastUsedFromIp,

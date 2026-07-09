@@ -12,7 +12,7 @@ namespace API.Middleware;
 /// Writes to ApiKeyUsageLogs + updates Redis rate/quota counters atomically.
 /// Only runs for requests authenticated via API key (X-API-Key header present).
 /// </summary>
-public class ApiKeyUsageMiddleware(RequestDelegate next)
+public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider serviceProvider)
 {
     public async Task InvokeAsync(HttpContext context, IntegrationsDbContext db, ICacheService cache, IAdminPermissionCache permissionCache)
     {
@@ -118,7 +118,7 @@ public class ApiKeyUsageMiddleware(RequestDelegate next)
                     await IncrementAsync(cache, $"hits:apikey:{apiKey.Id}:failure");
 
                 // Write usage log
-                using var scope = context.RequestServices.CreateScope();
+                using var scope = serviceProvider.CreateScope();
                 var scopedDb = scope.ServiceProvider.GetRequiredService<IntegrationsDbContext>();
                 scopedDb.Set<ApiKeyUsageLog>().Add(new ApiKeyUsageLog
                 {
