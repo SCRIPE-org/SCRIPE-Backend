@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Integrations.Application.Commands;
 
-public record DeleteApiKeyCommand(Guid KeyId, Guid TenantId) : ICommand;
+public record DeleteApiKeyCommand(string KeyId, Guid TenantId) : ICommand;
 
 public sealed class DeleteApiKeyCommandHandler : IRequestHandler<DeleteApiKeyCommand, Result>
 {
@@ -17,13 +17,15 @@ public sealed class DeleteApiKeyCommandHandler : IRequestHandler<DeleteApiKeyCom
     private readonly IRepository<ApiKeyDailyStats, Guid> _dailyStatsRepository;
     private readonly IRepository<ApiKeyScopeChangeLog, Guid> _scopeChangeLogRepository;
     private readonly IIntegrationsUnitOfWork _unitOfWork;
+    private readonly IIdEncryptionService _idEncryption;
 
     public DeleteApiKeyCommandHandler(
         IRepository<ApiKey, Guid> apiKeyRepository,
         IRepository<ApiKeyUsageLog, Guid> usageLogRepository,
         IRepository<ApiKeyDailyStats, Guid> dailyStatsRepository,
         IRepository<ApiKeyScopeChangeLog, Guid> scopeChangeLogRepository,
-        IIntegrationsUnitOfWork unitOfWork
+        IIntegrationsUnitOfWork unitOfWork,
+        IIdEncryptionService idEncryption
     )
     {
         _apiKeyRepository = apiKeyRepository;
@@ -31,30 +33,35 @@ public sealed class DeleteApiKeyCommandHandler : IRequestHandler<DeleteApiKeyCom
         _dailyStatsRepository = dailyStatsRepository;
         _scopeChangeLogRepository = scopeChangeLogRepository;
         _unitOfWork = unitOfWork;
+        _idEncryption = idEncryption;
     }
 
     public async Task<Result> Handle(DeleteApiKeyCommand request, CancellationToken ct)
     {
-        var key = await _apiKeyRepository.GetByIdAsync(request.KeyId, ct);
+        var keyId = _idEncryption.Decrypt(request.KeyId);
+        if (keyId == Guid.Empty)
+            return Result.Failure(Error.NotFound("API key not found."));
+
+        var key = await _apiKeyRepository.GetByIdAsync(keyId, ct);
         if (key == null || key.TenantId != request.TenantId)
             return Result.Failure(Error.NotFound("API key not found."));
 
         // Fetch and delete associated telemetry records using Repository patterns for mockability in tests
         var logs = await _usageLogRepository
             .AsQueryable()
-            .Where(l => l.ApiKeyId == request.KeyId)
+            .Where(l => l.ApiKeyId == keyId)
             .ToListAsync(ct);
         _usageLogRepository.DeleteRange(logs);
 
         var stats = await _dailyStatsRepository
             .AsQueryable()
-            .Where(s => s.ApiKeyId == request.KeyId)
+            .Where(s => s.ApiKeyId == keyId)
             .ToListAsync(ct);
         _dailyStatsRepository.DeleteRange(stats);
 
         var scopeChanges = await _scopeChangeLogRepository
             .AsQueryable()
-            .Where(s => s.ApiKeyId == request.KeyId)
+            .Where(s => s.ApiKeyId == keyId)
             .ToListAsync(ct);
         _scopeChangeLogRepository.DeleteRange(scopeChanges);
 

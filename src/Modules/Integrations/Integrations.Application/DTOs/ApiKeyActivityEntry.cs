@@ -1,7 +1,7 @@
 namespace Integrations.Application.DTOs;
 
 public sealed record ApiKeyActivityEntry(
-    Guid Id,
+    string Id,
     string Endpoint,
     string Method,
     int StatusCode,

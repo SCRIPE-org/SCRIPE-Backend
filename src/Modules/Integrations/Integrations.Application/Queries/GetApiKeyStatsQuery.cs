@@ -8,33 +8,39 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Integrations.Application.Queries;
 
-public record GetApiKeyStatsQuery(Guid KeyId, Guid TenantId) : IQuery<Result<ApiKeyStatsResponse>>;
+public record GetApiKeyStatsQuery(string KeyId, Guid TenantId) : IQuery<Result<ApiKeyStatsResponse>>;
 
 public sealed class GetApiKeyStatsQueryHandler : IRequestHandler<GetApiKeyStatsQuery, Result<ApiKeyStatsResponse>>
 {
     private readonly IRepository<ApiKey, Guid> _repository;
     private readonly ICacheService _cache;
+    private readonly IIdEncryptionService _idEncryption;
     private const int PlatformDefaultRateLimit = 100;
 
-    public GetApiKeyStatsQueryHandler(IRepository<ApiKey, Guid> repository, ICacheService cache)
+    public GetApiKeyStatsQueryHandler(IRepository<ApiKey, Guid> repository, ICacheService cache, IIdEncryptionService idEncryption)
     {
         _repository = repository;
         _cache = cache;
+        _idEncryption = idEncryption;
     }
 
     public async Task<Result<ApiKeyStatsResponse>> Handle(GetApiKeyStatsQuery request, CancellationToken ct)
     {
+        var keyId = _idEncryption.Decrypt(request.KeyId);
+        if (keyId == Guid.Empty)
+            return Result.Failure<ApiKeyStatsResponse>(Error.NotFound("API key not found."));
+
         var key = await _repository.AsQueryable()
             .Include(k => k.DailyStats)
-            .FirstOrDefaultAsync(k => k.Id == request.KeyId, ct);
+            .FirstOrDefaultAsync(k => k.Id == keyId, ct);
 
         if (key == null || key.TenantId != request.TenantId)
             return Result.Failure<ApiKeyStatsResponse>(Error.NotFound("API key not found."));
 
         // Read Redis counters (atomic)
         var now = DateTime.UtcNow;
-        var monthKey = $"quota:apikey:{request.KeyId}:{now.Year}:{now.Month}";
-        var minuteKey = $"ratelimit:apikey:{request.KeyId}:{now:yyyyMMddHHmm}";
+        var monthKey = $"quota:apikey:{keyId}:{now.Year}:{now.Month}";
+        var minuteKey = $"ratelimit:apikey:{keyId}:{now:yyyyMMddHHmm}";
 
         var currentMonthHitsStr = await _cache.GetAsync<string>(monthKey, ct);
         var currentMinuteHitsStr = await _cache.GetAsync<string>(minuteKey, ct);

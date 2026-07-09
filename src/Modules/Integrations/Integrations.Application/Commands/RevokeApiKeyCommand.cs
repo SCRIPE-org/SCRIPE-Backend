@@ -7,22 +7,28 @@ using Integrations.Domain.Entities;
 
 namespace Integrations.Application.Commands;
 
-public record RevokeApiKeyCommand(Guid TenantId, Guid KeyId) : ICommand;
+public record RevokeApiKeyCommand(Guid TenantId, string KeyId) : ICommand;
 
 public sealed class RevokeApiKeyCommandHandler : IRequestHandler<RevokeApiKeyCommand, Result>
 {
     private readonly IRepository<ApiKey, Guid> _repository;
     private readonly IIntegrationsUnitOfWork _unitOfWork;
+    private readonly IIdEncryptionService _idEncryption;
 
-    public RevokeApiKeyCommandHandler(IRepository<ApiKey, Guid> repository, IIntegrationsUnitOfWork unitOfWork)
+    public RevokeApiKeyCommandHandler(IRepository<ApiKey, Guid> repository, IIntegrationsUnitOfWork unitOfWork, IIdEncryptionService idEncryption)
     {
         _repository = repository;
         _unitOfWork = unitOfWork;
+        _idEncryption = idEncryption;
     }
 
     public async Task<Result> Handle(RevokeApiKeyCommand request, CancellationToken ct)
     {
-        var key = await _repository.GetByIdAsync(request.KeyId, ct);
+        var keyId = _idEncryption.Decrypt(request.KeyId);
+        if (keyId == Guid.Empty)
+            return Result.Failure(Error.NotFound("API Key not found."));
+
+        var key = await _repository.GetByIdAsync(keyId, ct);
         if (key == null || key.TenantId != request.TenantId)
         {
             return Result.Failure(Error.NotFound("API Key not found."));

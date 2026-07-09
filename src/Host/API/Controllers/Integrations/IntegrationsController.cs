@@ -209,13 +209,8 @@ public class IntegrationsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> RevokeApiKey(string id, CancellationToken ct = default)
     {
-        if (!Guid.TryParse(id, out var keyId))
-        {
-            return BadRequest(new { error = "Invalid ID format." });
-        }
-
         var tenantId = _currentUser.TenantId ?? Guid.Empty;
-        var command = new RevokeApiKeyCommand(tenantId, keyId);
+        var command = new RevokeApiKeyCommand(tenantId, id);
         var result = await _mediator.Send(command, ct);
 
         return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
@@ -233,13 +228,8 @@ public class IntegrationsController : ControllerBase
         CancellationToken ct = default
     )
     {
-        if (!Guid.TryParse(id, out var keyId))
-        {
-            return BadRequest(new { error = "Invalid ID format." });
-        }
-
         var tenantId = _currentUser.TenantId ?? Guid.Empty;
-        var command = new DeleteApiKeyCommand(keyId, tenantId);
+        var command = new DeleteApiKeyCommand(id, tenantId);
         var result = await _mediator.Send(command, ct);
 
         return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
@@ -254,11 +244,8 @@ public class IntegrationsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetApiKey(string id, CancellationToken ct = default)
     {
-        if (!Guid.TryParse(id, out var keyId))
-            return BadRequest(new { error = "Invalid ID format." });
-
         var tenantId = _currentUser.TenantId ?? Guid.Empty;
-        var query = new GetApiKeyByIdQuery(keyId, tenantId);
+        var query = new GetApiKeyByIdQuery(id, tenantId);
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
@@ -278,15 +265,12 @@ public class IntegrationsController : ControllerBase
         CancellationToken ct = default
     )
     {
-        if (!Guid.TryParse(id, out var keyId))
-            return BadRequest(new { error = "Invalid ID format." });
-
         var tenantId = _currentUser.TenantId ?? Guid.Empty;
         var userId = _currentUser.Id?.ToString() ?? string.Empty;
         var userName = _currentUser.Username ?? string.Empty;
 
         var command = new UpdateApiKeyCommand(
-            keyId,
+            id,
             tenantId,
             request.Name,
             request.Description,
@@ -318,11 +302,8 @@ public class IntegrationsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> RotateApiKey(string id, CancellationToken ct = default)
     {
-        if (!Guid.TryParse(id, out var keyId))
-            return BadRequest(new { error = "Invalid ID format." });
-
         var tenantId = _currentUser.TenantId ?? Guid.Empty;
-        var command = new RotateApiKeyCommand(keyId, tenantId);
+        var command = new RotateApiKeyCommand(id, tenantId);
         var result = await _mediator.Send(command, ct);
 
         return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
@@ -336,11 +317,8 @@ public class IntegrationsController : ControllerBase
     [ProducesResponseType(typeof(ApiKeyStatsResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetApiKeyStats(string id, CancellationToken ct = default)
     {
-        if (!Guid.TryParse(id, out var keyId))
-            return BadRequest(new { error = "Invalid ID format." });
-
         var tenantId = _currentUser.TenantId ?? Guid.Empty;
-        var query = new GetApiKeyStatsQuery(keyId, tenantId);
+        var query = new GetApiKeyStatsQuery(id, tenantId);
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
@@ -362,9 +340,6 @@ public class IntegrationsController : ControllerBase
         CancellationToken ct = default
     )
     {
-        if (!Guid.TryParse(id, out var keyId))
-            return BadRequest(new { error = "Invalid ID format." });
-
         var now = DateTime.UtcNow;
         var start = startDate ?? now.AddHours(-24);
         var end = endDate ?? now;
@@ -372,7 +347,7 @@ public class IntegrationsController : ControllerBase
 
         var tenantId = _currentUser.TenantId ?? Guid.Empty;
         var query = new GetApiKeyChartDataQuery(
-            keyId,
+            id,
             tenantId,
             gran,
             start,
@@ -405,13 +380,10 @@ public class IntegrationsController : ControllerBase
         CancellationToken ct = default
     )
     {
-        if (!Guid.TryParse(id, out var keyId))
-            return BadRequest(new { error = "Invalid ID format." });
-
         pageSize = Math.Min(pageSize, 100);
         var tenantId = _currentUser.TenantId ?? Guid.Empty;
         var query = new GetApiKeyActivityQuery(
-            keyId,
+            id,
             tenantId,
             page,
             pageSize,

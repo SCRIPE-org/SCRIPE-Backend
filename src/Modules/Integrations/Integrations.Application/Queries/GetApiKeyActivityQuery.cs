@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Integrations.Application.Queries;
 
 public record GetApiKeyActivityQuery(
-    Guid KeyId,
+    string KeyId,
     Guid TenantId,
     int Page,
     int PageSize,
@@ -25,24 +25,31 @@ public sealed class GetApiKeyActivityQueryHandler
 {
     private readonly IRepository<ApiKey, Guid> _keyRepo;
     private readonly IRepository<ApiKeyUsageLog, Guid> _logRepo;
+    private readonly IIdEncryptionService _idEncryption;
 
     public GetApiKeyActivityQueryHandler(
         IRepository<ApiKey, Guid> keyRepo,
-        IRepository<ApiKeyUsageLog, Guid> logRepo)
+        IRepository<ApiKeyUsageLog, Guid> logRepo,
+        IIdEncryptionService idEncryption)
     {
         _keyRepo = keyRepo;
         _logRepo = logRepo;
+        _idEncryption = idEncryption;
     }
 
     public async Task<Result<PagedResult<ApiKeyActivityEntry>>> Handle(
         GetApiKeyActivityQuery request, CancellationToken ct)
     {
-        var key = await _keyRepo.GetByIdAsync(request.KeyId, ct);
+        var keyId = _idEncryption.Decrypt(request.KeyId);
+        if (keyId == Guid.Empty)
+            return Result.Failure<PagedResult<ApiKeyActivityEntry>>(Error.NotFound("API key not found."));
+
+        var key = await _keyRepo.GetByIdAsync(keyId, ct);
         if (key == null || key.TenantId != request.TenantId)
             return Result.Failure<PagedResult<ApiKeyActivityEntry>>(Error.NotFound("API key not found."));
 
         var query = _logRepo.AsQueryable()
-            .Where(l => l.ApiKeyId == request.KeyId)
+            .Where(l => l.ApiKeyId == keyId)
             .AsNoTracking();
 
         if (!string.IsNullOrWhiteSpace(request.EndpointFilter))
@@ -57,14 +64,16 @@ public sealed class GetApiKeyActivityQueryHandler
             query = query.Where(l => l.RequestedAt <= request.EndDate.Value);
 
         var totalCount = await query.CountAsync(ct);
-        var items = await query
+        var dbItems = await query
             .OrderByDescending(l => l.RequestedAt)
             .Skip((request.Page - 1) * request.PageSize)
             .Take(request.PageSize)
-            .Select(l => new ApiKeyActivityEntry(
-                l.Id, l.Endpoint, l.Method, l.StatusCode,
-                l.ResponseTimeMs, l.IpAddress, l.RequestedAt))
             .ToListAsync(ct);
+
+        var items = dbItems.Select(l => new ApiKeyActivityEntry(
+            _idEncryption.Encrypt(l.Id), l.Endpoint, l.Method, l.StatusCode,
+            l.ResponseTimeMs, l.IpAddress, l.RequestedAt))
+            .ToList();
 
         var result = new PagedResult<ApiKeyActivityEntry>(items, totalCount, request.Page, request.PageSize);
         return Result<PagedResult<ApiKeyActivityEntry>>.Success(result);

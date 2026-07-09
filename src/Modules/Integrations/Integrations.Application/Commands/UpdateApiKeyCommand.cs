@@ -8,7 +8,7 @@ using Integrations.Domain.Entities;
 namespace Integrations.Application.Commands;
 
 public record UpdateApiKeyCommand(
-    Guid KeyId,
+    string KeyId,
     Guid TenantId,
     string? Name,
     string? Description,
@@ -28,20 +28,27 @@ public sealed class UpdateApiKeyCommandHandler : IRequestHandler<UpdateApiKeyCom
     private readonly IRepository<ApiKey, Guid> _repository;
     private readonly IRepository<ApiKeyScopeChangeLog, Guid> _scopeLogRepo;
     private readonly IIntegrationsUnitOfWork _unitOfWork;
+    private readonly IIdEncryptionService _idEncryption;
 
     public UpdateApiKeyCommandHandler(
         IRepository<ApiKey, Guid> repository,
         IRepository<ApiKeyScopeChangeLog, Guid> scopeLogRepo,
-        IIntegrationsUnitOfWork unitOfWork)
+        IIntegrationsUnitOfWork unitOfWork,
+        IIdEncryptionService idEncryption)
     {
         _repository = repository;
         _scopeLogRepo = scopeLogRepo;
         _unitOfWork = unitOfWork;
+        _idEncryption = idEncryption;
     }
 
     public async Task<Result> Handle(UpdateApiKeyCommand request, CancellationToken ct)
     {
-        var key = await _repository.GetByIdAsync(request.KeyId, ct);
+        var keyId = _idEncryption.Decrypt(request.KeyId);
+        if (keyId == Guid.Empty)
+            return Result.Failure(Error.NotFound("API key not found."));
+
+        var key = await _repository.GetByIdAsync(keyId, ct);
         if (key == null || key.TenantId != request.TenantId)
             return Result.Failure(Error.NotFound("API key not found."));
         if (key.IsRevoked)

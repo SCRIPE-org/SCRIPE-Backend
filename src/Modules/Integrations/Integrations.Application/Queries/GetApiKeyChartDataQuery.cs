@@ -11,7 +11,7 @@ namespace Integrations.Application.Queries;
 public enum ChartGranularity { Hourly, Daily }
 
 public record GetApiKeyChartDataQuery(
-    Guid KeyId,
+    string KeyId,
     Guid TenantId,
     ChartGranularity Granularity,
     DateTime StartDate,
@@ -26,21 +26,28 @@ public sealed class GetApiKeyChartDataQueryHandler
     private readonly IRepository<ApiKey, Guid> _keyRepo;
     private readonly IRepository<ApiKeyUsageLog, Guid> _logRepo;
     private readonly IRepository<ApiKeyDailyStats, Guid> _statsRepo;
+    private readonly IIdEncryptionService _idEncryption;
 
     public GetApiKeyChartDataQueryHandler(
         IRepository<ApiKey, Guid> keyRepo,
         IRepository<ApiKeyUsageLog, Guid> logRepo,
-        IRepository<ApiKeyDailyStats, Guid> statsRepo)
+        IRepository<ApiKeyDailyStats, Guid> statsRepo,
+        IIdEncryptionService idEncryption)
     {
         _keyRepo = keyRepo;
         _logRepo = logRepo;
         _statsRepo = statsRepo;
+        _idEncryption = idEncryption;
     }
 
     public async Task<Result<IReadOnlyList<ApiKeyChartDataPoint>>> Handle(
         GetApiKeyChartDataQuery request, CancellationToken ct)
     {
-        var key = await _keyRepo.GetByIdAsync(request.KeyId, ct);
+        var keyId = _idEncryption.Decrypt(request.KeyId);
+        if (keyId == Guid.Empty)
+            return Result.Failure<IReadOnlyList<ApiKeyChartDataPoint>>(Error.NotFound("API key not found."));
+
+        var key = await _keyRepo.GetByIdAsync(keyId, ct);
         if (key == null || key.TenantId != request.TenantId)
             return Result.Failure<IReadOnlyList<ApiKeyChartDataPoint>>(Error.NotFound("API key not found."));
 
@@ -48,7 +55,7 @@ public sealed class GetApiKeyChartDataQueryHandler
         {
             // Read from ApiKeyUsageLogs and group by hour
             var logs = await _logRepo.AsQueryable()
-                .Where(l => l.ApiKeyId == request.KeyId
+                .Where(l => l.ApiKeyId == keyId
                          && l.RequestedAt >= request.StartDate
                          && l.RequestedAt <= request.EndDate)
                 .AsNoTracking()
@@ -77,7 +84,7 @@ public sealed class GetApiKeyChartDataQueryHandler
             var endDate = DateOnly.FromDateTime(request.EndDate);
 
             var stats = await _statsRepo.AsQueryable()
-                .Where(s => s.ApiKeyId == request.KeyId
+                .Where(s => s.ApiKeyId == keyId
                          && s.Date >= startDate
                          && s.Date <= endDate)
                 .AsNoTracking()

@@ -9,22 +9,28 @@ using Integrations.Domain.Entities;
 
 namespace Integrations.Application.Commands;
 
-public record RotateApiKeyCommand(Guid KeyId, Guid TenantId) : ICommand<CreateApiKeyResult>;
+public record RotateApiKeyCommand(string KeyId, Guid TenantId) : ICommand<CreateApiKeyResult>;
 
 public sealed class RotateApiKeyCommandHandler : IRequestHandler<RotateApiKeyCommand, Result<CreateApiKeyResult>>
 {
     private readonly IRepository<ApiKey, Guid> _repository;
     private readonly IIntegrationsUnitOfWork _unitOfWork;
+    private readonly IIdEncryptionService _idEncryption;
 
-    public RotateApiKeyCommandHandler(IRepository<ApiKey, Guid> repository, IIntegrationsUnitOfWork unitOfWork)
+    public RotateApiKeyCommandHandler(IRepository<ApiKey, Guid> repository, IIntegrationsUnitOfWork unitOfWork, IIdEncryptionService idEncryption)
     {
         _repository = repository;
         _unitOfWork = unitOfWork;
+        _idEncryption = idEncryption;
     }
 
     public async Task<Result<CreateApiKeyResult>> Handle(RotateApiKeyCommand request, CancellationToken ct)
     {
-        var key = await _repository.GetByIdAsync(request.KeyId, ct);
+        var keyId = _idEncryption.Decrypt(request.KeyId);
+        if (keyId == Guid.Empty)
+            return Result.Failure<CreateApiKeyResult>(Error.NotFound("API key not found."));
+
+        var key = await _repository.GetByIdAsync(keyId, ct);
         if (key == null || key.TenantId != request.TenantId)
             return Result.Failure<CreateApiKeyResult>(Error.NotFound("API key not found."));
         if (key.IsRevoked)
@@ -54,6 +60,6 @@ public sealed class RotateApiKeyCommandHandler : IRequestHandler<RotateApiKeyCom
 
         await _unitOfWork.SaveChangesAsync(ct);
 
-        return Result<CreateApiKeyResult>.Success(new CreateApiKeyResult(plainTextKey, key.Id));
+        return Result<CreateApiKeyResult>.Success(new CreateApiKeyResult(plainTextKey, _idEncryption.Encrypt(key.Id)));
     }
 }

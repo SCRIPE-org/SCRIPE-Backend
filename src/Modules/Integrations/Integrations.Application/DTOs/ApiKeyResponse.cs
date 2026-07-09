@@ -1,7 +1,7 @@
 namespace Integrations.Application.DTOs;
 
 public sealed record ApiKeyResponse(
-    Guid Id,
+    string Id,
     string Name,
     string Prefix,
     string Scopes,

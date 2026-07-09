@@ -11,17 +11,19 @@ namespace Integrations.Application.Commands;
 
 public record CreateApiKeyCommand(Guid TenantId, string Name, string Scopes, int? ExpiryDays) : ICommand<CreateApiKeyResult>;
 
-public record CreateApiKeyResult(string PlainTextKey, Guid Id);
+public record CreateApiKeyResult(string PlainTextKey, string Id);
 
 public sealed class CreateApiKeyCommandHandler : IRequestHandler<CreateApiKeyCommand, Result<CreateApiKeyResult>>
 {
     private readonly IRepository<ApiKey, Guid> _repository;
     private readonly IIntegrationsUnitOfWork _unitOfWork;
+    private readonly IIdEncryptionService _idEncryption;
 
-    public CreateApiKeyCommandHandler(IRepository<ApiKey, Guid> repository, IIntegrationsUnitOfWork unitOfWork)
+    public CreateApiKeyCommandHandler(IRepository<ApiKey, Guid> repository, IIntegrationsUnitOfWork unitOfWork, IIdEncryptionService idEncryption)
     {
         _repository = repository;
         _unitOfWork = unitOfWork;
+        _idEncryption = idEncryption;
     }
 
     public async Task<Result<CreateApiKeyResult>> Handle(CreateApiKeyCommand request, CancellationToken ct)
@@ -67,6 +69,6 @@ public sealed class CreateApiKeyCommandHandler : IRequestHandler<CreateApiKeyCom
         await _repository.AddAsync(apiKey, ct);
         await _unitOfWork.SaveChangesAsync(ct);
 
-        return Result<CreateApiKeyResult>.Success(new CreateApiKeyResult(plainTextKey, apiKey.Id));
+        return Result<CreateApiKeyResult>.Success(new CreateApiKeyResult(plainTextKey, _idEncryption.Encrypt(apiKey.Id)));
     }
 }

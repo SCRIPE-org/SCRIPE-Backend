@@ -13,10 +13,12 @@ public record GetApiKeysQuery(Guid TenantId, int Page, int PageSize) : IQuery<Re
 public sealed class GetApiKeysQueryHandler : IRequestHandler<GetApiKeysQuery, Result<PagedResult<ApiKeyResponse>>>
 {
     private readonly IRepository<ApiKey, Guid> _repository;
+    private readonly IIdEncryptionService _idEncryption;
 
-    public GetApiKeysQueryHandler(IRepository<ApiKey, Guid> repository)
+    public GetApiKeysQueryHandler(IRepository<ApiKey, Guid> repository, IIdEncryptionService idEncryption)
     {
         _repository = repository;
+        _idEncryption = idEncryption;
     }
 
     public async Task<Result<PagedResult<ApiKeyResponse>>> Handle(GetApiKeysQuery request, CancellationToken ct)
@@ -27,20 +29,21 @@ public sealed class GetApiKeysQueryHandler : IRequestHandler<GetApiKeysQuery, Re
             .OrderByDescending(x => x.CreatedAt);
 
         var total = await query.CountAsync(ct);
-        var items = await query
+        var dbItems = await query
             .Skip((request.Page - 1) * request.PageSize)
             .Take(request.PageSize)
-            .Select(x => new ApiKeyResponse(
-                x.Id,
-                x.Name,
-                x.Prefix,
-                x.Scopes,
-                x.ExpiresAt,
-                x.RevokedAt,
-                x.IsActive,
-                x.CreatedAt
-            ))
             .ToListAsync(ct);
+
+        var items = dbItems.Select(x => new ApiKeyResponse(
+            _idEncryption.Encrypt(x.Id),
+            x.Name,
+            x.Prefix,
+            x.Scopes,
+            x.ExpiresAt,
+            x.RevokedAt,
+            x.IsActive,
+            x.CreatedAt
+        )).ToList();
 
         var result = new PagedResult<ApiKeyResponse>(items, total, request.Page, request.PageSize);
         return Result<PagedResult<ApiKeyResponse>>.Success(result);

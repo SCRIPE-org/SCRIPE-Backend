@@ -23,13 +23,23 @@ public sealed class ApiKeyCommandsAndQueriesTests
     private readonly IRepository<ApiKeyScopeChangeLog, Guid> _scopeLogRepo = Substitute.For<IRepository<ApiKeyScopeChangeLog, Guid>>();
     private readonly IIntegrationsUnitOfWork _unitOfWork = Substitute.For<IIntegrationsUnitOfWork>();
     private readonly ICacheService _cache = Substitute.For<ICacheService>();
+    private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
+
+    public ApiKeyCommandsAndQueriesTests()
+    {
+        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(x => x.Arg<Guid>().ToString());
+        _idEncryption.Decrypt(Arg.Any<string>()).Returns(x => {
+            var s = x.Arg<string>();
+            return Guid.TryParse(s, out var g) ? g : Guid.Empty;
+        });
+    }
 
     [Fact]
     public async Task Handle_CreateApiKey_ShouldGeneratePlainTextKeyAndHashSuccessfully()
     {
         // Arrange
         var command = new CreateApiKeyCommand(Guid.NewGuid(), "Test Key", "apikeys.view", 30);
-        var handler = new CreateApiKeyCommandHandler(_apiKeyRepo, _unitOfWork);
+        var handler = new CreateApiKeyCommandHandler(_apiKeyRepo, _unitOfWork, _idEncryption);
 
         // Act
         var result = await handler.Handle(command, CancellationToken.None);
@@ -37,7 +47,7 @@ public sealed class ApiKeyCommandsAndQueriesTests
         // Assert
         result.IsSuccess.Should().BeTrue();
         result.Value.PlainTextKey.Should().StartWith("sc_live_");
-        result.Value.Id.Should().NotBeEmpty();
+        result.Value.Id.Should().NotBeNullOrEmpty();
 
         await _apiKeyRepo.Received(1).AddAsync(Arg.Any<ApiKey>(), Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -62,11 +72,11 @@ public sealed class ApiKeyCommandsAndQueriesTests
         _apiKeyRepo.GetByIdAsync(keyId, Arg.Any<CancellationToken>()).Returns(existingKey);
 
         var command = new UpdateApiKeyCommand(
-            keyId, tenantId, "New Name", "New Desc", "apikeys.view,apikeys.create",
+            keyId.ToString(), tenantId, "New Name", "New Desc", "apikeys.view,apikeys.create",
             200, 15, 5000, 15, 90, "127.0.0.1", "user-123", "User Name"
         );
 
-        var handler = new UpdateApiKeyCommandHandler(_apiKeyRepo, _scopeLogRepo, _unitOfWork);
+        var handler = new UpdateApiKeyCommandHandler(_apiKeyRepo, _scopeLogRepo, _unitOfWork, _idEncryption);
 
         // Act
         var result = await handler.Handle(command, CancellationToken.None);
@@ -113,8 +123,8 @@ public sealed class ApiKeyCommandsAndQueriesTests
         };
 
         _apiKeyRepo.GetByIdAsync(keyId, Arg.Any<CancellationToken>()).Returns(existingKey);
-        var handler = new RotateApiKeyCommandHandler(_apiKeyRepo, _unitOfWork);
-        var command = new RotateApiKeyCommand(keyId, tenantId);
+        var handler = new RotateApiKeyCommandHandler(_apiKeyRepo, _unitOfWork, _idEncryption);
+        var command = new RotateApiKeyCommand(keyId.ToString(), tenantId);
 
         // Act
         var result = await handler.Handle(command, CancellationToken.None);
@@ -145,9 +155,9 @@ public sealed class ApiKeyCommandsAndQueriesTests
         _scopeLogRepo.AsQueryable().Returns(new TestAsyncEnumerable<ApiKeyScopeChangeLog>(new List<ApiKeyScopeChangeLog>()));
 
         var handler = new DeleteApiKeyCommandHandler(
-            _apiKeyRepo, _usageLogRepo, _dailyStatsRepo, _scopeLogRepo, _unitOfWork
+            _apiKeyRepo, _usageLogRepo, _dailyStatsRepo, _scopeLogRepo, _unitOfWork, _idEncryption
         );
-        var command = new DeleteApiKeyCommand(keyId, tenantId);
+        var command = new DeleteApiKeyCommand(keyId.ToString(), tenantId);
 
         // Act
         var result = await handler.Handle(command, CancellationToken.None);
@@ -179,8 +189,8 @@ public sealed class ApiKeyCommandsAndQueriesTests
         _apiKeyRepo.AsQueryable().Returns(new TestAsyncEnumerable<ApiKey>(new[] { existingKey }));
         _cache.GetAsync<string>(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns("1500");
 
-        var handler = new GetApiKeyStatsQueryHandler(_apiKeyRepo, _cache);
-        var query = new GetApiKeyStatsQuery(keyId, tenantId);
+        var handler = new GetApiKeyStatsQueryHandler(_apiKeyRepo, _cache, _idEncryption);
+        var query = new GetApiKeyStatsQuery(keyId.ToString(), tenantId);
 
         // Act
         var result = await handler.Handle(query, CancellationToken.None);
