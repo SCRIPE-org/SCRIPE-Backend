@@ -54,6 +54,39 @@ public sealed class ApiKeyCommandsAndQueriesTests
     }
 
     [Fact]
+    public async Task Handle_CreateApiKey_WithCustomQuotaAndSettings_ShouldMapPropertiesSuccessfully()
+    {
+        // Arrange
+        var tenantId = Guid.NewGuid();
+        var command = new CreateApiKeyCommand(
+            TenantId: tenantId,
+            Name: "Custom Settings Key",
+            Scopes: "apikeys.view",
+            ExpiryDays: 90,
+            Description: "Key for external analytics dashboard",
+            RateLimitPerMinute: 250,
+            MonthlyQuota: 50000,
+            IpWhitelist: "192.168.1.5, 10.0.0.0/24"
+        );
+        var handler = new CreateApiKeyCommandHandler(_apiKeyRepo, _unitOfWork, _idEncryption);
+
+        ApiKey? savedApiKey = null;
+        await _apiKeyRepo.AddAsync(Arg.Do<ApiKey>(key => savedApiKey = key), Arg.Any<CancellationToken>());
+
+        // Act
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        savedApiKey.Should().NotBeNull();
+        savedApiKey!.Name.Should().Be("Custom Settings Key");
+        savedApiKey.Description.Should().Be("Key for external analytics dashboard");
+        savedApiKey.RateLimitPerMinute.Should().Be(250);
+        savedApiKey.MonthlyQuota.Should().Be(50000);
+        savedApiKey.IpWhitelist.Should().Be("192.168.1.5, 10.0.0.0/24");
+    }
+
+    [Fact]
     public async Task Handle_UpdateApiKey_ShouldModifyFieldsAndLogScopeChange_WhenScopesAreDifferent()
     {
         // Arrange

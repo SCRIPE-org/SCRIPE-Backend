@@ -191,7 +191,11 @@ public class IntegrationsController : ControllerBase
             tenantId,
             request.Name,
             request.Scopes,
-            request.ExpiryDays
+            request.ExpiryDays,
+            request.Description,
+            request.RateLimitPerMinute,
+            request.MonthlyQuota,
+            request.IpWhitelist
         );
         var result = await _mediator.Send(command, ct);
 
@@ -399,7 +403,15 @@ public class IntegrationsController : ControllerBase
     }
 }
 
-public sealed record CreateApiKeyRequest(string Name, string Scopes, int? ExpiryDays);
+public sealed record CreateApiKeyRequest(
+    string Name,
+    string Scopes,
+    int? ExpiryDays,
+    string? Description = null,
+    int? RateLimitPerMinute = null,
+    int? MonthlyQuota = null,
+    string? IpWhitelist = null
+);
 
 public sealed record UpdateApiKeyRequest(
     string? Name,

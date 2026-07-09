@@ -9,7 +9,16 @@ using Integrations.Domain.Entities;
 
 namespace Integrations.Application.Commands;
 
-public record CreateApiKeyCommand(Guid TenantId, string Name, string Scopes, int? ExpiryDays) : ICommand<CreateApiKeyResult>;
+public record CreateApiKeyCommand(
+    Guid TenantId,
+    string Name,
+    string Scopes,
+    int? ExpiryDays,
+    string? Description = null,
+    int? RateLimitPerMinute = null,
+    int? MonthlyQuota = null,
+    string? IpWhitelist = null
+) : ICommand<CreateApiKeyResult>;
 
 public record CreateApiKeyResult(string PlainTextKey, string Id);
 
@@ -63,7 +72,11 @@ public sealed class CreateApiKeyCommandHandler : IRequestHandler<CreateApiKeyCom
             Scopes = request.Scopes,
             ExpiresAt = expiresAt,
             TenantId = request.TenantId,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTime.UtcNow,
+            Description = request.Description ?? string.Empty,
+            RateLimitPerMinute = request.RateLimitPerMinute,
+            MonthlyQuota = request.MonthlyQuota,
+            IpWhitelist = request.IpWhitelist
         };
 
         await _repository.AddAsync(apiKey, ct);
