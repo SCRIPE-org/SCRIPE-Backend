@@ -1,0 +1,27 @@
+using Integrations.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace Integrations.Infrastructure.Persistence.Configurations;
+
+public class ApiKeyScopeChangeLogConfiguration : IEntityTypeConfiguration<ApiKeyScopeChangeLog>
+{
+    public void Configure(EntityTypeBuilder<ApiKeyScopeChangeLog> builder)
+    {
+        builder.ToTable("ApiKeyScopeChangeLogs");
+
+        builder.HasKey(x => x.Id);
+
+        builder.Property(x => x.PreviousScopes).IsRequired();
+        builder.Property(x => x.NewScopes).IsRequired();
+        builder.Property(x => x.ChangedByUserId).HasMaxLength(100).IsRequired();
+        builder.Property(x => x.ChangedByUserName).HasMaxLength(100);
+
+        builder.HasIndex(x => new { x.ApiKeyId, x.ChangedAt });
+
+        builder.HasOne(x => x.ApiKey)
+               .WithMany(x => x.ScopeChangeLogs)
+               .HasForeignKey(x => x.ApiKeyId)
+               .OnDelete(DeleteBehavior.Cascade);
+    }
+}

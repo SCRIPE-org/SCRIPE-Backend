@@ -327,6 +327,14 @@ namespace Integrations.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("ID");
 
+                    b.Property<int>("AlertThresholdPercent")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("ALERTTHRESHOLDPERCENT");
+
+                    b.Property<int?>("BurstAllowancePercent")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("BURSTALLOWANCEPERCENT");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("CREATEDAT");
@@ -343,9 +351,19 @@ namespace Integrations.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("DELETEDBY");
 
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("DESCRIPTION");
+
                     b.Property<DateTime?>("ExpiresAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("EXPIRESAT");
+
+                    b.Property<string>("IpWhitelist")
+                        .HasColumnType("CLOB")
+                        .HasColumnName("IPWHITELIST");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
@@ -361,6 +379,15 @@ namespace Integrations.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(100)")
                         .HasColumnName("KEYHASH");
 
+                    b.Property<DateTime?>("LastUsedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("LASTUSEDAT");
+
+                    b.Property<string>("LastUsedFromIp")
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("LASTUSEDFROMIP");
+
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("MODIFIEDAT");
@@ -368,6 +395,10 @@ namespace Integrations.Infrastructure.Migrations.Oracle
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("MODIFIEDBY");
+
+                    b.Property<int?>("MonthlyQuota")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("MONTHLYQUOTA");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -386,6 +417,14 @@ namespace Integrations.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(10)")
                         .HasColumnName("PREFIX");
 
+                    b.Property<int>("QuotaResetDay")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("QUOTARESETDAY");
+
+                    b.Property<int?>("RateLimitPerMinute")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("RATELIMITPERMINUTE");
+
                     b.Property<DateTime?>("RevokedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("REVOKEDAT");
@@ -399,6 +438,18 @@ namespace Integrations.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("TENANTID");
 
+                    b.Property<long>("TotalFailureHits")
+                        .HasColumnType("NUMBER(19)")
+                        .HasColumnName("TOTALFAILUREHITS");
+
+                    b.Property<long>("TotalHits")
+                        .HasColumnType("NUMBER(19)")
+                        .HasColumnName("TOTALHITS");
+
+                    b.Property<long>("TotalSuccessHits")
+                        .HasColumnType("NUMBER(19)")
+                        .HasColumnName("TOTALSUCCESSHITS");
+
                     b.HasKey("Id");
 
                     b.HasIndex("KeyHash")
@@ -409,6 +460,209 @@ namespace Integrations.Infrastructure.Migrations.Oracle
                     b.HasIndex("TenantId", "Prefix");
 
                     b.ToTable("ApiKeys", (string)null);
+                });
+
+            modelBuilder.Entity("Integrations.Domain.Entities.ApiKeyDailyStats", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<Guid>("ApiKeyId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("APIKEYID");
+
+                    b.Property<double>("AvgResponseTimeMs")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("BINARY_DOUBLE")
+                        .HasColumnName("AVGRESPONSETIMEMS");
+
+                    b.Property<string>("Date")
+                        .IsRequired()
+                        .HasColumnType("NVARCHAR2(10)")
+                        .HasColumnName("DATE");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETEDAT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETEDBY");
+
+                    b.Property<long>("FailureHits")
+                        .HasColumnType("NUMBER(19)")
+                        .HasColumnName("FAILUREHITS");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISDELETED");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<long>("PeakHitsInHour")
+                        .HasColumnType("NUMBER(19)")
+                        .HasColumnName("PEAKHITSINHOUR");
+
+                    b.Property<long>("SuccessHits")
+                        .HasColumnType("NUMBER(19)")
+                        .HasColumnName("SUCCESSHITS");
+
+                    b.Property<long>("TotalHits")
+                        .HasColumnType("NUMBER(19)")
+                        .HasColumnName("TOTALHITS");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Date");
+
+                    b.HasIndex("ApiKeyId", "Date")
+                        .IsUnique();
+
+                    b.ToTable("ApiKeyDailyStats", (string)null);
+                });
+
+            modelBuilder.Entity("Integrations.Domain.Entities.ApiKeyScopeChangeLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<Guid>("ApiKeyId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("APIKEYID");
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CHANGEDAT");
+
+                    b.Property<string>("ChangedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("CHANGEDBYUSERID");
+
+                    b.Property<string>("ChangedByUserName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("CHANGEDBYUSERNAME");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETEDAT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETEDBY");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISDELETED");
+
+                    b.Property<string>("NewScopes")
+                        .IsRequired()
+                        .HasColumnType("CLOB")
+                        .HasColumnName("NEWSCOPES");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<string>("PreviousScopes")
+                        .IsRequired()
+                        .HasColumnType("CLOB")
+                        .HasColumnName("PREVIOUSSCOPES");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApiKeyId", "ChangedAt");
+
+                    b.ToTable("ApiKeyScopeChangeLogs", (string)null);
+                });
+
+            modelBuilder.Entity("Integrations.Domain.Entities.ApiKeyUsageLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<Guid>("ApiKeyId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("APIKEYID");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETEDAT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETEDBY");
+
+                    b.Property<string>("Endpoint")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("ENDPOINT");
+
+                    b.Property<string>("IpAddress")
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("IPADDRESS");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISDELETED");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("VARCHAR2(10)")
+                        .HasColumnName("METHOD");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<DateTime>("RequestedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("REQUESTEDAT");
+
+                    b.Property<int>("ResponseTimeMs")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("RESPONSETIMEMS");
+
+                    b.Property<int>("StatusCode")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("STATUSCODE");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RequestedAt");
+
+                    b.HasIndex("ApiKeyId", "RequestedAt");
+
+                    b.ToTable("ApiKeyUsageLogs", (string)null);
                 });
 
             modelBuilder.Entity("Integrations.Domain.Entities.Integration", b =>
@@ -480,6 +734,48 @@ namespace Integrations.Infrastructure.Migrations.Oracle
                         .IsRequired();
 
                     b.Navigation("Subscription");
+                });
+
+            modelBuilder.Entity("Integrations.Domain.Entities.ApiKeyDailyStats", b =>
+                {
+                    b.HasOne("Integrations.Domain.Entities.ApiKey", "ApiKey")
+                        .WithMany("DailyStats")
+                        .HasForeignKey("ApiKeyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ApiKey");
+                });
+
+            modelBuilder.Entity("Integrations.Domain.Entities.ApiKeyScopeChangeLog", b =>
+                {
+                    b.HasOne("Integrations.Domain.Entities.ApiKey", "ApiKey")
+                        .WithMany("ScopeChangeLogs")
+                        .HasForeignKey("ApiKeyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ApiKey");
+                });
+
+            modelBuilder.Entity("Integrations.Domain.Entities.ApiKeyUsageLog", b =>
+                {
+                    b.HasOne("Integrations.Domain.Entities.ApiKey", "ApiKey")
+                        .WithMany("UsageLogs")
+                        .HasForeignKey("ApiKeyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ApiKey");
+                });
+
+            modelBuilder.Entity("Integrations.Domain.Entities.ApiKey", b =>
+                {
+                    b.Navigation("DailyStats");
+
+                    b.Navigation("ScopeChangeLogs");
+
+                    b.Navigation("UsageLogs");
                 });
 #pragma warning restore 612, 618
         }

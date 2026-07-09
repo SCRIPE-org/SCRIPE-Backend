@@ -1,0 +1,27 @@
+using Integrations.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace Integrations.Infrastructure.Persistence.Configurations;
+
+public class ApiKeyDailyStatsConfiguration : IEntityTypeConfiguration<ApiKeyDailyStats>
+{
+    public void Configure(EntityTypeBuilder<ApiKeyDailyStats> builder)
+    {
+        builder.ToTable("ApiKeyDailyStats");
+
+        builder.HasKey(x => x.Id);
+
+        builder.Property(x => x.AvgResponseTimeMs).HasPrecision(10, 2);
+
+        // Unique constraint: one record per key per day
+        builder.HasIndex(x => new { x.ApiKeyId, x.Date }).IsUnique();
+        // Index for cleanup job
+        builder.HasIndex(x => x.Date);
+
+        builder.HasOne(x => x.ApiKey)
+               .WithMany(x => x.DailyStats)
+               .HasForeignKey(x => x.ApiKeyId)
+               .OnDelete(DeleteBehavior.Cascade);
+    }
+}

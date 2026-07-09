@@ -327,6 +327,14 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<int>("AlertThresholdPercent")
+                        .HasColumnType("integer")
+                        .HasColumnName("alert_threshold_percent");
+
+                    b.Property<int?>("BurstAllowancePercent")
+                        .HasColumnType("integer")
+                        .HasColumnName("burst_allowance_percent");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -343,9 +351,19 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("deleted_by");
 
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
                     b.Property<DateTime?>("ExpiresAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("expires_at");
+
+                    b.Property<string>("IpWhitelist")
+                        .HasColumnType("text")
+                        .HasColumnName("ip_whitelist");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
@@ -361,6 +379,15 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(100)")
                         .HasColumnName("key_hash");
 
+                    b.Property<DateTime?>("LastUsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_used_at");
+
+                    b.Property<string>("LastUsedFromIp")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("last_used_from_ip");
+
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("modified_at");
@@ -368,6 +395,10 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("modified_by");
+
+                    b.Property<int?>("MonthlyQuota")
+                        .HasColumnType("integer")
+                        .HasColumnName("monthly_quota");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -386,6 +417,14 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(10)")
                         .HasColumnName("prefix");
 
+                    b.Property<int>("QuotaResetDay")
+                        .HasColumnType("integer")
+                        .HasColumnName("quota_reset_day");
+
+                    b.Property<int?>("RateLimitPerMinute")
+                        .HasColumnType("integer")
+                        .HasColumnName("rate_limit_per_minute");
+
                     b.Property<DateTime?>("RevokedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("revoked_at");
@@ -399,6 +438,18 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
 
+                    b.Property<long>("TotalFailureHits")
+                        .HasColumnType("bigint")
+                        .HasColumnName("total_failure_hits");
+
+                    b.Property<long>("TotalHits")
+                        .HasColumnType("bigint")
+                        .HasColumnName("total_hits");
+
+                    b.Property<long>("TotalSuccessHits")
+                        .HasColumnType("bigint")
+                        .HasColumnName("total_success_hits");
+
                     b.HasKey("Id");
 
                     b.HasIndex("KeyHash")
@@ -409,6 +460,208 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId", "Prefix");
 
                     b.ToTable("ApiKeys", (string)null);
+                });
+
+            modelBuilder.Entity("Integrations.Domain.Entities.ApiKeyDailyStats", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ApiKeyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("api_key_id");
+
+                    b.Property<double>("AvgResponseTimeMs")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("double precision")
+                        .HasColumnName("avg_response_time_ms");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<long>("FailureHits")
+                        .HasColumnType("bigint")
+                        .HasColumnName("failure_hits");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
+                    b.Property<long>("PeakHitsInHour")
+                        .HasColumnType("bigint")
+                        .HasColumnName("peak_hits_in_hour");
+
+                    b.Property<long>("SuccessHits")
+                        .HasColumnType("bigint")
+                        .HasColumnName("success_hits");
+
+                    b.Property<long>("TotalHits")
+                        .HasColumnType("bigint")
+                        .HasColumnName("total_hits");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Date");
+
+                    b.HasIndex("ApiKeyId", "Date")
+                        .IsUnique();
+
+                    b.ToTable("ApiKeyDailyStats", (string)null);
+                });
+
+            modelBuilder.Entity("Integrations.Domain.Entities.ApiKeyScopeChangeLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ApiKeyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("api_key_id");
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<string>("ChangedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("changed_by_user_id");
+
+                    b.Property<string>("ChangedByUserName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("changed_by_user_name");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<string>("NewScopes")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("new_scopes");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("PreviousScopes")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("previous_scopes");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApiKeyId", "ChangedAt");
+
+                    b.ToTable("ApiKeyScopeChangeLogs", (string)null);
+                });
+
+            modelBuilder.Entity("Integrations.Domain.Entities.ApiKeyUsageLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ApiKeyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("api_key_id");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<string>("Endpoint")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("endpoint");
+
+                    b.Property<string>("IpAddress")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("ip_address");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("method");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
+                    b.Property<DateTime>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<int>("ResponseTimeMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("response_time_ms");
+
+                    b.Property<int>("StatusCode")
+                        .HasColumnType("integer")
+                        .HasColumnName("status_code");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RequestedAt");
+
+                    b.HasIndex("ApiKeyId", "RequestedAt");
+
+                    b.ToTable("ApiKeyUsageLogs", (string)null);
                 });
 
             modelBuilder.Entity("Integrations.Domain.Entities.Integration", b =>
@@ -480,6 +733,48 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
                         .IsRequired();
 
                     b.Navigation("Subscription");
+                });
+
+            modelBuilder.Entity("Integrations.Domain.Entities.ApiKeyDailyStats", b =>
+                {
+                    b.HasOne("Integrations.Domain.Entities.ApiKey", "ApiKey")
+                        .WithMany("DailyStats")
+                        .HasForeignKey("ApiKeyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ApiKey");
+                });
+
+            modelBuilder.Entity("Integrations.Domain.Entities.ApiKeyScopeChangeLog", b =>
+                {
+                    b.HasOne("Integrations.Domain.Entities.ApiKey", "ApiKey")
+                        .WithMany("ScopeChangeLogs")
+                        .HasForeignKey("ApiKeyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ApiKey");
+                });
+
+            modelBuilder.Entity("Integrations.Domain.Entities.ApiKeyUsageLog", b =>
+                {
+                    b.HasOne("Integrations.Domain.Entities.ApiKey", "ApiKey")
+                        .WithMany("UsageLogs")
+                        .HasForeignKey("ApiKeyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ApiKey");
+                });
+
+            modelBuilder.Entity("Integrations.Domain.Entities.ApiKey", b =>
+                {
+                    b.Navigation("DailyStats");
+
+                    b.Navigation("ScopeChangeLogs");
+
+                    b.Navigation("UsageLogs");
                 });
 #pragma warning restore 612, 618
         }

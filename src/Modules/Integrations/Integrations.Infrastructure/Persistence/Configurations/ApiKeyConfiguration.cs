@@ -21,6 +21,12 @@ public class ApiKeyConfiguration : IEntityTypeConfiguration<ApiKey>
         // - Oracle: nclob/clob
         builder.Property(x => x.Scopes).IsRequired();
 
+        builder.Property(x => x.Description).HasMaxLength(500);
+        builder.Property(x => x.LastUsedFromIp).HasMaxLength(50);
+        
+        // Unbounded IpWhitelist to handle arbitrary CIDRs across all providers
+        builder.Property(x => x.IpWhitelist);
+
         builder.HasIndex(x => x.KeyHash).IsUnique();
         builder.HasIndex(x => x.TenantId);
         builder.HasIndex(x => new { x.TenantId, x.Prefix });

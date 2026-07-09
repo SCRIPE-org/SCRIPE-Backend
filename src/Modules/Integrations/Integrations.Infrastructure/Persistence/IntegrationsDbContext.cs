@@ -31,6 +31,9 @@ public abstract class IntegrationsDbContext : BaseDbContext
     public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
     public DbSet<Core.Domain.Entities.WebhookSubscription> WebhookSubscriptions => Set<Core.Domain.Entities.WebhookSubscription>();
     public DbSet<Core.Domain.Entities.WebhookDeliveryLog> WebhookDeliveryLogs => Set<Core.Domain.Entities.WebhookDeliveryLog>();
+    public DbSet<ApiKeyUsageLog> ApiKeyUsageLogs => Set<ApiKeyUsageLog>();
+    public DbSet<ApiKeyDailyStats> ApiKeyDailyStats => Set<ApiKeyDailyStats>();
+    public DbSet<ApiKeyScopeChangeLog> ApiKeyScopeChangeLogs => Set<ApiKeyScopeChangeLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

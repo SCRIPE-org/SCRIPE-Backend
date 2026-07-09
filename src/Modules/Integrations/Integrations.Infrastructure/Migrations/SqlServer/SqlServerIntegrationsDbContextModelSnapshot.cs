@@ -327,6 +327,14 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("Id");
 
+                    b.Property<int>("AlertThresholdPercent")
+                        .HasColumnType("int")
+                        .HasColumnName("AlertThresholdPercent");
+
+                    b.Property<int?>("BurstAllowancePercent")
+                        .HasColumnType("int")
+                        .HasColumnName("BurstAllowancePercent");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("CreatedAt");
@@ -343,9 +351,19 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("DeletedBy");
 
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("Description");
+
                     b.Property<DateTime?>("ExpiresAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("ExpiresAt");
+
+                    b.Property<string>("IpWhitelist")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("IpWhitelist");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit")
@@ -361,6 +379,15 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(100)")
                         .HasColumnName("KeyHash");
 
+                    b.Property<DateTime?>("LastUsedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("LastUsedAt");
+
+                    b.Property<string>("LastUsedFromIp")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("LastUsedFromIp");
+
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("ModifiedAt");
@@ -368,6 +395,10 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("ModifiedBy");
+
+                    b.Property<int?>("MonthlyQuota")
+                        .HasColumnType("int")
+                        .HasColumnName("MonthlyQuota");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -386,6 +417,14 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(10)")
                         .HasColumnName("Prefix");
 
+                    b.Property<int>("QuotaResetDay")
+                        .HasColumnType("int")
+                        .HasColumnName("QuotaResetDay");
+
+                    b.Property<int?>("RateLimitPerMinute")
+                        .HasColumnType("int")
+                        .HasColumnName("RateLimitPerMinute");
+
                     b.Property<DateTime?>("RevokedAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("RevokedAt");
@@ -399,6 +438,18 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("TenantId");
 
+                    b.Property<long>("TotalFailureHits")
+                        .HasColumnType("bigint")
+                        .HasColumnName("TotalFailureHits");
+
+                    b.Property<long>("TotalHits")
+                        .HasColumnType("bigint")
+                        .HasColumnName("TotalHits");
+
+                    b.Property<long>("TotalSuccessHits")
+                        .HasColumnType("bigint")
+                        .HasColumnName("TotalSuccessHits");
+
                     b.HasKey("Id");
 
                     b.HasIndex("KeyHash")
@@ -409,6 +460,208 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                     b.HasIndex("TenantId", "Prefix");
 
                     b.ToTable("ApiKeys", (string)null);
+                });
+
+            modelBuilder.Entity("Integrations.Domain.Entities.ApiKeyDailyStats", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
+
+                    b.Property<Guid>("ApiKeyId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("ApiKeyId");
+
+                    b.Property<double>("AvgResponseTimeMs")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("float(10)")
+                        .HasColumnName("AvgResponseTimeMs");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("Date");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("DeletedAt");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("DeletedBy");
+
+                    b.Property<long>("FailureHits")
+                        .HasColumnType("bigint")
+                        .HasColumnName("FailureHits");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsActive");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsDeleted");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("Notes");
+
+                    b.Property<long>("PeakHitsInHour")
+                        .HasColumnType("bigint")
+                        .HasColumnName("PeakHitsInHour");
+
+                    b.Property<long>("SuccessHits")
+                        .HasColumnType("bigint")
+                        .HasColumnName("SuccessHits");
+
+                    b.Property<long>("TotalHits")
+                        .HasColumnType("bigint")
+                        .HasColumnName("TotalHits");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Date");
+
+                    b.HasIndex("ApiKeyId", "Date")
+                        .IsUnique();
+
+                    b.ToTable("ApiKeyDailyStats", (string)null);
+                });
+
+            modelBuilder.Entity("Integrations.Domain.Entities.ApiKeyScopeChangeLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
+
+                    b.Property<Guid>("ApiKeyId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("ApiKeyId");
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("ChangedAt");
+
+                    b.Property<string>("ChangedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("ChangedByUserId");
+
+                    b.Property<string>("ChangedByUserName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("ChangedByUserName");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("DeletedAt");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("DeletedBy");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsActive");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsDeleted");
+
+                    b.Property<string>("NewScopes")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("NewScopes");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("Notes");
+
+                    b.Property<string>("PreviousScopes")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("PreviousScopes");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApiKeyId", "ChangedAt");
+
+                    b.ToTable("ApiKeyScopeChangeLogs", (string)null);
+                });
+
+            modelBuilder.Entity("Integrations.Domain.Entities.ApiKeyUsageLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
+
+                    b.Property<Guid>("ApiKeyId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("ApiKeyId");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("DeletedAt");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("DeletedBy");
+
+                    b.Property<string>("Endpoint")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("Endpoint");
+
+                    b.Property<string>("IpAddress")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("IpAddress");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsActive");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsDeleted");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
+                        .HasColumnName("Method");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("Notes");
+
+                    b.Property<DateTime>("RequestedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("RequestedAt");
+
+                    b.Property<int>("ResponseTimeMs")
+                        .HasColumnType("int")
+                        .HasColumnName("ResponseTimeMs");
+
+                    b.Property<int>("StatusCode")
+                        .HasColumnType("int")
+                        .HasColumnName("StatusCode");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RequestedAt");
+
+                    b.HasIndex("ApiKeyId", "RequestedAt");
+
+                    b.ToTable("ApiKeyUsageLogs", (string)null);
                 });
 
             modelBuilder.Entity("Integrations.Domain.Entities.Integration", b =>
@@ -480,6 +733,48 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                         .IsRequired();
 
                     b.Navigation("Subscription");
+                });
+
+            modelBuilder.Entity("Integrations.Domain.Entities.ApiKeyDailyStats", b =>
+                {
+                    b.HasOne("Integrations.Domain.Entities.ApiKey", "ApiKey")
+                        .WithMany("DailyStats")
+                        .HasForeignKey("ApiKeyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ApiKey");
+                });
+
+            modelBuilder.Entity("Integrations.Domain.Entities.ApiKeyScopeChangeLog", b =>
+                {
+                    b.HasOne("Integrations.Domain.Entities.ApiKey", "ApiKey")
+                        .WithMany("ScopeChangeLogs")
+                        .HasForeignKey("ApiKeyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ApiKey");
+                });
+
+            modelBuilder.Entity("Integrations.Domain.Entities.ApiKeyUsageLog", b =>
+                {
+                    b.HasOne("Integrations.Domain.Entities.ApiKey", "ApiKey")
+                        .WithMany("UsageLogs")
+                        .HasForeignKey("ApiKeyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ApiKey");
+                });
+
+            modelBuilder.Entity("Integrations.Domain.Entities.ApiKey", b =>
+                {
+                    b.Navigation("DailyStats");
+
+                    b.Navigation("ScopeChangeLogs");
+
+                    b.Navigation("UsageLogs");
                 });
 #pragma warning restore 612, 618
         }
