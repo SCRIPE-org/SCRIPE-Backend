@@ -55,6 +55,15 @@ public static class DependencyInjection
         services.AddScoped<IRepository<ApiKey, Guid>>(sp => 
             new Repository<ApiKey, Guid>(sp.GetRequiredService<IntegrationsDbContext>()));
 
+        services.AddScoped<IRepository<ApiKeyUsageLog, Guid>>(sp =>
+            new Repository<ApiKeyUsageLog, Guid>(sp.GetRequiredService<IntegrationsDbContext>()));
+
+        services.AddScoped<IRepository<ApiKeyDailyStats, Guid>>(sp =>
+            new Repository<ApiKeyDailyStats, Guid>(sp.GetRequiredService<IntegrationsDbContext>()));
+
+        services.AddScoped<IRepository<ApiKeyScopeChangeLog, Guid>>(sp =>
+            new Repository<ApiKeyScopeChangeLog, Guid>(sp.GetRequiredService<IntegrationsDbContext>()));
+
         // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)
         services.AddScoped<IntegrationsSoftDeleteCleanupJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>

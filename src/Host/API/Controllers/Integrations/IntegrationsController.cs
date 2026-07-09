@@ -220,6 +220,180 @@ _currentUser = currentUser;
             ? NoContent()
             : NotFound(new { error = result.Error.Message });
     }
+
+    /// <summary>
+    /// Get full detail of a single API key
+    /// </summary>
+    [HttpGet("apikeys/{id}")]
+    [PermissionRequired("apikeys.view")]
+    [ProducesResponseType(typeof(ApiKeyDetailResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetApiKey(string id, CancellationToken ct = default)
+    {
+        if (!Guid.TryParse(id, out var keyId))
+            return BadRequest(new { error = "Invalid ID format." });
+
+        var tenantId = _currentUser.TenantId ?? Guid.Empty;
+        var query = new GetApiKeyByIdQuery(keyId, tenantId);
+        var result = await _mediator.Send(query, ct);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : NotFound(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Update an API key (settings, scopes, rate limit, quota, IP whitelist)
+    /// </summary>
+    [HttpPut("apikeys/{id}")]
+    [PermissionRequired("apikeys.update")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateApiKey(
+        string id,
+        [FromBody] UpdateApiKeyRequest request,
+        CancellationToken ct = default)
+    {
+        if (!Guid.TryParse(id, out var keyId))
+            return BadRequest(new { error = "Invalid ID format." });
+
+        var tenantId = _currentUser.TenantId ?? Guid.Empty;
+        var userId = _currentUser.Id?.ToString() ?? string.Empty;
+        var userName = _currentUser.Username ?? string.Empty;
+
+        var command = new UpdateApiKeyCommand(
+            keyId, tenantId,
+            request.Name, request.Description, request.Scopes,
+            request.RateLimitPerMinute, request.BurstAllowancePercent,
+            request.MonthlyQuota, request.QuotaResetDay, request.AlertThresholdPercent,
+            request.IpWhitelist,
+            userId, userName);
+
+        var result = await _mediator.Send(command, ct);
+
+        return result.IsSuccess
+            ? NoContent()
+            : result.Error.Type == ErrorType.NotFound
+                ? NotFound(new { error = result.Error.Message })
+                : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Rotate an API key — generates new secret, preserves all settings
+    /// </summary>
+    [HttpPost("apikeys/{id}/rotate")]
+    [PermissionRequired("apikeys.update")]
+    [ProducesResponseType(typeof(CreateApiKeyResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RotateApiKey(string id, CancellationToken ct = default)
+    {
+        if (!Guid.TryParse(id, out var keyId))
+            return BadRequest(new { error = "Invalid ID format." });
+
+        var tenantId = _currentUser.TenantId ?? Guid.Empty;
+        var command = new RotateApiKeyCommand(keyId, tenantId);
+        var result = await _mediator.Send(command, ct);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : NotFound(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Get real-time stats for an API key (Redis + DB counters)
+    /// </summary>
+    [HttpGet("apikeys/{id}/stats")]
+    [PermissionRequired("apikeys.view")]
+    [ProducesResponseType(typeof(ApiKeyStatsResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetApiKeyStats(string id, CancellationToken ct = default)
+    {
+        if (!Guid.TryParse(id, out var keyId))
+            return BadRequest(new { error = "Invalid ID format." });
+
+        var tenantId = _currentUser.TenantId ?? Guid.Empty;
+        var query = new GetApiKeyStatsQuery(keyId, tenantId);
+        var result = await _mediator.Send(query, ct);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : NotFound(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Get chart data (hourly or daily aggregated) for an API key
+    /// </summary>
+    [HttpGet("apikeys/{id}/chart-data")]
+    [PermissionRequired("apikeys.view")]
+    [ProducesResponseType(typeof(IReadOnlyList<ApiKeyChartDataPoint>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetApiKeyChartData(
+        string id,
+        [FromQuery] string granularity = "hourly",
+        [FromQuery] DateTime? startDate = null,
+        [FromQuery] DateTime? endDate = null,
+        [FromQuery] string? endpoint = null,
+        [FromQuery] string? statusCodeGroup = null,
+        CancellationToken ct = default)
+    {
+        if (!Guid.TryParse(id, out var keyId))
+            return BadRequest(new { error = "Invalid ID format." });
+
+        var now = DateTime.UtcNow;
+        var start = startDate ?? now.AddHours(-24);
+        var end = endDate ?? now;
+        var gran = granularity == "daily" ? ChartGranularity.Daily : ChartGranularity.Hourly;
+
+        var tenantId = _currentUser.TenantId ?? Guid.Empty;
+        var query = new GetApiKeyChartDataQuery(keyId, tenantId, gran, start, end, endpoint, statusCodeGroup);
+        var result = await _mediator.Send(query, ct);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Get paginated activity log for an API key
+    /// </summary>
+    [HttpGet("apikeys/{id}/activity")]
+    [PermissionRequired("apikeys.view")]
+    [ProducesResponseType(typeof(PagedResult<ApiKeyActivityEntry>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetApiKeyActivity(
+        string id,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 50,
+        [FromQuery] string? endpoint = null,
+        [FromQuery] string? method = null,
+        [FromQuery] int? statusCode = null,
+        [FromQuery] DateTime? startDate = null,
+        [FromQuery] DateTime? endDate = null,
+        CancellationToken ct = default)
+    {
+        if (!Guid.TryParse(id, out var keyId))
+            return BadRequest(new { error = "Invalid ID format." });
+
+        pageSize = Math.Min(pageSize, 100);
+        var tenantId = _currentUser.TenantId ?? Guid.Empty;
+        var query = new GetApiKeyActivityQuery(keyId, tenantId, page, pageSize,
+            endpoint, method, statusCode, startDate, endDate);
+        var result = await _mediator.Send(query, ct);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : NotFound(new { error = result.Error.Message });
+    }
 }
 
 public sealed record CreateApiKeyRequest(string Name, string Scopes, int? ExpiryDays);
+
+public sealed record UpdateApiKeyRequest(
+    string? Name,
+    string? Description,
+    string? Scopes,
+    int? RateLimitPerMinute,
+    int? BurstAllowancePercent,
+    int? MonthlyQuota,
+    int? QuotaResetDay,
+    int? AlertThresholdPercent,
+    string? IpWhitelist
+);
