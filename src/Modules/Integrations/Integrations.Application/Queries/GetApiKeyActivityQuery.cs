@@ -17,7 +17,9 @@ public record GetApiKeyActivityQuery(
     string? MethodFilter = null,
     int? StatusCodeFilter = null,
     DateTime? StartDate = null,
-    DateTime? EndDate = null
+    DateTime? EndDate = null,
+    string? SortBy = null,
+    bool SortDesc = true
 ) : IQuery<Result<PagedResult<ApiKeyActivityEntry>>>;
 
 public sealed class GetApiKeyActivityQueryHandler
@@ -64,8 +66,27 @@ public sealed class GetApiKeyActivityQueryHandler
             query = query.Where(l => l.RequestedAt <= request.EndDate.Value);
 
         var totalCount = await query.CountAsync(ct);
+
+        // Server-side sorting
+        if (!string.IsNullOrWhiteSpace(request.SortBy))
+        {
+            var isDesc = request.SortDesc;
+            query = request.SortBy.ToLower() switch
+            {
+                "endpoint" => isDesc ? query.OrderByDescending(l => l.Endpoint) : query.OrderBy(l => l.Endpoint),
+                "method" => isDesc ? query.OrderByDescending(l => l.Method) : query.OrderBy(l => l.Method),
+                "status" or "statuscode" => isDesc ? query.OrderByDescending(l => l.StatusCode) : query.OrderBy(l => l.StatusCode),
+                "latency" or "responsetimems" => isDesc ? query.OrderByDescending(l => l.ResponseTimeMs) : query.OrderBy(l => l.ResponseTimeMs),
+                "ipaddress" => isDesc ? query.OrderByDescending(l => l.IpAddress) : query.OrderBy(l => l.IpAddress),
+                _ => isDesc ? query.OrderByDescending(l => l.RequestedAt) : query.OrderBy(l => l.RequestedAt)
+            };
+        }
+        else
+        {
+            query = query.OrderByDescending(l => l.RequestedAt);
+        }
+
         var dbItems = await query
-            .OrderByDescending(l => l.RequestedAt)
             .Skip((request.Page - 1) * request.PageSize)
             .Take(request.PageSize)
             .ToListAsync(ct);

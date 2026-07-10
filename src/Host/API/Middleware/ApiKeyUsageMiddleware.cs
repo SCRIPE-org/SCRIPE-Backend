@@ -14,6 +14,8 @@ namespace API.Middleware;
 /// </summary>
 public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider serviceProvider)
 {
+    private static readonly System.Threading.SemaphoreSlim _incrementLock = new(1, 1);
+
     public async Task InvokeAsync(HttpContext context, IntegrationsDbContext db, ICacheService cache, IAdminPermissionCache permissionCache)
     {
         var apiKeyHeader = context.Request.Headers["X-API-Key"].FirstOrDefault();
@@ -62,12 +64,33 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
         var burstLimit = effectiveLimit + (int)(effectiveLimit * (apiKey.BurstAllowancePercent ?? 0) / 100.0);
         if (currentMinuteHits > burstLimit)
         {
+            var secondsToNextMinute = 60 - now.Second;
+            var resetTime = now.AddSeconds(secondsToNextMinute);
+
+            // Log the blocked request
+            await LogBlockedRequestAsync(
+                context, apiKey, 429, 0, callerIp,
+                context.Request.Path.Value ?? "", context.Request.Method,
+                serviceProvider, cache);
+
             context.Response.StatusCode = 429;
+            context.Response.Headers["Retry-After"] = secondsToNextMinute.ToString();
             context.Response.Headers["X-RateLimit-Limit"] = effectiveLimit.ToString();
             context.Response.Headers["X-RateLimit-Remaining"] = "0";
-            context.Response.Headers["X-RateLimit-Reset"] = DateTimeOffset.UtcNow.AddMinutes(1).ToUnixTimeSeconds().ToString();
+            context.Response.Headers["X-RateLimit-Reset"] = new DateTimeOffset(resetTime).ToUnixTimeSeconds().ToString();
             context.Response.ContentType = "application/json";
-            await context.Response.WriteAsJsonAsync(new { error = "TooManyRequests", message = "API key rate limit exceeded." });
+
+            await context.Response.WriteAsJsonAsync(new
+            {
+                error = new
+                {
+                    code = "RateLimitExceeded",
+                    message = $"API key rate limit exceeded. Limit is {effectiveLimit} requests/min.",
+                    limit = effectiveLimit,
+                    remaining = 0,
+                    reset = resetTime.ToString("yyyy-MM-ddTHH:mm:ssZ")
+                }
+            });
             return;
         }
 
@@ -75,12 +98,45 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
         if (apiKey.MonthlyQuota.HasValue)
         {
             var monthKey = $"quota:apikey:{apiKey.Id}:{now.Year}:{now.Month}";
-            var monthHits = await IncrementAsync(cache, monthKey, TimeSpan.FromDays(32));
+            var monthHits = await IncrementAsync(cache, monthKey, async () =>
+            {
+                var monthStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+                var monthEnd = monthStart.AddMonths(1);
+                return await db.Set<ApiKeyUsageLog>()
+                    .Where(l => l.ApiKeyId == apiKey.Id && l.RequestedAt >= monthStart && l.RequestedAt < monthEnd)
+                    .CountAsync(context.RequestAborted);
+            }, TimeSpan.FromDays(32), context.RequestAborted);
+
             if (monthHits > apiKey.MonthlyQuota.Value)
             {
+                var monthStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+                var nextMonthStart = monthStart.AddMonths(1);
+                var secondsToReset = (int)(nextMonthStart - now).TotalSeconds;
+
+                // Log the blocked request
+                await LogBlockedRequestAsync(
+                    context, apiKey, 429, 0, callerIp,
+                    context.Request.Path.Value ?? "", context.Request.Method,
+                    serviceProvider, cache);
+
                 context.Response.StatusCode = 429;
+                context.Response.Headers["Retry-After"] = secondsToReset.ToString();
+                context.Response.Headers["X-Quota-Limit"] = apiKey.MonthlyQuota.Value.ToString();
+                context.Response.Headers["X-Quota-Remaining"] = "0";
+                context.Response.Headers["X-Quota-Reset"] = new DateTimeOffset(nextMonthStart).ToUnixTimeSeconds().ToString();
                 context.Response.ContentType = "application/json";
-                await context.Response.WriteAsJsonAsync(new { error = "TooManyRequests", message = "API key monthly quota exceeded." });
+
+                await context.Response.WriteAsJsonAsync(new
+                {
+                    error = new
+                    {
+                        code = "QuotaExceeded",
+                        message = $"API key monthly quota exceeded. Limit is {apiKey.MonthlyQuota.Value} requests/month.",
+                        limit = apiKey.MonthlyQuota.Value,
+                        remaining = 0,
+                        reset = nextMonthStart.ToString("yyyy-MM-ddTHH:mm:ssZ")
+                    }
+                }, context.RequestAborted);
                 return;
             }
         }
@@ -105,28 +161,47 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
         await next(context);
         sw.Stop();
 
+        // Capture HttpContext properties synchronously before fire-and-forget background task
+        var responseStatusCode = context.Response.StatusCode;
+        var requestPath = context.Request.Path.Value ?? "";
+        var requestMethod = context.Request.Method;
+
         // Log to UsageLogs asynchronously (fire-and-forget pattern)
         _ = Task.Run(async () =>
         {
             try
             {
-                // Update Redis total hit counters
-                await IncrementAsync(cache, $"hits:apikey:{apiKey.Id}:total");
-                if (context.Response.StatusCode >= 200 && context.Response.StatusCode < 300)
-                    await IncrementAsync(cache, $"hits:apikey:{apiKey.Id}:success");
-                else if (context.Response.StatusCode >= 400)
-                    await IncrementAsync(cache, $"hits:apikey:{apiKey.Id}:failure");
-
-                // Write usage log
                 using var scope = serviceProvider.CreateScope();
                 var scopedDb = scope.ServiceProvider.GetRequiredService<IntegrationsDbContext>();
+
+                // Update Redis total hit counters (initializing from DB baseline on cache miss)
+                await IncrementAsync(cache, $"hits:apikey:{apiKey.Id}:total", apiKey.TotalHits);
+                if (responseStatusCode >= 200 && responseStatusCode < 300)
+                {
+                    await IncrementAsync(cache, $"hits:apikey:{apiKey.Id}:success", apiKey.TotalSuccessHits);
+                }
+                else if (responseStatusCode >= 400)
+                {
+                    await IncrementAsync(cache, $"hits:apikey:{apiKey.Id}:failure", apiKey.TotalFailureHits);
+                    if (responseStatusCode == 429)
+                    {
+                        await IncrementAsync(cache, $"hits:apikey:{apiKey.Id}:blocked", async () =>
+                        {
+                            return await scopedDb.Set<ApiKeyUsageLog>()
+                                .Where(l => l.ApiKeyId == apiKey.Id && l.StatusCode == 429)
+                                .CountAsync();
+                        });
+                    }
+                }
+
+                // Write usage log
                 scopedDb.Set<ApiKeyUsageLog>().Add(new ApiKeyUsageLog
                 {
                     Id = Guid.NewGuid(),
                     ApiKeyId = apiKey.Id,
-                    Endpoint = context.Request.Path.Value ?? "",
-                    Method = context.Request.Method,
-                    StatusCode = context.Response.StatusCode,
+                    Endpoint = requestPath,
+                    Method = requestMethod,
+                    StatusCode = responseStatusCode,
                     ResponseTimeMs = (int)sw.ElapsedMilliseconds,
                     IpAddress = callerIp,
                     RequestedAt = DateTime.UtcNow,
@@ -141,16 +216,79 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
 
                 await scopedDb.SaveChangesAsync();
             }
-            catch { /* Swallow; never let logging kill the thread */ }
+            catch (Exception ex)
+            {
+                try
+                {
+                    var logger = serviceProvider.GetService<Microsoft.Extensions.Logging.ILogger<ApiKeyUsageMiddleware>>();
+                    logger?.LogError(ex, "Failed to log API key usage in background task");
+                }
+                catch { /* Double fault protection */ }
+            }
         });
     }
 
     private static async Task<long> IncrementAsync(ICacheService cache, string key, TimeSpan? expiry = null, CancellationToken ct = default)
     {
-        var currentStr = await cache.GetAsync<string>(key, ct);
-        var current = (long.TryParse(currentStr, out var parsed) ? parsed : 0L) + 1;
-        await cache.SetAsync(key, current.ToString(), expiry, ct);
-        return current;
+        await _incrementLock.WaitAsync(ct);
+        try
+        {
+            var currentStr = await cache.GetAsync<string>(key, ct);
+            var current = (long.TryParse(currentStr, out var parsed) ? parsed : 0L) + 1;
+            await cache.SetAsync(key, current.ToString(), expiry, ct);
+            return current;
+        }
+        finally
+        {
+            _incrementLock.Release();
+        }
+    }
+
+    private static async Task<long> IncrementAsync(ICacheService cache, string key, long defaultValue, TimeSpan? expiry = null, CancellationToken ct = default)
+    {
+        await _incrementLock.WaitAsync(ct);
+        try
+        {
+            var currentStr = await cache.GetAsync<string>(key, ct);
+            var current = (long.TryParse(currentStr, out var parsed) ? parsed : defaultValue) + 1;
+            await cache.SetAsync(key, current.ToString(), expiry, ct);
+            return current;
+        }
+        finally
+        {
+            _incrementLock.Release();
+        }
+    }
+
+    private static async Task<long> IncrementAsync(
+        ICacheService cache,
+        string key,
+        Func<Task<long>> defaultValueFactory,
+        TimeSpan? expiry = null,
+        CancellationToken ct = default)
+    {
+        await _incrementLock.WaitAsync(ct);
+        try
+        {
+            var currentStr = await cache.GetAsync<string>(key, ct);
+            if (currentStr == null)
+            {
+                var defaultValue = await defaultValueFactory();
+                var currentVal = defaultValue + 1;
+                await cache.SetAsync(key, currentVal.ToString(), expiry, ct);
+                return currentVal;
+            }
+            else
+            {
+                var current = long.Parse(currentStr) + 1;
+                await cache.SetAsync(key, current.ToString(), expiry, ct);
+                return current;
+            }
+        }
+        finally
+        {
+            _incrementLock.Release();
+        }
     }
 
     private static bool IsIpAllowed(string callerIp, string[] whitelist)
@@ -199,5 +337,76 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
             return true;
         }
         catch { return false; }
+    }
+
+    private async Task LogBlockedRequestAsync(
+        HttpContext context,
+        ApiKey apiKey,
+        int statusCode,
+        long elapsedMs,
+        string callerIp,
+        string requestPath,
+        string requestMethod,
+        IServiceProvider serviceProvider,
+        ICacheService cache)
+    {
+        // Increment hits:apikey:{id}:blocked, total, failure
+        await IncrementAsync(cache, $"hits:apikey:{apiKey.Id}:total", apiKey.TotalHits);
+        await IncrementAsync(cache, $"hits:apikey:{apiKey.Id}:failure", apiKey.TotalFailureHits);
+        await IncrementAsync(cache, $"hits:apikey:{apiKey.Id}:blocked", async () =>
+        {
+            using var scope = serviceProvider.CreateScope();
+            var scopedDb = scope.ServiceProvider.GetRequiredService<IntegrationsDbContext>();
+            return await scopedDb.Set<ApiKeyUsageLog>()
+                .Where(l => l.ApiKeyId == apiKey.Id && l.StatusCode == 429)
+                .CountAsync();
+        });
+
+        // Also increment monthly quota hits in cache so that monthHits correctly reflects all attempts
+        if (apiKey.MonthlyQuota.HasValue)
+        {
+            var now = DateTime.UtcNow;
+            var monthKey = $"quota:apikey:{apiKey.Id}:{now.Year}:{now.Month}";
+            await IncrementAsync(cache, monthKey, TimeSpan.FromDays(32));
+        }
+
+        // Fire-and-forget DB logging
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                using var scope = serviceProvider.CreateScope();
+                var scopedDb = scope.ServiceProvider.GetRequiredService<IntegrationsDbContext>();
+
+                scopedDb.Set<ApiKeyUsageLog>().Add(new ApiKeyUsageLog
+                {
+                    Id = Guid.NewGuid(),
+                    ApiKeyId = apiKey.Id,
+                    Endpoint = requestPath,
+                    Method = requestMethod,
+                    StatusCode = statusCode,
+                    ResponseTimeMs = (int)elapsedMs,
+                    IpAddress = callerIp,
+                    RequestedAt = DateTime.UtcNow,
+                });
+
+                await scopedDb.Set<ApiKey>()
+                    .Where(k => k.Id == apiKey.Id)
+                    .ExecuteUpdateAsync(s => s
+                        .SetProperty(k => k.LastUsedAt, DateTime.UtcNow)
+                        .SetProperty(k => k.LastUsedFromIp, callerIp));
+
+                await scopedDb.SaveChangesAsync();
+            }
+            catch (Exception ex)
+            {
+                try
+                {
+                    var logger = serviceProvider.GetService<Microsoft.Extensions.Logging.ILogger<ApiKeyUsageMiddleware>>();
+                    logger?.LogError(ex, "Failed to log blocked API key usage in background task");
+                }
+                catch { }
+            }
+        });
     }
 }

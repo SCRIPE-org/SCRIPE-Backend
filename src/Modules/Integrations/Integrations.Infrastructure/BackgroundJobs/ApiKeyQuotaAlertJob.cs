@@ -12,6 +12,7 @@ namespace Integrations.Infrastructure.BackgroundJobs;
 /// Deduplicates: max 1 alert per key per day (Redis dedup key).
 /// Default: hourly.
 /// </summary>
+[JobOwnership("Integrations")]
 public class ApiKeyQuotaAlertJob(
     IntegrationsDbContext db,
     ICacheService cache,

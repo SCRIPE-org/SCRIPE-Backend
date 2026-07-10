@@ -11,6 +11,7 @@ namespace Integrations.Infrastructure.BackgroundJobs;
 /// Resets the monthly quota Redis counter for keys whose QuotaResetDay matches today.
 /// Default: daily at midnight UTC.
 /// </summary>
+[JobOwnership("Integrations")]
 public class ApiKeyQuotaResetJob(
     IntegrationsDbContext db,
     ICacheService cache,

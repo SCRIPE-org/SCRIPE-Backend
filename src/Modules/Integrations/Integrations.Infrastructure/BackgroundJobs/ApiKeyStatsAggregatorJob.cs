@@ -12,6 +12,7 @@ namespace Integrations.Infrastructure.BackgroundJobs;
 /// Also aggregates hourly logs into ApiKeyDailyStats.
 /// Default: every minute in dev; configurable via appsettings.json per-job override.
 /// </summary>
+[JobOwnership("Integrations")]
 public class ApiKeyStatsAggregatorJob(
     IntegrationsDbContext db,
     ICacheService cache,
@@ -25,7 +26,7 @@ public class ApiKeyStatsAggregatorJob(
         var keys = await db.Set<ApiKey>()
             .Where(k => !k.IsDeleted && k.RevokedAt == null)
             .AsNoTracking()
-            .Select(k => new { k.Id })
+            .Select(k => new { k.Id, k.TotalHits, k.TotalSuccessHits, k.TotalFailureHits })
             .ToListAsync(ct);
 
         foreach (var keyRef in keys)
@@ -45,11 +46,18 @@ public class ApiKeyStatsAggregatorJob(
                 var successHitsStr = await cache.GetAsync<string>(successHitsKey, ct);
                 var failureHitsStr = await cache.GetAsync<string>(failureHitsKey, ct);
 
-                var totalHits = totalHitsStr != null ? long.Parse(totalHitsStr) : 0L;
-                var successHits = successHitsStr != null ? long.Parse(successHitsStr) : 0L;
-                var failureHits = failureHitsStr != null ? long.Parse(failureHitsStr) : 0L;
+                var totalHits = totalHitsStr != null ? long.Parse(totalHitsStr) : keyRef.TotalHits;
+                var successHits = successHitsStr != null ? long.Parse(successHitsStr) : keyRef.TotalSuccessHits;
+                var failureHits = failureHitsStr != null ? long.Parse(failureHitsStr) : keyRef.TotalFailureHits;
 
                 if (totalHits == 0) continue;
+
+                if (totalHits == keyRef.TotalHits &&
+                    successHits == keyRef.TotalSuccessHits &&
+                    failureHits == keyRef.TotalFailureHits)
+                {
+                    continue;
+                }
 
                 // Update ApiKey counters
                 await db.Set<ApiKey>()

@@ -45,7 +45,22 @@ public sealed class GetApiKeyStatsQueryHandler : IRequestHandler<GetApiKeyStatsQ
         var currentMonthHitsStr = await _cache.GetAsync<string>(monthKey, ct);
         var currentMinuteHitsStr = await _cache.GetAsync<string>(minuteKey, ct);
 
-        var currentMonthHits = currentMonthHitsStr != null ? long.Parse(currentMonthHitsStr) : 0L;
+        long currentMonthHits;
+        if (currentMonthHitsStr != null)
+        {
+            currentMonthHits = long.Parse(currentMonthHitsStr);
+        }
+        else
+        {
+            var monthStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+            var monthEnd = monthStart.AddMonths(1);
+            currentMonthHits = await _repository.AsQueryable()
+                .Where(k => k.Id == keyId)
+                .SelectMany(k => k.UsageLogs)
+                .Where(l => l.RequestedAt >= monthStart && l.RequestedAt < monthEnd)
+                .CountAsync(ct);
+        }
+
         var currentMinuteHits = currentMinuteHitsStr != null ? long.Parse(currentMinuteHitsStr) : 0L;
 
         var totalHitsKey = $"hits:apikey:{keyId}:total";
@@ -55,10 +70,25 @@ public sealed class GetApiKeyStatsQueryHandler : IRequestHandler<GetApiKeyStatsQ
         var totalHitsStr = await _cache.GetAsync<string>(totalHitsKey, ct);
         var successHitsStr = await _cache.GetAsync<string>(successHitsKey, ct);
         var failureHitsStr = await _cache.GetAsync<string>(failureHitsKey, ct);
+        var blockedHitsStr = await _cache.GetAsync<string>($"hits:apikey:{keyId}:blocked", ct);
 
         var totalHits = totalHitsStr != null ? long.Parse(totalHitsStr) : key.TotalHits;
         var successHits = successHitsStr != null ? long.Parse(successHitsStr) : key.TotalSuccessHits;
         var failureHits = failureHitsStr != null ? long.Parse(failureHitsStr) : key.TotalFailureHits;
+
+        long blockedHits;
+        if (blockedHitsStr != null)
+        {
+            blockedHits = long.Parse(blockedHitsStr);
+        }
+        else
+        {
+            blockedHits = await _repository.AsQueryable()
+                .Where(k => k.Id == keyId)
+                .SelectMany(k => k.UsageLogs)
+                .Where(l => l.StatusCode == 429)
+                .CountAsync(ct);
+        }
 
         var effectiveRateLimit = key.RateLimitPerMinute ?? PlatformDefaultRateLimit;
         var successRate = totalHits > 0
@@ -82,7 +112,7 @@ public sealed class GetApiKeyStatsQueryHandler : IRequestHandler<GetApiKeyStatsQ
             : 0;
 
         return Result<ApiKeyStatsResponse>.Success(new ApiKeyStatsResponse(
-            totalHits, successHits, failureHits,
+            totalHits, successHits, failureHits, blockedHits,
             Math.Round(successRate, 1),
             Math.Round(avgResponseMs, 1),
             key.LastUsedAt, key.LastUsedFromIp,

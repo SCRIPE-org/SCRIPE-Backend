@@ -381,6 +381,8 @@ public class IntegrationsController : ControllerBase
         [FromQuery] int? statusCode = null,
         [FromQuery] DateTime? startDate = null,
         [FromQuery] DateTime? endDate = null,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] bool sortDesc = true,
         CancellationToken ct = default
     )
     {
@@ -395,7 +397,9 @@ public class IntegrationsController : ControllerBase
             method,
             statusCode,
             startDate,
-            endDate
+            endDate,
+            sortBy,
+            sortDesc
         );
         var result = await _mediator.Send(query, ct);
 

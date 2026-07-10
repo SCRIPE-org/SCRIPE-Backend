@@ -220,7 +220,13 @@ public sealed class ApiKeyCommandsAndQueriesTests
         };
 
         _apiKeyRepo.AsQueryable().Returns(new TestAsyncEnumerable<ApiKey>(new[] { existingKey }));
-        _cache.GetAsync<string>(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns("1500");
+        // NSubstitute defaults unconfigured Task<string> calls to "", not null — stub every key to null
+        // first so hits:*:total/success/failure/blocked miss cache and fall back to the DB-persisted
+        // ApiKey counters (TotalHits=100, etc.), then override just the quota/rate-limit keys.
+        _cache.GetAsync<string>(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((string?)null);
+        _cache.GetAsync<string>(
+            Arg.Is<string>(k => k.StartsWith("quota:apikey:") || k.StartsWith("ratelimit:apikey:")),
+            Arg.Any<CancellationToken>()).Returns("1500");
 
         var handler = new GetApiKeyStatsQueryHandler(_apiKeyRepo, _cache, _idEncryption);
         var query = new GetApiKeyStatsQuery(keyId.ToString(), tenantId);

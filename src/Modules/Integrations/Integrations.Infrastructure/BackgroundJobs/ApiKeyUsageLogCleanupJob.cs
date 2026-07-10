@@ -11,6 +11,7 @@ namespace Integrations.Infrastructure.BackgroundJobs;
 /// Also purges ApiKeyDailyStats older than 90 days.
 /// Default: daily at 02:00 UTC.
 /// </summary>
+[JobOwnership("Integrations")]
 public class ApiKeyUsageLogCleanupJob(
     IntegrationsDbContext db,
     ILogger<ApiKeyUsageLogCleanupJob> logger) : IAutoRegisteredJob

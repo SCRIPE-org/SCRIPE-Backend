@@ -4,6 +4,7 @@ public sealed record ApiKeyStatsResponse(
     long TotalHits,
     long TotalSuccessHits,
     long TotalFailureHits,
+    long BlockedHits,
     double SuccessRatePercent,          // (SuccessHits / TotalHits) * 100
     double AvgResponseTimeMs,
     DateTime? LastUsedAt,
