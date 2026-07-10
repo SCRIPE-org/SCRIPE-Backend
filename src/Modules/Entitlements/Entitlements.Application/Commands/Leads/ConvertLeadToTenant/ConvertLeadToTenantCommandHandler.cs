@@ -140,7 +140,6 @@ public sealed class ConvertLeadToTenantCommandHandler
         lead.Status = LeadStatus.Converted;
         lead.ConvertedAt = DateTime.UtcNow;
         lead.ConvertedToTenantId = provisionResult.TenantId; // Encrypted tenant ID
-        lead.UpdatedAt = DateTime.UtcNow;
 
         if (!string.IsNullOrWhiteSpace(request.ConversionNote))
         {

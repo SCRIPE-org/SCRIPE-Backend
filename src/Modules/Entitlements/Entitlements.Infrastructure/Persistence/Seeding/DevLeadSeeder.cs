@@ -70,7 +70,6 @@ public static class DevLeadSeeder
                 TeamSize = "51-200",
                 PrimaryPriority = "automation",
                 RequestedAt = now.AddDays(-2),
-                UpdatedAt = now.AddDays(-2),
                 IsActive = true,
             },
             new()
@@ -88,7 +87,6 @@ public static class DevLeadSeeder
                 TeamSize = "51-200",
                 PrimaryPriority = "compliance",
                 RequestedAt = now.AddDays(-1),
-                UpdatedAt = now.AddDays(-1),
                 IsActive = true,
             },
             new()
@@ -105,7 +103,6 @@ public static class DevLeadSeeder
                 TeamSize = "11-50",
                 PrimaryPriority = "analytics",
                 RequestedAt = now.AddHours(-6),
-                UpdatedAt = now.AddHours(-6),
                 IsActive = true,
             },
 
@@ -125,7 +122,6 @@ public static class DevLeadSeeder
                 TeamSize = "11-50",
                 PrimaryPriority = "integration",
                 RequestedAt = now.AddDays(-8),
-                UpdatedAt = now.AddDays(-3),
                 IsActive = true,
             },
             new()
@@ -143,7 +139,6 @@ public static class DevLeadSeeder
                 TeamSize = "51-200",
                 PrimaryPriority = "scalability",
                 RequestedAt = now.AddDays(-5),
-                UpdatedAt = now.AddDays(-1),
                 IsActive = true,
             },
 
@@ -163,7 +158,6 @@ public static class DevLeadSeeder
                 TeamSize = "51-200",
                 PrimaryPriority = "security",
                 RequestedAt = now.AddDays(-14),
-                UpdatedAt = now.AddDays(-4),
                 IsActive = true,
             },
             new()
@@ -181,7 +175,6 @@ public static class DevLeadSeeder
                 TeamSize = "200+",
                 PrimaryPriority = "compliance",
                 RequestedAt = now.AddDays(-20),
-                UpdatedAt = now.AddDays(-7),
                 IsActive = true,
             },
             new()
@@ -198,7 +191,6 @@ public static class DevLeadSeeder
                 TeamSize = "200+",
                 PrimaryPriority = "automation",
                 RequestedAt = now.AddDays(-12),
-                UpdatedAt = now.AddDays(-2),
                 IsActive = true,
             },
 
@@ -217,7 +209,6 @@ public static class DevLeadSeeder
                 TeamSize = "11-50",
                 PrimaryPriority = "collaboration",
                 RequestedAt = now.AddDays(-30),
-                UpdatedAt = now.AddDays(-25),
                 ConvertedAt = now.AddDays(-25),
                 IsActive = true,
             },
@@ -235,7 +226,6 @@ public static class DevLeadSeeder
                 TeamSize = "51-200",
                 PrimaryPriority = "automation",
                 RequestedAt = now.AddDays(-45),
-                UpdatedAt = now.AddDays(-40),
                 ConvertedAt = now.AddDays(-40),
                 IsActive = true,
             },
@@ -255,7 +245,6 @@ public static class DevLeadSeeder
                 TeamSize = "2-10",
                 PrimaryPriority = "analytics",
                 RequestedAt = now.AddDays(-60),
-                UpdatedAt = now.AddDays(-55),
                 IsActive = false,
                 IsDeleted = true,
                 DeletedAt = now.AddDays(-55),
@@ -275,7 +264,6 @@ public static class DevLeadSeeder
                 TeamSize = "51-200",
                 PrimaryPriority = "compliance",
                 RequestedAt = now.AddDays(-50),
-                UpdatedAt = now.AddDays(-48),
                 IsActive = false,
                 IsDeleted = true,
                 DeletedAt = now.AddDays(-48),

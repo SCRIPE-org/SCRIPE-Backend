@@ -58,7 +58,6 @@ public sealed class UpdateLeadStatusCommandHandler
 
         // ── 2. Update status ──────────────────────────────────────────────────
         lead.Status = request.NewStatus;
-        lead.UpdatedAt = DateTime.UtcNow;
 
         if (!string.IsNullOrWhiteSpace(request.Notes))
         {

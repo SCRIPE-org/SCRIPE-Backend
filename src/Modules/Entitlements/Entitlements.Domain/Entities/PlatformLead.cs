@@ -19,7 +19,7 @@ namespace Entitlements.Domain.Entities;
 /// activities, and pipelines should live in a dedicated CRM module instead of
 /// reusing this platform-sales entity.
 /// </summary>
-public class PlatformLead : Entity<Guid>
+public class PlatformLead : AuditableEntity<Guid>
 {
     // ── Contact Info ──
 
@@ -63,9 +63,6 @@ public class PlatformLead : Entity<Guid>
 
     /// <summary>UTC timestamp when the lead was first submitted.</summary>
     public DateTime RequestedAt { get; set; } = DateTime.UtcNow;
-
-    /// <summary>UTC timestamp of the last status transition.</summary>
-    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
     // ── Conversion ──
 

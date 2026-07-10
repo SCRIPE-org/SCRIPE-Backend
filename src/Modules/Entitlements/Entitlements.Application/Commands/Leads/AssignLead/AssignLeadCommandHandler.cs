@@ -95,7 +95,6 @@ public sealed class AssignLeadCommandHandler
 
         // ── 3. Update assignment ───────────────────────────────────────────────
         lead.AssignedToAdminId = adminId;
-        lead.UpdatedAt = DateTime.UtcNow;
 
         await _leadRepository.UpdateAsync(lead, ct);
 

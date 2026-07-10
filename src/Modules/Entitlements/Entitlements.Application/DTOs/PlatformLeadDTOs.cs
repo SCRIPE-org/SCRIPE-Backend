@@ -14,7 +14,7 @@ public sealed record PlatformLeadResponse(
     string Status,
     string Source,
     DateTime RequestedAt,
-    DateTime UpdatedAt,
+    DateTime? ModifiedAt,
     DateTime? ConvertedAt,
     string? ConvertedToTenantId,
     Guid? AssignedToAdminId,
