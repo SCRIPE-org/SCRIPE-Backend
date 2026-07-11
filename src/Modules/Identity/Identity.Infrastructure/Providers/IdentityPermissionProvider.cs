@@ -826,7 +826,43 @@ public sealed class IdentityPermissionProvider : IModulePermissionProvider
                 "تعديل الملف الشخصي",
                 "Profile"
             ),
-
+            // ═══ IDENTITY CONTEXT (Wave 2A-02: tenant context, scoped grants, devices) ═══
+            new PermissionDefinition(
+                "identity_context",
+                "switch",
+                "Switch active tenant membership context for cross-tenant operations.",
+                "تبديل سياق العضوية النشطة للمستأجر للعمليات عبر المستأجرين.",
+                "Switch Tenant Context",
+                "تبديل سياق المستأجر",
+                "Identity Context"
+            ),
+            new PermissionDefinition(
+                "identity_context",
+                "scopes_view",
+                "View effective access scopes and active scope grants for admins.",
+                "عرض نطاقات الوصول الفعلية ومنح النطاق النشطة للمشرفين.",
+                "View Scope Grants",
+                "عرض منح النطاق",
+                "Identity Context"
+            ),
+            new PermissionDefinition(
+                "identity_context",
+                "scopes_manage",
+                "Issue or revoke ad-hoc scope grants for admins.",
+                "إصدار أو إلغاء منح النطاق المخصصة للمشرفين.",
+                "Manage Scope Grants",
+                "إدارة منح النطاق",
+                "Identity Context"
+            ),
+            new PermissionDefinition(
+                "identity_context",
+                "devices_manage",
+                "View and revoke registered devices for admins and users.",
+                "عرض وإلغاء الأجهزة المسجلة للمشرفين والمستخدمين.",
+                "Manage Devices",
+                "إدارة الأجهزة",
+                "Identity Context"
+            ),
         }.AsReadOnly();
     }
 }

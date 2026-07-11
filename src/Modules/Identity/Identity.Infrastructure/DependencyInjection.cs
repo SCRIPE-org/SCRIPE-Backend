@@ -103,7 +103,10 @@ public static class DependencyInjection
         // Self-Service Signup Sessions (Phase 3)
         services.AddScoped<ISignupSessionRepository, SignupSessionRepository>();
 
-
+        // Wave 2A-02: Identity Context Extensions
+        services.AddScoped<ITenantMembershipRepository, TenantMembershipRepository>();
+        services.AddScoped<IScopeGrantRepository, ScopeGrantRepository>();
+        services.AddScoped<IDeviceRegistrationRepository, DeviceRegistrationRepository>();
 
 
         // Webhook System (Phase 10.5 — Persistent Retry Architecture)
@@ -230,6 +233,12 @@ public static class DependencyInjection
         services.AddScoped<
             Core.Application.Abstractions.ITenantHierarchyService,
             TenantHierarchyService
+        >();
+
+        // Wave 2A-02: resolves ad-hoc ScopeGrant overrides for DataScopeService (Core.Infrastructure)
+        services.AddScoped<
+            Core.Application.Abstractions.IScopeGrantResolver,
+            Identity.Infrastructure.Services.ScopeGrantResolver
         >();
 
         // Register tenant settings enforcement services

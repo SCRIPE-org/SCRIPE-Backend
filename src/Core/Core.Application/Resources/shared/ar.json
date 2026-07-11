@@ -353,5 +353,11 @@
             "commissionRateOutOfRange": "نسبة العمولة يجب أن تكون بين 0.00 و 1.00.",
             "globalCommissionRateOutOfRange": "نسبة العمولة يجب أن تكون بين 0% و 50%.",
             "invalidWebhookSignature": "توقيع Webhook غير صالح."
+      },
+      "identityContext": {
+            "noMembership": "ليس لديك عضوية نشطة لهذا المستأجر.",
+            "grantNotFound": "منح النطاق غير موجود.",
+            "alreadyRevoked": "تم إلغاء منح النطاق هذا مسبقًا.",
+            "deviceNotFound": "تسجيل الجهاز غير موجود."
       }
 }

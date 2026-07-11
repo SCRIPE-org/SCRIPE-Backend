@@ -1,0 +1,68 @@
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Identity.Application.Abstractions;
+using Identity.Domain.Entities;
+using Identity.Domain.Interfaces;
+
+namespace Identity.Application.Commands.IdentityContext;
+
+public sealed class RegisterDeviceCommandHandler
+    : IRequestHandler<RegisterDeviceCommand, Result<string>>
+{
+    private readonly IDeviceRegistrationRepository _devices;
+    private readonly IIdentityUnitOfWork _unitOfWork;
+    private readonly ICurrentUser _currentUser;
+    private readonly IIdEncryptionService _idEncryption;
+
+    public RegisterDeviceCommandHandler(
+        IDeviceRegistrationRepository devices,
+        IIdentityUnitOfWork unitOfWork,
+        ICurrentUser currentUser,
+        IIdEncryptionService idEncryption)
+    {
+        _devices = devices;
+        _unitOfWork = unitOfWork;
+        _currentUser = currentUser;
+        _idEncryption = idEncryption;
+    }
+
+    public async Task<Result<string>> Handle(RegisterDeviceCommand request, CancellationToken ct)
+    {
+        if (!_currentUser.Id.HasValue)
+        {
+            return Error.Unauthorized();
+        }
+
+        var existing = await _devices.GetByDeviceIdentifierAsync(request.DeviceIdentifier, ct);
+        if (existing is not null)
+        {
+            existing.DeviceName = request.DeviceName;
+            existing.Platform = request.Platform;
+            existing.PushToken = request.PushToken;
+            existing.LastSeenAt = DateTime.UtcNow;
+            existing.IsRevoked = false;
+            existing.RevokedAt = null;
+            _devices.Update(existing);
+            await _unitOfWork.SaveChangesAsync(ct);
+            return _idEncryption.Encrypt(existing.Id);
+        }
+
+        var device = new DeviceRegistration
+        {
+            AdminId = _currentUser.IsAdmin ? _currentUser.Id : null,
+            UserId = _currentUser.IsAdmin ? null : _currentUser.Id,
+            DeviceIdentifier = request.DeviceIdentifier,
+            DeviceName = request.DeviceName,
+            Platform = request.Platform,
+            PushToken = request.PushToken,
+            RegisteredAt = DateTime.UtcNow,
+            LastSeenAt = DateTime.UtcNow,
+        };
+
+        await _devices.AddAsync(device, ct);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return _idEncryption.Encrypt(device.Id);
+    }
+}

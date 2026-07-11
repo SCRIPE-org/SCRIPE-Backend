@@ -98,6 +98,11 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
     // Self-Service Signup Sessions (Phase 3)
     public DbSet<SignupSession> SignupSessions => Set<SignupSession>();
 
+    // Wave 2A-02: Identity Context Extensions
+    public DbSet<TenantMembership> TenantMemberships => Set<TenantMembership>();
+    public DbSet<ScopeGrant> ScopeGrants => Set<ScopeGrant>();
+    public DbSet<DeviceRegistration> DeviceRegistrations => Set<DeviceRegistration>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

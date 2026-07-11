@@ -15,7 +15,14 @@ public class TenantMembership : AuditableEntity<Guid>
 {
     public Guid AdminId { get; set; }
 
-    public Guid TenantId { get; set; }
+    /// <summary>
+    /// The tenant this membership grants access to. Deliberately NOT named "TenantId" —
+    /// BaseDbContext.ApplyTenantFilters() auto-discovers any Guid/Guid? property literally
+    /// named TenantId on every entity and applies the current-tenant global filter to it.
+    /// That would silently restrict every membership query to rows matching the caller's own
+    /// tenant, defeating the purpose of a cross-tenant membership record.
+    /// </summary>
+    public Guid MemberTenantId { get; set; }
 
     /// <summary>
     /// Role code effective for this admin while operating in this tenant.
@@ -32,5 +39,5 @@ public class TenantMembership : AuditableEntity<Guid>
 
     // Navigation
     public virtual Admin Admin { get; set; } = null!;
-    public virtual Tenant Tenant { get; set; } = null!;
+    public virtual Tenant MemberTenant { get; set; } = null!;
 }
