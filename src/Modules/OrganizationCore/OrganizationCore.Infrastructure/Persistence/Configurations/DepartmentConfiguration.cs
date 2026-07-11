@@ -1,0 +1,28 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using OrganizationCore.Domain.Entities;
+
+namespace OrganizationCore.Infrastructure.Persistence.Configurations;
+
+public class DepartmentConfiguration : IEntityTypeConfiguration<Department>
+{
+    public void Configure(EntityTypeBuilder<Department> builder)
+    {
+        builder.ToTable("Departments");
+        builder.HasKey(e => e.Id);
+
+        builder.Property(e => e.Name)
+            .IsRequired()
+            .HasMaxLength(200);
+        builder.Property(e => e.BranchId)
+            .IsRequired();
+        builder.HasOne(e => e.BranchNavigation)
+            .WithMany()
+            .HasForeignKey(e => e.BranchId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(e => e.ParentDepartmentNavigation)
+            .WithMany()
+            .HasForeignKey(e => e.ParentDepartmentId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}

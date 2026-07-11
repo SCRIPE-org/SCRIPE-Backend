@@ -1,0 +1,32 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using OrganizationCore.Domain.Entities;
+
+namespace OrganizationCore.Infrastructure.Persistence.Configurations;
+
+public class SiteConfiguration : IEntityTypeConfiguration<Site>
+{
+    public void Configure(EntityTypeBuilder<Site> builder)
+    {
+        builder.ToTable("Sites");
+        builder.HasKey(e => e.Id);
+
+        builder.Property(e => e.Name)
+            .IsRequired()
+            .HasMaxLength(200);
+        builder.Property(e => e.BranchId)
+            .IsRequired();
+        builder.HasOne(e => e.BranchNavigation)
+            .WithMany()
+            .HasForeignKey(e => e.BranchId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Property(e => e.Address)
+            .HasMaxLength(500);
+        
+                
+        builder.Property(e => e.TimeZone)
+            .HasMaxLength(64);
+        
+            }
+}

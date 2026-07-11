@@ -109,6 +109,19 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Media.Infrastructure", "src
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Media.Application.Tests", "tests\Media.Application.Tests\Media.Application.Tests.csproj", "{43E54DD8-91B2-57B5-9426-1EB75DB45D58}"
 EndProject
+
+# OrganizationCore Module
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "OrganizationCore", "OrganizationCore", "{E2BDC784-ABB1-5911-9354-8C71FAE94F10}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OrganizationCore.Domain", "src\Modules\OrganizationCore\OrganizationCore.Domain\OrganizationCore.Domain.csproj", "{9F4C413B-530C-5E88-A358-A2C625EE0AD9}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OrganizationCore.Application", "src\Modules\OrganizationCore\OrganizationCore.Application\OrganizationCore.Application.csproj", "{A353A5A6-0253-5DDD-B1A1-F0E5976F4BD7}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OrganizationCore.Infrastructure", "src\Modules\OrganizationCore\OrganizationCore.Infrastructure\OrganizationCore.Infrastructure.csproj", "{FCD1DB86-F851-5CCC-8702-C0D43776FAD7}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OrganizationCore.Application.Tests", "tests\OrganizationCore.Application.Tests\OrganizationCore.Application.Tests.csproj", "{5DE3988F-4955-5692-8B62-3E8F5F76058A}"
+EndProject
+
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -599,6 +612,22 @@ Global
 		{43E54DD8-91B2-57B5-9426-1EB75DB45D58}.Release|x64.Build.0 = Release|Any CPU
 		{43E54DD8-91B2-57B5-9426-1EB75DB45D58}.Release|x86.ActiveCfg = Release|Any CPU
 		{43E54DD8-91B2-57B5-9426-1EB75DB45D58}.Release|x86.Build.0 = Release|Any CPU
+		{9F4C413B-530C-5E88-A358-A2C625EE0AD9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9F4C413B-530C-5E88-A358-A2C625EE0AD9}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9F4C413B-530C-5E88-A358-A2C625EE0AD9}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9F4C413B-530C-5E88-A358-A2C625EE0AD9}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A353A5A6-0253-5DDD-B1A1-F0E5976F4BD7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A353A5A6-0253-5DDD-B1A1-F0E5976F4BD7}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A353A5A6-0253-5DDD-B1A1-F0E5976F4BD7}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A353A5A6-0253-5DDD-B1A1-F0E5976F4BD7}.Release|Any CPU.Build.0 = Release|Any CPU
+		{FCD1DB86-F851-5CCC-8702-C0D43776FAD7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{FCD1DB86-F851-5CCC-8702-C0D43776FAD7}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{FCD1DB86-F851-5CCC-8702-C0D43776FAD7}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{FCD1DB86-F851-5CCC-8702-C0D43776FAD7}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5DE3988F-4955-5692-8B62-3E8F5F76058A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5DE3988F-4955-5692-8B62-3E8F5F76058A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5DE3988F-4955-5692-8B62-3E8F5F76058A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5DE3988F-4955-5692-8B62-3E8F5F76058A}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -655,6 +684,11 @@ Global
 		{F1EECC35-9D63-51F0-ADA6-84E854195A25} = {A8B8513F-49F4-5E69-98FA-09A5FC90D2E2}
 		{88C2F7C1-D576-5881-8AE3-85C42EDC9107} = {A8B8513F-49F4-5E69-98FA-09A5FC90D2E2}
 		{43E54DD8-91B2-57B5-9426-1EB75DB45D58} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{E2BDC784-ABB1-5911-9354-8C71FAE94F10} = {A1B2C3D4-0003-0000-0000-000000000003}
+		{9F4C413B-530C-5E88-A358-A2C625EE0AD9} = {E2BDC784-ABB1-5911-9354-8C71FAE94F10}
+		{A353A5A6-0253-5DDD-B1A1-F0E5976F4BD7} = {E2BDC784-ABB1-5911-9354-8C71FAE94F10}
+		{FCD1DB86-F851-5CCC-8702-C0D43776FAD7} = {E2BDC784-ABB1-5911-9354-8C71FAE94F10}
+		{5DE3988F-4955-5692-8B62-3E8F5F76058A} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {7B026F6F-E63F-475D-82A3-FFA3772B2F99}
