@@ -25,7 +25,11 @@ public class ApiKeyQuotaAlertJob(
     {
         var now = DateTime.UtcNow;
 
+        // IgnoreQueryFilters: this job runs with no HttpContext. Once IntegrationsDbContext
+        // applies the tenant global filter, this would otherwise only match TenantId == null
+        // keys — silently skipping quota alerts for every real tenant's API keys.
         var keysWithQuota = await db.Set<ApiKey>()
+            .IgnoreQueryFilters()
             .Where(k => !k.IsDeleted && k.RevokedAt == null && k.MonthlyQuota != null)
             .AsNoTracking()
             .Select(k => new { k.Id, k.Name, k.TenantId, k.MonthlyQuota, k.AlertThresholdPercent })

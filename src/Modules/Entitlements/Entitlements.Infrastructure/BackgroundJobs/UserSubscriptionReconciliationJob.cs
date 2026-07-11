@@ -65,11 +65,17 @@ public sealed class UserSubscriptionReconciliationJob : IAutoRegisteredJob
             var db = scope.ServiceProvider.GetRequiredService<EntitlementsDbContext>();
             var publisher = scope.ServiceProvider.GetRequiredService<IPublisher>();
 
+            // IgnoreQueryFilters on all three steps below: this job runs via
+            // _serviceProvider.CreateScope() with no HttpContext, so EntitlementsDbContext's
+            // tenant global filter would otherwise only match TenantId == null rows —
+            // silently skipping trial conversion/expiry/auto-renew for every real tenant.
+
             // ── Step 1: Trial → Active ────────────────────────────────────────
             // Subscriptions whose trial period has ended; transition to Active so
             // the subscription proper begins (ExpiresAt was already set to
             // TrialEndsAt + billing cycle duration at creation time).
             var trialExpired = await db.Set<UserSubscription>()
+                .IgnoreQueryFilters()
                 .Where(s =>
                     !s.IsDeleted &&
                     s.Status == UserSubscriptionStatus.Trial &&
@@ -111,6 +117,7 @@ public sealed class UserSubscriptionReconciliationJob : IAutoRegisteredJob
 
             // ── Step 2: Active → Expired (non-auto-renew) ────────────────────
             var expiredSubs = await db.Set<UserSubscription>()
+                .IgnoreQueryFilters()
                 .Where(s =>
                     !s.IsDeleted &&
                     s.Status == UserSubscriptionStatus.Active &&
@@ -155,6 +162,7 @@ public sealed class UserSubscriptionReconciliationJob : IAutoRegisteredJob
             // NOTE: No payment is taken here — auto-renew is admin-managed in Tier 2.
             // Stripe Connect billing for Tier 2 is reserved for Phase 10.
             var autoRenewSubs = await db.Set<UserSubscription>()
+                .IgnoreQueryFilters()
                 .Where(s =>
                     !s.IsDeleted &&
                     s.Status == UserSubscriptionStatus.Active &&

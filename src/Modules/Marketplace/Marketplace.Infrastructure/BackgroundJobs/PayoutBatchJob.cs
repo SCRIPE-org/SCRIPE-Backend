@@ -52,8 +52,12 @@ public class PayoutBatchJob(
             "Starting payout batch for period {PeriodStart:yyyy-MM-dd} to {PeriodEnd:yyyy-MM-dd}",
             periodStart, periodEnd);
 
+        // IgnoreQueryFilters: this job runs with no HttpContext, so MarketplaceDbContext's
+        // tenant global filter would otherwise only match TenantId == null purchases —
+        // silently excluding every real tenant's revenue from the monthly payout calculation.
         // Get developers who have purchases in the period but no payout yet
         var developerRevenue = await context.AppPurchases
+            .IgnoreQueryFilters()
             .Where(p => p.CreatedAt >= periodStart && p.CreatedAt <= periodEnd)
             .Where(p => !p.IsDeleted)
             .GroupBy(p => p.AppListing!.DeveloperProfileId)

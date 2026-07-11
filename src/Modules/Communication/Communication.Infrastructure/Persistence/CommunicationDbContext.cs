@@ -36,5 +36,6 @@ public abstract class CommunicationDbContext : BaseDbContext
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(CommunicationDbContext).Assembly);
+        ApplyTenantFilters(modelBuilder);
     }
 }

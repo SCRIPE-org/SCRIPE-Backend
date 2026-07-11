@@ -23,7 +23,11 @@ public class ApiKeyStatsAggregatorJob(
 
     public async Task ExecuteAsync(CancellationToken ct = default)
     {
+        // IgnoreQueryFilters: this job runs with no HttpContext. Once IntegrationsDbContext
+        // applies the tenant global filter, this would otherwise only match TenantId == null
+        // keys — silently skipping stats aggregation for every real tenant's API keys.
         var keys = await db.Set<ApiKey>()
+            .IgnoreQueryFilters()
             .Where(k => !k.IsDeleted && k.RevokedAt == null)
             .AsNoTracking()
             .Select(k => new { k.Id, k.TotalHits, k.TotalSuccessHits, k.TotalFailureHits })
@@ -59,8 +63,11 @@ public class ApiKeyStatsAggregatorJob(
                     continue;
                 }
 
-                // Update ApiKey counters
+                // Update ApiKey counters. IgnoreQueryFilters: even filtering by a known Id, the
+                // tenant global filter would silently match 0 rows for a real tenant's key once
+                // the filter is enabled on this context (no HttpContext in this job).
                 await db.Set<ApiKey>()
+                    .IgnoreQueryFilters()
                     .Where(k => k.Id == id)
                     .ExecuteUpdateAsync(s => s
                         .SetProperty(k => k.TotalHits, totalHits)

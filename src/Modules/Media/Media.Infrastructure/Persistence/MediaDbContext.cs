@@ -45,5 +45,6 @@ public abstract class MediaDbContext : BaseDbContext
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(MediaDbContext).Assembly);
+        ApplyTenantFilters(modelBuilder);
     }
 }

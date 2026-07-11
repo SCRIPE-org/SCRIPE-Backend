@@ -39,5 +39,6 @@ public abstract class IntegrationsDbContext : BaseDbContext
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(IntegrationsDbContext).Assembly);
+        ApplyTenantFilters(modelBuilder);
     }
 }

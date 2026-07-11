@@ -24,7 +24,11 @@ public class ApiKeyQuotaResetJob(
     {
         var today = DateTime.UtcNow.Day;
 
+        // IgnoreQueryFilters: this job runs with no HttpContext. Once IntegrationsDbContext
+        // applies the tenant global filter, this would otherwise only match TenantId == null
+        // keys — silently skipping quota resets for every real tenant's API keys.
         var keysToReset = await db.Set<ApiKey>()
+            .IgnoreQueryFilters()
             .Where(k => !k.IsDeleted && k.RevokedAt == null && k.MonthlyQuota != null && k.QuotaResetDay == today)
             .AsNoTracking()
             .Select(k => k.Id)

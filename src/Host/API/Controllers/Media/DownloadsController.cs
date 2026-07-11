@@ -2,6 +2,7 @@
 using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Infrastructure.Architecture;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Http;
 using AstraFlow.Mediator;
@@ -16,6 +17,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("Media")]
+[Authorize]
 public class DownloadsController : ControllerBase
 {
     private readonly ISender _mediator;
@@ -113,6 +115,7 @@ public class DownloadsController : ControllerBase
     /// <summary>
     /// Download using a session ID (no auth required if session valid).
     /// </summary>
+    [AllowAnonymous]
     [HttpGet("session/{sessionId}")]
     public async Task<IActionResult> DownloadBySession(string sessionId, CancellationToken ct)
     {

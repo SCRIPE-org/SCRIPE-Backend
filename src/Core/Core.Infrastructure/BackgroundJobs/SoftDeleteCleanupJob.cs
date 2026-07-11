@@ -151,12 +151,18 @@ public abstract partial class SoftDeleteCleanupJob<TContext> : RecurringJobBase
 
     /// <summary>
     /// Strongly-typed deletion method invoked via reflection.
+    /// IgnoreQueryFilters: this job runs in a background DI scope with no HttpContext, so
+    /// ICurrentUser.TenantId (and therefore BaseDbContext's tenant global filter) always
+    /// resolves to null. Without bypassing the filter, this would only ever delete rows
+    /// where TenantId IS NULL, silently skipping every real tenant's soft-deleted records.
+    /// Retention cleanup is a system-level sweep across all tenants by design.
     /// </summary>
     private async Task<int> DeleteTypedAsync<TEntity>(DateTime cutoffDate, CancellationToken ct)
         where TEntity : class, ISoftDeletable
     {
         return await Context
             .Set<TEntity>()
+            .IgnoreQueryFilters()
             .Where(e => e.IsDeleted && e.DeletedAt < cutoffDate)
             .OrderBy(e => e.DeletedAt)
             .Take(Options.BatchSize)
