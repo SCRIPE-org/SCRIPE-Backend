@@ -1,0 +1,88 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using FluentAssertions;
+using NSubstitute;
+using Hrms.Application.Commands;
+using Hrms.Domain.Entities;
+using Hrms.Domain.Interfaces;
+using Hrms.Application.Abstractions;
+
+namespace Hrms.Application.Tests.Commands;
+
+using Entity = Hrms.Domain.Entities.StaffAvailability;
+
+public sealed class DeleteStaffAvailabilityCommandHandlerTests
+{
+    private readonly IStaffAvailabilityRepository _repository = Substitute.For<IStaffAvailabilityRepository>();
+    private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
+    private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
+    private readonly ILocalizer _l = Substitute.For<ILocalizer>();
+    private readonly DeleteStaffAvailabilityCommandHandler _handler;
+
+    public DeleteStaffAvailabilityCommandHandlerTests()
+    {
+        _handler = new DeleteStaffAvailabilityCommandHandler(_repository, _idEncryption, _unitOfWork, _l);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnSuccess_WhenEntityIsDeletedSuccessfully()
+    {
+        // Arrange
+        var command = new DeleteStaffAvailabilityCommand("encrypted-id");
+        var decryptedGuid = Guid.NewGuid();
+        var existingEntity = new Entity { Id = decryptedGuid };
+
+        _idEncryption.Decrypt(command.Id).Returns(decryptedGuid);
+        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+
+        _repository.Received(1).Delete(existingEntity);
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnNotFound_WhenIdIsInvalid()
+    {
+        // Arrange
+        var command = new DeleteStaffAvailabilityCommand("invalid-id");
+        _idEncryption.Decrypt(command.Id).Returns(Guid.Empty);
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.InvalidId);
+
+        _repository.DidNotReceive().Delete(Arg.Any<Entity>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnNotFound_WhenEntityDoesNotExist()
+    {
+        // Arrange
+        var command = new DeleteStaffAvailabilityCommand("encrypted-id");
+        var decryptedGuid = Guid.NewGuid();
+
+        _idEncryption.Decrypt(command.Id).Returns(decryptedGuid);
+        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
+        _l.NotFound(Arg.Any<string>()).Returns("Not found");
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+
+        _repository.DidNotReceive().Delete(Arg.Any<Entity>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+}

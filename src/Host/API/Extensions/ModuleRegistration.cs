@@ -14,6 +14,7 @@ using System.Collections.Generic;
 using Communication.Infrastructure;
 using OrganizationCore.Infrastructure;
 using PartyKernel.Infrastructure;
+using Hrms.Infrastructure;
 
 namespace API.Extensions;
 
@@ -114,6 +115,12 @@ public static class ModuleRegistration
         {
             mediatorAssemblies.Add(typeof(PartyKernel.Application.DependencyInjection));
             builder.Services.AddPartyKernelModule(builder.Configuration);
+        }
+
+        if (isMonolith || moduleName.Equals("Hrms", StringComparison.OrdinalIgnoreCase))
+        {
+            mediatorAssemblies.Add(typeof(Hrms.Application.DependencyInjection));
+            builder.Services.AddHrmsModule(builder.Configuration);
         }
 
         // Register Core Application (mediator, behaviors, Domain Events, Caching)

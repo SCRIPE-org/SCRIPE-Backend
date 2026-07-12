@@ -1,0 +1,28 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace Hrms.Application.DTOs;
+
+/// <summary>
+      /// Create qualification request DTO
+      /// </summary>
+public sealed class CreateQualificationRequest
+{
+[Required]
+
+public string StaffMemberId { get; set; } = null!;
+
+[Required]
+
+[MaxLength(200)]
+
+public string Title { get; set; } = null!;
+
+
+[MaxLength(200)]
+
+public string Institution { get; set; }
+
+
+public DateTime? AwardedOn { get; set; }
+
+}
