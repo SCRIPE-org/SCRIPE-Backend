@@ -160,6 +160,8 @@ namespace OrganizationCore.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("BusinessUnitId");
 
+                    b.HasIndex("TenantId");
+
                     b.ToTable("Branches", (string)null);
                 });
 
@@ -231,6 +233,8 @@ namespace OrganizationCore.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("ParentBusinessUnitId");
 
+                    b.HasIndex("TenantId");
+
                     b.ToTable("BusinessUnits", (string)null);
                 });
 
@@ -301,6 +305,8 @@ namespace OrganizationCore.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("BranchId");
 
                     b.HasIndex("ParentDepartmentId");
+
+                    b.HasIndex("TenantId");
 
                     b.ToTable("Departments", (string)null);
                 });
@@ -377,6 +383,8 @@ namespace OrganizationCore.Infrastructure.Migrations.PostgreSql
 
                     b.HasKey("Id");
 
+                    b.HasIndex("TenantId");
+
                     b.ToTable("LegalEntities", (string)null);
                 });
 
@@ -452,6 +460,8 @@ namespace OrganizationCore.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("BranchId");
 
+                    b.HasIndex("TenantId");
+
                     b.ToTable("Sites", (string)null);
                 });
 
@@ -516,6 +526,8 @@ namespace OrganizationCore.Infrastructure.Migrations.PostgreSql
                     b.HasKey("Id");
 
                     b.HasIndex("DepartmentId");
+
+                    b.HasIndex("TenantId");
 
                     b.ToTable("Teams", (string)null);
                 });

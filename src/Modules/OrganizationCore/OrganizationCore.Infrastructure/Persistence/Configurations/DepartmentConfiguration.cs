@@ -11,6 +11,9 @@ public class DepartmentConfiguration : IEntityTypeConfiguration<Department>
         builder.ToTable("Departments");
         builder.HasKey(e => e.Id);
 
+        // Tenant-scoped query index (global tenant filter runs on every read)
+        builder.HasIndex(e => e.TenantId);
+
         builder.Property(e => e.Name)
             .IsRequired()
             .HasMaxLength(200);
