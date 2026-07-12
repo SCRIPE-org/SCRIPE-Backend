@@ -2,6 +2,7 @@
 using Core.Application;
 using Core.Application.Abstractions;
 using Core.Application.Diagnostics;
+using Core.Application.Services;
 using Core.Infrastructure.Features;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -24,6 +25,12 @@ public static class PostBuildInitialization
         // Each module registers its catalog in DI; this loop discovers and invokes them all.
         // ═══════════════════════════════════════════════════════════
         app.Services.InitializeWebhookEventCatalogs();
+
+        // ═══════════════════════════════════════════════════════════
+        // Entity-type catalogs (auto-discovery via IEntityTypeCatalog)
+        // Populates the cross-module stable entity-type registry.
+        // ═══════════════════════════════════════════════════════════
+        app.Services.InitializeEntityTypeCatalogs();
 
         // Auto-register all modules in the ModuleRegistry
         var moduleRegistry =
