@@ -58,6 +58,7 @@ services:
       - ServiceDiscovery__Services__Integrations=http://integrations:8080
       - ServiceDiscovery__Services__Media=http://media:8080
       - ServiceDiscovery__Services__OrganizationCore=http://organization-core:8080
+      - ServiceDiscovery__Services__PartyKernel=http://party-kernel:8080
       # Observability: send telemetry to Aspire Dashboard
       - Observability__OtlpEndpoint=http://aspire-dashboard:18889
     depends_on:
@@ -274,6 +275,28 @@ services:
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
       - Database__Modules__OrganizationCore__ConnectionString=Server=host.docker.internal\SEIF;Database=OrganizationCore;User Id=sa;Password=15987412;TrustServerCertificate=True;
+    depends_on:
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - scripe-network
+
+
+ # ── PartyKernel Module -- Port 5012 (uses SQL Server) ──
+  party-kernel:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "5012:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - MODULE_NAME=PartyKernel
+      - Cache__RedisConnectionString=redis:6379
+      - EventBus__RabbitMqHost=rabbitmq
+      - Database__Modules__PartyKernel__ConnectionString=Server=host.docker.internal\SEIF;Database=PartyKernel;User Id=sa;Password=15987412;TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started

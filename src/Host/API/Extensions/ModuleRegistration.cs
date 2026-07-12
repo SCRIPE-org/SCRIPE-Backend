@@ -12,6 +12,8 @@ using Microsoft.Extensions.Configuration;
 using System.Linq;
 using System.Collections.Generic;
 using Communication.Infrastructure;
+using OrganizationCore.Infrastructure;
+using PartyKernel.Infrastructure;
 
 namespace API.Extensions;
 
@@ -31,7 +33,6 @@ namespace API.Extensions;
 /// IMPORTANT: The scripe CLI (new-module / remove-module) auto-wires this file.
 /// The CLI pattern-matches on:
 ///   1. "using {Module}.Infrastructure;" imports at the top
-using OrganizationCore.Infrastructure;
 ///   2. "if (isMonolith || moduleName.Equals(..." conditional blocks
 ///   3. "builder.Services.AddCoreApplication(" as the insertion anchor
 /// Do NOT change these patterns without updating the CLI accordingly.
@@ -101,6 +102,18 @@ public static class ModuleRegistration
         {
             mediatorAssemblies.Add(typeof(Media.Application.DependencyInjection));
             builder.Services.AddMediaModule(builder.Configuration);
+        }
+
+        if (isMonolith || moduleName.Equals("OrganizationCore", StringComparison.OrdinalIgnoreCase))
+        {
+            mediatorAssemblies.Add(typeof(OrganizationCore.Application.DependencyInjection));
+            builder.Services.AddOrganizationCoreModule(builder.Configuration);
+        }
+
+        if (isMonolith || moduleName.Equals("PartyKernel", StringComparison.OrdinalIgnoreCase))
+        {
+            mediatorAssemblies.Add(typeof(PartyKernel.Application.DependencyInjection));
+            builder.Services.AddPartyKernelModule(builder.Configuration);
         }
 
         // Register Core Application (mediator, behaviors, Domain Events, Caching)

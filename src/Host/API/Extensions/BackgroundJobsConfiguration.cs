@@ -11,6 +11,7 @@ using Communication.Infrastructure.BackgroundJobs;
 using Integrations.Infrastructure.BackgroundJobs;
 using Media.Infrastructure.BackgroundJobs;
 using OrganizationCore.Infrastructure.BackgroundJobs;
+using PartyKernel.Infrastructure.BackgroundJobs;
 
 namespace API.Extensions;
 

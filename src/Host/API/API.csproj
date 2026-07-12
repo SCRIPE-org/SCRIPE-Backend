@@ -55,6 +55,8 @@
     <ProjectReference Include="..\..\Modules\Media\Media.Application\Media.Application.csproj" />
       <ProjectReference Include="..\..\Modules\OrganizationCore\OrganizationCore.Infrastructure\OrganizationCore.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\OrganizationCore\OrganizationCore.Application\OrganizationCore.Application.csproj" />
+      <ProjectReference Include="..\..\Modules\PartyKernel\PartyKernel.Infrastructure\PartyKernel.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\PartyKernel\PartyKernel.Application\PartyKernel.Application.csproj" />
   </ItemGroup>
 
 </Project>

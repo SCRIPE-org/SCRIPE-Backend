@@ -1,0 +1,40 @@
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Caching;
+
+namespace PartyKernel.Application.Commands;
+
+/// <summary>
+/// Create a new contactPoint
+/// </summary>
+public sealed record CreateContactPointCommand(
+Guid PartyId,
+ContactPointType Type,
+string Value,
+bool IsPrimary
+) : ICommand<string>, IInvalidatesCache
+{
+    public string[] CachePrefixesToInvalidate => ["ContactPoints:"];
+}
+
+/// <summary>
+/// Update an existing contactPoint
+/// </summary>
+public sealed record UpdateContactPointCommand(
+    string Id,
+    Guid PartyId,
+    ContactPointType Type,
+    string Value,
+    bool IsPrimary
+) : ICommand, IInvalidatesCache
+{
+    public string[] CachePrefixesToInvalidate => ["ContactPoints:"];
+}
+
+/// <summary>
+/// Delete a contactPoint (soft delete)
+/// </summary>
+public sealed record DeleteContactPointCommand(string Id) : ICommand, IInvalidatesCache
+{
+    public string[] CachePrefixesToInvalidate => ["ContactPoints:"];
+}
