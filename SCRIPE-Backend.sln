@@ -148,6 +148,19 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hrms.Application.Tests", "tests\Hrms.Application.Tests\Hrms.Application.Tests.csproj", "{AA7D9FE0-E9D9-5D52-8337-26AB2569A520}"
 EndProject
 
+
+# CustomFields Module
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "CustomFields", "CustomFields", "{44601D6D-BC89-552E-9E82-0E3D313174AE}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CustomFields.Domain", "src\Modules\CustomFields\CustomFields.Domain\CustomFields.Domain.csproj", "{5E51BD4E-2CFE-5C2E-9B93-B4CEF4C52EF1}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CustomFields.Application", "src\Modules\CustomFields\CustomFields.Application\CustomFields.Application.csproj", "{778B60D3-00E7-5F10-9357-58E2F797CE55}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CustomFields.Infrastructure", "src\Modules\CustomFields\CustomFields.Infrastructure\CustomFields.Infrastructure.csproj", "{4F330664-EB0C-5AD3-8A56-1E268F68966C}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CustomFields.Application.Tests", "tests\CustomFields.Application.Tests\CustomFields.Application.Tests.csproj", "{B303E837-161D-501E-AC83-FB26C81CA31E}"
+EndProject
+
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -686,6 +699,22 @@ Global
 		{AA7D9FE0-E9D9-5D52-8337-26AB2569A520}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{AA7D9FE0-E9D9-5D52-8337-26AB2569A520}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{AA7D9FE0-E9D9-5D52-8337-26AB2569A520}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5E51BD4E-2CFE-5C2E-9B93-B4CEF4C52EF1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5E51BD4E-2CFE-5C2E-9B93-B4CEF4C52EF1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5E51BD4E-2CFE-5C2E-9B93-B4CEF4C52EF1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5E51BD4E-2CFE-5C2E-9B93-B4CEF4C52EF1}.Release|Any CPU.Build.0 = Release|Any CPU
+		{778B60D3-00E7-5F10-9357-58E2F797CE55}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{778B60D3-00E7-5F10-9357-58E2F797CE55}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{778B60D3-00E7-5F10-9357-58E2F797CE55}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{778B60D3-00E7-5F10-9357-58E2F797CE55}.Release|Any CPU.Build.0 = Release|Any CPU
+		{4F330664-EB0C-5AD3-8A56-1E268F68966C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{4F330664-EB0C-5AD3-8A56-1E268F68966C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{4F330664-EB0C-5AD3-8A56-1E268F68966C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{4F330664-EB0C-5AD3-8A56-1E268F68966C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B303E837-161D-501E-AC83-FB26C81CA31E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B303E837-161D-501E-AC83-FB26C81CA31E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B303E837-161D-501E-AC83-FB26C81CA31E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B303E837-161D-501E-AC83-FB26C81CA31E}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -757,6 +786,11 @@ Global
 		{AB7F3FF5-5C4C-53B8-9382-CC44052D737A} = {9F8B4CC1-DDEC-5593-A241-B8D1C57A2A00}
 		{846C14BE-8E47-50FC-B4AA-1F4A7C1DFA73} = {9F8B4CC1-DDEC-5593-A241-B8D1C57A2A00}
 		{AA7D9FE0-E9D9-5D52-8337-26AB2569A520} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{44601D6D-BC89-552E-9E82-0E3D313174AE} = {A1B2C3D4-0003-0000-0000-000000000003}
+		{5E51BD4E-2CFE-5C2E-9B93-B4CEF4C52EF1} = {44601D6D-BC89-552E-9E82-0E3D313174AE}
+		{778B60D3-00E7-5F10-9357-58E2F797CE55} = {44601D6D-BC89-552E-9E82-0E3D313174AE}
+		{4F330664-EB0C-5AD3-8A56-1E268F68966C} = {44601D6D-BC89-552E-9E82-0E3D313174AE}
+		{B303E837-161D-501E-AC83-FB26C81CA31E} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {7B026F6F-E63F-475D-82A3-FFA3772B2F99}

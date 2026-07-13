@@ -1,5 +1,4 @@
 using System.Reflection;
-using AstraFlow.Mapper;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace PartyKernel.Application;
@@ -15,14 +14,10 @@ public static class DependencyInjection
     public static IServiceCollection AddPartyKernelApplication(
         this IServiceCollection services)
     {
-
-                services.AddScoped<IObjectMappingRule, Mapping.PartyMappingRule>();
-        services.AddScoped<IObjectMappingRule, Mapping.PartyPersonMappingRule>();
-        services.AddScoped<IObjectMappingRule, Mapping.PartyOrganizationMappingRule>();
-        services.AddScoped<IObjectMappingRule, Mapping.PartyRoleMappingRule>();
-        services.AddScoped<IObjectMappingRule, Mapping.ContactPointMappingRule>();
-        services.AddScoped<IObjectMappingRule, Mapping.PartyRelationshipMappingRule>();
-        services.AddScoped<IObjectMappingRule, Mapping.MergeCandidateMappingRule>();
+        // NOTE: All IObjectMappingRule implementations in this assembly are
+        // auto-discovered by AddAstraFlowMapper via assembly scanning.
+        // Do NOT register them manually here — that declares each mapping pair
+        // twice and fails startup with AFD301 (duplicate-pair) diagnostics.
 
         return services;
     }

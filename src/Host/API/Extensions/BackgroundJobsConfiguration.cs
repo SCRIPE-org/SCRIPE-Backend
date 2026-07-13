@@ -13,6 +13,7 @@ using Media.Infrastructure.BackgroundJobs;
 using OrganizationCore.Infrastructure.BackgroundJobs;
 using PartyKernel.Infrastructure.BackgroundJobs;
 using Hrms.Infrastructure.BackgroundJobs;
+using CustomFields.Infrastructure.BackgroundJobs;
 
 namespace API.Extensions;
 

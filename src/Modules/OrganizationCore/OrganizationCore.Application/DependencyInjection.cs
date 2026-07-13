@@ -1,5 +1,4 @@
 using System.Reflection;
-using AstraFlow.Mapper;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace OrganizationCore.Application;
@@ -15,13 +14,10 @@ public static class DependencyInjection
     public static IServiceCollection AddOrganizationCoreApplication(
         this IServiceCollection services)
     {
-
-                services.AddScoped<IObjectMappingRule, Mapping.LegalEntityMappingRule>();
-        services.AddScoped<IObjectMappingRule, Mapping.BusinessUnitMappingRule>();
-        services.AddScoped<IObjectMappingRule, Mapping.BranchMappingRule>();
-        services.AddScoped<IObjectMappingRule, Mapping.SiteMappingRule>();
-        services.AddScoped<IObjectMappingRule, Mapping.DepartmentMappingRule>();
-        services.AddScoped<IObjectMappingRule, Mapping.TeamMappingRule>();
+        // NOTE: All IObjectMappingRule implementations in this assembly are
+        // auto-discovered by AddAstraFlowMapper via assembly scanning.
+        // Do NOT register them manually here — that declares each mapping pair
+        // twice and fails startup with AFD301 (duplicate-pair) diagnostics.
 
         return services;
     }

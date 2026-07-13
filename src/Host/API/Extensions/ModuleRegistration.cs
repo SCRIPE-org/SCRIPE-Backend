@@ -15,6 +15,7 @@ using Communication.Infrastructure;
 using OrganizationCore.Infrastructure;
 using PartyKernel.Infrastructure;
 using Hrms.Infrastructure;
+using CustomFields.Infrastructure;
 
 namespace API.Extensions;
 
@@ -121,6 +122,12 @@ public static class ModuleRegistration
         {
             mediatorAssemblies.Add(typeof(Hrms.Application.DependencyInjection));
             builder.Services.AddHrmsModule(builder.Configuration);
+        }
+
+        if (isMonolith || moduleName.Equals("CustomFields", StringComparison.OrdinalIgnoreCase))
+        {
+            mediatorAssemblies.Add(typeof(CustomFields.Application.DependencyInjection));
+            builder.Services.AddCustomFieldsModule(builder.Configuration);
         }
 
         // Register Core Application (mediator, behaviors, Domain Events, Caching)

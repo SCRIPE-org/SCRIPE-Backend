@@ -1,0 +1,107 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using AstraFlow.Mediator;
+using CustomFields.Application.Abstractions;
+using CustomFields.Domain.Enums;
+using CustomFields.Domain.Interfaces;
+
+namespace CustomFields.Application.Commands;
+
+using Entity = CustomFields.Domain.Entities.CustomField;
+
+/// <summary>
+/// Handler for <see cref="CreateCustomFieldCommand"/>. Validates the target
+/// entity-type key against the cross-module registry, enforces per-(tenant,
+/// entity-type,key) uniqueness, and stamps the current tenant.
+/// </summary>
+public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCustomFieldCommand, Result<string>>
+{
+    private readonly ICustomFieldRepository _repository;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly ICustomFieldsUnitOfWork _unitOfWork;
+    private readonly IEntityTypeRegistry _entityTypes;
+    private readonly ICurrentUser _currentUser;
+    private readonly ILocalizer _l;
+
+    public CreateCustomFieldCommandHandler(
+        ICustomFieldRepository repository,
+        IIdEncryptionService idEncryption,
+        ICustomFieldsUnitOfWork unitOfWork,
+        IEntityTypeRegistry entityTypes,
+        ICurrentUser currentUser,
+        ILocalizer localizer)
+    {
+        _repository = repository;
+        _idEncryption = idEncryption;
+        _unitOfWork = unitOfWork;
+        _entityTypes = entityTypes;
+        _currentUser = currentUser;
+        _l = localizer;
+    }
+
+    public async Task<Result<string>> Handle(CreateCustomFieldCommand request, CancellationToken ct)
+    {
+        // The entity-type key must be a registered, valid cross-module key.
+        if (!_entityTypes.IsRegistered(request.EntityTypeKey))
+        {
+            return Error.Validation(
+                ErrorCodes.InvalidFormat,
+                _l["customFields.unknownEntityType", new { key = request.EntityTypeKey }]);
+        }
+
+        // Select fields must ship their allowed options; non-Select fields must not.
+        var optionsError = ValidateOptions(request.ValueType, request.Options);
+        if (optionsError is not null)
+        {
+            return optionsError;
+        }
+
+        // Uniqueness is scoped per (tenant, entity-type, key) — tenant applied by the DbContext filter.
+        if (await _repository.KeyExistsAsync(request.EntityTypeKey, request.Key, null, ct))
+        {
+            return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("customField"));
+        }
+
+        var entity = new Entity
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _currentUser.TenantId,
+            EntityTypeKey = request.EntityTypeKey,
+            Key = request.Key,
+            LabelEn = request.LabelEn,
+            LabelAr = request.LabelAr,
+            ValueType = request.ValueType,
+            IsRequired = request.IsRequired,
+            Options = request.ValueType == CustomFieldValueType.Select ? request.Options : null,
+            SortOrder = request.SortOrder,
+            IsActive = true,
+        };
+
+        await _repository.AddAsync(entity, ct);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return _idEncryption.Encrypt(entity.Id);
+    }
+
+    private Result<string>? ValidateOptions(CustomFieldValueType valueType, string? options)
+    {
+        var hasOptions = !string.IsNullOrWhiteSpace(options);
+
+        if (valueType == CustomFieldValueType.Select && !hasOptions)
+        {
+            return Error.Validation(
+                ErrorCodes.Required,
+                _l["customFields.optionsRequired"]);
+        }
+
+        if (valueType != CustomFieldValueType.Select && hasOptions)
+        {
+            return Error.Validation(
+                ErrorCodes.InvalidFormat,
+                _l["customFields.optionsNotAllowed"]);
+        }
+
+        return null;
+    }
+}
