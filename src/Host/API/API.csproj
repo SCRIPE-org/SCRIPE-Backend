@@ -63,6 +63,8 @@
     <ProjectReference Include="..\..\Modules\CustomFields\CustomFields.Application\CustomFields.Application.csproj" />
       <ProjectReference Include="..\..\Modules\WorkManagement\WorkManagement.Infrastructure\WorkManagement.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\WorkManagement\WorkManagement.Application\WorkManagement.Application.csproj" />
+      <ProjectReference Include="..\..\Modules\Analytics\Analytics.Infrastructure\Analytics.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\Analytics\Analytics.Application\Analytics.Application.csproj" />
   </ItemGroup>
 
 </Project>

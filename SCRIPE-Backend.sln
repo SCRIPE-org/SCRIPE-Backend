@@ -174,6 +174,19 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WorkManagement.Application.Tests", "tests\WorkManagement.Application.Tests\WorkManagement.Application.Tests.csproj", "{1E96639D-33CC-5871-BAC6-6057CEA9CA44}"
 EndProject
 
+
+# Analytics Module
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Analytics", "Analytics", "{BBBCAEAF-C6DB-5E38-969B-14F22DFB3FD1}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Analytics.Domain", "src\Modules\Analytics\Analytics.Domain\Analytics.Domain.csproj", "{432F7164-1634-5788-996F-E58D39F76F66}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Analytics.Application", "src\Modules\Analytics\Analytics.Application\Analytics.Application.csproj", "{CA25FFBF-340C-5D51-9E66-FE5AA78E2266}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Analytics.Infrastructure", "src\Modules\Analytics\Analytics.Infrastructure\Analytics.Infrastructure.csproj", "{B76A9217-0CC1-5D67-A343-4F1777CE9DAD}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Analytics.Application.Tests", "tests\Analytics.Application.Tests\Analytics.Application.Tests.csproj", "{073D678C-23A0-5EF2-AB21-D88FFF8CD22A}"
+EndProject
+
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -744,6 +757,22 @@ Global
 		{1E96639D-33CC-5871-BAC6-6057CEA9CA44}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{1E96639D-33CC-5871-BAC6-6057CEA9CA44}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{1E96639D-33CC-5871-BAC6-6057CEA9CA44}.Release|Any CPU.Build.0 = Release|Any CPU
+		{432F7164-1634-5788-996F-E58D39F76F66}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{432F7164-1634-5788-996F-E58D39F76F66}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{432F7164-1634-5788-996F-E58D39F76F66}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{432F7164-1634-5788-996F-E58D39F76F66}.Release|Any CPU.Build.0 = Release|Any CPU
+		{CA25FFBF-340C-5D51-9E66-FE5AA78E2266}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{CA25FFBF-340C-5D51-9E66-FE5AA78E2266}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{CA25FFBF-340C-5D51-9E66-FE5AA78E2266}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{CA25FFBF-340C-5D51-9E66-FE5AA78E2266}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B76A9217-0CC1-5D67-A343-4F1777CE9DAD}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B76A9217-0CC1-5D67-A343-4F1777CE9DAD}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B76A9217-0CC1-5D67-A343-4F1777CE9DAD}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B76A9217-0CC1-5D67-A343-4F1777CE9DAD}.Release|Any CPU.Build.0 = Release|Any CPU
+		{073D678C-23A0-5EF2-AB21-D88FFF8CD22A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{073D678C-23A0-5EF2-AB21-D88FFF8CD22A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{073D678C-23A0-5EF2-AB21-D88FFF8CD22A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{073D678C-23A0-5EF2-AB21-D88FFF8CD22A}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -825,6 +854,11 @@ Global
 		{EBFAFBA7-8997-52E7-BED3-603D6D5211D6} = {058377E9-9519-562B-8E15-66E9547FFCFC}
 		{34E979FA-5D01-5BBA-A560-3DBC65563765} = {058377E9-9519-562B-8E15-66E9547FFCFC}
 		{1E96639D-33CC-5871-BAC6-6057CEA9CA44} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{BBBCAEAF-C6DB-5E38-969B-14F22DFB3FD1} = {A1B2C3D4-0003-0000-0000-000000000003}
+		{432F7164-1634-5788-996F-E58D39F76F66} = {BBBCAEAF-C6DB-5E38-969B-14F22DFB3FD1}
+		{CA25FFBF-340C-5D51-9E66-FE5AA78E2266} = {BBBCAEAF-C6DB-5E38-969B-14F22DFB3FD1}
+		{B76A9217-0CC1-5D67-A343-4F1777CE9DAD} = {BBBCAEAF-C6DB-5E38-969B-14F22DFB3FD1}
+		{073D678C-23A0-5EF2-AB21-D88FFF8CD22A} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {7B026F6F-E63F-475D-82A3-FFA3772B2F99}

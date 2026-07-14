@@ -17,6 +17,7 @@ using PartyKernel.Infrastructure;
 using Hrms.Infrastructure;
 using CustomFields.Infrastructure;
 using WorkManagement.Infrastructure;
+using Analytics.Infrastructure;
 
 namespace API.Extensions;
 
@@ -135,6 +136,12 @@ public static class ModuleRegistration
         {
             mediatorAssemblies.Add(typeof(WorkManagement.Application.DependencyInjection));
             builder.Services.AddWorkManagementModule(builder.Configuration);
+        }
+
+        if (isMonolith || moduleName.Equals("Analytics", StringComparison.OrdinalIgnoreCase))
+        {
+            mediatorAssemblies.Add(typeof(Analytics.Application.DependencyInjection));
+            builder.Services.AddAnalyticsModule(builder.Configuration);
         }
 
         // Register Core Application (mediator, behaviors, Domain Events, Caching)
