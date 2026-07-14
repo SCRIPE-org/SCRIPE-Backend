@@ -14,6 +14,7 @@ using OrganizationCore.Infrastructure.BackgroundJobs;
 using PartyKernel.Infrastructure.BackgroundJobs;
 using Hrms.Infrastructure.BackgroundJobs;
 using CustomFields.Infrastructure.BackgroundJobs;
+using WorkManagement.Infrastructure.BackgroundJobs;
 
 namespace API.Extensions;
 

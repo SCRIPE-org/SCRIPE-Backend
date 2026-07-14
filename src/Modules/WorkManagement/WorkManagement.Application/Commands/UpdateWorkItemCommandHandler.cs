@@ -1,0 +1,91 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using AstraFlow.Mediator;
+using WorkManagement.Application.Abstractions;
+using WorkManagement.Domain.Enums;
+using WorkManagement.Domain.Interfaces;
+
+namespace WorkManagement.Application.Commands;
+
+/// <summary>
+/// Handler for <see cref="UpdateWorkItemCommand"/>. Updates task detail only —
+/// the owning entity binding is immutable after creation. Stamps CompletedAt
+/// when the status transitions to a terminal state (Done/Cancelled) and clears
+/// it when it moves back to an open state.
+/// </summary>
+public sealed class UpdateWorkItemCommandHandler : IRequestHandler<UpdateWorkItemCommand, Result>
+{
+    private readonly IWorkItemRepository _repository;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly IWorkManagementUnitOfWork _unitOfWork;
+    private readonly ICurrentUser _currentUser;
+    private readonly ILocalizer _l;
+
+    public UpdateWorkItemCommandHandler(
+        IWorkItemRepository repository,
+        IIdEncryptionService idEncryption,
+        IWorkManagementUnitOfWork unitOfWork,
+        ICurrentUser currentUser,
+        ILocalizer localizer)
+    {
+        _repository = repository;
+        _idEncryption = idEncryption;
+        _unitOfWork = unitOfWork;
+        _currentUser = currentUser;
+        _l = localizer;
+    }
+
+    public async Task<Result> Handle(UpdateWorkItemCommand request, CancellationToken ct)
+    {
+        var id = _idEncryption.Decrypt(request.Id);
+        if (id == Guid.Empty)
+        {
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("workItem") }]);
+        }
+
+        // GetByIdAsync runs under the tenant global filter, so another tenant's PRIVATE
+        // id resolves to null. But the filter also admits system-level (TenantId=null)
+        // rows to every tenant, so a tenant-scoped admin could still resolve a shared
+        // global task by id.
+        var entity = await _repository.GetByIdAsync(id, ct);
+        if (entity == null || entity.IsDeleted)
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("workItem"));
+        }
+
+        // Ownership guard: a tenant principal must only mutate its OWN tenant's rows —
+        // never a shared global (TenantId=null) or another tenant's task. Treat as
+        // NotFound to avoid leaking existence. System principals (no TenantId) may
+        // manage global tasks.
+        if (_currentUser.TenantId.HasValue && entity.TenantId != _currentUser.TenantId)
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("workItem"));
+        }
+
+        entity.Title = request.Title;
+        entity.Description = request.Description;
+        entity.Priority = request.Priority;
+        entity.DueAt = request.DueAt;
+        entity.AssignedToId = request.AssignedToId;
+        entity.IsActive = request.IsActive;
+
+        // Maintain CompletedAt as the status crosses the open/terminal boundary.
+        var wasTerminal = entity.Status is WorkItemStatus.Done or WorkItemStatus.Cancelled;
+        var isTerminal = request.Status is WorkItemStatus.Done or WorkItemStatus.Cancelled;
+        entity.Status = request.Status;
+        if (isTerminal && !wasTerminal)
+        {
+            entity.CompletedAt = DateTime.UtcNow;
+        }
+        else if (!isTerminal && wasTerminal)
+        {
+            entity.CompletedAt = null;
+        }
+
+        await _unitOfWork.SaveChangesAsync(ct);
+        return Result.Success();
+    }
+}

@@ -61,6 +61,7 @@ services:
       - ServiceDiscovery__Services__PartyKernel=http://party-kernel:8080
       - ServiceDiscovery__Services__Hrms=http://hrms:8080
       - ServiceDiscovery__Services__CustomFields=http://custom-fields:8080
+      - ServiceDiscovery__Services__WorkManagement=http://work-management:8080
       # Observability: send telemetry to Aspire Dashboard
       - Observability__OtlpEndpoint=http://aspire-dashboard:18889
     depends_on:
@@ -343,6 +344,28 @@ services:
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
       - Database__Modules__CustomFields__ConnectionString=Server=host.docker.internal\SEIF;Database=CustomFields;User Id=sa;Password=15987412;TrustServerCertificate=True;
+    depends_on:
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - scripe-network
+
+
+ # ── WorkManagement Module -- Port 5015 (uses SQL Server) ──
+  work-management:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "5015:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - MODULE_NAME=WorkManagement
+      - Cache__RedisConnectionString=redis:6379
+      - EventBus__RabbitMqHost=rabbitmq
+      - Database__Modules__WorkManagement__ConnectionString=Server=host.docker.internal\SEIF;Database=WorkManagement;User Id=sa;Password=15987412;TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started

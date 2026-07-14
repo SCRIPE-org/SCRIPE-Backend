@@ -161,6 +161,19 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CustomFields.Application.Tests", "tests\CustomFields.Application.Tests\CustomFields.Application.Tests.csproj", "{B303E837-161D-501E-AC83-FB26C81CA31E}"
 EndProject
 
+
+# WorkManagement Module
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "WorkManagement", "WorkManagement", "{058377E9-9519-562B-8E15-66E9547FFCFC}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WorkManagement.Domain", "src\Modules\WorkManagement\WorkManagement.Domain\WorkManagement.Domain.csproj", "{18B7C9D3-23BE-5C0A-8CBD-5943D517C0C2}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WorkManagement.Application", "src\Modules\WorkManagement\WorkManagement.Application\WorkManagement.Application.csproj", "{EBFAFBA7-8997-52E7-BED3-603D6D5211D6}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WorkManagement.Infrastructure", "src\Modules\WorkManagement\WorkManagement.Infrastructure\WorkManagement.Infrastructure.csproj", "{34E979FA-5D01-5BBA-A560-3DBC65563765}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WorkManagement.Application.Tests", "tests\WorkManagement.Application.Tests\WorkManagement.Application.Tests.csproj", "{1E96639D-33CC-5871-BAC6-6057CEA9CA44}"
+EndProject
+
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -715,6 +728,22 @@ Global
 		{B303E837-161D-501E-AC83-FB26C81CA31E}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{B303E837-161D-501E-AC83-FB26C81CA31E}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{B303E837-161D-501E-AC83-FB26C81CA31E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{18B7C9D3-23BE-5C0A-8CBD-5943D517C0C2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{18B7C9D3-23BE-5C0A-8CBD-5943D517C0C2}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{18B7C9D3-23BE-5C0A-8CBD-5943D517C0C2}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{18B7C9D3-23BE-5C0A-8CBD-5943D517C0C2}.Release|Any CPU.Build.0 = Release|Any CPU
+		{EBFAFBA7-8997-52E7-BED3-603D6D5211D6}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{EBFAFBA7-8997-52E7-BED3-603D6D5211D6}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{EBFAFBA7-8997-52E7-BED3-603D6D5211D6}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{EBFAFBA7-8997-52E7-BED3-603D6D5211D6}.Release|Any CPU.Build.0 = Release|Any CPU
+		{34E979FA-5D01-5BBA-A560-3DBC65563765}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{34E979FA-5D01-5BBA-A560-3DBC65563765}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{34E979FA-5D01-5BBA-A560-3DBC65563765}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{34E979FA-5D01-5BBA-A560-3DBC65563765}.Release|Any CPU.Build.0 = Release|Any CPU
+		{1E96639D-33CC-5871-BAC6-6057CEA9CA44}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1E96639D-33CC-5871-BAC6-6057CEA9CA44}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1E96639D-33CC-5871-BAC6-6057CEA9CA44}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1E96639D-33CC-5871-BAC6-6057CEA9CA44}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -791,6 +820,11 @@ Global
 		{778B60D3-00E7-5F10-9357-58E2F797CE55} = {44601D6D-BC89-552E-9E82-0E3D313174AE}
 		{4F330664-EB0C-5AD3-8A56-1E268F68966C} = {44601D6D-BC89-552E-9E82-0E3D313174AE}
 		{B303E837-161D-501E-AC83-FB26C81CA31E} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{058377E9-9519-562B-8E15-66E9547FFCFC} = {A1B2C3D4-0003-0000-0000-000000000003}
+		{18B7C9D3-23BE-5C0A-8CBD-5943D517C0C2} = {058377E9-9519-562B-8E15-66E9547FFCFC}
+		{EBFAFBA7-8997-52E7-BED3-603D6D5211D6} = {058377E9-9519-562B-8E15-66E9547FFCFC}
+		{34E979FA-5D01-5BBA-A560-3DBC65563765} = {058377E9-9519-562B-8E15-66E9547FFCFC}
+		{1E96639D-33CC-5871-BAC6-6057CEA9CA44} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {7B026F6F-E63F-475D-82A3-FFA3772B2F99}
