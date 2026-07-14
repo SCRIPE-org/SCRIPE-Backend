@@ -24,9 +24,9 @@ public sealed class WorkManagementMenuProvider : IModuleMenuProvider
 
     public WorkspaceDefinition Workspace => new(
         Key: "work-management",
-        NameEn: "WorkManagement",
-        NameAr: "WorkManagement",
-        Icon: "LayoutGrid",
+        NameEn: "Work Management",
+        NameAr: "إدارة العمل",
+        Icon: "ListTodo",
         SortOrder: 10,
         ColorHue: 148,
         ColorChroma: 0.18,
@@ -46,14 +46,14 @@ public sealed class WorkManagementMenuProvider : IModuleMenuProvider
             // ═══════════════════════════════════════════════════
             new(
                 Slug: "work-management-group",
-                NameEn: "WorkManagement",
-                NameAr: "WorkManagement",
-                Icon: "LayoutGrid",
+                NameEn: "Work Management",
+                NameAr: "إدارة العمل",
+                Icon: "ListTodo",
                 SortOrder: 1,
                 Children: new List<MenuItemDefinition>
                 {
-                    new(Slug: "work-items", NameEn: "WorkItems",
-                        NameAr: "WorkItems",
+                    new(Slug: "work-items", NameEn: "Work Items",
+                        NameAr: "عناصر العمل",
                         Route: "/work-items", Icon: "List", SortOrder: 1,
                         Resource: "work-items"),
                 }.AsReadOnly()

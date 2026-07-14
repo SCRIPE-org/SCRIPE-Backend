@@ -16,6 +16,7 @@ using OrganizationCore.Infrastructure;
 using PartyKernel.Infrastructure;
 using Hrms.Infrastructure;
 using CustomFields.Infrastructure;
+using WorkManagement.Infrastructure;
 
 namespace API.Extensions;
 
@@ -35,7 +36,6 @@ namespace API.Extensions;
 /// IMPORTANT: The scripe CLI (new-module / remove-module) auto-wires this file.
 /// The CLI pattern-matches on:
 ///   1. "using {Module}.Infrastructure;" imports at the top
-using WorkManagement.Infrastructure;
 ///   2. "if (isMonolith || moduleName.Equals(..." conditional blocks
 ///   3. "builder.Services.AddCoreApplication(" as the insertion anchor
 /// Do NOT change these patterns without updating the CLI accordingly.
@@ -129,6 +129,12 @@ public static class ModuleRegistration
         {
             mediatorAssemblies.Add(typeof(CustomFields.Application.DependencyInjection));
             builder.Services.AddCustomFieldsModule(builder.Configuration);
+        }
+
+        if (isMonolith || moduleName.Equals("WorkManagement", StringComparison.OrdinalIgnoreCase))
+        {
+            mediatorAssemblies.Add(typeof(WorkManagement.Application.DependencyInjection));
+            builder.Services.AddWorkManagementModule(builder.Configuration);
         }
 
         // Register Core Application (mediator, behaviors, Domain Events, Caching)
