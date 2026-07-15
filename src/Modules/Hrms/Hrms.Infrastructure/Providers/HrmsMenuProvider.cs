@@ -5,7 +5,7 @@ namespace Hrms.Infrastructure.Providers;
 /// <summary>
 /// Hrms module menu provider.
 ///
-/// Declares an isolated workspace for Hrms in the Nexus primary rail.
+/// Declares an isolated workspace for HRMS in the Nexus primary rail.
 /// Each workspace gets its own secondary-rail navigation, fully isolated from
 /// the admin workspace unless you set Workspace.Key = "admin".
 ///
@@ -24,9 +24,9 @@ public sealed class HrmsMenuProvider : IModuleMenuProvider
 
     public WorkspaceDefinition Workspace => new(
         Key: "hrms",
-        NameEn: "Hrms",
-        NameAr: "Hrms",
-        Icon: "LayoutGrid",
+        NameEn: "Staff Management",
+        NameAr: "إدارة الموارد البشرية",
+        Icon: "Users",
         SortOrder: 10,
         ColorHue: 179,
         ColorChroma: 0.18,
@@ -42,48 +42,44 @@ public sealed class HrmsMenuProvider : IModuleMenuProvider
         new List<MenuItemDefinition>
         {
             // ═══════════════════════════════════════════════════
-            //  GROUP: Hrm Management
+            //  GROUP: Staff Management
             // ═══════════════════════════════════════════════════
             new(
                 Slug: "hrms-group",
-                NameEn: "Hrms",
-                NameAr: "Hrms",
-                Icon: "LayoutGrid",
+                NameEn: "Staff Management",
+                NameAr: "إدارة الموارد البشرية",
+                Icon: "Users",
                 SortOrder: 1,
                 Children: new List<MenuItemDefinition>
                 {
-                    new(Slug: "staff-availabilities", NameEn: "StaffAvailabilities",
-                        NameAr: "StaffAvailabilities",
-                        Route: "/staff-availabilities", Icon: "List", SortOrder: 5,
-                        Resource: "staff-availabilities"),
-                    new(Slug: "certifications", NameEn: "Certifications",
-                        NameAr: "Certifications",
-                        Route: "/certifications", Icon: "List", SortOrder: 5,
-                        Resource: "certifications"),
-                    new(Slug: "qualifications", NameEn: "Qualifications",
-                        NameAr: "Qualifications",
-                        Route: "/qualifications", Icon: "List", SortOrder: 5,
-                        Resource: "qualifications"),
-                    new(Slug: "staff-competencies", NameEn: "StaffCompetencies",
-                        NameAr: "StaffCompetencies",
-                        Route: "/staff-competencies", Icon: "List", SortOrder: 5,
-                        Resource: "staff-competencies"),
-                    new(Slug: "staff-assignments", NameEn: "StaffAssignments",
-                        NameAr: "StaffAssignments",
-                        Route: "/staff-assignments", Icon: "List", SortOrder: 5,
-                        Resource: "staff-assignments"),
-                    new(Slug: "employment-records", NameEn: "EmploymentRecords",
-                        NameAr: "EmploymentRecords",
-                        Route: "/employment-records", Icon: "List", SortOrder: 5,
+                    new(Slug: "staff-members", NameEn: "Staff Members",
+                        NameAr: "الموظفون",
+                        Route: "/staff-members", Icon: "UserCircle", SortOrder: 1,
+                        Resource: "staff-members"),
+                    new(Slug: "employment-records", NameEn: "Employment Records",
+                        NameAr: "سجلات التوظيف",
+                        Route: "/employment-records", Icon: "FileText", SortOrder: 2,
                         Resource: "employment-records"),
-                    new(Slug: "staff-members", NameEn: "StaffMembers",
-                        NameAr: "StaffMembers",
-                        Route: "/staff-members", Icon: "List", SortOrder: 5,
-                        Resource: "staff-members"),
-                    new(Slug: "hrms", NameEn: "Hrms",
-                        NameAr: "Hrms",
-                        Route: "/hrms", Icon: "List", SortOrder: 1,
-                        Resource: "staff-members"),
+                    new(Slug: "staff-assignments", NameEn: "Staff Assignments",
+                        NameAr: "تكليفات الموظفين",
+                        Route: "/staff-assignments", Icon: "ClipboardList", SortOrder: 3,
+                        Resource: "staff-assignments"),
+                    new(Slug: "staff-competencies", NameEn: "Staff Competencies",
+                        NameAr: "كفاءات الموظفين",
+                        Route: "/staff-competencies", Icon: "Award", SortOrder: 4,
+                        Resource: "staff-competencies"),
+                    new(Slug: "qualifications", NameEn: "Qualifications",
+                        NameAr: "المؤهلات",
+                        Route: "/qualifications", Icon: "GraduationCap", SortOrder: 5,
+                        Resource: "qualifications"),
+                    new(Slug: "certifications", NameEn: "Certifications",
+                        NameAr: "الشهادات",
+                        Route: "/certifications", Icon: "BadgeCheck", SortOrder: 6,
+                        Resource: "certifications"),
+                    new(Slug: "staff-availabilities", NameEn: "Staff Availability",
+                        NameAr: "توفر الموظفين",
+                        Route: "/staff-availabilities", Icon: "Calendar", SortOrder: 7,
+                        Resource: "staff-availabilities"),
                 }.AsReadOnly()
             ),
         }.AsReadOnly();
