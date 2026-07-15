@@ -7,6 +7,6 @@ public sealed record QualificationListResponse(
 string Id,
 string StaffMemberId,
 string Title,
-string Institution,
+string? Institution,
 DateTime? AwardedOn
 );

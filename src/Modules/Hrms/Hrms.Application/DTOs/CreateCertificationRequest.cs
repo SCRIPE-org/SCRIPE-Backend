@@ -20,7 +20,7 @@ public string Name { get; set; } = null!;
 
 [MaxLength(200)]
 
-public string Issuer { get; set; }
+public string? Issuer { get; set; }
 
 [Required]
 

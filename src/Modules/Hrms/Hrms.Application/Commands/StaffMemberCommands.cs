@@ -8,11 +8,11 @@ namespace Hrms.Application.Commands;
 /// Create a new staffMember
 /// </summary>
 public sealed record CreateStaffMemberCommand(
-string IdentityUserId,
+string? IdentityUserId,
 string FirstName,
 string LastName,
-string Email,
-string JobTitle,
+string? Email,
+string? JobTitle,
 bool IsActive
 ) : ICommand<string>, IInvalidatesCache
 {
@@ -24,11 +24,11 @@ bool IsActive
 /// </summary>
 public sealed record UpdateStaffMemberCommand(
     string Id,
-    string IdentityUserId,
+    string? IdentityUserId,
     string FirstName,
     string LastName,
-    string Email,
-    string JobTitle,
+    string? Email,
+    string? JobTitle,
     bool IsActive
 ) : ICommand, IInvalidatesCache
 {

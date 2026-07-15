@@ -7,7 +7,7 @@ public sealed record QualificationResponse(
 string Id,
 string StaffMemberId,
 string Title,
-string Institution,
+string? Institution,
 DateTime? AwardedOn,
 DateTime CreatedAt,
 DateTime? ModifiedAt

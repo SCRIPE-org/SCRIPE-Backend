@@ -10,7 +10,7 @@ namespace Hrms.Application.Commands;
 public sealed record CreateQualificationCommand(
 string StaffMemberId,
 string Title,
-string Institution,
+string? Institution,
 DateTime? AwardedOn
 ) : ICommand<string>, IInvalidatesCache
 {
@@ -24,7 +24,7 @@ public sealed record UpdateQualificationCommand(
     string Id,
     string StaffMemberId,
     string Title,
-    string Institution,
+    string? Institution,
     DateTime? AwardedOn
 ) : ICommand, IInvalidatesCache
 {

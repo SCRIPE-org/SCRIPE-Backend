@@ -7,7 +7,7 @@ public sealed record CertificationListResponse(
 string Id,
 string StaffMemberId,
 string Name,
-string Issuer,
+string? Issuer,
 DateTime IssuedOn,
 DateTime? ExpiresOn
 );

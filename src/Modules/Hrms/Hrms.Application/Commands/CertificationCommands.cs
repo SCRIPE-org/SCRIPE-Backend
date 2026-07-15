@@ -10,7 +10,7 @@ namespace Hrms.Application.Commands;
 public sealed record CreateCertificationCommand(
 string StaffMemberId,
 string Name,
-string Issuer,
+string? Issuer,
 DateTime IssuedOn,
 DateTime? ExpiresOn
 ) : ICommand<string>, IInvalidatesCache
@@ -25,7 +25,7 @@ public sealed record UpdateCertificationCommand(
     string Id,
     string StaffMemberId,
     string Name,
-    string Issuer,
+    string? Issuer,
     DateTime IssuedOn,
     DateTime? ExpiresOn
 ) : ICommand, IInvalidatesCache

@@ -8,7 +8,7 @@ namespace Hrms.Application.DTOs;
 public sealed class UpdateStaffMemberRequest
 {
 
-public string IdentityUserId { get; set; }
+public string? IdentityUserId { get; set; }
 
 [Required]
 
@@ -25,12 +25,12 @@ public string LastName { get; set; } = null!;
 
 [MaxLength(320)]
 
-public string Email { get; set; }
+public string? Email { get; set; }
 
 
 [MaxLength(200)]
 
-public string JobTitle { get; set; }
+public string? JobTitle { get; set; }
 
 
 public bool IsActive { get; set; }

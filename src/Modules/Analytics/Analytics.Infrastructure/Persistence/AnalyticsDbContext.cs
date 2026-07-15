@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Infrastructure.Database;
 using Analytics.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -33,5 +33,6 @@ protected override string? Schema => null;
                 {
                 base.OnModelCreating(modelBuilder);
                 modelBuilder.ApplyConfigurationsFromAssembly(typeof(AnalyticsDbContext).Assembly);
+                ApplyTenantFilters(modelBuilder);
                 }
                 }

@@ -5,9 +5,9 @@ namespace Hrms.Application.DTOs;
       /// </summary>
 public sealed record StaffMemberListResponse(
 string Id,
-string IdentityUserId,
+string? IdentityUserId,
 string FirstName,
 string LastName,
-string Email,
-string JobTitle
+string? Email,
+string? JobTitle
 );

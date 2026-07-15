@@ -20,7 +20,7 @@ public string Title { get; set; } = null!;
 
 [MaxLength(200)]
 
-public string Institution { get; set; }
+public string? Institution { get; set; }
 
 
 public DateTime? AwardedOn { get; set; }

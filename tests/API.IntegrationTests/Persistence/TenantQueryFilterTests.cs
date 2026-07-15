@@ -7,6 +7,8 @@ using Core.Infrastructure.Database;
 using Entitlements.Domain.Entities;
 using Entitlements.Infrastructure.Persistence;
 using FluentAssertions;
+using Hrms.Domain.Entities;
+using Hrms.Infrastructure.Persistence;
 using Marketplace.Domain.Entities;
 using Marketplace.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -14,6 +16,8 @@ using Microsoft.EntityFrameworkCore.Storage;
 using Plugins.Domain.Entities;
 using Plugins.Domain.Enums;
 using Plugins.Infrastructure.Persistence;
+using WorkManagement.Domain.Entities;
+using WorkManagement.Infrastructure.Persistence;
 
 namespace API.IntegrationTests.Persistence;
 
@@ -165,6 +169,96 @@ public sealed class TenantQueryFilterTests : BaseIntegrationTest
             .ToListAsync();
 
         systemFields.Should().Equal("global-email");
+    }
+
+    [Fact]
+    public async Task TenantFilters_ShouldScopeHrmsTenantRows()
+    {
+        var tenantA = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        var tenantB = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+
+        await using (var context = CreateHrmsContext(tenantA))
+        {
+            context.StaffMembers.AddRange(
+                new StaffMember { Id = Guid.NewGuid(), TenantId = tenantA, FirstName = "TenantA", LastName = "User", IsActive = true },
+                new StaffMember { Id = Guid.NewGuid(), TenantId = tenantB, FirstName = "TenantB", LastName = "User", IsActive = true }
+            );
+
+            await context.SaveChangesAsync();
+        }
+
+        await using var tenantAContext = CreateHrmsContext(tenantA);
+
+        var staffNames = await tenantAContext
+            .StaffMembers
+            .Select(s => s.FirstName)
+            .ToListAsync();
+
+        staffNames.Should().Equal("TenantA");
+
+        await using var systemContext = CreateHrmsContext(null);
+
+        var systemVisibleCount = await systemContext.StaffMembers.CountAsync();
+
+        systemVisibleCount.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task TenantFilters_ShouldScopeWorkManagementTenantRows()
+    {
+        var tenantA = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        var tenantB = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+
+        await using (var context = CreateWorkManagementContext(tenantA))
+        {
+            context.WorkItems.AddRange(
+                new WorkItem { Id = Guid.NewGuid(), TenantId = tenantA, Title = "TenantA Task" },
+                new WorkItem { Id = Guid.NewGuid(), TenantId = tenantB, Title = "TenantB Task" }
+            );
+
+            await context.SaveChangesAsync();
+        }
+
+        await using var tenantAContext = CreateWorkManagementContext(tenantA);
+
+        var taskTitles = await tenantAContext
+            .WorkItems
+            .Select(w => w.Title)
+            .ToListAsync();
+
+        taskTitles.Should().Equal("TenantA Task");
+
+        await using var systemContext = CreateWorkManagementContext(null);
+
+        var systemVisibleCount = await systemContext.WorkItems.CountAsync();
+
+        systemVisibleCount.Should().Be(0);
+    }
+
+    private PostgreSqlHrmsDbContext CreateHrmsContext(Guid? tenantId)
+    {
+        var options = new DbContextOptionsBuilder<PostgreSqlHrmsDbContext>()
+            .UseNpgsql(Factory.ConnectionString)
+            .Options;
+
+        return new PostgreSqlHrmsDbContext(
+            options,
+            CreateDatabaseOptions(),
+            new TestCurrentUser(tenantId)
+        );
+    }
+
+    private PostgreSqlWorkManagementDbContext CreateWorkManagementContext(Guid? tenantId)
+    {
+        var options = new DbContextOptionsBuilder<PostgreSqlWorkManagementDbContext>()
+            .UseNpgsql(Factory.ConnectionString)
+            .Options;
+
+        return new PostgreSqlWorkManagementDbContext(
+            options,
+            CreateDatabaseOptions(),
+            new TestCurrentUser(tenantId)
+        );
     }
 
     private PostgreSqlEntitlementsDbContext CreateEntitlementsContext(

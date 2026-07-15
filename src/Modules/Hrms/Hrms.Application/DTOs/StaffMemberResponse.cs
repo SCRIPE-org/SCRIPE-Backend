@@ -5,11 +5,11 @@ namespace Hrms.Application.DTOs;
       /// </summary>
 public sealed record StaffMemberResponse(
 string Id,
-string IdentityUserId,
+string? IdentityUserId,
 string FirstName,
 string LastName,
-string Email,
-string JobTitle,
+string? Email,
+string? JobTitle,
 bool IsActive,
 DateTime CreatedAt,
 DateTime? ModifiedAt
