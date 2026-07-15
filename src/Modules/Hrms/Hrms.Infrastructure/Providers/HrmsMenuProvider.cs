@@ -22,21 +22,20 @@ public sealed class HrmsMenuProvider : IModuleMenuProvider
 {
     public string ModuleName => "Hrms";
 
-    public WorkspaceDefinition Workspace => new(
-        Key: "hrms",
-        NameEn: "Staff Management",
-        NameAr: "إدارة الموارد البشرية",
-        Icon: "Users",
-        SortOrder: 10,
-        ColorHue: 179,
-        ColorChroma: 0.18,
-        Type: WorkspaceType.Module,
-        ContextScope: WorkspaceContextScope.TenantOnly
-        ,
-        FeatureFlag: "Hrms.Access"
-        ,
-        HomeRoute: "/hrms"
-                    );
+    public WorkspaceDefinition Workspace =>
+        new(
+            Key: "hrms",
+            NameEn: "Staff Management",
+            NameAr: "إدارة الموارد البشرية",
+            Icon: "Users",
+            SortOrder: 10,
+            ColorHue: 179,
+            ColorChroma: 0.18,
+            Type: WorkspaceType.Module,
+            ContextScope: WorkspaceContextScope.TenantOnly,
+            FeatureFlag: "Hrms.Access",
+            HomeRoute: "/hrms"
+        );
 
     public IReadOnlyList<MenuItemDefinition> GetMenuItems() =>
         new List<MenuItemDefinition>
@@ -52,34 +51,69 @@ public sealed class HrmsMenuProvider : IModuleMenuProvider
                 SortOrder: 1,
                 Children: new List<MenuItemDefinition>
                 {
-                    new(Slug: "staff-members", NameEn: "Staff Members",
+                    new(
+                        Slug: "staff-members",
+                        NameEn: "Staff Members",
                         NameAr: "الموظفون",
-                        Route: "/staff-members", Icon: "UserCircle", SortOrder: 1,
-                        Resource: "staff-members"),
-                    new(Slug: "employment-records", NameEn: "Employment Records",
+                        Route: "/staff-members",
+                        Icon: "UserCircle",
+                        SortOrder: 1,
+                        Resource: "staff-members"
+                    ),
+                    new(
+                        Slug: "employment-records",
+                        NameEn: "Employment Records",
                         NameAr: "سجلات التوظيف",
-                        Route: "/employment-records", Icon: "FileText", SortOrder: 2,
-                        Resource: "employment-records"),
-                    new(Slug: "staff-assignments", NameEn: "Staff Assignments",
+                        Route: "/employment-records",
+                        Icon: "FileText",
+                        SortOrder: 2,
+                        Resource: "employment-records"
+                    ),
+                    new(
+                        Slug: "staff-assignments",
+                        NameEn: "Staff Assignments",
                         NameAr: "تكليفات الموظفين",
-                        Route: "/staff-assignments", Icon: "ClipboardList", SortOrder: 3,
-                        Resource: "staff-assignments"),
-                    new(Slug: "staff-competencies", NameEn: "Staff Competencies",
+                        Route: "/staff-assignments",
+                        Icon: "ClipboardList",
+                        SortOrder: 3,
+                        Resource: "staff-assignments"
+                    ),
+                    new(
+                        Slug: "staff-competencies",
+                        NameEn: "Staff Competencies",
                         NameAr: "كفاءات الموظفين",
-                        Route: "/staff-competencies", Icon: "Award", SortOrder: 4,
-                        Resource: "staff-competencies"),
-                    new(Slug: "qualifications", NameEn: "Qualifications",
+                        Route: "/staff-competencies",
+                        Icon: "Award",
+                        SortOrder: 4,
+                        Resource: "staff-competencies"
+                    ),
+                    new(
+                        Slug: "qualifications",
+                        NameEn: "Qualifications",
                         NameAr: "المؤهلات",
-                        Route: "/qualifications", Icon: "GraduationCap", SortOrder: 5,
-                        Resource: "qualifications"),
-                    new(Slug: "certifications", NameEn: "Certifications",
+                        Route: "/qualifications",
+                        Icon: "GraduationCap",
+                        SortOrder: 5,
+                        Resource: "qualifications"
+                    ),
+                    new(
+                        Slug: "certifications",
+                        NameEn: "Certifications",
                         NameAr: "الشهادات",
-                        Route: "/certifications", Icon: "BadgeCheck", SortOrder: 6,
-                        Resource: "certifications"),
-                    new(Slug: "staff-availabilities", NameEn: "Staff Availability",
+                        Route: "/certifications",
+                        Icon: "BadgeCheck",
+                        SortOrder: 6,
+                        Resource: "certifications"
+                    ),
+                    new(
+                        Slug: "staff-availabilities",
+                        NameEn: "Staff Availability",
                         NameAr: "توفر الموظفين",
-                        Route: "/staff-availabilities", Icon: "Calendar", SortOrder: 7,
-                        Resource: "staff-availabilities"),
+                        Route: "/staff-availabilities",
+                        Icon: "Calendar",
+                        SortOrder: 7,
+                        Resource: "staff-availabilities"
+                    ),
                 }.AsReadOnly()
             ),
         }.AsReadOnly();
