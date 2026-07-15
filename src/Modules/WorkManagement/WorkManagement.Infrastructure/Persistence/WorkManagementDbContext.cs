@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Infrastructure.Database;
 using WorkManagement.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -33,5 +33,6 @@ public DbSet<WorkItem> WorkItems => Set<WorkItem>();
                 {
                 base.OnModelCreating(modelBuilder);
                 modelBuilder.ApplyConfigurationsFromAssembly(typeof(WorkManagementDbContext).Assembly);
+                ApplyTenantFilters(modelBuilder);
                 }
                 }

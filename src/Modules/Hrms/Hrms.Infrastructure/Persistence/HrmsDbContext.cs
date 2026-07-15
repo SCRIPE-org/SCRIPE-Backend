@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Infrastructure.Database;
 using Hrms.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -39,5 +39,6 @@ protected override string? Schema => null;
                 {
                 base.OnModelCreating(modelBuilder);
                 modelBuilder.ApplyConfigurationsFromAssembly(typeof(HrmsDbContext).Assembly);
+                ApplyTenantFilters(modelBuilder);
                 }
                 }
