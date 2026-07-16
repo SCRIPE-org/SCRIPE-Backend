@@ -13,7 +13,7 @@ public class ChannelConfiguration : AuditableEntity<Guid>
     public string Provider { get; set; } = string.Empty;
 
     public string ConfigurationJson { get; set; } = string.Empty; // Encrypted config settings
-    public bool IsActive { get; set; }
+    public new bool IsActive { get; set; }
     public DateTime? LastTestedAt { get; set; }
 
     [MaxLength(200)]

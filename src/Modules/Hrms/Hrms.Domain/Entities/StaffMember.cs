@@ -17,5 +17,5 @@ public class StaffMember : AuditableEntity<Guid>, ITenantAwareEntity
     public string LastName { get; set; } = null!;
     public string? Email { get; set; }
     public string? JobTitle { get; set; }
-    public bool IsActive { get; set; }
+    public new bool IsActive { get; set; }
 }
