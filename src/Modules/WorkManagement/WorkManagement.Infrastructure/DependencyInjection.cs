@@ -67,6 +67,7 @@ public static class DependencyInjection
         // GetServices<IModuleMenuProvider>() — no manual edits to PermissionSeeder.cs needed.
         services.AddSingleton<IModulePermissionProvider, WorkManagementPermissionProvider>();
         services.AddSingleton<IModuleMenuProvider, WorkManagementMenuProvider>();
+        services.AddSingleton<IModuleFeatureProvider, WorkManagementFeatureProvider>();
 
         return services;
     }

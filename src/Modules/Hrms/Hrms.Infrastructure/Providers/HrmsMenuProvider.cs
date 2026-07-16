@@ -55,7 +55,7 @@ public sealed class HrmsMenuProvider : IModuleMenuProvider
                         Slug: "staff-members",
                         NameEn: "Staff Members",
                         NameAr: "الموظفون",
-                        Route: "/staff-members",
+                        Route: "/hrms/staff-members",
                         Icon: "UserCircle",
                         SortOrder: 1,
                         Resource: "staff-members"
@@ -64,7 +64,7 @@ public sealed class HrmsMenuProvider : IModuleMenuProvider
                         Slug: "employment-records",
                         NameEn: "Employment Records",
                         NameAr: "سجلات التوظيف",
-                        Route: "/employment-records",
+                        Route: "/hrms/employment-records",
                         Icon: "FileText",
                         SortOrder: 2,
                         Resource: "employment-records"
@@ -73,7 +73,7 @@ public sealed class HrmsMenuProvider : IModuleMenuProvider
                         Slug: "staff-assignments",
                         NameEn: "Staff Assignments",
                         NameAr: "تكليفات الموظفين",
-                        Route: "/staff-assignments",
+                        Route: "/hrms/staff-assignments",
                         Icon: "ClipboardList",
                         SortOrder: 3,
                         Resource: "staff-assignments"
@@ -82,7 +82,7 @@ public sealed class HrmsMenuProvider : IModuleMenuProvider
                         Slug: "staff-competencies",
                         NameEn: "Staff Competencies",
                         NameAr: "كفاءات الموظفين",
-                        Route: "/staff-competencies",
+                        Route: "/hrms/staff-competencies",
                         Icon: "Award",
                         SortOrder: 4,
                         Resource: "staff-competencies"
@@ -91,7 +91,7 @@ public sealed class HrmsMenuProvider : IModuleMenuProvider
                         Slug: "qualifications",
                         NameEn: "Qualifications",
                         NameAr: "المؤهلات",
-                        Route: "/qualifications",
+                        Route: "/hrms/qualifications",
                         Icon: "GraduationCap",
                         SortOrder: 5,
                         Resource: "qualifications"
@@ -100,7 +100,7 @@ public sealed class HrmsMenuProvider : IModuleMenuProvider
                         Slug: "certifications",
                         NameEn: "Certifications",
                         NameAr: "الشهادات",
-                        Route: "/certifications",
+                        Route: "/hrms/certifications",
                         Icon: "BadgeCheck",
                         SortOrder: 6,
                         Resource: "certifications"
@@ -109,7 +109,7 @@ public sealed class HrmsMenuProvider : IModuleMenuProvider
                         Slug: "staff-availabilities",
                         NameEn: "Staff Availability",
                         NameAr: "توفر الموظفين",
-                        Route: "/staff-availabilities",
+                        Route: "/hrms/staff-availabilities",
                         Icon: "Calendar",
                         SortOrder: 7,
                         Resource: "staff-availabilities"

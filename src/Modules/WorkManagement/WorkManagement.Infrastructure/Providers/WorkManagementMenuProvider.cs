@@ -31,12 +31,10 @@ public sealed class WorkManagementMenuProvider : IModuleMenuProvider
         ColorHue: 148,
         ColorChroma: 0.18,
         Type: WorkspaceType.Module,
-        ContextScope: WorkspaceContextScope.TenantOnly
-        ,
-        FeatureFlag: "WorkManagement.Access"
-        ,
-        HomeRoute: "/workmanagement"
-                    );
+        ContextScope: WorkspaceContextScope.TenantOnly,
+        FeatureFlag: "WorkManagement.Access",
+        HomeRoute: "/work-items"
+    );
 
     public IReadOnlyList<MenuItemDefinition> GetMenuItems() =>
         new List<MenuItemDefinition>

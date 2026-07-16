@@ -31,12 +31,10 @@ public sealed class PartyKernelMenuProvider : IModuleMenuProvider
         ColorHue: 54,
         ColorChroma: 0.18,
         Type: WorkspaceType.Module,
-        ContextScope: WorkspaceContextScope.TenantOnly
-        ,
-        FeatureFlag: "PartyKernel.Access"
-        ,
-        HomeRoute: "/partykernel"
-                    );
+        ContextScope: WorkspaceContextScope.TenantOnly,
+        FeatureFlag: "PartyKernel.Access",
+        HomeRoute: "/party-kernel"
+    );
 
     public IReadOnlyList<MenuItemDefinition> GetMenuItems() =>
         new List<MenuItemDefinition>
@@ -54,31 +52,31 @@ public sealed class PartyKernelMenuProvider : IModuleMenuProvider
                 {
                     new(Slug: "parties", NameEn: "Parties",
                         NameAr: "الأطراف",
-                        Route: "/parties", Icon: "List", SortOrder: 1,
+                        Route: "/party-kernel/parties", Icon: "List", SortOrder: 1,
                         Resource: "parties"),
                     new(Slug: "party-people", NameEn: "Party People",
                         NameAr: "أطراف الأفراد",
-                        Route: "/party-people", Icon: "List", SortOrder: 2,
+                        Route: "/party-kernel/party-people", Icon: "List", SortOrder: 2,
                         Resource: "party-people"),
                     new(Slug: "party-organizations", NameEn: "Party Organizations",
                         NameAr: "أطراف المؤسسات",
-                        Route: "/party-organizations", Icon: "List", SortOrder: 3,
+                        Route: "/party-kernel/party-organizations", Icon: "List", SortOrder: 3,
                         Resource: "party-organizations"),
                     new(Slug: "party-roles", NameEn: "Party Roles",
                         NameAr: "أدوار الأطراف",
-                        Route: "/party-roles", Icon: "List", SortOrder: 4,
+                        Route: "/party-kernel/party-roles", Icon: "List", SortOrder: 4,
                         Resource: "party-roles"),
                     new(Slug: "party-relationships", NameEn: "Party Relationships",
                         NameAr: "علاقات الأطراف",
-                        Route: "/party-relationships", Icon: "List", SortOrder: 5,
+                        Route: "/party-kernel/party-relationships", Icon: "List", SortOrder: 5,
                         Resource: "party-relationships"),
                     new(Slug: "contact-points", NameEn: "Contact Points",
                         NameAr: "نقاط الاتصال",
-                        Route: "/contact-points", Icon: "List", SortOrder: 6,
+                        Route: "/party-kernel/contact-points", Icon: "List", SortOrder: 6,
                         Resource: "contact-points"),
                     new(Slug: "merge-candidates", NameEn: "Merge Candidates",
                         NameAr: "مرشحو الدمج",
-                        Route: "/parties", Icon: "List", SortOrder: 5,
+                        Route: "/party-kernel/merge-candidates", Icon: "List", SortOrder: 7,
                         Resource: "parties"),
                 }.AsReadOnly()
             ),

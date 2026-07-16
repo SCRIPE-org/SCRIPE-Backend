@@ -25,18 +25,16 @@ public sealed class CustomFieldsMenuProvider : IModuleMenuProvider
     public WorkspaceDefinition Workspace => new(
         Key: "custom-fields",
         NameEn: "CustomFields",
-        NameAr: "CustomFields",
+        NameAr: "الحقول المخصصة",
         Icon: "LayoutGrid",
         SortOrder: 10,
         ColorHue: 165,
         ColorChroma: 0.18,
         Type: WorkspaceType.Module,
-        ContextScope: WorkspaceContextScope.TenantOnly
-        ,
-        FeatureFlag: "CustomFields.Access"
-        ,
-        HomeRoute: "/customfields"
-                    );
+        ContextScope: WorkspaceContextScope.TenantOnly,
+        FeatureFlag: "CustomFields.Access",
+        HomeRoute: "/custom-fields"
+    );
 
     public IReadOnlyList<MenuItemDefinition> GetMenuItems() =>
         new List<MenuItemDefinition>
@@ -47,13 +45,13 @@ public sealed class CustomFieldsMenuProvider : IModuleMenuProvider
             new(
                 Slug: "custom-fields-group",
                 NameEn: "CustomFields",
-                NameAr: "CustomFields",
+                NameAr: "الحقول المخصصة",
                 Icon: "LayoutGrid",
                 SortOrder: 1,
                 Children: new List<MenuItemDefinition>
                 {
                     new(Slug: "custom-fields", NameEn: "CustomFields",
-                        NameAr: "CustomFields",
+                        NameAr: "الحقول المخصصة",
                         Route: "/custom-fields", Icon: "List", SortOrder: 1,
                         Resource: "custom-fields"),
                 }.AsReadOnly()
