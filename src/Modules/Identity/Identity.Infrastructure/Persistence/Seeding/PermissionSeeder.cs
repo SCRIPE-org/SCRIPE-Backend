@@ -33,14 +33,18 @@ public static class PermissionSeeder
         // Duplicate resource+action keys are rejected â€” each module must own unique resources.
         var definitions = providers
             .SelectMany(p =>
-                p.GetPermissions().Select(d => new PermissionDefinition(
-                    d.Resource, d.Action,
-                    d.DescriptionEn, d.DescriptionAr,
-                    d.NameEn, d.NameAr,
-                    d.Category ?? string.Empty,
-                    d.RequiredModule ?? p.ModuleName,
-                    d.RequiredFeature
-                ))
+                p.GetPermissions()
+                    .Select(d => new PermissionDefinition(
+                        d.Resource,
+                        d.Action,
+                        d.DescriptionEn,
+                        d.DescriptionAr,
+                        d.NameEn,
+                        d.NameAr,
+                        d.Category ?? string.Empty,
+                        d.RequiredModule ?? p.ModuleName,
+                        d.RequiredFeature
+                    ))
             )
             .ToList();
 
@@ -167,5 +171,4 @@ public static class PermissionSeeder
 
         return allPermissions;
     }
-
 }

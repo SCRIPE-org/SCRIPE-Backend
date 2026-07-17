@@ -1,5 +1,5 @@
-using Core.Domain.Abstractions;
 using Core.Application.Abstractions.Seeding;
+using Core.Domain.Abstractions;
 using Core.Infrastructure;
 using Core.Infrastructure.Architecture;
 using Core.Infrastructure.BackgroundJobs;
@@ -9,9 +9,9 @@ using Hrms.Application;
 using Hrms.Application.Abstractions;
 using Hrms.Domain.Interfaces;
 using Hrms.Infrastructure.BackgroundJobs;
-using Hrms.Infrastructure.Providers;
 using Hrms.Infrastructure.Persistence;
 using Hrms.Infrastructure.Persistence.Repositories;
+using Hrms.Infrastructure.Providers;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -29,7 +29,8 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddHrmsModule(
         this IServiceCollection services,
-        IConfiguration configuration)
+        IConfiguration configuration
+    )
     {
         // Register Application services (mapping rules)
         services.AddHrmsApplication();
@@ -60,7 +61,8 @@ public static class DependencyInjection
         // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)
         services.AddScoped<HrmsSoftDeleteCleanupJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<HrmsSoftDeleteCleanupJob>());
+            sp.GetRequiredService<HrmsSoftDeleteCleanupJob>()
+        );
 
         // Register module in the Module Registry
         services.AddSingleton<IModuleRegistration>(new HrmsModuleRegistration());

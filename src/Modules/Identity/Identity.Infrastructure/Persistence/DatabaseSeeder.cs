@@ -53,22 +53,26 @@ public class DatabaseSeeder : IHostedService
         var passwordHasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
 
         // Resolve all registered module providers from DI
-        var permissionProviders = scope.ServiceProvider
-            .GetServices<IModulePermissionProvider>()
+        var permissionProviders = scope
+            .ServiceProvider.GetServices<IModulePermissionProvider>()
             .ToList();
 
-        var menuProviders = scope.ServiceProvider
-            .GetServices<IModuleMenuProvider>()
-            .ToList();
+        var menuProviders = scope.ServiceProvider.GetServices<IModuleMenuProvider>().ToList();
 
         // Apply pending migrations
         await context.Database.MigrateAsync(cancellationToken);
 
-        var isSeedingEnabled = _configuration.GetValue<bool>("SeedDatabase:Enabled", true)
-            || System.Array.Exists(System.Environment.GetCommandLineArgs(), arg => arg.Equals("--seed", System.StringComparison.OrdinalIgnoreCase));
+        var isSeedingEnabled =
+            _configuration.GetValue<bool>("SeedDatabase:Enabled", true)
+            || System.Array.Exists(
+                System.Environment.GetCommandLineArgs(),
+                arg => arg.Equals("--seed", System.StringComparison.OrdinalIgnoreCase)
+            );
         if (!isSeedingEnabled)
         {
-            _logger.LogInformation("Database seeding is disabled in configuration. Skipping data seed.");
+            _logger.LogInformation(
+                "Database seeding is disabled in configuration. Skipping data seed."
+            );
             return;
         }
 
@@ -123,7 +127,9 @@ public class DatabaseSeeder : IHostedService
         {
             // No providers registered — menu items will not be seeded.
             // Register at least one IModuleMenuProvider to populate the menu.
-            _logger.LogWarning("No IModuleMenuProvider registrations found. Menu items will not be seeded.");
+            _logger.LogWarning(
+                "No IModuleMenuProvider registrations found. Menu items will not be seeded."
+            );
         }
 
         // ── 7. Login Themes — seed once ─────────────────────────────────────
