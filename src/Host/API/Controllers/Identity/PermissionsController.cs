@@ -1,15 +1,14 @@
-
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
+using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.DTOs.Permission;
 using global::Identity.Application.Queries.Permission;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-using Core.Application.Common;
 namespace API.Controllers;
 
 /// <summary>
@@ -31,7 +30,8 @@ public class PermissionsController : ControllerBase
     public PermissionsController(
         ISender mediator,
         IPermissionReader permissionReader,
-        IAdminPermissionCache permissionCache)
+        IAdminPermissionCache permissionCache
+    )
     {
         _mediator = mediator;
         _permissionReader = permissionReader;
@@ -114,9 +114,7 @@ public class PermissionsController : ControllerBase
     [HttpGet("grouped")]
     [PermissionRequired("permissions.view")]
     [ProducesResponseType(typeof(List<PermissionModuleGroup>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetGroupedPermissions(
-        [FromQuery] string? search = null
-    )
+    public async Task<IActionResult> GetGroupedPermissions([FromQuery] string? search = null)
     {
         var query = new GetGroupedPermissionsQuery(search);
         var result = await _mediator.Send(query);
@@ -132,7 +130,10 @@ public class PermissionsController : ControllerBase
     [AllowAnonymous]
     [InternalServiceOnly]
     [ApiExplorerSettings(IgnoreApi = true)]
-    public async Task<IActionResult> GetPermissionIdsByModule(string moduleName, CancellationToken ct)
+    public async Task<IActionResult> GetPermissionIdsByModule(
+        string moduleName,
+        CancellationToken ct
+    )
     {
         var ids = await _permissionReader.GetPermissionIdsByModuleAsync(moduleName, ct);
         return Ok(ids);
@@ -142,7 +143,10 @@ public class PermissionsController : ControllerBase
     [AllowAnonymous]
     [InternalServiceOnly]
     [ApiExplorerSettings(IgnoreApi = true)]
-    public async Task<IActionResult> GetPermissionIdsByModules([FromBody] List<string> modules, CancellationToken ct)
+    public async Task<IActionResult> GetPermissionIdsByModules(
+        [FromBody] List<string> modules,
+        CancellationToken ct
+    )
     {
         var ids = await _permissionReader.GetPermissionIdsByModulesAsync(modules, ct);
         return Ok(ids);
@@ -198,4 +202,3 @@ public class PermissionsController : ControllerBase
         return Ok(isProtected);
     }
 }
-

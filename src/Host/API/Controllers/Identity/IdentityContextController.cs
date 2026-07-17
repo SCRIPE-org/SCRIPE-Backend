@@ -1,9 +1,9 @@
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.Commands.IdentityContext;
 using global::Identity.Application.Queries.IdentityContext;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;
@@ -35,12 +35,16 @@ public class IdentityContextController : ControllerBase
     public async Task<IActionResult> GetActorContext()
     {
         var result = await _mediator.Send(new GetActorContextQuery());
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
     }
 
     [HttpPost("switch")]
     [PermissionRequired("identity_context.switch")]
-    public async Task<IActionResult> SwitchTenantContext([FromBody] SwitchTenantContextRequest request)
+    public async Task<IActionResult> SwitchTenantContext(
+        [FromBody] SwitchTenantContextRequest request
+    )
     {
         var result = await _mediator.Send(new SwitchTenantContextCommand(request.TargetTenantId));
         return result.IsSuccess ? Ok() : BadRequest(new { error = result.Error.Message });
@@ -51,7 +55,9 @@ public class IdentityContextController : ControllerBase
     public async Task<IActionResult> GetTenantMemberships()
     {
         var result = await _mediator.Send(new GetTenantMembershipsQuery());
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -63,7 +69,9 @@ public class IdentityContextController : ControllerBase
     public async Task<IActionResult> GetEffectiveScopes([FromQuery] string[] permissionCodes)
     {
         var result = await _mediator.Send(new GetEffectiveScopesQuery(permissionCodes));
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
     }
 
     [HttpGet("scope-grants")]
@@ -71,7 +79,9 @@ public class IdentityContextController : ControllerBase
     public async Task<IActionResult> GetScopeGrants()
     {
         var result = await _mediator.Send(new GetScopeGrantsQuery());
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
     }
 
     [HttpPost("scope-grants")]
@@ -80,7 +90,9 @@ public class IdentityContextController : ControllerBase
     public async Task<IActionResult> GrantScopedAccess([FromBody] GrantScopedAccessCommand command)
     {
         var result = await _mediator.Send(command);
-        return result.IsSuccess ? Created(string.Empty, new { id = result.Value }) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess
+            ? Created(string.Empty, new { id = result.Value })
+            : BadRequest(new { error = result.Error.Message });
     }
 
     [HttpDelete("scope-grants/{grantId}")]
@@ -100,7 +112,9 @@ public class IdentityContextController : ControllerBase
     public async Task<IActionResult> GetRegisteredDevices()
     {
         var result = await _mediator.Send(new GetRegisteredDevicesQuery());
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
     }
 
     [HttpPost("devices")]
@@ -109,7 +123,9 @@ public class IdentityContextController : ControllerBase
     public async Task<IActionResult> RegisterDevice([FromBody] RegisterDeviceCommand command)
     {
         var result = await _mediator.Send(command);
-        return result.IsSuccess ? Created(string.Empty, new { id = result.Value }) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess
+            ? Created(string.Empty, new { id = result.Value })
+            : BadRequest(new { error = result.Error.Message });
     }
 
     [HttpDelete("devices/{deviceRegistrationId}")]

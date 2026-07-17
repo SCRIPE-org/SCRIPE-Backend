@@ -31,7 +31,7 @@ public sealed class CustomFieldsMenuProvider : IModuleMenuProvider
         ColorHue: 165,
         ColorChroma: 0.18,
         Type: WorkspaceType.Module,
-        ContextScope: WorkspaceContextScope.TenantOnly,
+        ContextScope: WorkspaceContextScope.Both,
         FeatureFlag: "CustomFields.Access",
         HomeRoute: "/custom-fields"
     );

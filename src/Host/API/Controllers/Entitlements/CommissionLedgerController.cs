@@ -1,12 +1,11 @@
-using Entitlements.Application.Queries.Commissions.GetCommissionLedgers;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Domain.Enums;
 using Core.Infrastructure.Architecture;
 using Entitlements.Application.DTOs;
-
-using AstraFlow.Mediator;
+using Entitlements.Application.Queries.Commissions.GetCommissionLedgers;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -47,7 +46,8 @@ public class CommissionLedgerController : ControllerBase
         [FromQuery] PaymentGatewayType? gateway = null,
         [FromQuery] DateTime? fromDate = null,
         [FromQuery] DateTime? toDate = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         pageSize = Math.Min(pageSize, 100);
         page = Math.Max(page, 1);
@@ -56,8 +56,20 @@ public class CommissionLedgerController : ControllerBase
             return BadRequest(new { error = "Date range must not exceed 1 year." });
 
         var result = await _mediator.Send(
-            new GetCommissionLedgersQuery(tenantId, page, pageSize, status, gateway, fromDate, toDate), ct);
+            new GetCommissionLedgersQuery(
+                tenantId,
+                page,
+                pageSize,
+                status,
+                gateway,
+                fromDate,
+                toDate
+            ),
+            ct
+        );
 
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
     }
 }

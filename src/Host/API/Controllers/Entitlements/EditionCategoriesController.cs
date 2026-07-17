@@ -1,16 +1,14 @@
-using Entitlements.Application.Commands.EditionCategories.CreateEditionCategory;
-using Entitlements.Application.Commands.EditionCategories.DeleteEditionCategory;
-using Entitlements.Application.Commands.EditionCategories.UpdateEditionCategory;
-using Entitlements.Application.Queries.EditionCategories.GetEditionCategories;
-using Entitlements.Application.Queries.EditionCategories.GetEditionCategoryById;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
-
+using Entitlements.Application.Commands.EditionCategories.CreateEditionCategory;
+using Entitlements.Application.Commands.EditionCategories.DeleteEditionCategory;
+using Entitlements.Application.Commands.EditionCategories.UpdateEditionCategory;
 using Entitlements.Application.DTOs;
-
-using AstraFlow.Mediator;
+using Entitlements.Application.Queries.EditionCategories.GetEditionCategories;
+using Entitlements.Application.Queries.EditionCategories.GetEditionCategoryById;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -39,7 +37,10 @@ public class EditionCategoriesController : ControllerBase
     /// <summary>Get paginated list of edition categories.</summary>
     [HttpGet]
     [PermissionRequired("editions.view")]
-    [ProducesResponseType(typeof(PagedResult<EditionCategoryListResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        typeof(PagedResult<EditionCategoryListResponse>),
+        StatusCodes.Status200OK
+    )]
     public async Task<IActionResult> GetEditionCategories(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
@@ -90,7 +91,11 @@ public class EditionCategoriesController : ControllerBase
         var result = await _mediator.Send(command, ct);
 
         return result.IsSuccess
-            ? CreatedAtAction(nameof(GetEditionCategory), new { id = result.Value }, new { id = result.Value })
+            ? CreatedAtAction(
+                nameof(GetEditionCategory),
+                new { id = result.Value },
+                new { id = result.Value }
+            )
             : BadRequest(new { error = result.Error.Message });
     }
 
@@ -125,7 +130,10 @@ public class EditionCategoriesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> DeleteEditionCategory(string id, CancellationToken ct = default)
+    public async Task<IActionResult> DeleteEditionCategory(
+        string id,
+        CancellationToken ct = default
+    )
     {
         var command = new DeleteEditionCategoryCommand(id);
         var result = await _mediator.Send(command, ct);

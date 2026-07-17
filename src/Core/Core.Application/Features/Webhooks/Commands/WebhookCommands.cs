@@ -18,7 +18,7 @@ public sealed record CreateWebhookSubscriptionCommand(
     int MaxConsecutiveFailures = 10
 ) : ICommand<WebhookSubscriptionResponse>, IRequireFeature, IInvalidatesCache
 {
-    public string RequiredFeatureName => "Communication.Webhooks.Enabled";
+    public string RequiredFeatureName => "Integrations.Webhooks.Enabled";
     public string[] CachePrefixesToInvalidate => ["WebhookSubscription:"];
 }
 

@@ -1,5 +1,5 @@
-
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
@@ -7,7 +7,6 @@ using Core.Application.DTOs;
 using Core.Application.Features.Webhooks.Commands;
 using Core.Application.Features.Webhooks.Queries;
 using Core.Infrastructure.Architecture;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -221,10 +220,7 @@ public class WebhooksController : ControllerBase
     [HttpGet("{id}/analytics")]
     [PermissionRequired("webhooks.view")]
     [ProducesResponseType(typeof(WebhookAnalyticsResponse), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetAnalytics(
-        string id,
-        [FromQuery] int days = 30
-    )
+    public async Task<IActionResult> GetAnalytics(string id, [FromQuery] int days = 30)
     {
         var result = await _mediator.Send(new GetWebhookAnalyticsQuery(id, days));
 

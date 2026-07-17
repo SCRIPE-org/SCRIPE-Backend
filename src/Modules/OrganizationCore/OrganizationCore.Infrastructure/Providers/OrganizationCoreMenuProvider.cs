@@ -31,12 +31,10 @@ public sealed class OrganizationCoreMenuProvider : IModuleMenuProvider
         ColorHue: 236,
         ColorChroma: 0.18,
         Type: WorkspaceType.Module,
-        ContextScope: WorkspaceContextScope.TenantOnly
-        ,
-        FeatureFlag: "OrganizationCore.Access"
-        ,
+        ContextScope: WorkspaceContextScope.Both,
+        FeatureFlag: "OrganizationCore.Access",
         HomeRoute: "/organizationcore"
-                    );
+    );
 
     public IReadOnlyList<MenuItemDefinition> GetMenuItems() =>
         new List<MenuItemDefinition>

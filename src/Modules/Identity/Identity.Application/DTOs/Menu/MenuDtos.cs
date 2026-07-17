@@ -135,7 +135,11 @@ public sealed record WorkspaceStub(
     /// Number of menu items accessible to this admin in this workspace.
     /// Used by the Workspace Hub to show item counts on workspace cards.
     /// </summary>
-    int AccessibleItemCount = 0
+    int AccessibleItemCount = 0,
+    /// <summary>
+    /// Reason why the workspace is locked: "None", "SubscriptionRequired", or "TenantContextRequired".
+    /// </summary>
+    string LockReason = "None"
 );
 
 

@@ -16,5 +16,14 @@ public sealed class IntegrationsFeatureProvider : IModuleFeatureProvider
 
         new("Integrations.Enabled", "Integrations Module Enabled", "تفعيل وحدة التكاملات",
             "Enable all Integrations functions", null, "Boolean", "false", "Modules", 701),
+
+        new("Integrations.Webhooks.Enabled", "Webhooks", "خطافات الويب",
+            "Enable webhook subscription management", null, "Boolean", "false", "Modules", 710),
+
+        new("Integrations.Webhooks.MaxPerTenant", "Max Webhooks", "الحد الأقصى للخطافات",
+            "Maximum webhook subscriptions per tenant (-1 = unlimited, 0 = none)", null, "Numeric", "0", "Quotas", 711),
+
+        new("Integrations.ApiKeys.MaxPerTenant", "Max API Keys", "الحد الأقصى لمفاتيح API",
+            "Maximum active API keys per tenant (-1 = unlimited, 0 = none)", null, "Numeric", "0", "Quotas", 712),
     ];
 }

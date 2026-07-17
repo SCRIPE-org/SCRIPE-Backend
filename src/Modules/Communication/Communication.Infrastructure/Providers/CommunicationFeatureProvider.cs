@@ -12,7 +12,7 @@ public sealed class CommunicationFeatureProvider : IModuleFeatureProvider
     public IReadOnlyList<FeatureDefinition> GetFeatures() =>
     [
         new("Communication.Enabled", "Communication Module", "وحدة الاتصالات",
-            "Enable communication module (emails, templates, webhooks)", null, "Boolean", "false", "Modules", 500),
+            "Enable communication module (emails, templates)", null, "Boolean", "false", "Modules", 500),
 
         new("Communication.EmailTemplates.Enabled", "Email Templates", "قوالب البريد الإلكتروني",
             "Enable custom email/message template management", null, "Boolean", "false", "Modules", 501),
@@ -31,11 +31,5 @@ public sealed class CommunicationFeatureProvider : IModuleFeatureProvider
 
         new("Communication.Notifications.Enabled", "Send Notifications", "إرسال الإشعارات",
             "Enable sending notifications from communication module", null, "Boolean", "false", "Modules", 506),
-
-        new("Communication.Webhooks.Enabled", "Webhooks", "خطافات الويب",
-            "Enable webhook subscription management", null, "Boolean", "false", "Modules", 510),
-
-        new("Communication.Webhooks.MaxPerTenant", "Max Webhooks", "الحد الأقصى للخطافات",
-            "Maximum webhook subscriptions per tenant (-1 = unlimited, 0 = none)", null, "Numeric", "0", "Quotas", 511),
     ];
 }

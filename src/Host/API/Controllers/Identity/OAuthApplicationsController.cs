@@ -1,12 +1,11 @@
-
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.Commands.OAuthApplication;
 using global::Identity.Application.DTOs.OAuthApplication;
 using global::Identity.Application.Queries.OAuthApplication;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;

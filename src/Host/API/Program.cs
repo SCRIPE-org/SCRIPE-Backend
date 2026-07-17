@@ -1,6 +1,4 @@
-
 using API.Extensions;
-using Serilog;
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // SCRIPE Platform — Application Entry Point
@@ -29,5 +27,3 @@ app.InitializePostBuild();
 app.ConfigureMiddlewarePipeline(builder.Configuration);
 
 app.Run();
-
-public partial class Program { }

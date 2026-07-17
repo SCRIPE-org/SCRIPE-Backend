@@ -1,3 +1,8 @@
+using Asp.Versioning;
+using AstraFlow.Mediator;
+using Core.Application.Authorization;
+using Core.Application.Common;
+using Core.Infrastructure.Architecture;
 using Entitlements.Application.Commands.Connect.UpdateGlobalCommissionRate;
 using Entitlements.Application.Queries.Commissions.GetAllCommissions;
 using Entitlements.Application.Queries.Commissions.GetCommissionDashboard;
@@ -5,12 +10,6 @@ using Entitlements.Application.Queries.Commissions.GetCommissionTrends;
 using Entitlements.Application.Queries.Commissions.GetTenantCommissions;
 using Entitlements.Application.Queries.Commissions.GetTopTenants;
 using Entitlements.Application.Queries.Connect;
-using Asp.Versioning;
-using Core.Application.Authorization;
-using Core.Application.Common;
-using Core.Infrastructure.Architecture;
-
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -51,7 +50,9 @@ public class CommissionsController : ControllerBase
     public async Task<IActionResult> GetDashboard(CancellationToken ct = default)
     {
         var result = await _mediator.Send(new GetCommissionDashboardQuery(), ct);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
     }
 
     /// <summary>Get all commissions (platform admin view).</summary>
@@ -76,8 +77,12 @@ public class CommissionsController : ControllerBase
             return BadRequest(new { error = "Date range must not exceed 1 year." });
 
         var result = await _mediator.Send(
-            new GetAllCommissionsQuery(page, pageSize, status, fromDate, toDate), ct);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+            new GetAllCommissionsQuery(page, pageSize, status, fromDate, toDate),
+            ct
+        );
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
     }
 
     /// <summary>Get commissions for a specific tenant.</summary>
@@ -101,8 +106,12 @@ public class CommissionsController : ControllerBase
             return BadRequest(new { error = "Date range must not exceed 1 year." });
 
         var result = await _mediator.Send(
-            new GetTenantCommissionsQuery(tenantId, page, pageSize, status, fromDate, toDate), ct);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+            new GetTenantCommissionsQuery(tenantId, page, pageSize, status, fromDate, toDate),
+            ct
+        );
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
     }
 
     /// <summary>Get commission trend data for charting.</summary>
@@ -119,7 +128,9 @@ public class CommissionsController : ControllerBase
         days = Math.Clamp(days, 1, 365);
 
         var result = await _mediator.Send(new GetCommissionTrendsQuery(days, tenantId), ct);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
     }
 
     /// <summary>Get top revenue-generating tenants.</summary>
@@ -136,7 +147,9 @@ public class CommissionsController : ControllerBase
         top = Math.Clamp(top, 1, 50);
 
         var result = await _mediator.Send(new GetTopTenantsQuery(top, fromDate), ct);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
     }
 
     /// <summary>
@@ -157,12 +170,9 @@ public class CommissionsController : ControllerBase
         if (request == null)
             return BadRequest(new { error = "Request body is required." });
 
-        var result = await _mediator.Send(
-            new UpdateGlobalCommissionRateCommand(request.Rate), ct);
+        var result = await _mediator.Send(new UpdateGlobalCommissionRateCommand(request.Rate), ct);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
     }
 }
 

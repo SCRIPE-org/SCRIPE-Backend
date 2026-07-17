@@ -1,5 +1,6 @@
-
+using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
@@ -10,9 +11,7 @@ using global::Identity.Application.DTOs.Permission;
 using global::Identity.Application.DTOs.Role;
 using global::Identity.Application.Queries.Role;
 using global::Identity.Domain.Interfaces;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Mvc;
-using API.Extensions;
 
 namespace API.Controllers;
 
@@ -158,9 +157,7 @@ public class RolesController : ControllerBase
     public async Task<IActionResult> GetAdminCount(string id)
     {
         var result = await _mediator.Send(new GetRoleAdminCountQuery(id));
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
     }
 
     /// <summary>
@@ -354,7 +351,8 @@ public class RolesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> CloneRole(
         [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
-        [FromBody] CloneRoleRequest request)
+        [FromBody] CloneRoleRequest request
+    )
     {
         var command = new CloneRoleCommand(
             id,

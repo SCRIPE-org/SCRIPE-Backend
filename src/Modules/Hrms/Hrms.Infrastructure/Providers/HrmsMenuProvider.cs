@@ -32,7 +32,7 @@ public sealed class HrmsMenuProvider : IModuleMenuProvider
             ColorHue: 179,
             ColorChroma: 0.18,
             Type: WorkspaceType.Module,
-            ContextScope: WorkspaceContextScope.TenantOnly,
+            ContextScope: WorkspaceContextScope.Both,
             FeatureFlag: "Hrms.Access",
             HomeRoute: "/hrms"
         );

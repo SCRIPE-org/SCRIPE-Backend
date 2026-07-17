@@ -69,6 +69,7 @@ public sealed class GetMyWorkspacesQueryHandler
 
         // ── Gate 2: Context Scope Filtering ────────────────────────────────────────────
         var contextFiltered = workspaces.Where(w =>
+            isSuperAdmin ||
             w.ContextScope == Identity.Domain.Entities.WorkspaceContextScope.Both ||
             (hasTenantContext && w.ContextScope == Identity.Domain.Entities.WorkspaceContextScope.TenantOnly) ||
             (!hasTenantContext && w.ContextScope == Identity.Domain.Entities.WorkspaceContextScope.PlatformOnly)
@@ -122,6 +123,7 @@ public sealed class GetMyWorkspacesQueryHandler
 
             // ── Gate 3: FeatureFlag (licensing) ─────────────────────────────────────
             bool isLocked;
+            string lockReason = "None";
             if (!isModuleWs)
             {
                 isLocked = false;
@@ -129,6 +131,7 @@ public sealed class GetMyWorkspacesQueryHandler
             else if (!hasTenantContext)
             {
                 isLocked = true;
+                lockReason = "TenantContextRequired";
             }
             else if (string.IsNullOrEmpty(w.FeatureFlag))
             {
@@ -137,6 +140,10 @@ public sealed class GetMyWorkspacesQueryHandler
             else
             {
                 isLocked = !unlockedFlags.Contains(w.FeatureFlag);
+                if (isLocked)
+                {
+                    lockReason = "SubscriptionRequired";
+                }
             }
 
             // Gate 3 visibility: locked workspaces only shown to billing-capable admins
@@ -195,7 +202,8 @@ public sealed class GetMyWorkspacesQueryHandler
                 PlatformHomeRoute: w.PlatformHomeRoute,
                 IsPinned: pinDict.ContainsKey(w.Id),
                 PinSortOrder: pinDict.TryGetValue(w.Id, out var order) ? order : null,
-                AccessibleItemCount: accessibleItemCount
+                AccessibleItemCount: accessibleItemCount,
+                LockReason: lockReason
             ));
         }
 

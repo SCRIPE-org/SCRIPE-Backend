@@ -31,12 +31,10 @@ public sealed class MediaMenuProvider : IModuleMenuProvider
         ColorHue: 136,
         ColorChroma: 0.18,
         Type: WorkspaceType.Module,
-        ContextScope: WorkspaceContextScope.TenantOnly
-        ,
-        FeatureFlag: "Media.Access"
-        ,
+        ContextScope: WorkspaceContextScope.Both,
+        FeatureFlag: "Media.Access",
         HomeRoute: "/media"
-                    );
+    );
 
     public IReadOnlyList<MenuItemDefinition> GetMenuItems() =>
         new List<MenuItemDefinition>

@@ -16,5 +16,8 @@ public sealed class PartyKernelFeatureProvider : IModuleFeatureProvider
 
         new("PartyKernel.Enabled", "PartyKernel Module Enabled", "تفعيل وحدة النواة الأساسية للأطراف",
             "Enable all PartyKernel functions", null, "Boolean", "false", "Modules", 1201),
+
+        new("PartyKernel.Parties.MaxPerTenant", "Max Party Profiles", "الحد الأقصى لملفات الأطراف",
+            "Maximum person and organization party profiles per tenant (-1 = unlimited, 0 = none)", null, "Numeric", "0", "Quotas", 1202),
     ];
 }
