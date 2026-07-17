@@ -24,9 +24,11 @@ public sealed class ApiKeyCommandsAndQueriesTests
     private readonly IIntegrationsUnitOfWork _unitOfWork = Substitute.For<IIntegrationsUnitOfWork>();
     private readonly ICacheService _cache = Substitute.For<ICacheService>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
+    private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
 
     public ApiKeyCommandsAndQueriesTests()
     {
+        _featureChecker.GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(-1);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(x => x.Arg<Guid>().ToString());
         _idEncryption.Decrypt(Arg.Any<string>()).Returns(x => {
             var s = x.Arg<string>();
@@ -39,7 +41,7 @@ public sealed class ApiKeyCommandsAndQueriesTests
     {
         // Arrange
         var command = new CreateApiKeyCommand(Guid.NewGuid(), "Test Key", "apikeys.view", 30);
-        var handler = new CreateApiKeyCommandHandler(_apiKeyRepo, _unitOfWork, _idEncryption);
+        var handler = new CreateApiKeyCommandHandler(_apiKeyRepo, _unitOfWork, _idEncryption, _featureChecker);
 
         // Act
         var result = await handler.Handle(command, CancellationToken.None);
@@ -68,7 +70,7 @@ public sealed class ApiKeyCommandsAndQueriesTests
             MonthlyQuota: 50000,
             IpWhitelist: "192.168.1.5, 10.0.0.0/24"
         );
-        var handler = new CreateApiKeyCommandHandler(_apiKeyRepo, _unitOfWork, _idEncryption);
+        var handler = new CreateApiKeyCommandHandler(_apiKeyRepo, _unitOfWork, _idEncryption, _featureChecker);
 
         ApiKey? savedApiKey = null;
         await _apiKeyRepo.AddAsync(Arg.Do<ApiKey>(key => savedApiKey = key), Arg.Any<CancellationToken>());

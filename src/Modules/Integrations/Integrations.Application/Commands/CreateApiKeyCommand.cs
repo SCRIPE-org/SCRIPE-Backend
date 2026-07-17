@@ -1,8 +1,8 @@
 using System.Security.Cryptography;
 using System.Text;
 using AstraFlow.Mediator;
-using Core.Application.Common;
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using Core.Domain.Abstractions;
 using Integrations.Application.Abstractions;
 using Integrations.Domain.Entities;
@@ -22,21 +22,55 @@ public record CreateApiKeyCommand(
 
 public record CreateApiKeyResult(string PlainTextKey, string Id);
 
-public sealed class CreateApiKeyCommandHandler : IRequestHandler<CreateApiKeyCommand, Result<CreateApiKeyResult>>
+public sealed class CreateApiKeyCommandHandler
+    : IRequestHandler<CreateApiKeyCommand, Result<CreateApiKeyResult>>
 {
     private readonly IRepository<ApiKey, Guid> _repository;
     private readonly IIntegrationsUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IFeatureChecker _featureChecker;
 
-    public CreateApiKeyCommandHandler(IRepository<ApiKey, Guid> repository, IIntegrationsUnitOfWork unitOfWork, IIdEncryptionService idEncryption)
+    public CreateApiKeyCommandHandler(
+        IRepository<ApiKey, Guid> repository,
+        IIntegrationsUnitOfWork unitOfWork,
+        IIdEncryptionService idEncryption,
+        IFeatureChecker featureChecker
+    )
     {
         _repository = repository;
         _unitOfWork = unitOfWork;
         _idEncryption = idEncryption;
+        _featureChecker = featureChecker;
     }
 
-    public async Task<Result<CreateApiKeyResult>> Handle(CreateApiKeyCommand request, CancellationToken ct)
+    public async Task<Result<CreateApiKeyResult>> Handle(
+        CreateApiKeyCommand request,
+        CancellationToken ct
+    )
     {
+        // 0. Quota check
+        var maxApiKeys = await _featureChecker.GetLimitAsync(
+            request.TenantId,
+            "Integrations.ApiKeys.MaxPerTenant",
+            ct
+        );
+        if (maxApiKeys >= 0) // -1 = unlimited
+        {
+            var currentCount = await _repository.CountAsync(
+                key => key.TenantId == request.TenantId,
+                ct
+            );
+            if (currentCount >= maxApiKeys)
+            {
+                return Result.Failure<CreateApiKeyResult>(
+                    new Error(
+                        "ApiKey.QuotaExceeded",
+                        $"Maximum API keys limit reached ({maxApiKeys})."
+                    )
+                );
+            }
+        }
+
         // 1. Generate secure random bytes
         var randomBytes = new byte[32];
         using (var rng = RandomNumberGenerator.Create())
@@ -44,7 +78,8 @@ public sealed class CreateApiKeyCommandHandler : IRequestHandler<CreateApiKeyCom
             rng.GetBytes(randomBytes);
         }
 
-        var secretPart = Convert.ToBase64String(randomBytes)
+        var secretPart = Convert
+            .ToBase64String(randomBytes)
             .Replace("+", "")
             .Replace("/", "")
             .Replace("=", "")
@@ -59,8 +94,8 @@ public sealed class CreateApiKeyCommandHandler : IRequestHandler<CreateApiKeyCom
         var hashedBytes = sha256.ComputeHash(Encoding.UTF8.GetBytes(plainTextKey));
         var keyHash = Convert.ToBase64String(hashedBytes);
 
-        var expiresAt = request.ExpiryDays.HasValue 
-            ? DateTime.UtcNow.AddDays(request.ExpiryDays.Value) 
+        var expiresAt = request.ExpiryDays.HasValue
+            ? DateTime.UtcNow.AddDays(request.ExpiryDays.Value)
             : (DateTime?)null;
 
         var apiKey = new ApiKey
@@ -76,12 +111,14 @@ public sealed class CreateApiKeyCommandHandler : IRequestHandler<CreateApiKeyCom
             Description = request.Description ?? string.Empty,
             RateLimitPerMinute = request.RateLimitPerMinute,
             MonthlyQuota = request.MonthlyQuota,
-            IpWhitelist = request.IpWhitelist
+            IpWhitelist = request.IpWhitelist,
         };
 
         await _repository.AddAsync(apiKey, ct);
         await _unitOfWork.SaveChangesAsync(ct);
 
-        return Result<CreateApiKeyResult>.Success(new CreateApiKeyResult(plainTextKey, _idEncryption.Encrypt(apiKey.Id)));
+        return Result<CreateApiKeyResult>.Success(
+            new CreateApiKeyResult(plainTextKey, _idEncryption.Encrypt(apiKey.Id))
+        );
     }
 }
