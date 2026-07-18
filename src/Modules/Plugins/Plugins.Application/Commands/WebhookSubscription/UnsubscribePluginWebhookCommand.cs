@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+using Core.Application.Common;
 
 namespace Plugins.Application.Commands.PluginDataStore;
 
@@ -6,4 +6,7 @@ namespace Plugins.Application.Commands.PluginDataStore;
 public sealed record UnsubscribePluginWebhookCommand(
     Guid SubscriptionId,
     Guid TenantId
-) : ICommand;
+) : ICommand, IRequireFeature
+{
+    public string RequiredFeatureName => "Plugins.Enabled";
+}

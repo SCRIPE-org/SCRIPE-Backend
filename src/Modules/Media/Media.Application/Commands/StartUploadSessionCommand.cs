@@ -15,7 +15,10 @@ public record StartUploadSessionCommand(
     long Size,
     int TotalChunks,
     Guid? FolderId
-) : ICommand<StartUploadSessionResult>;
+) : ICommand<StartUploadSessionResult>, IRequireFeature
+{
+    public string RequiredFeatureName => "Media.Enabled";
+}
 
 /// <summary>
 /// Result of starting a chunked file upload session.

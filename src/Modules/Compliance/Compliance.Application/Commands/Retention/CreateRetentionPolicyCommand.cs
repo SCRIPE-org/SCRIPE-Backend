@@ -16,4 +16,7 @@ public sealed record CreateRetentionPolicyCommand(
     int RetentionDays,
     string ExpiryAction,
     bool IsActive
-) : ICommand<Guid>;
+) : ICommand<Guid>, IRequireFeature
+{
+    public string RequiredFeatureName => "Compliance.Enabled";
+}

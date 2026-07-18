@@ -17,9 +17,10 @@ public sealed record UpdateConsentPurposeCommand(
     string LegalBasis,
     bool IsRequired,
     int SortOrder
-) : ICommand, IInvalidatesCache
+) : ICommand, IInvalidatesCache, IRequireFeature
 {
     public byte[]? RowVersion { get; set; }
 
     public string[] CachePrefixesToInvalidate => ["ConsentPurpose:"];
+    public string RequiredFeatureName => "Compliance.Enabled";
 }

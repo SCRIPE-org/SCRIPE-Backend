@@ -16,7 +16,10 @@ public record UploadChunkCommand(
     Guid SessionId,
     int ChunkIndex,
     byte[] ChunkData
-) : ICommand<UploadChunkResult>;
+) : ICommand<UploadChunkResult>, IRequireFeature
+{
+    public string RequiredFeatureName => "Media.Enabled";
+}
 
 /// <summary>
 /// Result of uploading a file chunk.

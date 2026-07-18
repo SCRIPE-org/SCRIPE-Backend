@@ -1,4 +1,5 @@
 using AstraFlow.Mediator;
+using Core.Application.Common;
 
 namespace Plugins.Application.Commands.PluginDataStore;
 
@@ -8,4 +9,7 @@ public sealed record SubscribePluginWebhookCommand(
     Guid TenantId,
     string EventType,
     string CallbackUrl
-) : ICommand<Guid>;
+) : ICommand<Guid>, IRequireFeature
+{
+    public string RequiredFeatureName => "Plugins.Enabled";
+}

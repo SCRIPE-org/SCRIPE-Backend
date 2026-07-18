@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+using Core.Application.Common;
 
 namespace Plugins.Application.Commands.RevokePluginPermission;
 
@@ -7,4 +7,7 @@ public sealed record RevokePluginPermissionCommand(
     Guid InstallationId,
     Guid TenantId,
     string Permission
-) : ICommand;
+) : ICommand, IRequireFeature
+{
+    public string RequiredFeatureName => "Plugins.Enabled";
+}

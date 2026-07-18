@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+using Core.Application.Common;
 
 namespace Plugins.Application.Commands.PluginDataStore;
 
@@ -9,4 +9,7 @@ public sealed record SetPluginDataCommand(
     string Namespace,
     string Key,
     string ValueJson
-) : ICommand;
+) : ICommand, IRequireFeature
+{
+    public string RequiredFeatureName => "Plugins.Enabled";
+}

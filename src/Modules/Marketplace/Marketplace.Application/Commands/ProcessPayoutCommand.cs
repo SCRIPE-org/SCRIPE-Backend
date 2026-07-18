@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+using Core.Application.Common;
 
 namespace Marketplace.Application.Commands;
 
@@ -17,4 +17,7 @@ public sealed record ProcessPayoutCommand(
     Guid PayoutId,
     /// <summary>Optional external payment reference (bank transfer ID, etc.).</summary>
     string? ExternalReference
-) : ICommand<bool>;
+) : ICommand<bool>, IRequireFeature
+{
+    public string RequiredFeatureName => "Marketplace.Enabled";
+}

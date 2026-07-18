@@ -1035,7 +1035,14 @@ public static class EditionSeeder
             ["Compliance.Regulations.MaxPerTenant"] = "-1",
             ["Compliance.AutoDsrExecution.Enabled"] = "true",
             ["Compliance.ConsentExpiry.Enabled"] = "true",
+            ["Compliance.AuditTrail.Enabled"] = "true",
+            ["Compliance.DataRetention.Enabled"] = "true",
+            ["Compliance.DataSubjectRequests.Enabled"] = "true",
 
+            // ── Entitlements & Marketplace Additions ──
+            ["Entitlements.Bundles.Enabled"] = "true",
+            ["Entitlements.OnboardingEngine.Enabled"] = "true",
+            ["Marketplace.Reviews"] = "true",
         };
 
         var labels = new Dictionary<string, (string En, string Ar)>
@@ -1206,6 +1213,12 @@ public static class EditionSeeder
             ["Compliance.Regulations.MaxPerTenant"] = "-1",
             ["Compliance.AutoDsrExecution.Enabled"] = "true",
             ["Compliance.ConsentExpiry.Enabled"] = "true",
+            ["Compliance.AuditTrail.Enabled"] = "false",
+            ["Compliance.DataRetention.Enabled"] = "false",
+            ["Compliance.DataSubjectRequests.Enabled"] = "false",
+            ["Entitlements.Bundles.Enabled"] = "false",
+            ["Entitlements.OnboardingEngine.Enabled"] = "false",
+            ["Marketplace.Reviews"] = "false",
         };
     }
 
@@ -1359,6 +1372,12 @@ public static class EditionSeeder
             ["Compliance.Regulations.MaxPerTenant"] = "-1",
             ["Compliance.AutoDsrExecution.Enabled"] = "true",
             ["Compliance.ConsentExpiry.Enabled"] = "true",
+            ["Compliance.AuditTrail.Enabled"] = "true",
+            ["Compliance.DataRetention.Enabled"] = "true",
+            ["Compliance.DataSubjectRequests.Enabled"] = "true",
+            ["Entitlements.Bundles.Enabled"] = "false",
+            ["Entitlements.OnboardingEngine.Enabled"] = "true",
+            ["Marketplace.Reviews"] = "true",
         };
     }
 
