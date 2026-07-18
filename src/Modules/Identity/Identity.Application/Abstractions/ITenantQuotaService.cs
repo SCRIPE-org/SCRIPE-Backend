@@ -14,6 +14,11 @@ public interface ITenantQuotaService
     Task<Result> CanCreateAdminAsync(Guid tenantId, CancellationToken ct = default);
 
     /// <summary>
+    /// Checks if a new user can be created within the tenant's quota (Identity.Users.MaxPerTenant).
+    /// </summary>
+    Task<Result> CanCreateUserAsync(Guid tenantId, CancellationToken ct = default);
+
+    /// <summary>
     /// Checks if a new role can be created within the tenant's quota.
     /// </summary>
     Task<Result> CanCreateRoleAsync(Guid tenantId, CancellationToken ct = default);

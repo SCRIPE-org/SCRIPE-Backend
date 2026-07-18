@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -23,7 +22,34 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Core\Core.Application\Core.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Entitlements\Entitlements.Application\Entitlements.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Entitlements\Entitlements.Infrastructure\Entitlements.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Identity\Identity.Application\Identity.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Identity\Identity.Infrastructure\Identity.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Hrms\Hrms.Application\Hrms.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Hrms\Hrms.Infrastructure\Hrms.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\OrganizationCore\OrganizationCore.Application\OrganizationCore.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\OrganizationCore\OrganizationCore.Infrastructure\OrganizationCore.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\PartyKernel\PartyKernel.Application\PartyKernel.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\PartyKernel\PartyKernel.Infrastructure\PartyKernel.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\CustomFields\CustomFields.Application\CustomFields.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\CustomFields\CustomFields.Infrastructure\CustomFields.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\WorkManagement\WorkManagement.Application\WorkManagement.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\WorkManagement\WorkManagement.Infrastructure\WorkManagement.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Integrations\Integrations.Application\Integrations.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Integrations\Integrations.Infrastructure\Integrations.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Compliance\Compliance.Application\Compliance.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Compliance\Compliance.Infrastructure\Compliance.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Communication\Communication.Application\Communication.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Communication\Communication.Infrastructure\Communication.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Media\Media.Application\Media.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Media\Media.Infrastructure\Media.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Plugins\Plugins.Application\Plugins.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Plugins\Plugins.Infrastructure\Plugins.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Marketplace\Marketplace.Application\Marketplace.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Marketplace\Marketplace.Infrastructure\Marketplace.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Analytics\Analytics.Application\Analytics.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Analytics\Analytics.Infrastructure\Analytics.Infrastructure.csproj" />
     <ProjectReference Include="..\TestCommon\TestCommon.csproj" />
   </ItemGroup>
-
 </Project>

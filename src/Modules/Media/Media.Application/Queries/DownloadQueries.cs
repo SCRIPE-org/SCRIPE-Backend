@@ -19,7 +19,11 @@ public record GetFileStreamQuery(string FilePath, long? RangeStart, long? RangeE
 /// <summary>
 /// Command to create a temporary download session.
 /// </summary>
-public record CreateDownloadSessionCommand(string FilePath, TimeSpan Expiration) : ICommand<string>;
+public record CreateDownloadSessionCommand(string FilePath, TimeSpan Expiration)
+    : ICommand<string>, IRequireFeature
+{
+    public string RequiredFeatureName => "Media.Enabled";
+}
 
 /// <summary>
 /// Query to validate a temporary download session and retrieve the corresponding file path.

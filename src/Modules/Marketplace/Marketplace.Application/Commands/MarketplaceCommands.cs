@@ -131,7 +131,7 @@ public sealed record SubmitAppForReviewCommand(
     string? ManifestJson = null
 ) : ICommand<Guid>, IRequireFeature
 {
-    public string RequiredFeatureName => "Marketplace.MaxListings";
+    public string RequiredFeatureName => "Marketplace.SubmitApps";
 }
 
 /// <summary>Admin approves a submission, auto-publishing the listing to the storefront.</summary>

@@ -21,8 +21,8 @@ public sealed class PluginsFeatureProvider : IModuleFeatureProvider
         new("Plugins.Enabled", "Plugins Module", "وحدة الإضافات",
             "Enable plugins management and execution", null, "Boolean", "false", "Modules", 800),
 
-        new("Plugins.MaxInstalled", "Unlimited Plugins", "إضافات غير محدودة",
-            "Allow installing unlimited plugins", null, "Boolean", "false", "Security", 801),
+        new("Plugins.MaxInstalled", "Maximum Installed Plugins", "الحد الأقصى للإضافات المثبتة",
+            "Maximum active plugin installations per tenant (-1 = unlimited)", null, "Numeric", "0", "Limits", 801),
 
         new("Plugins.Tier1Access", "Tier 1 Plugins Access", "الوصول لإضافات المستوى 1",
             "Allow access to certified Tier 1 internal plugins", null, "Boolean", "false", "Security", 802),

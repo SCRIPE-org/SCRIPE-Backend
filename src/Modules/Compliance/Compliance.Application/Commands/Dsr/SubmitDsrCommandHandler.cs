@@ -4,6 +4,7 @@ using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
 
 using Core.Application.Common;
+using Core.Application.Localization;
 namespace Compliance.Application.Commands.Dsr;
 
 /// <summary>
@@ -20,7 +21,11 @@ public sealed class SubmitDsrCommandHandler(
 {
     public async Task<Result<string>> Handle(SubmitDsrCommand request, CancellationToken ct)
     {
-        var limit = await featureChecker.GetLimitAsync(request.TenantId, "Compliance.ActiveDsrLimitPerTenant", ct);
+        var limit = await featureChecker.GetLimitAsync(
+            request.TenantId,
+            "Compliance.Dsr.MaxActivePerTenant",
+            ct
+        );
         if (limit >= 0)
         {
             var activeCount = await dsrRepo.CountAsync(x => x.TenantId == request.TenantId 
@@ -29,7 +34,10 @@ public sealed class SubmitDsrCommandHandler(
                 && x.Status != DsrStatus.Cancelled, ct);
             if (activeCount >= limit)
             {
-                return Result.Failure<string>(new Error("Compliance.QuotaExceeded", $"Maximum active DSR requests limit reached ({limit})."));
+                return Error.Validation(
+                    ErrorCodes.QuotaExceeded,
+                    $"Maximum active DSR requests limit reached ({limit})."
+                );
             }
         }
 

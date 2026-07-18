@@ -48,6 +48,7 @@ public static class DependencyInjection
 
         // Register UnitOfWork for Media context
         services.AddScoped<IMediaUnitOfWork, MediaUnitOfWork>();
+        services.AddScoped<IMediaStorageUsageReader, MediaStorageUsageReader>();
 
         // Register repositories
         services.AddScoped<IMediasRepository, MediasRepository>();

@@ -10,9 +10,10 @@ namespace Media.Application.Commands;
 public sealed record CreateMediasCommand(
 string Name,
 string? Description
-) : ICommand<string>, IInvalidatesCache
+) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
     public string[] CachePrefixesToInvalidate => ["Medias:"];
+    public string RequiredFeatureName => "Media.Enabled";
 }
 
 /// <summary>
@@ -23,15 +24,17 @@ string Id,
 string Name,
 string? Description,
 bool IsActive
-) : ICommand, IInvalidatesCache
+) : ICommand, IInvalidatesCache, IRequireFeature
 {
     public string[] CachePrefixesToInvalidate => ["Medias:"];
+    public string RequiredFeatureName => "Media.Enabled";
 }
 
 /// <summary>
 /// Delete a medias (soft delete)
 /// </summary>
-public sealed record DeleteMediasCommand(string Id) : ICommand, IInvalidatesCache
+public sealed record DeleteMediasCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
 {
     public string[] CachePrefixesToInvalidate => ["Medias:"];
+    public string RequiredFeatureName => "Media.Enabled";
 }
