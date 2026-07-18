@@ -21,7 +21,10 @@ public record UpdateApiKeyCommand(
     string? IpWhitelist,
     string ChangedByUserId,
     string ChangedByUserName
-) : ICommand;
+) : ICommand, IRequireFeature
+{
+    public string RequiredFeatureName => "Integrations.Enabled";
+}
 
 public sealed class UpdateApiKeyCommandHandler : IRequestHandler<UpdateApiKeyCommand, Result>
 {

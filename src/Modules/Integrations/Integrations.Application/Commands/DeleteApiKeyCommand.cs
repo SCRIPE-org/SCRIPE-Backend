@@ -8,7 +8,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Integrations.Application.Commands;
 
-public record DeleteApiKeyCommand(string KeyId, Guid TenantId) : ICommand;
+public record DeleteApiKeyCommand(string KeyId, Guid TenantId) : ICommand, IRequireFeature
+{
+    public string RequiredFeatureName => "Integrations.Enabled";
+}
 
 public sealed class DeleteApiKeyCommandHandler : IRequestHandler<DeleteApiKeyCommand, Result>
 {

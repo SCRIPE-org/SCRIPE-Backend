@@ -12,8 +12,9 @@ string StaffMemberId,
 string EmploymentType,
 DateTime StartDate,
 DateTime? EndDate
-) : ICommand<string>, IInvalidatesCache
+) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["EmploymentRecords:"];
 }
 
@@ -26,15 +27,17 @@ public sealed record UpdateEmploymentRecordCommand(
     string EmploymentType,
     DateTime StartDate,
     DateTime? EndDate
-) : ICommand, IInvalidatesCache
+) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["EmploymentRecords:"];
 }
 
 /// <summary>
 /// Delete a employmentRecord (soft delete)
 /// </summary>
-public sealed record DeleteEmploymentRecordCommand(string Id) : ICommand, IInvalidatesCache
+public sealed record DeleteEmploymentRecordCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["EmploymentRecords:"];
 }

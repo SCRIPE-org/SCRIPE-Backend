@@ -19,23 +19,36 @@ public sealed class CreateTeamCommandHandler : IRequestHandler<CreateTeamCommand
     private readonly IOrganizationCoreUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
+    private readonly IFeatureChecker _featureChecker;
 
     public CreateTeamCommandHandler(
         ITeamRepository repository,
         IIdEncryptionService idEncryption,
         IOrganizationCoreUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IFeatureChecker featureChecker)
     {
         _repository = repository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
         _currentUser = currentUser;
+        _featureChecker = featureChecker;
     }
 
     public async Task<Result<string>> Handle(CreateTeamCommand request, CancellationToken ct)
     {
+        var tenantId = _currentUser.TenantId ?? Guid.Empty;
+        var maxTeams = await _featureChecker.GetLimitAsync(tenantId, "OrganizationCore.Teams.MaxPerTenant", ct);
+        if (maxTeams >= 0)
+        {
+            var currentCount = await _repository.CountAsync(x => x.TenantId == tenantId && !x.IsDeleted, ct);
+            if (currentCount >= maxTeams)
+            {
+                return Error.Validation(ErrorCodes.ValidationFailed, $"Maximum teams limit reached ({maxTeams}).");
+            }
+        }
         var entity = new Team
         {
             TenantId = _currentUser.TenantId,

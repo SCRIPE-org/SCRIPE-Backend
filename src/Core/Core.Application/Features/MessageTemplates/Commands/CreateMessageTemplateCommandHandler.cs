@@ -18,16 +18,19 @@ public sealed class CreateMessageTemplateCommandHandler
     private readonly IMessageTemplateRepository _repo;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IFeatureChecker _featureChecker;
 
     public CreateMessageTemplateCommandHandler(
         IMessageTemplateRepository repo,
         IUnitOfWork unitOfWork,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        IFeatureChecker featureChecker
     )
     {
         _repo = repo;
         _unitOfWork = unitOfWork;
         _idEncryption = idEncryption;
+        _featureChecker = featureChecker;
     }
 
     public async Task<Result<string>> Handle(
@@ -42,6 +45,19 @@ public sealed class CreateMessageTemplateCommandHandler
         Guid? tenantId = null;
         if (!string.IsNullOrEmpty(request.TenantId) && Guid.TryParse(request.TenantId, out var tid))
             tenantId = tid;
+
+        if (tenantId.HasValue)
+        {
+            var maxTemplates = await _featureChecker.GetLimitAsync(tenantId.Value, "Communication.EmailTemplates.MaxPerTenant", cancellationToken);
+            if (maxTemplates >= 0)
+            {
+                var (_, currentCount) = await _repo.GetAllAsync(1, 1, tenantId: tenantId, ct: cancellationToken);
+                if (currentCount >= maxTemplates)
+                {
+                    return Error.Validation($"Maximum message templates limit reached ({maxTemplates}).");
+                }
+            }
+        }
 
         var existing = await _repo.GetByKeyAsync(request.Key, request.Language, tenantId, cancellationToken);
         if (existing != null)

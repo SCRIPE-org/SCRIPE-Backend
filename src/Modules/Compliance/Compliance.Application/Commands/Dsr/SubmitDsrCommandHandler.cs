@@ -14,11 +14,25 @@ public sealed class SubmitDsrCommandHandler(
     IDataSubjectRequestRepository dsrRepo,
     IRegulationProfileRepository regulationRepo,
     IComplianceUnitOfWork uow,
-    IIdEncryptionService enc
+    IIdEncryptionService enc,
+    IFeatureChecker featureChecker
 ) : IRequestHandler<SubmitDsrCommand, Result<string>>
 {
     public async Task<Result<string>> Handle(SubmitDsrCommand request, CancellationToken ct)
     {
+        var limit = await featureChecker.GetLimitAsync(request.TenantId, "Compliance.ActiveDsrLimitPerTenant", ct);
+        if (limit >= 0)
+        {
+            var activeCount = await dsrRepo.CountAsync(x => x.TenantId == request.TenantId 
+                && x.Status != DsrStatus.Completed 
+                && x.Status != DsrStatus.Rejected 
+                && x.Status != DsrStatus.Cancelled, ct);
+            if (activeCount >= limit)
+            {
+                return Result.Failure<string>(new Error("Compliance.QuotaExceeded", $"Maximum active DSR requests limit reached ({limit})."));
+            }
+        }
+
         var regulation = await regulationRepo.GetByCodeAsync(request.RegulationCode, ct);
         if (regulation is null)
             return Result.Failure<string>(Error.NotFound("Regulation profile not found"));

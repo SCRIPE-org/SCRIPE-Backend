@@ -594,6 +594,10 @@ namespace Communication.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(100)")
                         .HasColumnName("TemplateKey");
 
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("TenantId");
+
                     b.Property<string>("To")
                         .IsRequired()
                         .HasMaxLength(200)

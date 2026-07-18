@@ -14,8 +14,9 @@ string LastName,
 string? Email,
 string? JobTitle,
 bool IsActive
-) : ICommand<string>, IInvalidatesCache
+) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["StaffMembers:"];
 }
 
@@ -30,15 +31,17 @@ public sealed record UpdateStaffMemberCommand(
     string? Email,
     string? JobTitle,
     bool IsActive
-) : ICommand, IInvalidatesCache
+) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["StaffMembers:"];
 }
 
 /// <summary>
 /// Delete a staffMember (soft delete)
 /// </summary>
-public sealed record DeleteStaffMemberCommand(string Id) : ICommand, IInvalidatesCache
+public sealed record DeleteStaffMemberCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["StaffMembers:"];
 }

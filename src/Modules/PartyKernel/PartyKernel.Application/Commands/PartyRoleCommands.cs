@@ -12,8 +12,9 @@ Guid PartyId,
 PartyRoleType RoleType,
 DateTime ValidFrom,
 DateTime? ValidTo
-) : ICommand<string>, IInvalidatesCache
+) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["PartyRoles:"];
 }
 
@@ -26,15 +27,17 @@ public sealed record UpdatePartyRoleCommand(
     PartyRoleType RoleType,
     DateTime ValidFrom,
     DateTime? ValidTo
-) : ICommand, IInvalidatesCache
+) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["PartyRoles:"];
 }
 
 /// <summary>
 /// Delete a partyRole (soft delete)
 /// </summary>
-public sealed record DeletePartyRoleCommand(string Id) : ICommand, IInvalidatesCache
+public sealed record DeletePartyRoleCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["PartyRoles:"];
 }

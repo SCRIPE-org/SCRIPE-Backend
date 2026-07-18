@@ -10,8 +10,9 @@ namespace OrganizationCore.Application.Commands;
 public sealed record CreateTeamCommand(
 string Name,
 Guid DepartmentId
-) : ICommand<string>, IInvalidatesCache
+) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "OrganizationCore.Enabled";
     public string[] CachePrefixesToInvalidate => ["Teams:"];
 }
 
@@ -22,15 +23,17 @@ public sealed record UpdateTeamCommand(
     string Id,
     string Name,
     Guid DepartmentId
-) : ICommand, IInvalidatesCache
+) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "OrganizationCore.Enabled";
     public string[] CachePrefixesToInvalidate => ["Teams:"];
 }
 
 /// <summary>
 /// Delete a team (soft delete)
 /// </summary>
-public sealed record DeleteTeamCommand(string Id) : ICommand, IInvalidatesCache
+public sealed record DeleteTeamCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "OrganizationCore.Enabled";
     public string[] CachePrefixesToInvalidate => ["Teams:"];
 }

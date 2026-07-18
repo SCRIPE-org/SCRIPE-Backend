@@ -12,8 +12,9 @@ Guid PartyId,
 ContactPointType Type,
 string Value,
 bool IsPrimary
-) : ICommand<string>, IInvalidatesCache
+) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["ContactPoints:"];
 }
 
@@ -26,15 +27,17 @@ public sealed record UpdateContactPointCommand(
     ContactPointType Type,
     string Value,
     bool IsPrimary
-) : ICommand, IInvalidatesCache
+) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["ContactPoints:"];
 }
 
 /// <summary>
 /// Delete a contactPoint (soft delete)
 /// </summary>
-public sealed record DeleteContactPointCommand(string Id) : ICommand, IInvalidatesCache
+public sealed record DeleteContactPointCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["ContactPoints:"];
 }

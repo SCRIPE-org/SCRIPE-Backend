@@ -23,6 +23,7 @@ public sealed class CreateWorkItemCommandHandler : IRequestHandler<CreateWorkIte
     private readonly IEntityTypeRegistry _entityTypes;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly IFeatureChecker _featureChecker;
 
     public CreateWorkItemCommandHandler(
         IWorkItemRepository repository,
@@ -30,7 +31,8 @@ public sealed class CreateWorkItemCommandHandler : IRequestHandler<CreateWorkIte
         IWorkManagementUnitOfWork unitOfWork,
         IEntityTypeRegistry entityTypes,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        IFeatureChecker featureChecker)
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -38,10 +40,21 @@ public sealed class CreateWorkItemCommandHandler : IRequestHandler<CreateWorkIte
         _entityTypes = entityTypes;
         _currentUser = currentUser;
         _l = localizer;
+        _featureChecker = featureChecker;
     }
 
     public async Task<Result<string>> Handle(CreateWorkItemCommand request, CancellationToken ct)
     {
+        var tenantId = _currentUser.TenantId ?? Guid.Empty;
+        var maxTasks = await _featureChecker.GetLimitAsync(tenantId, "WorkManagement.Tasks.MaxPerTenant", ct);
+        if (maxTasks >= 0)
+        {
+            var currentCount = await _repository.CountAsync(x => x.TenantId == tenantId && !x.IsDeleted, ct);
+            if (currentCount >= maxTasks)
+            {
+                return Error.Validation(ErrorCodes.ValidationFailed, $"Maximum tasks limit reached ({maxTasks}).");
+            }
+        }
         // If the task is attached to a host entity, its owning entity-type key must
         // be a registered, valid cross-module key.
         if (!string.IsNullOrWhiteSpace(request.OwnerEntityTypeKey)

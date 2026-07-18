@@ -11,8 +11,9 @@ public sealed record CreateBranchCommand(
 string Name,
 Guid BusinessUnitId,
 string? TimeZone
-) : ICommand<string>, IInvalidatesCache
+) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "OrganizationCore.Enabled";
     public string[] CachePrefixesToInvalidate => ["Branches:"];
 }
 
@@ -24,15 +25,17 @@ public sealed record UpdateBranchCommand(
     string Name,
     Guid BusinessUnitId,
     string? TimeZone
-) : ICommand, IInvalidatesCache
+) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "OrganizationCore.Enabled";
     public string[] CachePrefixesToInvalidate => ["Branches:"];
 }
 
 /// <summary>
 /// Delete a branch (soft delete)
 /// </summary>
-public sealed record DeleteBranchCommand(string Id) : ICommand, IInvalidatesCache
+public sealed record DeleteBranchCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "OrganizationCore.Enabled";
     public string[] CachePrefixesToInvalidate => ["Branches:"];
 }

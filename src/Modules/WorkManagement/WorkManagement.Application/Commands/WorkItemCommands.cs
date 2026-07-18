@@ -18,8 +18,9 @@ public sealed record CreateWorkItemCommand(
     string? OwnerEntityTypeKey,
     Guid? OwnerEntityId,
     Guid? AssignedToId
-) : ICommand<string>, IInvalidatesCache
+) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "WorkManagement.Enabled";
     public string[] CachePrefixesToInvalidate => ["WorkItems:"];
 }
 
@@ -36,15 +37,17 @@ public sealed record UpdateWorkItemCommand(
     DateTime? DueAt,
     Guid? AssignedToId,
     bool IsActive
-) : ICommand, IInvalidatesCache
+) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "WorkManagement.Enabled";
     public string[] CachePrefixesToInvalidate => ["WorkItems:"];
 }
 
 /// <summary>
 /// Delete a work item (soft delete).
 /// </summary>
-public sealed record DeleteWorkItemCommand(string Id) : ICommand, IInvalidatesCache
+public sealed record DeleteWorkItemCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "WorkManagement.Enabled";
     public string[] CachePrefixesToInvalidate => ["WorkItems:"];
 }

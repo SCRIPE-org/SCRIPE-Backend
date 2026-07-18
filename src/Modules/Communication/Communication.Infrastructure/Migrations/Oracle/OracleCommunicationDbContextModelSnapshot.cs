@@ -594,6 +594,10 @@ namespace Communication.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(100)")
                         .HasColumnName("TEMPLATEKEY");
 
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANTID");
+
                     b.Property<string>("To")
                         .IsRequired()
                         .HasMaxLength(200)

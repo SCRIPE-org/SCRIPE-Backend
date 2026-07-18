@@ -11,8 +11,9 @@ public sealed record CreateDepartmentCommand(
 string Name,
 Guid BranchId,
 Guid? ParentDepartmentId
-) : ICommand<string>, IInvalidatesCache
+) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "OrganizationCore.Enabled";
     public string[] CachePrefixesToInvalidate => ["Departments:"];
 }
 
@@ -24,15 +25,17 @@ public sealed record UpdateDepartmentCommand(
     string Name,
     Guid BranchId,
     Guid? ParentDepartmentId
-) : ICommand, IInvalidatesCache
+) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "OrganizationCore.Enabled";
     public string[] CachePrefixesToInvalidate => ["Departments:"];
 }
 
 /// <summary>
 /// Delete a department (soft delete)
 /// </summary>
-public sealed record DeleteDepartmentCommand(string Id) : ICommand, IInvalidatesCache
+public sealed record DeleteDepartmentCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "OrganizationCore.Enabled";
     public string[] CachePrefixesToInvalidate => ["Departments:"];
 }

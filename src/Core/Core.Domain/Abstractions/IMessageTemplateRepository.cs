@@ -33,7 +33,8 @@ public interface IMessageTemplateRepository
         string? category = null,
         string? language = null,
         bool? isActive = null,
-        CancellationToken ct = default
+        CancellationToken ct = default,
+        Guid? tenantId = null
     );
 
     /// <summary>

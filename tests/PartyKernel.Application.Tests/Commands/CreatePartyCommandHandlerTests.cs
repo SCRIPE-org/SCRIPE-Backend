@@ -20,11 +20,15 @@ public sealed class CreatePartyCommandHandlerTests
     private readonly IPartyKernelUnitOfWork _unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
     private readonly CreatePartyCommandHandler _handler;
 
     public CreatePartyCommandHandlerTests()
     {
-        _handler = new CreatePartyCommandHandler(_repository, _idEncryption, _unitOfWork, _l, _currentUser);
+        _featureChecker.IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
+        _featureChecker.GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(-1);
+
+        _handler = new CreatePartyCommandHandler(_repository, _idEncryption, _unitOfWork, _l, _currentUser, _featureChecker);
     }
 
     [Fact]

@@ -13,8 +13,9 @@ string FirstName,
 string LastName,
 DateTime? DateOfBirth,
 bool IsMinor
-) : ICommand<string>, IInvalidatesCache
+) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["PartyPeople:"];
 }
 
@@ -28,15 +29,17 @@ public sealed record UpdatePartyPersonCommand(
     string LastName,
     DateTime? DateOfBirth,
     bool IsMinor
-) : ICommand, IInvalidatesCache
+) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["PartyPeople:"];
 }
 
 /// <summary>
 /// Delete a partyPerson (soft delete)
 /// </summary>
-public sealed record DeletePartyPersonCommand(string Id) : ICommand, IInvalidatesCache
+public sealed record DeletePartyPersonCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["PartyPeople:"];
 }

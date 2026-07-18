@@ -18,7 +18,10 @@ public record CreateApiKeyCommand(
     int? RateLimitPerMinute = null,
     int? MonthlyQuota = null,
     string? IpWhitelist = null
-) : ICommand<CreateApiKeyResult>;
+) : ICommand<CreateApiKeyResult>, IRequireFeature
+{
+    public string RequiredFeatureName => "Integrations.Enabled";
+}
 
 public record CreateApiKeyResult(string PlainTextKey, string Id);
 

@@ -18,8 +18,9 @@ public sealed record CreateCustomFieldCommand(
     bool IsRequired,
     string? Options,
     int SortOrder
-) : ICommand<string>, IInvalidatesCache
+) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "CustomFields.Enabled";
     public string[] CachePrefixesToInvalidate => ["CustomFields:"];
 }
 
@@ -35,15 +36,17 @@ public sealed record UpdateCustomFieldCommand(
     string? Options,
     int SortOrder,
     bool IsActive
-) : ICommand, IInvalidatesCache
+) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "CustomFields.Enabled";
     public string[] CachePrefixesToInvalidate => ["CustomFields:"];
 }
 
 /// <summary>
 /// Delete a custom field definition (soft delete).
 /// </summary>
-public sealed record DeleteCustomFieldCommand(string Id) : ICommand, IInvalidatesCache
+public sealed record DeleteCustomFieldCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "CustomFields.Enabled";
     public string[] CachePrefixesToInvalidate => ["CustomFields:"];
 }

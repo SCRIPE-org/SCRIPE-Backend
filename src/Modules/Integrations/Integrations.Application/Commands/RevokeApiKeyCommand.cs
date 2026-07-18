@@ -7,7 +7,10 @@ using Integrations.Domain.Entities;
 
 namespace Integrations.Application.Commands;
 
-public record RevokeApiKeyCommand(Guid TenantId, string KeyId) : ICommand;
+public record RevokeApiKeyCommand(Guid TenantId, string KeyId) : ICommand, IRequireFeature
+{
+    public string RequiredFeatureName => "Integrations.Enabled";
+}
 
 public sealed class RevokeApiKeyCommandHandler : IRequestHandler<RevokeApiKeyCommand, Result>
 {

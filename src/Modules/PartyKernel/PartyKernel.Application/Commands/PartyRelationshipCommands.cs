@@ -13,8 +13,9 @@ Guid TargetPartyId,
 PartyRelationshipType RelationshipType,
 DateTime ValidFrom,
 DateTime? ValidTo
-) : ICommand<string>, IInvalidatesCache
+) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["PartyRelationships:"];
 }
 
@@ -28,15 +29,17 @@ public sealed record UpdatePartyRelationshipCommand(
     PartyRelationshipType RelationshipType,
     DateTime ValidFrom,
     DateTime? ValidTo
-) : ICommand, IInvalidatesCache
+) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["PartyRelationships:"];
 }
 
 /// <summary>
 /// Delete a partyRelationship (soft delete)
 /// </summary>
-public sealed record DeletePartyRelationshipCommand(string Id) : ICommand, IInvalidatesCache
+public sealed record DeletePartyRelationshipCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["PartyRelationships:"];
 }

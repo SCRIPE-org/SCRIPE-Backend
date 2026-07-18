@@ -11,8 +11,9 @@ public sealed record CreatePartyOrganizationCommand(
 Guid PartyId,
 string LegalName,
 string? TaxId
-) : ICommand<string>, IInvalidatesCache
+) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["PartyOrganizations:"];
 }
 
@@ -24,15 +25,17 @@ public sealed record UpdatePartyOrganizationCommand(
     Guid PartyId,
     string LegalName,
     string? TaxId
-) : ICommand, IInvalidatesCache
+) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["PartyOrganizations:"];
 }
 
 /// <summary>
 /// Delete a partyOrganization (soft delete)
 /// </summary>
-public sealed record DeletePartyOrganizationCommand(string Id) : ICommand, IInvalidatesCache
+public sealed record DeletePartyOrganizationCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["PartyOrganizations:"];
 }

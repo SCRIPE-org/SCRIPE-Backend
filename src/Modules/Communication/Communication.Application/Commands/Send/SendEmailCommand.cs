@@ -1,5 +1,6 @@
 using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Abstractions;
 
 namespace Communication.Application.Commands.Send;
 
@@ -11,4 +12,7 @@ public sealed record SendEmailCommand(
     string? TemplateName = null,
     Dictionary<string, string>? TemplateData = null,
     string? CorrelationId = null
-) : ICommand<Guid>;
+) : ICommand<Guid>, IRequireFeature
+{
+    public string RequiredFeatureName => "Communication.ManualEmails.Enabled";
+}

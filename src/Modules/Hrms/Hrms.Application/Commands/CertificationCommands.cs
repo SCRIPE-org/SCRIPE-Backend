@@ -13,8 +13,9 @@ string Name,
 string? Issuer,
 DateTime IssuedOn,
 DateTime? ExpiresOn
-) : ICommand<string>, IInvalidatesCache
+) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["Certifications:"];
 }
 
@@ -28,15 +29,17 @@ public sealed record UpdateCertificationCommand(
     string? Issuer,
     DateTime IssuedOn,
     DateTime? ExpiresOn
-) : ICommand, IInvalidatesCache
+) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["Certifications:"];
 }
 
 /// <summary>
 /// Delete a certification (soft delete)
 /// </summary>
-public sealed record DeleteCertificationCommand(string Id) : ICommand, IInvalidatesCache
+public sealed record DeleteCertificationCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["Certifications:"];
 }

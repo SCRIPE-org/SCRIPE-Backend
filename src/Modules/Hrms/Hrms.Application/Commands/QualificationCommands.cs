@@ -12,8 +12,9 @@ string StaffMemberId,
 string Title,
 string? Institution,
 DateTime? AwardedOn
-) : ICommand<string>, IInvalidatesCache
+) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["Qualifications:"];
 }
 
@@ -26,15 +27,17 @@ public sealed record UpdateQualificationCommand(
     string Title,
     string? Institution,
     DateTime? AwardedOn
-) : ICommand, IInvalidatesCache
+) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["Qualifications:"];
 }
 
 /// <summary>
 /// Delete a qualification (soft delete)
 /// </summary>
-public sealed record DeleteQualificationCommand(string Id) : ICommand, IInvalidatesCache
+public sealed record DeleteQualificationCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["Qualifications:"];
 }

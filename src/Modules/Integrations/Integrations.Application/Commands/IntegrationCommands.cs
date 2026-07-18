@@ -10,8 +10,9 @@ namespace Integrations.Application.Commands;
 public sealed record CreateIntegrationCommand(
 string Name,
 string? Description
-) : ICommand<string>, IInvalidatesCache
+) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "Integrations.Enabled";
     public string[] CachePrefixesToInvalidate => ["Integrations:"];
 }
 
@@ -23,15 +24,17 @@ string Id,
 string Name,
 string? Description,
 bool IsActive
-) : ICommand, IInvalidatesCache
+) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "Integrations.Enabled";
     public string[] CachePrefixesToInvalidate => ["Integrations:"];
 }
 
 /// <summary>
 /// Delete a integration (soft delete)
 /// </summary>
-public sealed record DeleteIntegrationCommand(string Id) : ICommand, IInvalidatesCache
+public sealed record DeleteIntegrationCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "Integrations.Enabled";
     public string[] CachePrefixesToInvalidate => ["Integrations:"];
 }

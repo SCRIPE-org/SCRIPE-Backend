@@ -13,8 +13,9 @@ int DayOfWeek,
 string StartTime,
 string EndTime,
 bool IsAvailable
-) : ICommand<string>, IInvalidatesCache
+) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["StaffAvailabilities:"];
 }
 
@@ -28,15 +29,17 @@ public sealed record UpdateStaffAvailabilityCommand(
     string StartTime,
     string EndTime,
     bool IsAvailable
-) : ICommand, IInvalidatesCache
+) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["StaffAvailabilities:"];
 }
 
 /// <summary>
 /// Delete a staffAvailability (soft delete)
 /// </summary>
-public sealed record DeleteStaffAvailabilityCommand(string Id) : ICommand, IInvalidatesCache
+public sealed record DeleteStaffAvailabilityCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["StaffAvailabilities:"];
 }

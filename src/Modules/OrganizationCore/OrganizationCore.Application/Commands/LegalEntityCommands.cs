@@ -12,8 +12,9 @@ string Name,
 string? RegistrationNumber,
 string Country,
 string? DefaultTimeZone
-) : ICommand<string>, IInvalidatesCache
+) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "OrganizationCore.Enabled";
     public string[] CachePrefixesToInvalidate => ["LegalEntities:"];
 }
 
@@ -26,15 +27,17 @@ public sealed record UpdateLegalEntityCommand(
     string? RegistrationNumber,
     string Country,
     string? DefaultTimeZone
-) : ICommand, IInvalidatesCache
+) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "OrganizationCore.Enabled";
     public string[] CachePrefixesToInvalidate => ["LegalEntities:"];
 }
 
 /// <summary>
 /// Delete a legalEntity (soft delete)
 /// </summary>
-public sealed record DeleteLegalEntityCommand(string Id) : ICommand, IInvalidatesCache
+public sealed record DeleteLegalEntityCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "OrganizationCore.Enabled";
     public string[] CachePrefixesToInvalidate => ["LegalEntities:"];
 }

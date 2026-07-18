@@ -8,7 +8,10 @@ namespace Communication.Application.Commands;
 /// <summary>
 /// Command to upload an image for email embedding.
 /// </summary>
-public record UploadEmailImageCommand(string FileName, Stream ContentStream) : ICommand<string>;
+public record UploadEmailImageCommand(string FileName, Stream ContentStream) : ICommand<string>, IRequireFeature
+{
+    public string RequiredFeatureName => "Communication.Enabled";
+}
 
 /// <summary>
 /// Handler for UploadEmailImageCommand.

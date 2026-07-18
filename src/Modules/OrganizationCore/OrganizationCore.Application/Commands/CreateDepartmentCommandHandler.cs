@@ -19,23 +19,36 @@ public sealed class CreateDepartmentCommandHandler : IRequestHandler<CreateDepar
     private readonly IOrganizationCoreUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
+    private readonly IFeatureChecker _featureChecker;
 
     public CreateDepartmentCommandHandler(
         IDepartmentRepository repository,
         IIdEncryptionService idEncryption,
         IOrganizationCoreUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IFeatureChecker featureChecker)
     {
         _repository = repository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
         _currentUser = currentUser;
+        _featureChecker = featureChecker;
     }
 
     public async Task<Result<string>> Handle(CreateDepartmentCommand request, CancellationToken ct)
     {
+        var tenantId = _currentUser.TenantId ?? Guid.Empty;
+        var maxDepts = await _featureChecker.GetLimitAsync(tenantId, "OrganizationCore.Departments.MaxPerTenant", ct);
+        if (maxDepts >= 0)
+        {
+            var currentCount = await _repository.CountAsync(x => x.TenantId == tenantId && !x.IsDeleted, ct);
+            if (currentCount >= maxDepts)
+            {
+                return Error.Validation(ErrorCodes.ValidationFailed, $"Maximum departments limit reached ({maxDepts}).");
+            }
+        }
         var entity = new Department
         {
             TenantId = _currentUser.TenantId,

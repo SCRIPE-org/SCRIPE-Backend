@@ -23,7 +23,10 @@ public sealed class IntegrationsFeatureProvider : IModuleFeatureProvider
         new("Integrations.Webhooks.MaxPerTenant", "Max Webhooks", "الحد الأقصى للخطافات",
             "Maximum webhook subscriptions per tenant (-1 = unlimited, 0 = none)", null, "Numeric", "0", "Quotas", 711),
 
+        new("Integrations.ApiKeys.Enabled", "API Keys", "مفاتيح واجهة برمجة التطبيقات",
+            "Enable API key management for system integration", null, "Boolean", "false", "Modules", 712),
+
         new("Integrations.ApiKeys.MaxPerTenant", "Max API Keys", "الحد الأقصى لمفاتيح API",
-            "Maximum active API keys per tenant (-1 = unlimited, 0 = none)", null, "Numeric", "0", "Quotas", 712),
+            "Maximum active API keys per tenant (-1 = unlimited, 0 = none)", null, "Numeric", "0", "Quotas", 713),
     ];
 }

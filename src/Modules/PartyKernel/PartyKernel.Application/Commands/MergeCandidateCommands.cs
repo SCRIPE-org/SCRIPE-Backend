@@ -13,8 +13,9 @@ Guid DuplicatePartyId,
 MergeCandidateStatus Status,
 decimal MatchScore,
 string? Reason
-) : ICommand<string>, IInvalidatesCache
+) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["MergeCandidates:"];
 }
 
@@ -28,15 +29,17 @@ public sealed record UpdateMergeCandidateCommand(
     MergeCandidateStatus Status,
     decimal MatchScore,
     string? Reason
-) : ICommand, IInvalidatesCache
+) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["MergeCandidates:"];
 }
 
 /// <summary>
 /// Delete a mergeCandidate (soft delete)
 /// </summary>
-public sealed record DeleteMergeCandidateCommand(string Id) : ICommand, IInvalidatesCache
+public sealed record DeleteMergeCandidateCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["MergeCandidates:"];
 }

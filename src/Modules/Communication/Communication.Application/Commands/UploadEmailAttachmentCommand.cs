@@ -13,7 +13,10 @@ public record UploadEmailAttachmentResult(string FileName, long Size, string Url
 /// <summary>
 /// Command to upload a file attachment for an email.
 /// </summary>
-public record UploadEmailAttachmentCommand(string FileName, long Size, string ContentType, Stream ContentStream) : ICommand<UploadEmailAttachmentResult>;
+public record UploadEmailAttachmentCommand(string FileName, long Size, string ContentType, Stream ContentStream) : ICommand<UploadEmailAttachmentResult>, IRequireFeature
+{
+    public string RequiredFeatureName => "Communication.Enabled";
+}
 
 /// <summary>
 /// Handler for UploadEmailAttachmentCommand.

@@ -23,6 +23,7 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
     private readonly IEntityTypeRegistry _entityTypes;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly IFeatureChecker _featureChecker;
 
     public CreateCustomFieldCommandHandler(
         ICustomFieldRepository repository,
@@ -30,7 +31,8 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
         ICustomFieldsUnitOfWork unitOfWork,
         IEntityTypeRegistry entityTypes,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        IFeatureChecker featureChecker)
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -38,10 +40,21 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
         _entityTypes = entityTypes;
         _currentUser = currentUser;
         _l = localizer;
+        _featureChecker = featureChecker;
     }
 
     public async Task<Result<string>> Handle(CreateCustomFieldCommand request, CancellationToken ct)
     {
+        var tenantId = _currentUser.TenantId ?? Guid.Empty;
+        var maxFields = await _featureChecker.GetLimitAsync(tenantId, "CustomFields.Fields.MaxPerTenant", ct);
+        if (maxFields >= 0)
+        {
+            var currentCount = await _repository.CountAsync(x => x.TenantId == tenantId && !x.IsDeleted, ct);
+            if (currentCount >= maxFields)
+            {
+                return Error.Validation(ErrorCodes.ValidationFailed, $"Maximum custom fields limit reached ({maxFields}).");
+            }
+        }
         // The entity-type key must be a registered, valid cross-module key.
         if (!_entityTypes.IsRegistered(request.EntityTypeKey))
         {

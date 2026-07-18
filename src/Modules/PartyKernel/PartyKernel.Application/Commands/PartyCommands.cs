@@ -12,8 +12,9 @@ PartyType Type,
 string DisplayName,
 Guid? LinkedAdminId,
 Guid? LinkedUserId
-) : ICommand<string>, IInvalidatesCache
+) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["Parties:"];
 }
 
@@ -26,15 +27,17 @@ public sealed record UpdatePartyCommand(
     string DisplayName,
     Guid? LinkedAdminId,
     Guid? LinkedUserId
-) : ICommand, IInvalidatesCache
+) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["Parties:"];
 }
 
 /// <summary>
 /// Delete a party (soft delete)
 /// </summary>
-public sealed record DeletePartyCommand(string Id) : ICommand, IInvalidatesCache
+public sealed record DeletePartyCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["Parties:"];
 }

@@ -11,8 +11,9 @@ public sealed record CreateBusinessUnitCommand(
 string Name,
 Guid LegalEntityId,
 Guid? ParentBusinessUnitId
-) : ICommand<string>, IInvalidatesCache
+) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "OrganizationCore.Enabled";
     public string[] CachePrefixesToInvalidate => ["BusinessUnits:"];
 }
 
@@ -24,15 +25,17 @@ public sealed record UpdateBusinessUnitCommand(
     string Name,
     Guid LegalEntityId,
     Guid? ParentBusinessUnitId
-) : ICommand, IInvalidatesCache
+) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "OrganizationCore.Enabled";
     public string[] CachePrefixesToInvalidate => ["BusinessUnits:"];
 }
 
 /// <summary>
 /// Delete a businessUnit (soft delete)
 /// </summary>
-public sealed record DeleteBusinessUnitCommand(string Id) : ICommand, IInvalidatesCache
+public sealed record DeleteBusinessUnitCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "OrganizationCore.Enabled";
     public string[] CachePrefixesToInvalidate => ["BusinessUnits:"];
 }

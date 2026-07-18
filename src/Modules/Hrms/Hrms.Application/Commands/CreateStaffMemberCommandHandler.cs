@@ -19,23 +19,36 @@ public sealed class CreateStaffMemberCommandHandler : IRequestHandler<CreateStaf
     private readonly IHrmsUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
+    private readonly IFeatureChecker _featureChecker;
 
     public CreateStaffMemberCommandHandler(
         IStaffMemberRepository repository,
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IFeatureChecker featureChecker)
     {
         _repository = repository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
         _currentUser = currentUser;
+        _featureChecker = featureChecker;
     }
 
     public async Task<Result<string>> Handle(CreateStaffMemberCommand request, CancellationToken ct)
     {
+        var tenantId = _currentUser.TenantId ?? Guid.Empty;
+        var maxStaff = await _featureChecker.GetLimitAsync(tenantId, "Hrms.Staff.MaxPerTenant", ct);
+        if (maxStaff >= 0)
+        {
+            var currentCount = await _repository.CountAsync(x => x.TenantId == tenantId && !x.IsDeleted, ct);
+            if (currentCount >= maxStaff)
+            {
+                return Error.Validation(ErrorCodes.ValidationFailed, $"Maximum staff profiles limit reached ({maxStaff}).");
+            }
+        }
         var entity = new StaffMember
         {
             TenantId = _currentUser.TenantId,

@@ -51,10 +51,16 @@ public sealed class MessageTemplateRepository : IMessageTemplateRepository
         string? category = null,
         string? language = null,
         bool? isActive = null,
-        CancellationToken ct = default
+        CancellationToken ct = default,
+        Guid? tenantId = null
     )
     {
         var query = _db.MessageTemplates.AsNoTracking().Where(new NotDeletedSpec<MessageTemplate>());
+
+        if (tenantId.HasValue)
+        {
+            query = query.Where(t => t.TenantId == tenantId.Value);
+        }
 
         if (!string.IsNullOrWhiteSpace(search))
         {

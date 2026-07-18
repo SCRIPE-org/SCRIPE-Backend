@@ -20,12 +20,16 @@ public sealed class CreateWorkItemCommandHandlerTests
     private readonly IEntityTypeRegistry _entityTypes = Substitute.For<IEntityTypeRegistry>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
+    private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
     private readonly CreateWorkItemCommandHandler _handler;
 
     public CreateWorkItemCommandHandlerTests()
     {
+        _featureChecker.IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
+        _featureChecker.GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(-1);
+
         _handler = new CreateWorkItemCommandHandler(
-            _repository, _idEncryption, _unitOfWork, _entityTypes, _currentUser, _l);
+            _repository, _idEncryption, _unitOfWork, _entityTypes, _currentUser, _l, _featureChecker);
     }
 
     private static CreateWorkItemCommand ValidCommand(

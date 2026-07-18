@@ -134,4 +134,7 @@ public sealed class SentEmailLogRepository : ISentEmailLogRepository
 
         return result;
     }
+
+    public async Task<int> CountAsync(System.Linq.Expressions.Expression<Func<SentEmailLog, bool>> predicate, CancellationToken ct = default) =>
+        await _db.SentEmailLogs.CountAsync(predicate, ct);
 }

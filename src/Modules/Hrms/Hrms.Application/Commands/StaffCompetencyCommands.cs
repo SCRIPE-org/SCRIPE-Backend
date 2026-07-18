@@ -11,8 +11,9 @@ public sealed record CreateStaffCompetencyCommand(
 string StaffMemberId,
 string CompetencyName,
 string Level
-) : ICommand<string>, IInvalidatesCache
+) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["StaffCompetencies:"];
 }
 
@@ -24,15 +25,17 @@ public sealed record UpdateStaffCompetencyCommand(
     string StaffMemberId,
     string CompetencyName,
     string Level
-) : ICommand, IInvalidatesCache
+) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["StaffCompetencies:"];
 }
 
 /// <summary>
 /// Delete a staffCompetency (soft delete)
 /// </summary>
-public sealed record DeleteStaffCompetencyCommand(string Id) : ICommand, IInvalidatesCache
+public sealed record DeleteStaffCompetencyCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["StaffCompetencies:"];
 }

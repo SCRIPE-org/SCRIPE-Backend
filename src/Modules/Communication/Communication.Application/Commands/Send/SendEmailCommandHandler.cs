@@ -19,6 +19,8 @@ public sealed class SendEmailCommandHandler : IRequestHandler<SendEmailCommand, 
     private readonly IDeliveryAttemptRepository _deliveryAttemptRepository;
     private readonly ICommunicationUnitOfWork _unitOfWork;
     private readonly ILogger<SendEmailCommandHandler> _logger;
+    private readonly ICurrentUser _currentUser;
+    private readonly IFeatureChecker _featureChecker;
 
     public SendEmailCommandHandler(
         IEmailSender emailSender,
@@ -26,7 +28,9 @@ public sealed class SendEmailCommandHandler : IRequestHandler<SendEmailCommand, 
         IMessageTemplateRepository templateRepository,
         IDeliveryAttemptRepository deliveryAttemptRepository,
         ICommunicationUnitOfWork unitOfWork,
-        ILogger<SendEmailCommandHandler> logger)
+        ILogger<SendEmailCommandHandler> logger,
+        ICurrentUser currentUser,
+        IFeatureChecker featureChecker)
     {
         _emailSender = emailSender;
         _messageLogRepository = messageLogRepository;
@@ -34,10 +38,26 @@ public sealed class SendEmailCommandHandler : IRequestHandler<SendEmailCommand, 
         _deliveryAttemptRepository = deliveryAttemptRepository;
         _unitOfWork = unitOfWork;
         _logger = logger;
+        _currentUser = currentUser;
+        _featureChecker = featureChecker;
     }
 
     public async Task<Result<Guid>> Handle(SendEmailCommand request, CancellationToken ct)
     {
+        var tenantId = _currentUser.TenantId ?? Guid.Empty;
+
+        // Quota check: Daily manual email limits
+        var maxEmailsPerDay = await _featureChecker.GetLimitAsync(tenantId, "Communication.ManualEmails.MaxPerDay", ct);
+        if (maxEmailsPerDay >= 0)
+        {
+            var startOfDay = DateTime.UtcNow.Date;
+            var sentTodayCount = await _messageLogRepository.CountAsync(x => x.TenantId == tenantId && x.CreatedAt >= startOfDay && !x.IsDeleted, ct);
+            if (sentTodayCount >= maxEmailsPerDay)
+            {
+                return Result.Failure<Guid>(new Error("Communication.QuotaExceeded", $"Maximum manual emails limit reached for today ({maxEmailsPerDay})."));
+            }
+        }
+
         // 1. Determine Sender Role & Subject/Body
         var senderRole = EmailSenderRole.Auth;
         if (!string.IsNullOrWhiteSpace(request.SenderRole) && Enum.TryParse<EmailSenderRole>(request.SenderRole, true, out var role))
@@ -76,6 +96,7 @@ public sealed class SendEmailCommandHandler : IRequestHandler<SendEmailCommand, 
         var log = new SentEmailLog
         {
             Id = Guid.NewGuid(),
+            TenantId = _currentUser.TenantId,
             To = request.Recipient,
             Subject = subject,
             Body = body,

@@ -13,8 +13,9 @@ string OrganizationUnitId,
 string AssignmentType,
 DateTime ValidFrom,
 DateTime? ValidTo
-) : ICommand<string>, IInvalidatesCache
+) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["StaffAssignments:"];
 }
 
@@ -28,15 +29,17 @@ public sealed record UpdateStaffAssignmentCommand(
     string AssignmentType,
     DateTime ValidFrom,
     DateTime? ValidTo
-) : ICommand, IInvalidatesCache
+) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["StaffAssignments:"];
 }
 
 /// <summary>
 /// Delete a staffAssignment (soft delete)
 /// </summary>
-public sealed record DeleteStaffAssignmentCommand(string Id) : ICommand, IInvalidatesCache
+public sealed record DeleteStaffAssignmentCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["StaffAssignments:"];
 }

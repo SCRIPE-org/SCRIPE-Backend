@@ -593,6 +593,10 @@ namespace Communication.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(100)")
                         .HasColumnName("template_key");
 
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<string>("To")
                         .IsRequired()
                         .HasMaxLength(200)

@@ -9,7 +9,10 @@ using Integrations.Domain.Entities;
 
 namespace Integrations.Application.Commands;
 
-public record RotateApiKeyCommand(string KeyId, Guid TenantId) : ICommand<CreateApiKeyResult>;
+public record RotateApiKeyCommand(string KeyId, Guid TenantId) : ICommand<CreateApiKeyResult>, IRequireFeature
+{
+    public string RequiredFeatureName => "Integrations.Enabled";
+}
 
 public sealed class RotateApiKeyCommandHandler : IRequestHandler<RotateApiKeyCommand, Result<CreateApiKeyResult>>
 {

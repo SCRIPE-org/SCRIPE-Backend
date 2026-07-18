@@ -12,8 +12,9 @@ string Name,
 Guid BranchId,
 string? Address,
 string? TimeZone
-) : ICommand<string>, IInvalidatesCache
+) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "OrganizationCore.Enabled";
     public string[] CachePrefixesToInvalidate => ["Sites:"];
 }
 
@@ -26,15 +27,17 @@ public sealed record UpdateSiteCommand(
     Guid BranchId,
     string? Address,
     string? TimeZone
-) : ICommand, IInvalidatesCache
+) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "OrganizationCore.Enabled";
     public string[] CachePrefixesToInvalidate => ["Sites:"];
 }
 
 /// <summary>
 /// Delete a site (soft delete)
 /// </summary>
-public sealed record DeleteSiteCommand(string Id) : ICommand, IInvalidatesCache
+public sealed record DeleteSiteCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "OrganizationCore.Enabled";
     public string[] CachePrefixesToInvalidate => ["Sites:"];
 }
