@@ -22,16 +22,17 @@ public sealed class IntegrationsMenuProvider : IModuleMenuProvider
 {
     public string ModuleName => "Integrations";
 
-    public WorkspaceDefinition Workspace => new(
-        Key: "admin",
-        NameEn: "Administration",
-        NameAr: "الإدارة",
-        Icon: "ShieldCheck",
-        SortOrder: 1,
-        ColorHue: 270,
-        ColorChroma: 0.22,
-        HomeRoute: "/overview"
-    );
+    public WorkspaceDefinition Workspace =>
+        new(
+            Key: "admin",
+            NameEn: "Administration",
+            NameAr: "الإدارة",
+            Icon: "ShieldCheck",
+            SortOrder: 1,
+            ColorHue: 270,
+            ColorChroma: 0.22,
+            HomeRoute: "/overview"
+        );
 
     public IReadOnlyList<MenuItemDefinition> GetMenuItems() =>
         new List<MenuItemDefinition>
@@ -64,7 +65,7 @@ public sealed class IntegrationsMenuProvider : IModuleMenuProvider
                         Icon: "Key",
                         SortOrder: 2,
                         Resource: "apikeys"
-                    )
+                    ),
                 }.AsReadOnly()
             ),
         }.AsReadOnly();
