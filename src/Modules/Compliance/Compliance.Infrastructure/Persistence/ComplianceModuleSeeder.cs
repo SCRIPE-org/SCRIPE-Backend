@@ -14,7 +14,8 @@ namespace Compliance.Infrastructure.Persistence;
 public class ComplianceStartupSeeder(
     IServiceProvider serviceProvider,
     ILogger<ComplianceStartupSeeder> logger,
-    IConfiguration configuration
+    IConfiguration configuration,
+    IHostApplicationLifetime lifetime
 ) : IHostedService
 {
     public async Task StartAsync(CancellationToken ct)
@@ -23,13 +24,30 @@ public class ComplianceStartupSeeder(
         var context = scope.ServiceProvider.GetRequiredService<ComplianceDbContext>();
 
         logger.LogInformation("Applying pending Compliance migrations...");
-        await context.Database.MigrateAsync(ct);
+        try
+        {
+            await context.Database.MigrateAsync(ct);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Warning: Failed to apply pending Compliance migrations automatically. Proceeding with seeding...");
+        }
+
+        var isCliSeedMode = System.Array.Exists(
+            System.Environment.GetCommandLineArgs(),
+            arg => arg.StartsWith("--seed", System.StringComparison.OrdinalIgnoreCase)
+        );
 
         var isSeedingEnabled = configuration.GetValue<bool>("SeedDatabase:Enabled", true)
-            || System.Array.Exists(System.Environment.GetCommandLineArgs(), arg => arg.Equals("--seed", System.StringComparison.OrdinalIgnoreCase));
+            || isCliSeedMode;
+
         if (!isSeedingEnabled)
         {
             logger.LogInformation("Database seeding is disabled in configuration. Skipping Compliance data seed.");
+            if (isCliSeedMode)
+            {
+                lifetime.StopApplication();
+            }
             return;
         }
 
@@ -37,6 +55,12 @@ public class ComplianceStartupSeeder(
         await SeedFoundationalDataAsync(context, ct);
 
         logger.LogInformation("Compliance startup seeding complete ✅");
+
+        if (isCliSeedMode)
+        {
+            logger.LogInformation("CLI seed operation finished in Compliance module. Shutting down host...");
+            lifetime.StopApplication();
+        }
     }
 
     private async Task SeedFoundationalDataAsync(ComplianceDbContext context, CancellationToken ct)

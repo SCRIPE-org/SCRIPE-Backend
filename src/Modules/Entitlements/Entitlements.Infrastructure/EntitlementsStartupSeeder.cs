@@ -17,27 +17,40 @@ public class EntitlementsStartupSeeder : IHostedService
     private readonly ILogger<EntitlementsStartupSeeder> _logger;
     private readonly IConfiguration _configuration;
     private readonly IHostEnvironment _environment;
+    private readonly IHostApplicationLifetime _lifetime;
 
     public EntitlementsStartupSeeder(
         IServiceProvider serviceProvider,
         ILogger<EntitlementsStartupSeeder> logger,
         IConfiguration configuration,
-        IHostEnvironment environment
+        IHostEnvironment environment,
+        IHostApplicationLifetime lifetime
     )
     {
         _serviceProvider = serviceProvider;
         _logger = logger;
         _configuration = configuration;
         _environment = environment;
+        _lifetime = lifetime;
     }
 
     public async Task StartAsync(CancellationToken cancellationToken)
     {
+        var isCliSeedMode = System.Array.Exists(
+            System.Environment.GetCommandLineArgs(),
+            arg => arg.StartsWith("--seed", System.StringComparison.OrdinalIgnoreCase)
+        );
+
         var isSeedingEnabled = _configuration.GetValue<bool>("SeedDatabase:Enabled", true)
-            || System.Array.Exists(System.Environment.GetCommandLineArgs(), arg => arg.Equals("--seed", System.StringComparison.OrdinalIgnoreCase));
+            || isCliSeedMode;
+
         if (!isSeedingEnabled)
         {
             _logger.LogInformation("Database seeding is disabled in configuration. Skipping Entitlements data seed.");
+            if (isCliSeedMode)
+            {
+                _lifetime.StopApplication();
+            }
             return;
         }
 
@@ -79,6 +92,12 @@ public class EntitlementsStartupSeeder : IHostedService
         }
 
         _logger.LogInformation("Entitlements module startup complete.");
+
+        if (isCliSeedMode && !System.Array.Exists(System.Environment.GetCommandLineArgs(), arg => arg.Equals("MODULE_NAME=Identity", System.StringComparison.OrdinalIgnoreCase)))
+        {
+            _logger.LogInformation("CLI seed operation finished in Entitlements module. Shutting down host...");
+            _lifetime.StopApplication();
+        }
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
