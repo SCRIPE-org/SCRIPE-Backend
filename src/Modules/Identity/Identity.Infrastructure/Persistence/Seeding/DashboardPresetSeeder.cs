@@ -44,21 +44,32 @@ public static class DashboardPresetSeeder
         return new List<DashboardPreset>
         {
             // ═══════════════════════════════════════════════════════════
-            // #1 — SCRIPE Default (mirrors defaultSettings in settings-provider.tsx)
+            // #1 — SCRIPE Default
+            //
+            // This preset MUST mirror `defaultSettings` in
+            // SCRIPE-Frontend/src/core/settings/defaults.ts. It had drifted on
+            // five fields — it still described a blue "navigation" layout long
+            // after the platform default became the EDGE workspace shell, so the
+            // preset called "SCRIPE Default" was the one thing that did not give
+            // you SCRIPE's defaults.
+            //
+            // NOTE: this seeder is seed-once (it no-ops when the table is
+            // non-empty), so an existing database keeps the old row. Reseed to
+            // pick this up.
             // ═══════════════════════════════════════════════════════════
             Create(ref order, now,
                 name: "SCRIPE Default",
                 slug: "scripe-default",
-                description: "The official SCRIPE default dashboard — clean navigation layout with balanced blue tones and professional styling.",
+                description: "The official SCRIPE default — the EDGE workspace shell: matte surfaces, light carried on the edges, and an accent that follows the active workspace.",
                 category: "minimal",
-                accent: "#3b82f6",
-                tags: """["default","professional","blue","minimal"]""",
+                accent: "#7c3aed",
+                tags: """["default","edge","workspace","professional"]""",
                 themeData: """
 {
-  "colorTheme": "blue",
-  "secondaryColorTheme": "purple",
-  "lightBackgroundTheme": "default",
-  "darkBackgroundTheme": "slate",
+  "colorTheme": "scripe",
+  "secondaryColorTheme": "indigo",
+  "lightBackgroundTheme": "scripe",
+  "darkBackgroundTheme": "scripe",
   "shadowIntensity": "moderate",
   "gradientDirection": "to-br",
   "lightGradientTheme": "none",
@@ -71,7 +82,7 @@ public static class DashboardPresetSeeder
   "backgroundMode": "preset",
   "gradientStartColor": "",
   "gradientEndColor": "",
-  "layoutTemplate": "navigation",
+  "layoutTemplate": "scripe",
   "cardStyle": "default",
   "animationLevel": "moderate",
   "fontSize": "medium",
