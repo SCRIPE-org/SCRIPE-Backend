@@ -3,6 +3,9 @@ using System.IO;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Domain.Abstractions;
+using Media.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
 
 namespace Media.Application.Queries;
 
@@ -31,22 +34,58 @@ public record CreateDownloadSessionCommand(string FilePath, TimeSpan Expiration)
 public record ValidateSessionQuery(string SessionId) : IQuery<string?>;
 
 /// <summary>
+/// Asks whether the current caller is allowed to read the file at
+/// <paramref name="FilePath"/>.
+/// </summary>
+/// <remarks>
+/// Files are stored flat as <c>{guid}.{ext}</c> with no per-tenant folder, so
+/// the storage layout encodes no boundary and an unguessable name was the only
+/// thing protecting a download. This resolves the path back to its
+/// <c>MediaFile</c> row through the tenant-filtered DbContext: if the row
+/// belongs to another tenant the global query filter hides it and the answer is
+/// false, which the controller surfaces as 404.
+/// </remarks>
+public record CanAccessFileQuery(string FilePath) : IQuery<bool>;
+
+/// <summary>
 /// Handler for download queries and commands.
 /// </summary>
 public sealed class DownloadQueryHandler : 
     IRequestHandler<GetDownloadInfoQuery, DownloadInfo?>,
     IRequestHandler<GetFileStreamQuery, Stream?>,
     IRequestHandler<CreateDownloadSessionCommand, Result<string>>,
-    IRequestHandler<ValidateSessionQuery, string?>
+    IRequestHandler<ValidateSessionQuery, string?>,
+    IRequestHandler<CanAccessFileQuery, bool>
 {
     private readonly IDownloadService _downloadService;
+    private readonly IRepository<MediaFile, Guid> _mediaFiles;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="DownloadQueryHandler"/> class.
     /// </summary>
-    public DownloadQueryHandler(IDownloadService downloadService)
+    public DownloadQueryHandler(
+        IDownloadService downloadService,
+        IRepository<MediaFile, Guid> mediaFiles)
     {
         _downloadService = downloadService;
+        _mediaFiles = mediaFiles;
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> Handle(CanAccessFileQuery request, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(request.FilePath))
+            return false;
+
+        // Normalise separators so a Windows-style path and a URL-style path
+        // resolve to the same stored value.
+        var needle = request.FilePath.Replace('\\', '/').TrimStart('/');
+
+        // AsNoTracking() — NOT AsNoTrackingIgnoreFilters(): the global tenant
+        // filter is the authorization check here.
+        return await _mediaFiles
+            .AsNoTracking()
+            .AnyAsync(f => f.StoragePath == needle || f.PublicUrl == needle, ct);
     }
 
     /// <summary>

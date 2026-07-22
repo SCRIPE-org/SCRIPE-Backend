@@ -1,6 +1,7 @@
 using Entitlements.Application.Queries.Billing.GetInvoiceById;
 using AstraFlow.Mapper;
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
@@ -19,17 +20,20 @@ public sealed class GetInvoiceByIdQueryHandler
     private readonly ITenantInfoResolver _tenantInfoResolver;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IMapper _mapper;
+    private readonly IPermissionChecker _permissionChecker;
 
     public GetInvoiceByIdQueryHandler(
         IInvoiceRepository invoiceRepo,
         ITenantInfoResolver tenantInfoResolver,
         IIdEncryptionService idEncryption,
-        IMapper mapper)
+        IMapper mapper,
+        IPermissionChecker permissionChecker)
     {
         _invoiceRepo = invoiceRepo;
         _tenantInfoResolver = tenantInfoResolver;
         _idEncryption = idEncryption;
         _mapper = mapper;
+        _permissionChecker = permissionChecker;
     }
 
     public async Task<Result<InvoiceResponse>> Handle(
@@ -41,6 +45,14 @@ public sealed class GetInvoiceByIdQueryHandler
 
         var invoice = await _invoiceRepo.GetByIdAsync(id, ct);
         if (invoice == null || invoice.IsDeleted)
+            return Error.NotFound(ErrorCodes.NotFound, "Invoice not found.");
+
+        // Ownership gate. The global query filter already scopes this read, but
+        // an invoice is financial data and the encrypted id is obfuscation, not
+        // authorization — so the boundary is asserted explicitly here too, and a
+        // failure is reported as NotFound rather than Forbidden to avoid
+        // confirming that the id exists in another tenant.
+        if (!await _permissionChecker.CanAccessTenantAsync(invoice.TenantId, ct))
             return Error.NotFound(ErrorCodes.NotFound, "Invoice not found.");
 
         // Resolve tenant name

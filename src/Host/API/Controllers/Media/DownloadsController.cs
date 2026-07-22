@@ -1,6 +1,7 @@
 
 using Asp.Versioning;
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -33,14 +34,32 @@ public class DownloadsController : ControllerBase
     }
 
     /// <summary>
-    /// Download a file by path (requires authentication).
+    /// Download a file by path.
     /// </summary>
+    /// <remarks>
+    /// Requires <c>medias.view</c> and, separately, that the file belongs to the
+    /// caller's tenant. Authentication alone used to be enough here, which made
+    /// this endpoint a way around the properly-gated MediasController: uploads
+    /// are stored flat as <c>{guid}.{ext}</c>, so possession of a path — from a
+    /// shared link, a log, or a forwarded URL — was full authorization.
+    /// A file outside the caller's tenant returns 404, not 403, so the response
+    /// does not confirm that the path exists.
+    /// </remarks>
     [HttpGet("{*filePath}")]
+    [PermissionRequired("medias.view")]
     public async Task<IActionResult> Download(string filePath, CancellationToken ct)
     {
         if (string.IsNullOrEmpty(filePath))
         {
             return BadRequest("File path is required");
+        }
+
+        if (!await _mediator.Send(new CanAccessFileQuery(filePath), ct))
+        {
+            _logger.LogWarning(
+                "Denied download of '{FilePath}' — not visible to the caller's tenant",
+                filePath);
+            return NotFound();
         }
 
         var info = await _mediator.Send(new GetDownloadInfoQuery(filePath));

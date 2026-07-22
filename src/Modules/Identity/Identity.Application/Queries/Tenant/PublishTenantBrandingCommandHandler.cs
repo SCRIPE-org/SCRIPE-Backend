@@ -6,6 +6,7 @@ using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Identity.Application.Validation;
 
 namespace Identity.Application.Queries.Tenant;
 
@@ -82,7 +83,12 @@ public sealed class PublishTenantBrandingCommandHandler
         // Dashboard theme: draft → live (Gap #5 — draft/live separation)
         if (settings.DraftDashboardThemeJson != null)
         {
-            settings.DashboardThemeJson = settings.DraftDashboardThemeJson;
+            // Re-sanitise at the boundary rather than trusting the stored draft.
+            // The write paths now sanitise too, but drafts persisted before that
+            // fix are still in the database, and this is the only place they can
+            // become live values — so this gate is what actually contains them.
+            settings.DashboardThemeJson = DashboardThemeJsonValidator.ValidateAndSanitize(
+                settings.DraftDashboardThemeJson, out _);
             settings.DraftDashboardThemeJson = null;
         }
         settings.SettingsVersion++;
@@ -135,7 +141,9 @@ public sealed class PublishTenantBrandingCommandHandler
         // Dashboard theme: draft → live (Gap #5)
         if (sys.DraftDashboardThemeJson != null)
         {
-            sys.DashboardThemeJson = sys.DraftDashboardThemeJson;
+            // Re-sanitised for the same reason as the tenant branch above.
+            sys.DashboardThemeJson = DashboardThemeJsonValidator.ValidateAndSanitize(
+                sys.DraftDashboardThemeJson, out _);
             sys.DraftDashboardThemeJson = null;
         }
         sys.SettingsVersion++;
