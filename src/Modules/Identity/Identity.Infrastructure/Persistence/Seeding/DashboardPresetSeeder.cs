@@ -47,11 +47,13 @@ public static class DashboardPresetSeeder
             // #1 — SCRIPE Default
             //
             // This preset MUST mirror `defaultSettings` in
-            // SCRIPE-Frontend/src/core/settings/defaults.ts. It had drifted on
-            // five fields — it still described a blue "navigation" layout long
-            // after the platform default became the EDGE workspace shell, so the
-            // preset called "SCRIPE Default" was the one thing that did not give
-            // you SCRIPE's defaults.
+            // SCRIPE-Frontend/src/core/settings/defaults.ts. The product
+            // decision is ONE SHELL — nexus — so every built-in preset below
+            // now sets "layoutTemplate": "nexus". The old per-preset layouts
+            // (modern / minimal / classic / navigation / elegant / compact /
+            // hud / executive) were deleted along with their layout code;
+            // dashboard-layout falls back to NexusLayout for any unknown stored
+            // value, so pre-existing rows still render.
             //
             // NOTE: this seeder is seed-once (it no-ops when the table is
             // non-empty), so an existing database keeps the old row. Reseed to
@@ -161,7 +163,7 @@ public static class DashboardPresetSeeder
   "backgroundMode": "preset",
   "gradientStartColor": "",
   "gradientEndColor": "",
-  "layoutTemplate": "modern",
+  "layoutTemplate": "nexus",
   "cardStyle": "glass",
   "animationLevel": "moderate",
   "fontSize": "medium",
@@ -240,7 +242,7 @@ public static class DashboardPresetSeeder
   "backgroundMode": "preset",
   "gradientStartColor": "",
   "gradientEndColor": "",
-  "layoutTemplate": "minimal",
+  "layoutTemplate": "nexus",
   "cardStyle": "bordered",
   "animationLevel": "none",
   "fontSize": "medium",
@@ -319,7 +321,7 @@ public static class DashboardPresetSeeder
   "backgroundMode": "preset",
   "gradientStartColor": "",
   "gradientEndColor": "",
-  "layoutTemplate": "classic",
+  "layoutTemplate": "nexus",
   "cardStyle": "solid",
   "animationLevel": "minimal",
   "fontSize": "medium",
@@ -398,7 +400,7 @@ public static class DashboardPresetSeeder
   "backgroundMode": "preset",
   "gradientStartColor": "",
   "gradientEndColor": "",
-  "layoutTemplate": "navigation",
+  "layoutTemplate": "nexus",
   "cardStyle": "elevated",
   "animationLevel": "moderate",
   "fontSize": "medium",
@@ -477,7 +479,7 @@ public static class DashboardPresetSeeder
   "backgroundMode": "gradient",
   "gradientStartColor": "#1e1b4b",
   "gradientEndColor": "#581c87",
-  "layoutTemplate": "elegant",
+  "layoutTemplate": "nexus",
   "cardStyle": "glass",
   "animationLevel": "high",
   "fontSize": "medium",
@@ -556,7 +558,7 @@ public static class DashboardPresetSeeder
   "backgroundMode": "preset",
   "gradientStartColor": "",
   "gradientEndColor": "",
-  "layoutTemplate": "elegant",
+  "layoutTemplate": "nexus",
   "cardStyle": "elevated",
   "animationLevel": "minimal",
   "fontSize": "medium",
@@ -635,7 +637,7 @@ public static class DashboardPresetSeeder
   "backgroundMode": "preset",
   "gradientStartColor": "",
   "gradientEndColor": "",
-  "layoutTemplate": "classic",
+  "layoutTemplate": "nexus",
   "cardStyle": "bordered",
   "animationLevel": "none",
   "fontSize": "large",
@@ -714,7 +716,7 @@ public static class DashboardPresetSeeder
   "backgroundMode": "preset",
   "gradientStartColor": "",
   "gradientEndColor": "",
-  "layoutTemplate": "compact",
+  "layoutTemplate": "nexus",
   "cardStyle": "default",
   "animationLevel": "none",
   "fontSize": "xs",
@@ -793,7 +795,7 @@ public static class DashboardPresetSeeder
   "backgroundMode": "gradient",
   "gradientStartColor": "#09090b",
   "gradientEndColor": "#1a1a2e",
-  "layoutTemplate": "hud",
+  "layoutTemplate": "nexus",
   "cardStyle": "glass",
   "animationLevel": "high",
   "fontSize": "medium",
@@ -872,7 +874,7 @@ public static class DashboardPresetSeeder
   "backgroundMode": "preset",
   "gradientStartColor": "",
   "gradientEndColor": "",
-  "layoutTemplate": "executive",
+  "layoutTemplate": "nexus",
   "cardStyle": "elevated",
   "animationLevel": "minimal",
   "fontSize": "medium",
@@ -951,7 +953,7 @@ public static class DashboardPresetSeeder
   "backgroundMode": "preset",
   "gradientStartColor": "",
   "gradientEndColor": "",
-  "layoutTemplate": "elegant",
+  "layoutTemplate": "nexus",
   "cardStyle": "default",
   "animationLevel": "moderate",
   "fontSize": "medium",
