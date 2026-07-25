@@ -394,6 +394,15 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                         Resource: "tenant_settings",
                         RequiresTenantContext: true
                     ),
+                    new(
+                        Slug: "my-plan",
+                        NameEn: "My Plan",
+                        NameAr: "خطتي",
+                        Route: "/my-plan",
+                        Icon: "BadgeCheck",
+                        SortOrder: 12,
+                        RequiresTenantContext: true
+                    ),
                 }.AsReadOnly()
             ),
         }.AsReadOnly();
