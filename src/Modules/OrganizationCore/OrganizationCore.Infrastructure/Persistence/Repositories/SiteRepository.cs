@@ -9,34 +9,34 @@ using Microsoft.EntityFrameworkCore;
 namespace OrganizationCore.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-      /// Site repository implementation
-      /// </summary>
+/// Site repository implementation
+/// </summary>
 public class SiteRepository : Repository<Site, Guid>, ISiteRepository
-      {
-      public SiteRepository(OrganizationCoreDbContext context)
-      : base(context) { }
+{
+    public SiteRepository(OrganizationCoreDbContext context)
+    : base(context) { }
 
-      public async Task<(IReadOnlyList<Site> Items, int TotalCount)> GetPagedAsync(
-            int page,
-            int pageSize,
-            string? search = null,
-            CancellationToken ct = default)
-            {
-            var query = AsNoTracking().Where(new NotDeletedSpec<Site>());
+    public async Task<(IReadOnlyList<Site> Items, int TotalCount)> GetPagedAsync(
+          int page,
+          int pageSize,
+          string? search = null,
+          CancellationToken ct = default)
+    {
+        var query = AsNoTracking().Where(new NotDeletedSpec<Site>());
 
-                  if (!string.IsNullOrEmpty(search))
-                  {
-                  query = query.Where(new SiteSearchSpec(search));
-                  }
+        if (!string.IsNullOrEmpty(search))
+        {
+            query = query.Where(new SiteSearchSpec(search));
+        }
 
-                  var totalCount = await query.CountAsync(ct);
+        var totalCount = await query.CountAsync(ct);
 
-                  var items = await query
-                  .OrderByDescending(e => e.CreatedAt)
-                  .Skip((page - 1) * pageSize)
-                  .Take(pageSize)
-                  .ToListAsync(ct);
+        var items = await query
+        .OrderByDescending(e => e.CreatedAt)
+        .Skip((page - 1) * pageSize)
+        .Take(pageSize)
+        .ToListAsync(ct);
 
-                  return (items, totalCount);
-                  }
-                  }
+        return (items, totalCount);
+    }
+}

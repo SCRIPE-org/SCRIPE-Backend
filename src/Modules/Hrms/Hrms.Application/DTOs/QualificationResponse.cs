@@ -1,8 +1,8 @@
 namespace Hrms.Application.DTOs;
 
 /// <summary>
-      /// Qualification detail response DTO
-      /// </summary>
+/// Qualification detail response DTO
+/// </summary>
 public sealed record QualificationResponse(
 string Id,
 string StaffMemberId,

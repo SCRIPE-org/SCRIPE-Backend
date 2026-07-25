@@ -14,7 +14,7 @@ public class ApiKeyConfiguration : IEntityTypeConfiguration<ApiKey>
         builder.Property(x => x.Name).HasMaxLength(100).IsRequired();
         builder.Property(x => x.Prefix).HasMaxLength(10).IsRequired();
         builder.Property(x => x.KeyHash).HasMaxLength(100).IsRequired();
-        
+
         // Unbounded Scopes to handle arbitrarily large numbers of permissions across all providers:
         // - SQL Server: nvarchar(max)
         // - PostgreSQL: text
@@ -23,7 +23,7 @@ public class ApiKeyConfiguration : IEntityTypeConfiguration<ApiKey>
 
         builder.Property(x => x.Description).HasMaxLength(500);
         builder.Property(x => x.LastUsedFromIp).HasMaxLength(50);
-        
+
         // Unbounded IpWhitelist to handle arbitrary CIDRs across all providers
         builder.Property(x => x.IpWhitelist);
 

@@ -19,10 +19,10 @@ public class QualificationConfiguration : IEntityTypeConfiguration<Qualification
         builder.Property(e => e.Title)
             .IsRequired()
             .HasMaxLength(200);
-        
+
         builder.Property(e => e.Institution)
             .HasMaxLength(200);
-        
-                
-            }
+
+
+    }
 }

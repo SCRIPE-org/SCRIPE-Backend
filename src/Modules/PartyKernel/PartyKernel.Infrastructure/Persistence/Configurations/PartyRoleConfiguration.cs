@@ -24,6 +24,6 @@ public class PartyRoleConfiguration : IEntityTypeConfiguration<PartyRole>
             .IsRequired();
         builder.Property(e => e.ValidFrom)
             .IsRequired();
-        
-            }
+
+    }
 }

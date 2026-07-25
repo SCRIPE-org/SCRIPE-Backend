@@ -3,23 +3,23 @@ using System.ComponentModel.DataAnnotations;
 namespace Hrms.Application.DTOs;
 
 /// <summary>
-      /// Update employmentRecord request DTO
-      /// </summary>
+/// Update employmentRecord request DTO
+/// </summary>
 public sealed class UpdateEmploymentRecordRequest
 {
-[Required]
+    [Required]
 
-public string StaffMemberId { get; set; } = null!;
+    public string StaffMemberId { get; set; } = null!;
 
-[Required]
+    [Required]
 
-public string EmploymentType { get; set; } = null!;
+    public string EmploymentType { get; set; } = null!;
 
-[Required]
+    [Required]
 
-public DateTime StartDate { get; set; }
+    public DateTime StartDate { get; set; }
 
 
-public DateTime? EndDate { get; set; }
+    public DateTime? EndDate { get; set; }
 
 }

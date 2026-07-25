@@ -27,7 +27,7 @@ public class PartyPersonConfiguration : IEntityTypeConfiguration<PartyPerson>
         builder.Property(e => e.LastName)
             .IsRequired()
             .HasMaxLength(150);
-        
-                
-            }
+
+
+    }
 }

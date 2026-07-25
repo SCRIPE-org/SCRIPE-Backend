@@ -1,8 +1,8 @@
 namespace Hrms.Application.DTOs;
 
 /// <summary>
-      /// StaffMember list response DTO (used in paginated lists)
-      /// </summary>
+/// StaffMember list response DTO (used in paginated lists)
+/// </summary>
 public sealed record StaffMemberListResponse(
 string Id,
 string? IdentityUserId,

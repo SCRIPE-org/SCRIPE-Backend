@@ -727,7 +727,7 @@ public class AdminsController : ControllerBase
         [FromQuery] string? Search,
         [FromQuery] bool? IsActive,
         [FromQuery] bool? IsSuperAdmin,
-        [FromQuery] [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? TenantId,
+        [FromQuery][ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? TenantId,
         [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken
     )
     {

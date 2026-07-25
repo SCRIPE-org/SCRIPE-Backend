@@ -3,29 +3,29 @@ using System.ComponentModel.DataAnnotations;
 namespace PartyKernel.Application.DTOs;
 
 /// <summary>
-      /// Create mergeCandidate request DTO
-      /// </summary>
+/// Create mergeCandidate request DTO
+/// </summary>
 public sealed class CreateMergeCandidateRequest
 {
-[Required]
+    [Required]
 
-public Guid PrimaryPartyId { get; set; }
+    public Guid PrimaryPartyId { get; set; }
 
-[Required]
+    [Required]
 
-public Guid DuplicatePartyId { get; set; }
+    public Guid DuplicatePartyId { get; set; }
 
-[Required]
+    [Required]
 
-public MergeCandidateStatus Status { get; set; }
+    public MergeCandidateStatus Status { get; set; }
 
-[Required]
+    [Required]
 
-public decimal MatchScore { get; set; }
+    public decimal MatchScore { get; set; }
 
 
-[MaxLength(500)]
+    [MaxLength(500)]
 
-public string? Reason { get; set; }
+    public string? Reason { get; set; }
 
 }

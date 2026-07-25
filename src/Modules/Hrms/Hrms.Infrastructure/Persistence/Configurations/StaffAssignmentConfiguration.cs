@@ -22,6 +22,6 @@ public class StaffAssignmentConfiguration : IEntityTypeConfiguration<StaffAssign
             .IsRequired();
         builder.Property(e => e.ValidFrom)
             .IsRequired();
-        
-            }
+
+    }
 }

@@ -50,7 +50,7 @@ public record CanAccessFileQuery(string FilePath) : IQuery<bool>;
 /// <summary>
 /// Handler for download queries and commands.
 /// </summary>
-public sealed class DownloadQueryHandler : 
+public sealed class DownloadQueryHandler :
     IRequestHandler<GetDownloadInfoQuery, DownloadInfo?>,
     IRequestHandler<GetFileStreamQuery, Stream?>,
     IRequestHandler<CreateDownloadSessionCommand, Result<string>>,

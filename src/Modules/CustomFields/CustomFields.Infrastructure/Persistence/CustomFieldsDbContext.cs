@@ -6,35 +6,35 @@ using Microsoft.EntityFrameworkCore;
 namespace CustomFields.Infrastructure.Persistence;
 
 /// <summary>
-    /// /// CustomFields module database context.
-    /// /// NOTE: Audit logs and notifications are centralized in the Identity module.
-    /// /// This DbContext does NOT implement IAuditDbContext or INotificationDbContext.
-    /// /// </summary>
+/// /// CustomFields module database context.
+/// /// NOTE: Audit logs and notifications are centralized in the Identity module.
+/// /// This DbContext does NOT implement IAuditDbContext or INotificationDbContext.
+/// /// </summary>
 public abstract class CustomFieldsDbContext : BaseDbContext
 {
-public CustomFieldsDbContext(
-DbContextOptions options,
-DatabaseOptions databaseOptions,
-ICurrentUser? currentUser = null)
-: base(options, databaseOptions, currentUser)
-{
-}
+    public CustomFieldsDbContext(
+    DbContextOptions options,
+    DatabaseOptions databaseOptions,
+    ICurrentUser? currentUser = null)
+    : base(options, databaseOptions, currentUser)
+    {
+    }
 
-/// <summary>
+    /// <summary>
     /// Override schema - null means use provider default (dbo for SQL Server).
     /// Set to a specific value if this module uses a custom schema.
     /// </summary>
-protected override string? Schema => null;
+    protected override string? Schema => null;
 
-// ── DbSets ──────────────────────────────────────────────
-public DbSet<CustomField> CustomFields => Set<CustomField>();
+    // ── DbSets ──────────────────────────────────────────────
+    public DbSet<CustomField> CustomFields => Set<CustomField>();
 
-                protected override void OnModelCreating(ModelBuilder modelBuilder)
-                {
-                base.OnModelCreating(modelBuilder);
-                modelBuilder.ApplyConfigurationsFromAssembly(typeof(CustomFieldsDbContext).Assembly);
-                // Tenant isolation: apply the global TenantId query filter to all tenant-aware
-                // entities (matches every mature module; CustomField owns tenant data).
-                ApplyTenantFilters(modelBuilder);
-                }
-                }
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(CustomFieldsDbContext).Assembly);
+        // Tenant isolation: apply the global TenantId query filter to all tenant-aware
+        // entities (matches every mature module; CustomField owns tenant data).
+        ApplyTenantFilters(modelBuilder);
+    }
+}

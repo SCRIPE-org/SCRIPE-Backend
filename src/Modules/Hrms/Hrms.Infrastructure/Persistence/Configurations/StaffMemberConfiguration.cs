@@ -14,21 +14,21 @@ public class StaffMemberConfiguration : IEntityTypeConfiguration<StaffMember>
         // Tenant-scoped query index (global tenant filter runs on every read)
         builder.HasIndex(e => e.TenantId);
 
-        
-                builder.Property(e => e.FirstName)
-            .IsRequired()
-            .HasMaxLength(200);
+
+        builder.Property(e => e.FirstName)
+    .IsRequired()
+    .HasMaxLength(200);
         builder.Property(e => e.LastName)
             .IsRequired()
             .HasMaxLength(200);
-        
+
         builder.Property(e => e.Email)
             .HasMaxLength(320);
-        
-                
+
+
         builder.Property(e => e.JobTitle)
             .HasMaxLength(200);
-        
-                
-            }
+
+
+    }
 }

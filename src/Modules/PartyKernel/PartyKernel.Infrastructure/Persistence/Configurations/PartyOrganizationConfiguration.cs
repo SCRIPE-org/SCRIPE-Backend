@@ -24,9 +24,9 @@ public class PartyOrganizationConfiguration : IEntityTypeConfiguration<PartyOrga
         builder.Property(e => e.LegalName)
             .IsRequired()
             .HasMaxLength(300);
-        
+
         builder.Property(e => e.TaxId)
             .HasMaxLength(100);
-        
-            }
+
+    }
 }

@@ -3,30 +3,30 @@ using System.ComponentModel.DataAnnotations;
 namespace PartyKernel.Application.DTOs;
 
 /// <summary>
-      /// Update partyPerson request DTO
-      /// </summary>
+/// Update partyPerson request DTO
+/// </summary>
 public sealed class UpdatePartyPersonRequest
 {
-[Required]
+    [Required]
 
-public Guid PartyId { get; set; }
+    public Guid PartyId { get; set; }
 
-[Required]
+    [Required]
 
-[MaxLength(150)]
+    [MaxLength(150)]
 
-public string FirstName { get; set; } = null!;
+    public string FirstName { get; set; } = null!;
 
-[Required]
+    [Required]
 
-[MaxLength(150)]
+    [MaxLength(150)]
 
-public string LastName { get; set; } = null!;
-
-
-public DateTime? DateOfBirth { get; set; }
+    public string LastName { get; set; } = null!;
 
 
-public bool IsMinor { get; set; }
+    public DateTime? DateOfBirth { get; set; }
+
+
+    public bool IsMinor { get; set; }
 
 }

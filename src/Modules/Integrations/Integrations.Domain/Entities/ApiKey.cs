@@ -46,7 +46,7 @@ public class ApiKey : AuditableEntity<Guid>
     public long TotalSuccessHits { get; set; } = 0;   // 2xx responses
     public long TotalFailureHits { get; set; } = 0;   // 4xx/5xx responses
     public DateTime? LastUsedAt { get; set; }
-    
+
     [MaxLength(50)]
     public string? LastUsedFromIp { get; set; }
 

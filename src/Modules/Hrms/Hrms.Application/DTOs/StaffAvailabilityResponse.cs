@@ -1,8 +1,8 @@
 namespace Hrms.Application.DTOs;
 
 /// <summary>
-      /// StaffAvailability detail response DTO
-      /// </summary>
+/// StaffAvailability detail response DTO
+/// </summary>
 public sealed record StaffAvailabilityResponse(
 string Id,
 string StaffMemberId,

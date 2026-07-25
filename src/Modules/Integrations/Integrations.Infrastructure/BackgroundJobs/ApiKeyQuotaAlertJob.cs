@@ -40,10 +40,10 @@ public class ApiKeyQuotaAlertJob(
             try
             {
                 var monthKey = $"quota:apikey:{key.Id}:{now.Year}:{now.Month}";
-                
+
                 var currentHitsStr = await cache.GetAsync<string>(monthKey, ct);
                 var currentHits = currentHitsStr != null ? long.Parse(currentHitsStr) : 0L;
-                
+
                 var usedPercent = (double)currentHits / key.MonthlyQuota!.Value * 100;
 
                 if (usedPercent < key.AlertThresholdPercent) continue;

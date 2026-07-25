@@ -3,23 +3,23 @@ using System.ComponentModel.DataAnnotations;
 namespace PartyKernel.Application.DTOs;
 
 /// <summary>
-      /// Update partyOrganization request DTO
-      /// </summary>
+/// Update partyOrganization request DTO
+/// </summary>
 public sealed class UpdatePartyOrganizationRequest
 {
-[Required]
+    [Required]
 
-public Guid PartyId { get; set; }
+    public Guid PartyId { get; set; }
 
-[Required]
+    [Required]
 
-[MaxLength(300)]
+    [MaxLength(300)]
 
-public string LegalName { get; set; } = null!;
+    public string LegalName { get; set; } = null!;
 
 
-[MaxLength(100)]
+    [MaxLength(100)]
 
-public string? TaxId { get; set; }
+    public string? TaxId { get; set; }
 
 }

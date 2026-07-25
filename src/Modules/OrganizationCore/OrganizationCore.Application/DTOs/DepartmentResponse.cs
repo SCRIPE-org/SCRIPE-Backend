@@ -1,8 +1,8 @@
 namespace OrganizationCore.Application.DTOs;
 
 /// <summary>
-      /// Department detail response DTO
-      /// </summary>
+/// Department detail response DTO
+/// </summary>
 public sealed record DepartmentResponse(
 string Id,
 string Name,

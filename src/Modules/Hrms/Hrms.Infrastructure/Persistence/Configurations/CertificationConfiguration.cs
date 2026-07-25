@@ -19,12 +19,12 @@ public class CertificationConfiguration : IEntityTypeConfiguration<Certification
         builder.Property(e => e.Name)
             .IsRequired()
             .HasMaxLength(200);
-        
+
         builder.Property(e => e.Issuer)
             .HasMaxLength(200);
-        
-                builder.Property(e => e.IssuedOn)
-            .IsRequired();
-        
-            }
+
+        builder.Property(e => e.IssuedOn)
+    .IsRequired();
+
+    }
 }

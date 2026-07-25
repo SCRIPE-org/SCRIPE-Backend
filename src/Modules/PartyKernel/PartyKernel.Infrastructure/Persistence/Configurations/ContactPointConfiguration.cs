@@ -25,6 +25,6 @@ public class ContactPointConfiguration : IEntityTypeConfiguration<ContactPoint>
         builder.Property(e => e.Value)
             .IsRequired()
             .HasMaxLength(300);
-        
-            }
+
+    }
 }

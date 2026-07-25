@@ -1,8 +1,8 @@
 namespace PartyKernel.Application.DTOs;
 
 /// <summary>
-      /// Party detail response DTO
-      /// </summary>
+/// Party detail response DTO
+/// </summary>
 public sealed record PartyResponse(
 string Id,
 string Type,

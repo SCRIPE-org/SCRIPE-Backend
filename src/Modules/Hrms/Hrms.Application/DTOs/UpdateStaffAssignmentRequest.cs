@@ -3,27 +3,27 @@ using System.ComponentModel.DataAnnotations;
 namespace Hrms.Application.DTOs;
 
 /// <summary>
-      /// Update staffAssignment request DTO
-      /// </summary>
+/// Update staffAssignment request DTO
+/// </summary>
 public sealed class UpdateStaffAssignmentRequest
 {
-[Required]
+    [Required]
 
-public string StaffMemberId { get; set; } = null!;
+    public string StaffMemberId { get; set; } = null!;
 
-[Required]
+    [Required]
 
-public string OrganizationUnitId { get; set; } = null!;
+    public string OrganizationUnitId { get; set; } = null!;
 
-[Required]
+    [Required]
 
-public string AssignmentType { get; set; } = null!;
+    public string AssignmentType { get; set; } = null!;
 
-[Required]
+    [Required]
 
-public DateTime ValidFrom { get; set; }
+    public DateTime ValidFrom { get; set; }
 
 
-public DateTime? ValidTo { get; set; }
+    public DateTime? ValidTo { get; set; }
 
 }

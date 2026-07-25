@@ -3,27 +3,27 @@ using System.ComponentModel.DataAnnotations;
 namespace Hrms.Application.DTOs;
 
 /// <summary>
-      /// Create staffAvailability request DTO
-      /// </summary>
+/// Create staffAvailability request DTO
+/// </summary>
 public sealed class CreateStaffAvailabilityRequest
 {
-[Required]
+    [Required]
 
-public string StaffMemberId { get; set; } = null!;
+    public string StaffMemberId { get; set; } = null!;
 
-[Required]
+    [Required]
 
-public int DayOfWeek { get; set; }
+    public int DayOfWeek { get; set; }
 
-[Required]
+    [Required]
 
-public string StartTime { get; set; } = null!;
+    public string StartTime { get; set; } = null!;
 
-[Required]
+    [Required]
 
-public string EndTime { get; set; } = null!;
+    public string EndTime { get; set; } = null!;
 
 
-public bool IsAvailable { get; set; }
+    public bool IsAvailable { get; set; }
 
 }

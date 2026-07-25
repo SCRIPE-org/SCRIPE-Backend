@@ -30,7 +30,8 @@ public sealed class ApiKeyCommandsAndQueriesTests
     {
         _featureChecker.GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(-1);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(x => x.Arg<Guid>().ToString());
-        _idEncryption.Decrypt(Arg.Any<string>()).Returns(x => {
+        _idEncryption.Decrypt(Arg.Any<string>()).Returns(x =>
+        {
             var s = x.Arg<string>();
             return Guid.TryParse(s, out var g) ? g : Guid.Empty;
         });
@@ -128,7 +129,7 @@ public sealed class ApiKeyCommandsAndQueriesTests
         existingKey.AlertThresholdPercent.Should().Be(90);
         existingKey.IpWhitelist.Should().Be("127.0.0.1");
 
-        await _scopeLogRepo.Received(1).AddAsync(Arg.Is<ApiKeyScopeChangeLog>(l => 
+        await _scopeLogRepo.Received(1).AddAsync(Arg.Is<ApiKeyScopeChangeLog>(l =>
             l.ApiKeyId == keyId &&
             l.PreviousScopes == "apikeys.view" &&
             l.NewScopes == "apikeys.view,apikeys.create" &&

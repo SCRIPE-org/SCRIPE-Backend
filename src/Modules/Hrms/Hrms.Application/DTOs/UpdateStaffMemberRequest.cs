@@ -3,36 +3,36 @@ using System.ComponentModel.DataAnnotations;
 namespace Hrms.Application.DTOs;
 
 /// <summary>
-      /// Update staffMember request DTO
-      /// </summary>
+/// Update staffMember request DTO
+/// </summary>
 public sealed class UpdateStaffMemberRequest
 {
 
-public string? IdentityUserId { get; set; }
+    public string? IdentityUserId { get; set; }
 
-[Required]
+    [Required]
 
-[MaxLength(200)]
+    [MaxLength(200)]
 
-public string FirstName { get; set; } = null!;
+    public string FirstName { get; set; } = null!;
 
-[Required]
+    [Required]
 
-[MaxLength(200)]
+    [MaxLength(200)]
 
-public string LastName { get; set; } = null!;
-
-
-[MaxLength(320)]
-
-public string? Email { get; set; }
+    public string LastName { get; set; } = null!;
 
 
-[MaxLength(200)]
+    [MaxLength(320)]
 
-public string? JobTitle { get; set; }
+    public string? Email { get; set; }
 
 
-public bool IsActive { get; set; }
+    [MaxLength(200)]
+
+    public string? JobTitle { get; set; }
+
+
+    public bool IsActive { get; set; }
 
 }

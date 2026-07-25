@@ -1,8 +1,8 @@
 namespace Hrms.Application.DTOs;
 
 /// <summary>
-      /// StaffAssignment detail response DTO
-      /// </summary>
+/// StaffAssignment detail response DTO
+/// </summary>
 public sealed record StaffAssignmentResponse(
 string Id,
 string StaffMemberId,

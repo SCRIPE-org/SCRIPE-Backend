@@ -3,26 +3,26 @@ using System.ComponentModel.DataAnnotations;
 namespace Hrms.Application.DTOs;
 
 /// <summary>
-      /// Create qualification request DTO
-      /// </summary>
+/// Create qualification request DTO
+/// </summary>
 public sealed class CreateQualificationRequest
 {
-[Required]
+    [Required]
 
-public string StaffMemberId { get; set; } = null!;
+    public string StaffMemberId { get; set; } = null!;
 
-[Required]
+    [Required]
 
-[MaxLength(200)]
+    [MaxLength(200)]
 
-public string Title { get; set; } = null!;
-
-
-[MaxLength(200)]
-
-public string? Institution { get; set; }
+    public string Title { get; set; } = null!;
 
 
-public DateTime? AwardedOn { get; set; }
+    [MaxLength(200)]
+
+    public string? Institution { get; set; }
+
+
+    public DateTime? AwardedOn { get; set; }
 
 }

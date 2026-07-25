@@ -52,11 +52,11 @@ public static class DependencyInjection
 
         // Register repositories
         services.AddScoped<IMediasRepository, MediasRepository>();
-        services.AddScoped<IRepository<MediaFile, Guid>>(sp => 
+        services.AddScoped<IRepository<MediaFile, Guid>>(sp =>
             new Repository<MediaFile, Guid>(sp.GetRequiredService<MediaDbContext>()));
-        services.AddScoped<IRepository<MediaFolder, Guid>>(sp => 
+        services.AddScoped<IRepository<MediaFolder, Guid>>(sp =>
             new Repository<MediaFolder, Guid>(sp.GetRequiredService<MediaDbContext>()));
-        services.AddScoped<IRepository<MediaAccessGrant, Guid>>(sp => 
+        services.AddScoped<IRepository<MediaAccessGrant, Guid>>(sp =>
             new Repository<MediaAccessGrant, Guid>(sp.GetRequiredService<MediaDbContext>()));
 
         // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)

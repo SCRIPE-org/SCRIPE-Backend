@@ -20,6 +20,6 @@ public class EmploymentRecordConfiguration : IEntityTypeConfiguration<Employment
             .IsRequired();
         builder.Property(e => e.StartDate)
             .IsRequired();
-        
-            }
+
+    }
 }

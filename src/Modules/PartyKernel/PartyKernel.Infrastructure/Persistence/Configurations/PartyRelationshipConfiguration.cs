@@ -32,6 +32,6 @@ public class PartyRelationshipConfiguration : IEntityTypeConfiguration<PartyRela
             .IsRequired();
         builder.Property(e => e.ValidFrom)
             .IsRequired();
-        
-            }
+
+    }
 }

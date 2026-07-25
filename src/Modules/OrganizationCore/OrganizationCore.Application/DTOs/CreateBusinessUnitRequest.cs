@@ -3,21 +3,21 @@ using System.ComponentModel.DataAnnotations;
 namespace OrganizationCore.Application.DTOs;
 
 /// <summary>
-      /// Create businessUnit request DTO
-      /// </summary>
+/// Create businessUnit request DTO
+/// </summary>
 public sealed class CreateBusinessUnitRequest
 {
-[Required]
+    [Required]
 
-[MaxLength(200)]
+    [MaxLength(200)]
 
-public string Name { get; set; } = null!;
+    public string Name { get; set; } = null!;
 
-[Required]
+    [Required]
 
-public Guid LegalEntityId { get; set; }
+    public Guid LegalEntityId { get; set; }
 
 
-public Guid? ParentBusinessUnitId { get; set; }
+    public Guid? ParentBusinessUnitId { get; set; }
 
 }

@@ -26,6 +26,6 @@ public class BranchConfiguration : IEntityTypeConfiguration<Branch>
 
         builder.Property(e => e.TimeZone)
             .HasMaxLength(64);
-        
-            }
+
+    }
 }

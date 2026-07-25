@@ -3,23 +3,23 @@ using System.ComponentModel.DataAnnotations;
 namespace PartyKernel.Application.DTOs;
 
 /// <summary>
-      /// Update partyRole request DTO
-      /// </summary>
+/// Update partyRole request DTO
+/// </summary>
 public sealed class UpdatePartyRoleRequest
 {
-[Required]
+    [Required]
 
-public Guid PartyId { get; set; }
+    public Guid PartyId { get; set; }
 
-[Required]
+    [Required]
 
-public PartyRoleType RoleType { get; set; }
+    public PartyRoleType RoleType { get; set; }
 
-[Required]
+    [Required]
 
-public DateTime ValidFrom { get; set; }
+    public DateTime ValidFrom { get; set; }
 
 
-public DateTime? ValidTo { get; set; }
+    public DateTime? ValidTo { get; set; }
 
 }

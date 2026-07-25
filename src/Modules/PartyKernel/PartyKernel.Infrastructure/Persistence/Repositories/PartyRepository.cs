@@ -9,34 +9,34 @@ using Microsoft.EntityFrameworkCore;
 namespace PartyKernel.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-      /// Party repository implementation
-      /// </summary>
+/// Party repository implementation
+/// </summary>
 public class PartyRepository : Repository<Party, Guid>, IPartyRepository
-      {
-      public PartyRepository(PartyKernelDbContext context)
-      : base(context) { }
+{
+    public PartyRepository(PartyKernelDbContext context)
+    : base(context) { }
 
-      public async Task<(IReadOnlyList<Party> Items, int TotalCount)> GetPagedAsync(
-            int page,
-            int pageSize,
-            string? search = null,
-            CancellationToken ct = default)
-            {
-            var query = AsNoTracking().Where(new NotDeletedSpec<Party>());
+    public async Task<(IReadOnlyList<Party> Items, int TotalCount)> GetPagedAsync(
+          int page,
+          int pageSize,
+          string? search = null,
+          CancellationToken ct = default)
+    {
+        var query = AsNoTracking().Where(new NotDeletedSpec<Party>());
 
-                  if (!string.IsNullOrEmpty(search))
-                  {
-                  query = query.Where(new PartySearchSpec(search));
-                  }
+        if (!string.IsNullOrEmpty(search))
+        {
+            query = query.Where(new PartySearchSpec(search));
+        }
 
-                  var totalCount = await query.CountAsync(ct);
+        var totalCount = await query.CountAsync(ct);
 
-                  var items = await query
-                  .OrderByDescending(e => e.CreatedAt)
-                  .Skip((page - 1) * pageSize)
-                  .Take(pageSize)
-                  .ToListAsync(ct);
+        var items = await query
+        .OrderByDescending(e => e.CreatedAt)
+        .Skip((page - 1) * pageSize)
+        .Take(pageSize)
+        .ToListAsync(ct);
 
-                  return (items, totalCount);
-                  }
-                  }
+        return (items, totalCount);
+    }
+}

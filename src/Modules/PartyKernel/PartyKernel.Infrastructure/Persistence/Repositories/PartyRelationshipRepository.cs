@@ -9,34 +9,34 @@ using Microsoft.EntityFrameworkCore;
 namespace PartyKernel.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-      /// PartyRelationship repository implementation
-      /// </summary>
+/// PartyRelationship repository implementation
+/// </summary>
 public class PartyRelationshipRepository : Repository<PartyRelationship, Guid>, IPartyRelationshipRepository
-      {
-      public PartyRelationshipRepository(PartyKernelDbContext context)
-      : base(context) { }
+{
+    public PartyRelationshipRepository(PartyKernelDbContext context)
+    : base(context) { }
 
-      public async Task<(IReadOnlyList<PartyRelationship> Items, int TotalCount)> GetPagedAsync(
-            int page,
-            int pageSize,
-            string? search = null,
-            CancellationToken ct = default)
-            {
-            var query = AsNoTracking().Where(new NotDeletedSpec<PartyRelationship>());
+    public async Task<(IReadOnlyList<PartyRelationship> Items, int TotalCount)> GetPagedAsync(
+          int page,
+          int pageSize,
+          string? search = null,
+          CancellationToken ct = default)
+    {
+        var query = AsNoTracking().Where(new NotDeletedSpec<PartyRelationship>());
 
-                  if (!string.IsNullOrEmpty(search))
-                  {
-                  query = query.Where(new PartyRelationshipSearchSpec(search));
-                  }
+        if (!string.IsNullOrEmpty(search))
+        {
+            query = query.Where(new PartyRelationshipSearchSpec(search));
+        }
 
-                  var totalCount = await query.CountAsync(ct);
+        var totalCount = await query.CountAsync(ct);
 
-                  var items = await query
-                  .OrderByDescending(e => e.CreatedAt)
-                  .Skip((page - 1) * pageSize)
-                  .Take(pageSize)
-                  .ToListAsync(ct);
+        var items = await query
+        .OrderByDescending(e => e.CreatedAt)
+        .Skip((page - 1) * pageSize)
+        .Take(pageSize)
+        .ToListAsync(ct);
 
-                  return (items, totalCount);
-                  }
-                  }
+        return (items, totalCount);
+    }
+}

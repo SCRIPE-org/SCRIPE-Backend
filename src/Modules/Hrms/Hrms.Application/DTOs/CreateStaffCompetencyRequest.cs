@@ -3,22 +3,22 @@ using System.ComponentModel.DataAnnotations;
 namespace Hrms.Application.DTOs;
 
 /// <summary>
-      /// Create staffCompetency request DTO
-      /// </summary>
+/// Create staffCompetency request DTO
+/// </summary>
 public sealed class CreateStaffCompetencyRequest
 {
-[Required]
+    [Required]
 
-public string StaffMemberId { get; set; } = null!;
+    public string StaffMemberId { get; set; } = null!;
 
-[Required]
+    [Required]
 
-[MaxLength(200)]
+    [MaxLength(200)]
 
-public string CompetencyName { get; set; } = null!;
+    public string CompetencyName { get; set; } = null!;
 
-[Required]
+    [Required]
 
-public string Level { get; set; } = null!;
+    public string Level { get; set; } = null!;
 
 }

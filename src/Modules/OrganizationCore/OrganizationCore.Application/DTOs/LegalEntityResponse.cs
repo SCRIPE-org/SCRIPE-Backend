@@ -1,8 +1,8 @@
 namespace OrganizationCore.Application.DTOs;
 
 /// <summary>
-      /// LegalEntity detail response DTO
-      /// </summary>
+/// LegalEntity detail response DTO
+/// </summary>
 public sealed record LegalEntityResponse(
 string Id,
 string Name,

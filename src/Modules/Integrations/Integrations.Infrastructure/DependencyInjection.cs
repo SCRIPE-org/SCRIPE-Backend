@@ -52,7 +52,7 @@ public static class DependencyInjection
         // Register repositories
         services.AddScoped<IIntegrationRepository, IntegrationRepository>();
         services.AddScoped<Core.Domain.Abstractions.IWebhookRepository, Integrations.Infrastructure.Persistence.Repositories.WebhookRepository>();
-        services.AddScoped<IRepository<ApiKey, Guid>>(sp => 
+        services.AddScoped<IRepository<ApiKey, Guid>>(sp =>
             new Repository<ApiKey, Guid>(sp.GetRequiredService<IntegrationsDbContext>()));
 
         services.AddScoped<IRepository<ApiKeyUsageLog, Guid>>(sp =>

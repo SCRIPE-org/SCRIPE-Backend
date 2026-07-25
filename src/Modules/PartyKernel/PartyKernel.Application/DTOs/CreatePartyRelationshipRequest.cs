@@ -3,27 +3,27 @@ using System.ComponentModel.DataAnnotations;
 namespace PartyKernel.Application.DTOs;
 
 /// <summary>
-      /// Create partyRelationship request DTO
-      /// </summary>
+/// Create partyRelationship request DTO
+/// </summary>
 public sealed class CreatePartyRelationshipRequest
 {
-[Required]
+    [Required]
 
-public Guid SourcePartyId { get; set; }
+    public Guid SourcePartyId { get; set; }
 
-[Required]
+    [Required]
 
-public Guid TargetPartyId { get; set; }
+    public Guid TargetPartyId { get; set; }
 
-[Required]
+    [Required]
 
-public PartyRelationshipType RelationshipType { get; set; }
+    public PartyRelationshipType RelationshipType { get; set; }
 
-[Required]
+    [Required]
 
-public DateTime ValidFrom { get; set; }
+    public DateTime ValidFrom { get; set; }
 
 
-public DateTime? ValidTo { get; set; }
+    public DateTime? ValidTo { get; set; }
 
 }

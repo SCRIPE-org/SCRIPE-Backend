@@ -57,7 +57,7 @@ public class MessageRetryJob : IAutoRegisteredJob
         foreach (var log in retriableLogs)
         {
             log.RetryCount++;
-            _logger.LogInformation("Retrying message {LogId} to {Recipient} (Attempt {AttemptNumber})", 
+            _logger.LogInformation("Retrying message {LogId} to {Recipient} (Attempt {AttemptNumber})",
                 log.Id, log.To, log.RetryCount);
 
             var attempt = new DeliveryAttempt

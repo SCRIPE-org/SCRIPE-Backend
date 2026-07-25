@@ -3,23 +3,23 @@ using System.ComponentModel.DataAnnotations;
 namespace OrganizationCore.Application.DTOs;
 
 /// <summary>
-      /// Update branch request DTO
-      /// </summary>
+/// Update branch request DTO
+/// </summary>
 public sealed class UpdateBranchRequest
 {
-[Required]
+    [Required]
 
-[MaxLength(200)]
+    [MaxLength(200)]
 
-public string Name { get; set; } = null!;
+    public string Name { get; set; } = null!;
 
-[Required]
+    [Required]
 
-public Guid BusinessUnitId { get; set; }
+    public Guid BusinessUnitId { get; set; }
 
 
-[MaxLength(64)]
+    [MaxLength(64)]
 
-public string? TimeZone { get; set; }
+    public string? TimeZone { get; set; }
 
 }

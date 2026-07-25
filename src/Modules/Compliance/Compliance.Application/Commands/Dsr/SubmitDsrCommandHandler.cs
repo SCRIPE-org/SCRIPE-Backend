@@ -28,9 +28,9 @@ public sealed class SubmitDsrCommandHandler(
         );
         if (limit >= 0)
         {
-            var activeCount = await dsrRepo.CountAsync(x => x.TenantId == request.TenantId 
-                && x.Status != DsrStatus.Completed 
-                && x.Status != DsrStatus.Rejected 
+            var activeCount = await dsrRepo.CountAsync(x => x.TenantId == request.TenantId
+                && x.Status != DsrStatus.Completed
+                && x.Status != DsrStatus.Rejected
                 && x.Status != DsrStatus.Cancelled, ct);
             if (activeCount >= limit)
             {

@@ -9,34 +9,34 @@ using Microsoft.EntityFrameworkCore;
 namespace PartyKernel.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-      /// PartyRole repository implementation
-      /// </summary>
+/// PartyRole repository implementation
+/// </summary>
 public class PartyRoleRepository : Repository<PartyRole, Guid>, IPartyRoleRepository
-      {
-      public PartyRoleRepository(PartyKernelDbContext context)
-      : base(context) { }
+{
+    public PartyRoleRepository(PartyKernelDbContext context)
+    : base(context) { }
 
-      public async Task<(IReadOnlyList<PartyRole> Items, int TotalCount)> GetPagedAsync(
-            int page,
-            int pageSize,
-            string? search = null,
-            CancellationToken ct = default)
-            {
-            var query = AsNoTracking().Where(new NotDeletedSpec<PartyRole>());
+    public async Task<(IReadOnlyList<PartyRole> Items, int TotalCount)> GetPagedAsync(
+          int page,
+          int pageSize,
+          string? search = null,
+          CancellationToken ct = default)
+    {
+        var query = AsNoTracking().Where(new NotDeletedSpec<PartyRole>());
 
-                  if (!string.IsNullOrEmpty(search))
-                  {
-                  query = query.Where(new PartyRoleSearchSpec(search));
-                  }
+        if (!string.IsNullOrEmpty(search))
+        {
+            query = query.Where(new PartyRoleSearchSpec(search));
+        }
 
-                  var totalCount = await query.CountAsync(ct);
+        var totalCount = await query.CountAsync(ct);
 
-                  var items = await query
-                  .OrderByDescending(e => e.CreatedAt)
-                  .Skip((page - 1) * pageSize)
-                  .Take(pageSize)
-                  .ToListAsync(ct);
+        var items = await query
+        .OrderByDescending(e => e.CreatedAt)
+        .Skip((page - 1) * pageSize)
+        .Take(pageSize)
+        .ToListAsync(ct);
 
-                  return (items, totalCount);
-                  }
-                  }
+        return (items, totalCount);
+    }
+}

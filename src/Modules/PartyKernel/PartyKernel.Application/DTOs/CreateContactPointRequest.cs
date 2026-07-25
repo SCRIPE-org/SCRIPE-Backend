@@ -3,25 +3,25 @@ using System.ComponentModel.DataAnnotations;
 namespace PartyKernel.Application.DTOs;
 
 /// <summary>
-      /// Create contactPoint request DTO
-      /// </summary>
+/// Create contactPoint request DTO
+/// </summary>
 public sealed class CreateContactPointRequest
 {
-[Required]
+    [Required]
 
-public Guid PartyId { get; set; }
+    public Guid PartyId { get; set; }
 
-[Required]
+    [Required]
 
-public ContactPointType Type { get; set; }
+    public ContactPointType Type { get; set; }
 
-[Required]
+    [Required]
 
-[MaxLength(300)]
+    [MaxLength(300)]
 
-public string Value { get; set; } = null!;
+    public string Value { get; set; } = null!;
 
 
-public bool IsPrimary { get; set; }
+    public bool IsPrimary { get; set; }
 
 }

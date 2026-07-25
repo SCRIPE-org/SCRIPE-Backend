@@ -3,30 +3,30 @@ using System.ComponentModel.DataAnnotations;
 namespace Hrms.Application.DTOs;
 
 /// <summary>
-      /// Update certification request DTO
-      /// </summary>
+/// Update certification request DTO
+/// </summary>
 public sealed class UpdateCertificationRequest
 {
-[Required]
+    [Required]
 
-public string StaffMemberId { get; set; } = null!;
+    public string StaffMemberId { get; set; } = null!;
 
-[Required]
+    [Required]
 
-[MaxLength(200)]
+    [MaxLength(200)]
 
-public string Name { get; set; } = null!;
-
-
-[MaxLength(200)]
-
-public string? Issuer { get; set; }
-
-[Required]
-
-public DateTime IssuedOn { get; set; }
+    public string Name { get; set; } = null!;
 
 
-public DateTime? ExpiresOn { get; set; }
+    [MaxLength(200)]
+
+    public string? Issuer { get; set; }
+
+    [Required]
+
+    public DateTime IssuedOn { get; set; }
+
+
+    public DateTime? ExpiresOn { get; set; }
 
 }

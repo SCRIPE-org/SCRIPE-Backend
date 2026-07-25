@@ -32,9 +32,9 @@ public class MergeCandidateConfiguration : IEntityTypeConfiguration<MergeCandida
             .IsRequired();
         builder.Property(e => e.MatchScore)
             .IsRequired();
-        
+
         builder.Property(e => e.Reason)
             .HasMaxLength(500);
-        
-            }
+
+    }
 }

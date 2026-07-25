@@ -72,10 +72,10 @@ public sealed class SendEmailCommandHandlerTests
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        
+
         // Verify sender was called with direct subject and body
         await _emailSender.Received(1).SendEmailAsync("test@example.com", "Direct Subject", "Direct Body", Arg.Any<CancellationToken>());
-        
+
         // Verify log was added as Sent
         await _messageLogRepository.Received(1).AddAsync(Arg.Is<SentEmailLog>(log =>
             log.To == "test@example.com" &&
@@ -257,7 +257,7 @@ public sealed class SendEmailCommandHandlerTests
     private bool CompileAndEvaluate(Expression<Func<SentEmailLog, bool>> predicate, Guid expectedTenantId)
     {
         var func = predicate.Compile();
-        
+
         // Log with expected tenant ID should evaluate true/false depending on date, but let's check tenant filtering specifically
         var matchingLog = new SentEmailLog { TenantId = expectedTenantId, CreatedAt = DateTime.UtcNow, IsDeleted = false };
         var nonMatchingLog = new SentEmailLog { TenantId = Guid.NewGuid(), CreatedAt = DateTime.UtcNow, IsDeleted = false };

@@ -26,10 +26,10 @@ public class SiteConfiguration : IEntityTypeConfiguration<Site>
 
         builder.Property(e => e.Address)
             .HasMaxLength(500);
-        
-                
+
+
         builder.Property(e => e.TimeZone)
             .HasMaxLength(64);
-        
-            }
+
+    }
 }

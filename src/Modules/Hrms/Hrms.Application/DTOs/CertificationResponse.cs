@@ -1,8 +1,8 @@
 namespace Hrms.Application.DTOs;
 
 /// <summary>
-      /// Certification detail response DTO
-      /// </summary>
+/// Certification detail response DTO
+/// </summary>
 public sealed record CertificationResponse(
 string Id,
 string StaffMemberId,

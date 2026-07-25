@@ -19,7 +19,7 @@ public class PartyConfiguration : IEntityTypeConfiguration<Party>
         builder.Property(e => e.DisplayName)
             .IsRequired()
             .HasMaxLength(300);
-        
-                
-            }
+
+
+    }
 }

@@ -22,6 +22,6 @@ public class StaffAvailabilityConfiguration : IEntityTypeConfiguration<StaffAvai
             .IsRequired();
         builder.Property(e => e.EndTime)
             .IsRequired();
-        
-            }
+
+    }
 }

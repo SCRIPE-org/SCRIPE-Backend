@@ -1,8 +1,8 @@
 namespace OrganizationCore.Application.DTOs;
 
 /// <summary>
-      /// Site detail response DTO
-      /// </summary>
+/// Site detail response DTO
+/// </summary>
 public sealed record SiteResponse(
 string Id,
 string Name,

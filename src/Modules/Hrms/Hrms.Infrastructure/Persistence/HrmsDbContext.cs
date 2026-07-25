@@ -6,27 +6,27 @@ using Microsoft.EntityFrameworkCore;
 namespace Hrms.Infrastructure.Persistence;
 
 /// <summary>
-    /// /// Hrms module database context.
-    /// /// NOTE: Audit logs and notifications are centralized in the Identity module.
-    /// /// This DbContext does NOT implement IAuditDbContext or INotificationDbContext.
-    /// /// </summary>
+/// /// Hrms module database context.
+/// /// NOTE: Audit logs and notifications are centralized in the Identity module.
+/// /// This DbContext does NOT implement IAuditDbContext or INotificationDbContext.
+/// /// </summary>
 public abstract class HrmsDbContext : BaseDbContext
 {
-public HrmsDbContext(
-DbContextOptions options,
-DatabaseOptions databaseOptions,
-ICurrentUser? currentUser = null)
-: base(options, databaseOptions, currentUser)
-{
-}
+    public HrmsDbContext(
+    DbContextOptions options,
+    DatabaseOptions databaseOptions,
+    ICurrentUser? currentUser = null)
+    : base(options, databaseOptions, currentUser)
+    {
+    }
 
-/// <summary>
+    /// <summary>
     /// Override schema - null means use provider default (dbo for SQL Server).
     /// Set to a specific value if this module uses a custom schema.
     /// </summary>
-protected override string? Schema => null;
+    protected override string? Schema => null;
 
-// ── DbSets ──────────────────────────────────────────────
+    // ── DbSets ──────────────────────────────────────────────
     public DbSet<StaffMember> StaffMembers => Set<StaffMember>();
     public DbSet<EmploymentRecord> EmploymentRecords => Set<EmploymentRecord>();
     public DbSet<StaffAssignment> StaffAssignments => Set<StaffAssignment>();
@@ -35,10 +35,10 @@ protected override string? Schema => null;
     public DbSet<Certification> Certifications => Set<Certification>();
     public DbSet<StaffAvailability> StaffAvailabilities => Set<StaffAvailability>();
 
-                protected override void OnModelCreating(ModelBuilder modelBuilder)
-                {
-                base.OnModelCreating(modelBuilder);
-                modelBuilder.ApplyConfigurationsFromAssembly(typeof(HrmsDbContext).Assembly);
-                ApplyTenantFilters(modelBuilder);
-                }
-                }
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(HrmsDbContext).Assembly);
+        ApplyTenantFilters(modelBuilder);
+    }
+}

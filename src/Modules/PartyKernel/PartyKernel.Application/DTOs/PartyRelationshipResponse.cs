@@ -1,8 +1,8 @@
 namespace PartyKernel.Application.DTOs;
 
 /// <summary>
-      /// PartyRelationship detail response DTO
-      /// </summary>
+/// PartyRelationship detail response DTO
+/// </summary>
 public sealed record PartyRelationshipResponse(
 string Id,
 Guid SourcePartyId,
