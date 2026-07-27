@@ -1,5 +1,4 @@
 using System.Reflection;
-using AstraFlow.Mapper;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ResourceSchedulingBooking.Application;
@@ -15,7 +14,10 @@ public static class DependencyInjection
     public static IServiceCollection AddResourceSchedulingBookingApplication(
         this IServiceCollection services)
     {
-        services.AddScoped<IObjectMappingRule, Mapping.SchedulableResourceMappingRule>();
+        // NOTE: SchedulableResourceMappingRule (IObjectMappingRule) is auto-discovered by
+        // AddAstraFlowMapper via assembly scanning. Do NOT register it manually here — that
+        // declares each mapping pair twice and fails startup with AFD301 (duplicate-pair)
+        // diagnostics.
 
         return services;
     }

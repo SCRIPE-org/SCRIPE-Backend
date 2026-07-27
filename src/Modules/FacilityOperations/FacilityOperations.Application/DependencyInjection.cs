@@ -1,5 +1,4 @@
 using System.Reflection;
-using AstraFlow.Mapper;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace FacilityOperations.Application;
@@ -15,9 +14,14 @@ public static class DependencyInjection
     public static IServiceCollection AddFacilityOperationsApplication(
         this IServiceCollection services)
     {
-        services.AddScoped<IObjectMappingRule, Mapping.VenueProfileMappingRule>();
-        services.AddScoped<IObjectMappingRule, Mapping.FacilityMappingRule>();
-        services.AddScoped<IObjectMappingRule, Mapping.FacilityResourceProfileMappingRule>();
+        // NOTE: All IObjectMappingRule implementations in this assembly (VenueProfileMappingRule,
+        // FacilityMappingRule, FacilityResourceProfileMappingRule) are auto-discovered by
+        // AddAstraFlowMapper via assembly scanning. Do NOT register them manually here — that
+        // declares each mapping pair twice and fails startup with AFD301 (duplicate-pair)
+        // diagnostics. Found the hard way: `scripe new-module`/`new-feature` generate this
+        // redundant explicit registration by default (another CO-02/C-02-class generator defect —
+        // see Wave 2B Risk Register), matching neither Hrms's nor any other already-shipped
+        // module's convention.
 
         return services;
     }

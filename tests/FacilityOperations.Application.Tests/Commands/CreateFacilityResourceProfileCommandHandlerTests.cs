@@ -133,6 +133,39 @@ public sealed class CreateFacilityResourceProfileCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_ShouldRejectUsageTypeCodeExceedingColumnLength()
+    {
+        // Defense in depth: the owned-collection column is nvarchar(50); a caller reaching the
+        // command directly (bypassing ASP.NET's [MaxLength] model binding) must still be
+        // rejected with a clean validation error, never a raw SQL truncation exception.
+        var usageTypes = new[] { new UsageTypeInput(new string('a', 51), "Label") };
+        var command = ValidCommand(usageTypes: usageTypes);
+        _repository.CodeExistsAsync(_facilityId, command.Code, null, Arg.Any<CancellationToken>()).Returns(false);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.MaxLength);
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldRejectTooManyUsageTypes()
+    {
+        var usageTypes = Enumerable.Range(0, 51)
+            .Select(i => new UsageTypeInput($"code-{i}", $"Label {i}"))
+            .ToArray();
+        var command = ValidCommand(usageTypes: usageTypes);
+        _repository.CodeExistsAsync(_facilityId, command.Code, null, Arg.Any<CancellationToken>()).Returns(false);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.Range);
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task Handle_ShouldRejectDuplicateUsageTypeCodes()
     {
         var usageTypes = new[]

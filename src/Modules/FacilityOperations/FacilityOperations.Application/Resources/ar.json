@@ -24,6 +24,8 @@
     "negativeBuffer": "لا يمكن أن تكون دقائق التجهيز أو التنظيف سالبة.",
     "daysRequired": "مطلوب يوم تشغيل واحد على الأقل.",
     "usageTypeCodeAndLabelRequired": "كل نوع استخدام يحتاج إلى رمز وتسمية.",
-    "usageTypeCodeDuplicated": "رمز نوع الاستخدام '{code}' مكرر."
+    "usageTypeCodeDuplicated": "رمز نوع الاستخدام '{code}' مكرر.",
+    "usageTypeTooLong": "رمز نوع الاستخدام أو تسميته يتجاوز الحد الأقصى للطول.",
+    "tooManyUsageTypes": "لا يمكن أن يحتوي ملف تعريف المورد على أكثر من {max} نوع استخدام."
   }
 }

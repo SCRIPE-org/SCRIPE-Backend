@@ -24,6 +24,8 @@
     "negativeBuffer": "Setup and cleanup buffer minutes cannot be negative.",
     "daysRequired": "At least one operating day is required.",
     "usageTypeCodeAndLabelRequired": "Each usage type needs both a code and a label.",
-    "usageTypeCodeDuplicated": "Usage type code '{code}' is listed more than once."
+    "usageTypeCodeDuplicated": "Usage type code '{code}' is listed more than once.",
+    "usageTypeTooLong": "Usage type code or label exceeds the maximum length.",
+    "tooManyUsageTypes": "A resource profile may have at most {max} usage types."
   }
 }

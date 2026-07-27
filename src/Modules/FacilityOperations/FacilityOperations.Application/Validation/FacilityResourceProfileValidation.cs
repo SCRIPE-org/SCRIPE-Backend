@@ -68,9 +68,30 @@ public static class FacilityResourceProfileValidation
         };
     }
 
+    /// <summary>Matches FacilityResourceUsageType's owned-collection column sizes exactly (FacilityResourceProfileConfiguration).</summary>
+    private const int UsageTypeCodeMaxLength = 50;
+    private const int UsageTypeLabelMaxLength = 200;
+
+    /// <summary>
+    /// Defense in depth: ASP.NET model binding already rejects an oversized request via
+    /// UsageTypeInput's [MaxLength] attributes, but this handler-level check protects any
+    /// caller that reaches the command directly (a future non-HTTP caller, a test) from ever
+    /// hitting the database's own column-size constraint and surfacing a raw SQL truncation
+    /// error instead of a clean validation message. The count cap bounds the owned-collection
+    /// insert size against an unbounded payload.
+    /// </summary>
+    private const int MaxUsageTypesPerProfile = 50;
+
     public static Result<List<FacilityResourceUsageType>> BuildUsageTypes(
         IReadOnlyList<UsageTypeInput> inputs, ILocalizer l)
     {
+        if (inputs.Count > MaxUsageTypesPerProfile)
+        {
+            return Error.Validation(
+                ErrorCodes.Range,
+                l["operatingPolicy.tooManyUsageTypes", new { max = MaxUsageTypesPerProfile }]);
+        }
+
         var seenCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var result = new List<FacilityResourceUsageType>();
 
@@ -79,6 +100,11 @@ public static class FacilityResourceProfileValidation
             if (string.IsNullOrWhiteSpace(input.Code) || string.IsNullOrWhiteSpace(input.Label))
             {
                 return Error.Validation(ErrorCodes.Required, l["operatingPolicy.usageTypeCodeAndLabelRequired"]);
+            }
+
+            if (input.Code.Length > UsageTypeCodeMaxLength || input.Label.Length > UsageTypeLabelMaxLength)
+            {
+                return Error.Validation(ErrorCodes.MaxLength, l["operatingPolicy.usageTypeTooLong"]);
             }
 
             if (!seenCodes.Add(input.Code))
