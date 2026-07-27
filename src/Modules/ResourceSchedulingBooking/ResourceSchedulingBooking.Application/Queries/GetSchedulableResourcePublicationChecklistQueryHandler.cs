@@ -1,0 +1,65 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using AstraFlow.Mediator;
+using ResourceSchedulingBooking.Domain.Interfaces;
+
+namespace ResourceSchedulingBooking.Application.Queries;
+
+/// <summary>Handler for GetSchedulableResourcePublicationChecklistQuery.</summary>
+public sealed class GetSchedulableResourcePublicationChecklistQueryHandler
+    : IRequestHandler<GetSchedulableResourcePublicationChecklistQuery, Result<PublicationChecklistReport>>
+{
+    private readonly ISchedulableResourceRepository _repository;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly IFacilityResourceProfileReader _profileReader;
+    private readonly ICurrentUser _currentUser;
+    private readonly ILocalizer _l;
+
+    public GetSchedulableResourcePublicationChecklistQueryHandler(
+        ISchedulableResourceRepository repository,
+        IIdEncryptionService idEncryption,
+        IFacilityResourceProfileReader profileReader,
+        ICurrentUser currentUser,
+        ILocalizer localizer)
+    {
+        _repository = repository;
+        _idEncryption = idEncryption;
+        _profileReader = profileReader;
+        _currentUser = currentUser;
+        _l = localizer;
+    }
+
+    public async Task<Result<PublicationChecklistReport>> Handle(
+        GetSchedulableResourcePublicationChecklistQuery request, CancellationToken ct)
+    {
+        var tenantId = _currentUser.EffectiveTenantId;
+        if (!tenantId.HasValue)
+        {
+            return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
+        }
+
+        var id = _idEncryption.Decrypt(request.Id);
+        if (id == Guid.Empty)
+        {
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("schedulableResource") }]);
+        }
+
+        var entity = await _repository.GetByIdAsync(id, ct);
+        if (entity == null || entity.IsDeleted)
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("schedulableResource"));
+        }
+
+        var profileResult = await _profileReader.GetByIdAsync(tenantId.Value, entity.FacilityResourceProfileId, ct);
+
+        // Slice A simplification: "at least one child" (not filtered by archived state) —
+        // see PublicationChecklistEvaluator's doc comment.
+        var hasChildren = entity.IsComposite && await _repository.HasChildrenAsync(id, ct);
+
+        return PublicationChecklistEvaluator.Evaluate(
+            entity, profileResult.IsSuccess ? profileResult.Value : null, hasChildren, _l);
+    }
+}

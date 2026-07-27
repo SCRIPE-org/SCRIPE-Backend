@@ -40,6 +40,13 @@ public sealed class CrossModuleReaderFailClosedTests
     }
 
     [Fact]
+    public void IFacilityResourceProfileReader_HasExactlyOneImplementationAndItIsNotANoOp()
+    {
+        AssertExactlyOneRealImplementation<IFacilityResourceProfileReader>(
+            typeof(FacilityOperations.Infrastructure.CrossModule.FacilityResourceProfileReader));
+    }
+
+    [Fact]
     public void IAnalyticsRecorder_MayHaveAnApprovedNoOpAlongsideTheRealImplementation()
     {
         var candidates = TypesImplementing<IAnalyticsRecorder>(

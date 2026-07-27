@@ -61,10 +61,12 @@ public sealed class FeatureGatePolicyTests
     [Fact]
     public void AssembliesToScan_IncludesEveryCurrentlyKnownApplicationAssembly()
     {
-        // The 14 assemblies the old hand-kept list carried, plus Analytics.Application,
-        // which the old list silently omitted. If a ProjectReference is ever removed, or
-        // a module's Application assembly stops ending in ".Application", this test fails
-        // immediately instead of the command silently escaping the gate-policy scan.
+        // The 14 assemblies the old hand-kept list carried, plus Analytics.Application
+        // (which the old list silently omitted) and FacilityOperations.Application /
+        // ResourceSchedulingBooking.Application (added at their Slice A module-creation
+        // checkpoint). If a ProjectReference is ever removed, or a module's Application
+        // assembly stops ending in ".Application", this test fails immediately instead of
+        // the command silently escaping the gate-policy scan.
         var expectedNames = new[]
         {
             "Core.Application",
@@ -82,6 +84,8 @@ public sealed class FeatureGatePolicyTests
             "Plugins.Application",
             "Marketplace.Application",
             "Analytics.Application",
+            "FacilityOperations.Application",
+            "ResourceSchedulingBooking.Application",
         };
 
         var discoveredNames = AssembliesToScan.Select(a => a.GetName().Name).ToHashSet();

@@ -65,6 +65,10 @@
     <ProjectReference Include="..\..\Modules\WorkManagement\WorkManagement.Application\WorkManagement.Application.csproj" />
       <ProjectReference Include="..\..\Modules\Analytics\Analytics.Infrastructure\Analytics.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\Analytics\Analytics.Application\Analytics.Application.csproj" />
+      <ProjectReference Include="..\..\Modules\FacilityOperations\FacilityOperations.Infrastructure\FacilityOperations.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\FacilityOperations\FacilityOperations.Application\FacilityOperations.Application.csproj" />
+      <ProjectReference Include="..\..\Modules\ResourceSchedulingBooking\ResourceSchedulingBooking.Infrastructure\ResourceSchedulingBooking.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\ResourceSchedulingBooking\ResourceSchedulingBooking.Application\ResourceSchedulingBooking.Application.csproj" />
   </ItemGroup>
 
 </Project>

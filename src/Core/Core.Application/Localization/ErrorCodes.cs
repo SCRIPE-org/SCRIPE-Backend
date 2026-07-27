@@ -59,6 +59,9 @@ public static class ErrorCodes
     /// <summary>Concurrency conflict during update</summary>
     public const string ConcurrencyConflict = "ENTITY_CONCURRENCY_CONFLICT";
 
+    /// <summary>Cannot delete or archive an entity while it still owns active child records</summary>
+    public const string HasDependentChildren = "ENTITY_HAS_DEPENDENT_CHILDREN";
+
     // ──────────────────────────────────────────────
     //  Validation
     // ──────────────────────────────────────────────
@@ -92,6 +95,9 @@ public static class ErrorCodes
 
     /// <summary>Timezone id is not a recognized IANA identifier</summary>
     public const string InvalidTimezone = "VALIDATION_INVALID_TIMEZONE";
+
+    /// <summary>Assigning this parent would create a composition cycle (a resource cannot be its own ancestor)</summary>
+    public const string CompositionCycle = "VALIDATION_COMPOSITION_CYCLE";
 
     // ──────────────────────────────────────────────
     //  Password

@@ -63,6 +63,8 @@ services:
       - ServiceDiscovery__Services__CustomFields=http://custom-fields:8080
       - ServiceDiscovery__Services__WorkManagement=http://work-management:8080
       - ServiceDiscovery__Services__Analytics=http://analytics:8080
+      - ServiceDiscovery__Services__FacilityOperations=http://facility-operations:8080
+      - ServiceDiscovery__Services__ResourceSchedulingBooking=http://resource-scheduling-booking:8080
       # Observability: send telemetry to Aspire Dashboard
       - Observability__OtlpEndpoint=http://aspire-dashboard:18889
     depends_on:
@@ -389,6 +391,50 @@ services:
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
       - Database__Modules__Analytics__ConnectionString=Server=host.docker.internal\SEIF;Database=Analytics;User Id=sa;Password=15987412;TrustServerCertificate=True;
+    depends_on:
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - scripe-network
+
+
+ # ── FacilityOperations Module -- Port 5017 (uses SQL Server) ──
+  facility-operations:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "5017:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - MODULE_NAME=FacilityOperations
+      - Cache__RedisConnectionString=redis:6379
+      - EventBus__RabbitMqHost=rabbitmq
+      - Database__Modules__FacilityOperations__ConnectionString=Server=host.docker.internal\SEIF;Database=FacilityOperations;User Id=sa;Password=15987412;TrustServerCertificate=True;
+    depends_on:
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - scripe-network
+
+
+ # ── ResourceSchedulingBooking Module -- Port 5018 (uses SQL Server) ──
+  resource-scheduling-booking:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "5018:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - MODULE_NAME=ResourceSchedulingBooking
+      - Cache__RedisConnectionString=redis:6379
+      - EventBus__RabbitMqHost=rabbitmq
+      - Database__Modules__ResourceSchedulingBooking__ConnectionString=Server=host.docker.internal\SEIF;Database=ResourceSchedulingBooking;User Id=sa;Password=15987412;TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
