@@ -1,4 +1,5 @@
 using Compliance.Infrastructure.Persistence.Seeding;
+using Core.Infrastructure.Architecture;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -9,18 +10,22 @@ namespace Compliance.Infrastructure.Persistence;
 
 /// <summary>
 /// Compliance module startup seeder — applies pending migrations and seeds foundational metadata.
-/// Registered as IHostedService so it runs before the app starts accepting requests.
+/// Registered as IModuleSeeder and IHostedService so it runs during application startup or CLI database seeding.
 /// </summary>
 public class ComplianceStartupSeeder(
     IServiceProvider serviceProvider,
     ILogger<ComplianceStartupSeeder> logger,
-    IConfiguration configuration,
-    IHostApplicationLifetime lifetime
-) : IHostedService
+    IConfiguration configuration
+) : IModuleSeeder, IHostedService
 {
-    public async Task StartAsync(CancellationToken ct)
+    public string ModuleName => "Compliance";
+    public int Order => 20;
+
+    public async Task SeedAsync(IServiceProvider sp, CancellationToken ct = default)
     {
-        using var scope = serviceProvider.CreateScope();
+        if (ct.IsCancellationRequested) return;
+
+        using var scope = sp.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<ComplianceDbContext>();
 
         logger.LogInformation("Applying pending Compliance migrations...");
@@ -28,11 +33,37 @@ public class ComplianceStartupSeeder(
         {
             await context.Database.MigrateAsync(ct);
         }
+        catch (OperationCanceledException)
+        {
+            logger.LogWarning("Compliance migration application canceled due to host shutdown.");
+            return;
+        }
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Warning: Failed to apply pending Compliance migrations automatically. Proceeding with seeding...");
         }
 
+        if (ct.IsCancellationRequested) return;
+
+        logger.LogInformation("Seeding foundational Compliance metadata...");
+        try
+        {
+            await SeedFoundationalDataAsync(context, ct);
+            logger.LogInformation("Compliance startup seeding complete ✅");
+        }
+        catch (OperationCanceledException)
+        {
+            logger.LogWarning("Compliance data seeding canceled due to host shutdown.");
+        }
+    }
+
+    public Task SeedDevAsync(IServiceProvider sp, CancellationToken ct = default)
+    {
+        return SeedAsync(sp, ct);
+    }
+
+    public async Task StartAsync(CancellationToken ct)
+    {
         var isCliSeedMode = System.Array.Exists(
             System.Environment.GetCommandLineArgs(),
             arg => arg.StartsWith("--seed", System.StringComparison.OrdinalIgnoreCase)
@@ -44,22 +75,13 @@ public class ComplianceStartupSeeder(
         if (!isSeedingEnabled)
         {
             logger.LogInformation("Database seeding is disabled in configuration. Skipping Compliance data seed.");
-            if (isCliSeedMode)
-            {
-                lifetime.StopApplication();
-            }
             return;
         }
 
-        logger.LogInformation("Seeding foundational Compliance metadata...");
-        await SeedFoundationalDataAsync(context, ct);
-
-        logger.LogInformation("Compliance startup seeding complete ✅");
-
-        if (isCliSeedMode)
+        // In CLI seed mode, DatabaseSeeder orchestrates calling IModuleSeeder.SeedAsync
+        if (!isCliSeedMode)
         {
-            logger.LogInformation("CLI seed operation finished in Compliance module. Shutting down host...");
-            lifetime.StopApplication();
+            await SeedAsync(serviceProvider, ct);
         }
     }
 

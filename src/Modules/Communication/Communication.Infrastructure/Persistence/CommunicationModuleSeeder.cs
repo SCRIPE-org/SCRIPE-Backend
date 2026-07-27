@@ -24,20 +24,29 @@ public class CommunicationModuleSeeder : IModuleSeeder, IHostedService
 
     public async Task SeedAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
     {
+        if (ct.IsCancellationRequested) return;
+
         var logger = serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("CommunicationSeeder");
 
-        using var scope = serviceProvider.CreateScope();
-        var context = scope.ServiceProvider.GetRequiredService<CommunicationDbContext>();
+        try
+        {
+            using var scope = serviceProvider.CreateScope();
+            var context = scope.ServiceProvider.GetRequiredService<CommunicationDbContext>();
 
-        logger.LogInformation("Applying pending Communication migrations...");
-        await context.Database.MigrateAsync(ct);
+            logger.LogInformation("Applying pending Communication migrations...");
+            await context.Database.MigrateAsync(ct);
 
-        // Seed message templates using Scripe brand theme settings
-        var tenancySettings = scope.ServiceProvider.GetRequiredService<Microsoft.Extensions.Options.IOptions<Core.Application.Settings.TenancySettings>>().Value;
-        var emailLogoUrl = Core.Application.Emails.ScripeEmailTheme.LogoUrl(tenancySettings.FrontendBaseUrl);
-        await Seeding.MessageTemplateSeeder.SeedIfEmptyAsync(context, logger, ct, emailLogoUrl);
+            // Seed message templates using Scripe brand theme settings
+            var tenancySettings = scope.ServiceProvider.GetRequiredService<Microsoft.Extensions.Options.IOptions<Core.Application.Settings.TenancySettings>>().Value;
+            var emailLogoUrl = Core.Application.Emails.ScripeEmailTheme.LogoUrl(tenancySettings.FrontendBaseUrl);
+            await Seeding.MessageTemplateSeeder.SeedIfEmptyAsync(context, logger, ct, emailLogoUrl);
 
-        logger.LogInformation("Communication seeding complete ✅");
+            logger.LogInformation("Communication seeding complete ✅");
+        }
+        catch (OperationCanceledException)
+        {
+            logger.LogWarning("Communication seeding operation was canceled due to host shutdown.");
+        }
     }
 
     public Task SeedDevAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
@@ -46,6 +55,19 @@ public class CommunicationModuleSeeder : IModuleSeeder, IHostedService
     }
 
     // ─── IHostedService Implementation ───
-    public Task StartAsync(CancellationToken cancellationToken) => SeedAsync(_serviceProvider, cancellationToken);
+    public async Task StartAsync(CancellationToken cancellationToken)
+    {
+        var isCliSeedMode = System.Array.Exists(
+            System.Environment.GetCommandLineArgs(),
+            arg => arg.StartsWith("--seed", System.StringComparison.OrdinalIgnoreCase)
+        );
+
+        // In CLI seed mode, DatabaseSeeder orchestrates calling IModuleSeeder.SeedAsync
+        if (!isCliSeedMode)
+        {
+            await SeedAsync(_serviceProvider, cancellationToken);
+        }
+    }
+
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }

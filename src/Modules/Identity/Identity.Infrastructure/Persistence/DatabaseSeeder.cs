@@ -172,32 +172,41 @@ public class DatabaseSeeder : IHostedService
             );
             foreach (var moduleSeeder in moduleSeeders)
             {
+                if (cancellationToken.IsCancellationRequested) break;
+
                 _logger.LogInformation(
                     "Executing module seeder: {ModuleName} (Order: {Order})...",
                     moduleSeeder.ModuleName,
                     moduleSeeder.Order
                 );
-                await moduleSeeder.SeedAsync(scope.ServiceProvider, cancellationToken);
+                try
+                {
+                    await moduleSeeder.SeedAsync(scope.ServiceProvider, cancellationToken);
+                }
+                catch (OperationCanceledException)
+                {
+                    _logger.LogWarning(
+                        "Module seeder {ModuleName} execution was canceled.",
+                        moduleSeeder.ModuleName
+                    );
+                    break;
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(
+                        ex,
+                        "Module seeder {ModuleName} failed during execution.",
+                        moduleSeeder.ModuleName
+                    );
+                }
             }
         }
 
         _logger.LogInformation("Database seeding complete");
 
-        // Dev-only seeder — DISABLED (uncomment to seed massive dev data)
-        // if (_environment.IsDevelopment())
-        // {
-        //     _logger.LogInformation("Development environment detected — running DevSeeder...");
-        //     await DevSeeder.SeedAsync(
-        //         context, passwordHasher, allPermissions, _logger, cancellationToken
-        //     );
-        // }
-
-        _logger.LogInformation("Database seeding complete");
-
         if (isCliSeedMode)
         {
-            _logger.LogInformation("CLI seed operation finished. Shutting down server host...");
-            _lifetime.StopApplication();
+            _logger.LogInformation("CLI seed operation finished.");
         }
     }
 

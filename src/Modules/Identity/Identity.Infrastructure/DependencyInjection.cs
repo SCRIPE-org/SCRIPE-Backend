@@ -500,8 +500,9 @@ public static class DependencyInjection
         // Register Identity feature provider — owns Identity.* and Tenancy.* features
         services.AddSingleton<IModuleFeatureProvider, IdentityFeatureProvider>();
 
-        // Register Database Seeder (runs on startup)
-        services.AddHostedService<DatabaseSeeder>();
+        // Register Database Seeder (runs on startup or CLI seed command)
+        services.AddSingleton<DatabaseSeeder>();
+        services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<DatabaseSeeder>());
 
 
 
