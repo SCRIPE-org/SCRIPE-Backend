@@ -1,0 +1,29 @@
+{
+  "validation": {
+    "required": "{field} is required",
+    "maxLength": "{field} must not exceed {max} characters",
+    "minLength": "{field} must be at least {min} characters"
+  },
+  "entity": {
+    "notFound": "{entity} not found",
+    "alreadyExists": "{entity} already exists",
+    "createSuccess": "{entity} created successfully",
+    "updateSuccess": "{entity} updated successfully",
+    "deleteSuccess": "{entity} deleted successfully"
+  },
+  "venueProfile": {
+    "hasFacilities": "This venue still has facilities registered under it and cannot be deleted."
+  },
+  "facility": {
+    "hasResourceProfiles": "This facility still has resource profiles registered under it and cannot be deleted.",
+    "quotaExceeded": "The tenant's maximum number of facilities has been reached."
+  },
+  "operatingPolicy": {
+    "hoursRequired": "Opening and closing times are required when a timezone is set.",
+    "opensBeforeCloses": "The opening time must be before the closing time.",
+    "negativeBuffer": "Setup and cleanup buffer minutes cannot be negative.",
+    "daysRequired": "At least one operating day is required.",
+    "usageTypeCodeAndLabelRequired": "Each usage type needs both a code and a label.",
+    "usageTypeCodeDuplicated": "Usage type code '{code}' is listed more than once."
+  }
+}

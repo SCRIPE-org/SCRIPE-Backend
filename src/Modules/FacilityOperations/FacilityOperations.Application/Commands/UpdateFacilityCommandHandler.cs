@@ -1,0 +1,58 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using AstraFlow.Mediator;
+using FacilityOperations.Application.Abstractions;
+using FacilityOperations.Domain.Interfaces;
+
+namespace FacilityOperations.Application.Commands;
+
+/// <summary>Handler for UpdateFacilityCommand.</summary>
+public sealed class UpdateFacilityCommandHandler : IRequestHandler<UpdateFacilityCommand, Result>
+{
+    private readonly IFacilityRepository _repository;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly IFacilityOperationsUnitOfWork _unitOfWork;
+    private readonly ILocalizer _l;
+
+    public UpdateFacilityCommandHandler(
+        IFacilityRepository repository,
+        IIdEncryptionService idEncryption,
+        IFacilityOperationsUnitOfWork unitOfWork,
+        ILocalizer localizer)
+    {
+        _repository = repository;
+        _idEncryption = idEncryption;
+        _unitOfWork = unitOfWork;
+        _l = localizer;
+    }
+
+    public async Task<Result> Handle(UpdateFacilityCommand request, CancellationToken ct)
+    {
+        var id = _idEncryption.Decrypt(request.Id);
+        if (id == Guid.Empty)
+        {
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("facility") }]);
+        }
+
+        var entity = await _repository.GetByIdAsync(id, ct);
+        if (entity == null || entity.IsDeleted)
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("facility"));
+        }
+
+        if (await _repository.CodeExistsAsync(entity.VenueProfileId, request.Code, id, ct))
+        {
+            return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("facility"));
+        }
+
+        entity.Code = request.Code;
+        entity.Name = request.Name;
+        entity.Description = request.Description;
+
+        await _unitOfWork.SaveChangesAsync(ct);
+        return Result.Success();
+    }
+}

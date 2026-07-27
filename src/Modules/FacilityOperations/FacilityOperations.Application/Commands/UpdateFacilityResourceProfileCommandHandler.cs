@@ -1,0 +1,76 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using AstraFlow.Mediator;
+using FacilityOperations.Application.Abstractions;
+using FacilityOperations.Application.Validation;
+using FacilityOperations.Domain.Interfaces;
+
+namespace FacilityOperations.Application.Commands;
+
+/// <summary>Handler for UpdateFacilityResourceProfileCommand.</summary>
+public sealed class UpdateFacilityResourceProfileCommandHandler : IRequestHandler<UpdateFacilityResourceProfileCommand, Result>
+{
+    private readonly IFacilityResourceProfileRepository _repository;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly IFacilityOperationsUnitOfWork _unitOfWork;
+    private readonly ILocalizer _l;
+
+    public UpdateFacilityResourceProfileCommandHandler(
+        IFacilityResourceProfileRepository repository,
+        IIdEncryptionService idEncryption,
+        IFacilityOperationsUnitOfWork unitOfWork,
+        ILocalizer localizer)
+    {
+        _repository = repository;
+        _idEncryption = idEncryption;
+        _unitOfWork = unitOfWork;
+        _l = localizer;
+    }
+
+    public async Task<Result> Handle(UpdateFacilityResourceProfileCommand request, CancellationToken ct)
+    {
+        var id = _idEncryption.Decrypt(request.Id);
+        if (id == Guid.Empty)
+        {
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("facilityResourceProfile") }]);
+        }
+
+        var entity = await _repository.GetByIdAsync(id, ct);
+        if (entity == null || entity.IsDeleted)
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("facilityResourceProfile"));
+        }
+
+        if (await _repository.CodeExistsAsync(entity.FacilityId, request.Code, id, ct))
+        {
+            return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("facilityResourceProfile"));
+        }
+
+        var policyResult = FacilityResourceProfileValidation.BuildOperatingPolicy(
+            request.TimeZoneId, request.Days, request.OpensAt, request.ClosesAt,
+            request.SetupBufferMinutes, request.CleanupBufferMinutes, _l);
+        if (!policyResult.IsSuccess)
+        {
+            return policyResult.Error;
+        }
+
+        var usageTypesResult = FacilityResourceProfileValidation.BuildUsageTypes(request.UsageTypes, _l);
+        if (!usageTypesResult.IsSuccess)
+        {
+            return usageTypesResult.Error;
+        }
+
+        entity.Code = request.Code;
+        entity.Name = request.Name;
+        entity.Description = request.Description;
+        entity.ResourceKindCode = request.ResourceKindCode;
+        entity.OperatingPolicy = policyResult.Value;
+        entity.UsageTypes = usageTypesResult.Value;
+
+        await _unitOfWork.SaveChangesAsync(ct);
+        return Result.Success();
+    }
+}
