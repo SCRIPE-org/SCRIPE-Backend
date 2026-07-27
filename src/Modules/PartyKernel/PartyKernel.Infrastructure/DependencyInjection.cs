@@ -1,6 +1,7 @@
 using PartyKernel.Infrastructure.Persistence.Repositories;
 using PartyKernel.Domain.Interfaces;
 using Core.Domain.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Abstractions.Seeding;
 using Core.Infrastructure;
 using Core.Infrastructure.Architecture;
@@ -10,6 +11,7 @@ using Core.Infrastructure.Persistence;
 using PartyKernel.Application;
 using PartyKernel.Application.Abstractions;
 using PartyKernel.Infrastructure.BackgroundJobs;
+using PartyKernel.Infrastructure.CrossModule;
 using PartyKernel.Infrastructure.Providers;
 using PartyKernel.Infrastructure.Persistence;
 using Microsoft.Extensions.Configuration;
@@ -68,6 +70,9 @@ public static class DependencyInjection
         services.AddSingleton<IModuleFeatureProvider, PartyKernelFeatureProvider>();
 
         services.AddScoped<IPartyRepository, PartyRepository>();
+
+        // Cross-module read contract (D-12/D-25): mandatory, no permissive no-op default.
+        services.AddScoped<IPartyReader, PartyReader>();
         services.AddScoped<IPartyPersonRepository, PartyPersonRepository>();
         services.AddScoped<IPartyOrganizationRepository, PartyOrganizationRepository>();
         services.AddScoped<IPartyRoleRepository, PartyRoleRepository>();

@@ -1,4 +1,5 @@
 using Core.Domain.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Abstractions.Seeding;
 using Core.Infrastructure;
 using Core.Infrastructure.Architecture;
@@ -7,7 +8,6 @@ using Core.Infrastructure.Database;
 using Core.Infrastructure.Persistence;
 using Analytics.Application;
 using Analytics.Application.Abstractions;
-using Analytics.Application.Recording;
 using Analytics.Domain.Interfaces;
 using Analytics.Infrastructure.Providers;
 using Analytics.Infrastructure.Persistence;

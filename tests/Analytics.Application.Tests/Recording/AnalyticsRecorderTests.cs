@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Analytics.Application.Abstractions;
-using Analytics.Application.Recording;
 using Analytics.Domain.Entities;
 using Analytics.Domain.Interfaces;
 using Analytics.Infrastructure.Recording;

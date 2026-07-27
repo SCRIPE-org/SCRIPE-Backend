@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text.Json;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Seeding;
@@ -15,23 +17,80 @@ namespace Core.Application.Tests;
 
 public sealed class FeatureGatePolicyTests
 {
-    private static readonly List<Assembly> AssembliesToScan = new()
+    /// <summary>
+    /// Deterministic discovery (Wave 2B Slice 0, D-07/R-08): every module's Application
+    /// assembly is already a direct <c>ProjectReference</c> of this test project (needed
+    /// for the <see cref="IModuleFeatureProvider"/> scan below). Reusing that MSBuild-known
+    /// reference set instead of a hand-kept list means a module can no longer be silently
+    /// omitted from the gate-policy scan by a forgotten manual edit — there is no list left
+    /// to forget. `Analytics.Application`, previously missing from the old hand-kept list,
+    /// is included automatically because it is already referenced.
+    ///
+    /// Read from this test assembly's own <c>.deps.json</c> (always emitted next to the
+    /// test DLL) rather than <see cref="Assembly.GetReferencedAssemblies"/>: the .NET
+    /// compiler only lists an assembly in the compiled manifest if some type from it is
+    /// actually used in code, so a <c>ProjectReference</c> nobody references by name
+    /// would silently disappear from that API. <c>deps.json</c> reflects the full
+    /// MSBuild reference graph regardless of code usage — matching every
+    /// <c>&lt;ProjectReference&gt;</c> in this project's <c>.csproj</c>, one-for-one.
+    /// </summary>
+    private static readonly List<Assembly> AssembliesToScan = DiscoverApplicationAssemblies();
+
+    private static List<Assembly> DiscoverApplicationAssemblies()
     {
-        typeof(Core.Application.Common.FeatureGatePolicyRegistry).Assembly,
-        typeof(Identity.Application.Commands.User.RegisterUserCommand).Assembly,
-        typeof(Media.Application.Commands.UploadChunkCommand).Assembly,
-        typeof(Entitlements.Application.Commands.Editions.CreateEdition.CreateEditionCommand).Assembly,
-        typeof(Compliance.Application.Commands.Reports.GenerateComplianceReportCommand).Assembly,
-        typeof(Hrms.Application.Commands.CreateStaffMemberCommand).Assembly,
-        typeof(OrganizationCore.Application.Commands.CreateBranchCommand).Assembly,
-        typeof(PartyKernel.Application.Commands.CreatePartyCommand).Assembly,
-        typeof(CustomFields.Application.Commands.CreateCustomFieldCommand).Assembly,
-        typeof(WorkManagement.Application.Commands.CreateWorkItemCommand).Assembly,
-        typeof(Integrations.Application.Commands.CreateApiKeyCommand).Assembly,
-        typeof(Communication.Application.Commands.Send.SendEmailCommand).Assembly,
-        typeof(Plugins.Application.Commands.ActivatePlugin.ActivatePluginCommand).Assembly,
-        typeof(Marketplace.Application.Commands.ProcessPayoutCommand).Assembly,
-    };
+        var testAssemblyName = Assembly.GetExecutingAssembly().GetName().Name;
+        var depsJsonPath = Path.Combine(AppContext.BaseDirectory, $"{testAssemblyName}.deps.json");
+
+        using var stream = File.OpenRead(depsJsonPath);
+        using var doc = JsonDocument.Parse(stream);
+
+        return doc.RootElement
+            .GetProperty("libraries")
+            .EnumerateObject()
+            // Project references are marked "type": "project"; NuGet packages
+            // (e.g. "Microsoft.Extensions.AmbientMetadata.Application") are "package"
+            // and must not be mistaken for a module Application assembly.
+            .Where(lib => lib.Value.TryGetProperty("type", out var type) && type.GetString() == "project")
+            .Select(lib => lib.Name.Split('/')[0])
+            .Where(name => name.EndsWith(".Application", StringComparison.Ordinal))
+            .Distinct()
+            .Select(Assembly.Load)
+            .ToList();
+    }
+
+    [Fact]
+    public void AssembliesToScan_IncludesEveryCurrentlyKnownApplicationAssembly()
+    {
+        // The 14 assemblies the old hand-kept list carried, plus Analytics.Application,
+        // which the old list silently omitted. If a ProjectReference is ever removed, or
+        // a module's Application assembly stops ending in ".Application", this test fails
+        // immediately instead of the command silently escaping the gate-policy scan.
+        var expectedNames = new[]
+        {
+            "Core.Application",
+            "Identity.Application",
+            "Media.Application",
+            "Entitlements.Application",
+            "Compliance.Application",
+            "Hrms.Application",
+            "OrganizationCore.Application",
+            "PartyKernel.Application",
+            "CustomFields.Application",
+            "WorkManagement.Application",
+            "Integrations.Application",
+            "Communication.Application",
+            "Plugins.Application",
+            "Marketplace.Application",
+            "Analytics.Application",
+        };
+
+        var discoveredNames = AssembliesToScan.Select(a => a.GetName().Name).ToHashSet();
+        var missing = expectedNames.Where(n => !discoveredNames.Contains(n)).ToList();
+
+        missing.Should().BeEmpty(
+            "the deterministic discovery mechanism must include every currently known " +
+            "module Application assembly: " + string.Join(", ", missing));
+    }
 
     [Fact]
     public void AllCommands_MustBeGatedOrExplicitlyExcluded()

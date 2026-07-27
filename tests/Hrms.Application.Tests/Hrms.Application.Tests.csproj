@@ -26,6 +26,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Core/Core.Application/Core.Application.csproj" />
     <ProjectReference Include="../../src/Modules/Hrms/Hrms.Application/Hrms.Application.csproj" />
+    <ProjectReference Include="../../src/Modules/Hrms/Hrms.Infrastructure/Hrms.Infrastructure.csproj" />
     <ProjectReference Include="../TestCommon/TestCommon.csproj" />
   </ItemGroup>
 

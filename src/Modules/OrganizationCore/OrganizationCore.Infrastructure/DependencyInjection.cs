@@ -1,6 +1,7 @@
 using OrganizationCore.Infrastructure.Persistence.Repositories;
 using OrganizationCore.Domain.Interfaces;
 using Core.Domain.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Abstractions.Seeding;
 using Core.Infrastructure;
 using Core.Infrastructure.Architecture;
@@ -10,6 +11,7 @@ using Core.Infrastructure.Persistence;
 using OrganizationCore.Application;
 using OrganizationCore.Application.Abstractions;
 using OrganizationCore.Infrastructure.BackgroundJobs;
+using OrganizationCore.Infrastructure.CrossModule;
 using OrganizationCore.Infrastructure.Providers;
 using OrganizationCore.Infrastructure.Persistence;
 using Microsoft.Extensions.Configuration;
@@ -71,6 +73,9 @@ public static class DependencyInjection
         services.AddScoped<IBusinessUnitRepository, BusinessUnitRepository>();
         services.AddScoped<IBranchRepository, BranchRepository>();
         services.AddScoped<ISiteRepository, SiteRepository>();
+
+        // Cross-module read contract (D-12/D-25): mandatory, no permissive no-op default.
+        services.AddScoped<ISiteReader, SiteReader>();
         services.AddScoped<IDepartmentRepository, DepartmentRepository>();
         services.AddScoped<ITeamRepository, TeamRepository>();
 

@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.Abstractions.Seeding;
 using Core.Domain.Abstractions;
 using Core.Infrastructure;
@@ -9,6 +10,7 @@ using Hrms.Application;
 using Hrms.Application.Abstractions;
 using Hrms.Domain.Interfaces;
 using Hrms.Infrastructure.BackgroundJobs;
+using Hrms.Infrastructure.CrossModule;
 using Hrms.Infrastructure.Persistence;
 using Hrms.Infrastructure.Persistence.Repositories;
 using Hrms.Infrastructure.Providers;
@@ -51,6 +53,9 @@ public static class DependencyInjection
 
         // Register repositories
         services.AddScoped<IStaffMemberRepository, StaffMemberRepository>();
+
+        // Cross-module read contract (D-12/D-25): mandatory, no permissive no-op default.
+        services.AddScoped<IStaffReader, StaffReader>();
         services.AddScoped<IEmploymentRecordRepository, EmploymentRecordRepository>();
         services.AddScoped<IStaffAssignmentRepository, StaffAssignmentRepository>();
         services.AddScoped<IStaffCompetencyRepository, StaffCompetencyRepository>();

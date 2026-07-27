@@ -87,6 +87,12 @@ public static class ErrorCodes
     /// <summary>Field value must be unique</summary>
     public const string Unique = "VALIDATION_UNIQUE";
 
+    /// <summary>Local wall-clock time does not exist in the given timezone (DST spring-forward gap)</summary>
+    public const string NonexistentLocalTime = "VALIDATION_NONEXISTENT_LOCAL_TIME";
+
+    /// <summary>Timezone id is not a recognized IANA identifier</summary>
+    public const string InvalidTimezone = "VALIDATION_INVALID_TIMEZONE";
+
     // ──────────────────────────────────────────────
     //  Password
     // ──────────────────────────────────────────────
@@ -160,6 +166,9 @@ public static class ErrorCodes
 
     /// <summary>Service is temporarily unavailable</summary>
     public const string ServiceUnavailable = "SYSTEM_SERVICE_UNAVAILABLE";
+
+    /// <summary>A mandatory module dependency is not registered/deployed</summary>
+    public const string ModuleDependencyUnavailable = "SYSTEM_MODULE_DEPENDENCY_UNAVAILABLE";
 
     // ──────────────────────────────────────────────
     //  Two-Factor Authentication
