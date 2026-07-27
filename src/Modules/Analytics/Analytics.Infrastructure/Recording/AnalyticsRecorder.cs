@@ -40,6 +40,18 @@ public sealed class AnalyticsRecorder : IAnalyticsRecorder
 
     public async Task<Result<Guid>> RecordAsync(RecordAnalyticsEvent evt, CancellationToken ct = default)
     {
+        // Fail closed (D-25/R-07): every analytics event is tenant-owned under the
+        // caller's effective tenant (ContextTenantId when a system admin is acting
+        // under a drill-down, otherwise their home TenantId). The current contract
+        // gives callers no way to request a deliberately system-owned (null-tenant)
+        // event, so a missing effective tenant is always rejected rather than
+        // silently written as a null-tenant row.
+        var tenantId = _currentUser.EffectiveTenantId;
+        if (!tenantId.HasValue)
+        {
+            return Error.Unauthorized(ErrorCodes.NotAuthenticated, _l["analytics.tenantContextRequired"]);
+        }
+
         if (string.IsNullOrWhiteSpace(evt.EventName))
         {
             return Error.Validation(ErrorCodes.Required, _l["analytics.eventNameRequired"]);
@@ -76,7 +88,7 @@ public sealed class AnalyticsRecorder : IAnalyticsRecorder
         var entity = new AnalyticsEvent
         {
             Id = Guid.NewGuid(),
-            TenantId = _currentUser.TenantId,
+            TenantId = tenantId.Value,
             EventName = evt.EventName,
             SchemaVersion = evt.SchemaVersion < 1 ? 1 : evt.SchemaVersion,
             SourceModule = evt.SourceModule,

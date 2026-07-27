@@ -15,6 +15,7 @@
     "eventNameRequired": "An analytics event name is required.",
     "sourceModuleRequired": "The source module is required.",
     "unknownEntityType": "'{key}' is not a registered entity type.",
-    "invalidDateRange": "The 'from' date must not be after the 'to' date."
+    "invalidDateRange": "The 'from' date must not be after the 'to' date.",
+    "tenantContextRequired": "A tenant context is required to record an analytics event."
   }
 }

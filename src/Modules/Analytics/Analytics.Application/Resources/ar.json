@@ -15,6 +15,7 @@
     "eventNameRequired": "اسم حدث التحليلات مطلوب.",
     "sourceModuleRequired": "الوحدة المصدر مطلوبة.",
     "unknownEntityType": "'{key}' ليس نوع كيان مسجل.",
-    "invalidDateRange": "يجب ألا يكون تاريخ 'من' بعد تاريخ 'إلى'."
+    "invalidDateRange": "يجب ألا يكون تاريخ 'من' بعد تاريخ 'إلى'.",
+    "tenantContextRequired": "يلزم توفر سياق مستأجر لتسجيل حدث تحليلات."
   }
 }
