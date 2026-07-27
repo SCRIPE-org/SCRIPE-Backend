@@ -24,7 +24,8 @@
             "atLeastOneRoleOrGroup": "يجب تعيين كل مسؤول إلى دور واحد أو مجموعة مستخدمين واحدة على الأقل.",
             "positiveNumber": "{field} يجب أن يكون رقمًا موجبًا",
             "freePlanMustHaveZeroPrice": "الخطة المجانية يجب أن يكون سعرها صفرًا",
-            "invalidEnum": "قيمة غير صالحة لـ {field}"
+            "invalidEnum": "قيمة غير صالحة لـ {field}",
+            "futureDate": "{field} يجب أن يكون تاريخًا مستقبليًا"
       },
       "entity": {
             "notFound": "{entity} غير موجود",
@@ -210,7 +211,14 @@
             "currency": "العملة",
             "billingCycle": "دورة الفوترة",
             "maxUsers": "الحد الأقصى للمستخدمين",
-            "trialDays": "أيام الفترة التجريبية"
+            "trialDays": "أيام الفترة التجريبية",
+            "editionId": "معرّف الإصدار",
+            "subscriptionType": "نوع الاشتراك",
+            "expiryBehavior": "سلوك الانتهاء",
+            "promoCode": "رمز الخصم",
+            "endDate": "تاريخ الانتهاء",
+            "subscriptionId": "معرّف الاشتراك",
+            "reason": "السبب"
       },
       "plural": {
             "items": {
