@@ -17,7 +17,7 @@ namespace API.Controllers;
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
-[Route("api/v{version:apiVersion}/[controller]")]
+[Route("api/v{version:apiVersion}/custom-fields")]
 [BelongsToModule("CustomFields")]
 [Authorize]
 [AdminOnly]
@@ -29,6 +29,22 @@ public class CustomFieldsController : ControllerBase
     public CustomFieldsController(ISender mediator)
     {
         _mediator = mediator;
+    }
+
+    /// <summary>
+    /// Get all registered entity types in the system
+    /// </summary>
+    [HttpGet("entity-types")]
+    [PermissionRequired("custom-fields.view")]
+    [ProducesResponseType(typeof(IReadOnlyList<EntityTypeResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetEntityTypes(CancellationToken ct = default)
+    {
+        var query = new GetEntityTypesQuery();
+        var result = await _mediator.Send(query, ct);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
     }
 
     /// <summary>
