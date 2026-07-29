@@ -8,7 +8,6 @@ public class MergeCandidateConfiguration : IEntityTypeConfiguration<MergeCandida
 {
     public void Configure(EntityTypeBuilder<MergeCandidate> builder)
     {
-        builder.ToTable("MergeCandidates");
         builder.HasKey(e => e.Id);
 
         // Tenant-scoped query index (global tenant filter runs on every read)

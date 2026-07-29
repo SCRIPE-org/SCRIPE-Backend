@@ -8,7 +8,6 @@ public class ApiKeyConfiguration : IEntityTypeConfiguration<ApiKey>
 {
     public void Configure(EntityTypeBuilder<ApiKey> builder)
     {
-        builder.ToTable("ApiKeys");
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.Name).HasMaxLength(100).IsRequired();

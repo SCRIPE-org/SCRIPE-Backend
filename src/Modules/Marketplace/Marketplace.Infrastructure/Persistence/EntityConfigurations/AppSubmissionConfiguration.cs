@@ -14,7 +14,6 @@ public class AppSubmissionConfiguration : IEntityTypeConfiguration<AppSubmission
     /// <summary>Configures the AppSubmission table schema, type conversions, and FK relationship.</summary>
     public void Configure(EntityTypeBuilder<AppSubmission> builder)
     {
-        builder.ToTable("AppSubmissions");
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.Notes).HasMaxLength(2000);

@@ -11,8 +11,6 @@ public class DataInventoryItemConfiguration : IEntityTypeConfiguration<DataInven
 {
     public void Configure(EntityTypeBuilder<DataInventoryItem> builder)
     {
-        builder.ToTable("DataInventoryItems");
-
         builder.Property(x => x.TenantId);
         builder.Property(x => x.ModuleName).HasMaxLength(100).IsRequired();
         builder.Property(x => x.EntityName).HasMaxLength(200).IsRequired();

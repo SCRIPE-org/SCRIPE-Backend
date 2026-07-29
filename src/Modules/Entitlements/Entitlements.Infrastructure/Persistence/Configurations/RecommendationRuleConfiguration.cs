@@ -12,7 +12,6 @@ public class RecommendationRuleConfiguration : IEntityTypeConfiguration<Recommen
 {
     public void Configure(EntityTypeBuilder<RecommendationRule> builder)
     {
-        builder.ToTable("RecommendationRules");
         builder.HasKey(r => r.Id);
 
         builder.Property(r => r.Name).IsRequired().HasMaxLength(200);

@@ -8,7 +8,6 @@ public class AnalyticsEventConfiguration : IEntityTypeConfiguration<AnalyticsEve
 {
     public void Configure(EntityTypeBuilder<AnalyticsEvent> builder)
     {
-        builder.ToTable("AnalyticsEvents");
         builder.HasKey(e => e.Id);
 
         // Tenant-scoped query index (global tenant filter runs on every read).

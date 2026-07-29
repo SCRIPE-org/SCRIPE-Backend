@@ -11,7 +11,6 @@ public class MediasConfiguration : IEntityTypeConfiguration<Medias>
 {
     public void Configure(EntityTypeBuilder<Medias> builder)
     {
-        builder.ToTable("Medias");
         builder.HasKey(e => e.Id);
 
     }

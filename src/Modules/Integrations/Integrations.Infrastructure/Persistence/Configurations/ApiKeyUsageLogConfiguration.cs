@@ -8,8 +8,6 @@ public class ApiKeyUsageLogConfiguration : IEntityTypeConfiguration<ApiKeyUsageL
 {
     public void Configure(EntityTypeBuilder<ApiKeyUsageLog> builder)
     {
-        builder.ToTable("ApiKeyUsageLogs");
-
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.Endpoint).HasMaxLength(500).IsRequired();

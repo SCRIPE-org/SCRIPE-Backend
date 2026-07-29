@@ -8,8 +8,6 @@ public class ApiKeyScopeChangeLogConfiguration : IEntityTypeConfiguration<ApiKey
 {
     public void Configure(EntityTypeBuilder<ApiKeyScopeChangeLog> builder)
     {
-        builder.ToTable("ApiKeyScopeChangeLogs");
-
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.PreviousScopes).IsRequired();

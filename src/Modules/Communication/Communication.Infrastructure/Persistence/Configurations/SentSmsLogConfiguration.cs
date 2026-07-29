@@ -8,7 +8,6 @@ public class SentSmsLogConfiguration : IEntityTypeConfiguration<SentSmsLog>
 {
     public void Configure(EntityTypeBuilder<SentSmsLog> builder)
     {
-        builder.ToTable("SentSmsLogs");
         builder.HasKey(l => l.Id);
 
         builder.Property(l => l.PhoneNumber).IsRequired().HasMaxLength(50);

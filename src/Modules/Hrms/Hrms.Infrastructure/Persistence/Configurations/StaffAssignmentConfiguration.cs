@@ -8,7 +8,6 @@ public class StaffAssignmentConfiguration : IEntityTypeConfiguration<StaffAssign
 {
     public void Configure(EntityTypeBuilder<StaffAssignment> builder)
     {
-        builder.ToTable("StaffAssignments");
         builder.HasKey(e => e.Id);
 
         // Tenant-scoped query index (global tenant filter runs on every read)

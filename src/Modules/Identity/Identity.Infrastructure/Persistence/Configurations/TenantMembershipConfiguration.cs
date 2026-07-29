@@ -11,7 +11,6 @@ public class TenantMembershipConfiguration : IEntityTypeConfiguration<TenantMemb
 {
     public void Configure(EntityTypeBuilder<TenantMembership> builder)
     {
-        builder.ToTable("TenantMemberships");
         builder.HasKey(m => m.Id);
 
         builder.Property(m => m.EffectiveRoleCode).HasMaxLength(50);

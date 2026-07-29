@@ -11,8 +11,6 @@ public class RetentionPolicyConfiguration : IEntityTypeConfiguration<RetentionPo
 {
     public void Configure(EntityTypeBuilder<RetentionPolicy> builder)
     {
-        builder.ToTable("RetentionPolicies");
-
         builder.Property(x => x.Name).HasMaxLength(200).IsRequired();
         builder.Property(x => x.Description).HasMaxLength(1000);
         builder.Property(x => x.ExpiryAction).HasMaxLength(50).IsRequired();

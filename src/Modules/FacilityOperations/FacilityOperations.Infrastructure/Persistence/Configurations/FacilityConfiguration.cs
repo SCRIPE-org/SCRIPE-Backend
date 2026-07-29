@@ -8,7 +8,6 @@ public class FacilityConfiguration : IEntityTypeConfiguration<Facility>
 {
     public void Configure(EntityTypeBuilder<Facility> builder)
     {
-        builder.ToTable("Facilities");
         builder.HasKey(e => e.Id);
 
         builder.HasIndex(e => e.TenantId);

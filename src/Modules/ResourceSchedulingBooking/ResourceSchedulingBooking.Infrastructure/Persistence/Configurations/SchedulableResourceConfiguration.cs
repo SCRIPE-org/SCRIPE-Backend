@@ -8,7 +8,6 @@ public class SchedulableResourceConfiguration : IEntityTypeConfiguration<Schedul
 {
     public void Configure(EntityTypeBuilder<SchedulableResource> builder)
     {
-        builder.ToTable("SchedulableResources");
         builder.HasKey(e => e.Id);
 
         builder.HasIndex(e => e.TenantId);
@@ -30,7 +29,6 @@ public class SchedulableResourceConfiguration : IEntityTypeConfiguration<Schedul
 
         builder.OwnsOne(e => e.Capacity, cap =>
         {
-            cap.ToTable("SchedulableResources");
             // Table-split 1:1 owned type: force its shadow FK/PK to alias the owner's own "Id"
             // column rather than a distinct "SchedulableResourceId" column — otherwise EF
             // treats them as two different primary keys on the same table.

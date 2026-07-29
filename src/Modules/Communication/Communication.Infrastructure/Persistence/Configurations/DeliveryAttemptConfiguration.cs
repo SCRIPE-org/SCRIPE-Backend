@@ -8,7 +8,6 @@ public class DeliveryAttemptConfiguration : IEntityTypeConfiguration<DeliveryAtt
 {
     public void Configure(EntityTypeBuilder<DeliveryAttempt> builder)
     {
-        builder.ToTable("DeliveryAttempts");
         builder.HasKey(a => a.Id);
 
         builder.Property(a => a.ResultCode).HasMaxLength(50);

@@ -12,7 +12,6 @@ public class InvoiceLineItemConfiguration : IEntityTypeConfiguration<InvoiceLine
 {
     public void Configure(EntityTypeBuilder<InvoiceLineItem> builder)
     {
-        builder.ToTable("InvoiceLineItems");
         builder.HasKey(li => li.Id);
 
         builder.Property(li => li.Description).IsRequired().HasMaxLength(500);

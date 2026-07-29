@@ -12,7 +12,6 @@ public class EditionPriceConfiguration : IEntityTypeConfiguration<EditionPrice>
 {
     public void Configure(EntityTypeBuilder<EditionPrice> builder)
     {
-        builder.ToTable("EditionPrices");
         builder.HasKey(p => p.Id);
 
         builder.Property(p => p.Currency).HasConversion<string>().HasMaxLength(10);

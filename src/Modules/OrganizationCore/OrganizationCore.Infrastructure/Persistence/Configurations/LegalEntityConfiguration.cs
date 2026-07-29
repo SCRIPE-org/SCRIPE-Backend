@@ -8,7 +8,6 @@ public class LegalEntityConfiguration : IEntityTypeConfiguration<LegalEntity>
 {
     public void Configure(EntityTypeBuilder<LegalEntity> builder)
     {
-        builder.ToTable("LegalEntities");
         builder.HasKey(e => e.Id);
 
         // Tenant-scoped query index (global tenant filter runs on every read)

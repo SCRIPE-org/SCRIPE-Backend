@@ -11,7 +11,6 @@ public class AdminRoleConfiguration : IEntityTypeConfiguration<AdminRole>
 {
     public void Configure(EntityTypeBuilder<AdminRole> builder)
     {
-        builder.ToTable("AdminRoles");
         builder.HasKey(ar => ar.Id);
 
         builder.HasIndex(ar => new { ar.AdminId, ar.RoleId, ar.TenantId }).IsUnique();

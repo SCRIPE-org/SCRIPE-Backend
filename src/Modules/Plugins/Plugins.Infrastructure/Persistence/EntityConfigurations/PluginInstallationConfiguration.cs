@@ -9,8 +9,6 @@ public class PluginInstallationConfiguration : IEntityTypeConfiguration<PluginIn
 {
     public void Configure(EntityTypeBuilder<PluginInstallation> builder)
     {
-        builder.ToTable("PluginInstallations");
-
         builder.Property(x => x.SettingsJson);
 
         builder.HasIndex(x => new { x.TenantId, x.PluginDefinitionId }).IsUnique();

@@ -14,7 +14,6 @@ public class AppCategoryConfiguration : IEntityTypeConfiguration<AppCategory>
     /// <summary>Configures the AppCategory table schema, constraints, and unique slug index.</summary>
     public void Configure(EntityTypeBuilder<AppCategory> builder)
     {
-        builder.ToTable("AppCategories");
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.NameEn).HasMaxLength(100).IsRequired();

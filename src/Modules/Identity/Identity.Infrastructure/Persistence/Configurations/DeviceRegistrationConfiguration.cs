@@ -11,7 +11,6 @@ public class DeviceRegistrationConfiguration : IEntityTypeConfiguration<DeviceRe
 {
     public void Configure(EntityTypeBuilder<DeviceRegistration> builder)
     {
-        builder.ToTable("DeviceRegistrations");
         builder.HasKey(d => d.Id);
 
         builder.Property(d => d.DeviceIdentifier).IsRequired().HasMaxLength(200);

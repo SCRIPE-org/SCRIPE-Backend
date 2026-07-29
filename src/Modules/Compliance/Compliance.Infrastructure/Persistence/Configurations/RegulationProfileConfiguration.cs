@@ -11,8 +11,6 @@ public class RegulationProfileConfiguration : IEntityTypeConfiguration<Regulatio
 {
     public void Configure(EntityTypeBuilder<RegulationProfile> builder)
     {
-        builder.ToTable("RegulationProfiles");
-
         builder.Property(x => x.Code).HasMaxLength(50).IsRequired();
         builder.Property(x => x.Name).HasMaxLength(200).IsRequired();
         builder.Property(x => x.Jurisdiction).HasMaxLength(100);

@@ -12,7 +12,6 @@ public class TenantStripeAccountConfiguration : IEntityTypeConfiguration<TenantS
 {
     public void Configure(EntityTypeBuilder<TenantStripeAccount> builder)
     {
-        builder.ToTable("TenantStripeAccounts");
         builder.HasKey(a => a.Id);
 
         builder.Property(a => a.StripeAccountId).HasMaxLength(255).IsRequired();

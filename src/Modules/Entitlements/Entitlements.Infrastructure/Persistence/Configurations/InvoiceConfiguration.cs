@@ -12,7 +12,6 @@ public class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
 {
     public void Configure(EntityTypeBuilder<Invoice> builder)
     {
-        builder.ToTable("Invoices");
         builder.HasKey(i => i.Id);
 
         builder.Property(i => i.InvoiceNumber).IsRequired().HasMaxLength(50);

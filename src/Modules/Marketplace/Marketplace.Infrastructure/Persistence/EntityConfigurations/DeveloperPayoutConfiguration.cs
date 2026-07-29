@@ -15,8 +15,7 @@ public class DeveloperPayoutConfiguration : IEntityTypeConfiguration<DeveloperPa
     /// <summary>Configures the DeveloperPayout table schema, constraints, and FK relationship.</summary>
     public void Configure(EntityTypeBuilder<DeveloperPayout> builder)
     {
-        builder.ToTable("DeveloperPayouts");
-        builder.HasKey(x => x.Id);
+        builder.HasKey(e => e.Id);
 
         builder.Property(x => x.Amount).HasPrecision(18, 4);
         builder.Property(x => x.Currency).HasMaxLength(3);

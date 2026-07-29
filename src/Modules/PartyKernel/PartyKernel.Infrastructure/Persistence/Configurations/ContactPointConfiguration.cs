@@ -8,7 +8,6 @@ public class ContactPointConfiguration : IEntityTypeConfiguration<ContactPoint>
 {
     public void Configure(EntityTypeBuilder<ContactPoint> builder)
     {
-        builder.ToTable("ContactPoints");
         builder.HasKey(e => e.Id);
 
         // Tenant-scoped query index (global tenant filter runs on every read)

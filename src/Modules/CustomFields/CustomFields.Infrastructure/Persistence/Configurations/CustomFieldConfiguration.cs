@@ -8,7 +8,6 @@ public class CustomFieldConfiguration : IEntityTypeConfiguration<CustomField>
 {
     public void Configure(EntityTypeBuilder<CustomField> builder)
     {
-        builder.ToTable("CustomFields");
         builder.HasKey(e => e.Id);
 
         // Tenant-scoped query index (global tenant filter runs on every read).

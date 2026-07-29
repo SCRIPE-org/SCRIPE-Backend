@@ -11,7 +11,6 @@ public class QrLoginSessionConfiguration : IEntityTypeConfiguration<QrLoginSessi
 {
     public void Configure(EntityTypeBuilder<QrLoginSession> builder)
     {
-        builder.ToTable("QrLoginSessions");
         builder.HasKey(s => s.Id);
 
         builder.Property(s => s.SessionToken).IsRequired().HasMaxLength(200);

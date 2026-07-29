@@ -11,7 +11,6 @@ public class SignupTrustMarkConfiguration : IEntityTypeConfiguration<SignupTrust
 {
     public void Configure(EntityTypeBuilder<SignupTrustMark> builder)
     {
-        builder.ToTable("SignupTrustMarks");
         builder.HasKey(m => m.Id);
 
         builder.Property(m => m.Key).IsRequired().HasMaxLength(100);

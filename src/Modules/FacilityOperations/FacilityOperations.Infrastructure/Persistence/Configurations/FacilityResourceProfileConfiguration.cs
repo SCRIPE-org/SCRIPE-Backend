@@ -8,7 +8,6 @@ public class FacilityResourceProfileConfiguration : IEntityTypeConfiguration<Fac
 {
     public void Configure(EntityTypeBuilder<FacilityResourceProfile> builder)
     {
-        builder.ToTable("FacilityResourceProfiles");
         builder.HasKey(e => e.Id);
 
         builder.HasIndex(e => e.TenantId);
@@ -28,7 +27,6 @@ public class FacilityResourceProfileConfiguration : IEntityTypeConfiguration<Fac
 
         builder.OwnsOne(e => e.OperatingPolicy, op =>
         {
-            op.ToTable("FacilityResourceProfiles");
             // Table-split 1:1 owned type: force its shadow FK/PK to alias the owner's own "Id"
             // column rather than a distinct "FacilityResourceProfileId" column — otherwise EF
             // treats them as two different primary keys on the same table.
@@ -44,7 +42,6 @@ public class FacilityResourceProfileConfiguration : IEntityTypeConfiguration<Fac
 
         builder.OwnsMany(e => e.UsageTypes, ut =>
         {
-            ut.ToTable("FacilityResourceUsageTypes");
             ut.WithOwner().HasForeignKey("FacilityResourceProfileId");
             ut.Property<int>("Id");
             ut.HasKey("Id");

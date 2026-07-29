@@ -11,8 +11,6 @@ public class DsrModuleExecutionConfiguration : IEntityTypeConfiguration<DsrModul
 {
     public void Configure(EntityTypeBuilder<DsrModuleExecution> builder)
     {
-        builder.ToTable("DsrModuleExecutions");
-
         builder.Property(x => x.ModuleName).HasMaxLength(100).IsRequired();
         builder.Property(x => x.ErrorMessage).HasMaxLength(1000);
 

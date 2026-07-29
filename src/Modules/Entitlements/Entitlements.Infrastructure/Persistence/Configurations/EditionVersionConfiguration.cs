@@ -12,7 +12,6 @@ public class EditionVersionConfiguration : IEntityTypeConfiguration<EditionVersi
 {
     public void Configure(EntityTypeBuilder<EditionVersion> builder)
     {
-        builder.ToTable("EditionVersions");
         builder.HasKey(v => v.Id);
 
         builder.Property(v => v.VersionNumber).IsRequired();

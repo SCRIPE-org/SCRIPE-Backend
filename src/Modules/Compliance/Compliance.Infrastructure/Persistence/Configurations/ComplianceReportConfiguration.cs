@@ -11,8 +11,7 @@ public class ComplianceReportConfiguration : IEntityTypeConfiguration<Compliance
 {
     public void Configure(EntityTypeBuilder<ComplianceReport> builder)
     {
-        builder.ToTable("ComplianceReports");
-
+        builder.HasKey(e => e.Id);
         builder.Property(x => x.ReportType).HasMaxLength(50).IsRequired();
         builder.Property(x => x.Title).HasMaxLength(200);
         builder.Property(x => x.FileUrl).HasMaxLength(500);

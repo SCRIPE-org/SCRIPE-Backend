@@ -11,7 +11,6 @@ public class MediaFolderConfiguration : IEntityTypeConfiguration<MediaFolder>
 {
     public void Configure(EntityTypeBuilder<MediaFolder> builder)
     {
-        builder.ToTable("MediaFolders");
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.Name).HasMaxLength(200).IsRequired();

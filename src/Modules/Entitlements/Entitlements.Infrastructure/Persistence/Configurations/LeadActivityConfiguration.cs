@@ -10,8 +10,6 @@ public class LeadActivityConfiguration : IEntityTypeConfiguration<LeadActivity>
 {
     public void Configure(EntityTypeBuilder<LeadActivity> builder)
     {
-        builder.ToTable("LeadActivities");
-
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.Summary).HasMaxLength(500).IsRequired();

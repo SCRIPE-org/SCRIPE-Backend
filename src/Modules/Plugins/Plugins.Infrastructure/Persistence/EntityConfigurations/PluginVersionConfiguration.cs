@@ -9,8 +9,6 @@ public class PluginVersionConfiguration : IEntityTypeConfiguration<PluginVersion
 {
     public void Configure(EntityTypeBuilder<PluginVersion> builder)
     {
-        builder.ToTable("PluginVersions");
-
         builder.Property(x => x.Version).HasMaxLength(50).IsRequired();
         builder.Property(x => x.ReleaseNotes).HasMaxLength(2000);
         builder.Property(x => x.ReleaseNotesAr).HasMaxLength(2000);

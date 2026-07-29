@@ -11,7 +11,6 @@ public class MediaAccessGrantConfiguration : IEntityTypeConfiguration<MediaAcces
 {
     public void Configure(EntityTypeBuilder<MediaAccessGrant> builder)
     {
-        builder.ToTable("MediaAccessGrants");
         builder.HasKey(x => x.Id);
 
         builder.HasOne(x => x.MediaFile)

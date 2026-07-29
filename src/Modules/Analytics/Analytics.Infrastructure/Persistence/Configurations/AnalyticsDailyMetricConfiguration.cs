@@ -8,7 +8,6 @@ public class AnalyticsDailyMetricConfiguration : IEntityTypeConfiguration<Analyt
 {
     public void Configure(EntityTypeBuilder<AnalyticsDailyMetric> builder)
     {
-        builder.ToTable("AnalyticsDailyMetrics");
         builder.HasKey(e => e.Id);
 
         // Tenant-scoped query index (global tenant filter runs on every read).

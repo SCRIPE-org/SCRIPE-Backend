@@ -8,8 +8,6 @@ public class ApiKeyDailyStatsConfiguration : IEntityTypeConfiguration<ApiKeyDail
 {
     public void Configure(EntityTypeBuilder<ApiKeyDailyStats> builder)
     {
-        builder.ToTable("ApiKeyDailyStats");
-
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.AvgResponseTimeMs).HasPrecision(10, 2);

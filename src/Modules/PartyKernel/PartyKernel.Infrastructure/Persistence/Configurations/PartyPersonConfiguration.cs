@@ -8,7 +8,6 @@ public class PartyPersonConfiguration : IEntityTypeConfiguration<PartyPerson>
 {
     public void Configure(EntityTypeBuilder<PartyPerson> builder)
     {
-        builder.ToTable("PartyPeople");
         builder.HasKey(e => e.Id);
 
         // Tenant-scoped query index (global tenant filter runs on every read)

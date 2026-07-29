@@ -8,7 +8,6 @@ public class BusinessUnitConfiguration : IEntityTypeConfiguration<BusinessUnit>
 {
     public void Configure(EntityTypeBuilder<BusinessUnit> builder)
     {
-        builder.ToTable("BusinessUnits");
         builder.HasKey(e => e.Id);
 
         // Tenant-scoped query index (global tenant filter runs on every read)

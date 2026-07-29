@@ -132,11 +132,10 @@ public abstract class BaseDbContext : DbContext
 
         modelBuilder.Entity<OutboxMessage>(entity =>
         {
-            entity.ToTable("OutboxMessages", t =>
+            if (!includeInMigrations)
             {
-                if (!includeInMigrations)
-                    t.ExcludeFromMigrations();
-            });
+                entity.ToTable(t => t.ExcludeFromMigrations());
+            }
 
             entity.HasKey(x => x.Id);
             entity.Property(x => x.Type).IsRequired().HasMaxLength(500);
@@ -148,11 +147,10 @@ public abstract class BaseDbContext : DbContext
 
         modelBuilder.Entity<InboxMessage>(entity =>
         {
-            entity.ToTable("InboxMessages", t =>
+            if (!includeInMigrations)
             {
-                if (!includeInMigrations)
-                    t.ExcludeFromMigrations();
-            });
+                entity.ToTable(t => t.ExcludeFromMigrations());
+            }
 
             entity.HasKey(x => new { x.EventId, x.HandlerName });
             entity.Property(x => x.HandlerName).IsRequired().HasMaxLength(500);

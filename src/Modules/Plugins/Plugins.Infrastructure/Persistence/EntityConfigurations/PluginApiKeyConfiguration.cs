@@ -9,8 +9,6 @@ public class PluginApiKeyConfiguration : IEntityTypeConfiguration<PluginApiKey>
 {
     public void Configure(EntityTypeBuilder<PluginApiKey> builder)
     {
-        builder.ToTable("PluginApiKeys");
-
         builder.Property(x => x.KeyHash).HasMaxLength(100).IsRequired();
         builder.Property(x => x.KeyPrefix).HasMaxLength(20).IsRequired();
 

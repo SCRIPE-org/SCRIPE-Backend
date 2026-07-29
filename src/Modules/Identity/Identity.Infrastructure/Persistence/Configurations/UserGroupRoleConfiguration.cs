@@ -11,7 +11,6 @@ public class UserGroupRoleConfiguration : IEntityTypeConfiguration<UserGroupRole
 {
     public void Configure(EntityTypeBuilder<UserGroupRole> builder)
     {
-        builder.ToTable("UserGroupRoles");
         builder.HasKey(ugr => ugr.Id);
 
         builder.HasIndex(ugr => new { ugr.UserGroupId, ugr.RoleId }).IsUnique();

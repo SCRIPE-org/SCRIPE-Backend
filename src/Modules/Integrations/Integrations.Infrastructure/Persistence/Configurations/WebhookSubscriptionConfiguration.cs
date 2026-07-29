@@ -11,7 +11,6 @@ public class WebhookSubscriptionConfiguration : IEntityTypeConfiguration<Webhook
 {
     public void Configure(EntityTypeBuilder<WebhookSubscription> builder)
     {
-        builder.ToTable("WebhookSubscriptions");
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.Url).HasMaxLength(2048).IsRequired();

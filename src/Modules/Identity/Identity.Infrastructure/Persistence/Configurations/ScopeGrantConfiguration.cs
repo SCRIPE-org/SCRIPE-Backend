@@ -11,7 +11,6 @@ public class ScopeGrantConfiguration : IEntityTypeConfiguration<ScopeGrant>
 {
     public void Configure(EntityTypeBuilder<ScopeGrant> builder)
     {
-        builder.ToTable("ScopeGrants");
         builder.HasKey(g => g.Id);
 
         builder.Property(g => g.Scope).IsRequired().HasMaxLength(50);

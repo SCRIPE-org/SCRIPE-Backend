@@ -12,7 +12,6 @@ public class PromotionRedemptionConfiguration : IEntityTypeConfiguration<Promoti
 {
     public void Configure(EntityTypeBuilder<PromotionRedemption> builder)
     {
-        builder.ToTable("PromotionRedemptions");
         builder.HasKey(r => r.Id);
 
         builder.Property(r => r.EmailHash).IsRequired().HasMaxLength(64);

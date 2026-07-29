@@ -8,7 +8,6 @@ public class ChannelConfigurationConfiguration : IEntityTypeConfiguration<Channe
 {
     public void Configure(EntityTypeBuilder<ChannelConfiguration> builder)
     {
-        builder.ToTable("ChannelConfigurations");
         builder.HasKey(c => c.Id);
 
         builder.Property(c => c.Provider).IsRequired().HasMaxLength(50);

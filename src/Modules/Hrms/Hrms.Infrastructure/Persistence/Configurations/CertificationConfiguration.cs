@@ -8,7 +8,6 @@ public class CertificationConfiguration : IEntityTypeConfiguration<Certification
 {
     public void Configure(EntityTypeBuilder<Certification> builder)
     {
-        builder.ToTable("Certifications");
         builder.HasKey(e => e.Id);
 
         // Tenant-scoped query index (global tenant filter runs on every read)

@@ -8,7 +8,6 @@ public class MessageTemplateVersionConfiguration : IEntityTypeConfiguration<Mess
 {
     public void Configure(EntityTypeBuilder<MessageTemplateVersion> builder)
     {
-        builder.ToTable("MessageTemplateVersions");
         builder.HasKey(v => v.Id);
 
         builder.Property(v => v.Subject).HasMaxLength(200);

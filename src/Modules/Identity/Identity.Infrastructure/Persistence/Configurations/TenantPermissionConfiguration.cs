@@ -11,7 +11,6 @@ public class TenantPermissionConfiguration : IEntityTypeConfiguration<TenantPerm
 {
     public void Configure(EntityTypeBuilder<TenantPermission> builder)
     {
-        builder.ToTable("TenantPermissions");
         builder.HasKey(tp => tp.Id);
 
         builder.HasIndex(tp => new { tp.TenantId, tp.PermissionId }).IsUnique();

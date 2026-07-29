@@ -11,7 +11,6 @@ public class AdminConfiguration : IEntityTypeConfiguration<Admin>
 {
     public void Configure(EntityTypeBuilder<Admin> builder)
     {
-        builder.ToTable("Admins");
         builder.HasKey(a => a.Id);
 
         builder.Property(a => a.Username).IsRequired().HasMaxLength(100);

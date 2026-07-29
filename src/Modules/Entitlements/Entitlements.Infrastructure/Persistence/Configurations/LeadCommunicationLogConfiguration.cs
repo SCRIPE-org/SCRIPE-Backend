@@ -10,8 +10,6 @@ public class LeadCommunicationLogConfiguration : IEntityTypeConfiguration<LeadCo
 {
     public void Configure(EntityTypeBuilder<LeadCommunicationLog> builder)
     {
-        builder.ToTable("LeadCommunicationLogs");
-
         builder.HasKey(x => x.Id);
 
         // ── Email Content ──

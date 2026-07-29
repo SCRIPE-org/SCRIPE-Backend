@@ -11,7 +11,6 @@ public class WebhookDeliveryLogConfiguration : IEntityTypeConfiguration<WebhookD
 {
     public void Configure(EntityTypeBuilder<WebhookDeliveryLog> builder)
     {
-        builder.ToTable("WebhookDeliveryLogs");
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.EventType).HasMaxLength(200).IsRequired();

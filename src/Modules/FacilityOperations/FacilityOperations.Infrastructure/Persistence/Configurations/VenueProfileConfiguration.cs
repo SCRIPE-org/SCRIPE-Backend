@@ -8,7 +8,6 @@ public class VenueProfileConfiguration : IEntityTypeConfiguration<VenueProfile>
 {
     public void Configure(EntityTypeBuilder<VenueProfile> builder)
     {
-        builder.ToTable("VenueProfiles");
         builder.HasKey(e => e.Id);
 
         // Tenant-scoped query index — the global tenant filter runs on every read.

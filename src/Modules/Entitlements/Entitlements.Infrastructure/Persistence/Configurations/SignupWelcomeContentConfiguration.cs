@@ -11,7 +11,6 @@ public class SignupWelcomeContentConfiguration : IEntityTypeConfiguration<Signup
 {
     public void Configure(EntityTypeBuilder<SignupWelcomeContent> builder)
     {
-        builder.ToTable("SignupWelcomeContents");
         builder.HasKey(c => c.Id);
 
         builder.Property(c => c.Key).IsRequired().HasMaxLength(100);

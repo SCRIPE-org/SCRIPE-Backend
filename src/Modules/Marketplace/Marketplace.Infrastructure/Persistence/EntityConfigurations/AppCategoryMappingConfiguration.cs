@@ -14,7 +14,6 @@ public class AppCategoryMappingConfiguration : IEntityTypeConfiguration<AppCateg
     /// <summary>Configures the join table schema, FK relationships, and composite unique index.</summary>
     public void Configure(EntityTypeBuilder<AppCategoryMapping> builder)
     {
-        builder.ToTable("AppCategoryMappings");
         builder.HasKey(x => x.Id);
 
         builder.HasOne(x => x.AppListing)
