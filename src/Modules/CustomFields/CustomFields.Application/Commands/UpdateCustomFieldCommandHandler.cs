@@ -37,13 +37,14 @@ public sealed class UpdateCustomFieldCommandHandler : IRequestHandler<UpdateCust
 
     public async Task<Result> Handle(UpdateCustomFieldCommand request, CancellationToken ct)
     {
-        var id = _idEncryption.Decrypt(request.Id);
-        if (id == Guid.Empty)
+        var decrypted = _idEncryption.TryDecrypt(request.Id);
+        if (decrypted is null || decrypted == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("customField") }]);
         }
+        var id = decrypted.Value;
 
         // GetByIdAsync runs under the tenant global filter, so another tenant's PRIVATE
         // id resolves to null. But the filter also admits system-level (TenantId=null)

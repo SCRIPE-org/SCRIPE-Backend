@@ -25,6 +25,10 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/Core/Core.Application/Core.Application.csproj" />
+    <!-- Real (non-mocked) IIdEncryptionService, used to prove the actual
+         thrown-exception behavior of malformed-id decryption end to end —
+         see CustomFieldsIdDecryptionTests.cs. -->
+    <ProjectReference Include="../../src/Core/Core.Infrastructure/Core.Infrastructure.csproj" />
     <ProjectReference Include="../../src/Modules/CustomFields/CustomFields.Application/CustomFields.Application.csproj" />
     <ProjectReference Include="../TestCommon/TestCommon.csproj" />
   </ItemGroup>

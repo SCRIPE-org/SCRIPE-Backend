@@ -46,7 +46,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
             ValueType = CustomFieldValueType.Text,
         };
 
-        _idEncryption.Decrypt(command.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _currentUser.TenantId.Returns(tenantId);
 
@@ -67,7 +67,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenIdIsInvalid()
     {
         var command = Command();
-        _idEncryption.Decrypt(command.Id).Returns(Guid.Empty);
+        _idEncryption.TryDecrypt(command.Id).Returns((Guid?)null);
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -81,7 +81,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
     {
         var command = Command();
         var decryptedGuid = Guid.NewGuid();
-        _idEncryption.Decrypt(command.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
@@ -107,7 +107,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
             Options = "gk\ncb",
         };
 
-        _idEncryption.Decrypt(command.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
 
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -135,7 +135,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
             ValueType = CustomFieldValueType.Text,
         };
 
-        _idEncryption.Decrypt(command.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(systemField);
         _currentUser.TenantId.Returns((Guid?)tenantId); // tenant-scoped principal
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
