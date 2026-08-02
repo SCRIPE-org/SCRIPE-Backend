@@ -85,11 +85,14 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
 
     public async Task<Result<string>> Handle(AssignEditionCommand request, CancellationToken ct)
     {
-        var tenantId = _idEncryption.Decrypt(request.TenantId);
-        var editionId = _idEncryption.Decrypt(request.EditionId);
+        var decryptedTenantId = _idEncryption.TryDecrypt(request.TenantId);
+        var decryptedEditionId = _idEncryption.TryDecrypt(request.EditionId);
 
-        if (tenantId == Guid.Empty || editionId == Guid.Empty)
+        if (decryptedTenantId is null || decryptedTenantId == Guid.Empty ||
+            decryptedEditionId is null || decryptedEditionId == Guid.Empty)
             return Error.NotFound(ErrorCodes.InvalidId, "Invalid tenant or edition ID.");
+        var tenantId = decryptedTenantId.Value;
+        var editionId = decryptedEditionId.Value;
 
         // Validate edition exists and is not retired
         var edition = await _editionRepo.GetByIdAsync(editionId, ct);
@@ -208,9 +211,9 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
         // Path 1: PromotionId provided (auto-applied from dropdown)
         if (!string.IsNullOrWhiteSpace(request.PromotionId))
         {
-            var promoIdGuid = _idEncryption.Decrypt(request.PromotionId);
-            if (promoIdGuid != Guid.Empty)
-                promo = await _promoRepo.GetByIdAsync(promoIdGuid, ct);
+            var decryptedPromoId = _idEncryption.TryDecrypt(request.PromotionId);
+            if (decryptedPromoId is not null && decryptedPromoId != Guid.Empty)
+                promo = await _promoRepo.GetByIdAsync(decryptedPromoId.Value, ct);
             if (promo == null || promo.IsDeleted || !promo.IsActive)
                 return Error.Validation("INVALID_PROMOTION", "Invalid or inactive promotion.");
 

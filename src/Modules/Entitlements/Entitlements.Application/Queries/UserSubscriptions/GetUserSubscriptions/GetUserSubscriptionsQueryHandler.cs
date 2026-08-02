@@ -36,7 +36,10 @@ public sealed class GetUserSubscriptionsQueryHandler
         CancellationToken ct
     )
     {
-        var tenantId = _enc.Decrypt(request.TenantId);
+        var decryptedTenantId = _enc.TryDecrypt(request.TenantId);
+        if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
+            return Error.Validation(ErrorCodes.InvalidId, "Invalid tenant ID.");
+        var tenantId = decryptedTenantId.Value;
         var pageSize = Math.Min(request.PageSize, 100);
 
         UserSubscriptionStatus? statusFilter = null;
@@ -46,7 +49,12 @@ public sealed class GetUserSubscriptionsQueryHandler
 
         Guid? planIdFilter = null;
         if (!string.IsNullOrWhiteSpace(request.PlanId))
-            planIdFilter = _enc.Decrypt(request.PlanId);
+        {
+            var decryptedPlanId = _enc.TryDecrypt(request.PlanId);
+            if (decryptedPlanId is null || decryptedPlanId == Guid.Empty)
+                return Error.Validation(ErrorCodes.InvalidId, "Invalid plan ID filter.");
+            planIdFilter = decryptedPlanId.Value;
+        }
 
         var (items, total) = await _subs.GetPagedAsync(
             tenantId, request.Page, pageSize,
