@@ -939,6 +939,9 @@ public static class EditionSeeder
             ["Plugins.MarketplaceBrowse"] = "false",
             ["Plugins.MarketplaceInstall"] = "false",
             ["Plugins.CustomDevelop"] = "false",
+            // F-09: deferred quota keys — literal 0 (not a real limit) while Plugins.Enabled is false.
+            ["Plugins.MaxApiCallsPerMinute"] = "0",
+            ["Plugins.DataStoreSizeBytes"] = "0",
 
             // ── Marketplace (all off for free) ──
             ["Marketplace.Enabled"] = "false",
@@ -1125,7 +1128,6 @@ public static class EditionSeeder
             ["FootballIntelligence.Enabled"] = "true",
             ["FootballIntelligence.MaxEvaluationTemplates"] = "5",
             ["FootballIntelligence.MaxActivePositionTrials"] = "10",
-            ["Analytics.Dashboards.MaxPerTenant"] = "0",
 
             // ── Media ──
             ["Media.Enabled"] = "true",
@@ -1160,6 +1162,9 @@ public static class EditionSeeder
             ["Plugins.MarketplaceBrowse"] = "true",
             ["Plugins.MarketplaceInstall"] = "true",
             ["Plugins.CustomDevelop"] = "false",
+            // F-09: deferred quota keys — literal 0 (not a real limit); Plugins remains business-deferred.
+            ["Plugins.MaxApiCallsPerMinute"] = "0",
+            ["Plugins.DataStoreSizeBytes"] = "0",
 
             // ── Marketplace (off for Standard — vendors must be Enterprise) ──
             ["Marketplace.Enabled"] = "false",
@@ -1355,6 +1360,9 @@ public static class EditionSeeder
             ["Plugins.MarketplaceBrowse"] = "true",
             ["Plugins.MarketplaceInstall"] = "true",
             ["Plugins.CustomDevelop"] = "true",
+            // F-09: deferred quota keys — literal 0 (not a real limit); Plugins/Marketplace remain business-deferred.
+            ["Plugins.MaxApiCallsPerMinute"] = "0",
+            ["Plugins.DataStoreSizeBytes"] = "0",
 
             // ── Marketplace (fully unlocked — Enterprise can be vendors) ──
             ["Marketplace.Enabled"] = "true",
@@ -1364,8 +1372,6 @@ public static class EditionSeeder
 
             ["Integrations.Access"] = "true",
             ["Integrations.Enabled"] = "true",
-            ["Integrations.Webhooks.Enabled"] = "true",
-            ["Integrations.Webhooks.MaxPerTenant"] = "-1",
             ["Integrations.ApiKeys.Enabled"] = "true",
             ["Integrations.ApiKeys.MaxPerTenant"] = "-1",
             ["Hrms.Access"] = "true",
@@ -1550,6 +1556,8 @@ public static class EditionSeeder
             ["Plugins.MarketplaceBrowse"] = "false",
             ["Plugins.MarketplaceInstall"] = "false",
             ["Plugins.CustomDevelop"] = "false",
+            ["Plugins.MaxApiCallsPerMinute"] = "0",
+            ["Plugins.DataStoreSizeBytes"] = "0",
             ["Marketplace.Enabled"] = "false",
             ["Marketplace.SubmitApps"] = "false",
             ["Marketplace.Monetization"] = "false",
@@ -1568,7 +1576,6 @@ public static class EditionSeeder
             ["PartyKernel.Enabled"] = "false",
             ["Analytics.Access"] = "false",
             ["Analytics.Enabled"] = "false",
-            ["Integrations.Webhooks.MaxPerTenant"] = "0",
             ["Integrations.ApiKeys.MaxPerTenant"] = "0",
             ["Integrations.ApiKeys.Enabled"] = "false",
             ["Hrms.Staff.MaxPerTenant"] = "0",
@@ -1720,6 +1727,8 @@ public static class EditionSeeder
             ["Plugins.MarketplaceBrowse"] = "true",
             ["Plugins.MarketplaceInstall"] = "true",
             ["Plugins.CustomDevelop"] = "false",
+            ["Plugins.MaxApiCallsPerMinute"] = "0",
+            ["Plugins.DataStoreSizeBytes"] = "0",
             ["Marketplace.Enabled"] = "true",
             ["Marketplace.SubmitApps"] = "false",
             ["Marketplace.Monetization"] = "false",
@@ -1738,7 +1747,6 @@ public static class EditionSeeder
             ["PartyKernel.Enabled"] = "true",
             ["Analytics.Access"] = "true",
             ["Analytics.Enabled"] = "true",
-            ["Integrations.Webhooks.MaxPerTenant"] = "5",
             ["Integrations.ApiKeys.MaxPerTenant"] = "5",
             ["Integrations.ApiKeys.Enabled"] = "true",
             ["Hrms.Staff.MaxPerTenant"] = "25",
