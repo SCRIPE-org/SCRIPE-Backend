@@ -111,7 +111,7 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
         Guid? requestedTenantId = null;
         if (!string.IsNullOrWhiteSpace(request.TenantId))
         {
-            requestedTenantId = _idEncryption.Decrypt(request.TenantId);
+            requestedTenantId = _idEncryption.TryDecrypt(request.TenantId);
             if (requestedTenantId == Guid.Empty) requestedTenantId = null;
         }
 

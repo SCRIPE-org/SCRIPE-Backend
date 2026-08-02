@@ -35,13 +35,14 @@ public sealed class GetMediasByIdQueryHandler
         GetMediasByIdQuery request,
         CancellationToken ct)
     {
-        var id = _idEncryption.Decrypt(request.Id);
-        if (id == Guid.Empty)
+        var decrypted = _idEncryption.TryDecrypt(request.Id);
+        if (decrypted is null || decrypted == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("medias") }]);
         }
+        var id = decrypted.Value;
 
         var entity = await _repository.GetByIdAsync(id, ct);
         if (entity == null || entity.IsDeleted)

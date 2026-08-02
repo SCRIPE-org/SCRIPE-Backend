@@ -59,36 +59,20 @@ public sealed class EncryptedGuidModelBinder : IModelBinder
             return Task.CompletedTask;
         }
 
-        // If not a plain Guid, try decrypting it
-        try
+        // If not a plain Guid, try decrypting it. Uses the non-throwing overload:
+        // a failed decode is a client-supplied-value problem, not a control-flow
+        // exception, and (recovery finding F-15) must always be reported as a
+        // model error -- even on a nullable parameter, where silently binding
+        // `null` would turn a malformed filter value into "no filter applied",
+        // silently widening the query's scope.
+        var decryptedGuid = _idEncryption.TryDecrypt(value);
+        if (decryptedGuid is not null && decryptedGuid != Guid.Empty)
         {
-            var decryptedGuid = _idEncryption.Decrypt(value);
-            if (decryptedGuid != Guid.Empty)
-            {
-                bindingContext.Result = ModelBindingResult.Success(decryptedGuid);
-            }
-            else
-            {
-                if (isNullable)
-                {
-                    bindingContext.Result = ModelBindingResult.Success(null);
-                }
-                else
-                {
-                    bindingContext.ModelState.TryAddModelError(modelName, "Invalid encrypted Guid ID.");
-                }
-            }
+            bindingContext.Result = ModelBindingResult.Success(decryptedGuid.Value);
         }
-        catch
+        else
         {
-            if (isNullable)
-            {
-                bindingContext.Result = ModelBindingResult.Success(null);
-            }
-            else
-            {
-                bindingContext.ModelState.TryAddModelError(modelName, "Failed to decrypt Guid ID.");
-            }
+            bindingContext.ModelState.TryAddModelError(modelName, "Invalid encrypted Guid ID.");
         }
 
         return Task.CompletedTask;

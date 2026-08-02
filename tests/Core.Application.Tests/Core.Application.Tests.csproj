@@ -55,5 +55,13 @@
     <ProjectReference Include="..\..\src\Modules\ResourceSchedulingBooking\ResourceSchedulingBooking.Application\ResourceSchedulingBooking.Application.csproj" />
     <ProjectReference Include="..\..\src\Modules\ResourceSchedulingBooking\ResourceSchedulingBooking.Infrastructure\ResourceSchedulingBooking.Infrastructure.csproj" />
     <ProjectReference Include="..\TestCommon\TestCommon.csproj" />
+    <!-- Real (non-mocked) IIdEncryptionService, used to prove the actual
+         thrown-exception behavior of malformed/stale-id decryption end to end.
+         See TenantContextMiddlewareTests.cs. -->
+    <ProjectReference Include="..\..\src\Core\Core.Infrastructure\Core.Infrastructure.csproj" />
+    <!-- Host/API reference exists solely to unit-test TenantContextMiddleware
+         in isolation (no DI/hosting, no Testcontainers). See
+         TenantContextMiddlewareTests.cs. -->
+    <ProjectReference Include="..\..\src\Host\API\API.csproj" />
   </ItemGroup>
 </Project>

@@ -35,7 +35,7 @@ public sealed class GetMediasByIdQueryHandlerTests
         var existingEntity = new Entity { Id = decryptedGuid };
         var expectedResponse = new MediasResponse(query.Id, "Media", null, true, DateTime.UtcNow, null);
 
-        _idEncryption.Decrypt(query.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _mapper.Map<MediasResponse>(existingEntity).Returns(expectedResponse);
 
@@ -52,7 +52,7 @@ public sealed class GetMediasByIdQueryHandlerTests
     {
         // Arrange
         var query = new GetMediasByIdQuery("invalid-id");
-        _idEncryption.Decrypt(query.Id).Returns(Guid.Empty);
+        _idEncryption.TryDecrypt(query.Id).Returns((Guid?)null);
 
         // Act
         var result = await _handler.Handle(query, CancellationToken.None);
@@ -69,7 +69,7 @@ public sealed class GetMediasByIdQueryHandlerTests
         var query = new GetMediasByIdQuery("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
 
-        _idEncryption.Decrypt(query.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 

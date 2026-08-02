@@ -85,15 +85,25 @@ public sealed class AdminResetPasswordWithOtpCommandHandler
         IReadOnlyList<Domain.Entities.Admin> adminsToReset;
         if (request.TenantIds != null && request.TenantIds.Length > 0)
         {
-            // Decrypt the encrypted tenantIds provided by the frontend
-            var selectedTenantIds = request.TenantIds
-                .Select(tid => _idEncryption.Decrypt(tid))
+            // Decrypt the encrypted tenantIds provided by the frontend. A malformed/
+            // stale entry is excluded rather than crashing the whole reset request --
+            // it can only narrow which of the caller's own workspaces get reset, never
+            // widen it (see reports/system-recovery/SCRIPE_Encrypted_Id_Safe_Decode_Contract.md
+            // case D: this list only ever selects among the OTP-authenticated caller's
+            // own accounts, so silently dropping one bad entry is fail-safe, not
+            // fail-open).
+            var decryptedTenantIds = request.TenantIds
+                .Select(tid => _idEncryption.TryDecrypt(tid))
+                .Where(id => id.HasValue)
+                .Select(id => id!.Value)
+                .ToList();
+
+            var selectedTenantIds = decryptedTenantIds
                 .Where(id => id != Guid.Empty)
                 .ToHashSet();
 
             // Also allow Guid.Empty to represent platform admin (TenantId == null)
-            var includePlatformAdmin = request.TenantIds
-                .Select(tid => _idEncryption.Decrypt(tid))
+            var includePlatformAdmin = decryptedTenantIds
                 .Any(id => id == Guid.Empty);
 
             adminsToReset = allAdmins
