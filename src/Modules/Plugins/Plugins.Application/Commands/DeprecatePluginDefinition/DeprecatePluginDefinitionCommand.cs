@@ -1,3 +1,6 @@
+using AstraFlow.Mediator;
+using Core.Application.Common;
+
 namespace Plugins.Application.Commands.DeprecatePluginDefinition;
 
 /// <summary>
@@ -7,4 +10,7 @@ namespace Plugins.Application.Commands.DeprecatePluginDefinition;
 public sealed record DeprecatePluginDefinitionCommand(
     /// <summary>The unique identifier of the plugin definition to deprecate.</summary>
     Guid Id
-) : ICommand<bool>;
+) : ICommand<bool>, IRequireFeature
+{
+    public string RequiredFeatureName => "Plugins.Enabled";
+}

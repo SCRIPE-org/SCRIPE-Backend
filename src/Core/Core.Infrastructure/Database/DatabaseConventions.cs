@@ -27,11 +27,15 @@ public static class DatabaseConventions
 
         foreach (var entityType in modelBuilder.Model.GetEntityTypes())
         {
-            // Apply table naming convention
+            // Apply table naming convention (processes root entities and TPT derived entities)
             var tableName = entityType.GetTableName();
             if (tableName != null)
             {
-                entityType.SetTableName(ConvertTableName(tableName, provider));
+                var baseTableName = entityType.BaseType?.GetTableName();
+                if (baseTableName == null || baseTableName != tableName)
+                {
+                    entityType.SetTableName(ConvertTableName(tableName, provider));
+                }
             }
 
             // Apply column conventions
@@ -77,9 +81,9 @@ public static class DatabaseConventions
     {
         return provider switch
         {
-            DatabaseProvider.Oracle => name.ToUpperInvariant(),
+            DatabaseProvider.Oracle => ToSnakeCase(name).ToUpperInvariant(),
             DatabaseProvider.PostgreSql => ToSnakeCase(name),
-            _ => name,
+            _ => ToPascalCase(name),
         };
     }
 
@@ -87,9 +91,9 @@ public static class DatabaseConventions
     {
         return provider switch
         {
-            DatabaseProvider.Oracle => name.ToUpperInvariant(),
+            DatabaseProvider.Oracle => ToSnakeCase(name).ToUpperInvariant(),
             DatabaseProvider.PostgreSql => ToSnakeCase(name),
-            _ => name,
+            _ => ToPascalCase(name),
         };
     }
 
@@ -148,11 +152,22 @@ public static class DatabaseConventions
 
     private static string ToSnakeCase(string name)
     {
+        if (string.IsNullOrEmpty(name)) return name;
+
         return string.Concat(
             name.Select(
                 (c, i) =>
                     i > 0 && char.IsUpper(c) ? "_" + char.ToLower(c) : char.ToLower(c).ToString()
             )
         );
+    }
+
+    private static string ToPascalCase(string name)
+    {
+        if (string.IsNullOrEmpty(name)) return name;
+        if (!name.Contains('_')) return name;
+
+        var parts = name.Split('_', StringSplitOptions.RemoveEmptyEntries);
+        return string.Concat(parts.Select(p => char.ToUpper(p[0]) + p[1..]));
     }
 }

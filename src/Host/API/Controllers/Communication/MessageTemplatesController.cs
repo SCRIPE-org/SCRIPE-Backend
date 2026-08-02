@@ -9,6 +9,7 @@ using Core.Infrastructure.Architecture;
 using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace API.Controllers;
 
@@ -21,6 +22,7 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/message-templates")]
 [Authorize]
 [AdminOnly]
+[EnableRateLimiting("per-user")]
 [BelongsToModule("Communication")]
 public class MessageTemplatesController : ControllerBase
 {
@@ -150,6 +152,32 @@ public class MessageTemplatesController : ControllerBase
             new { id = result.Value },
             new { id = result.Value }
         );
+    }
+
+    /// <summary>
+    /// Publish a message template (creates immutable version)
+    /// </summary>
+    [HttpPost("{id}/publish")]
+    [PermissionRequired("message-templates.update")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Publish(string id)
+    {
+        var result = await _mediator.Send(new global::Core.Application.Features.MessageTemplates.Commands.PublishMessageTemplateCommand(id));
+        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Archive a message template
+    /// </summary>
+    [HttpPost("{id}/archive")]
+    [PermissionRequired("message-templates.update")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Archive(string id)
+    {
+        var result = await _mediator.Send(new global::Core.Application.Features.MessageTemplates.Commands.ArchiveMessageTemplateCommand(id));
+        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
     }
 
     /// <summary>

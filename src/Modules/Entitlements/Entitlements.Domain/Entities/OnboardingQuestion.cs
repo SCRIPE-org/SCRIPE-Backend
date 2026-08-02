@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
+// FENCE: Future Onboarding
 namespace Entitlements.Domain.Entities;
 
 /// <summary>

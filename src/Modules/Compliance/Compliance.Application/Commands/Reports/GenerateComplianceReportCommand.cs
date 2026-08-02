@@ -1,3 +1,6 @@
+using AstraFlow.Mediator;
+using Core.Application.Common;
+
 namespace Compliance.Application.Commands.Reports;
 
 /// <summary>
@@ -10,4 +13,7 @@ public sealed record GenerateComplianceReportCommand(
     string? RegulationCode,
     DateTime? PeriodStart,
     DateTime? PeriodEnd
-) : ICommand<string>;
+) : ICommand<string>, IRequireFeature
+{
+    public string RequiredFeatureName => "Compliance.Enabled";
+}

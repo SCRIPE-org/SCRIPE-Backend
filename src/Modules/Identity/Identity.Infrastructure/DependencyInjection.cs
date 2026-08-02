@@ -103,15 +103,13 @@ public static class DependencyInjection
         // Self-Service Signup Sessions (Phase 3)
         services.AddScoped<ISignupSessionRepository, SignupSessionRepository>();
 
+        // Wave 2A-02: Identity Context Extensions
+        services.AddScoped<ITenantMembershipRepository, TenantMembershipRepository>();
+        services.AddScoped<IScopeGrantRepository, ScopeGrantRepository>();
+        services.AddScoped<IDeviceRegistrationRepository, DeviceRegistrationRepository>();
 
-        // Messaging & Communication Center (Phase 10)
-        services.AddScoped<IMessageTemplateRepository, MessageTemplateRepository>();
-        services.AddScoped<ISentEmailLogRepository, SentEmailLogRepository>();
-        services.AddScoped<ITemplateRenderer, TemplateRenderer>();
-        services.AddScoped<EmailJobProcessor>();
 
         // Webhook System (Phase 10.5 — Persistent Retry Architecture)
-        services.AddScoped<IWebhookRepository, WebhookRepository>();
         services.AddScoped<IWebhookDeliveryEngine, Core.Infrastructure.Services.WebhookDeliveryEngine>();
         services.AddScoped<IWebhookService, Core.Infrastructure.Services.WebhookService>();
         services.AddHttpClient(
@@ -201,8 +199,6 @@ public static class DependencyInjection
         services.Configure<VerificationSettings>(
             configuration.GetSection(VerificationSettings.SectionName)
         );
-        services.Configure<EmailSettings>(configuration.GetSection(EmailSettings.SectionName));
-        services.Configure<SmsSettings>(configuration.GetSection(SmsSettings.SectionName));
         services.Configure<ExternalAuthSettings>(
             configuration.GetSection(ExternalAuthSettings.SectionName)
         );
@@ -217,31 +213,9 @@ public static class DependencyInjection
         services.Configure<WebAuthnOptions>(configuration.GetSection(WebAuthnOptions.SectionName));
         services.AddScoped<IWebAuthnService, Fido2WebAuthnService>();
 
-        // Register Email service (Dev or Prod based on config)
-        var emailMode = configuration[$"{EmailSettings.SectionName}:Mode"] ?? "Dev";
-        if (emailMode.Equals("Prod", StringComparison.OrdinalIgnoreCase))
-        {
-            services.AddScoped<IEmailSender, SmtpEmailSender>();
-        }
-        else
-        {
-            services.AddScoped<IEmailSender, DevEmailSender>();
-        }
-
         // Register Tenant URL Resolver (subdomain-aware URL generation for emails)
         // Must be in Identity.Infrastructure because it depends on ITenantDomainRepository
         services.AddScoped<ITenantUrlResolver, TenantUrlResolver>();
-
-        // Register SMS service (Dev or Prod based on config)
-        var smsMode = configuration[$"{SmsSettings.SectionName}:Mode"] ?? "Dev";
-        if (smsMode.Equals("Prod", StringComparison.OrdinalIgnoreCase))
-        {
-            services.AddHttpClient<ISmsSender, TwilioSmsSender>();
-        }
-        else
-        {
-            services.AddScoped<ISmsSender, DevSmsSender>();
-        }
 
         // Register External Auth service
         services.AddHttpClient<IExternalAuthService, ExternalAuthService>();
@@ -259,6 +233,12 @@ public static class DependencyInjection
         services.AddScoped<
             Core.Application.Abstractions.ITenantHierarchyService,
             TenantHierarchyService
+        >();
+
+        // Wave 2A-02: resolves ad-hoc ScopeGrant overrides for DataScopeService (Core.Infrastructure)
+        services.AddScoped<
+            Core.Application.Abstractions.IScopeGrantResolver,
+            Identity.Infrastructure.Services.ScopeGrantResolver
         >();
 
         // Register tenant settings enforcement services
@@ -520,8 +500,9 @@ public static class DependencyInjection
         // Register Identity feature provider — owns Identity.* and Tenancy.* features
         services.AddSingleton<IModuleFeatureProvider, IdentityFeatureProvider>();
 
-        // Register Database Seeder (runs on startup)
-        services.AddHostedService<DatabaseSeeder>();
+        // Register Database Seeder (runs on startup or CLI seed command)
+        services.AddSingleton<DatabaseSeeder>();
+        services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<DatabaseSeeder>());
 
 
 

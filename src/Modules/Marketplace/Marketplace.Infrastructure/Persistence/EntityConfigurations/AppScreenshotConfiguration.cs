@@ -14,7 +14,6 @@ public class AppScreenshotConfiguration : IEntityTypeConfiguration<AppScreenshot
     /// <summary>Configures the AppScreenshot table schema, constraints, and FK relationship.</summary>
     public void Configure(EntityTypeBuilder<AppScreenshot> builder)
     {
-        builder.ToTable("AppScreenshots");
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.ImageUrl).HasMaxLength(1000).IsRequired();

@@ -11,7 +11,6 @@ public class WorkspaceConfiguration : IEntityTypeConfiguration<Workspace>
 {
     public void Configure(EntityTypeBuilder<Workspace> builder)
     {
-        builder.ToTable("Workspaces");
         builder.HasKey(w => w.Id);
 
         builder.Property(w => w.Key).IsRequired().HasMaxLength(50);

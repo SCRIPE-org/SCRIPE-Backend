@@ -14,7 +14,6 @@ public class AppReviewTaskConfiguration : IEntityTypeConfiguration<AppReviewTask
     /// <summary>Configures the AppReviewTask table schema, type conversions, and FK relationship.</summary>
     public void Configure(EntityTypeBuilder<AppReviewTask> builder)
     {
-        builder.ToTable("AppReviewTasks");
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.Feedback).HasMaxLength(4000);

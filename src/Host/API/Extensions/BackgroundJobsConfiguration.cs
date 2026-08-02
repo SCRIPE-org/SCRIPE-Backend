@@ -7,6 +7,16 @@ using Hangfire.MemoryStorage;
 using Hangfire.SqlServer;
 using Quartz;
 using Marketplace.Infrastructure.BackgroundJobs;
+using Communication.Infrastructure.BackgroundJobs;
+using Integrations.Infrastructure.BackgroundJobs;
+using Media.Infrastructure.BackgroundJobs;
+using OrganizationCore.Infrastructure.BackgroundJobs;
+using PartyKernel.Infrastructure.BackgroundJobs;
+using Hrms.Infrastructure.BackgroundJobs;
+using CustomFields.Infrastructure.BackgroundJobs;
+using WorkManagement.Infrastructure.BackgroundJobs;
+using FacilityOperations.Infrastructure.BackgroundJobs;
+using ResourceSchedulingBooking.Infrastructure.BackgroundJobs;
 
 namespace API.Extensions;
 

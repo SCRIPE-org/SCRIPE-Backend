@@ -11,8 +11,6 @@ public class ConsentPurposeConfiguration : IEntityTypeConfiguration<ConsentPurpo
 {
     public void Configure(EntityTypeBuilder<ConsentPurpose> builder)
     {
-        builder.ToTable("ConsentPurposes");
-
         builder.Property(x => x.Key).HasMaxLength(100).IsRequired();
         builder.Property(x => x.Name).HasMaxLength(200).IsRequired();
         builder.Property(x => x.NameAr).HasMaxLength(200);

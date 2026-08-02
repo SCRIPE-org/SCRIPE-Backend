@@ -1,3 +1,4 @@
+// FENCE: Future Analytics
 namespace Entitlements.Domain.Entities;
 
 /// <summary>

@@ -19,9 +19,10 @@ public sealed record UpdateDataInventoryCommand(
     bool IsErasable,
     bool IsExportable,
     string LegalBasis
-) : ICommand, IInvalidatesCache
+) : ICommand, IInvalidatesCache, IRequireFeature
 {
     public byte[]? RowVersion { get; set; }
 
     public string[] CachePrefixesToInvalidate => ["DataInventory:"];
+    public string RequiredFeatureName => "Compliance.Enabled";
 }

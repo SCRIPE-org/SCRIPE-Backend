@@ -11,8 +11,7 @@ public class DsrStatusHistoryConfiguration : IEntityTypeConfiguration<DsrStatusH
 {
     public void Configure(EntityTypeBuilder<DsrStatusHistory> builder)
     {
-        builder.ToTable("DsrStatusHistories");
-
+        builder.HasKey(e => e.Id);
         builder.Property(x => x.Notes).HasMaxLength(1000);
 
         builder.HasOne(x => x.DataSubjectRequest)

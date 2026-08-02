@@ -20,6 +20,7 @@ public sealed class RegisterUserCommandHandler : IRequestHandler<RegisterUserCom
     private readonly ITenantRepository _tenantRepository;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IJwtService _jwtService;
+    private readonly ITenantQuotaService _quotaService;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
 
@@ -29,6 +30,7 @@ public sealed class RegisterUserCommandHandler : IRequestHandler<RegisterUserCom
         ITenantRepository tenantRepository,
         IPasswordHasher passwordHasher,
         IJwtService jwtService,
+        ITenantQuotaService quotaService,
         IIdentityUnitOfWork unitOfWork,
         ILocalizer localizer
     )
@@ -38,6 +40,7 @@ public sealed class RegisterUserCommandHandler : IRequestHandler<RegisterUserCom
         _tenantRepository = tenantRepository;
         _passwordHasher = passwordHasher;
         _jwtService = jwtService;
+        _quotaService = quotaService;
         _unitOfWork = unitOfWork;
         _l = localizer;
     }
@@ -73,6 +76,12 @@ public sealed class RegisterUserCommandHandler : IRequestHandler<RegisterUserCom
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("tenant") }]
             );
+        }
+
+        var quotaCheck = await _quotaService.CanCreateUserAsync(tenant.Id, ct);
+        if (quotaCheck.IsFailure)
+        {
+            return Error.Validation(ErrorCodes.QuotaExceeded, quotaCheck.Error.Message);
         }
 
         var user = new Identity.Domain.Entities.User

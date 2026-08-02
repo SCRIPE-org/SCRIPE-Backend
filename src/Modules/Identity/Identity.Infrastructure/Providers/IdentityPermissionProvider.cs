@@ -619,164 +619,6 @@ public sealed class IdentityPermissionProvider : IModulePermissionProvider
                 "Recycle Bin",
                 RequiredFeature: "Identity.RecycleBin.Enabled"
             ),
-            // ═══ NOTIFICATION MANAGEMENT (4 permissions) ═══
-            new PermissionDefinition(
-                "notifications",
-                "view",
-                "View notifications and unread count.",
-                "عرض الإشعارات وعدد الإشعارات غير المقروءة.",
-                "View Notifications",
-                "عرض الإشعارات",
-                "Notification Management",
-                "Communication",
-                RequiredFeature: "Communication.Notifications.Enabled"
-            ),
-            new PermissionDefinition(
-                "notifications",
-                "create",
-                "Send notifications to users or groups.",
-                "إرسال إشعارات للمستخدمين أو المجموعات.",
-                "Send Notifications",
-                "إرسال الإشعارات",
-                "Notification Management",
-                "Communication",
-                RequiredFeature: "Communication.Notifications.Enabled"
-            ),
-            new PermissionDefinition(
-                "notifications",
-                "update",
-                "Mark notifications as read and update preferences.",
-                "تحديد الإشعارات كمقروءة وتحديث التفضيلات.",
-                "Update Notifications",
-                "تحديث الإشعارات",
-                "Notification Management",
-                "Communication",
-                RequiredFeature: "Communication.Notifications.Enabled"
-            ),
-            new PermissionDefinition(
-                "notifications",
-                "delete",
-                "Delete notifications permanently.",
-                "حذف الإشعارات نهائياً.",
-                "Delete Notifications",
-                "حذف الإشعارات",
-                "Notification Management",
-                "Communication",
-                RequiredFeature: "Communication.Notifications.Enabled"
-            ),
-            // ═══ MESSAGE TEMPLATES (4 permissions) ═══
-            new PermissionDefinition(
-                "message-templates",
-                "view",
-                "View email/SMS message templates.",
-                "عرض قوالب رسائل البريد الإلكتروني/الرسائل القصيرة.",
-                "View Templates",
-                "عرض القوالب",
-                "Messaging",
-                "Communication",
-                RequiredFeature: "Communication.EmailTemplates.Enabled"
-            ),
-            new PermissionDefinition(
-                "message-templates",
-                "create",
-                "Create new message templates.",
-                "إنشاء قوالب رسائل جديدة.",
-                "Create Template",
-                "إنشاء قالب",
-                "Messaging",
-                "Communication",
-                RequiredFeature: "Communication.EmailTemplates.Enabled"
-            ),
-            new PermissionDefinition(
-                "message-templates",
-                "update",
-                "Modify existing message templates.",
-                "تعديل قوالب الرسائل الحالية.",
-                "Update Template",
-                "تعديل قالب",
-                "Messaging",
-                "Communication",
-                RequiredFeature: "Communication.EmailTemplates.Enabled"
-            ),
-            new PermissionDefinition(
-                "message-templates",
-                "delete",
-                "Delete message templates.",
-                "حذف قوالب الرسائل.",
-                "Delete Template",
-                "حذف قالب",
-                "Messaging",
-                "Communication",
-                RequiredFeature: "Communication.EmailTemplates.Enabled"
-            ),
-            // ═══ MANUAL EMAILS (2 permissions) ═══
-            new PermissionDefinition(
-                "emails",
-                "view",
-                "View sent email history and search recipients.",
-                "عرض سجل البريد المرسل والبحث عن المستلمين.",
-                "View Emails",
-                "عرض الرسائل",
-                "Messaging",
-                "Communication",
-                RequiredFeature: "Communication.ManualEmails.Enabled"
-            ),
-            new PermissionDefinition(
-                "emails",
-                "create",
-                "Compose and send manual emails to admins or users.",
-                "تأليف وإرسال رسائل بريد إلكتروني يدوياً للمشرفين أو المستخدمين.",
-                "Send Email",
-                "إرسال بريد إلكتروني",
-                "Messaging",
-                "Communication",
-                RequiredFeature: "Communication.ManualEmails.Enabled"
-            ),
-            // ═══ WEBHOOK MANAGEMENT (4 permissions) ═══
-            new PermissionDefinition(
-                "webhooks",
-                "view",
-                "View webhook subscriptions, delivery logs, and available events.",
-                "عرض اشتراكات الويب هوك وسجلات التسليم والأحداث المتاحة.",
-                "View Webhooks",
-                "عرض الويب هوك",
-                "Webhooks",
-                "Communication",
-                RequiredFeature: "Communication.Webhooks.Enabled"
-            ),
-            new PermissionDefinition(
-                "webhooks",
-                "create",
-                "Create new webhook subscriptions for event notifications.",
-                "إنشاء اشتراكات ويب هوك جديدة لإشعارات الأحداث.",
-                "Create Webhook",
-                "إنشاء ويب هوك",
-                "Webhooks",
-                "Communication",
-                RequiredFeature: "Communication.Webhooks.Enabled"
-            ),
-            new PermissionDefinition(
-                "webhooks",
-                "update",
-                "Modify webhook subscriptions, toggle active state, rotate secrets, and send test pings.",
-                "تعديل اشتراكات الويب هوك، تبديل الحالة النشطة، تدوير المفاتيح السرية، وإرسال اختبارات.",
-                "Update Webhook",
-                "تعديل ويب هوك",
-                "Webhooks",
-                "Communication",
-                RequiredFeature: "Communication.Webhooks.Enabled"
-            ),
-            new PermissionDefinition(
-                "webhooks",
-                "delete",
-                "Delete webhook subscriptions and all associated delivery logs.",
-                "حذف اشتراكات الويب هوك وجميع سجلات التسليم المرتبطة بها.",
-                "Delete Webhook",
-                "حذف ويب هوك",
-                "Webhooks",
-                "Communication",
-                RequiredFeature: "Communication.Webhooks.Enabled"
-            ),
             // ═══ IDENTITY PROVIDERS (4 permissions) ═══
             new PermissionDefinition(
                 "identity_providers",
@@ -984,7 +826,43 @@ public sealed class IdentityPermissionProvider : IModulePermissionProvider
                 "تعديل الملف الشخصي",
                 "Profile"
             ),
-
+            // ═══ IDENTITY CONTEXT (Wave 2A-02: tenant context, scoped grants, devices) ═══
+            new PermissionDefinition(
+                "identity_context",
+                "switch",
+                "Switch active tenant membership context for cross-tenant operations.",
+                "تبديل سياق العضوية النشطة للمستأجر للعمليات عبر المستأجرين.",
+                "Switch Tenant Context",
+                "تبديل سياق المستأجر",
+                "Identity Context"
+            ),
+            new PermissionDefinition(
+                "identity_context",
+                "scopes_view",
+                "View effective access scopes and active scope grants for admins.",
+                "عرض نطاقات الوصول الفعلية ومنح النطاق النشطة للمشرفين.",
+                "View Scope Grants",
+                "عرض منح النطاق",
+                "Identity Context"
+            ),
+            new PermissionDefinition(
+                "identity_context",
+                "scopes_manage",
+                "Issue or revoke ad-hoc scope grants for admins.",
+                "إصدار أو إلغاء منح النطاق المخصصة للمشرفين.",
+                "Manage Scope Grants",
+                "إدارة منح النطاق",
+                "Identity Context"
+            ),
+            new PermissionDefinition(
+                "identity_context",
+                "devices_manage",
+                "View and revoke registered devices for admins and users.",
+                "عرض وإلغاء الأجهزة المسجلة للمشرفين والمستخدمين.",
+                "Manage Devices",
+                "إدارة الأجهزة",
+                "Identity Context"
+            ),
         }.AsReadOnly();
     }
 }

@@ -55,4 +55,9 @@ public interface ISentEmailLogRepository
     /// Keys: "Sent", "Failed", "Pending", "Cancelled", "SentToday", "SentThisWeek", "SentThisMonth"
     /// </summary>
     Task<Dictionary<string, int>> GetStatisticsAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Count matching email log entries.
+    /// </summary>
+    Task<int> CountAsync(System.Linq.Expressions.Expression<Func<SentEmailLog, bool>> predicate, CancellationToken ct = default);
 }

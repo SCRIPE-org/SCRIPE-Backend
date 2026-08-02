@@ -1,6 +1,7 @@
 // FILE-EXCEPTION: file length
 using Entitlements.Application.Queries.Billing.GetInvoicePdf;
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
@@ -33,6 +34,7 @@ public sealed class GetInvoicePdfQueryHandler : IRequestHandler<GetInvoicePdfQue
     private readonly IInvoiceRepository _invoiceRepo;
     private readonly ITenantInfoResolver _tenantInfoResolver;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IPermissionChecker _permissionChecker;
 
     static GetInvoicePdfQueryHandler()
     {
@@ -42,11 +44,13 @@ public sealed class GetInvoicePdfQueryHandler : IRequestHandler<GetInvoicePdfQue
     public GetInvoicePdfQueryHandler(
         IInvoiceRepository invoiceRepo,
         ITenantInfoResolver tenantInfoResolver,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption,
+        IPermissionChecker permissionChecker)
     {
         _invoiceRepo = invoiceRepo;
         _tenantInfoResolver = tenantInfoResolver;
         _idEncryption = idEncryption;
+        _permissionChecker = permissionChecker;
     }
 
     public async Task<Result<byte[]>> Handle(GetInvoicePdfQuery request, CancellationToken ct)
@@ -57,6 +61,11 @@ public sealed class GetInvoicePdfQueryHandler : IRequestHandler<GetInvoicePdfQue
 
         var invoice = await _invoiceRepo.GetByIdAsync(id, ct);
         if (invoice == null || invoice.IsDeleted)
+            return Error.NotFound(ErrorCodes.NotFound, "Invoice not found.");
+
+        // Ownership gate — see GetInvoiceByIdQueryHandler. A rendered PDF leaks
+        // the same financial data as the JSON, so it needs the same boundary.
+        if (!await _permissionChecker.CanAccessTenantAsync(invoice.TenantId, ct))
             return Error.NotFound(ErrorCodes.NotFound, "Invoice not found.");
 
         // Resolve tenant name for the invoice

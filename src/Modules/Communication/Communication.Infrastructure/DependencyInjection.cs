@@ -1,0 +1,123 @@
+using Core.Domain.Abstractions;
+using Core.Application.Abstractions.Seeding;
+using Core.Infrastructure;
+using Core.Infrastructure.Architecture;
+using Core.Infrastructure.BackgroundJobs;
+using Core.Infrastructure.Database;
+using Core.Infrastructure.Persistence;
+using Communication.Application;
+using Communication.Application.Abstractions;
+using Communication.Infrastructure.BackgroundJobs;
+using Communication.Infrastructure.Providers;
+using Communication.Infrastructure.Persistence;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+
+namespace Communication.Infrastructure;
+
+/// <summary>
+/// Communication module dependency injection registration.
+/// NOTE: Audit logs and notifications are centralized in the Identity module.
+/// This module does NOT register IAuditDbContext or INotificationDbContext.
+/// </summary>
+public static class DependencyInjection
+{
+    /// <summary>
+    /// Add Communication module services
+    /// </summary>
+    public static IServiceCollection AddCommunicationModule(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        // Register Application services (mapping rules)
+        services.AddCommunicationApplication();
+
+        // Multi-Database Architecture
+        services.AddModuleMultiProviderDatabase<
+            CommunicationDbContext,
+            SqlServerCommunicationDbContext,
+            OracleCommunicationDbContext,
+            PostgreSqlCommunicationDbContext
+        >(configuration, "Communication");
+
+        // Register Communication context in the outbox processing registry
+        services.AddOutboxProcessing<CommunicationDbContext>();
+
+        // Register repositories
+        services.AddScoped<Core.Domain.Abstractions.IMessageTemplateRepository, Communication.Infrastructure.Persistence.Repositories.MessageTemplateRepository>();
+        services.AddScoped<Communication.Domain.Interfaces.IMessageTemplateVersionRepository, Communication.Infrastructure.Persistence.Repositories.MessageTemplateVersionRepository>();
+        services.AddScoped<Core.Domain.Abstractions.ISentEmailLogRepository, Communication.Infrastructure.Persistence.Repositories.SentEmailLogRepository>();
+        services.AddScoped<Communication.Domain.Interfaces.ISentSmsLogRepository, Communication.Infrastructure.Persistence.Repositories.SentSmsLogRepository>();
+        services.AddScoped<Communication.Domain.Interfaces.IChannelConfigurationRepository, Communication.Infrastructure.Persistence.Repositories.ChannelConfigurationRepository>();
+        services.AddScoped<Communication.Domain.Interfaces.IDeliveryAttemptRepository, Communication.Infrastructure.Persistence.Repositories.DeliveryAttemptRepository>();
+
+        // Register Email/SMS Settings configurations
+        services.Configure<Communication.Infrastructure.Settings.EmailSettings>(configuration.GetSection(Communication.Infrastructure.Settings.EmailSettings.SectionName));
+        services.Configure<Communication.Infrastructure.Settings.SmsSettings>(configuration.GetSection(Communication.Infrastructure.Settings.SmsSettings.SectionName));
+
+        // Register Template Rendering and Processor
+        services.AddScoped<Core.Application.Abstractions.ITemplateRenderer, Core.Infrastructure.Services.TemplateRenderer>();
+        services.AddScoped<Core.Infrastructure.Services.EmailJobProcessor>();
+
+        // Register Email service (Dev or Prod based on config)
+        var emailMode = configuration[$"{Communication.Infrastructure.Settings.EmailSettings.SectionName}:Mode"] ?? "Dev";
+        if (emailMode.Equals("Prod", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddScoped<Core.Application.Abstractions.IEmailSender, Communication.Infrastructure.Services.SmtpEmailSender>();
+        }
+        else
+        {
+            services.AddScoped<Core.Application.Abstractions.IEmailSender, Communication.Infrastructure.Services.DevEmailSender>();
+        }
+
+        // Register SMS service (Dev or Prod based on config)
+        var smsMode = configuration[$"{Communication.Infrastructure.Settings.SmsSettings.SectionName}:Mode"] ?? "Dev";
+        if (smsMode.Equals("Prod", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddHttpClient<Core.Application.Abstractions.ISmsSender, Communication.Infrastructure.Services.TwilioSmsSender>();
+        }
+        else
+        {
+            services.AddScoped<Core.Application.Abstractions.ISmsSender, Communication.Infrastructure.Services.DevSmsSender>();
+        }
+
+        // Register UnitOfWork for Communication context
+        services.AddScoped<ICommunicationUnitOfWork, CommunicationUnitOfWork>();
+
+        // Register background jobs
+        services.AddScoped<CommunicationSoftDeleteCleanupJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<CommunicationSoftDeleteCleanupJob>());
+
+        services.AddScoped<MessageRetryJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<MessageRetryJob>());
+
+        // Register module in the Module Registry
+        services.AddSingleton<IModuleRegistration>(new CommunicationModuleRegistration());
+
+        // Register module seeder for CLI seed command (scripe db seed)
+        services.AddSingleton<CommunicationModuleSeeder>();
+        services.AddSingleton<IModuleSeeder>(sp => sp.GetRequiredService<CommunicationModuleSeeder>());
+        services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<CommunicationModuleSeeder>());
+
+        // Register permission, menu, and feature providers (auto-discovered by DatabaseSeeder/FeatureSeeder at startup)
+        services.AddSingleton<IModulePermissionProvider, CommunicationPermissionProvider>();
+        services.AddSingleton<IModuleMenuProvider, CommunicationMenuProvider>();
+        services.AddSingleton<IModuleFeatureProvider, CommunicationFeatureProvider>();
+
+        return services;
+    }
+}
+
+/// <summary>
+/// Communication module registration (auto-registers in ModuleRegistry at startup)
+/// </summary>
+internal class CommunicationModuleRegistration : IModuleRegistration
+{
+    public void Register(ModuleRegistry registry)
+    {
+        registry.Register("Communication", "/api/v1/communication", "1.0");
+    }
+}

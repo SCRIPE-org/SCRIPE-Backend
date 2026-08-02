@@ -85,14 +85,6 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
     public DbSet<UserNotification> UserNotifications => Set<UserNotification>();
     public DbSet<NotificationPreference> NotificationPreferences => Set<NotificationPreference>();
 
-    // Messaging & Communication Center (Phase 10)
-    public DbSet<MessageTemplate> MessageTemplates => Set<MessageTemplate>();
-    public DbSet<SentEmailLog> SentEmailLogs => Set<SentEmailLog>();
-
-    // Webhook System (Phase 10.5)
-    public DbSet<WebhookSubscription> WebhookSubscriptions => Set<WebhookSubscription>();
-    public DbSet<WebhookDeliveryLog> WebhookDeliveryLogs => Set<WebhookDeliveryLog>();
-
     // Unified Identity System
     public DbSet<ExternalLogin> ExternalLogins => Set<ExternalLogin>();
     public DbSet<IdentityProvider> IdentityProviders => Set<IdentityProvider>();
@@ -105,6 +97,11 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
 
     // Self-Service Signup Sessions (Phase 3)
     public DbSet<SignupSession> SignupSessions => Set<SignupSession>();
+
+    // Wave 2A-02: Identity Context Extensions
+    public DbSet<TenantMembership> TenantMemberships => Set<TenantMembership>();
+    public DbSet<ScopeGrant> ScopeGrants => Set<ScopeGrant>();
+    public DbSet<DeviceRegistration> DeviceRegistrations => Set<DeviceRegistration>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -324,51 +321,6 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
             .Property(o => o.Scope)
             .HasConversion<string>()
             .HasMaxLength(50);
-
-        // MessageTemplate indexes
-        modelBuilder
-            .Entity<MessageTemplate>()
-            .HasIndex(t => new
-            {
-                t.Key,
-                t.Language,
-                t.TenantId,
-            })
-            .IsUnique();
-        modelBuilder
-            .Entity<MessageTemplate>()
-            .Property(t => t.Channel)
-            .HasConversion<string>()
-            .HasMaxLength(10);
-
-        // SentEmailLog indexes
-        modelBuilder.Entity<SentEmailLog>().HasIndex(l => l.SentByAdminId);
-        modelBuilder.Entity<SentEmailLog>().HasIndex(l => l.CreatedAt);
-        modelBuilder
-            .Entity<SentEmailLog>()
-            .Property(l => l.Status)
-            .HasConversion<string>()
-            .HasMaxLength(20);
-        modelBuilder
-            .Entity<SentEmailLog>()
-            .Property(l => l.RecipientType)
-            .HasConversion<string>()
-            .HasMaxLength(20);
-        modelBuilder
-            .Entity<SentEmailLog>()
-            .Property(l => l.SenderRole)
-            .HasConversion<string>()
-            .HasMaxLength(30)
-            .HasDefaultValue(EmailSenderRole.Default);
-
-        // ─── Webhook Subscriptions (Provider Overrides) ───────────
-        if (Database.IsOracle())
-        {
-            modelBuilder.Entity<WebhookSubscription>(entity =>
-            {
-                entity.Property(s => s.Events).HasColumnType("NCLOB");
-            });
-        }
 
         // ─── ExternalLogin indexes ───────────────────────────────
         modelBuilder.Entity<ExternalLogin>(entity =>

@@ -92,7 +92,6 @@ public sealed class BulkUpdateLeadStatusCommandHandler
 
             var previousStatus = lead.Status;
             lead.Status = request.NewStatus;
-            lead.UpdatedAt = DateTime.UtcNow;
 
             if (!string.IsNullOrWhiteSpace(request.Notes))
                 lead.Notes = request.Notes.Trim();

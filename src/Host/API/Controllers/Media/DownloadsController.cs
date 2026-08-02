@@ -1,8 +1,13 @@
 
 using Asp.Versioning;
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Http;
+using AstraFlow.Mediator;
+using global::Media.Application.Queries;
 
 namespace API.Controllers;
 
@@ -13,24 +18,35 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("Media")]
+[Authorize]
 public class DownloadsController : ControllerBase
 {
-    private readonly IDownloadService _downloadService;
+    private readonly ISender _mediator;
     private readonly ILogger<DownloadsController> _logger;
 
     public DownloadsController(
-        IDownloadService downloadService,
+        ISender mediator,
         ILogger<DownloadsController> logger
     )
     {
-        _downloadService = downloadService;
+        _mediator = mediator;
         _logger = logger;
     }
 
     /// <summary>
-    /// Download a file by path (requires authentication).
+    /// Download a file by path.
     /// </summary>
+    /// <remarks>
+    /// Requires <c>medias.view</c> and, separately, that the file belongs to the
+    /// caller's tenant. Authentication alone used to be enough here, which made
+    /// this endpoint a way around the properly-gated MediasController: uploads
+    /// are stored flat as <c>{guid}.{ext}</c>, so possession of a path — from a
+    /// shared link, a log, or a forwarded URL — was full authorization.
+    /// A file outside the caller's tenant returns 404, not 403, so the response
+    /// does not confirm that the path exists.
+    /// </remarks>
     [HttpGet("{*filePath}")]
+    [PermissionRequired("medias.view")]
     public async Task<IActionResult> Download(string filePath, CancellationToken ct)
     {
         if (string.IsNullOrEmpty(filePath))
@@ -38,7 +54,15 @@ public class DownloadsController : ControllerBase
             return BadRequest("File path is required");
         }
 
-        var info = await _downloadService.GetDownloadInfoAsync(filePath, ct);
+        if (!await _mediator.Send(new CanAccessFileQuery(filePath), ct))
+        {
+            _logger.LogWarning(
+                "Denied download of '{FilePath}' — not visible to the caller's tenant",
+                filePath);
+            return NotFound();
+        }
+
+        var info = await _mediator.Send(new GetDownloadInfoQuery(filePath));
         if (info is null)
         {
             return NotFound();
@@ -53,7 +77,7 @@ public class DownloadsController : ControllerBase
         // Handle Range requests for resumable downloads
         var (rangeStart, rangeEnd) = ParseRangeHeader(info.FileSize);
 
-        var stream = await _downloadService.GetFileStreamAsync(filePath, rangeStart, rangeEnd, ct);
+        var stream = await _mediator.Send(new GetFileStreamQuery(filePath, rangeStart, rangeEnd));
         if (stream is null)
         {
             return NotFound();
@@ -92,17 +116,22 @@ public class DownloadsController : ControllerBase
             return BadRequest("File path is required");
         }
 
-        var info = await _downloadService.GetDownloadInfoAsync(request.FilePath, ct);
-        if (info is null)
+        // A file that doesn't exist and a file the caller's tenant can't access
+        // return the exact same bare NotFound() -- matching Download()'s own
+        // existence-oracle protection. Without the CanAccessFileQuery check, any
+        // authenticated user of any tenant could learn whether an arbitrary
+        // guessed/leaked file path exists elsewhere (200 + sessionId vs 404).
+        var info = await _mediator.Send(new GetDownloadInfoQuery(request.FilePath));
+        if (info is null || !await _mediator.Send(new CanAccessFileQuery(request.FilePath), ct))
         {
             return NotFound();
         }
 
-        var sessionId = await _downloadService.CreateDownloadSessionAsync(
+        var sessionResult = await _mediator.Send(new CreateDownloadSessionCommand(
             request.FilePath,
-            TimeSpan.FromHours(request.ExpirationHours ?? 1),
-            ct
-        );
+            TimeSpan.FromHours(request.ExpirationHours ?? 1)
+        ));
+        var sessionId = sessionResult.Value;
 
         return Ok(new { sessionId, expiresIn = $"{request.ExpirationHours ?? 1} hours" });
     }
@@ -110,10 +139,11 @@ public class DownloadsController : ControllerBase
     /// <summary>
     /// Download using a session ID (no auth required if session valid).
     /// </summary>
+    [AllowAnonymous]
     [HttpGet("session/{sessionId}")]
     public async Task<IActionResult> DownloadBySession(string sessionId, CancellationToken ct)
     {
-        var filePath = await _downloadService.ValidateSessionAsync(sessionId, ct);
+        var filePath = await _mediator.Send(new ValidateSessionQuery(sessionId));
         if (filePath is null)
         {
             return NotFound("Invalid or expired session");

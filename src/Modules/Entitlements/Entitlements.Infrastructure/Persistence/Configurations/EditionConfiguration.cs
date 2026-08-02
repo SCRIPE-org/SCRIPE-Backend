@@ -12,7 +12,6 @@ public class EditionConfiguration : IEntityTypeConfiguration<Edition>
 {
     public void Configure(EntityTypeBuilder<Edition> builder)
     {
-        builder.ToTable("Editions");
         builder.HasKey(e => e.Id);
 
         // IsFree is a computed domain property (not a DB column)

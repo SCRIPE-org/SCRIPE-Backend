@@ -1,0 +1,10 @@
+namespace FacilityOperations.Application.DTOs;
+
+/// <summary>Facility list response DTO (used in paginated lists).</summary>
+public sealed record FacilityListResponse(
+    string Id,
+    string VenueProfileId,
+    string Code,
+    string Name,
+    string? Description
+);

@@ -1,0 +1,46 @@
+using System.IO;
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+
+namespace Communication.Application.Commands;
+
+/// <summary>
+/// Result details for email attachment upload.
+/// </summary>
+public record UploadEmailAttachmentResult(string FileName, long Size, string Url, string ContentType);
+
+/// <summary>
+/// Command to upload a file attachment for an email.
+/// </summary>
+public record UploadEmailAttachmentCommand(string FileName, long Size, string ContentType, Stream ContentStream) : ICommand<UploadEmailAttachmentResult>, IRequireFeature
+{
+    public string RequiredFeatureName => "Communication.Enabled";
+}
+
+/// <summary>
+/// Handler for UploadEmailAttachmentCommand.
+/// </summary>
+public sealed class UploadEmailAttachmentCommandHandler : IRequestHandler<UploadEmailAttachmentCommand, Result<UploadEmailAttachmentResult>>
+{
+    private readonly IFileService _fileService;
+
+    public UploadEmailAttachmentCommandHandler(IFileService fileService)
+    {
+        _fileService = fileService;
+    }
+
+    public async Task<Result<UploadEmailAttachmentResult>> Handle(UploadEmailAttachmentCommand request, CancellationToken ct)
+    {
+        var uniqueFileName = _fileService.GenerateUniqueFileName(request.FileName);
+        var url = await _fileService.SaveFileAsync(
+            request.ContentStream,
+            request.FileName,
+            "email-attachments",
+            uniqueFileName
+        );
+        return Result<UploadEmailAttachmentResult>.Success(
+            new UploadEmailAttachmentResult(request.FileName, request.Size, url, request.ContentType)
+        );
+    }
+}

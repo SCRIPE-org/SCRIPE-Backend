@@ -1,0 +1,28 @@
+{
+  "validation": {
+    "required": "{field} مطلوب",
+    "maxLength": "{field} يجب ألا يتجاوز {max} حرف",
+    "minLength": "{field} يجب أن يكون على الأقل {min} حرف"
+  },
+  "entity": {
+    "notFound": "{entity} غير موجود",
+    "alreadyExists": "{entity} موجود بالفعل",
+    "createSuccess": "تم إنشاء {entity} بنجاح",
+    "updateSuccess": "تم تحديث {entity} بنجاح",
+    "deleteSuccess": "تم حذف {entity} بنجاح"
+  },
+  "schedulableResource": {
+    "quotaExceeded": "تم الوصول إلى الحد الأقصى لعدد الموارد القابلة للحجز لهذا المستأجر.",
+    "compositionCycle": "تعيين هذا الأصل سيجعل المورد سلفًا لنفسه.",
+    "hasChildren": "لا يزال هذا المورد يحتوي على موارد فرعية مسجلة تحته ولا يمكن حذفه.",
+    "notReady": "هذا المورد لا يستوفي بعد قائمة تحقق النشر."
+  },
+  "publicationChecklist": {
+    "resourceArchived": "المورد مؤرشف ولا يمكن نشره.",
+    "profileNotOperational": "ملف تعريف مورد المرفق المرتبط (أو مرفقه/منشأته) غير نشط.",
+    "profileMissingOperatingPolicy": "ملف تعريف مورد المرفق المرتبط لا يحتوي على سياسة تشغيل مُهيأة.",
+    "profileMissingUsageTypes": "ملف تعريف مورد المرفق المرتبط لا يحتوي على أنواع استخدام مُهيأة.",
+    "compositeMissingChildren": "المورد المركّب يحتاج إلى مورد فرعي نشط واحد على الأقل.",
+    "capacityPolicyInvalid": "مطلوب سياسة سعة صالحة (وحدة واحدة على الأقل، استخدام متزامن واحد على الأقل)."
+  }
+}

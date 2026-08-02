@@ -12,8 +12,6 @@ public sealed class CommissionLedgerEntryConfiguration : IEntityTypeConfiguratio
 {
     public void Configure(EntityTypeBuilder<CommissionLedgerEntry> builder)
     {
-        builder.ToTable("CommissionLedgerEntries");
-
         builder.HasKey(e => e.Id);
 
         builder.Property(e => e.TenantId).IsRequired();
@@ -51,8 +49,6 @@ public sealed class CommissionInvoiceConfiguration : IEntityTypeConfiguration<Co
 {
     public void Configure(EntityTypeBuilder<CommissionInvoice> builder)
     {
-        builder.ToTable("CommissionInvoices");
-
         builder.HasKey(i => i.Id);
 
         builder.Property(i => i.TenantId).IsRequired();
@@ -98,8 +94,6 @@ public sealed class GatewayPriceMappingConfiguration : IEntityTypeConfiguration<
 {
     public void Configure(EntityTypeBuilder<GatewayPriceMapping> builder)
     {
-        builder.ToTable("GatewayPriceMappings");
-
         builder.HasKey(m => m.Id);
 
         builder.Property(m => m.EditionPriceId).IsRequired();

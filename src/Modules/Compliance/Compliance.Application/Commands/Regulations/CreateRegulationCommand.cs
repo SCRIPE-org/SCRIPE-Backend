@@ -16,4 +16,7 @@ public sealed record CreateRegulationCommand(
     string? DefaultRetentionJson,
     string? ReferenceUrl,
     bool IsActive
-) : ICommand<Guid>;
+) : ICommand<Guid>, IRequireFeature
+{
+    public string RequiredFeatureName => "Compliance.Enabled";
+}

@@ -222,7 +222,7 @@ public static class RoleAndAdminSeeder
                 TenantId = null,
                 IsSuperAdmin = true,
                 IsProtected = true,
-                Email = "seif.moustafa516@gmail.com",
+                Email = "superadmin@scripe.org",
                 PhoneNumber = "+201555186702",
                 IsAccountActivated = true,
             };

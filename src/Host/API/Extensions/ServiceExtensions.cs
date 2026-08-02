@@ -46,6 +46,11 @@ public static class ServiceExtensions
             {
                 options.Filters.Add<API.Filters.RestrictedFieldsAuthorizationFilter>();
                 options.Filters.Add<Core.Infrastructure.Security.InternalServiceOnlyFilter>();
+                options.Conventions.Add(
+                    new Microsoft.AspNetCore.Mvc.ApplicationModels.RouteTokenTransformerConvention(
+                        new SlugifyParameterTransformer()
+                    )
+                );
             })
             .AddJsonOptions(options =>
             {

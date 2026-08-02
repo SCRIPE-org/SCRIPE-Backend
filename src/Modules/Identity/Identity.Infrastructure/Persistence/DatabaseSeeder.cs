@@ -32,18 +32,21 @@ public class DatabaseSeeder : IHostedService
     private readonly ILogger<DatabaseSeeder> _logger;
     private readonly IHostEnvironment _environment;
     private readonly IConfiguration _configuration;
+    private readonly IHostApplicationLifetime _lifetime;
 
     public DatabaseSeeder(
         IServiceProvider serviceProvider,
         ILogger<DatabaseSeeder> logger,
         IHostEnvironment environment,
-        IConfiguration configuration
+        IConfiguration configuration,
+        IHostApplicationLifetime lifetime
     )
     {
         _serviceProvider = serviceProvider;
         _logger = logger;
         _environment = environment;
         _configuration = configuration;
+        _lifetime = lifetime;
     }
 
     public async Task StartAsync(CancellationToken cancellationToken)
@@ -53,22 +56,44 @@ public class DatabaseSeeder : IHostedService
         var passwordHasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
 
         // Resolve all registered module providers from DI
-        var permissionProviders = scope.ServiceProvider
-            .GetServices<IModulePermissionProvider>()
+        var permissionProviders = scope
+            .ServiceProvider.GetServices<IModulePermissionProvider>()
             .ToList();
 
-        var menuProviders = scope.ServiceProvider
-            .GetServices<IModuleMenuProvider>()
-            .ToList();
+        var menuProviders = scope.ServiceProvider.GetServices<IModuleMenuProvider>().ToList();
 
-        // Apply pending migrations
-        await context.Database.MigrateAsync(cancellationToken);
+        // Apply pending migrations safely
+        try
+        {
+            await context.Database.MigrateAsync(cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "Warning: Automatic migration application encountered an error. Continuing with database seeding..."
+            );
+        }
 
-        var isSeedingEnabled = _configuration.GetValue<bool>("SeedDatabase:Enabled", true)
-            || System.Array.Exists(System.Environment.GetCommandLineArgs(), arg => arg.Equals("--seed", System.StringComparison.OrdinalIgnoreCase));
+        var args = System.Environment.GetCommandLineArgs();
+        var isCliSeedMode = System.Array.Exists(
+            args,
+            arg => arg.StartsWith("--seed", System.StringComparison.OrdinalIgnoreCase)
+        );
+
+        var isSeedingEnabled =
+            _configuration.GetValue<bool>("SeedDatabase:Enabled", true)
+            || isCliSeedMode;
+
         if (!isSeedingEnabled)
         {
-            _logger.LogInformation("Database seeding is disabled in configuration. Skipping data seed.");
+            _logger.LogInformation(
+                "Database seeding is disabled in configuration. Skipping data seed."
+            );
+            if (isCliSeedMode)
+            {
+                _lifetime.StopApplication();
+            }
             return;
         }
 
@@ -123,26 +148,10 @@ public class DatabaseSeeder : IHostedService
         {
             // No providers registered — menu items will not be seeded.
             // Register at least one IModuleMenuProvider to populate the menu.
-            _logger.LogWarning("No IModuleMenuProvider registrations found. Menu items will not be seeded.");
+            _logger.LogWarning(
+                "No IModuleMenuProvider registrations found. Menu items will not be seeded."
+            );
         }
-
-        // ── 6. Message Templates — seed once ────────────────────────────────
-        //    Logo URL is baked from the configured frontend base URL so seeded
-        //    emails render the SCRIPE logo (served at {FrontendBaseUrl}/app-logo.png).
-        var tenancySettings = scope
-            .ServiceProvider.GetRequiredService<
-                Microsoft.Extensions.Options.IOptions<Core.Application.Settings.TenancySettings>
-            >()
-            .Value;
-        var emailLogoUrl = Core.Application.Emails.ScripeEmailTheme.LogoUrl(
-            tenancySettings.FrontendBaseUrl
-        );
-        await MessageTemplateSeeder.SeedIfEmptyAsync(
-            context,
-            _logger,
-            cancellationToken,
-            emailLogoUrl
-        );
 
         // ── 7. Login Themes — seed once ─────────────────────────────────────
         await LoginThemeSeeder.SeedIfEmptyAsync(context, _logger, cancellationToken);
@@ -150,16 +159,55 @@ public class DatabaseSeeder : IHostedService
         // ── 8. Dashboard Presets — seed once ────────────────────────────────
         await DashboardPresetSeeder.SeedIfEmptyAsync(context, _logger, cancellationToken);
 
-        // Dev-only seeder — DISABLED (uncomment to seed massive dev data)
-        // if (_environment.IsDevelopment())
-        // {
-        //     _logger.LogInformation("Development environment detected — running DevSeeder...");
-        //     await DevSeeder.SeedAsync(
-        //         context, passwordHasher, allPermissions, _logger, cancellationToken
-        //     );
-        // }
+        // ── 9. Module Seeders — discover and run all registered IModuleSeeder instances ──────
+        var moduleSeeders = scope.ServiceProvider.GetServices<Core.Infrastructure.Architecture.IModuleSeeder>()
+            .OrderBy(s => s.Order)
+            .ToList();
+
+        if (moduleSeeders.Count > 0)
+        {
+            _logger.LogInformation(
+                "Executing {Count} registered module seeders...",
+                moduleSeeders.Count
+            );
+            foreach (var moduleSeeder in moduleSeeders)
+            {
+                if (cancellationToken.IsCancellationRequested) break;
+
+                _logger.LogInformation(
+                    "Executing module seeder: {ModuleName} (Order: {Order})...",
+                    moduleSeeder.ModuleName,
+                    moduleSeeder.Order
+                );
+                try
+                {
+                    await moduleSeeder.SeedAsync(scope.ServiceProvider, cancellationToken);
+                }
+                catch (OperationCanceledException)
+                {
+                    _logger.LogWarning(
+                        "Module seeder {ModuleName} execution was canceled.",
+                        moduleSeeder.ModuleName
+                    );
+                    break;
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(
+                        ex,
+                        "Module seeder {ModuleName} failed during execution.",
+                        moduleSeeder.ModuleName
+                    );
+                }
+            }
+        }
 
         _logger.LogInformation("Database seeding complete");
+
+        if (isCliSeedMode)
+        {
+            _logger.LogInformation("CLI seed operation finished.");
+        }
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;

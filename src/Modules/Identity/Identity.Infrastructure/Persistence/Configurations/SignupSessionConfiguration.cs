@@ -11,7 +11,6 @@ public class SignupSessionConfiguration : IEntityTypeConfiguration<SignupSession
 {
     public void Configure(EntityTypeBuilder<SignupSession> builder)
     {
-        builder.ToTable("SignupSessions");
         builder.HasKey(s => s.Id);
 
         // ── Ref: unique, indexed — used for all session lookups ──

@@ -1,6 +1,7 @@
 
 using Asp.Versioning;
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using AstraFlow.Mediator;
 using Core.Infrastructure.Architecture;
@@ -25,6 +26,13 @@ namespace API.Controllers;
 [BelongsToModule("System")]
 [Authorize]
 [EnableRateLimiting("per-user")]
+// Authorization note: Workspace is a GLOBAL entity — it has no TenantId, so a
+// single row is shared by every tenant and one bad write changes navigation for
+// the whole platform. Reading is therefore open to any authenticated user (the
+// primary rail cannot render without it), but all four mutations require the
+// menus.* permissions, exactly as the sibling MenusController does. They
+// previously carried [Authorize] alone, which let any authenticated end user
+// rename, re-colour, disable, reorder or soft-delete platform navigation.
 public sealed class WorkspacesController : ControllerBase
 {
     private readonly ISender _mediator;
@@ -70,6 +78,7 @@ public sealed class WorkspacesController : ControllerBase
     /// The Key must be unique and lowercase — it becomes the permanent workspace identifier.
     /// </summary>
     [HttpPost]
+    [PermissionRequired("menus.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -113,6 +122,7 @@ public sealed class WorkspacesController : ControllerBase
     /// System workspaces (IsSystem=true) can be renamed, reordered, or toggled but not deleted.
     /// </summary>
     [HttpPut("{id}")]
+    [PermissionRequired("menus.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Update(
@@ -152,6 +162,7 @@ public sealed class WorkspacesController : ControllerBase
     /// System workspaces (IsSystem=true) cannot be deleted — disable them instead.
     /// </summary>
     [HttpDelete("{id}")]
+    [PermissionRequired("menus.delete")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -182,6 +193,7 @@ public sealed class WorkspacesController : ControllerBase
     /// Accepts an array of { id, sortOrder } pairs.
     /// </summary>
     [HttpPut("reorder")]
+    [PermissionRequired("menus.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Reorder([FromBody] ReorderWorkspacesRequest request)
     {

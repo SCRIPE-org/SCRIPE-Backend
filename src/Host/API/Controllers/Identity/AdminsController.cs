@@ -1,20 +1,19 @@
-
+using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.Abstractions;
 using global::Identity.Application.Commands.Admin;
+using global::Identity.Application.Commands.Auth;
 using global::Identity.Application.DTOs.Admin;
 using global::Identity.Application.DTOs.Auth;
 using global::Identity.Application.Queries.Admin;
-using global::Identity.Application.Commands.Auth;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using API.Extensions;
 
 namespace API.Controllers;
 
@@ -62,7 +61,9 @@ public class AdminsController : ControllerBase
         {
             return result.Error.Type switch
             {
-                Core.Application.Common.ErrorType.Unauthorized => Unauthorized(ErrorResponse.FromError(result.Error)),
+                Core.Application.Common.ErrorType.Unauthorized => Unauthorized(
+                    ErrorResponse.FromError(result.Error)
+                ),
                 _ => NotFound(ErrorResponse.FromError(result.Error)),
             };
         }
@@ -529,11 +530,7 @@ public class AdminsController : ControllerBase
         var assignments = new List<RoleAssignmentDto>();
         foreach (var a in request.Assignments)
         {
-            assignments.Add(new RoleAssignmentDto(
-                a.RoleId,
-                a.TenantId,
-                a.InheritToChildren
-            ));
+            assignments.Add(new RoleAssignmentDto(a.RoleId, a.TenantId, a.InheritToChildren));
         }
 
         var result = await _mediator.Send(
@@ -731,7 +728,8 @@ public class AdminsController : ControllerBase
         [FromQuery] bool? IsActive,
         [FromQuery] bool? IsSuperAdmin,
         [FromQuery][ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? TenantId,
-        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken
+    )
     {
         Response.ContentType = "text/event-stream";
         Response.Headers.CacheControl = "no-cache";
@@ -741,7 +739,8 @@ public class AdminsController : ControllerBase
             TenantId: TenantId,
             Search: Search,
             IsActive: IsActive,
-            IsSuperAdmin: IsSuperAdmin);
+            IsSuperAdmin: IsSuperAdmin
+        );
 
         await foreach (var admin in _streamSender.CreateStream(query, cancellationToken))
         {
@@ -749,4 +748,3 @@ public class AdminsController : ControllerBase
         }
     }
 }
-

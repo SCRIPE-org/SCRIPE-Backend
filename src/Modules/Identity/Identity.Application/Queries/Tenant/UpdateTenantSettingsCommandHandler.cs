@@ -148,7 +148,11 @@ public sealed class UpdateTenantSettingsCommandHandler
         if (request.PrivacyPolicyUrl != null)
             settings.PrivacyPolicyUrl = request.PrivacyPolicyUrl;
         if (request.DraftDashboardThemeJson != null)
-            settings.DraftDashboardThemeJson = request.DraftDashboardThemeJson;
+        {
+            // Sanitised on write — the draft reaches a CSS sink once published.
+            settings.DraftDashboardThemeJson = DashboardThemeJsonValidator.ValidateAndSanitize(
+                request.DraftDashboardThemeJson, out _);
+        }
 
         tenant.Settings = settings;
         _tenantRepository.Update(tenant);

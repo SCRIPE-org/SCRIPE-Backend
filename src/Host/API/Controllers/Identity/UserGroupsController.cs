@@ -1,5 +1,5 @@
-
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
@@ -7,7 +7,6 @@ using Core.Infrastructure.Architecture;
 using global::Identity.Application.Commands.UserGroup;
 using global::Identity.Application.DTOs.UserGroup;
 using global::Identity.Application.Queries.UserGroup;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;
@@ -330,10 +329,7 @@ public class UserGroupsController : ControllerBase
         var restrictions = new List<GroupRestrictionInput>();
         foreach (var r in request.Restrictions)
         {
-            restrictions.Add(new GroupRestrictionInput(
-                r.PermissionCode,
-                r.RestrictedFields
-            ));
+            restrictions.Add(new GroupRestrictionInput(r.PermissionCode, r.RestrictedFields));
         }
 
         var command = new SetGroupRestrictionsCommand(groupId, restrictions);
@@ -443,7 +439,9 @@ public class UserGroupsController : ControllerBase
             {
                 StatusCode = StatusCodes.Status403Forbidden,
             },
-            ErrorType.Validation => new BadRequestObjectResult(new { error = result.Error.Message }),
+            ErrorType.Validation => new BadRequestObjectResult(
+                new { error = result.Error.Message }
+            ),
             _ => new BadRequestObjectResult(new { error = result.Error.Message }),
         };
     }

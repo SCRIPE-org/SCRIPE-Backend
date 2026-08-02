@@ -20,10 +20,14 @@ public sealed class SubmitDsrCommandHandlerTests
     private readonly IRegulationProfileRepository _regulationRepo = Substitute.For<IRegulationProfileRepository>();
     private readonly IComplianceUnitOfWork _uow = Substitute.For<IComplianceUnitOfWork>();
     private readonly IIdEncryptionService _enc = Substitute.For<IIdEncryptionService>();
+    private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
 
     private SubmitDsrCommandHandler CreateHandler()
     {
-        return new SubmitDsrCommandHandler(_dsrRepo, _regulationRepo, _uow, _enc);
+        _featureChecker.IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
+        _featureChecker.GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(-1);
+
+        return new SubmitDsrCommandHandler(_dsrRepo, _regulationRepo, _uow, _enc, _featureChecker);
     }
 
     [Fact]

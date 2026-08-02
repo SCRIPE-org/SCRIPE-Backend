@@ -1,0 +1,84 @@
+using Core.Domain.Abstractions;
+using Core.Application.Abstractions.Seeding;
+using Core.Infrastructure;
+using Core.Infrastructure.Architecture;
+using Core.Infrastructure.BackgroundJobs;
+using Core.Infrastructure.Database;
+using Core.Infrastructure.Persistence;
+using ResourceSchedulingBooking.Application;
+using ResourceSchedulingBooking.Application.Abstractions;
+using ResourceSchedulingBooking.Domain.Interfaces;
+using ResourceSchedulingBooking.Infrastructure.BackgroundJobs;
+using ResourceSchedulingBooking.Infrastructure.Providers;
+using ResourceSchedulingBooking.Infrastructure.Persistence;
+using ResourceSchedulingBooking.Infrastructure.Persistence.Repositories;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace ResourceSchedulingBooking.Infrastructure;
+
+/// <summary>
+/// ResourceSchedulingBooking module dependency injection registration.
+/// NOTE: Audit logs and notifications are centralized in the Identity module.
+/// This module does NOT register IAuditDbContext or INotificationDbContext.
+/// </summary>
+public static class DependencyInjection
+{
+    /// <summary>
+    /// Add ResourceSchedulingBooking module services
+    /// </summary>
+    public static IServiceCollection AddResourceSchedulingBookingModule(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        // Register Application services (mapping rules)
+        services.AddResourceSchedulingBookingApplication();
+
+        // Multi-Database Architecture
+        services.AddModuleMultiProviderDatabase<
+            ResourceSchedulingBookingDbContext,
+            SqlServerResourceSchedulingBookingDbContext,
+            OracleResourceSchedulingBookingDbContext,
+            PostgreSqlResourceSchedulingBookingDbContext
+        >(configuration, "ResourceSchedulingBooking");
+
+        // Register ResourceSchedulingBooking context in the outbox processing registry
+        services.AddOutboxProcessing<ResourceSchedulingBookingDbContext>();
+
+        // Register UnitOfWork for ResourceSchedulingBooking context
+        services.AddScoped<IResourceSchedulingBookingUnitOfWork, ResourceSchedulingBookingUnitOfWork>();
+
+        // Register repositories
+        services.AddScoped<ISchedulableResourceRepository, SchedulableResourceRepository>();
+
+        // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)
+        services.AddScoped<ResourceSchedulingBookingSoftDeleteCleanupJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<ResourceSchedulingBookingSoftDeleteCleanupJob>());
+
+        // Register module in the Module Registry
+        services.AddSingleton<IModuleRegistration>(new ResourceSchedulingBookingModuleRegistration());
+
+        // Register module seeder for CLI seed command (scripe db seed)
+        services.AddSingleton<IModuleSeeder, ResourceSchedulingBookingModuleSeeder>();
+
+        // Register permission + menu providers (auto-discovered by DatabaseSeeder at startup)
+        // The DatabaseSeeder calls GetServices<IModulePermissionProvider>() and
+        // GetServices<IModuleMenuProvider>() — no manual edits to PermissionSeeder.cs needed.
+        services.AddSingleton<IModulePermissionProvider, ResourceSchedulingBookingPermissionProvider>();
+        services.AddSingleton<IModuleMenuProvider, ResourceSchedulingBookingMenuProvider>();
+
+        return services;
+    }
+}
+
+/// <summary>
+/// ResourceSchedulingBooking module registration (auto-registers in ModuleRegistry at startup)
+/// </summary>
+internal class ResourceSchedulingBookingModuleRegistration : IModuleRegistration
+{
+    public void Register(ModuleRegistry registry)
+    {
+        registry.Register("ResourceSchedulingBooking", "/api/v1/schedulable-resources", "1.0");
+    }
+}

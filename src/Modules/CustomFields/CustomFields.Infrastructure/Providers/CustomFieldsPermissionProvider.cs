@@ -1,0 +1,67 @@
+using Core.Application.Abstractions.Seeding;
+
+namespace CustomFields.Infrastructure.Providers;
+
+/// <summary>
+/// CustomFields module permission provider.
+///
+/// Owns all CRUD permissions for CustomFields and supplies them
+/// to the global PermissionSeeder via the IModulePermissionProvider DI pattern.
+///
+/// ARCHITECTURE: Zero dependency on Identity's PermissionSeeder.cs.
+/// Adding new entities: append PermissionDefinition entries here.
+/// The DatabaseSeeder discovers all providers at startup via
+///   GetServices&lt;IModulePermissionProvider&gt;()
+///
+/// OWNED RESOURCES: custom-fields
+/// </summary>
+public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
+{
+    public string ModuleName => "CustomFields";
+
+    public IReadOnlyList<PermissionDefinition> GetPermissions() =>
+        new List<PermissionDefinition>
+        {
+            // ── CustomField Management ──
+            new(
+                Resource: "custom-fields",
+                Action: "view",
+                DescriptionEn: "View the list of customFields and their basic information.",
+                DescriptionAr: "عرض قائمة CustomFields ومعلوماتهم الأساسية.",
+                NameEn: "View CustomFields",
+                NameAr: "عرض CustomFields",
+                Category: "CustomFields Management",
+                RequiredModule: "CustomFields"
+            ),
+            new(
+                Resource: "custom-fields",
+                Action: "create",
+                DescriptionEn: "Create new customField records.",
+                DescriptionAr: "إنشاء سجلات CustomField جديدة.",
+                NameEn: "Create CustomField",
+                NameAr: "إنشاء CustomField",
+                Category: "CustomFields Management",
+                RequiredModule: "CustomFields"
+            ),
+            new(
+                Resource: "custom-fields",
+                Action: "update",
+                DescriptionEn: "Modify existing customField details.",
+                DescriptionAr: "تعديل تفاصيل CustomField الحالي.",
+                NameEn: "Update CustomField",
+                NameAr: "تعديل CustomField",
+                Category: "CustomFields Management",
+                RequiredModule: "CustomFields"
+            ),
+            new(
+                Resource: "custom-fields",
+                Action: "delete",
+                DescriptionEn: "Delete a customField record (soft delete).",
+                DescriptionAr: "حذف سجل CustomField (حذف مؤقت).",
+                NameEn: "Delete CustomField",
+                NameAr: "حذف CustomField",
+                Category: "CustomFields Management",
+                RequiredModule: "CustomFields"
+            ),
+        }.AsReadOnly();
+}

@@ -1,15 +1,14 @@
 using System.Security.Cryptography;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Microsoft.Extensions.Logging;
 
 namespace Core.Application.Features.Webhooks.Commands;
-
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 //  CREATE
@@ -22,6 +21,7 @@ public sealed class CreateWebhookSubscriptionCommandHandler
     private readonly IUnitOfWork _uow;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IFeatureChecker _featureChecker;
     private readonly ILogger<CreateWebhookSubscriptionCommandHandler> _logger;
 
     public CreateWebhookSubscriptionCommandHandler(
@@ -29,6 +29,7 @@ public sealed class CreateWebhookSubscriptionCommandHandler
         IUnitOfWork uow,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
+        IFeatureChecker featureChecker,
         ILogger<CreateWebhookSubscriptionCommandHandler> logger
     )
     {
@@ -36,6 +37,7 @@ public sealed class CreateWebhookSubscriptionCommandHandler
         _uow = uow;
         _currentUser = currentUser;
         _idEncryption = idEncryption;
+        _featureChecker = featureChecker;
         _logger = logger;
     }
 
@@ -81,19 +83,62 @@ public sealed class CreateWebhookSubscriptionCommandHandler
             "platform_only" => Core.Domain.Enums.WebhookScope.PlatformOnly,
             "all_tenants" => Core.Domain.Enums.WebhookScope.AllTenants,
             "tenant_with_children" => Core.Domain.Enums.WebhookScope.TenantWithChildren,
-            _ => Core.Domain.Enums.WebhookScope.TenantOnly
+            _ => Core.Domain.Enums.WebhookScope.TenantOnly,
         };
 
         // Validate scope permissions
-        if (_currentUser.TenantId is null && scope != Core.Domain.Enums.WebhookScope.PlatformOnly && scope != Core.Domain.Enums.WebhookScope.AllTenants)
+        if (
+            _currentUser.TenantId is null
+            && scope != Core.Domain.Enums.WebhookScope.PlatformOnly
+            && scope != Core.Domain.Enums.WebhookScope.AllTenants
+        )
             return Result.Failure<WebhookSubscriptionResponse>(
-                new Error("Webhook.InvalidScope", "System admins can only create platform or all-tenants webhooks.")
+                new Error(
+                    "Webhook.InvalidScope",
+                    "System admins can only create platform or all-tenants webhooks."
+                )
             );
 
-        if (_currentUser.TenantId is not null && scope != Core.Domain.Enums.WebhookScope.TenantOnly && scope != Core.Domain.Enums.WebhookScope.TenantWithChildren)
+        if (
+            _currentUser.TenantId is not null
+            && scope != Core.Domain.Enums.WebhookScope.TenantOnly
+            && scope != Core.Domain.Enums.WebhookScope.TenantWithChildren
+        )
             return Result.Failure<WebhookSubscriptionResponse>(
-                new Error("Webhook.InvalidScope", "Tenant admins can only create tenant-scoped webhooks.")
+                new Error(
+                    "Webhook.InvalidScope",
+                    "Tenant admins can only create tenant-scoped webhooks."
+                )
             );
+
+        // Quota check (only for tenant-scoped subscriptions)
+        if (_currentUser.TenantId is not null)
+        {
+            var maxWebhooks = await _featureChecker.GetLimitAsync(
+                _currentUser.TenantId.Value,
+                "Integrations.Webhooks.MaxPerTenant",
+                cancellationToken
+            );
+            if (maxWebhooks >= 0) // -1 = unlimited
+            {
+                var (_, currentCount) = await _repo.GetPagedAsync(
+                    1,
+                    1,
+                    isActive: true,
+                    scopeTenantId: _currentUser.TenantId.Value,
+                    ct: cancellationToken
+                );
+                if (currentCount >= maxWebhooks)
+                {
+                    return Result.Failure<WebhookSubscriptionResponse>(
+                        new Error(
+                            "Webhook.QuotaExceeded",
+                            $"Maximum active webhook subscriptions limit reached ({maxWebhooks})."
+                        )
+                    );
+                }
+            }
+        }
 
         // Auto-generate 64-char hex secret
         var secretBytes = RandomNumberGenerator.GetBytes(32);
@@ -132,7 +177,7 @@ public sealed class CreateWebhookSubscriptionCommandHandler
             Core.Domain.Enums.WebhookScope.PlatformOnly => "platform_only",
             Core.Domain.Enums.WebhookScope.AllTenants => "all_tenants",
             Core.Domain.Enums.WebhookScope.TenantWithChildren => "tenant_with_children",
-            _ => "tenant_only"
+            _ => "tenant_only",
         };
 
     /// <summary>

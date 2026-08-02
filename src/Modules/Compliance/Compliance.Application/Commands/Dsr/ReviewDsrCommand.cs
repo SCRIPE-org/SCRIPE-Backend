@@ -1,3 +1,5 @@
+using Core.Application.Abstractions;
+
 namespace Compliance.Application.Commands.Dsr;
 
 /// <summary>
@@ -9,4 +11,7 @@ public sealed record ReviewDsrCommand(
     bool IsApproved,
     Guid ReviewingAdminId,
     string? Resolution
-) : ICommand;
+) : ICommand, IRequireFeature
+{
+    public string RequiredFeatureName => "Compliance.Enabled";
+}

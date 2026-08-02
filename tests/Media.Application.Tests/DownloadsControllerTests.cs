@@ -1,0 +1,83 @@
+using API.Controllers;
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using FluentAssertions;
+using global::Media.Application.Queries;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
+using NSubstitute;
+
+namespace Media.Application.Tests;
+
+/// <summary>
+/// DownloadsController.Download enforces tenant ownership via CanAccessFileQuery
+/// (the global tenant DbContext filter denies rows outside the caller's tenant,
+/// returning false; the controller maps that to 404, not 403, so the response
+/// doesn't confirm the path exists). CreateSession -- the endpoint that mints a
+/// session token later redeemable anonymously via DownloadBySession -- never called
+/// CanAccessFileQuery at all: it only checked the file exists on disk via
+/// GetDownloadInfoQuery/IDownloadService.GetDownloadInfoAsync (a pure filesystem
+/// check with no tenant awareness). Any authenticated user of any tenant could
+/// therefore learn whether an arbitrary guessed/leaked file path exists on the
+/// server (200 + sessionId vs 404) for a file belonging to ANOTHER tenant --
+/// exactly the existence-oracle Download's own doc comment says was deliberately
+/// closed for that endpoint, reopened here.
+///
+/// (The anonymous DownloadBySession -> Download redemption path was independently
+/// verified safe against actually serving another tenant's file content: with no
+/// authenticated user, BaseDbContext.CurrentTenantId is null, and the tenant filter
+/// `TenantId == null || TenantId == CurrentTenantId` only admits TenantId == null
+/// rows -- so this is a narrower existence-oracle fix, not a content-disclosure P0.)
+/// </summary>
+public sealed class DownloadsControllerTests
+{
+    private readonly ISender _mediator = Substitute.For<ISender>();
+    private readonly DownloadsController _controller;
+
+    public DownloadsControllerTests()
+    {
+        _controller = new DownloadsController(_mediator, Substitute.For<ILogger<DownloadsController>>());
+    }
+
+    [Fact]
+    public async Task CreateSession_ShouldReturnNotFound_WhenCallerCannotAccessTheFile()
+    {
+        _mediator.Send(Arg.Any<GetDownloadInfoQuery>(), Arg.Any<CancellationToken>())
+            .Returns(new DownloadInfo("f.txt", "text/plain", 10, DateTime.UtcNow, "\"etag\""));
+        _mediator.Send(Arg.Any<CanAccessFileQuery>(), Arg.Any<CancellationToken>())
+            .Returns(false);
+        // Configured so that, pre-fix, the code proceeding past the missing check
+        // demonstrates the real defect (a session is minted) rather than an
+        // incidental NullReferenceException from an unconfigured mock.
+        _mediator.Send(Arg.Any<CreateDownloadSessionCommand>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success("leaked-session-for-inaccessible-file"));
+
+        var result = await _controller.CreateSession(
+            new CreateDownloadSessionRequest("some/other-tenants-file.png"), CancellationToken.None);
+
+        // Bare NotFoundResult, matching Download()'s own pattern exactly -- a file
+        // that doesn't exist and a file the caller can't access must be genuinely
+        // indistinguishable responses, or the fix just relocates the existence
+        // oracle instead of closing it.
+        result.Should().BeOfType<NotFoundResult>();
+        await _mediator.DidNotReceive().Send(Arg.Any<CreateDownloadSessionCommand>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CreateSession_ShouldCreateSession_WhenCallerCanAccessTheFile()
+    {
+        _mediator.Send(Arg.Any<GetDownloadInfoQuery>(), Arg.Any<CancellationToken>())
+            .Returns(new DownloadInfo("f.txt", "text/plain", 10, DateTime.UtcNow, "\"etag\""));
+        _mediator.Send(Arg.Any<CanAccessFileQuery>(), Arg.Any<CancellationToken>())
+            .Returns(true);
+        _mediator.Send(Arg.Any<CreateDownloadSessionCommand>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success("session-123"));
+
+        var result = await _controller.CreateSession(
+            new CreateDownloadSessionRequest("own-tenant-file.png"), CancellationToken.None);
+
+        result.Should().BeOfType<OkObjectResult>();
+        await _mediator.Received(1).Send(Arg.Any<CreateDownloadSessionCommand>(), Arg.Any<CancellationToken>());
+    }
+}

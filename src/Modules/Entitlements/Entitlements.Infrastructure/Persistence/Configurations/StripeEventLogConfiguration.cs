@@ -11,7 +11,6 @@ public class StripeEventLogConfiguration : IEntityTypeConfiguration<StripeEventL
 {
     public void Configure(EntityTypeBuilder<StripeEventLog> builder)
     {
-        builder.ToTable("StripeEventLogs");
         builder.HasKey(e => e.Id);
 
         builder.Property(e => e.StripeEventId).IsRequired().HasMaxLength(100);

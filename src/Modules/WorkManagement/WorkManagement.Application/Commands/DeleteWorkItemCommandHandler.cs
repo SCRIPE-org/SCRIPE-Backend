@@ -1,0 +1,66 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using AstraFlow.Mediator;
+using WorkManagement.Application.Abstractions;
+using WorkManagement.Domain.Interfaces;
+
+namespace WorkManagement.Application.Commands;
+
+/// <summary>
+/// Handler for <see cref="DeleteWorkItemCommand"/> (soft delete).
+/// </summary>
+public sealed class DeleteWorkItemCommandHandler : IRequestHandler<DeleteWorkItemCommand, Result>
+{
+    private readonly IWorkItemRepository _repository;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly IWorkManagementUnitOfWork _unitOfWork;
+    private readonly ICurrentUser _currentUser;
+    private readonly ILocalizer _l;
+
+    public DeleteWorkItemCommandHandler(
+        IWorkItemRepository repository,
+        IIdEncryptionService idEncryption,
+        IWorkManagementUnitOfWork unitOfWork,
+        ICurrentUser currentUser,
+        ILocalizer localizer)
+    {
+        _repository = repository;
+        _idEncryption = idEncryption;
+        _unitOfWork = unitOfWork;
+        _currentUser = currentUser;
+        _l = localizer;
+    }
+
+    public async Task<Result> Handle(DeleteWorkItemCommand request, CancellationToken ct)
+    {
+        var id = _idEncryption.Decrypt(request.Id);
+        if (id == Guid.Empty)
+        {
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("workItem") }]);
+        }
+
+        var entity = await _repository.GetByIdAsync(id, ct);
+        if (entity == null || entity.IsDeleted)
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("workItem"));
+        }
+
+        // Ownership guard: the global tenant filter admits system-level (TenantId=null)
+        // rows to every tenant, so a tenant-scoped admin can resolve a shared/global
+        // task by id. A tenant principal must only mutate its OWN tenant's rows —
+        // never a shared global or another tenant's task. Treat as NotFound to avoid
+        // leaking existence.
+        if (_currentUser.TenantId.HasValue && entity.TenantId != _currentUser.TenantId)
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("workItem"));
+        }
+
+        _repository.Delete(entity);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return Result.Success();
+    }
+}

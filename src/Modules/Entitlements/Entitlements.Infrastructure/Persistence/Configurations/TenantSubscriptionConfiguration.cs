@@ -12,7 +12,6 @@ public class TenantSubscriptionConfiguration : IEntityTypeConfiguration<TenantSu
 {
     public void Configure(EntityTypeBuilder<TenantSubscription> builder)
     {
-        builder.ToTable("TenantSubscriptions");
         builder.HasKey(s => s.Id);
 
         builder.Property(s => s.Type).HasConversion<string>().HasMaxLength(50);

@@ -1,6 +1,7 @@
 using Compliance.Domain.Enums;
 using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Abstractions;
 
 namespace Compliance.Application.Commands.Dsr;
 
@@ -16,4 +17,7 @@ public sealed record SubmitDsrCommand(
     DsrRequestType RequestType,
     string RegulationCode,
     string? RequesterNotes
-) : ICommand<string>;  // Returns encrypted DSR ID
+) : ICommand<string>, IRequireFeature
+{
+    public string RequiredFeatureName => "Compliance.Enabled";
+}  // Returns encrypted DSR ID

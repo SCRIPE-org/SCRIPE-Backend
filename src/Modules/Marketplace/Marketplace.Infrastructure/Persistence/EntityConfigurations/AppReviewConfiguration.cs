@@ -14,7 +14,6 @@ public class AppReviewConfiguration : IEntityTypeConfiguration<AppReview>
     /// <summary>Configures the AppReview table schema, constraints, and FK relationship.</summary>
     public void Configure(EntityTypeBuilder<AppReview> builder)
     {
-        builder.ToTable("AppReviews");
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.Title).HasMaxLength(200);

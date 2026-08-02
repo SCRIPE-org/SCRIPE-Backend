@@ -1,0 +1,80 @@
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Events;
+using Core.Application.Localization;
+using Identity.Application.Abstractions;
+using Identity.Domain.Events;
+using Identity.Domain.Interfaces;
+
+namespace Identity.Application.Commands.IdentityContext;
+
+public sealed class RevokeScopedAccessCommandHandler : IRequestHandler<RevokeScopedAccessCommand, Result>
+{
+    private readonly IScopeGrantRepository _scopeGrants;
+    private readonly IIdentityUnitOfWork _unitOfWork;
+    private readonly ICurrentUser _currentUser;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly IPublisher _publisher;
+    private readonly ILocalizer _l;
+
+    public RevokeScopedAccessCommandHandler(
+        IScopeGrantRepository scopeGrants,
+        IIdentityUnitOfWork unitOfWork,
+        ICurrentUser currentUser,
+        IIdEncryptionService idEncryption,
+        IPublisher publisher,
+        ILocalizer l)
+    {
+        _scopeGrants = scopeGrants;
+        _unitOfWork = unitOfWork;
+        _currentUser = currentUser;
+        _idEncryption = idEncryption;
+        _publisher = publisher;
+        _l = l;
+    }
+
+    public async Task<Result> Handle(RevokeScopedAccessCommand request, CancellationToken ct)
+    {
+        if (!_currentUser.Id.HasValue)
+        {
+            return Error.Unauthorized();
+        }
+
+        var grantId = _idEncryption.Decrypt(request.GrantId);
+        if (grantId == Guid.Empty)
+        {
+            return Error.Validation(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("scopeGrant") }]);
+        }
+
+        var grant = await _scopeGrants.GetByIdAsync(grantId, ct);
+        if (grant is null)
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l["identityContext.grantNotFound"]);
+        }
+
+        if (grant.IsRevoked)
+        {
+            return Error.Conflict(ErrorCodes.AlreadyExists, _l["identityContext.alreadyRevoked"]);
+        }
+
+        grant.IsRevoked = true;
+        grant.RevokedAt = DateTime.UtcNow;
+        grant.RevokedByAdminId = _currentUser.Id.Value;
+        _scopeGrants.Update(grant);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        await _publisher.Publish(
+            new DomainEventNotification<ScopedAccessRevokedEvent>(
+                new ScopedAccessRevokedEvent(
+                    AdminId: grant.AdminId,
+                    PermissionId: grant.PermissionId,
+                    RevokedByAdminId: _currentUser.Id.Value
+                )
+            ),
+            ct
+        );
+
+        return Result.Success();
+    }
+}

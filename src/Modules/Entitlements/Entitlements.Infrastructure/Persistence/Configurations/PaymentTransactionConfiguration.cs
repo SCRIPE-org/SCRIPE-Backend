@@ -12,7 +12,6 @@ public class PaymentTransactionConfiguration : IEntityTypeConfiguration<PaymentT
 {
     public void Configure(EntityTypeBuilder<PaymentTransaction> builder)
     {
-        builder.ToTable("PaymentTransactions");
         builder.HasKey(t => t.Id);
 
         builder.Property(t => t.Gateway).HasConversion<string>().HasMaxLength(50);

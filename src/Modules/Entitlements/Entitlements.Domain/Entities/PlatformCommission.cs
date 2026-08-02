@@ -1,3 +1,4 @@
+// FENCE: Future Finance.PlatformCommissionRule — do NOT add new features. Migrate when Finance (Phase 8) is ready.
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 

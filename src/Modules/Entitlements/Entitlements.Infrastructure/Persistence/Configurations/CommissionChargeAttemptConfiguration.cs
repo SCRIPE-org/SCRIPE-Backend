@@ -11,7 +11,6 @@ public sealed class CommissionChargeAttemptConfiguration
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<CommissionChargeAttempt> builder)
     {
-        builder.ToTable("CommissionChargeAttempts");
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Gateway).HasConversion<string>().HasMaxLength(40);
         builder.Property(x => x.IdempotencyKey).IsRequired().HasMaxLength(200);

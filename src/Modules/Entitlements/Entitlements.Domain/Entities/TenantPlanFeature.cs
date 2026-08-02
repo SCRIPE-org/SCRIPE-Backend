@@ -1,3 +1,4 @@
+// FENCE: Future Catalog.CustomerPlanFeature — do NOT add new features. Migrate when Catalog (Phase 7) is ready.
 using System.ComponentModel.DataAnnotations;
 
 namespace Entitlements.Domain.Entities;

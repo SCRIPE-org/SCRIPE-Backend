@@ -20,12 +20,18 @@ public class PluginDataCleanupJob(
 
     public async Task ExecuteAsync(CancellationToken ct)
     {
-        // Find all installation IDs that no longer exist (orphaned data)
+        // IgnoreQueryFilters on both queries: this job runs with no HttpContext, so
+        // PluginsDbContext's tenant global filter would otherwise only match TenantId == null
+        // rows. Without it, installationIds would collapse to a near-empty set, and EVERY real
+        // tenant's PluginDataStore rows would be misidentified as orphaned and deleted here —
+        // this was an active data-loss bug, not just a silently skipped cleanup.
         var installationIds = await context.PluginInstallations
+            .IgnoreQueryFilters()
             .Select(x => x.Id)
             .ToListAsync(ct);
 
         var orphanedData = await context.PluginDataStores
+            .IgnoreQueryFilters()
             .Where(d => !installationIds.Contains(d.PluginInstallationId))
             .ToListAsync(ct);
 

@@ -9,8 +9,6 @@ public class PluginExecutionLogConfiguration : IEntityTypeConfiguration<PluginEx
 {
     public void Configure(EntityTypeBuilder<PluginExecutionLog> builder)
     {
-        builder.ToTable("PluginExecutionLogs");
-
         builder.Property(x => x.Endpoint).HasMaxLength(500).IsRequired();
         builder.Property(x => x.HttpMethod).HasMaxLength(10).IsRequired();
         builder.Property(x => x.ErrorMessage).HasMaxLength(2000);

@@ -11,7 +11,6 @@ public class RoleMenuItemConfiguration : IEntityTypeConfiguration<RoleMenuItem>
 {
     public void Configure(EntityTypeBuilder<RoleMenuItem> builder)
     {
-        builder.ToTable("RoleMenuItems");
         builder.HasKey(rm => rm.Id);
 
         builder.HasIndex(rm => new { rm.RoleId, rm.MenuItemId }).IsUnique();

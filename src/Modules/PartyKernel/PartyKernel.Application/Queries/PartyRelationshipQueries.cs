@@ -1,0 +1,25 @@
+using Core.Application.Common;
+using Core.Application.Abstractions;
+using Core.Application.Caching;
+using AstraFlow.Mediator;
+using PartyKernel.Application.DTOs;
+
+namespace PartyKernel.Application.Queries;
+
+/// <summary>
+/// Get partyRelationships with pagination
+/// </summary>
+public sealed record GetPartyRelationshipsQuery(
+int Page = 1,
+int PageSize = 20,
+string? Search = null
+) : IQuery<Result<PagedResult<PartyRelationshipListResponse>>>;
+
+/// <summary>
+/// Get partyRelationship by ID — cached for 10 minutes
+/// </summary>
+public sealed record GetPartyRelationshipByIdQuery(string Id) : IQuery<Result<PartyRelationshipResponse>>, ICacheable
+{
+    public string CacheKey => $"PartyRelationships:{Id}";
+    public TimeSpan? Expiration => TimeSpan.FromMinutes(10);
+}

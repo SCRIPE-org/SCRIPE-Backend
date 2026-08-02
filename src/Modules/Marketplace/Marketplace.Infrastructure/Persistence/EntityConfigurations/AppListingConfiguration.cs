@@ -15,7 +15,6 @@ public class AppListingConfiguration : IEntityTypeConfiguration<AppListing>
     /// <summary>Configures the AppListing table schema, constraints, indexes, and relationships.</summary>
     public void Configure(EntityTypeBuilder<AppListing> builder)
     {
-        builder.ToTable("AppListings");
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.Name).HasMaxLength(200).IsRequired();

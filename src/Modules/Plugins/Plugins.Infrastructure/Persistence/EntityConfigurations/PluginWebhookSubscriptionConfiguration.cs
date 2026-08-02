@@ -9,8 +9,6 @@ public class PluginWebhookSubscriptionConfiguration : IEntityTypeConfiguration<P
 {
     public void Configure(EntityTypeBuilder<PluginWebhookSubscription> builder)
     {
-        builder.ToTable("PluginWebhookSubscriptions");
-
         builder.Property(x => x.EventType).HasMaxLength(200).IsRequired();
         builder.Property(x => x.CallbackUrl).HasMaxLength(500).IsRequired();
 

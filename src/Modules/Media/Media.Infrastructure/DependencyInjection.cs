@@ -1,0 +1,91 @@
+using Core.Domain.Abstractions;
+using Core.Application.Abstractions.Seeding;
+using Core.Infrastructure;
+using Core.Infrastructure.Architecture;
+using Core.Infrastructure.BackgroundJobs;
+using Core.Infrastructure.Database;
+using Core.Infrastructure.Persistence;
+using Media.Application;
+using Media.Application.Abstractions;
+using Media.Domain.Interfaces;
+using Media.Infrastructure.BackgroundJobs;
+using Media.Infrastructure.Providers;
+using Media.Infrastructure.Persistence;
+using Media.Infrastructure.Persistence.Repositories;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Media.Domain.Entities;
+
+namespace Media.Infrastructure;
+
+/// <summary>
+/// Media module dependency injection registration.
+/// NOTE: Audit logs and notifications are centralized in the Identity module.
+/// This module does NOT register IAuditDbContext or INotificationDbContext.
+/// </summary>
+public static class DependencyInjection
+{
+    /// <summary>
+    /// Add Media module services
+    /// </summary>
+    public static IServiceCollection AddMediaModule(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        // Register Application services (mapping rules)
+        services.AddMediaApplication();
+
+        // Multi-Database Architecture
+        services.AddModuleMultiProviderDatabase<
+            MediaDbContext,
+            SqlServerMediaDbContext,
+            OracleMediaDbContext,
+            PostgreSqlMediaDbContext
+        >(configuration, "Media");
+
+        // Register Media context in the outbox processing registry
+        services.AddOutboxProcessing<MediaDbContext>();
+
+        // Register UnitOfWork for Media context
+        services.AddScoped<IMediaUnitOfWork, MediaUnitOfWork>();
+        services.AddScoped<IMediaStorageUsageReader, MediaStorageUsageReader>();
+
+        // Register repositories
+        services.AddScoped<IMediasRepository, MediasRepository>();
+        services.AddScoped<IRepository<MediaFile, Guid>>(sp =>
+            new Repository<MediaFile, Guid>(sp.GetRequiredService<MediaDbContext>()));
+        services.AddScoped<IRepository<MediaFolder, Guid>>(sp =>
+            new Repository<MediaFolder, Guid>(sp.GetRequiredService<MediaDbContext>()));
+        services.AddScoped<IRepository<MediaAccessGrant, Guid>>(sp =>
+            new Repository<MediaAccessGrant, Guid>(sp.GetRequiredService<MediaDbContext>()));
+
+        // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)
+        services.AddScoped<MediaSoftDeleteCleanupJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<MediaSoftDeleteCleanupJob>());
+
+        // Register module in the Module Registry
+        services.AddSingleton<IModuleRegistration>(new MediaModuleRegistration());
+
+        // Register module seeder for CLI seed command (scripe db seed)
+        services.AddSingleton<IModuleSeeder, MediaModuleSeeder>();
+
+        // Register permission, menu, and feature providers (auto-discovered by DatabaseSeeder/FeatureSeeder at startup)
+        services.AddSingleton<IModulePermissionProvider, MediaPermissionProvider>();
+        services.AddSingleton<IModuleMenuProvider, MediaMenuProvider>();
+        services.AddSingleton<IModuleFeatureProvider, MediaFeatureProvider>();
+
+        return services;
+    }
+}
+
+/// <summary>
+/// Media module registration (auto-registers in ModuleRegistry at startup)
+/// </summary>
+internal class MediaModuleRegistration : IModuleRegistration
+{
+    public void Register(ModuleRegistry registry)
+    {
+        registry.Register("Media", "/api/v1/medias", "1.0");
+    }
+}

@@ -1,3 +1,6 @@
+using AstraFlow.Mediator;
+using Core.Application.Common;
+
 namespace Plugins.Application.Commands.PublishPluginDefinition;
 
 /// <summary>
@@ -7,4 +10,7 @@ namespace Plugins.Application.Commands.PublishPluginDefinition;
 public sealed record PublishPluginDefinitionCommand(
     /// <summary>The unique identifier of the plugin definition to publish.</summary>
     Guid Id
-) : ICommand<bool>;
+) : ICommand<bool>, IRequireFeature
+{
+    public string RequiredFeatureName => "Plugins.Enabled";
+}

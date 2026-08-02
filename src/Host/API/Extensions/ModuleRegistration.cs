@@ -6,9 +6,20 @@ using Identity.Application;
 using Identity.Infrastructure;
 using Marketplace.Infrastructure;
 using Plugins.Infrastructure;
+using Integrations.Infrastructure;
+using Media.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using System.Linq;
 using System.Collections.Generic;
+using Communication.Infrastructure;
+using OrganizationCore.Infrastructure;
+using PartyKernel.Infrastructure;
+using Hrms.Infrastructure;
+using CustomFields.Infrastructure;
+using WorkManagement.Infrastructure;
+using Analytics.Infrastructure;
+using FacilityOperations.Infrastructure;
+using ResourceSchedulingBooking.Infrastructure;
 
 namespace API.Extensions;
 
@@ -79,6 +90,72 @@ public static class ModuleRegistration
         {
             mediatorAssemblies.Add(typeof(Marketplace.Application.DependencyInjection));
             builder.Services.AddMarketplaceModule(builder.Configuration);
+        }
+
+        if (isMonolith || moduleName.Equals("Communication", StringComparison.OrdinalIgnoreCase))
+        {
+            mediatorAssemblies.Add(typeof(Communication.Application.DependencyInjection));
+            builder.Services.AddCommunicationModule(builder.Configuration);
+        }
+
+        if (isMonolith || moduleName.Equals("Integrations", StringComparison.OrdinalIgnoreCase))
+        {
+            mediatorAssemblies.Add(typeof(Integrations.Application.DependencyInjection));
+            builder.Services.AddIntegrationsModule(builder.Configuration);
+        }
+
+        if (isMonolith || moduleName.Equals("Media", StringComparison.OrdinalIgnoreCase))
+        {
+            mediatorAssemblies.Add(typeof(Media.Application.DependencyInjection));
+            builder.Services.AddMediaModule(builder.Configuration);
+        }
+
+        if (isMonolith || moduleName.Equals("OrganizationCore", StringComparison.OrdinalIgnoreCase))
+        {
+            mediatorAssemblies.Add(typeof(OrganizationCore.Application.DependencyInjection));
+            builder.Services.AddOrganizationCoreModule(builder.Configuration);
+        }
+
+        if (isMonolith || moduleName.Equals("PartyKernel", StringComparison.OrdinalIgnoreCase))
+        {
+            mediatorAssemblies.Add(typeof(PartyKernel.Application.DependencyInjection));
+            builder.Services.AddPartyKernelModule(builder.Configuration);
+        }
+
+        if (isMonolith || moduleName.Equals("Hrms", StringComparison.OrdinalIgnoreCase))
+        {
+            mediatorAssemblies.Add(typeof(Hrms.Application.DependencyInjection));
+            builder.Services.AddHrmsModule(builder.Configuration);
+        }
+
+        if (isMonolith || moduleName.Equals("CustomFields", StringComparison.OrdinalIgnoreCase))
+        {
+            mediatorAssemblies.Add(typeof(CustomFields.Application.DependencyInjection));
+            builder.Services.AddCustomFieldsModule(builder.Configuration);
+        }
+
+        if (isMonolith || moduleName.Equals("WorkManagement", StringComparison.OrdinalIgnoreCase))
+        {
+            mediatorAssemblies.Add(typeof(WorkManagement.Application.DependencyInjection));
+            builder.Services.AddWorkManagementModule(builder.Configuration);
+        }
+
+        if (isMonolith || moduleName.Equals("Analytics", StringComparison.OrdinalIgnoreCase))
+        {
+            mediatorAssemblies.Add(typeof(Analytics.Application.DependencyInjection));
+            builder.Services.AddAnalyticsModule(builder.Configuration);
+        }
+
+        if (isMonolith || moduleName.Equals("FacilityOperations", StringComparison.OrdinalIgnoreCase))
+        {
+            mediatorAssemblies.Add(typeof(FacilityOperations.Application.DependencyInjection));
+            builder.Services.AddFacilityOperationsModule(builder.Configuration);
+        }
+
+        if (isMonolith || moduleName.Equals("ResourceSchedulingBooking", StringComparison.OrdinalIgnoreCase))
+        {
+            mediatorAssemblies.Add(typeof(ResourceSchedulingBooking.Application.DependencyInjection));
+            builder.Services.AddResourceSchedulingBookingModule(builder.Configuration);
         }
 
         // Register Core Application (mediator, behaviors, Domain Events, Caching)

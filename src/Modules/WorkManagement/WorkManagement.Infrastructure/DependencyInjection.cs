@@ -1,0 +1,85 @@
+using Core.Domain.Abstractions;
+using Core.Application.Abstractions.Seeding;
+using Core.Infrastructure;
+using Core.Infrastructure.Architecture;
+using Core.Infrastructure.BackgroundJobs;
+using Core.Infrastructure.Database;
+using Core.Infrastructure.Persistence;
+using WorkManagement.Application;
+using WorkManagement.Application.Abstractions;
+using WorkManagement.Domain.Interfaces;
+using WorkManagement.Infrastructure.BackgroundJobs;
+using WorkManagement.Infrastructure.Providers;
+using WorkManagement.Infrastructure.Persistence;
+using WorkManagement.Infrastructure.Persistence.Repositories;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace WorkManagement.Infrastructure;
+
+/// <summary>
+/// WorkManagement module dependency injection registration.
+/// NOTE: Audit logs and notifications are centralized in the Identity module.
+/// This module does NOT register IAuditDbContext or INotificationDbContext.
+/// </summary>
+public static class DependencyInjection
+{
+    /// <summary>
+    /// Add WorkManagement module services
+    /// </summary>
+    public static IServiceCollection AddWorkManagementModule(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        // Register Application services (mapping rules)
+        services.AddWorkManagementApplication();
+
+        // Multi-Database Architecture
+        services.AddModuleMultiProviderDatabase<
+            WorkManagementDbContext,
+            SqlServerWorkManagementDbContext,
+            OracleWorkManagementDbContext,
+            PostgreSqlWorkManagementDbContext
+        >(configuration, "WorkManagement");
+
+        // Register WorkManagement context in the outbox processing registry
+        services.AddOutboxProcessing<WorkManagementDbContext>();
+
+        // Register UnitOfWork for WorkManagement context
+        services.AddScoped<IWorkManagementUnitOfWork, WorkManagementUnitOfWork>();
+
+        // Register repositories
+        services.AddScoped<IWorkItemRepository, WorkItemRepository>();
+
+        // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)
+        services.AddScoped<WorkManagementSoftDeleteCleanupJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<WorkManagementSoftDeleteCleanupJob>());
+
+        // Register module in the Module Registry
+        services.AddSingleton<IModuleRegistration>(new WorkManagementModuleRegistration());
+
+        // Register module seeder for CLI seed command (scripe db seed)
+        services.AddSingleton<IModuleSeeder, WorkManagementModuleSeeder>();
+
+        // Register permission + menu providers (auto-discovered by DatabaseSeeder at startup)
+        // The DatabaseSeeder calls GetServices<IModulePermissionProvider>() and
+        // GetServices<IModuleMenuProvider>() — no manual edits to PermissionSeeder.cs needed.
+        services.AddSingleton<IModulePermissionProvider, WorkManagementPermissionProvider>();
+        services.AddSingleton<IModuleMenuProvider, WorkManagementMenuProvider>();
+        services.AddSingleton<IModuleFeatureProvider, WorkManagementFeatureProvider>();
+
+        return services;
+    }
+}
+
+/// <summary>
+/// WorkManagement module registration (auto-registers in ModuleRegistry at startup)
+/// </summary>
+internal class WorkManagementModuleRegistration : IModuleRegistration
+{
+    public void Register(ModuleRegistry registry)
+    {
+        registry.Register("WorkManagement", "/api/v1/work-items", "1.0");
+    }
+}

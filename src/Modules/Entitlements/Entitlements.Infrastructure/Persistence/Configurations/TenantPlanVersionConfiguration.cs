@@ -12,7 +12,6 @@ public class TenantPlanVersionConfiguration : IEntityTypeConfiguration<TenantPla
 {
     public void Configure(EntityTypeBuilder<TenantPlanVersion> builder)
     {
-        builder.ToTable("TenantPlanVersions");
         builder.HasKey(v => v.Id);
 
         builder.Property(v => v.ChangeNotes).HasMaxLength(2000);

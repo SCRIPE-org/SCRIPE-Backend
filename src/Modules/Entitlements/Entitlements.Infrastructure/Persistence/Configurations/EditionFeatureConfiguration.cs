@@ -12,7 +12,6 @@ public class EditionFeatureConfiguration : IEntityTypeConfiguration<EditionFeatu
 {
     public void Configure(EntityTypeBuilder<EditionFeature> builder)
     {
-        builder.ToTable("EditionFeatures");
         builder.HasKey(ef => ef.Id);
 
         builder.Property(ef => ef.Value).IsRequired().HasMaxLength(500);

@@ -10,6 +10,11 @@ namespace Core.Domain.Entities;
 public class SentEmailLog : AuditableEntity<Guid>
 {
     /// <summary>
+    /// Tenant scoping ID.
+    /// </summary>
+    public Guid? TenantId { get; set; }
+
+    /// <summary>
     /// Recipient email address.
     /// </summary>
     [Required]

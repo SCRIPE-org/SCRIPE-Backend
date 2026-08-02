@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Core.Domain.Enums;
 
+// FENCE: Future Commission
 namespace Entitlements.Domain.Entities;
 
 /// <summary>

@@ -172,7 +172,6 @@ public sealed class SubmitContactSalesLeadCommandHandler
             Status = LeadStatus.New,
             Source = LeadSource.Website,
             RequestedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow,
             BusinessType = request.BusinessType?.Trim().ToLowerInvariant(),
             TeamSize = request.TeamSize?.Trim(),
             PrimaryPriority = request.PrimaryPriority?.Trim().ToLowerInvariant(),

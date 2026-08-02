@@ -36,7 +36,10 @@ public class QrLoginSessionRepository : Repository<QrLoginSession, Guid>, IQrLog
 
     public async Task<int> DeleteExpiredSessionsAsync(CancellationToken ct = default)
     {
-        var expired = await AsQueryable()
+        // IgnoreQueryFilters: runs from a background job with no HttpContext, so the tenant
+        // global filter would otherwise only match TenantId == null sessions, leaving every
+        // real tenant's expired QR sessions undeleted. This cleanup is system-wide by design.
+        var expired = await AsQueryableIgnoreFilters()
             .Where(s => s.ExpiresAt < DateTime.UtcNow)
             .ToListAsync(ct);
 

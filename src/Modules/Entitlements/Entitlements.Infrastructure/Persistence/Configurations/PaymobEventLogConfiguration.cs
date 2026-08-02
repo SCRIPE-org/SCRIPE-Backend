@@ -11,7 +11,6 @@ public sealed class PaymobEventLogConfiguration : IEntityTypeConfiguration<Paymo
 {
     public void Configure(EntityTypeBuilder<PaymobEventLog> builder)
     {
-        builder.ToTable("PaymobEventLogs");
         builder.HasKey(e => e.Id);
 
         builder.Property(e => e.PaymobEventId).IsRequired().HasMaxLength(100);

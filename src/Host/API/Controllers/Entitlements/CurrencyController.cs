@@ -1,16 +1,15 @@
-using Entitlements.Application.Queries.Pricing.GetExchangeRates;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
+using Core.Application.Common;
 using Core.Domain.Enums;
 using Core.Infrastructure.Architecture;
-
-using AstraFlow.Mediator;
+using Entitlements.Application.Queries.Pricing.GetExchangeRates;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
-using Core.Application.Common;
 namespace API.Controllers;
 
 /// <summary>
@@ -66,9 +65,7 @@ public class CurrencyController : ControllerBase
     public async Task<IActionResult> RefreshRates(CancellationToken ct = default)
     {
         var result = await _mediator.Send(new RefreshExchangeRatesCommand(), ct);
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
     }
 
     /// <summary>Get list of all supported currencies.</summary>

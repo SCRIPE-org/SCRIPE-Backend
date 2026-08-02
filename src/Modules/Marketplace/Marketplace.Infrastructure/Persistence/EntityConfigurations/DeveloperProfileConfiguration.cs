@@ -14,7 +14,6 @@ public class DeveloperProfileConfiguration : IEntityTypeConfiguration<DeveloperP
     /// <summary>Configures the DeveloperProfile table schema, constraints, and indexes.</summary>
     public void Configure(EntityTypeBuilder<DeveloperProfile> builder)
     {
-        builder.ToTable("DeveloperProfiles");
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.DeveloperName).HasMaxLength(200).IsRequired();

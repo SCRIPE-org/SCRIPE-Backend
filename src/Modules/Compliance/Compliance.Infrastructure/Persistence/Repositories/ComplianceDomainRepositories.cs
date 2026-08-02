@@ -110,12 +110,16 @@ public class ConsentSnapshotRepository(ComplianceDbContext context)
             .Distinct()
             .ToListAsync(ct);
     /// <inheritdoc/>
+    /// IgnoreQueryFilters: backs ConsentExpiryJob, which runs with no HttpContext. The tenant
+    /// global filter would otherwise only match TenantId == null snapshots — silently skipping
+    /// re-consent flagging for every real tenant.
     public async Task<List<ConsentSnapshot>> GetSnapshotsWithStaleVersionAsync(
         Guid purposeId,
         string currentVersion,
         CancellationToken ct = default)
         // Track these for write — ConsentExpiryJob will call Update() then SaveChanges()
         => await context.Set<ConsentSnapshot>()
+            .IgnoreQueryFilters()
             .Where(s => s.PurposeId == purposeId
                      && s.CurrentAction == ConsentAction.Granted
                      && s.ConsentVersion != currentVersion
@@ -131,15 +135,22 @@ public class ConsentSnapshotRepository(ComplianceDbContext context)
 public class DataSubjectRequestRepository(ComplianceDbContext context)
     : Repository<DataSubjectRequest, Guid>(context), IDataSubjectRequestRepository
 {
+    // IgnoreQueryFilters on GetApprovedForExecutionAsync, GetApproachingDeadlineAsync,
+    // GetExpiredExportsAsync, and GetWithHistoryForUpdateAsync: these back DSR background jobs
+    // (DsrExecutionJob, DsrEscalationJob, DsrExportCleanupJob) that run with no HttpContext, so
+    // ComplianceDbContext's tenant global filter would otherwise only match TenantId == null
+    // rows — silently skipping every real tenant's DSR execution/escalation/export cleanup.
+    // GetWithHistoryAsync is excluded: it's an HTTP-request-path read, correctly tenant-scoped.
     public async Task<List<DataSubjectRequest>> GetApprovedForExecutionAsync(int batchSize, CancellationToken ct = default)
         => await context.Set<DataSubjectRequest>()
+            .IgnoreQueryFilters()
             .Include(d => d.StatusHistory)
             .Where(d => d.Status == DsrStatus.Approved && !d.IsDeleted)
             .OrderBy(d => d.CreatedAt)
             .Take(batchSize)
             .ToListAsync(ct);
     public async Task<List<DataSubjectRequest>> GetApproachingDeadlineAsync(CancellationToken ct = default)
-        => await AsNoTracking()
+        => await AsNoTrackingIgnoreFilters()
             .Include(d => d.StatusHistory)           // needed for SLA escalation idempotency check
             .Where(d => (d.Status == DsrStatus.Pending || d.Status == DsrStatus.InReview) && !d.IsDeleted)
             .Where(d => d.Deadline > DateTime.UtcNow)
@@ -147,6 +158,7 @@ public class DataSubjectRequestRepository(ComplianceDbContext context)
             .ToListAsync(ct);
     public async Task<List<DataSubjectRequest>> GetExpiredExportsAsync(DateTime threshold, CancellationToken ct = default)
         => await context.Set<DataSubjectRequest>()
+            .IgnoreQueryFilters()
             .Where(d => d.ExportFileUrl != null && d.CompletedAt.HasValue && d.CompletedAt.Value < threshold)
             .ToListAsync(ct);
     public async Task<DataSubjectRequest?> GetWithHistoryAsync(Guid id, CancellationToken ct = default)
@@ -159,6 +171,7 @@ public class DataSubjectRequestRepository(ComplianceDbContext context)
     /// </summary>
     public async Task<DataSubjectRequest?> GetWithHistoryForUpdateAsync(Guid id, CancellationToken ct = default)
         => await context.Set<DataSubjectRequest>()
+            .IgnoreQueryFilters()
             .Include(d => d.StatusHistory.OrderByDescending(h => h.OccurredAt))
             .FirstOrDefaultAsync(d => d.Id == id, ct);
 }
@@ -189,8 +202,11 @@ public class DsrModuleExecutionRepository(ComplianceDbContext context)
 public class RetentionPolicyRepository(ComplianceDbContext context)
     : Repository<RetentionPolicy, Guid>(context), IRetentionPolicyRepository
 {
+    // IgnoreQueryFilters: backs RetentionEnforcementJob, which runs with no HttpContext.
+    // ComplianceDbContext's tenant global filter would otherwise only match TenantId == null
+    // policies — silently skipping retention enforcement for every real tenant.
     public async Task<List<RetentionPolicy>> GetDueForEvaluationAsync(int batchSize, CancellationToken ct = default)
-        => await AsNoTracking()
+        => await AsNoTrackingIgnoreFilters()
             .Where(p => p.IsActive && !p.IsDeleted && p.NextEvaluationAt <= DateTime.UtcNow)
             .OrderBy(p => p.NextEvaluationAt)
             .Take(batchSize)

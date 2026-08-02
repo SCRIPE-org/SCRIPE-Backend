@@ -47,6 +47,28 @@
     <ProjectReference Include="..\..\Modules\Plugins\Plugins.Application\Plugins.Application.csproj" />
       <ProjectReference Include="..\..\Modules\Marketplace\Marketplace.Infrastructure\Marketplace.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\Marketplace\Marketplace.Application\Marketplace.Application.csproj" />
+      <ProjectReference Include="..\..\Modules\Communication\Communication.Infrastructure\Communication.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\Communication\Communication.Application\Communication.Application.csproj" />
+      <ProjectReference Include="..\..\Modules\Integrations\Integrations.Infrastructure\Integrations.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\Integrations\Integrations.Application\Integrations.Application.csproj" />
+      <ProjectReference Include="..\..\Modules\Media\Media.Infrastructure\Media.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\Media\Media.Application\Media.Application.csproj" />
+      <ProjectReference Include="..\..\Modules\OrganizationCore\OrganizationCore.Infrastructure\OrganizationCore.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\OrganizationCore\OrganizationCore.Application\OrganizationCore.Application.csproj" />
+      <ProjectReference Include="..\..\Modules\PartyKernel\PartyKernel.Infrastructure\PartyKernel.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\PartyKernel\PartyKernel.Application\PartyKernel.Application.csproj" />
+      <ProjectReference Include="..\..\Modules\Hrms\Hrms.Infrastructure\Hrms.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\Hrms\Hrms.Application\Hrms.Application.csproj" />
+      <ProjectReference Include="..\..\Modules\CustomFields\CustomFields.Infrastructure\CustomFields.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\CustomFields\CustomFields.Application\CustomFields.Application.csproj" />
+      <ProjectReference Include="..\..\Modules\WorkManagement\WorkManagement.Infrastructure\WorkManagement.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\WorkManagement\WorkManagement.Application\WorkManagement.Application.csproj" />
+      <ProjectReference Include="..\..\Modules\Analytics\Analytics.Infrastructure\Analytics.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\Analytics\Analytics.Application\Analytics.Application.csproj" />
+      <ProjectReference Include="..\..\Modules\FacilityOperations\FacilityOperations.Infrastructure\FacilityOperations.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\FacilityOperations\FacilityOperations.Application\FacilityOperations.Application.csproj" />
+      <ProjectReference Include="..\..\Modules\ResourceSchedulingBooking\ResourceSchedulingBooking.Infrastructure\ResourceSchedulingBooking.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\ResourceSchedulingBooking\ResourceSchedulingBooking.Application\ResourceSchedulingBooking.Application.csproj" />
   </ItemGroup>
 
 </Project>

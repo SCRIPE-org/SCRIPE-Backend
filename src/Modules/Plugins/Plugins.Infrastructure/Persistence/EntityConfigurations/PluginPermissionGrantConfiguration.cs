@@ -9,8 +9,6 @@ public class PluginPermissionGrantConfiguration : IEntityTypeConfiguration<Plugi
 {
     public void Configure(EntityTypeBuilder<PluginPermissionGrant> builder)
     {
-        builder.ToTable("PluginPermissionGrants");
-
         builder.Property(x => x.Permission).HasMaxLength(200).IsRequired();
 
         builder.HasIndex(x => new { x.PluginInstallationId, x.Permission }).IsUnique();

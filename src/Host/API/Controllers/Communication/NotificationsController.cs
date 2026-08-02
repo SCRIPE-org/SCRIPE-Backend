@@ -10,6 +10,7 @@ using Core.Infrastructure.Architecture;
 using global::Identity.Application.Features.Notification.Queries;
 using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace API.Controllers;
 
@@ -21,6 +22,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [AdminOnly]
+[EnableRateLimiting("per-user")]
 [BelongsToModule("Communication")]
 public class NotificationsController : ControllerBase
 {

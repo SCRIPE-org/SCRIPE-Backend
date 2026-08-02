@@ -1,0 +1,98 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using AstraFlow.Mediator;
+using FacilityOperations.Application.Abstractions;
+using FacilityOperations.Application.Validation;
+using FacilityOperations.Domain.Interfaces;
+
+namespace FacilityOperations.Application.Commands;
+
+using Entity = FacilityOperations.Domain.Entities.FacilityResourceProfile;
+
+/// <summary>Handler for CreateFacilityResourceProfileCommand.</summary>
+public sealed class CreateFacilityResourceProfileCommandHandler
+    : IRequestHandler<CreateFacilityResourceProfileCommand, Result<string>>
+{
+    private readonly IFacilityResourceProfileRepository _repository;
+    private readonly IFacilityRepository _facilityRepository;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly IFacilityOperationsUnitOfWork _unitOfWork;
+    private readonly ILocalizer _l;
+    private readonly ICurrentUser _currentUser;
+
+    public CreateFacilityResourceProfileCommandHandler(
+        IFacilityResourceProfileRepository repository,
+        IFacilityRepository facilityRepository,
+        IIdEncryptionService idEncryption,
+        IFacilityOperationsUnitOfWork unitOfWork,
+        ILocalizer localizer,
+        ICurrentUser currentUser)
+    {
+        _repository = repository;
+        _facilityRepository = facilityRepository;
+        _idEncryption = idEncryption;
+        _unitOfWork = unitOfWork;
+        _l = localizer;
+        _currentUser = currentUser;
+    }
+
+    public async Task<Result<string>> Handle(CreateFacilityResourceProfileCommand request, CancellationToken ct)
+    {
+        var tenantId = _currentUser.EffectiveTenantId;
+        if (!tenantId.HasValue)
+        {
+            return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
+        }
+
+        var facilityId = _idEncryption.TryDecrypt(request.FacilityId);
+        if (!facilityId.HasValue)
+        {
+            return Error.Validation(ErrorCodes.InvalidFormat, _l["entity.invalidId", new { entity = _l.Entity("facility") }]);
+        }
+
+        var facility = await _facilityRepository.GetByIdAsync(facilityId.Value, ct);
+        if (facility == null || facility.IsDeleted)
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("facility"));
+        }
+
+        if (await _repository.CodeExistsAsync(facilityId.Value, request.Code, null, ct))
+        {
+            return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("facilityResourceProfile"));
+        }
+
+        var policyResult = FacilityResourceProfileValidation.BuildOperatingPolicy(
+            request.TimeZoneId, request.Days, request.OpensAt, request.ClosesAt,
+            request.SetupBufferMinutes, request.CleanupBufferMinutes, _l);
+        if (!policyResult.IsSuccess)
+        {
+            return policyResult.Error;
+        }
+
+        var usageTypesResult = FacilityResourceProfileValidation.BuildUsageTypes(request.UsageTypes, _l);
+        if (!usageTypesResult.IsSuccess)
+        {
+            return usageTypesResult.Error;
+        }
+
+        var entity = new Entity
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId.Value,
+            FacilityId = facilityId.Value,
+            Code = request.Code,
+            Name = request.Name,
+            Description = request.Description,
+            ResourceKindCode = request.ResourceKindCode,
+            OperatingPolicy = policyResult.Value,
+            UsageTypes = usageTypesResult.Value,
+            IsActive = true,
+        };
+
+        await _repository.AddAsync(entity, ct);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return _idEncryption.Encrypt(entity.Id);
+    }
+}

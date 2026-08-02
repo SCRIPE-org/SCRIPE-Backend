@@ -12,7 +12,6 @@ public class TenantPlanPriceConfiguration : IEntityTypeConfiguration<TenantPlanP
 {
     public void Configure(EntityTypeBuilder<TenantPlanPrice> builder)
     {
-        builder.ToTable("TenantPlanPrices");
         builder.HasKey(p => p.Id);
 
         builder.Property(p => p.Currency).IsRequired().HasMaxLength(10);

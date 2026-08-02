@@ -1,0 +1,28 @@
+{
+  "validation": {
+    "required": "{field} is required",
+    "maxLength": "{field} must not exceed {max} characters",
+    "minLength": "{field} must be at least {min} characters"
+  },
+  "entity": {
+    "notFound": "{entity} not found",
+    "alreadyExists": "{entity} already exists",
+    "createSuccess": "{entity} created successfully",
+    "updateSuccess": "{entity} updated successfully",
+    "deleteSuccess": "{entity} deleted successfully"
+  },
+  "schedulableResource": {
+    "quotaExceeded": "The tenant's maximum number of bookable resources has been reached.",
+    "compositionCycle": "This parent assignment would make the resource its own ancestor.",
+    "hasChildren": "This resource still has child resources registered under it and cannot be deleted.",
+    "notReady": "This resource does not meet the publication checklist yet."
+  },
+  "publicationChecklist": {
+    "resourceArchived": "The resource is archived and cannot be published.",
+    "profileNotOperational": "The linked facility resource profile (or its facility/venue) is not active.",
+    "profileMissingOperatingPolicy": "The linked facility resource profile has no operating policy configured.",
+    "profileMissingUsageTypes": "The linked facility resource profile has no usage types configured.",
+    "compositeMissingChildren": "A composite resource needs at least one active child resource.",
+    "capacityPolicyInvalid": "A valid capacity policy (at least one unit, at least one concurrent usage) is required."
+  }
+}

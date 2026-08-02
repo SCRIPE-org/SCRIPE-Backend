@@ -68,7 +68,6 @@ public sealed class CreateQrSessionCommandHandler
             InitiatorUserAgent = request.UserAgent,
             ExpiresAt = DateTime.UtcNow.AddMinutes(5),
             TenantId = tenantId,
-            CreatedAt = DateTime.UtcNow,
         };
 
         await _sessionRepository.AddAsync(session, ct);

@@ -133,7 +133,14 @@ public sealed class UpdateMyTenantSettingsCommandHandler
         if (request.PrivacyPolicyUrl != null)
             settings.PrivacyPolicyUrl = request.PrivacyPolicyUrl;
         if (request.DraftDashboardThemeJson != null)
-            settings.DraftDashboardThemeJson = request.DraftDashboardThemeJson;
+        {
+            // The draft is sanitised on the way in, not only on publish: it is
+            // copied verbatim into the live DashboardThemeJson later, and the
+            // frontend writes those values straight into CSS custom properties
+            // and data-* attributes (dom-applicator.ts), which is a styling sink.
+            settings.DraftDashboardThemeJson = DashboardThemeJsonValidator.ValidateAndSanitize(
+                request.DraftDashboardThemeJson, out _);
+        }
 
         tenant.Settings = settings;
         _tenantRepository.Update(tenant);
@@ -188,7 +195,11 @@ public sealed class UpdateMyTenantSettingsCommandHandler
         if (request.SlotConfigJson != null)
             sysSettings.SlotConfigJson = request.SlotConfigJson;
         if (request.DraftDashboardThemeJson != null)
-            sysSettings.DraftDashboardThemeJson = request.DraftDashboardThemeJson;
+        {
+            // Same reasoning as the tenant branch above.
+            sysSettings.DraftDashboardThemeJson = DashboardThemeJsonValidator.ValidateAndSanitize(
+                request.DraftDashboardThemeJson, out _);
+        }
 
         await _customizationRepo.UpsertSystemSettingsAsync(sysSettings, ct);
         await _unitOfWork.SaveChangesAsync(ct);

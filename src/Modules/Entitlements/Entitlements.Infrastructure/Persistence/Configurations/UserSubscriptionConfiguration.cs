@@ -12,7 +12,6 @@ public class UserSubscriptionConfiguration : IEntityTypeConfiguration<UserSubscr
 {
     public void Configure(EntityTypeBuilder<UserSubscription> builder)
     {
-        builder.ToTable("UserSubscriptions");
         builder.HasKey(s => s.Id);
 
         builder.Property(s => s.Status).HasConversion<string>().HasMaxLength(20);

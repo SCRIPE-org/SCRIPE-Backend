@@ -24,7 +24,8 @@
             "atLeastOneRoleOrGroup": "Every administrator must be assigned at least one role or user group.",
             "positiveNumber": "{field} must be a positive number",
             "freePlanMustHaveZeroPrice": "Free plan must have a price of zero",
-            "invalidEnum": "Invalid value for {field}"
+            "invalidEnum": "Invalid value for {field}",
+            "futureDate": "{field} must be a future date"
       },
       "entity": {
             "notFound": "{entity} not found",
@@ -210,7 +211,14 @@
             "currency": "Currency",
             "billingCycle": "Billing Cycle",
             "maxUsers": "Max Users",
-            "trialDays": "Trial Days"
+            "trialDays": "Trial Days",
+            "editionId": "Edition ID",
+            "subscriptionType": "Subscription Type",
+            "expiryBehavior": "Expiry Behavior",
+            "promoCode": "Promo Code",
+            "endDate": "End Date",
+            "subscriptionId": "Subscription ID",
+            "reason": "Reason"
       },
       "plural": {
             "items": {
@@ -353,5 +361,11 @@
             "commissionRateOutOfRange": "Commission rate must be between 0.00 and 1.00.",
             "globalCommissionRateOutOfRange": "Commission rate must be between 0% and 50%.",
             "invalidWebhookSignature": "Invalid webhook signature."
+      },
+      "identityContext": {
+            "noMembership": "You do not have an active membership for this tenant.",
+            "grantNotFound": "Scope grant not found.",
+            "alreadyRevoked": "This scope grant has already been revoked.",
+            "deviceNotFound": "Device registration not found."
       }
 }

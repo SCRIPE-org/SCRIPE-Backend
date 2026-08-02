@@ -11,7 +11,6 @@ public class UserGroupRestrictionConfiguration : IEntityTypeConfiguration<UserGr
 {
     public void Configure(EntityTypeBuilder<UserGroupRestriction> builder)
     {
-        builder.ToTable("UserGroupRestrictions");
         builder.HasKey(r => r.Id);
 
         builder.Property(r => r.PermissionCode).IsRequired().HasMaxLength(100);

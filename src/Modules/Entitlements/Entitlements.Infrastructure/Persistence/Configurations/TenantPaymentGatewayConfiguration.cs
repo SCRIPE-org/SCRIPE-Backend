@@ -12,7 +12,7 @@ public class TenantPaymentGatewayConfiguration : IEntityTypeConfiguration<Tenant
 {
     public void Configure(EntityTypeBuilder<TenantPaymentGateway> builder)
     {
-        builder.ToTable("TenantPaymentGateways");
+        builder.HasKey(e => e.Id);
 
         // Multi-tenant isolation & soft delete
         builder.HasQueryFilter(e => !e.IsDeleted);

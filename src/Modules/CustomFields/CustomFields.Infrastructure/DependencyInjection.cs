@@ -1,0 +1,85 @@
+using Core.Domain.Abstractions;
+using Core.Application.Abstractions.Seeding;
+using Core.Infrastructure;
+using Core.Infrastructure.Architecture;
+using Core.Infrastructure.BackgroundJobs;
+using Core.Infrastructure.Database;
+using Core.Infrastructure.Persistence;
+using CustomFields.Application;
+using CustomFields.Application.Abstractions;
+using CustomFields.Domain.Interfaces;
+using CustomFields.Infrastructure.BackgroundJobs;
+using CustomFields.Infrastructure.Providers;
+using CustomFields.Infrastructure.Persistence;
+using CustomFields.Infrastructure.Persistence.Repositories;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace CustomFields.Infrastructure;
+
+/// <summary>
+/// CustomFields module dependency injection registration.
+/// NOTE: Audit logs and notifications are centralized in the Identity module.
+/// This module does NOT register IAuditDbContext or INotificationDbContext.
+/// </summary>
+public static class DependencyInjection
+{
+    /// <summary>
+    /// Add CustomFields module services
+    /// </summary>
+    public static IServiceCollection AddCustomFieldsModule(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        // Register Application services (mapping rules)
+        services.AddCustomFieldsApplication();
+
+        // Multi-Database Architecture
+        services.AddModuleMultiProviderDatabase<
+            CustomFieldsDbContext,
+            SqlServerCustomFieldsDbContext,
+            OracleCustomFieldsDbContext,
+            PostgreSqlCustomFieldsDbContext
+        >(configuration, "CustomFields");
+
+        // Register CustomFields context in the outbox processing registry
+        services.AddOutboxProcessing<CustomFieldsDbContext>();
+
+        // Register UnitOfWork for CustomFields context
+        services.AddScoped<ICustomFieldsUnitOfWork, CustomFieldsUnitOfWork>();
+
+        // Register repositories
+        services.AddScoped<ICustomFieldRepository, CustomFieldRepository>();
+
+        // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)
+        services.AddScoped<CustomFieldsSoftDeleteCleanupJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<CustomFieldsSoftDeleteCleanupJob>());
+
+        // Register module in the Module Registry
+        services.AddSingleton<IModuleRegistration>(new CustomFieldsModuleRegistration());
+
+        // Register module seeder for CLI seed command (scripe db seed)
+        services.AddSingleton<IModuleSeeder, CustomFieldsModuleSeeder>();
+
+        // Register permission + menu providers (auto-discovered by DatabaseSeeder at startup)
+        // The DatabaseSeeder calls GetServices<IModulePermissionProvider>() and
+        // GetServices<IModuleMenuProvider>() — no manual edits to PermissionSeeder.cs needed.
+        services.AddSingleton<IModulePermissionProvider, CustomFieldsPermissionProvider>();
+        services.AddSingleton<IModuleMenuProvider, CustomFieldsMenuProvider>();
+        services.AddSingleton<IModuleFeatureProvider, CustomFieldsFeatureProvider>();
+
+        return services;
+    }
+}
+
+/// <summary>
+/// CustomFields module registration (auto-registers in ModuleRegistry at startup)
+/// </summary>
+internal class CustomFieldsModuleRegistration : IModuleRegistration
+{
+    public void Register(ModuleRegistry registry)
+    {
+        registry.Register("CustomFields", "/api/v1/custom-fields", "1.0");
+    }
+}

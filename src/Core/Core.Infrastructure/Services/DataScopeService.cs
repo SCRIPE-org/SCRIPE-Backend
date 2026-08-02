@@ -11,17 +11,20 @@ public class DataScopeService : IDataScopeService
 {
     private readonly ICurrentUser _currentUser;
     private readonly ITenantHierarchyService? _tenantHierarchyService;
+    private readonly IScopeGrantResolver? _scopeGrantResolver;
 
     public DataScopeService(
         ICurrentUser currentUser,
-        ITenantHierarchyService? tenantHierarchyService = null
+        ITenantHierarchyService? tenantHierarchyService = null,
+        IScopeGrantResolver? scopeGrantResolver = null
     )
     {
         _currentUser = currentUser;
         _tenantHierarchyService = tenantHierarchyService;
+        _scopeGrantResolver = scopeGrantResolver;
     }
 
-    public Task<string> GetEffectiveScopeAsync(
+    public async Task<string> GetEffectiveScopeAsync(
         string permissionCode,
         CancellationToken ct = default
     )
@@ -31,39 +34,52 @@ public class DataScopeService : IDataScopeService
         // regardless of their own scope overrides or super admin status.
         if (_currentUser.ContextTenantId.HasValue)
         {
-            return Task.FromResult(DataScope.ContextTenant);
+            return DataScope.ContextTenant;
         }
 
-        // Priority 2: Check for permission-specific scope override from server-side cache
+        // Priority 2 (Wave 2A-02): ad-hoc ScopeGrant override, if one is active for this admin
+        // and permission. Takes priority over the role-level cached override below because a
+        // grant is a deliberate, auditable, time-bound exception issued for this specific admin.
+        if (_scopeGrantResolver is not null && _currentUser.Id.HasValue)
+        {
+            var grantedScope = await _scopeGrantResolver.GetActiveGrantScopeAsync(
+                _currentUser.Id.Value, permissionCode, ct);
+            if (grantedScope is not null)
+            {
+                return NormalizeScope(grantedScope);
+            }
+        }
+
+        // Priority 3: Check for permission-specific scope override from server-side cache
         if (_currentUser.PermissionScopes.TryGetValue(permissionCode, out var scopeOverride))
         {
             // Normalize scope alias for backward compatibility
-            return Task.FromResult(NormalizeScope(scopeOverride));
+            return NormalizeScope(scopeOverride);
         }
 
-        // Priority 3: System protected admin always has all_tenants scope
+        // Priority 4: System protected admin always has all_tenants scope
         if (_currentUser.IsSystemProtectedAdmin)
         {
-            return Task.FromResult(DataScope.AllTenants);
+            return DataScope.AllTenants;
         }
 
-        // Priority 4: Check if user has hierarchy access via their claims
+        // Priority 5: Check if user has hierarchy access via their claims
         if (
             _currentUser.IncludeChildTenants
             && !string.IsNullOrEmpty(_currentUser.TenantHierarchyPath)
         )
         {
-            return Task.FromResult(DataScope.Hierarchy);
+            return DataScope.Hierarchy;
         }
 
         // Default: own tenant scope
         if (_currentUser.TenantId.HasValue)
         {
-            return Task.FromResult(DataScope.OwnTenant);
+            return DataScope.OwnTenant;
         }
 
         // No tenant = global access (but typically restricted by permissions)
-        return Task.FromResult(DataScope.AllTenants);
+        return DataScope.AllTenants;
     }
 
     public bool CanAccessScope(string requiredScope)

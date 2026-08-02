@@ -1,6 +1,7 @@
-using Core.Application.Caching;
-using Plugins.Domain.Enums;
 using AstraFlow.Mediator;
+using Core.Application.Caching;
+using Core.Application.Common;
+using Plugins.Domain.Enums;
 
 namespace Plugins.Application.Commands.UpdatePluginDefinition;
 
@@ -43,9 +44,10 @@ public sealed record UpdatePluginDefinitionCommand(
     string? FrontendUrl,
     /// <summary>For webhook plugins: the webhook endpoint to call.</summary>
     string? WebhookUrl
-) : ICommand<bool>, IInvalidatesCache
+) : ICommand<bool>, IInvalidatesCache, IRequireFeature
 {
     public byte[]? RowVersion { get; set; }
 
     public string[] CachePrefixesToInvalidate => ["PluginDefinition:"];
+    public string RequiredFeatureName => "Plugins.Enabled";
 }

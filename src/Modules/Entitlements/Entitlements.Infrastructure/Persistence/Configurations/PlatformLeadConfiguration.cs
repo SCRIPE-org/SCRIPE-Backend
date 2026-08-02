@@ -12,7 +12,6 @@ public class PlatformLeadConfiguration : IEntityTypeConfiguration<PlatformLead>
 {
     public void Configure(EntityTypeBuilder<PlatformLead> builder)
     {
-        builder.ToTable("PlatformLeads");
         builder.HasKey(l => l.Id);
 
         builder.Property(l => l.CompanyName).IsRequired().HasMaxLength(200);

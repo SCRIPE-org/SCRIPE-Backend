@@ -11,7 +11,6 @@ public class AdminPasskeyConfiguration : IEntityTypeConfiguration<AdminPasskey>
 {
     public void Configure(EntityTypeBuilder<AdminPasskey> builder)
     {
-        builder.ToTable("AdminPasskeys");
         builder.HasKey(p => p.Id);
 
         builder.Property(p => p.CredentialId).IsRequired().HasMaxLength(1024);

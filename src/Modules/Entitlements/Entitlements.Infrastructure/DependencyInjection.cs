@@ -22,6 +22,7 @@ using Core.Application.Abstractions.Seeding;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace Entitlements.Infrastructure;
 
@@ -369,15 +370,17 @@ public static class DependencyInjection
         }
 
         // Register startup seeder (FeatureSeeder)
-        services.AddHostedService<EntitlementsStartupSeeder>();
+        services.AddSingleton<EntitlementsStartupSeeder>();
+        services.AddSingleton<IModuleSeeder>(sp => sp.GetRequiredService<EntitlementsStartupSeeder>());
+        services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<EntitlementsStartupSeeder>());
 
         // Register module-level permission, menu, and feature providers (discovered by DatabaseSeeder / FeatureSeeder)
         services.AddSingleton<IModulePermissionProvider, EntitlementsPermissionProvider>();
         services.AddSingleton<IModuleMenuProvider, EntitlementsMenuProvider>();
         // EntitlementsFeatureProvider  → Entitlements.* + Compliance.* features
         services.AddSingleton<IModuleFeatureProvider, EntitlementsFeatureProvider>();
-        // PlatformCoreFeatureProvider  → Communication.* / Media.* / Plugins.* / Marketplace.*
-        services.AddSingleton<IModuleFeatureProvider, PlatformCoreFeatureProvider>();
+        // SportsOperationsPacksFeatureProvider → Venue.* / Academy.* / FootballIntelligence.* capability packs
+        services.AddSingleton<IModuleFeatureProvider, SportsOperationsPacksFeatureProvider>();
 
         // Register module in the Module Registry
         services.AddSingleton<IModuleRegistration>(new EntitlementsModuleRegistration());

@@ -11,8 +11,6 @@ public class ConsentSnapshotConfiguration : IEntityTypeConfiguration<ConsentSnap
 {
     public void Configure(EntityTypeBuilder<ConsentSnapshot> builder)
     {
-        builder.ToTable("ConsentSnapshots");
-
         builder.Property(x => x.ConsentVersion).HasMaxLength(50).IsRequired();
 
         builder.HasIndex(x => new { x.TenantId, x.SubjectId, x.PurposeId }).IsUnique();

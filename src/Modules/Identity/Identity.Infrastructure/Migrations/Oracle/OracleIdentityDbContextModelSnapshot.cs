@@ -150,129 +150,6 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.ToTable("AUDITLOGS");
                 });
 
-            modelBuilder.Entity("Core.Domain.Entities.MessageTemplate", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("ID");
-
-                    b.Property<string>("Body")
-                        .IsRequired()
-                        .HasMaxLength(50000)
-                        .HasColumnType("CLOB")
-                        .HasColumnName("BODY");
-
-                    b.Property<string>("Category")
-                        .HasMaxLength(50)
-                        .HasColumnType("VARCHAR2(50)")
-                        .HasColumnName("CATEGORY");
-
-                    b.Property<string>("Channel")
-                        .IsRequired()
-                        .HasMaxLength(10)
-                        .HasColumnType("NVARCHAR2(10)")
-                        .HasColumnName("CHANNEL");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
-
-                    b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
-
-                    b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
-
-                    b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
-
-                    b.Property<string>("Description")
-                        .HasMaxLength(500)
-                        .HasColumnType("VARCHAR2(500)")
-                        .HasColumnName("DESCRIPTION");
-
-                    b.Property<string>("DesignVariables")
-                        .HasMaxLength(2000)
-                        .HasColumnType("VARCHAR2(2000)")
-                        .HasColumnName("DESIGNVARIABLES");
-
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
-
-                    b.Property<bool>("IsDeleted")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
-
-                    b.Property<string>("Key")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("VARCHAR2(100)")
-                        .HasColumnName("KEY");
-
-                    b.Property<string>("Language")
-                        .IsRequired()
-                        .HasMaxLength(10)
-                        .HasColumnType("VARCHAR2(10)")
-                        .HasColumnName("LANGUAGE");
-
-                    b.Property<DateTime?>("LastUsedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("LASTUSEDAT");
-
-                    b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
-
-                    b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
-
-                    b.Property<string>("Notes")
-                        .HasMaxLength(500)
-                        .HasColumnType("VARCHAR2(500)")
-                        .HasColumnName("NOTES");
-
-                    b.Property<string>("PlaceholderSchema")
-                        .HasMaxLength(4000)
-                        .HasColumnType("VARCHAR2(4000)")
-                        .HasColumnName("PLACEHOLDERSCHEMA");
-
-                    b.Property<string>("Subject")
-                        .HasMaxLength(500)
-                        .HasColumnType("VARCHAR2(500)")
-                        .HasColumnName("SUBJECT");
-
-                    b.Property<string>("Tags")
-                        .HasMaxLength(500)
-                        .HasColumnType("VARCHAR2(500)")
-                        .HasColumnName("TAGS");
-
-                    b.Property<Guid?>("TenantId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANTID");
-
-                    b.Property<int>("UsageCount")
-                        .HasColumnType("NUMBER(10)")
-                        .HasColumnName("USAGECOUNT");
-
-                    b.Property<int>("Version")
-                        .HasColumnType("NUMBER(10)")
-                        .HasColumnName("VERSION");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("Key", "Language", "TenantId")
-                        .IsUnique()
-                        .HasFilter("\"TENANTID\" IS NOT NULL");
-
-                    b.ToTable("MESSAGETEMPLATES");
-                });
-
             modelBuilder.Entity("Core.Domain.Entities.NotificationPreference", b =>
                 {
                     b.Property<Guid>("Id")
@@ -314,145 +191,6 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .IsUnique();
 
                     b.ToTable("NOTIFICATIONPREFERENCES");
-                });
-
-            modelBuilder.Entity("Core.Domain.Entities.SentEmailLog", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("ID");
-
-                    b.Property<string>("Attachments")
-                        .HasMaxLength(4000)
-                        .HasColumnType("VARCHAR2(4000)")
-                        .HasColumnName("ATTACHMENTS");
-
-                    b.Property<string>("Bcc")
-                        .HasMaxLength(2000)
-                        .HasColumnType("VARCHAR2(2000)")
-                        .HasColumnName("BCC");
-
-                    b.Property<string>("Body")
-                        .IsRequired()
-                        .HasColumnType("CLOB")
-                        .HasColumnName("BODY");
-
-                    b.Property<string>("Cc")
-                        .HasMaxLength(2000)
-                        .HasColumnType("VARCHAR2(2000)")
-                        .HasColumnName("CC");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
-
-                    b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
-
-                    b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
-
-                    b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
-
-                    b.Property<string>("ErrorMessage")
-                        .HasMaxLength(2000)
-                        .HasColumnType("VARCHAR2(2000)")
-                        .HasColumnName("ERRORMESSAGE");
-
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
-
-                    b.Property<bool>("IsDeleted")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
-
-                    b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
-
-                    b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
-
-                    b.Property<string>("Notes")
-                        .HasMaxLength(500)
-                        .HasColumnType("VARCHAR2(500)")
-                        .HasColumnName("NOTES");
-
-                    b.Property<Guid?>("OriginalEmailId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("ORIGINALEMAILID");
-
-                    b.Property<Guid?>("RecipientId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("RECIPIENTID");
-
-                    b.Property<string>("RecipientType")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("NVARCHAR2(20)")
-                        .HasColumnName("RECIPIENTTYPE");
-
-                    b.Property<int>("RetryCount")
-                        .HasColumnType("NUMBER(10)")
-                        .HasColumnName("RETRYCOUNT");
-
-                    b.Property<DateTime>("ScheduledAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("SCHEDULEDAT");
-
-                    b.Property<string>("SenderRole")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(30)
-                        .HasColumnType("NVARCHAR2(30)")
-                        .HasDefaultValue("Default")
-                        .HasColumnName("SENDERROLE");
-
-                    b.Property<DateTime?>("SentAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("SENTAT");
-
-                    b.Property<Guid>("SentByAdminId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("SENTBYADMINID");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("NVARCHAR2(20)")
-                        .HasColumnName("STATUS");
-
-                    b.Property<string>("Subject")
-                        .IsRequired()
-                        .HasMaxLength(500)
-                        .HasColumnType("VARCHAR2(500)")
-                        .HasColumnName("SUBJECT");
-
-                    b.Property<string>("TemplateKey")
-                        .HasMaxLength(100)
-                        .HasColumnType("VARCHAR2(100)")
-                        .HasColumnName("TEMPLATEKEY");
-
-                    b.Property<string>("To")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("VARCHAR2(200)")
-                        .HasColumnName("TO");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("CreatedAt");
-
-                    b.HasIndex("SentByAdminId");
-
-                    b.ToTable("SENTEMAILLOGS");
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.UserNotification", b =>
@@ -522,233 +260,6 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.HasIndex("UserId", "IsRead", "CreatedAt");
 
                     b.ToTable("USERNOTIFICATIONS");
-                });
-
-            modelBuilder.Entity("Core.Domain.Entities.WebhookDeliveryLog", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("ID");
-
-                    b.Property<int>("AttemptNumber")
-                        .HasColumnType("NUMBER(10)")
-                        .HasColumnName("ATTEMPTNUMBER");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
-
-                    b.Property<string>("ErrorMessage")
-                        .HasMaxLength(2000)
-                        .HasColumnType("VARCHAR2(2000)")
-                        .HasColumnName("ERRORMESSAGE");
-
-                    b.Property<Guid>("EventDeliveryId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("EVENTDELIVERYID");
-
-                    b.Property<Guid?>("EventTenantId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("EVENTTENANTID");
-
-                    b.Property<string>("EventType")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("VARCHAR2(200)")
-                        .HasColumnName("EVENTTYPE");
-
-                    b.Property<int>("HttpStatusCode")
-                        .HasColumnType("NUMBER(10)")
-                        .HasColumnName("HTTPSTATUSCODE");
-
-                    b.Property<bool>("IsSuccess")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISSUCCESS");
-
-                    b.Property<double>("LatencyMs")
-                        .HasColumnType("BINARY_DOUBLE")
-                        .HasColumnName("LATENCYMS");
-
-                    b.Property<int>("MaxAttempts")
-                        .HasColumnType("NUMBER(10)")
-                        .HasColumnName("MAXATTEMPTS");
-
-                    b.Property<DateTime?>("NextRetryAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("NEXTRETRYAT");
-
-                    b.Property<string>("PayloadJson")
-                        .IsRequired()
-                        .HasColumnType("CLOB")
-                        .HasColumnName("PAYLOADJSON");
-
-                    b.Property<string>("RequestHeaders")
-                        .HasColumnType("CLOB")
-                        .HasColumnName("REQUESTHEADERS");
-
-                    b.Property<string>("RequestUrl")
-                        .IsRequired()
-                        .HasMaxLength(2048)
-                        .HasColumnType("VARCHAR2(2048)")
-                        .HasColumnName("REQUESTURL");
-
-                    b.Property<string>("ResponseBody")
-                        .HasMaxLength(2048)
-                        .HasColumnType("VARCHAR2(2048)")
-                        .HasColumnName("RESPONSEBODY");
-
-                    b.Property<int>("Status")
-                        .HasColumnType("NUMBER(10)")
-                        .HasColumnName("STATUS");
-
-                    b.Property<Guid>("SubscriptionId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("SUBSCRIPTIONID");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("CreatedAt");
-
-                    b.HasIndex("EventDeliveryId");
-
-                    b.HasIndex("EventTenantId");
-
-                    b.HasIndex("SubscriptionId");
-
-                    b.HasIndex("Status", "NextRetryAt");
-
-                    b.HasIndex("SubscriptionId", "CreatedAt");
-
-                    b.ToTable("WEBHOOKDELIVERYLOGS", (string)null);
-                });
-
-            modelBuilder.Entity("Core.Domain.Entities.WebhookSubscription", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("ID");
-
-                    b.Property<int>("ConsecutiveFailures")
-                        .HasColumnType("NUMBER(10)")
-                        .HasColumnName("CONSECUTIVEFAILURES");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
-
-                    b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
-
-                    b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
-
-                    b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
-
-                    b.Property<string>("Description")
-                        .HasMaxLength(500)
-                        .HasColumnType("VARCHAR2(500)")
-                        .HasColumnName("DESCRIPTION");
-
-                    b.Property<string>("Events")
-                        .IsRequired()
-                        .HasMaxLength(4000)
-                        .HasColumnType("NCLOB")
-                        .HasColumnName("EVENTS");
-
-                    b.Property<long>("FailedDeliveries")
-                        .HasColumnType("NUMBER(19)")
-                        .HasColumnName("FAILEDDELIVERIES");
-
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
-
-                    b.Property<bool>("IsDeleted")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
-
-                    b.Property<DateTime?>("LastDeliveryAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("LASTDELIVERYAT");
-
-                    b.Property<string>("LastDeliveryStatus")
-                        .HasMaxLength(200)
-                        .HasColumnType("VARCHAR2(200)")
-                        .HasColumnName("LASTDELIVERYSTATUS");
-
-                    b.Property<int>("MaxConsecutiveFailures")
-                        .HasColumnType("NUMBER(10)")
-                        .HasColumnName("MAXCONSECUTIVEFAILURES");
-
-                    b.Property<int>("MaxRetries")
-                        .HasColumnType("NUMBER(10)")
-                        .HasColumnName("MAXRETRIES");
-
-                    b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
-
-                    b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
-
-                    b.Property<string>("Notes")
-                        .HasMaxLength(500)
-                        .HasColumnType("VARCHAR2(500)")
-                        .HasColumnName("NOTES");
-
-                    b.Property<string>("PreviousSecret")
-                        .HasMaxLength(128)
-                        .HasColumnType("VARCHAR2(128)")
-                        .HasColumnName("PREVIOUSSECRET");
-
-                    b.Property<DateTime?>("PreviousSecretExpiresAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("PREVIOUSSECRETEXPIRESAT");
-
-                    b.Property<int>("Scope")
-                        .HasColumnType("NUMBER(10)")
-                        .HasColumnName("SCOPE");
-
-                    b.Property<string>("Secret")
-                        .IsRequired()
-                        .HasMaxLength(128)
-                        .HasColumnType("VARCHAR2(128)")
-                        .HasColumnName("SECRET");
-
-                    b.Property<long>("SuccessfulDeliveries")
-                        .HasColumnType("NUMBER(19)")
-                        .HasColumnName("SUCCESSFULDELIVERIES");
-
-                    b.Property<Guid?>("TenantId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANTID");
-
-                    b.Property<long>("TotalDeliveries")
-                        .HasColumnType("NUMBER(19)")
-                        .HasColumnName("TOTALDELIVERIES");
-
-                    b.Property<string>("Url")
-                        .IsRequired()
-                        .HasMaxLength(2048)
-                        .HasColumnType("VARCHAR2(2048)")
-                        .HasColumnName("URL");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("IsActive");
-
-                    b.HasIndex("TenantId");
-
-                    b.HasIndex("IsActive", "TenantId");
-
-                    b.ToTable("WEBHOOKSUBSCRIPTIONS", (string)null);
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.InboxMessage", b =>
@@ -1479,6 +990,109 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.HasIndex("TenantId", "IsDeleted", "IsActive");
 
                     b.ToTable("DASHBOARDPRESETS", (string)null);
+                });
+
+            modelBuilder.Entity("Identity.Domain.Entities.DeviceRegistration", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<Guid?>("AdminId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ADMINID");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATEDAT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATEDBY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETEDAT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETEDBY");
+
+                    b.Property<string>("DeviceIdentifier")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("DEVICEIDENTIFIER");
+
+                    b.Property<string>("DeviceName")
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("DEVICENAME");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISDELETED");
+
+                    b.Property<bool>("IsRevoked")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISREVOKED");
+
+                    b.Property<DateTime>("LastSeenAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("LASTSEENAT");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIEDAT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIEDBY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<string>("Platform")
+                        .HasMaxLength(20)
+                        .HasColumnType("VARCHAR2(20)")
+                        .HasColumnName("PLATFORM");
+
+                    b.Property<string>("PushToken")
+                        .HasMaxLength(1000)
+                        .HasColumnType("VARCHAR2(1000)")
+                        .HasColumnName("PUSHTOKEN");
+
+                    b.Property<DateTime>("RegisteredAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("REGISTEREDAT");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("REVOKEDAT");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("USERID");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdminId");
+
+                    b.HasIndex("DeviceIdentifier")
+                        .IsUnique();
+
+                    b.HasIndex("IsDeleted");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("DEVICEREGISTRATIONS", (string)null);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.ExternalLogin", b =>
@@ -2605,6 +2219,10 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("CREATEDAT");
 
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATEDBY");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("DELETEDAT");
@@ -2634,6 +2252,14 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ISDELETED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIEDAT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIEDBY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -3040,6 +2666,108 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .IsUnique();
 
                     b.ToTable("ROLEPERMISSIONS", (string)null);
+                });
+
+            modelBuilder.Entity("Identity.Domain.Entities.ScopeGrant", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<Guid>("AdminId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ADMINID");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATEDAT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATEDBY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETEDAT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETEDBY");
+
+                    b.Property<DateTime?>("ExpiresAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("EXPIRESAT");
+
+                    b.Property<DateTime>("GrantedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("GRANTEDAT");
+
+                    b.Property<Guid>("GrantedByAdminId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("GRANTEDBYADMINID");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISDELETED");
+
+                    b.Property<bool>("IsRevoked")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISREVOKED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIEDAT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIEDBY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<Guid>("PermissionId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("PERMISSIONID");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("REASON");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("REVOKEDAT");
+
+                    b.Property<Guid?>("RevokedByAdminId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("REVOKEDBYADMINID");
+
+                    b.Property<string>("Scope")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("SCOPE");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdminId");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("IsDeleted");
+
+                    b.HasIndex("PermissionId");
+
+                    b.HasIndex("AdminId", "PermissionId", "IsRevoked");
+
+                    b.ToTable("SCOPEGRANTS", (string)null);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.SettingsAuditLog", b =>
@@ -3585,6 +3313,91 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.HasIndex("TenantId", "IsPrimary");
 
                     b.ToTable("TENANTDOMAINS", (string)null);
+                });
+
+            modelBuilder.Entity("Identity.Domain.Entities.TenantMembership", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<Guid>("AdminId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ADMINID");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATEDAT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATEDBY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETEDAT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETEDBY");
+
+                    b.Property<string>("EffectiveRoleCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("EFFECTIVEROLECODE");
+
+                    b.Property<DateTime?>("ExpiresAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("EXPIRESAT");
+
+                    b.Property<DateTime>("GrantedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("GRANTEDAT");
+
+                    b.Property<Guid>("GrantedByAdminId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("GRANTEDBYADMINID");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISDELETED");
+
+                    b.Property<Guid>("MemberTenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MEMBERTENANTID");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIEDAT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIEDBY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdminId");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("IsDeleted");
+
+                    b.HasIndex("MemberTenantId");
+
+                    b.HasIndex("AdminId", "MemberTenantId")
+                        .IsUnique();
+
+                    b.ToTable("TENANTMEMBERSHIPS", (string)null);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.TenantMenuOverride", b =>
@@ -4987,17 +4800,6 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.ToTable("OpenIddictTokens", (string)null);
                 });
 
-            modelBuilder.Entity("Core.Domain.Entities.WebhookDeliveryLog", b =>
-                {
-                    b.HasOne("Core.Domain.Entities.WebhookSubscription", "Subscription")
-                        .WithMany()
-                        .HasForeignKey("SubscriptionId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Subscription");
-                });
-
             modelBuilder.Entity("Identity.Domain.Entities.Admin", b =>
                 {
                     b.HasOne("Identity.Domain.Entities.Tenant", "Tenant")
@@ -5090,6 +4892,23 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .OnDelete(DeleteBehavior.Cascade);
 
                     b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("Identity.Domain.Entities.DeviceRegistration", b =>
+                {
+                    b.HasOne("Identity.Domain.Entities.Admin", "Admin")
+                        .WithMany()
+                        .HasForeignKey("AdminId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("Identity.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("Admin");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.ExternalLogin", b =>
@@ -5256,6 +5075,25 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.Navigation("Role");
                 });
 
+            modelBuilder.Entity("Identity.Domain.Entities.ScopeGrant", b =>
+                {
+                    b.HasOne("Identity.Domain.Entities.Admin", "Admin")
+                        .WithMany()
+                        .HasForeignKey("AdminId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Identity.Domain.Entities.Permission", "Permission")
+                        .WithMany()
+                        .HasForeignKey("PermissionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Admin");
+
+                    b.Navigation("Permission");
+                });
+
             modelBuilder.Entity("Identity.Domain.Entities.SettingsAuditLog", b =>
                 {
                     b.HasOne("Identity.Domain.Entities.Admin", "ChangedByAdmin")
@@ -5293,6 +5131,25 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .IsRequired();
 
                     b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("Identity.Domain.Entities.TenantMembership", b =>
+                {
+                    b.HasOne("Identity.Domain.Entities.Admin", "Admin")
+                        .WithMany()
+                        .HasForeignKey("AdminId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Identity.Domain.Entities.Tenant", "MemberTenant")
+                        .WithMany()
+                        .HasForeignKey("MemberTenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Admin");
+
+                    b.Navigation("MemberTenant");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.TenantMenuOverride", b =>

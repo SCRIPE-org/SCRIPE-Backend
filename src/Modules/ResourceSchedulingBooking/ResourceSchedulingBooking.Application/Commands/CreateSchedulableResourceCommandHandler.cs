@@ -1,0 +1,134 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using AstraFlow.Mediator;
+using ResourceSchedulingBooking.Application.Abstractions;
+using ResourceSchedulingBooking.Domain.Entities;
+using ResourceSchedulingBooking.Domain.Interfaces;
+
+namespace ResourceSchedulingBooking.Application.Commands;
+
+using Entity = ResourceSchedulingBooking.Domain.Entities.SchedulableResource;
+
+/// <summary>Handler for CreateSchedulableResourceCommand.</summary>
+public sealed class CreateSchedulableResourceCommandHandler : IRequestHandler<CreateSchedulableResourceCommand, Result<string>>
+{
+    private readonly ISchedulableResourceRepository _repository;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly IResourceSchedulingBookingUnitOfWork _unitOfWork;
+    private readonly IFacilityResourceProfileReader _profileReader;
+    private readonly IFeatureChecker _featureChecker;
+    private readonly ILocalizer _l;
+    private readonly ICurrentUser _currentUser;
+
+    public CreateSchedulableResourceCommandHandler(
+        ISchedulableResourceRepository repository,
+        IIdEncryptionService idEncryption,
+        IResourceSchedulingBookingUnitOfWork unitOfWork,
+        IFacilityResourceProfileReader profileReader,
+        IFeatureChecker featureChecker,
+        ILocalizer localizer,
+        ICurrentUser currentUser)
+    {
+        _repository = repository;
+        _idEncryption = idEncryption;
+        _unitOfWork = unitOfWork;
+        _profileReader = profileReader;
+        _featureChecker = featureChecker;
+        _l = localizer;
+        _currentUser = currentUser;
+    }
+
+    public async Task<Result<string>> Handle(CreateSchedulableResourceCommand request, CancellationToken ct)
+    {
+        var tenantId = _currentUser.EffectiveTenantId;
+        if (!tenantId.HasValue)
+        {
+            return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
+        }
+
+        var profileId = _idEncryption.TryDecrypt(request.FacilityResourceProfileId);
+        if (!profileId.HasValue)
+        {
+            return Error.Validation(ErrorCodes.InvalidFormat, _l["entity.invalidId", new { entity = _l.Entity("facilityResourceProfile") }]);
+        }
+
+        // Fail closed (D-25): a foreign or non-existent profile returns the identical NotFound.
+        var profileResult = await _profileReader.GetByIdAsync(tenantId.Value, profileId.Value, ct);
+        if (!profileResult.IsSuccess)
+        {
+            return profileResult.Error;
+        }
+
+        var maxResources = await _featureChecker.GetLimitAsync(tenantId.Value, "Venue.MaxBookableResources", ct);
+        if (maxResources >= 0)
+        {
+            var currentCount = await _repository.CountForTenantAsync(ct);
+            if (currentCount >= maxResources)
+            {
+                return Error.Validation(ErrorCodes.QuotaExceeded, _l["schedulableResource.quotaExceeded"]);
+            }
+        }
+
+        if (await _repository.NameExistsAsync(request.Name, null, ct))
+        {
+            return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("schedulableResource"));
+        }
+
+        // A brand-new resource can never be its own ancestor — nothing can reference an id that
+        // doesn't exist yet — so the composition-cycle guard only applies on reparenting an
+        // EXISTING resource (see UpdateSchedulableResourceCommandHandler).
+        Guid? parentId = null;
+        if (!string.IsNullOrWhiteSpace(request.ParentSchedulableResourceId))
+        {
+            parentId = _idEncryption.TryDecrypt(request.ParentSchedulableResourceId);
+            if (!parentId.HasValue)
+            {
+                return Error.Validation(ErrorCodes.InvalidFormat, _l["entity.invalidId", new { entity = _l.Entity("schedulableResource") }]);
+            }
+
+            var parent = await _repository.GetByIdAsync(parentId.Value, ct);
+            if (parent == null || parent.IsDeleted)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("schedulableResource"));
+            }
+        }
+
+        CapacityPolicy? capacity = null;
+        if (!request.IsComposite)
+        {
+            if (request.MaxConcurrentUsage < 1 || request.UnitCount < 1)
+            {
+                return Error.Validation(ErrorCodes.Range, _l["publicationChecklist.capacityPolicyInvalid"]);
+            }
+
+            capacity = new CapacityPolicy
+            {
+                AllocationMode = request.AllocationMode,
+                MaxConcurrentUsage = request.MaxConcurrentUsage,
+                OverbookingAllowed = false,
+            };
+        }
+
+        var entity = new Entity
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId.Value,
+            FacilityResourceProfileId = profileId.Value,
+            Name = request.Name,
+            Description = request.Description,
+            ParentSchedulableResourceId = parentId,
+            IsComposite = request.IsComposite,
+            NamedUnitLabel = request.NamedUnitLabel,
+            UnitCount = request.IsComposite ? 0 : request.UnitCount,
+            Capacity = capacity,
+            PublicationStatus = PublicationStatus.Draft,
+            IsActive = true,
+        };
+
+        await _repository.AddAsync(entity, ct);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return _idEncryption.Encrypt(entity.Id);
+    }
+}

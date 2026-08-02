@@ -1,6 +1,4 @@
-
 using API.Extensions;
-using Serilog;
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // SCRIPE Platform — Application Entry Point
@@ -14,6 +12,7 @@ using Serilog;
 //   AdditionalServiceRegistration — Health, SignalR, YARP, Compression
 //   PostBuildInitialization.cs    — Webhook catalogs, Module registry
 //   MiddlewarePipeline.cs         — All Use/Map calls in critical order
+//   SeedingExtensions.cs          — CLI database seeding execution (§3.12)
 // ═══════════════════════════════════════════════════════════════════════════════
 
 var builder = WebApplication.CreateBuilder(args);
@@ -28,6 +27,9 @@ var app = builder.Build();
 app.InitializePostBuild();
 app.ConfigureMiddlewarePipeline(builder.Configuration);
 
-app.Run();
+if (await app.ExecuteCliSeedModeAsync(args))
+{
+    return;
+}
 
-public partial class Program { }
+app.Run();

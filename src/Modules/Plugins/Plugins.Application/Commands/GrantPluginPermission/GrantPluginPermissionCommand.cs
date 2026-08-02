@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+using Core.Application.Common;
 
 namespace Plugins.Application.Commands.GrantPluginPermission;
 
@@ -8,4 +8,7 @@ public sealed record GrantPluginPermissionCommand(
     Guid TenantId,
     Guid GrantedByUserId,
     string Permission
-) : ICommand;
+) : ICommand, IRequireFeature
+{
+    public string RequiredFeatureName => "Plugins.Enabled";
+}

@@ -1,3 +1,4 @@
+using System.Security;
 using System.Security.Cryptography;
 using Core.Application.Abstractions;
 using Core.Infrastructure.Settings;
@@ -130,9 +131,23 @@ public sealed class DownloadService : IDownloadService
 
     private string GetFullPath(string filePath)
     {
-        // Security: Prevent path traversal
-        var normalizedPath = filePath.Replace("..", "").TrimStart('/', '\\');
-        return Path.Combine(_settings.StoragePath ?? "uploads", normalizedPath);
+        // Security: reject absolute/rooted paths outright — Path.Combine silently
+        // discards the base path when the second argument is rooted (e.g. "C:\Windows\win.ini"
+        // or "/etc/passwd"), which would otherwise defeat this check entirely.
+        if (Path.IsPathRooted(filePath) || filePath.Contains(':'))
+            throw new SecurityException($"Rejected rooted or drive-qualified path: '{filePath}'.");
+
+        var baseDir = Path.GetFullPath(
+            Path.Combine(_settings.StoragePath ?? "uploads", string.Empty) + Path.DirectorySeparatorChar
+        );
+        var fullPath = Path.GetFullPath(Path.Combine(baseDir, filePath.TrimStart('/', '\\')));
+
+        if (!fullPath.StartsWith(baseDir, StringComparison.OrdinalIgnoreCase))
+            throw new SecurityException(
+                $"Path traversal detected. '{filePath}' resolves outside the allowed directory."
+            );
+
+        return fullPath;
     }
 
     private string GetContentType(string filePath)

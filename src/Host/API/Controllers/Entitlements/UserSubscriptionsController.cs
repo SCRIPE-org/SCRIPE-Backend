@@ -131,6 +131,44 @@ public class UserSubscriptionsController : ControllerBase
         return result.Value is null ? NoContent() : Ok(result.Value);
     }
 
+    /// <summary>
+    /// End-user self-service cancel of the caller's own subscription. The subscription
+    /// id is resolved server-side from the caller's JWT identity (via the same lookup
+    /// as GET /me), never accepted from the client, so a user can never cancel another
+    /// user's subscription by supplying an arbitrary id.
+    /// </summary>
+    [HttpPost("me/cancel")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> CancelMySubscription(
+        CancellationToken ct = default
+    )
+    {
+        var encryptedTenantId = GetEncryptedTenantId();
+
+        var myResult = await _mediator.Send(new GetMyUserSubscriptionQuery(encryptedTenantId), ct);
+        if (!myResult.IsSuccess)
+            return BadRequest(new { error = myResult.Error.Message });
+        if (myResult.Value is null)
+            return NotFound(new { error = _l.NotFound("subscription") });
+
+        var command = new CancelUserSubscriptionCommand(myResult.Value.Id, encryptedTenantId, null);
+        var result = await _mediator.Send(command, ct);
+
+        if (!result.IsSuccess)
+        {
+            return result.Error.Type switch
+            {
+                Core.Application.Common.ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
+                Core.Application.Common.ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
+                _ => BadRequest(new { error = result.Error.Message }),
+            };
+        }
+
+        return Ok(new { message = _l["subscription.cancelSuccess"] });
+    }
+
     // ═══════════════════════════════════════════════════════════════
     // ADMIN: GET LIST
     // ═══════════════════════════════════════════════════════════════

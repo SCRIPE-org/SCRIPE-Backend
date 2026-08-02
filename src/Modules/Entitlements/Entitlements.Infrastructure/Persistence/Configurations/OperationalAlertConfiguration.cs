@@ -12,7 +12,6 @@ public class OperationalAlertConfiguration : IEntityTypeConfiguration<Operationa
 {
     public void Configure(EntityTypeBuilder<OperationalAlert> builder)
     {
-        builder.ToTable("OperationalAlerts");
         builder.HasKey(a => a.Id);
 
         builder.Property(a => a.Type).IsRequired().HasMaxLength(100);

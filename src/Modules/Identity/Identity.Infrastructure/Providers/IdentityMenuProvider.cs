@@ -168,53 +168,25 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                 }.AsReadOnly()
             ),
             // ═══════════════════════════════════════════════════
-            //  GROUP 5: Messaging
-            //  NOTE: SortOrder 5 — leaves 3 & 4 for Entitlements/Payments
+            //  GROUP 10: Media Library
             // ═══════════════════════════════════════════════════
             new(
-                Slug: "messaging-group",
-                NameEn: "Messaging",
-                NameAr: "الرسائل",
-                Icon: "Mail",
-                SortOrder: 5,
+                Slug: "media-group",
+                NameEn: "Media Library",
+                NameAr: "مكتبة الوسائط",
+                Icon: "FolderTree",
+                SortOrder: 10,
                 Children: new List<MenuItemDefinition>
                 {
                     new(
-                        Slug: "email-composer",
-                        NameEn: "Email Composer",
-                        NameAr: "محرر البريد الإلكتروني",
-                        Route: "/messaging/email-composer",
-                        Icon: "Mail",
+                        Slug: "media",
+                        NameEn: "Media Library",
+                        NameAr: "مكتبة الوسائط",
+                        Route: "/media",
+                        Icon: "FolderTree",
                         SortOrder: 1,
-                        Resource: "emails"
-                    ),
-                    new(
-                        Slug: "notifications-page",
-                        NameEn: "Notification Sender",
-                        NameAr: "مُرسل الإشعارات",
-                        Route: "/messaging/notifications",
-                        Icon: "Bell",
-                        SortOrder: 2,
-                        Resource: "notifications"
-                    ),
-                    new(
-                        Slug: "message-templates",
-                        NameEn: "Message Templates",
-                        NameAr: "قوالب الرسائل",
-                        Route: "/messaging/templates",
-                        Icon: "FileText",
-                        SortOrder: 3,
-                        Resource: "message_templates"
-                    ),
-                    new(
-                        Slug: "webhooks",
-                        NameEn: "Webhooks",
-                        NameAr: "الويب هوك",
-                        Route: "/messaging/webhooks",
-                        Icon: "Webhook",
-                        SortOrder: 4,
-                        Resource: "webhooks"
-                    ),
+                        Resource: "media"
+                    )
                 }.AsReadOnly()
             ),
             // ═══════════════════════════════════════════════════
@@ -420,6 +392,15 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                         Icon: "Building",
                         SortOrder: 11,
                         Resource: "tenant_settings",
+                        RequiresTenantContext: true
+                    ),
+                    new(
+                        Slug: "my-plan",
+                        NameEn: "My Plan",
+                        NameAr: "خطتي",
+                        Route: "/my-plan",
+                        Icon: "BadgeCheck",
+                        SortOrder: 12,
                         RequiresTenantContext: true
                     ),
                 }.AsReadOnly()

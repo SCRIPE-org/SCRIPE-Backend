@@ -8,4 +8,7 @@ namespace Compliance.Application.Commands.Regulations;
 /// Command payload record used to execute state changes for remove consent purpose command.
 /// Contains fields such as PurposeId.
 /// </summary>
-public sealed record RemoveConsentPurposeCommand(Guid PurposeId) : ICommand;
+public sealed record RemoveConsentPurposeCommand(Guid PurposeId) : ICommand, IRequireFeature
+{
+    public string RequiredFeatureName => "Compliance.Enabled";
+}
