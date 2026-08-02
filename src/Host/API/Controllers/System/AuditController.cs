@@ -102,8 +102,10 @@ public class AuditController : ControllerBase
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetLogDetail(string id, CancellationToken ct)
     {
-        var decryptedId = _idEncryption.Decrypt(id);
-        var result = await _mediator.Send(new GetAuditLogDetailQuery(decryptedId), ct);
+        var decryptedId = _idEncryption.TryDecrypt(id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
+            return BadRequest(new { error = "Invalid audit log ID." });
+        var result = await _mediator.Send(new GetAuditLogDetailQuery(decryptedId.Value), ct);
         return result.IsSuccess ? Ok(result.Value)
             : result.Error.Code == "AuditLog.NotFound"
                 ? NotFound(new { error = result.Error.Message })

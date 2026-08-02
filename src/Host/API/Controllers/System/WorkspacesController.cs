@@ -130,10 +130,12 @@ public sealed class WorkspacesController : ControllerBase
         [FromBody] UpdateWorkspaceRequest request
     )
     {
-        var decryptedId = _idEncryption.Decrypt(id);
+        var decryptedId = _idEncryption.TryDecrypt(id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
+            return BadRequest(new { message = "Invalid workspace ID." });
 
         var command = new UpdateWorkspaceCommand(
-            decryptedId,
+            decryptedId.Value,
             request.NameEn,
             request.NameAr,
             request.Icon,
@@ -168,8 +170,10 @@ public sealed class WorkspacesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete([FromRoute] string id)
     {
-        var decryptedId = _idEncryption.Decrypt(id);
-        var result = await _mediator.Send(new DeleteWorkspaceCommand(decryptedId));
+        var decryptedId = _idEncryption.TryDecrypt(id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
+            return BadRequest(new { message = "Invalid workspace ID." });
+        var result = await _mediator.Send(new DeleteWorkspaceCommand(decryptedId.Value));
 
         if (result.IsFailure)
         {
@@ -197,9 +201,14 @@ public sealed class WorkspacesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Reorder([FromBody] ReorderWorkspacesRequest request)
     {
-        var items = request
-            .Items.Select(i => (_idEncryption.Decrypt(i.Id), i.SortOrder))
-            .ToList();
+        var items = new List<(Guid Id, int SortOrder)>();
+        foreach (var i in request.Items)
+        {
+            var decryptedItemId = _idEncryption.TryDecrypt(i.Id);
+            if (decryptedItemId is null || decryptedItemId == Guid.Empty)
+                return BadRequest(new { message = "Invalid workspace ID in reorder list." });
+            items.Add((decryptedItemId.Value, i.SortOrder));
+        }
 
         var result = await _mediator.Send(new ReorderWorkspacesCommand(items));
 
