@@ -13,6 +13,7 @@ using Identity.Application;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 using Identity.Infrastructure.BackgroundJobs;
+using Identity.Infrastructure.CrossModule;
 using Identity.Infrastructure.Persistence;
 using Identity.Infrastructure.Persistence.Repositories;
 using Identity.Infrastructure.Persistence.Seeding;
@@ -77,6 +78,10 @@ public static class DependencyInjection
         // Register repositories
         services.AddScoped<IAdminRepository, AdminRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
+
+        // Cross-module read contract (D-12/D-25): mandatory, no permissive no-op default.
+        services.AddScoped<IAdminReader, AdminReader>();
+        services.AddScoped<IUserReader, UserReader>();
         services.AddScoped<IRoleRepository, RoleRepository>();
         services.AddScoped<IPermissionRepository, PermissionRepository>();
         services.AddScoped<ITenantRepository, TenantRepository>();

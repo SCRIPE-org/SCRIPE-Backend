@@ -64,7 +64,8 @@ public sealed class PartyKernelMalformedIdTests
     {
         var unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
         var handler = new UpdatePartyCommandHandler(
-            Substitute.For<IPartyRepository>(), _realIdEncryption, unitOfWork, Localizer());
+            Substitute.For<IPartyRepository>(), _realIdEncryption, unitOfWork,
+            Substitute.For<IAdminReader>(), Substitute.For<IUserReader>(), Localizer());
         var command = new UpdatePartyCommand(badId, PartyType.Person, "Name", null, null);
 
         var act = async () => await handler.Handle(command, CancellationToken.None);
