@@ -118,6 +118,7 @@ public class CustomFieldsController : ControllerBase
             return result.Error.Type switch
             {
                 ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
+                ErrorType.Forbidden => StatusCode(StatusCodes.Status403Forbidden, new { error = result.Error.Message }),
                 _ => BadRequest(new { error = result.Error.Message }),
             };
         }
@@ -155,6 +156,7 @@ public class CustomFieldsController : ControllerBase
             {
                 ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
                 ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
+                ErrorType.Forbidden => StatusCode(StatusCodes.Status403Forbidden, new { error = result.Error.Message }),
                 _ => BadRequest(new { error = result.Error.Message }),
             };
         }
@@ -175,8 +177,15 @@ public class CustomFieldsController : ControllerBase
         var command = new DeleteCustomFieldCommand(id);
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess
-        ? NoContent()
-        : NotFound(new { error = result.Error.Message });
+        if (result.IsSuccess)
+        {
+            return NoContent();
+        }
+
+        return result.Error.Type switch
+        {
+            ErrorType.Forbidden => StatusCode(StatusCodes.Status403Forbidden, new { error = result.Error.Message }),
+            _ => NotFound(new { error = result.Error.Message }),
+        };
     }
 }

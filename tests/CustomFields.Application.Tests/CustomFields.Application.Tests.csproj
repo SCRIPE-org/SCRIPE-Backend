@@ -31,6 +31,10 @@
     <ProjectReference Include="../../src/Core/Core.Infrastructure/Core.Infrastructure.csproj" />
     <ProjectReference Include="../../src/Modules/CustomFields/CustomFields.Application/CustomFields.Application.csproj" />
     <ProjectReference Include="../TestCommon/TestCommon.csproj" />
+    <!-- Host/API reference exists solely to unit-test CustomFieldsController's
+         Error->HTTP-status mapping in isolation (no DI/hosting, no Testcontainers).
+         See Controllers/CustomFieldsControllerStatusMappingTests.cs. -->
+    <ProjectReference Include="../../src/Host/API/API.csproj" />
   </ItemGroup>
 
 </Project>
