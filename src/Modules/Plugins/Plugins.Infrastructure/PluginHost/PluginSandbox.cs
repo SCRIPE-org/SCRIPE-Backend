@@ -32,6 +32,12 @@ public sealed class PluginSandbox(
         if (maxPerMinute < 0)
             return true;
 
+        // 0 means unavailable. The window-based check below only fires when a cache entry
+        // already exists, so without this the very first call in every fresh ~60s window
+        // would slip through unconditionally regardless of the configured limit.
+        if (maxPerMinute == 0)
+            return false;
+
         var cacheKey = $"plugin-ratelimit:{tenantId}:{installationId}";
         var now = DateTime.UtcNow;
 

@@ -30,6 +30,7 @@ public class PluginGatewayController(
     IPluginGateway gateway,
     ICurrentUser currentUser,
     IIdEncryptionService idEncryption,
+    IFeatureChecker featureChecker,
     ILogger<PluginGatewayController> logger
 ) : ControllerBase
 {
@@ -59,6 +60,20 @@ public class PluginGatewayController(
         {
             logger.LogWarning("PluginGateway: Request rejected — no effective tenant ID in JWT.");
             return Unauthorized(new { error = "Tenant context is required." });
+        }
+
+        // This action calls IPluginGateway directly instead of going through the Mediator,
+        // so FeatureCheckBehavior (which enforces IRequireFeature on commands/queries) never
+        // runs here. Without this explicit check, a tenant whose edition doesn't include
+        // Plugins.Enabled (e.g. downgraded off a plan that used to include it) could still
+        // reach a Tier 2 plugin's remote server via any PluginInstallation row it retained.
+        var pluginsEnabled = await featureChecker.IsEnabledAsync(tenantId.Value, "Plugins.Enabled", ct);
+        if (!pluginsEnabled)
+        {
+            logger.LogWarning(
+                "PluginGateway: Request rejected — Plugins.Enabled is false for tenant {TenantId}.",
+                tenantId.Value);
+            return StatusCode(StatusCodes.Status403Forbidden, new { error = "Plugins feature is not available for your edition." });
         }
 
         var decryptedInstallationId = idEncryption.Decrypt(installationId);

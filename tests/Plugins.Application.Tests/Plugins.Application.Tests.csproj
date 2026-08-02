@@ -24,6 +24,12 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Core\Core.Application\Core.Application.csproj" />
     <ProjectReference Include="..\..\src\Modules\Plugins\Plugins.Application\Plugins.Application.csproj" />
+    <!-- PluginSandbox lives in Plugins.Infrastructure, needed to unit-test its rate-limit
+         logic directly (PluginSandboxRateLimitTests.cs) without DI/hosting. -->
+    <ProjectReference Include="..\..\src\Modules\Plugins\Plugins.Infrastructure\Plugins.Infrastructure.csproj" />
+    <!-- PluginGatewayController lives in Host/API, needed to unit-test its feature-gate
+         enforcement directly (PluginGatewayControllerTests.cs) without DI/hosting. -->
+    <ProjectReference Include="..\..\src\Host\API\API.csproj" />
     <ProjectReference Include="..\TestCommon\TestCommon.csproj" />
   </ItemGroup>
 
