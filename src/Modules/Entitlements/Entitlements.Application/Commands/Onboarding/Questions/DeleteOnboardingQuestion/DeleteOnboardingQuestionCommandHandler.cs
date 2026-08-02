@@ -33,12 +33,13 @@ public sealed class DeleteOnboardingQuestionCommandHandler
     public async Task<Result> Handle(DeleteOnboardingQuestionCommand request, CancellationToken ct)
     {
         // 1. Decrypt ID
-        var id = _idEncryption.Decrypt(request.Id);
-        if (id == Guid.Empty)
+        var decryptedId = _idEncryption.TryDecrypt(request.Id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
         {
             return Error.NotFound(ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("onboarding question") }]);
         }
+        var id = decryptedId.Value;
 
         // 2. Load entity
         var entity = await _questionRepo.GetByIdAsync(id, ct);

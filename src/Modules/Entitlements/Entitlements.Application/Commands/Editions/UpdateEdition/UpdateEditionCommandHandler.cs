@@ -33,12 +33,13 @@ public sealed class UpdateEditionCommandHandler : IRequestHandler<UpdateEditionC
 
     public async Task<Result> Handle(UpdateEditionCommand request, CancellationToken ct)
     {
-        var id = _idEncryption.Decrypt(request.Id);
-        if (id == Guid.Empty)
+        var decryptedId = _idEncryption.TryDecrypt(request.Id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
             return Error.NotFound(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("edition") }]
             );
+        var id = decryptedId.Value;
 
         var edition = await _editionRepo.GetByIdAsync(id, ct);
         if (edition == null || edition.IsDeleted)
@@ -61,7 +62,7 @@ public sealed class UpdateEditionCommandHandler : IRequestHandler<UpdateEditionC
         {
             effectiveCategoryId = string.IsNullOrEmpty(request.EditionCategoryId)
                 ? null
-                : (_idEncryption.Decrypt(request.EditionCategoryId) is var cid && cid != Guid.Empty ? cid : null);
+                : (_idEncryption.TryDecrypt(request.EditionCategoryId) is { } cid && cid != Guid.Empty ? cid : null);
         }
 
         if (willBeFree && effectiveCategoryId.HasValue)
@@ -118,12 +119,13 @@ public sealed class UpdateEditionCommandHandler : IRequestHandler<UpdateEditionC
             }
             else
             {
-                var fallbackId = _idEncryption.Decrypt(request.FallbackEditionId);
-                if (fallbackId == Guid.Empty)
+                var decryptedFallbackId = _idEncryption.TryDecrypt(request.FallbackEditionId);
+                if (decryptedFallbackId is null || decryptedFallbackId == Guid.Empty)
                     return Error.Validation(
                         ErrorCodes.ValidationFailed,
                         "Invalid fallback edition ID."
                     );
+                var fallbackId = decryptedFallbackId.Value;
 
                 if (fallbackId == id)
                     return Error.Validation(
@@ -180,18 +182,10 @@ public sealed class UpdateEditionCommandHandler : IRequestHandler<UpdateEditionC
             edition.IsSelfServiceEnabled = request.IsSelfServiceEnabled.Value;
         if (request.IsContactSalesOnly.HasValue)
             edition.IsContactSalesOnly = request.IsContactSalesOnly.Value;
-        // ── Category ──
+        // ── Category ── (reuse effectiveCategoryId computed above -- avoid decrypting twice)
         if (request.EditionCategoryId != null)
         {
-            if (string.IsNullOrEmpty(request.EditionCategoryId))
-            {
-                edition.EditionCategoryId = null;
-            }
-            else
-            {
-                var catId = _idEncryption.Decrypt(request.EditionCategoryId);
-                edition.EditionCategoryId = catId != Guid.Empty ? catId : null;
-            }
+            edition.EditionCategoryId = effectiveCategoryId;
         }
         // ── Stripe Connect commission override (null = clear, value = set) ──
         if (request.ConnectCommissionRate.HasValue)

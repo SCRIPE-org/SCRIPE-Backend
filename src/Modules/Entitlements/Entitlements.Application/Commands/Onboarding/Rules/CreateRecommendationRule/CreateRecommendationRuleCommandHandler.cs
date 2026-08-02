@@ -51,9 +51,10 @@ public sealed class CreateRecommendationRuleCommandHandler
         Guid? categoryId = null;
         if (!string.IsNullOrEmpty(request.EditionCategoryId))
         {
-            var g = _idEncryption.Decrypt(request.EditionCategoryId);
-            if (g == Guid.Empty)
+            var decryptedG = _idEncryption.TryDecrypt(request.EditionCategoryId);
+            if (decryptedG is null || decryptedG == Guid.Empty)
                 return Error.Validation(ErrorCodes.InvalidId, "Invalid category ID.");
+            var g = decryptedG.Value;
             categoryId = g;
         }
 

@@ -33,9 +33,10 @@ public sealed class GetTenantSubscriptionsQueryHandler
         CancellationToken ct
     )
     {
-        var tenantId = _idEncryption.Decrypt(request.TenantId);
-        if (tenantId == Guid.Empty)
+        var decryptedTenantId = _idEncryption.TryDecrypt(request.TenantId);
+        if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
             return Error.NotFound(ErrorCodes.InvalidId, "Invalid tenant ID.");
+        var tenantId = decryptedTenantId.Value;
 
         var subscriptions = await _subscriptionRepo.GetAllForTenantAsync(tenantId, ct);
 

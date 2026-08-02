@@ -63,13 +63,16 @@ public sealed class PublishEditionVersionCommandHandler
 
     public async Task<Result> Handle(PublishEditionVersionCommand request, CancellationToken ct)
     {
-        var editionId = _idEncryption.Decrypt(request.EditionId);
-        var versionId = _idEncryption.Decrypt(request.VersionId);
-        if (editionId == Guid.Empty || versionId == Guid.Empty)
+        var decryptedEditionId = _idEncryption.TryDecrypt(request.EditionId);
+        var decryptedVersionId = _idEncryption.TryDecrypt(request.VersionId);
+        if (decryptedEditionId is null || decryptedEditionId == Guid.Empty ||
+            decryptedVersionId is null || decryptedVersionId == Guid.Empty)
             return Error.NotFound(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("edition version") }]
             );
+        var editionId = decryptedEditionId.Value;
+        var versionId = decryptedVersionId.Value;
 
         var edition = await _editionRepo.GetWithFeaturesAndVersionsTrackedAsync(editionId, ct);
         if (edition == null || edition.IsDeleted)

@@ -46,9 +46,10 @@ public sealed class UpdateTenantCommissionRateCommandHandler
         if (request.Rate.HasValue && (request.Rate.Value < 0 || request.Rate.Value > 1))
             return Error.Validation(_localizer["stripeConnect.commissionRateOutOfRange"]);
 
-        var tenantId = _idEncryption.Decrypt(request.TenantId);
-        if (tenantId == Guid.Empty)
+        var decryptedTenantId = _idEncryption.TryDecrypt(request.TenantId);
+        if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
             return Error.Validation(_localizer["stripeConnect.invalidTenantId"]);
+        var tenantId = decryptedTenantId.Value;
 
         // Use tracked query for mutation (base GetByIdAsync does NOT use AsNoTracking)
         var existing = await _accountRepo.GetByTenantIdAsync(tenantId, ct);

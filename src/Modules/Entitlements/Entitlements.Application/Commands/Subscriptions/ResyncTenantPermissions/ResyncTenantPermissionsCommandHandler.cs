@@ -52,9 +52,10 @@ public sealed class ResyncTenantPermissionsCommandHandler
 
     public async Task<Result> Handle(ResyncTenantPermissionsCommand request, CancellationToken ct)
     {
-        var tenantId = _idEncryption.Decrypt(request.TenantId);
-        if (tenantId == Guid.Empty)
+        var decryptedTenantId = _idEncryption.TryDecrypt(request.TenantId);
+        if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
             return Error.NotFound(ErrorCodes.InvalidId, _l["error.invalidTenantId"]);
+        var tenantId = decryptedTenantId.Value;
 
         // Find the current active subscription
         var subscription = await _subscriptionRepo.GetActiveBaseAsync(tenantId, ct);

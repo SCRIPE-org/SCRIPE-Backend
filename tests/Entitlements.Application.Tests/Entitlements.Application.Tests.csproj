@@ -23,7 +23,10 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Core\Core.Application\Core.Application.csproj" />
+    <!-- Real IdEncryptionService for encrypted-id boundary regression tests (recovery Batch 3) -->
+    <ProjectReference Include="..\..\src\Core\Core.Infrastructure\Core.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Modules\Entitlements\Entitlements.Application\Entitlements.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Entitlements\Entitlements.Infrastructure\Entitlements.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Modules\Entitlements\Entitlements.Domain\Entitlements.Domain.csproj" />
     <ProjectReference Include="..\TestCommon\TestCommon.csproj" />
   </ItemGroup>

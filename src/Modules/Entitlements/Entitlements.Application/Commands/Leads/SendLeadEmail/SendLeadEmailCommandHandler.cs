@@ -67,9 +67,10 @@ public sealed class SendLeadEmailCommandHandler
         CancellationToken ct)
     {
         // ── 1. Decrypt lead ID ─────────────────────────────────────────────────
-        var leadId = _idEncryption.Decrypt(request.LeadId);
-        if (leadId == Guid.Empty)
+        var decryptedLeadId = _idEncryption.TryDecrypt(request.LeadId);
+        if (decryptedLeadId is null || decryptedLeadId == Guid.Empty)
             return Error.Validation("lead.invalid_id", "Invalid lead ID.");
+        var leadId = decryptedLeadId.Value;
 
         // ── 2. Resolve lead ────────────────────────────────────────────────────
         var lead = await _leadRepository.GetByIdAsync(leadId, ct);

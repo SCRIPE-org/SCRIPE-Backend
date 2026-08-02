@@ -53,9 +53,10 @@ public sealed class SendInvoiceEmailCommandHandler : IRequestHandler<SendInvoice
 
     public async Task<Result> Handle(SendInvoiceEmailCommand request, CancellationToken ct)
     {
-        var invoiceId = _idEncryption.Decrypt(request.InvoiceId);
-        if (invoiceId == Guid.Empty)
+        var decryptedInvoiceId = _idEncryption.TryDecrypt(request.InvoiceId);
+        if (decryptedInvoiceId is null || decryptedInvoiceId == Guid.Empty)
             return Error.Validation(ErrorCodes.InvalidId, "Invalid invoice ID.");
+        var invoiceId = decryptedInvoiceId.Value;
 
         var invoice = await _invoiceRepo.GetByIdAsync(invoiceId, ct);
         if (invoice == null || invoice.IsDeleted)

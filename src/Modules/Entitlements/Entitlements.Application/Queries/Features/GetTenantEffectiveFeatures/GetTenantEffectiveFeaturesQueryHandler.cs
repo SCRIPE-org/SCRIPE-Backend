@@ -48,9 +48,10 @@ public sealed class GetTenantEffectiveFeaturesQueryHandler
         Guid tenantId;
         if (!string.IsNullOrEmpty(request.TenantId))
         {
-            tenantId = _idEncryption.Decrypt(request.TenantId);
-            if (tenantId == Guid.Empty)
+            var decryptedTenantId = _idEncryption.TryDecrypt(request.TenantId);
+            if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
                 return Error.Validation(ErrorCodes.InvalidId, "Invalid tenant ID.");
+            tenantId = decryptedTenantId.Value;
         }
         else
         {

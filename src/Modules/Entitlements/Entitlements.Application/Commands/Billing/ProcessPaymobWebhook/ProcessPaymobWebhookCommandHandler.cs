@@ -92,18 +92,30 @@ public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<Process
                     g.Gateway == PaymentGatewayType.Paymob && g.IsEnabled);
                 if (paymobGateway is not null)
                 {
-                    var apiKey = !string.IsNullOrEmpty(paymobGateway.EncryptedApiKey)
-                        ? _encryptionService.DecryptString(paymobGateway.EncryptedApiKey) : "";
-                    var secretKey = !string.IsNullOrEmpty(paymobGateway.EncryptedSecretKey)
-                        ? _encryptionService.DecryptString(paymobGateway.EncryptedSecretKey) : "";
-                    var webhookSecret = !string.IsNullOrEmpty(paymobGateway.EncryptedWebhookSecret)
-                        ? _encryptionService.DecryptString(paymobGateway.EncryptedWebhookSecret) : "";
+                    try
+                    {
+                        var apiKey = !string.IsNullOrEmpty(paymobGateway.EncryptedApiKey)
+                            ? _encryptionService.DecryptString(paymobGateway.EncryptedApiKey) : "";
+                        var secretKey = !string.IsNullOrEmpty(paymobGateway.EncryptedSecretKey)
+                            ? _encryptionService.DecryptString(paymobGateway.EncryptedSecretKey) : "";
+                        var webhookSecret = !string.IsNullOrEmpty(paymobGateway.EncryptedWebhookSecret)
+                            ? _encryptionService.DecryptString(paymobGateway.EncryptedWebhookSecret) : "";
 
-                    _tenantGatewayContext.SetOverride(
-                        paymobGateway.Gateway,
-                        apiKey,
-                        secretKey,
-                        webhookSecret);
+                        _tenantGatewayContext.SetOverride(
+                            paymobGateway.Gateway,
+                            apiKey,
+                            secretKey,
+                            webhookSecret);
+                    }
+                    catch (Exception ex) when (ex is CryptographicException or FormatException)
+                    {
+                        // A stale key rotation or corrupted row must not crash webhook processing —
+                        // fall back to platform defaults; HMAC verification below will then fail
+                        // cleanly (controlled Result.Failure) instead of throwing here.
+                        _logger.LogWarning(ex,
+                            "Paymob webhook: failed to decrypt tenant-scoped gateway credentials for Tenant {TenantId}; falling back to platform defaults",
+                            tenantId.Value);
+                    }
                 }
             }
         }

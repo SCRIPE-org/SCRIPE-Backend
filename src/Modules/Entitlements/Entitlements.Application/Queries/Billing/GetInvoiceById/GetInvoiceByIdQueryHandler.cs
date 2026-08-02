@@ -39,9 +39,10 @@ public sealed class GetInvoiceByIdQueryHandler
     public async Task<Result<InvoiceResponse>> Handle(
         GetInvoiceByIdQuery request, CancellationToken ct)
     {
-        var id = _idEncryption.Decrypt(request.Id);
-        if (id == Guid.Empty)
+        var decryptedId = _idEncryption.TryDecrypt(request.Id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
             return Error.NotFound(ErrorCodes.InvalidId, "Invalid invoice ID.");
+        var id = decryptedId.Value;
 
         var invoice = await _invoiceRepo.GetByIdAsync(id, ct);
         if (invoice == null || invoice.IsDeleted)

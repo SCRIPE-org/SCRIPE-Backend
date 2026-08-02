@@ -36,9 +36,10 @@ public sealed class GetTenantCommissionsQueryHandler
         CancellationToken ct
     )
     {
-        var tenantId = _idEncryption.Decrypt(request.TenantId);
-        if (tenantId == Guid.Empty)
+        var decryptedTenantId = _idEncryption.TryDecrypt(request.TenantId);
+        if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
             return Error.Validation(_localizer["stripeConnect.invalidTenantId"]);
+        var tenantId = decryptedTenantId.Value;
 
         var pageSize = Math.Min(request.PageSize, 100);
 

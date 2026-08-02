@@ -28,11 +28,17 @@ public sealed class GetDowngradeImpactQueryHandler
         CancellationToken ct
     )
     {
-        var tenantId = _idEncryption.Decrypt(request.TenantId);
-        var editionId = _idEncryption.Decrypt(request.TargetEditionId);
+        var decryptedTenantId = _idEncryption.TryDecrypt(request.TenantId);
+        var decryptedEditionId = _idEncryption.TryDecrypt(request.TargetEditionId);
 
-        if (tenantId == Guid.Empty || editionId == Guid.Empty)
+        if (decryptedTenantId is null || decryptedTenantId == Guid.Empty ||
+
+            decryptedEditionId is null || decryptedEditionId == Guid.Empty)
             return Error.NotFound("ENTITY_INVALID_ID", "Invalid tenant or edition ID.");
+
+        var tenantId = decryptedTenantId.Value;
+
+        var editionId = decryptedEditionId.Value;
 
         var report = await _validator.ValidateAsync(tenantId, editionId, ct);
         return report;

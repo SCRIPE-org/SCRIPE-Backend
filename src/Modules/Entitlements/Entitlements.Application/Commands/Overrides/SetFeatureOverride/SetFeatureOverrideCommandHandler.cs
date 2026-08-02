@@ -53,11 +53,17 @@ public sealed class SetFeatureOverrideCommandHandler
         CancellationToken ct
     )
     {
-        var tenantId = _idEncryption.Decrypt(request.TenantId);
-        var featureId = _idEncryption.Decrypt(request.FeatureId);
+        var decryptedTenantId = _idEncryption.TryDecrypt(request.TenantId);
+        var decryptedFeatureId = _idEncryption.TryDecrypt(request.FeatureId);
 
-        if (tenantId == Guid.Empty || featureId == Guid.Empty)
+        if (decryptedTenantId is null || decryptedTenantId == Guid.Empty ||
+
+            decryptedFeatureId is null || decryptedFeatureId == Guid.Empty)
             return Error.NotFound(ErrorCodes.InvalidId, "Invalid tenant or feature ID.");
+
+        var tenantId = decryptedTenantId.Value;
+
+        var featureId = decryptedFeatureId.Value;
 
         // Validate feature exists
         var feature = await _featureRepo.GetByIdAsync(featureId, ct);

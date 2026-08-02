@@ -55,9 +55,10 @@ public sealed class GetInvoicePdfQueryHandler : IRequestHandler<GetInvoicePdfQue
 
     public async Task<Result<byte[]>> Handle(GetInvoicePdfQuery request, CancellationToken ct)
     {
-        var id = _idEncryption.Decrypt(request.InvoiceId);
-        if (id == Guid.Empty)
+        var decryptedId = _idEncryption.TryDecrypt(request.InvoiceId);
+        if (decryptedId is null || decryptedId == Guid.Empty)
             return Error.NotFound(ErrorCodes.InvalidId, "Invalid invoice ID.");
+        var id = decryptedId.Value;
 
         var invoice = await _invoiceRepo.GetByIdAsync(id, ct);
         if (invoice == null || invoice.IsDeleted)

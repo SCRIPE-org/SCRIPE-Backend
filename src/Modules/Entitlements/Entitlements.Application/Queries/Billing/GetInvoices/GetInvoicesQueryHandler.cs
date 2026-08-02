@@ -37,9 +37,10 @@ public sealed class GetInvoicesQueryHandler
         Guid? tenantId = null;
         if (!string.IsNullOrWhiteSpace(request.TenantId))
         {
-            var id = _idEncryption.Decrypt(request.TenantId);
-            if (id == Guid.Empty)
+            var decryptedId = _idEncryption.TryDecrypt(request.TenantId);
+            if (decryptedId is null || decryptedId == Guid.Empty)
                 return Error.Validation(ErrorCodes.InvalidId, "Invalid tenant ID.");
+            var id = decryptedId.Value;
             tenantId = id;
         }
 

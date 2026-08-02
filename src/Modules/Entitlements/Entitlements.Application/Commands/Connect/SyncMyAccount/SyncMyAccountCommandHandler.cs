@@ -66,9 +66,10 @@ public sealed class SyncMyAccountCommandHandler
         SyncMyAccountCommand request,
         CancellationToken ct)
     {
-        var tenantId = _enc.Decrypt(request.TenantId);
-        if (tenantId == Guid.Empty)
+        var decryptedTenantId = _enc.TryDecrypt(request.TenantId);
+        if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
             return Error.Validation(_localizer["stripeConnect.invalidTenantId"]);
+        var tenantId = decryptedTenantId.Value;
 
         var account = await _accountRepo.GetByTenantIdAsync(tenantId, ct);
         if (account == null)

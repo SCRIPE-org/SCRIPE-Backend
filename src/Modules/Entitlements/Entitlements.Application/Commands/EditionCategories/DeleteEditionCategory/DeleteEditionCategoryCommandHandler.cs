@@ -36,14 +36,15 @@ public sealed class DeleteEditionCategoryCommandHandler : IRequestHandler<Delete
 
     public async Task<Result> Handle(DeleteEditionCategoryCommand request, CancellationToken ct)
     {
-        var id = _idEncryption.Decrypt(request.Id);
-        if (id == Guid.Empty)
+        var decryptedId = _idEncryption.TryDecrypt(request.Id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("edition category") }]
             );
         }
+        var id = decryptedId.Value;
 
         var category = await _repository.GetByIdAsync(id, ct);
         if (category == null || category.IsDeleted)

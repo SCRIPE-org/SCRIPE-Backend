@@ -4,6 +4,7 @@ using Core.Domain.Enums;
 using Entitlements.Domain.Interfaces;
 using Entitlements.Application.Abstractions;
 using Core.Application.Abstractions;
+using System.Security.Cryptography;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -115,25 +116,37 @@ public class PaymentGatewayResolver : IPaymentGatewayResolver
 
             if (selectedConfig is not null && IsEnabled(selectedConfig.Gateway))
             {
-                _logger.LogInformation("Using tenant-provided gateway credentials for {GatewayType} (Tenant: {TenantId})",
-                    selectedConfig.Gateway, tenantId);
+                try
+                {
+                    // Decrypt credentials
+                    var decryptedApiKey = !string.IsNullOrEmpty(selectedConfig.EncryptedApiKey)
+                        ? _encryptionService.DecryptString(selectedConfig.EncryptedApiKey) : string.Empty;
+                    var decryptedSecretKey = !string.IsNullOrEmpty(selectedConfig.EncryptedSecretKey)
+                        ? _encryptionService.DecryptString(selectedConfig.EncryptedSecretKey) : string.Empty;
+                    var decryptedWebhookSecret = !string.IsNullOrEmpty(selectedConfig.EncryptedWebhookSecret)
+                        ? _encryptionService.DecryptString(selectedConfig.EncryptedWebhookSecret) : string.Empty;
 
-                // Decrypt credentials
-                var decryptedApiKey = !string.IsNullOrEmpty(selectedConfig.EncryptedApiKey)
-                    ? _encryptionService.DecryptString(selectedConfig.EncryptedApiKey) : string.Empty;
-                var decryptedSecretKey = !string.IsNullOrEmpty(selectedConfig.EncryptedSecretKey)
-                    ? _encryptionService.DecryptString(selectedConfig.EncryptedSecretKey) : string.Empty;
-                var decryptedWebhookSecret = !string.IsNullOrEmpty(selectedConfig.EncryptedWebhookSecret)
-                    ? _encryptionService.DecryptString(selectedConfig.EncryptedWebhookSecret) : string.Empty;
+                    _logger.LogInformation("Using tenant-provided gateway credentials for {GatewayType} (Tenant: {TenantId})",
+                        selectedConfig.Gateway, tenantId);
 
-                // Inject into the scoped context so HTTP clients can pick it up
-                _tenantGatewayContext.SetOverride(
-                    selectedConfig.Gateway,
-                    decryptedApiKey,
-                    decryptedSecretKey,
-                    decryptedWebhookSecret);
+                    // Inject into the scoped context so HTTP clients can pick it up
+                    _tenantGatewayContext.SetOverride(
+                        selectedConfig.Gateway,
+                        decryptedApiKey,
+                        decryptedSecretKey,
+                        decryptedWebhookSecret);
 
-                return Resolve(selectedConfig.Gateway);
+                    return Resolve(selectedConfig.Gateway);
+                }
+                catch (Exception ex) when (ex is CryptographicException or FormatException)
+                {
+                    // A stale key rotation or corrupted row must not crash every payment
+                    // operation routed through this resolver — fall through to the platform
+                    // default gateway below instead of throwing.
+                    _logger.LogWarning(ex,
+                        "Failed to decrypt tenant-provided gateway credentials for {GatewayType} (Tenant: {TenantId}); falling back to platform defaults",
+                        selectedConfig.Gateway, tenantId);
+                }
             }
         }
 
