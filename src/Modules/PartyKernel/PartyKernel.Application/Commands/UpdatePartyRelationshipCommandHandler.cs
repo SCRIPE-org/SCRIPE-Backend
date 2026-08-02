@@ -14,17 +14,20 @@ namespace PartyKernel.Application.Commands;
 public sealed class UpdatePartyRelationshipCommandHandler : IRequestHandler<UpdatePartyRelationshipCommand, Result>
 {
     private readonly IPartyRelationshipRepository _repository;
+    private readonly IPartyRepository _partyRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IPartyKernelUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
 
     public UpdatePartyRelationshipCommandHandler(
         IPartyRelationshipRepository repository,
+        IPartyRepository partyRepository,
         IIdEncryptionService idEncryption,
         IPartyKernelUnitOfWork unitOfWork,
         ILocalizer localizer)
     {
         _repository = repository;
+        _partyRepository = partyRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
@@ -32,18 +35,31 @@ public sealed class UpdatePartyRelationshipCommandHandler : IRequestHandler<Upda
 
     public async Task<Result> Handle(UpdatePartyRelationshipCommand request, CancellationToken ct)
     {
-        var id = _idEncryption.Decrypt(request.Id);
-        if (id == Guid.Empty)
+        var decrypted = _idEncryption.TryDecrypt(request.Id);
+        if (decrypted is null || decrypted == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("partyRelationship") }]);
         }
+        var id = decrypted.Value;
 
         var entity = await _repository.GetByIdAsync(id, ct);
         if (entity == null || entity.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("partyRelationship"));
+        }
+
+        var sourceParty = await _partyRepository.GetByIdAsync(request.SourcePartyId, ct);
+        if (sourceParty == null || sourceParty.IsDeleted)
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("party"));
+        }
+
+        var targetParty = await _partyRepository.GetByIdAsync(request.TargetPartyId, ct);
+        if (targetParty == null || targetParty.IsDeleted)
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("party"));
         }
 
         entity.SourcePartyId = request.SourcePartyId;

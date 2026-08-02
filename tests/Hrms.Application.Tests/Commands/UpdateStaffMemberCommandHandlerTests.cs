@@ -41,7 +41,7 @@ public sealed class UpdateStaffMemberCommandHandlerTests
             IsActive = true,
         };
 
-        _idEncryption.Decrypt("enc-id").Returns(id);
+        _idEncryption.TryDecrypt("enc-id").Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
 
         var command = new UpdateStaffMemberCommand("enc-id", "usr_123", "Layla", "Haddad", "layla.haddad@academy.eg", "Head Coach", true);
@@ -61,7 +61,7 @@ public sealed class UpdateStaffMemberCommandHandlerTests
     public async Task Handle_ShouldReturnInvalidId_WhenIdIsInvalid()
     {
         // Arrange
-        _idEncryption.Decrypt("bad").Returns(Guid.Empty);
+        _idEncryption.TryDecrypt("bad").Returns(Guid.Empty);
 
         var command = new UpdateStaffMemberCommand("bad", "usr_123", "Layla", "Haddad", "layla.haddad@academy.eg", "Head Coach", true);
 
@@ -80,7 +80,7 @@ public sealed class UpdateStaffMemberCommandHandlerTests
     {
         // Arrange
         var id = Guid.NewGuid();
-        _idEncryption.Decrypt("enc-id").Returns(id);
+        _idEncryption.TryDecrypt("enc-id").Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("nf");
 

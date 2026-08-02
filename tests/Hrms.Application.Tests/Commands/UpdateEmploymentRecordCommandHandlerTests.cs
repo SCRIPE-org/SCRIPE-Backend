@@ -39,7 +39,7 @@ public sealed class UpdateEmploymentRecordCommandHandlerTests
             EndDate = null,
         };
 
-        _idEncryption.Decrypt("enc-id").Returns(id);
+        _idEncryption.TryDecrypt("enc-id").Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
 
         var command = new UpdateEmploymentRecordCommand("enc-id", "stf_2", "PartTime", new DateTime(2024, 6, 1), new DateTime(2025, 6, 1));
@@ -59,7 +59,7 @@ public sealed class UpdateEmploymentRecordCommandHandlerTests
     public async Task Handle_ShouldReturnInvalidId_WhenIdIsInvalid()
     {
         // Arrange
-        _idEncryption.Decrypt("bad").Returns(Guid.Empty);
+        _idEncryption.TryDecrypt("bad").Returns(Guid.Empty);
         var command = new UpdateEmploymentRecordCommand("bad", "stf_1", "FullTime", new DateTime(2024, 1, 15), null);
 
         // Act
@@ -77,7 +77,7 @@ public sealed class UpdateEmploymentRecordCommandHandlerTests
     {
         // Arrange
         var id = Guid.NewGuid();
-        _idEncryption.Decrypt("enc-id").Returns(id);
+        _idEncryption.TryDecrypt("enc-id").Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("nf");
 

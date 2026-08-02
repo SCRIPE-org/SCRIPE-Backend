@@ -33,7 +33,7 @@ public sealed class UpdateLegalEntityCommandHandlerTests
         var decryptedGuid = Guid.NewGuid();
         var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name", Country = "US" };
 
-        _idEncryption.Decrypt(command.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
 
         // Act
@@ -54,7 +54,7 @@ public sealed class UpdateLegalEntityCommandHandlerTests
     {
         // Arrange
         var command = new UpdateLegalEntityCommand("invalid-id", "Updated Name", "REG-456", "CA", "America/Toronto");
-        _idEncryption.Decrypt(command.Id).Returns(Guid.Empty);
+        _idEncryption.TryDecrypt(command.Id).Returns(Guid.Empty);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -73,7 +73,7 @@ public sealed class UpdateLegalEntityCommandHandlerTests
         var command = new UpdateLegalEntityCommand("encrypted-id", "Updated Name", "REG-456", "CA", "America/Toronto");
         var decryptedGuid = Guid.NewGuid();
 
-        _idEncryption.Decrypt(command.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
@@ -95,7 +95,7 @@ public sealed class UpdateLegalEntityCommandHandlerTests
         var decryptedGuid = Guid.NewGuid();
         var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name", IsDeleted = true };
 
-        _idEncryption.Decrypt(command.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 

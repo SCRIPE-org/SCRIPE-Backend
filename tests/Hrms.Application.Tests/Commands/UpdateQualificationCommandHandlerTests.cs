@@ -40,7 +40,7 @@ public sealed class UpdateQualificationCommandHandlerTests
             AwardedOn = new DateTime(2018, 6, 1),
         };
 
-        _idEncryption.Decrypt("enc-id").Returns(id);
+        _idEncryption.TryDecrypt("enc-id").Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
 
         var command = new UpdateQualificationCommand("enc-id", "stf_1", "MSc Sports Physiology", "Ain Shams University", new DateTime(2021, 9, 15));
@@ -60,7 +60,7 @@ public sealed class UpdateQualificationCommandHandlerTests
     public async Task Handle_ShouldReturnInvalidId_WhenIdIsInvalid()
     {
         // Arrange
-        _idEncryption.Decrypt("bad").Returns(Guid.Empty);
+        _idEncryption.TryDecrypt("bad").Returns(Guid.Empty);
         var command = new UpdateQualificationCommand("bad", "stf_1", "BSc Sports Science", "Cairo University", new DateTime(2018, 6, 1));
 
         // Act
@@ -78,7 +78,7 @@ public sealed class UpdateQualificationCommandHandlerTests
     {
         // Arrange
         var id = Guid.NewGuid();
-        _idEncryption.Decrypt("enc-id").Returns(id);
+        _idEncryption.TryDecrypt("enc-id").Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("nf");
 

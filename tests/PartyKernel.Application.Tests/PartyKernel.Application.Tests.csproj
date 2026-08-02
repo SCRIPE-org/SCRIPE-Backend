@@ -25,6 +25,8 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/Core/Core.Application/Core.Application.csproj" />
+    <!-- Real IdEncryptionService for encrypted-id boundary regression tests (recovery Batch 2) -->
+    <ProjectReference Include="../../src/Core/Core.Infrastructure/Core.Infrastructure.csproj" />
     <ProjectReference Include="../../src/Modules/PartyKernel/PartyKernel.Application/PartyKernel.Application.csproj" />
     <ProjectReference Include="../../src/Modules/PartyKernel/PartyKernel.Infrastructure/PartyKernel.Infrastructure.csproj" />
     <ProjectReference Include="../TestCommon/TestCommon.csproj" />

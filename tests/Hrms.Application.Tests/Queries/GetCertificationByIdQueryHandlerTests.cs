@@ -50,7 +50,7 @@ public sealed class GetCertificationByIdQueryHandlerTests
             new DateTime(2022, 9, 10),
             null);
 
-        _idEncryption.Decrypt("enc-id").Returns(id);
+        _idEncryption.TryDecrypt("enc-id").Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
         _mapper.Map<CertificationResponse>(existing).Returns(response);
 
@@ -68,7 +68,7 @@ public sealed class GetCertificationByIdQueryHandlerTests
     public async Task Handle_ShouldReturnInvalidId_WhenIdIsInvalid()
     {
         // Arrange
-        _idEncryption.Decrypt("bad").Returns(Guid.Empty);
+        _idEncryption.TryDecrypt("bad").Returns(Guid.Empty);
         var query = new GetCertificationByIdQuery("bad");
 
         // Act
@@ -84,7 +84,7 @@ public sealed class GetCertificationByIdQueryHandlerTests
     {
         // Arrange
         var id = Guid.NewGuid();
-        _idEncryption.Decrypt("enc-id").Returns(id);
+        _idEncryption.TryDecrypt("enc-id").Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("nf");
 

@@ -14,17 +14,20 @@ namespace OrganizationCore.Application.Commands;
 public sealed class UpdateDepartmentCommandHandler : IRequestHandler<UpdateDepartmentCommand, Result>
 {
     private readonly IDepartmentRepository _repository;
+    private readonly IBranchRepository _branchRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IOrganizationCoreUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
 
     public UpdateDepartmentCommandHandler(
         IDepartmentRepository repository,
+        IBranchRepository branchRepository,
         IIdEncryptionService idEncryption,
         IOrganizationCoreUnitOfWork unitOfWork,
         ILocalizer localizer)
     {
         _repository = repository;
+        _branchRepository = branchRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
@@ -32,18 +35,34 @@ public sealed class UpdateDepartmentCommandHandler : IRequestHandler<UpdateDepar
 
     public async Task<Result> Handle(UpdateDepartmentCommand request, CancellationToken ct)
     {
-        var id = _idEncryption.Decrypt(request.Id);
-        if (id == Guid.Empty)
+        var decrypted = _idEncryption.TryDecrypt(request.Id);
+        if (decrypted is null || decrypted == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("department") }]);
         }
+        var id = decrypted.Value;
 
         var entity = await _repository.GetByIdAsync(id, ct);
         if (entity == null || entity.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("department"));
+        }
+
+        var branch = await _branchRepository.GetByIdAsync(request.BranchId, ct);
+        if (branch == null || branch.IsDeleted)
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("branch"));
+        }
+
+        if (request.ParentDepartmentId.HasValue)
+        {
+            var parent = await _repository.GetByIdAsync(request.ParentDepartmentId.Value, ct);
+            if (parent == null || parent.IsDeleted)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("department"));
+            }
         }
 
         entity.Name = request.Name;

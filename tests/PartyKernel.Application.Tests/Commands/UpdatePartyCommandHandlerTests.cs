@@ -32,7 +32,7 @@ public sealed class UpdatePartyCommandHandlerTests
         // Arrange
         var id = Guid.NewGuid();
         var existing = new Entity { Id = id, Type = PartyType.Person, DisplayName = "Old Name" };
-        _idEncryption.Decrypt("encrypted-id").Returns(id);
+        _idEncryption.TryDecrypt("encrypted-id").Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
 
         var command = new UpdatePartyCommand("encrypted-id", PartyType.Organization, "New Name", null, null);
@@ -51,7 +51,7 @@ public sealed class UpdatePartyCommandHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenIdIsInvalid()
     {
         // Arrange
-        _idEncryption.Decrypt("bad-id").Returns(Guid.Empty);
+        _idEncryption.TryDecrypt("bad-id").Returns(Guid.Empty);
         var command = new UpdatePartyCommand("bad-id", PartyType.Person, "Name", null, null);
 
         // Act
@@ -68,7 +68,7 @@ public sealed class UpdatePartyCommandHandlerTests
     {
         // Arrange
         var id = Guid.NewGuid();
-        _idEncryption.Decrypt("encrypted-id").Returns(id);
+        _idEncryption.TryDecrypt("encrypted-id").Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
         var command = new UpdatePartyCommand("encrypted-id", PartyType.Person, "Name", null, null);

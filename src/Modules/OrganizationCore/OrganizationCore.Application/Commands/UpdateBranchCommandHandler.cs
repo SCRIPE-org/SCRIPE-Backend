@@ -14,17 +14,20 @@ namespace OrganizationCore.Application.Commands;
 public sealed class UpdateBranchCommandHandler : IRequestHandler<UpdateBranchCommand, Result>
 {
     private readonly IBranchRepository _repository;
+    private readonly IBusinessUnitRepository _businessUnitRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IOrganizationCoreUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
 
     public UpdateBranchCommandHandler(
         IBranchRepository repository,
+        IBusinessUnitRepository businessUnitRepository,
         IIdEncryptionService idEncryption,
         IOrganizationCoreUnitOfWork unitOfWork,
         ILocalizer localizer)
     {
         _repository = repository;
+        _businessUnitRepository = businessUnitRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
@@ -32,18 +35,25 @@ public sealed class UpdateBranchCommandHandler : IRequestHandler<UpdateBranchCom
 
     public async Task<Result> Handle(UpdateBranchCommand request, CancellationToken ct)
     {
-        var id = _idEncryption.Decrypt(request.Id);
-        if (id == Guid.Empty)
+        var decrypted = _idEncryption.TryDecrypt(request.Id);
+        if (decrypted is null || decrypted == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("branch") }]);
         }
+        var id = decrypted.Value;
 
         var entity = await _repository.GetByIdAsync(id, ct);
         if (entity == null || entity.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("branch"));
+        }
+
+        var businessUnit = await _businessUnitRepository.GetByIdAsync(request.BusinessUnitId, ct);
+        if (businessUnit == null || businessUnit.IsDeleted)
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("businessUnit"));
         }
 
         entity.Name = request.Name;
