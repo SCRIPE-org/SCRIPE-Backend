@@ -46,7 +46,7 @@ public sealed class UpdateWorkItemCommandHandlerTests
             Priority = WorkItemPriority.Normal,
         };
 
-        _idEncryption.Decrypt("encrypted-id").Returns(decryptedGuid);
+        _idEncryption.TryDecrypt("encrypted-id").Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existing);
         _currentUser.TenantId.Returns(tenantId);
 
@@ -73,7 +73,7 @@ public sealed class UpdateWorkItemCommandHandlerTests
             CompletedAt = null,
         };
 
-        _idEncryption.Decrypt("encrypted-id").Returns(decryptedGuid);
+        _idEncryption.TryDecrypt("encrypted-id").Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existing);
         _currentUser.TenantId.Returns(tenantId);
 
@@ -97,7 +97,7 @@ public sealed class UpdateWorkItemCommandHandlerTests
             CompletedAt = DateTime.UtcNow,
         };
 
-        _idEncryption.Decrypt("encrypted-id").Returns(decryptedGuid);
+        _idEncryption.TryDecrypt("encrypted-id").Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existing);
         _currentUser.TenantId.Returns(tenantId);
 
@@ -109,7 +109,7 @@ public sealed class UpdateWorkItemCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnNotFound_WhenIdIsInvalid()
     {
-        _idEncryption.Decrypt("encrypted-id").Returns(Guid.Empty);
+        _idEncryption.TryDecrypt("encrypted-id").Returns(Guid.Empty);
 
         var result = await _handler.Handle(Command(), CancellationToken.None);
 
@@ -122,7 +122,7 @@ public sealed class UpdateWorkItemCommandHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenEntityDoesNotExist()
     {
         var decryptedGuid = Guid.NewGuid();
-        _idEncryption.Decrypt("encrypted-id").Returns(decryptedGuid);
+        _idEncryption.TryDecrypt("encrypted-id").Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
@@ -147,7 +147,7 @@ public sealed class UpdateWorkItemCommandHandlerTests
             Priority = WorkItemPriority.Normal,
         };
 
-        _idEncryption.Decrypt("encrypted-id").Returns(decryptedGuid);
+        _idEncryption.TryDecrypt("encrypted-id").Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(systemTask);
         _currentUser.TenantId.Returns((Guid?)Guid.NewGuid());
         _l.NotFound(Arg.Any<string>()).Returns("Not found");

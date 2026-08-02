@@ -34,7 +34,7 @@ public sealed class DeleteWorkItemCommandHandlerTests
         var decryptedGuid = Guid.NewGuid();
         var existing = new Entity { Id = decryptedGuid, TenantId = tenantId, Title = "Task" };
 
-        _idEncryption.Decrypt("encrypted-id").Returns(decryptedGuid);
+        _idEncryption.TryDecrypt("encrypted-id").Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existing);
         _currentUser.TenantId.Returns(tenantId);
 
@@ -48,7 +48,7 @@ public sealed class DeleteWorkItemCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnNotFound_WhenIdIsInvalid()
     {
-        _idEncryption.Decrypt("invalid").Returns(Guid.Empty);
+        _idEncryption.TryDecrypt("invalid").Returns(Guid.Empty);
 
         var result = await _handler.Handle(new DeleteWorkItemCommand("invalid"), CancellationToken.None);
 
@@ -61,7 +61,7 @@ public sealed class DeleteWorkItemCommandHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenEntityDoesNotExist()
     {
         var decryptedGuid = Guid.NewGuid();
-        _idEncryption.Decrypt("encrypted-id").Returns(decryptedGuid);
+        _idEncryption.TryDecrypt("encrypted-id").Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
@@ -79,7 +79,7 @@ public sealed class DeleteWorkItemCommandHandlerTests
         var decryptedGuid = Guid.NewGuid();
         var systemTask = new Entity { Id = decryptedGuid, TenantId = null, Title = "Global" };
 
-        _idEncryption.Decrypt("encrypted-id").Returns(decryptedGuid);
+        _idEncryption.TryDecrypt("encrypted-id").Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(systemTask);
         _currentUser.TenantId.Returns((Guid?)Guid.NewGuid());
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
@@ -97,7 +97,7 @@ public sealed class DeleteWorkItemCommandHandlerTests
         var decryptedGuid = Guid.NewGuid();
         var systemTask = new Entity { Id = decryptedGuid, TenantId = null, Title = "Global" };
 
-        _idEncryption.Decrypt("encrypted-id").Returns(decryptedGuid);
+        _idEncryption.TryDecrypt("encrypted-id").Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(systemTask);
         _currentUser.TenantId.Returns((Guid?)null);
 

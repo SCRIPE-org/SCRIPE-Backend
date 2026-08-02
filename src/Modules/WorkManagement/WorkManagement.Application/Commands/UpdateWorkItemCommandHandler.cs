@@ -38,13 +38,14 @@ public sealed class UpdateWorkItemCommandHandler : IRequestHandler<UpdateWorkIte
 
     public async Task<Result> Handle(UpdateWorkItemCommand request, CancellationToken ct)
     {
-        var id = _idEncryption.Decrypt(request.Id);
-        if (id == Guid.Empty)
+        var decryptedId = _idEncryption.TryDecrypt(request.Id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("workItem") }]);
         }
+        var id = decryptedId.Value;
 
         // GetByIdAsync runs under the tenant global filter, so another tenant's PRIVATE
         // id resolves to null. But the filter also admits system-level (TenantId=null)

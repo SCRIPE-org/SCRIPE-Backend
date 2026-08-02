@@ -39,7 +39,7 @@ public sealed class GetWorkItemByIdQueryHandlerTests
             WorkManagement.Domain.Enums.WorkItemPriority.Normal,
             null, null, null, null, null, true, DateTime.UtcNow, null);
 
-        _idEncryption.Decrypt(query.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _mapper.Map<WorkItemResponse>(existingEntity).Returns(expectedResponse);
 
@@ -56,7 +56,7 @@ public sealed class GetWorkItemByIdQueryHandlerTests
     {
         // Arrange
         var query = new GetWorkItemByIdQuery("invalid-id");
-        _idEncryption.Decrypt(query.Id).Returns(Guid.Empty);
+        _idEncryption.TryDecrypt(query.Id).Returns(Guid.Empty);
 
         // Act
         var result = await _handler.Handle(query, CancellationToken.None);
@@ -73,7 +73,7 @@ public sealed class GetWorkItemByIdQueryHandlerTests
         var query = new GetWorkItemByIdQuery("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
 
-        _idEncryption.Decrypt(query.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
