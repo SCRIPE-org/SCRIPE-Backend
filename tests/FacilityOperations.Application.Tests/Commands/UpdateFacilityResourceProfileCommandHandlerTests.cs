@@ -38,7 +38,7 @@ public sealed class UpdateFacilityResourceProfileCommandHandlerTests
         var facilityId = Guid.NewGuid();
         var existingEntity = new Entity { Id = decryptedGuid, FacilityId = facilityId, Name = "Old Name", Code = "OLD" };
 
-        _idEncryption.Decrypt(command.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _repository.CodeExistsAsync(facilityId, command.Code, decryptedGuid, Arg.Any<CancellationToken>()).Returns(false);
 
@@ -55,7 +55,7 @@ public sealed class UpdateFacilityResourceProfileCommandHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenIdIsInvalid()
     {
         var command = ValidCommand("invalid-id");
-        _idEncryption.Decrypt(command.Id).Returns(Guid.Empty);
+        _idEncryption.TryDecrypt(command.Id).Returns(Guid.Empty);
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -70,7 +70,7 @@ public sealed class UpdateFacilityResourceProfileCommandHandlerTests
         var command = ValidCommand();
         var decryptedGuid = Guid.NewGuid();
 
-        _idEncryption.Decrypt(command.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
@@ -89,7 +89,7 @@ public sealed class UpdateFacilityResourceProfileCommandHandlerTests
         var facilityId = Guid.NewGuid();
         var existingEntity = new Entity { Id = decryptedGuid, FacilityId = facilityId, Code = "OLD" };
 
-        _idEncryption.Decrypt(command.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _repository.CodeExistsAsync(facilityId, command.Code, decryptedGuid, Arg.Any<CancellationToken>()).Returns(true);
         _l.AlreadyExists(Arg.Any<string>()).Returns("Already exists");

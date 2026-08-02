@@ -46,7 +46,7 @@ public sealed class GetSchedulableResourcePublicationChecklistQueryHandlerTests
         };
         var query = new GetSchedulableResourcePublicationChecklistQuery("encrypted-id");
 
-        _idEncryption.Decrypt(query.Id).Returns(id);
+        _idEncryption.TryDecrypt(query.Id).Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(entity);
         _profileReader.GetByIdAsync(_tenantId, profileId, Arg.Any<CancellationToken>())
             .Returns(Result.Success(new FacilityResourceProfileSummary(profileId, _tenantId, "Pitch 1", true, false, 0)));
@@ -77,7 +77,7 @@ public sealed class GetSchedulableResourcePublicationChecklistQueryHandlerTests
         };
         var query = new GetSchedulableResourcePublicationChecklistQuery("encrypted-id");
 
-        _idEncryption.Decrypt(query.Id).Returns(id);
+        _idEncryption.TryDecrypt(query.Id).Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(entity);
         _profileReader.GetByIdAsync(_tenantId, profileId, Arg.Any<CancellationToken>())
             .Returns(Result.Success(new FacilityResourceProfileSummary(profileId, _tenantId, "Pitch 1", true, true, 1)));
@@ -102,7 +102,7 @@ public sealed class GetSchedulableResourcePublicationChecklistQueryHandlerTests
         };
         var query = new GetSchedulableResourcePublicationChecklistQuery("encrypted-id");
 
-        _idEncryption.Decrypt(query.Id).Returns(id);
+        _idEncryption.TryDecrypt(query.Id).Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(entity);
         _profileReader.GetByIdAsync(_tenantId, profileId, Arg.Any<CancellationToken>())
             .Returns(Result.Success(new FacilityResourceProfileSummary(profileId, _tenantId, "Pitch 1", true, true, 1)));
@@ -117,7 +117,7 @@ public sealed class GetSchedulableResourcePublicationChecklistQueryHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenIdIsInvalid()
     {
         var query = new GetSchedulableResourcePublicationChecklistQuery("invalid-id");
-        _idEncryption.Decrypt(query.Id).Returns(Guid.Empty);
+        _idEncryption.TryDecrypt(query.Id).Returns(Guid.Empty);
 
         var result = await _handler.Handle(query, CancellationToken.None);
 

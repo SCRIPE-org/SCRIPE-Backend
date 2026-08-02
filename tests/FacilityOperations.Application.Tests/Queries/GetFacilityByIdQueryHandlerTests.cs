@@ -35,7 +35,7 @@ public sealed class GetFacilityByIdQueryHandlerTests
         var expectedResponse = new FacilityResponse(
             query.Id, "encrypted-venue-id", "BLD-A", "Building A", null, DateTime.UtcNow, null);
 
-        _idEncryption.Decrypt(query.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _mapper.Map<FacilityResponse>(existingEntity).Returns(expectedResponse);
 
@@ -52,7 +52,7 @@ public sealed class GetFacilityByIdQueryHandlerTests
     {
         // Arrange
         var query = new GetFacilityByIdQuery("invalid-id");
-        _idEncryption.Decrypt(query.Id).Returns(Guid.Empty);
+        _idEncryption.TryDecrypt(query.Id).Returns(Guid.Empty);
 
         // Act
         var result = await _handler.Handle(query, CancellationToken.None);
@@ -69,7 +69,7 @@ public sealed class GetFacilityByIdQueryHandlerTests
         var query = new GetFacilityByIdQuery("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
 
-        _idEncryption.Decrypt(query.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 

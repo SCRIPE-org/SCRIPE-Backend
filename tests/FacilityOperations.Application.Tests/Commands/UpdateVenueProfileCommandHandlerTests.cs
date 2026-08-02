@@ -33,7 +33,7 @@ public sealed class UpdateVenueProfileCommandHandlerTests
         var decryptedGuid = Guid.NewGuid();
         var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name", Code = "OLD" };
 
-        _idEncryption.Decrypt(command.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _repository.CodeExistsAsync(command.Code, decryptedGuid, Arg.Any<CancellationToken>()).Returns(false);
         _repository.NameExistsAsync(command.Name, decryptedGuid, Arg.Any<CancellationToken>()).Returns(false);
@@ -58,7 +58,7 @@ public sealed class UpdateVenueProfileCommandHandlerTests
         var decryptedGuid = Guid.NewGuid();
         var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name", Code = "OLD" };
 
-        _idEncryption.Decrypt(command.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _repository.CodeExistsAsync(command.Code, decryptedGuid, Arg.Any<CancellationToken>()).Returns(true);
         _l.AlreadyExists(Arg.Any<string>()).Returns("Already exists");
@@ -75,7 +75,7 @@ public sealed class UpdateVenueProfileCommandHandlerTests
     {
         // Arrange
         var command = new UpdateVenueProfileCommand("invalid-id", "MAIN", "Updated Name", "Updated Description", true);
-        _idEncryption.Decrypt(command.Id).Returns(Guid.Empty);
+        _idEncryption.TryDecrypt(command.Id).Returns(Guid.Empty);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -94,7 +94,7 @@ public sealed class UpdateVenueProfileCommandHandlerTests
         var command = new UpdateVenueProfileCommand("encrypted-id", "MAIN", "Updated Name", "Updated Description", true);
         var decryptedGuid = Guid.NewGuid();
 
-        _idEncryption.Decrypt(command.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
@@ -116,7 +116,7 @@ public sealed class UpdateVenueProfileCommandHandlerTests
         var decryptedGuid = Guid.NewGuid();
         var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name", Code = "MAIN" };
 
-        _idEncryption.Decrypt(command.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _repository.CodeExistsAsync(command.Code, decryptedGuid, Arg.Any<CancellationToken>()).Returns(false);
         _repository.NameExistsAsync(command.Name, decryptedGuid, Arg.Any<CancellationToken>()).Returns(true);
