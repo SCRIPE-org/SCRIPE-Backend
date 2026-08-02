@@ -32,6 +32,50 @@ public sealed class RuntimeArchitectureTests
         missing.Should().BeEmpty("every Host/API controller must declare its runtime controller label");
     }
 
+    /// <summary>
+    /// Reflection (used by this test, <see cref="ModuleControllerFeatureProvider"/> and
+    /// <c>SwaggerExtensions</c>) resolves <see cref="BelongsToModuleAttribute"/> correctly whether the
+    /// attribute is referenced by its short name (<c>[BelongsToModule("X")]</c>, requires a
+    /// <c>using Core.Infrastructure.Architecture;</c>) or fully-qualified
+    /// (<c>[Core.Infrastructure.Architecture.BelongsToModule("X")]</c>) — both compile to the same
+    /// attribute type, so the .NET runtime never mis-detects a controller's module.
+    ///
+    /// Source-text tooling outside the .NET runtime (e.g.
+    /// reports/system-recovery/tools/generate-manifests.mjs) does not have that luxury: it greps
+    /// controller files with a regex anchored on the short form and silently reports the fully
+    /// qualified spelling as "missing [BelongsToModule]". That produced a false-positive finding
+    /// (F-07) against SamlServerController.cs, which has always carried the attribute.
+    ///
+    /// Enforce the short form everywhere so every controller stays discoverable by both
+    /// reflection-based and text-based scanners, and so this specific false positive cannot recur.
+    /// </summary>
+    [Fact]
+    [Trait("Category", "RuntimeArchitecture")]
+    public void ApiControllers_UseShortFormBelongsToModuleAttribute()
+    {
+        var controllersDir = Path.Combine(FindControllersDirectory(), "src", "Host", "API", "Controllers");
+        var fullyQualifiedAttribute = new System.Text.RegularExpressions.Regex(
+            @"\[\s*[\w.]+\.BelongsToModule\(");
+        var shortFormAttribute = new System.Text.RegularExpressions.Regex(
+            @"\[\s*BelongsToModule\(");
+
+        var offenders = Directory
+            .GetFiles(controllersDir, "*Controller.cs", SearchOption.AllDirectories)
+            .Where(file =>
+            {
+                var text = File.ReadAllText(file);
+                return fullyQualifiedAttribute.IsMatch(text) && !shortFormAttribute.IsMatch(text);
+            })
+            .Select(Path.GetFileName)
+            .OrderBy(name => name)
+            .ToList();
+
+        offenders.Should().BeEmpty(
+            "controllers must declare [BelongsToModule(\"X\")] in short form (with a " +
+            "`using Core.Infrastructure.Architecture;`) — a fully-qualified reference is runtime-safe " +
+            "but breaks text-based scanners such as reports/system-recovery/tools/generate-manifests.mjs");
+    }
+
     [Theory]
     [MemberData(nameof(ControllerExposureCases))]
     [Trait("Category", "RuntimeArchitecture")]
@@ -441,6 +485,30 @@ public sealed class RuntimeArchitectureTests
         {
             var appsettings = Path.Combine(directory.FullName, "src", "Host", "API", "appsettings.json");
             if (File.Exists(appsettings))
+            {
+                return directory.FullName;
+            }
+
+            directory = directory.Parent;
+        }
+
+        throw new DirectoryNotFoundException("Could not locate SCRIPE-Backend root from test output directory.");
+    }
+
+    /// <summary>
+    /// Same walk-up-to-root strategy as <see cref="FindBackendRoot"/>, but anchored on
+    /// src/Host/API/API.csproj instead of appsettings.json. appsettings.json is gitignored
+    /// (only the *.example.json variants are committed — see .gitignore), so it does not exist in a
+    /// fresh checkout and FindBackendRoot() throws there. This test only needs to enumerate
+    /// controller source files, so it does not need appsettings.json to exist.
+    /// </summary>
+    private static string FindControllersDirectory()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null)
+        {
+            var marker = Path.Combine(directory.FullName, "src", "Host", "API", "API.csproj");
+            if (File.Exists(marker))
             {
                 return directory.FullName;
             }

@@ -5,6 +5,7 @@ using global::Identity.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Core.Application.Common;
+using Core.Infrastructure.Architecture;
 using AstraFlow.Mediator;
 
 namespace API.Controllers;
@@ -16,7 +17,7 @@ namespace API.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/v{version:apiVersion}/auth/saml")]
-[Core.Infrastructure.Architecture.BelongsToModule("Auth")]
+[BelongsToModule("Auth")]
 public class SamlServerController : ControllerBase
 {
     private readonly ISamlServerService _samlServerService;
