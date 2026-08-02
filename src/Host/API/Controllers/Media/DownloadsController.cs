@@ -116,8 +116,13 @@ public class DownloadsController : ControllerBase
             return BadRequest("File path is required");
         }
 
+        // A file that doesn't exist and a file the caller's tenant can't access
+        // return the exact same bare NotFound() -- matching Download()'s own
+        // existence-oracle protection. Without the CanAccessFileQuery check, any
+        // authenticated user of any tenant could learn whether an arbitrary
+        // guessed/leaked file path exists elsewhere (200 + sessionId vs 404).
         var info = await _mediator.Send(new GetDownloadInfoQuery(request.FilePath));
-        if (info is null)
+        if (info is null || !await _mediator.Send(new CanAccessFileQuery(request.FilePath), ct))
         {
             return NotFound();
         }

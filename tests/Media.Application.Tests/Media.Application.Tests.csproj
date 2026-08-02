@@ -26,6 +26,9 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Core\Core.Application\Core.Application.csproj" />
     <ProjectReference Include="..\..\src\Modules\Media\Media.Application\Media.Application.csproj" />
+    <!-- DownloadsController lives in Host/API, needed to unit-test CreateSession's
+         tenant-ownership check directly (DownloadsControllerTests.cs) without DI/hosting. -->
+    <ProjectReference Include="..\..\src\Host\API\API.csproj" />
     <ProjectReference Include="..\TestCommon\TestCommon.csproj" />
   </ItemGroup>
 
