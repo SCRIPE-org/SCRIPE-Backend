@@ -5,6 +5,7 @@ using AstraFlow.Mediator;
 using CustomFields.Application.Abstractions;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
+using Microsoft.EntityFrameworkCore;
 
 namespace CustomFields.Application.Commands;
 
@@ -92,7 +93,23 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
         };
 
         await _repository.AddAsync(entity, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
+
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException dbEx)
+            when (dbEx.InnerException?.Message.Contains("UNIQUE", StringComparison.OrdinalIgnoreCase) == true
+               || dbEx.InnerException?.Message.Contains("duplicate", StringComparison.OrdinalIgnoreCase) == true
+               || dbEx.InnerException?.Message.Contains("unique constraint", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            // The KeyExistsAsync pre-check above is TOCTOU-vulnerable: two concurrent
+            // Creates for the same (tenant, entityType, key) can both pass it, then race
+            // on SaveChangesAsync. The loser hits the DB-level unique index
+            // (CustomFieldConfiguration.cs) instead of the pre-check, so it must be
+            // caught here too -- same pattern as CreateTenantCommandHandler.cs.
+            return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("customField"));
+        }
 
         return _idEncryption.Encrypt(entity.Id);
     }

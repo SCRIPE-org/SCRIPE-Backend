@@ -2,7 +2,9 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 using CustomFields.Application.Commands;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
@@ -94,6 +96,54 @@ public sealed class CreateCustomFieldCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.AlreadyExists);
         await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnConflict_WhenConcurrentCreateRacesPastThePreCheck()
+    {
+        // The KeyExistsAsync pre-check is TOCTOU-vulnerable under real concurrency: two
+        // requests for the same (tenant, entityType, key) can both see "doesn't exist yet",
+        // then race on SaveChangesAsync. The loser's DB-level unique-constraint violation
+        // (CustomFieldConfiguration.cs: HasIndex(TenantId, EntityTypeKey, Key).IsUnique())
+        // surfaces as a DbUpdateException, which CreateCustomFieldCommand handlers must catch
+        // and translate -- DomainExceptionHandler<TRequest,TResponse,TException> only applies
+        // to IQuery<TResponse>, never to commands, so an uncaught DbUpdateException here falls
+        // straight through to GlobalExceptionMiddleware's uncontrolled-500 default arm.
+        _entityTypes.IsRegistered("party.person").Returns(true);
+        _repository.KeyExistsAsync("party.person", "shirt_size", null, Arg.Any<CancellationToken>()).Returns(false);
+        _currentUser.TenantId.Returns(Guid.NewGuid());
+        _l.AlreadyExists(Arg.Any<string>()).Returns("Already exists");
+
+        var uniqueViolation = new DbUpdateException(
+            "An error occurred while saving the entity changes.",
+            new Exception("SQLite Error 19: 'UNIQUE constraint failed: CustomFields.TenantId, CustomFields.EntityTypeKey, CustomFields.Key'."));
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).ThrowsAsync(uniqueViolation);
+
+        var result = await _handler.Handle(ValidCommand(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.AlreadyExists);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldNotSwallowUnrelatedDbUpdateExceptions()
+    {
+        // Only a genuine uniqueness violation should be translated to Conflict -- any other
+        // DbUpdateException (e.g. a real connectivity/constraint failure unrelated to the
+        // (tenant, entityType, key) uniqueness rule) must still propagate, not be silently
+        // mapped to the wrong error.
+        _entityTypes.IsRegistered("party.person").Returns(true);
+        _repository.KeyExistsAsync("party.person", "shirt_size", null, Arg.Any<CancellationToken>()).Returns(false);
+        _currentUser.TenantId.Returns(Guid.NewGuid());
+
+        var unrelatedFailure = new DbUpdateException(
+            "An error occurred while saving the entity changes.",
+            new Exception("A network-related or instance-specific error occurred while establishing a connection to SQL Server."));
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).ThrowsAsync(unrelatedFailure);
+
+        var act = async () => await _handler.Handle(ValidCommand(), CancellationToken.None);
+
+        await act.Should().ThrowAsync<DbUpdateException>();
     }
 
     [Fact]
