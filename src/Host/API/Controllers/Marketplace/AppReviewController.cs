@@ -33,9 +33,11 @@ public class AppReviewController(
         [FromQuery] int pageSize = 20,
         CancellationToken ct = default)
     {
-        var decryptedAppListingId = idEncryption.Decrypt(appListingId);
+        var decryptedAppListingId = idEncryption.TryDecrypt(appListingId);
+        if (decryptedAppListingId is null || decryptedAppListingId == Guid.Empty)
+            return BadRequest(new { error = "Invalid app listing ID." });
         var result = await mediator.Send(
-            new GetAppReviewsQuery(decryptedAppListingId, page, Math.Min(pageSize, 100)), ct);
+            new GetAppReviewsQuery(decryptedAppListingId.Value, page, Math.Min(pageSize, 100)), ct);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
     }
 
@@ -45,13 +47,17 @@ public class AppReviewController(
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Create([FromBody] CreateAppReviewRequest request, CancellationToken ct)
     {
-        var decryptedAppListingId = idEncryption.Decrypt(request.AppListingId);
-        var decryptedTenantId = idEncryption.Decrypt(request.TenantId);
-        var decryptedUserId = idEncryption.Decrypt(request.UserId);
+        var decryptedAppListingId = idEncryption.TryDecrypt(request.AppListingId);
+        var decryptedTenantId = idEncryption.TryDecrypt(request.TenantId);
+        var decryptedUserId = idEncryption.TryDecrypt(request.UserId);
+        if (decryptedAppListingId is null || decryptedAppListingId == Guid.Empty ||
+            decryptedTenantId is null || decryptedTenantId == Guid.Empty ||
+            decryptedUserId is null || decryptedUserId == Guid.Empty)
+            return BadRequest(new { error = "Invalid app listing, tenant, or user ID." });
 
         var command = new CreateAppReviewCommand(
-            decryptedAppListingId, decryptedTenantId,
-            decryptedUserId, request.Rating,
+            decryptedAppListingId.Value, decryptedTenantId.Value,
+            decryptedUserId.Value, request.Rating,
             request.Title, request.Content);
 
         var result = await mediator.Send(command, ct);
@@ -66,8 +72,10 @@ public class AppReviewController(
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Delete(string id, CancellationToken ct)
     {
-        var decryptedId = idEncryption.Decrypt(id);
-        var result = await mediator.Send(new DeleteAppReviewCommand(decryptedId), ct);
+        var decryptedId = idEncryption.TryDecrypt(id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
+            return BadRequest(new { error = "Invalid review ID." });
+        var result = await mediator.Send(new DeleteAppReviewCommand(decryptedId.Value), ct);
         if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
         return NoContent();
     }

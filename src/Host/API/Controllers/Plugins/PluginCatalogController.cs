@@ -57,8 +57,10 @@ public class PluginCatalogController(
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetDetails(string id, CancellationToken ct)
     {
-        var decryptedId = idEncryption.Decrypt(id);
-        var result = await mediator.Send(new GetPluginDetailsQuery(decryptedId), ct);
+        var decryptedId = idEncryption.TryDecrypt(id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
+            return NotFound(new { error = "Invalid plugin ID." });
+        var result = await mediator.Send(new GetPluginDetailsQuery(decryptedId.Value), ct);
         if (!result.IsSuccess) return NotFound(new { error = result.Error.Message });
         return Ok(result.Value);
     }
@@ -89,9 +91,11 @@ public class PluginCatalogController(
             return BadRequest(new { error = "A tenant context is required. Please select a tenant first." });
         var tenantId = currentUser.EffectiveTenantId.Value;
         var userId = currentUser.Id ?? Guid.Empty;
-        var decryptedPluginId = idEncryption.Decrypt(request.PluginDefinitionId);
+        var decryptedPluginId = idEncryption.TryDecrypt(request.PluginDefinitionId);
+        if (decryptedPluginId is null || decryptedPluginId == Guid.Empty)
+            return BadRequest(new { error = "Invalid plugin definition ID." });
 
-        var result = await mediator.Send(new InstallPluginCommand(decryptedPluginId, tenantId, userId, request.SettingsJson), ct);
+        var result = await mediator.Send(new InstallPluginCommand(decryptedPluginId.Value, tenantId, userId, request.SettingsJson), ct);
         if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
         var encryptedId = idEncryption.Encrypt(result.Value);
         return Created($"api/v1/plugins/installed/{encryptedId}", new { id = encryptedId });
@@ -108,8 +112,10 @@ public class PluginCatalogController(
         if (currentUser.EffectiveTenantId is null)
             return BadRequest(new { error = "A tenant context is required. Please select a tenant first." });
         var tenantId = currentUser.EffectiveTenantId.Value;
-        var decryptedInstallationId = idEncryption.Decrypt(installationId);
-        var result = await mediator.Send(new UninstallPluginCommand(decryptedInstallationId, tenantId), ct);
+        var decryptedInstallationId = idEncryption.TryDecrypt(installationId);
+        if (decryptedInstallationId is null || decryptedInstallationId == Guid.Empty)
+            return BadRequest(new { error = "Invalid installation ID." });
+        var result = await mediator.Send(new UninstallPluginCommand(decryptedInstallationId.Value, tenantId), ct);
         if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
         return NoContent();
     }
@@ -125,8 +131,10 @@ public class PluginCatalogController(
         if (currentUser.EffectiveTenantId is null)
             return BadRequest(new { error = "A tenant context is required. Please select a tenant first." });
         var tenantId = currentUser.EffectiveTenantId.Value;
-        var decryptedInstallationId = idEncryption.Decrypt(installationId);
-        var result = await mediator.Send(new ActivatePluginCommand(decryptedInstallationId, tenantId), ct);
+        var decryptedInstallationId = idEncryption.TryDecrypt(installationId);
+        if (decryptedInstallationId is null || decryptedInstallationId == Guid.Empty)
+            return BadRequest(new { error = "Invalid installation ID." });
+        var result = await mediator.Send(new ActivatePluginCommand(decryptedInstallationId.Value, tenantId), ct);
         if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
         return NoContent();
     }
@@ -142,8 +150,10 @@ public class PluginCatalogController(
         if (currentUser.EffectiveTenantId is null)
             return BadRequest(new { error = "A tenant context is required. Please select a tenant first." });
         var tenantId = currentUser.EffectiveTenantId.Value;
-        var decryptedInstallationId = idEncryption.Decrypt(installationId);
-        var result = await mediator.Send(new DeactivatePluginCommand(decryptedInstallationId, tenantId), ct);
+        var decryptedInstallationId = idEncryption.TryDecrypt(installationId);
+        if (decryptedInstallationId is null || decryptedInstallationId == Guid.Empty)
+            return BadRequest(new { error = "Invalid installation ID." });
+        var result = await mediator.Send(new DeactivatePluginCommand(decryptedInstallationId.Value, tenantId), ct);
         if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
         return NoContent();
     }
@@ -159,9 +169,12 @@ public class PluginCatalogController(
         if (currentUser.EffectiveTenantId is null)
             return BadRequest(new { error = "A tenant context is required. Please select a tenant first." });
         var tenantId = currentUser.EffectiveTenantId.Value;
-        var decryptedInstallationId = idEncryption.Decrypt(installationId);
-        var decryptedNewVersionId = idEncryption.Decrypt(request.NewVersionId);
-        var result = await mediator.Send(new UpgradePluginCommand(decryptedInstallationId, tenantId, decryptedNewVersionId), ct);
+        var decryptedInstallationId = idEncryption.TryDecrypt(installationId);
+        var decryptedNewVersionId = idEncryption.TryDecrypt(request.NewVersionId);
+        if (decryptedInstallationId is null || decryptedInstallationId == Guid.Empty ||
+            decryptedNewVersionId is null || decryptedNewVersionId == Guid.Empty)
+            return BadRequest(new { error = "Invalid installation or version ID." });
+        var result = await mediator.Send(new UpgradePluginCommand(decryptedInstallationId.Value, tenantId, decryptedNewVersionId.Value), ct);
         if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
         return NoContent();
     }
@@ -177,8 +190,10 @@ public class PluginCatalogController(
         if (currentUser.EffectiveTenantId is null)
             return BadRequest(new { error = "A tenant context is required. Please select a tenant first." });
         var tenantId = currentUser.EffectiveTenantId.Value;
-        var decryptedInstallationId = idEncryption.Decrypt(installationId);
-        var result = await mediator.Send(new GetPluginExecutionLogsQuery(decryptedInstallationId, tenantId, page, pageSize), ct);
+        var decryptedInstallationId = idEncryption.TryDecrypt(installationId);
+        if (decryptedInstallationId is null || decryptedInstallationId == Guid.Empty)
+            return BadRequest(new { error = "Invalid installation ID." });
+        var result = await mediator.Send(new GetPluginExecutionLogsQuery(decryptedInstallationId.Value, tenantId, page, pageSize), ct);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
     }
 
@@ -193,8 +208,10 @@ public class PluginCatalogController(
         if (currentUser.EffectiveTenantId is null)
             return BadRequest(new { error = "A tenant context is required. Please select a tenant first." });
         var tenantId = currentUser.EffectiveTenantId.Value;
-        var decryptedInstallationId = idEncryption.Decrypt(installationId);
-        var result = await mediator.Send(new UpdatePluginSettingsCommand(decryptedInstallationId, tenantId, request.SettingsJson), ct);
+        var decryptedInstallationId = idEncryption.TryDecrypt(installationId);
+        if (decryptedInstallationId is null || decryptedInstallationId == Guid.Empty)
+            return BadRequest(new { error = "Invalid installation ID." });
+        var result = await mediator.Send(new UpdatePluginSettingsCommand(decryptedInstallationId.Value, tenantId, request.SettingsJson), ct);
         if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
         return NoContent();
     }
@@ -218,8 +235,10 @@ public class PluginCatalogController(
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetDefinitionById(string id, CancellationToken ct)
     {
-        var decryptedId = idEncryption.Decrypt(id);
-        var result = await mediator.Send(new GetPluginDetailsQuery(decryptedId), ct);
+        var decryptedId = idEncryption.TryDecrypt(id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
+            return NotFound(new { error = "Invalid plugin ID." });
+        var result = await mediator.Send(new GetPluginDetailsQuery(decryptedId.Value), ct);
         if (!result.IsSuccess) return NotFound(new { error = result.Error.Message });
         return Ok(result.Value);
     }
@@ -235,7 +254,9 @@ public class PluginCatalogController(
         Guid? developerTenantId = null;
         if (!string.IsNullOrWhiteSpace(request.DeveloperTenantId))
         {
-            developerTenantId = idEncryption.Decrypt(request.DeveloperTenantId);
+            developerTenantId = idEncryption.TryDecrypt(request.DeveloperTenantId);
+            if (developerTenantId is null || developerTenantId == Guid.Empty)
+                return BadRequest(new { error = "Invalid developer tenant ID." });
         }
 
         var command = new RegisterPluginDefinitionCommand(
@@ -260,9 +281,11 @@ public class PluginCatalogController(
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UpdateDefinition(string id, [FromBody] UpdatePluginDefinitionRequest request, CancellationToken ct)
     {
-        var decryptedId = idEncryption.Decrypt(id);
+        var decryptedId = idEncryption.TryDecrypt(id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
+            return BadRequest(new { error = "Invalid plugin definition ID." });
         var command = new UpdatePluginDefinitionCommand(
-            decryptedId, request.Name, request.NameAr, request.Description, request.DescriptionAr,
+            decryptedId.Value, request.Name, request.NameAr, request.Description, request.DescriptionAr,
             request.Tier, request.Scope, request.ManifestJson, request.IconUrl,
             request.ColorHue, request.ColorChroma, request.WorkspaceKey,
             request.AssemblyName, request.EntryPointType,
@@ -283,8 +306,10 @@ public class PluginCatalogController(
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> DeleteDefinition(string id, CancellationToken ct)
     {
-        var decryptedId = idEncryption.Decrypt(id);
-        var result = await mediator.Send(new DeletePluginDefinitionCommand(decryptedId), ct);
+        var decryptedId = idEncryption.TryDecrypt(id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
+            return BadRequest(new { error = "Invalid plugin definition ID." });
+        var result = await mediator.Send(new DeletePluginDefinitionCommand(decryptedId.Value), ct);
         if (!result.IsSuccess) return result.Error.Code == "NotFound"
             ? NotFound(new { error = result.Error.Message })
             : BadRequest(new { error = result.Error.Message });
@@ -300,8 +325,10 @@ public class PluginCatalogController(
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> PublishDefinition(string id, CancellationToken ct)
     {
-        var decryptedId = idEncryption.Decrypt(id);
-        var result = await mediator.Send(new PublishPluginDefinitionCommand(decryptedId), ct);
+        var decryptedId = idEncryption.TryDecrypt(id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
+            return BadRequest(new { error = "Invalid plugin definition ID." });
+        var result = await mediator.Send(new PublishPluginDefinitionCommand(decryptedId.Value), ct);
         if (!result.IsSuccess) return result.Error.Code == "NotFound"
             ? NotFound(new { error = result.Error.Message })
             : BadRequest(new { error = result.Error.Message });
@@ -317,8 +344,10 @@ public class PluginCatalogController(
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> DeprecateDefinition(string id, CancellationToken ct)
     {
-        var decryptedId = idEncryption.Decrypt(id);
-        var result = await mediator.Send(new DeprecatePluginDefinitionCommand(decryptedId), ct);
+        var decryptedId = idEncryption.TryDecrypt(id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
+            return BadRequest(new { error = "Invalid plugin definition ID." });
+        var result = await mediator.Send(new DeprecatePluginDefinitionCommand(decryptedId.Value), ct);
         if (!result.IsSuccess) return result.Error.Code == "NotFound"
             ? NotFound(new { error = result.Error.Message })
             : BadRequest(new { error = result.Error.Message });

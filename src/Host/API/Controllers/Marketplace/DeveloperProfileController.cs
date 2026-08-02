@@ -49,8 +49,10 @@ public class DeveloperProfileController(
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetById(string id, CancellationToken ct)
     {
-        var decryptedId = idEncryption.Decrypt(id);
-        var result = await mediator.Send(new GetDeveloperProfileByIdQuery(decryptedId), ct);
+        var decryptedId = idEncryption.TryDecrypt(id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
+            return NotFound(new { error = "Invalid developer profile ID." });
+        var result = await mediator.Send(new GetDeveloperProfileByIdQuery(decryptedId.Value), ct);
         if (!result.IsSuccess) return NotFound(new { error = result.Error.Message });
         return Ok(result.Value);
     }
@@ -62,8 +64,10 @@ public class DeveloperProfileController(
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetByTenant(string tenantId, CancellationToken ct)
     {
-        var decryptedTenantId = idEncryption.Decrypt(tenantId);
-        var result = await mediator.Send(new GetDeveloperProfileByTenantQuery(decryptedTenantId), ct);
+        var decryptedTenantId = idEncryption.TryDecrypt(tenantId);
+        if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
+            return NotFound(new { error = "Invalid tenant ID." });
+        var result = await mediator.Send(new GetDeveloperProfileByTenantQuery(decryptedTenantId.Value), ct);
         if (!result.IsSuccess) return NotFound(new { error = result.Error.Message });
         return Ok(result.Value);
     }
@@ -75,9 +79,11 @@ public class DeveloperProfileController(
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Register([FromBody] CreateDeveloperProfileRequest request, CancellationToken ct)
     {
-        var decryptedTenantId = idEncryption.Decrypt(request.TenantId);
+        var decryptedTenantId = idEncryption.TryDecrypt(request.TenantId);
+        if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
+            return BadRequest(new { error = "Invalid tenant ID." });
         var command = new RegisterDeveloperProfileCommand(
-            decryptedTenantId, request.DeveloperName,
+            decryptedTenantId.Value, request.DeveloperName,
             request.Website, request.SupportEmail, request.Bio);
 
         var result = await mediator.Send(command, ct);
@@ -93,9 +99,11 @@ public class DeveloperProfileController(
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Update(string id, [FromBody] UpdateDeveloperProfileRequest request, CancellationToken ct)
     {
-        var decryptedId = idEncryption.Decrypt(id);
+        var decryptedId = idEncryption.TryDecrypt(id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
+            return BadRequest(new { error = "Invalid developer profile ID." });
         var command = new UpdateDeveloperProfileCommand(
-            decryptedId, request.DeveloperName, request.Website,
+            decryptedId.Value, request.DeveloperName, request.Website,
             request.SupportEmail, request.Bio);
 
         var result = await mediator.Send(command, ct);
@@ -110,8 +118,10 @@ public class DeveloperProfileController(
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Verify(string id, CancellationToken ct)
     {
-        var decryptedId = idEncryption.Decrypt(id);
-        var result = await mediator.Send(new VerifyDeveloperCommand(decryptedId), ct);
+        var decryptedId = idEncryption.TryDecrypt(id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
+            return BadRequest(new { error = "Invalid developer profile ID." });
+        var result = await mediator.Send(new VerifyDeveloperCommand(decryptedId.Value), ct);
         if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
         return NoContent();
     }

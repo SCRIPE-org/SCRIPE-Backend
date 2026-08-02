@@ -28,7 +28,7 @@ public sealed class PluginGatewayControllerTests
         IFeatureChecker featureChecker)
     {
         var idEncryption = Substitute.For<IIdEncryptionService>();
-        idEncryption.Decrypt(Arg.Any<string>()).Returns(Guid.NewGuid());
+        idEncryption.TryDecrypt(Arg.Any<string>()).Returns(Guid.NewGuid());
 
         return new PluginGatewayController(
             gateway,

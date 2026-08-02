@@ -48,7 +48,9 @@ public class AppFinancialsController(
         Guid? decryptedTenantId = null;
         if (!string.IsNullOrWhiteSpace(tenantId))
         {
-            decryptedTenantId = idEncryption.Decrypt(tenantId);
+            decryptedTenantId = idEncryption.TryDecrypt(tenantId);
+            if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
+                return BadRequest(new { error = "Invalid tenant ID." });
         }
 
         var result = await mediator.Send(
@@ -67,10 +69,13 @@ public class AppFinancialsController(
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Purchase([FromBody] CreateAppPurchaseRequest request, CancellationToken ct)
     {
-        var decryptedListingId = idEncryption.Decrypt(request.AppListingId);
-        var decryptedTenantId = idEncryption.Decrypt(request.TenantId);
+        var decryptedListingId = idEncryption.TryDecrypt(request.AppListingId);
+        var decryptedTenantId = idEncryption.TryDecrypt(request.TenantId);
+        if (decryptedListingId is null || decryptedListingId == Guid.Empty ||
+            decryptedTenantId is null || decryptedTenantId == Guid.Empty)
+            return BadRequest(new { error = "Invalid app listing or tenant ID." });
 
-        var command = new PurchaseAppCommand(decryptedListingId, decryptedTenantId);
+        var command = new PurchaseAppCommand(decryptedListingId.Value, decryptedTenantId.Value);
         var result = await mediator.Send(command, ct);
         if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
         var encryptedId = idEncryption.Encrypt(result.Value);
@@ -90,9 +95,11 @@ public class AppFinancialsController(
         [FromQuery] int pageSize = 20,
         CancellationToken ct = default)
     {
-        var decryptedDeveloperProfileId = idEncryption.Decrypt(developerProfileId);
+        var decryptedDeveloperProfileId = idEncryption.TryDecrypt(developerProfileId);
+        if (decryptedDeveloperProfileId is null || decryptedDeveloperProfileId == Guid.Empty)
+            return BadRequest(new { error = "Invalid developer profile ID." });
         var result = await mediator.Send(
-            new GetDeveloperPayoutsQuery(decryptedDeveloperProfileId, page, Math.Min(pageSize, 100)), ct);
+            new GetDeveloperPayoutsQuery(decryptedDeveloperProfileId.Value, page, Math.Min(pageSize, 100)), ct);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
     }
 
@@ -108,8 +115,10 @@ public class AppFinancialsController(
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> ProcessPayout(string id, [FromBody] ProcessPayoutRequest request, CancellationToken ct)
     {
-        var decryptedId = idEncryption.Decrypt(id);
-        var command = new ProcessPayoutCommand(decryptedId, request.ExternalReference);
+        var decryptedId = idEncryption.TryDecrypt(id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
+            return NotFound(new { error = "Invalid payout ID." });
+        var command = new ProcessPayoutCommand(decryptedId.Value, request.ExternalReference);
         var result = await mediator.Send(command, ct);
         if (!result.IsSuccess) return result.Error.Code == "NotFound"
             ? NotFound(new { error = result.Error.Message })

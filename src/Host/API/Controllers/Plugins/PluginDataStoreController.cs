@@ -39,8 +39,10 @@ public class PluginDataStoreController(
         if (currentUser.EffectiveTenantId is null)
             return BadRequest(new { error = "A tenant context is required. Please select a tenant first." });
         var tenantId = currentUser.EffectiveTenantId.Value;
-        var decryptedInstallationId = idEncryption.Decrypt(installationId);
-        var result = await mediator.Send(new GetPluginDataStoreQuery(decryptedInstallationId, tenantId, ns), ct);
+        var decryptedInstallationId = idEncryption.TryDecrypt(installationId);
+        if (decryptedInstallationId is null || decryptedInstallationId == Guid.Empty)
+            return BadRequest(new { error = "Invalid installation ID." });
+        var result = await mediator.Send(new GetPluginDataStoreQuery(decryptedInstallationId.Value, tenantId, ns), ct);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
     }
 
@@ -57,9 +59,11 @@ public class PluginDataStoreController(
         if (currentUser.EffectiveTenantId is null)
             return BadRequest(new { error = "A tenant context is required. Please select a tenant first." });
         var tenantId = currentUser.EffectiveTenantId.Value;
-        var decryptedInstallationId = idEncryption.Decrypt(installationId);
+        var decryptedInstallationId = idEncryption.TryDecrypt(installationId);
+        if (decryptedInstallationId is null || decryptedInstallationId == Guid.Empty)
+            return BadRequest(new { error = "Invalid installation ID." });
         var result = await mediator.Send(
-            new SetPluginDataCommand(decryptedInstallationId, tenantId, ns, key, request.ValueJson), ct);
+            new SetPluginDataCommand(decryptedInstallationId.Value, tenantId, ns, key, request.ValueJson), ct);
         if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
         return Ok(new { message = "Data stored successfully." });
     }
@@ -74,8 +78,10 @@ public class PluginDataStoreController(
         if (currentUser.EffectiveTenantId is null)
             return BadRequest(new { error = "A tenant context is required. Please select a tenant first." });
         var tenantId = currentUser.EffectiveTenantId.Value;
-        var decryptedInstallationId = idEncryption.Decrypt(installationId);
-        var result = await mediator.Send(new DeletePluginDataCommand(decryptedInstallationId, tenantId, ns, key), ct);
+        var decryptedInstallationId = idEncryption.TryDecrypt(installationId);
+        if (decryptedInstallationId is null || decryptedInstallationId == Guid.Empty)
+            return BadRequest(new { error = "Invalid installation ID." });
+        var result = await mediator.Send(new DeletePluginDataCommand(decryptedInstallationId.Value, tenantId, ns, key), ct);
         if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
         return NoContent();
     }

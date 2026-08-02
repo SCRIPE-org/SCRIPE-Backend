@@ -42,7 +42,9 @@ public class AppCatalogController(
         Guid? decryptedCategoryId = null;
         if (!string.IsNullOrWhiteSpace(categoryId))
         {
-            decryptedCategoryId = idEncryption.Decrypt(categoryId);
+            decryptedCategoryId = idEncryption.TryDecrypt(categoryId);
+            if (decryptedCategoryId is null || decryptedCategoryId == Guid.Empty)
+                return BadRequest(new { error = "Invalid category ID." });
         }
 
         var result = await mediator.Send(
@@ -67,8 +69,10 @@ public class AppCatalogController(
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetById(string id, CancellationToken ct)
     {
-        var decryptedId = idEncryption.Decrypt(id);
-        var result = await mediator.Send(new GetAppListingByIdQuery(decryptedId), ct);
+        var decryptedId = idEncryption.TryDecrypt(id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
+            return NotFound(new { error = "Invalid app listing ID." });
+        var result = await mediator.Send(new GetAppListingByIdQuery(decryptedId.Value), ct);
         if (!result.IsSuccess) return NotFound(new { error = result.Error.Message });
         return Ok(result.Value);
     }
@@ -80,20 +84,27 @@ public class AppCatalogController(
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Create([FromBody] CreateAppListingRequest request, CancellationToken ct)
     {
-        var decryptedPluginId = idEncryption.Decrypt(request.PluginId);
-        var decryptedDeveloperProfileId = idEncryption.Decrypt(request.DeveloperProfileId);
+        var decryptedPluginId = idEncryption.TryDecrypt(request.PluginId);
+        var decryptedDeveloperProfileId = idEncryption.TryDecrypt(request.DeveloperProfileId);
+        if (decryptedPluginId is null || decryptedPluginId == Guid.Empty ||
+            decryptedDeveloperProfileId is null || decryptedDeveloperProfileId == Guid.Empty)
+            return BadRequest(new { error = "Invalid plugin or developer profile ID." });
+
         List<Guid>? decryptedCategoryIds = null;
         if (request.CategoryIds != null)
         {
             decryptedCategoryIds = new List<Guid>();
             foreach (var catId in request.CategoryIds)
             {
-                decryptedCategoryIds.Add(idEncryption.Decrypt(catId));
+                var decryptedCatId = idEncryption.TryDecrypt(catId);
+                if (decryptedCatId is null || decryptedCatId == Guid.Empty)
+                    return BadRequest(new { error = "Invalid category ID." });
+                decryptedCategoryIds.Add(decryptedCatId.Value);
             }
         }
 
         var command = new CreateAppListingCommand(
-            decryptedPluginId, decryptedDeveloperProfileId, request.Name,
+            decryptedPluginId.Value, decryptedDeveloperProfileId.Value, request.Name,
             request.Tagline, request.Description, request.IconUrl,
             request.Version, decryptedCategoryIds);
 
@@ -110,9 +121,11 @@ public class AppCatalogController(
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Update(string id, [FromBody] UpdateAppListingRequest request, CancellationToken ct)
     {
-        var decryptedId = idEncryption.Decrypt(id);
+        var decryptedId = idEncryption.TryDecrypt(id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
+            return BadRequest(new { error = "Invalid app listing ID." });
         var command = new UpdateAppListingCommand(
-            decryptedId, request.Name, request.Tagline,
+            decryptedId.Value, request.Name, request.Tagline,
             request.Description, request.IconUrl, request.Version);
 
         var result = await mediator.Send(command, ct);
@@ -127,8 +140,10 @@ public class AppCatalogController(
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Publish(string id, CancellationToken ct)
     {
-        var decryptedId = idEncryption.Decrypt(id);
-        var result = await mediator.Send(new PublishAppListingCommand(decryptedId), ct);
+        var decryptedId = idEncryption.TryDecrypt(id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
+            return BadRequest(new { error = "Invalid app listing ID." });
+        var result = await mediator.Send(new PublishAppListingCommand(decryptedId.Value), ct);
         if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
         return NoContent();
     }
@@ -140,8 +155,10 @@ public class AppCatalogController(
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Unpublish(string id, CancellationToken ct)
     {
-        var decryptedId = idEncryption.Decrypt(id);
-        var result = await mediator.Send(new UnpublishAppListingCommand(decryptedId), ct);
+        var decryptedId = idEncryption.TryDecrypt(id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
+            return BadRequest(new { error = "Invalid app listing ID." });
+        var result = await mediator.Send(new UnpublishAppListingCommand(decryptedId.Value), ct);
         if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
         return NoContent();
     }
@@ -153,8 +170,10 @@ public class AppCatalogController(
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Feature(string id, [FromQuery] bool isFeatured, CancellationToken ct)
     {
-        var decryptedId = idEncryption.Decrypt(id);
-        var result = await mediator.Send(new FeatureAppListingCommand(decryptedId, isFeatured), ct);
+        var decryptedId = idEncryption.TryDecrypt(id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
+            return BadRequest(new { error = "Invalid app listing ID." });
+        var result = await mediator.Send(new FeatureAppListingCommand(decryptedId.Value, isFeatured), ct);
         if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
         return NoContent();
     }
@@ -166,8 +185,10 @@ public class AppCatalogController(
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Delete(string id, CancellationToken ct)
     {
-        var decryptedId = idEncryption.Decrypt(id);
-        var result = await mediator.Send(new DeleteAppListingCommand(decryptedId), ct);
+        var decryptedId = idEncryption.TryDecrypt(id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
+            return BadRequest(new { error = "Invalid app listing ID." });
+        var result = await mediator.Send(new DeleteAppListingCommand(decryptedId.Value), ct);
         if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
         return NoContent();
     }
@@ -179,14 +200,17 @@ public class AppCatalogController(
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> SetPricing(string id, [FromBody] SetAppPricingRequest request, CancellationToken ct)
     {
-        var decryptedId = idEncryption.Decrypt(id);
-        var decryptedAppListingId = idEncryption.Decrypt(request.AppListingId);
+        var decryptedId = idEncryption.TryDecrypt(id);
+        var decryptedAppListingId = idEncryption.TryDecrypt(request.AppListingId);
+        if (decryptedId is null || decryptedId == Guid.Empty ||
+            decryptedAppListingId is null || decryptedAppListingId == Guid.Empty)
+            return BadRequest(new { error = "Invalid app listing ID." });
 
         if (decryptedId != decryptedAppListingId)
             return BadRequest(new { error = "Route ID does not match body AppListingId." });
 
         var command = new SetAppPricingCommand(
-            decryptedAppListingId, request.Model,
+            decryptedAppListingId.Value, request.Model,
             request.Price, request.Currency, request.TrialDays);
 
         var result = await mediator.Send(command, ct);
