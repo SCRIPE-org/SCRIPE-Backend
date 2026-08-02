@@ -46,14 +46,15 @@ public sealed class ResetAdminPasswordCommandHandler : IRequestHandler<ResetAdmi
 
     public async Task<Result> Handle(ResetAdminPasswordCommand request, CancellationToken ct)
     {
-        var id = _idEncryption.Decrypt(request.AdminId);
-        if (id == Guid.Empty)
+        var idDecrypted = _idEncryption.TryDecrypt(request.AdminId);
+        if (idDecrypted is null || idDecrypted == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("admin") }]
             );
         }
+        var id = idDecrypted.Value;
 
         var admin = await _adminRepository.GetWithRolesAsync(id, ct);
         if (admin == null)

@@ -46,14 +46,15 @@ public sealed class RestoreDeletedItemCommandHandler : IRequestHandler<RestoreDe
 
     public async Task<Result> Handle(RestoreDeletedItemCommand request, CancellationToken ct)
     {
-        var id = _idEncryption.Decrypt(request.Id);
-        if (id == Guid.Empty)
+        var idDecrypted = _idEncryption.TryDecrypt(request.Id);
+        if (idDecrypted is null || idDecrypted == Guid.Empty)
         {
             return Error.Validation(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = "" }]
             );
         }
+        var id = idDecrypted.Value;
 
         var entityType = request.EntityType.ToLowerInvariant();
 

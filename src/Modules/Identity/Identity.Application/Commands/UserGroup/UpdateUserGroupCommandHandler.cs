@@ -45,12 +45,13 @@ public sealed class UpdateUserGroupCommandHandler : IRequestHandler<UpdateUserGr
 
     public async Task<Result> Handle(UpdateUserGroupCommand request, CancellationToken ct)
     {
-        var id = _idEncryption.Decrypt(request.Id);
-        if (id == Guid.Empty)
+        var idDecrypted = _idEncryption.TryDecrypt(request.Id);
+        if (idDecrypted is null || idDecrypted == Guid.Empty)
             return Error.Validation(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("userGroup") }]
             );
+        var id = idDecrypted.Value;
 
         var group = await _repo.GetByIdAsync(id, ct);
         if (group == null)
@@ -71,8 +72,9 @@ public sealed class UpdateUserGroupCommandHandler : IRequestHandler<UpdateUserGr
         if (request.RoleIds != null)
         {
             var roleIds = request
-                .RoleIds.Select(rid => _idEncryption.Decrypt(rid))
-                .Where(rid => rid != Guid.Empty)
+                .RoleIds.Select(rid => _idEncryption.TryDecrypt(rid))
+                .Where(rid => rid.HasValue && rid.Value != Guid.Empty)
+                .Select(rid => rid!.Value)
                 .ToList();
             await _repo.SetRolesAsync(group.Id, roleIds, ct);
         }

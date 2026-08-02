@@ -55,9 +55,10 @@ public sealed class AddTenantDomainCommandHandler
     public async Task<Result<TenantDomainResponse>> Handle(
         AddTenantDomainCommand request, CancellationToken ct)
     {
-        var tenantId = _idEncryption.Decrypt(request.TenantId);
-        if (tenantId == Guid.Empty)
+        var tenantIdDecrypted = _idEncryption.TryDecrypt(request.TenantId);
+        if (tenantIdDecrypted is null || tenantIdDecrypted == Guid.Empty)
             return Error.NotFound(ErrorCodes.InvalidId, _l.NotFound("tenant"));
+        var tenantId = tenantIdDecrypted.Value;
 
         var tenant = await _tenantRepo.GetByIdAsync(tenantId, ct: ct);
         if (tenant == null || tenant.IsDeleted)

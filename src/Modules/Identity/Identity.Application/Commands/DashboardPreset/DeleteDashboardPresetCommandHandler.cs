@@ -44,10 +44,11 @@ public sealed class DeleteDashboardPresetCommandHandler
 
     public async Task<Result> Handle(DeleteDashboardPresetCommand request, CancellationToken ct)
     {
-        var presetId = _idEncryption.Decrypt(request.PresetId);
-        if (presetId == Guid.Empty)
+        var presetIdDecrypted = _idEncryption.TryDecrypt(request.PresetId);
+        if (presetIdDecrypted is null || presetIdDecrypted == Guid.Empty)
             return Error.NotFound(ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("preset") }]);
+        var presetId = presetIdDecrypted.Value;
 
         var preset = await _customizationRepo.GetDashboardPresetByIdAsync(presetId, ct);
         if (preset == null)

@@ -36,14 +36,15 @@ public sealed class UpdateAdminCommandHandler : IRequestHandler<UpdateAdminComma
 
     public async Task<Result> Handle(UpdateAdminCommand request, CancellationToken ct)
     {
-        var id = _idEncryption.Decrypt(request.Id);
-        if (id == Guid.Empty)
+        var idDecrypted = _idEncryption.TryDecrypt(request.Id);
+        if (idDecrypted is null || idDecrypted == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("admin") }]
             );
         }
+        var id = idDecrypted.Value;
 
         var admin = await _adminRepository.GetWithRolesAsync(id, ct);
         if (admin == null)

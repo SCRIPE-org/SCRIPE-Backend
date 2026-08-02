@@ -46,9 +46,10 @@ public sealed class ToggleSafeModeCommandHandler
 
     public async Task<Result> Handle(ToggleSafeModeCommand request, CancellationToken ct)
     {
-        var tenantId = _idEncryption.Decrypt(request.TenantId);
-        if (tenantId == Guid.Empty)
+        var tenantIdDecrypted = _idEncryption.TryDecrypt(request.TenantId);
+        if (tenantIdDecrypted is null || tenantIdDecrypted == Guid.Empty)
             return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("tenant") }]);
+        var tenantId = tenantIdDecrypted.Value;
 
         var tenant = await _tenantRepository.GetByIdAsync(tenantId, ["Settings"], ct);
         if (tenant == null || tenant.IsDeleted)

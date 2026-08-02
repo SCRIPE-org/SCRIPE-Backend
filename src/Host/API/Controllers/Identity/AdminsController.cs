@@ -256,8 +256,8 @@ public class AdminsController : ControllerBase
         Guid? tenantId = null;
         if (!string.IsNullOrEmpty(request.TenantId))
         {
-            tenantId = _idEncryption.Decrypt(request.TenantId);
-            if (tenantId == Guid.Empty)
+            tenantId = _idEncryption.TryDecrypt(request.TenantId);
+            if (tenantId is null || tenantId == Guid.Empty)
                 return BadRequest(new { error = "Invalid tenant ID" });
         }
 

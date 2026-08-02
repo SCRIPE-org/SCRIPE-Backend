@@ -46,13 +46,14 @@ public sealed class TransferProtectionCommandHandler : IRequestHandler<TransferP
     public async Task<Result> Handle(TransferProtectionCommand request, CancellationToken ct)
     {
         // Decrypt ID
-        var toId = _idEncryption.Decrypt(request.ToAdminId);
+        var toIdDecrypted = _idEncryption.TryDecrypt(request.ToAdminId);
 
-        if (toId == Guid.Empty)
+        if (toIdDecrypted is null || toIdDecrypted == Guid.Empty)
             return Error.Validation(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("admin") }]
             );
+        var toId = toIdDecrypted.Value;
 
         // Load target admin
         var toAdmin = await _adminRepository.GetByIdIgnoreFiltersAsync(toId, ct);

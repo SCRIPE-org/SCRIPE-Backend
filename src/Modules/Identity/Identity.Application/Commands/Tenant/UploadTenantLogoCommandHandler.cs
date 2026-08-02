@@ -42,8 +42,8 @@ public sealed class UploadTenantLogoCommandHandler
         CancellationToken cancellationToken
     )
     {
-        var decryptedId = _idEncryption.Decrypt(request.TenantId);
-        if (decryptedId == Guid.Empty)
+        var decryptedIdDecrypted = _idEncryption.TryDecrypt(request.TenantId);
+        if (decryptedIdDecrypted is null || decryptedIdDecrypted == Guid.Empty)
         {
             return Result.Failure<string>(
                 Error.NotFound(
@@ -52,6 +52,7 @@ public sealed class UploadTenantLogoCommandHandler
                 )
             );
         }
+        var decryptedId = decryptedIdDecrypted.Value;
 
         // Use GetByIdWithSettingsAsync to ensure Settings are loaded
         // This prevents creating a duplicate settings record and violating unique constraints

@@ -43,11 +43,12 @@ public sealed class RegenerateOAuthSecretCommandHandler
         CancellationToken ct
     )
     {
-        var id = _idEncryption.Decrypt(request.Id);
-        if (id == Guid.Empty)
+        var idDecrypted = _idEncryption.TryDecrypt(request.Id);
+        if (idDecrypted is null || idDecrypted == Guid.Empty)
             return Result.Failure<RegenerateOAuthSecretResult>(
                 Error.NotFound("NotFound", _l.NotFound("oauthApplication"))
             );
+        var id = idDecrypted.Value;
 
         var application = await _applicationManager.FindByIdAsync(id.ToString(), ct);
         if (application == null)

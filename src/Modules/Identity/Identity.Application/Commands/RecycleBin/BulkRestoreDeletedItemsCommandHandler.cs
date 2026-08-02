@@ -60,9 +60,10 @@ public sealed class BulkRestoreDeletedItemsCommandHandler
 
         foreach (var item in request.Items)
         {
-            var id = _idEncryption.Decrypt(item.Id);
-            if (id == Guid.Empty)
+            var idOrNull = _idEncryption.TryDecrypt(item.Id);
+            if (idOrNull is null || idOrNull == Guid.Empty)
                 continue; // Skip invalid IDs
+            var id = idOrNull.Value;
 
             var entityType = item.EntityType.ToLowerInvariant();
             var result = entityType switch

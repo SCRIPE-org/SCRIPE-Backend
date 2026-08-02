@@ -38,14 +38,15 @@ public sealed class RevokeSessionCommandHandler : IRequestHandler<RevokeSessionC
 
     public async Task<Result> Handle(RevokeSessionCommand request, CancellationToken ct)
     {
-        var tokenId = _idEncryption.Decrypt(request.TokenId);
-        if (tokenId == Guid.Empty)
+        var tokenIdDecrypted = _idEncryption.TryDecrypt(request.TokenId);
+        if (tokenIdDecrypted is null || tokenIdDecrypted == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("session") }]
             );
         }
+        var tokenId = tokenIdDecrypted.Value;
 
         var token = await _tokenRepository.GetByIdAsync(tokenId, ct);
         if (token == null || token.AdminId != request.AdminId)

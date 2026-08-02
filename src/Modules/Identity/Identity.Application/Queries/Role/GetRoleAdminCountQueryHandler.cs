@@ -32,14 +32,15 @@ public sealed class GetRoleAdminCountQueryHandler
         CancellationToken ct
     )
     {
-        var decryptedId = _idEncryption.Decrypt(request.Id);
-        if (decryptedId == Guid.Empty)
+        var decryptedIdDecrypted = _idEncryption.TryDecrypt(request.Id);
+        if (decryptedIdDecrypted is null || decryptedIdDecrypted == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("role") }]
             );
         }
+        var decryptedId = decryptedIdDecrypted.Value;
 
         var count = await _roleRepository.CountAdminsWithRoleAsync(
             decryptedId,

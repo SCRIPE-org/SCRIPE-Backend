@@ -39,9 +39,10 @@ public sealed class UpdateOAuthApplicationCommandHandler
 
     public async Task<Result> Handle(UpdateOAuthApplicationCommand request, CancellationToken ct)
     {
-        var id = _idEncryption.Decrypt(request.Id);
-        if (id == Guid.Empty)
+        var idDecrypted = _idEncryption.TryDecrypt(request.Id);
+        if (idDecrypted is null || idDecrypted == Guid.Empty)
             return Result.Failure(Error.NotFound("NotFound", _l.NotFound("oauthApplication")));
+        var id = idDecrypted.Value;
 
         // Find the application in OpenIddict
         var application = await _applicationManager.FindByIdAsync(id.ToString(), ct);

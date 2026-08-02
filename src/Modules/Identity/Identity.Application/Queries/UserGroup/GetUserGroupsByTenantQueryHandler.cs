@@ -39,12 +39,13 @@ public sealed class GetUserGroupsByTenantQueryHandler
         CancellationToken ct
     )
     {
-        var tenantId = _idEncryption.Decrypt(request.TenantId);
-        if (tenantId == Guid.Empty)
+        var tenantIdDecrypted = _idEncryption.TryDecrypt(request.TenantId);
+        if (tenantIdDecrypted is null || tenantIdDecrypted == Guid.Empty)
             return Error.Validation(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("tenant") }]
             );
+        var tenantId = tenantIdDecrypted.Value;
 
         var groups = await _repo.GetByTenantIdAsync(tenantId, ct);
 

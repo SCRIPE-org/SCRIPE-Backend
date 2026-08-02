@@ -85,8 +85,9 @@ public sealed class CreateUserGroupCommandHandler : IRequestHandler<CreateUserGr
             if (request.RoleIds != null && request.RoleIds.Count > 0)
             {
                 var roleIds = request
-                    .RoleIds.Select(id => _idEncryption.Decrypt(id))
-                    .Where(id => id != Guid.Empty)
+                    .RoleIds.Select(id => _idEncryption.TryDecrypt(id))
+                    .Where(id => id.HasValue && id.Value != Guid.Empty)
+                    .Select(id => id!.Value)
                     .ToList();
                 await _repo.SetRolesAsync(group.Id, roleIds, cancellationToken);
             }

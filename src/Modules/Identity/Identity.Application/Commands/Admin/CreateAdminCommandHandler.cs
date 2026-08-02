@@ -138,8 +138,13 @@ public sealed class CreateAdminCommandHandler : IRequestHandler<CreateAdminComma
         {
             foreach (var encryptedRoleId in request.RoleIds)
             {
-                var roleId = _idEncryption.Decrypt(encryptedRoleId);
-                roleIds.Add(roleId);
+                // A malformed entry becomes Guid.Empty (never a real role id)
+                // rather than crashing the request -- it still counts toward
+                // roleIds, so it correctly fails the existingRoleIds.Count !=
+                // roleIds.Count check below exactly like any other
+                // non-existent role id would, preserving the original
+                // detection behavior without the crash.
+                roleIds.Add(_idEncryption.TryDecrypt(encryptedRoleId) ?? Guid.Empty);
             }
 
             roleIds = roleIds.Distinct().ToList();
@@ -157,8 +162,10 @@ public sealed class CreateAdminCommandHandler : IRequestHandler<CreateAdminComma
         {
             foreach (var encryptedGroupId in request.UserGroupIds)
             {
-                var groupId = _idEncryption.Decrypt(encryptedGroupId);
-                groupIds.Add(groupId);
+                // Same treatment as roleIds above: a malformed entry becomes
+                // Guid.Empty so it still fails the existingGroupIds.Count !=
+                // groupIds.Count check below, rather than crashing.
+                groupIds.Add(_idEncryption.TryDecrypt(encryptedGroupId) ?? Guid.Empty);
             }
 
             groupIds = groupIds.Distinct().ToList();

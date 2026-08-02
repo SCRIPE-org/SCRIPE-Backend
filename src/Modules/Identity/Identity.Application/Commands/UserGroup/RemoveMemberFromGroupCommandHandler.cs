@@ -34,11 +34,14 @@ public sealed class RemoveMemberFromGroupCommandHandler
 
     public async Task<Result> Handle(RemoveMemberFromGroupCommand request, CancellationToken ct)
     {
-        var groupId = _idEncryption.Decrypt(request.GroupId);
-        var adminId = _idEncryption.Decrypt(request.AdminId);
+        var groupIdDecrypted = _idEncryption.TryDecrypt(request.GroupId);
+        var adminIdDecrypted = _idEncryption.TryDecrypt(request.AdminId);
 
-        if (groupId == Guid.Empty || adminId == Guid.Empty)
+        if (groupIdDecrypted is null || groupIdDecrypted == Guid.Empty
+            || adminIdDecrypted is null || adminIdDecrypted == Guid.Empty)
             return Error.Validation(ErrorCodes.InvalidId, "Invalid group or admin ID");
+        var groupId = groupIdDecrypted.Value;
+        var adminId = adminIdDecrypted.Value;
 
         var removed = await _repo.RemoveMemberAsync(groupId, adminId, ct);
         if (!removed)

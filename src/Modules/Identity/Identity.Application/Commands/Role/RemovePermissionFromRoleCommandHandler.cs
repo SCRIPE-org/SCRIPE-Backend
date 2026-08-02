@@ -40,16 +40,19 @@ public sealed class RemovePermissionFromRoleCommandHandler
 
     public async Task<Result> Handle(RemovePermissionFromRoleCommand request, CancellationToken ct)
     {
-        var roleId = _idEncryption.Decrypt(request.RoleId);
-        var permissionId = _idEncryption.Decrypt(request.PermissionId);
+        var roleIdDecrypted = _idEncryption.TryDecrypt(request.RoleId);
+        var permissionIdDecrypted = _idEncryption.TryDecrypt(request.PermissionId);
 
-        if (roleId == Guid.Empty || permissionId == Guid.Empty)
+        if (roleIdDecrypted is null || roleIdDecrypted == Guid.Empty
+            || permissionIdDecrypted is null || permissionIdDecrypted == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("role") }]
             );
         }
+        var roleId = roleIdDecrypted.Value;
+        var permissionId = permissionIdDecrypted.Value;
 
         var role = await _roleRepository.GetWithPermissionsAsync(roleId, ct);
         if (role == null)

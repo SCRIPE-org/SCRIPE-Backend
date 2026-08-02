@@ -42,9 +42,10 @@ public sealed class GetTenantDomainsQueryHandler
     public async Task<Result<TenantDomainsListResponse>> Handle(
         GetTenantDomainsQuery request, CancellationToken ct)
     {
-        var tenantId = _idEncryption.Decrypt(request.TenantId);
-        if (tenantId == Guid.Empty)
+        var tenantIdDecrypted = _idEncryption.TryDecrypt(request.TenantId);
+        if (tenantIdDecrypted is null || tenantIdDecrypted == Guid.Empty)
             return Error.NotFound(ErrorCodes.InvalidId, _l.NotFound("tenant"));
+        var tenantId = tenantIdDecrypted.Value;
 
         var domains = await _domainRepo.GetByTenantIdAsync(tenantId, ct);
 

@@ -50,8 +50,8 @@ public sealed class CreateAdminCommandHandlerTests
         IReadOnlyList<Guid>? requestedRoleIds = null;
         IReadOnlyList<Guid>? requestedGroupIds = null;
 
-        _idEncryption.Decrypt("role-token").Returns(roleId);
-        _idEncryption.Decrypt("group-token").Returns(groupId);
+        _idEncryption.TryDecrypt("role-token").Returns(roleId);
+        _idEncryption.TryDecrypt("group-token").Returns(groupId);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("admin-token");
         _passwordHasher.Hash("P@ssw0rd!").Returns("hashed-password");
         _passwordValidator.ValidateAsync("P@ssw0rd!", null, Arg.Any<CancellationToken>())

@@ -36,12 +36,13 @@ public sealed class SetGroupRolesCommandHandler : IRequestHandler<SetGroupRolesC
 
     public async Task<Result> Handle(SetGroupRolesCommand request, CancellationToken ct)
     {
-        var groupId = _idEncryption.Decrypt(request.GroupId);
-        if (groupId == Guid.Empty)
+        var groupIdDecrypted = _idEncryption.TryDecrypt(request.GroupId);
+        if (groupIdDecrypted is null || groupIdDecrypted == Guid.Empty)
             return Error.Validation(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("userGroup") }]
             );
+        var groupId = groupIdDecrypted.Value;
 
         var group = await _repo.GetByIdAsync(groupId, ct);
         if (group == null)
@@ -51,8 +52,9 @@ public sealed class SetGroupRolesCommandHandler : IRequestHandler<SetGroupRolesC
             );
 
         var roleIds = request
-            .RoleIds.Select(id => _idEncryption.Decrypt(id))
-            .Where(id => id != Guid.Empty)
+            .RoleIds.Select(id => _idEncryption.TryDecrypt(id))
+            .Where(id => id.HasValue && id.Value != Guid.Empty)
+            .Select(id => id!.Value)
             .ToList();
 
         await _repo.SetRolesAsync(groupId, roleIds, ct);

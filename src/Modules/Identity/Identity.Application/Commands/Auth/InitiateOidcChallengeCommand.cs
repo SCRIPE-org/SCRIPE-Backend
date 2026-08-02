@@ -50,8 +50,13 @@ public sealed class InitiateOidcChallengeCommandHandler
     {
         try
         {
-            var providerIdGuid = _idEncryption.Decrypt(request.ProviderId);
-            var result = await _oidcClientService.CreateChallengeAsync(providerIdGuid, request.CallbackUrl);
+            var providerIdGuid = _idEncryption.TryDecrypt(request.ProviderId);
+            if (providerIdGuid is null)
+            {
+                return Result.Failure<OidcChallengeResultDto>(
+                    Error.Validation(ErrorCodes.InvalidId, "Invalid provider id"));
+            }
+            var result = await _oidcClientService.CreateChallengeAsync(providerIdGuid.Value, request.CallbackUrl);
 
             return new OidcChallengeResultDto(
                 AuthorizationUrl: result.AuthorizationUrl,

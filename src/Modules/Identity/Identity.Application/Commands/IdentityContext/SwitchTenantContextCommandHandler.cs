@@ -37,11 +37,12 @@ public sealed class SwitchTenantContextCommandHandler : IRequestHandler<SwitchTe
             return Error.Unauthorized();
         }
 
-        var targetTenantId = _idEncryption.Decrypt(request.TargetTenantId);
-        if (targetTenantId == Guid.Empty)
+        var targetTenantIdDecrypted = _idEncryption.TryDecrypt(request.TargetTenantId);
+        if (targetTenantIdDecrypted is null || targetTenantIdDecrypted == Guid.Empty)
         {
             return Error.Validation(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("tenant") }]);
         }
+        var targetTenantId = targetTenantIdDecrypted.Value;
 
         var hasActiveMembership = await _memberships.ExistsActiveAsync(
             _currentUser.Id.Value, targetTenantId, ct);

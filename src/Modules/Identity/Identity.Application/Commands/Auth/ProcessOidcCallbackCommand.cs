@@ -121,11 +121,16 @@ public sealed class ProcessOidcCallbackCommandHandler
     {
         try
         {
-            var providerIdGuid = _idEncryption.Decrypt(request.ProviderId);
+            var providerIdGuid = _idEncryption.TryDecrypt(request.ProviderId);
+            if (providerIdGuid is null)
+            {
+                return Result.Failure<OidcAuthResult>(
+                    Error.Validation(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("identityProvider") }]));
+            }
 
             // Exchange auth code for user info from external IdP
             var userInfo = await _oidcClientService.HandleCallbackAsync(
-                providerIdGuid,
+                providerIdGuid.Value,
                 request.Code,
                 request.CodeVerifier,
                 request.CallbackUrl

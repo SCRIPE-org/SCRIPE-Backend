@@ -134,10 +134,23 @@ public sealed class OidcClientService : IOidcClientService
             ["code_verifier"] = codeVerifier,
         };
 
-        // Add client secret if configured (confidential client)
+        // Add client secret if configured (confidential client). DecryptString throws on a
+        // stale/corrupted persisted value when the legacy-plaintext fallback is disabled --
+        // converted to the same InvalidOperationException the caller already handles for
+        // other provider-misconfiguration cases, rather than letting it become an
+        // uncontrolled 500 during an OAuth callback.
         if (!string.IsNullOrEmpty(idp.ClientSecretEncrypted))
         {
-            var decryptedSecret = _idEncryption.DecryptString(idp.ClientSecretEncrypted);
+            string decryptedSecret;
+            try
+            {
+                decryptedSecret = _idEncryption.DecryptString(idp.ClientSecretEncrypted);
+            }
+            catch (Exception ex) when (ex is System.Security.Cryptography.CryptographicException or FormatException)
+            {
+                throw new InvalidOperationException(
+                    "Identity provider client secret could not be decrypted (stale or corrupted configuration)");
+            }
             tokenRequest["client_secret"] = decryptedSecret;
         }
 
