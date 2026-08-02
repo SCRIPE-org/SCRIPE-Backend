@@ -28,7 +28,10 @@ public sealed class ValidateTenantPromotionCodeCommandHandler
     public async Task<Result<TenantPlanPromotionResponse>> Handle(
         ValidateTenantPromotionCodeCommand request, CancellationToken ct)
     {
-        var tenantId = _enc.Decrypt(request.TenantId);
+        var decryptedTenantId = _enc.TryDecrypt(request.TenantId);
+        if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
+            return Error.Validation(ErrorCodes.InvalidId, "Invalid tenant ID.");
+        var tenantId = decryptedTenantId.Value;
         var code = request.Code.Trim().ToUpperInvariant();
 
         var promo = await _promos.GetByCodeAsync(tenantId, code, ct);
@@ -44,8 +47,8 @@ public sealed class ValidateTenantPromotionCodeCommandHandler
         // If plan-specific promo, verify it matches
         if (isValid && promo.TenantPlanId != null && request.TenantPlanId != null)
         {
-            var requestedPlanId = _enc.Decrypt(request.TenantPlanId);
-            if (promo.TenantPlanId != requestedPlanId)
+            var requestedPlanId = _enc.TryDecrypt(request.TenantPlanId);
+            if (requestedPlanId is null || promo.TenantPlanId != requestedPlanId)
                 isValid = false;
         }
 

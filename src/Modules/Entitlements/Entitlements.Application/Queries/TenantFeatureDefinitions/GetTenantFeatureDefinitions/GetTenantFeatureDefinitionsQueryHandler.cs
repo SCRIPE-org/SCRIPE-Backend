@@ -29,7 +29,10 @@ public sealed class GetTenantFeatureDefinitionsQueryHandler
     public async Task<Result<PagedResult<TenantFeatureDefinitionListResponse>>> Handle(
         GetTenantFeatureDefinitionsQuery request, CancellationToken ct)
     {
-        var tenantId = _enc.Decrypt(request.TenantId);
+        var decryptedTenantId = _enc.TryDecrypt(request.TenantId);
+        if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
+            return Error.Validation(ErrorCodes.InvalidId, "Invalid tenant ID.");
+        var tenantId = decryptedTenantId.Value;
         var pageSize = Math.Min(request.PageSize, 100);
 
         var (items, total) = await _repo.GetPagedAsync(

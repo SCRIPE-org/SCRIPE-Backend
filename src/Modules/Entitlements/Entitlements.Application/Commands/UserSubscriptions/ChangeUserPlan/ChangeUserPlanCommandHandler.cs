@@ -48,9 +48,16 @@ public sealed class ChangeUserPlanCommandHandler
         CancellationToken ct
     )
     {
-        var tenantId = _enc.Decrypt(request.TenantId);
-        var currentSubId = _enc.Decrypt(request.CurrentSubscriptionId);
-        var newPlanId = _enc.Decrypt(request.NewTenantPlanId);
+        var decryptedTenantId = _enc.TryDecrypt(request.TenantId);
+        var decryptedCurrentSubId = _enc.TryDecrypt(request.CurrentSubscriptionId);
+        var decryptedNewPlanId = _enc.TryDecrypt(request.NewTenantPlanId);
+        if (decryptedTenantId is null || decryptedTenantId == Guid.Empty ||
+            decryptedCurrentSubId is null || decryptedCurrentSubId == Guid.Empty ||
+            decryptedNewPlanId is null || decryptedNewPlanId == Guid.Empty)
+            return Error.Validation(ErrorCodes.InvalidId, "Invalid tenant, subscription, or plan ID.");
+        var tenantId = decryptedTenantId.Value;
+        var currentSubId = decryptedCurrentSubId.Value;
+        var newPlanId = decryptedNewPlanId.Value;
 
         // ── Validate current subscription ──
         var currentSub = await _subs.GetByIdAsync(currentSubId, ct);

@@ -48,9 +48,16 @@ public sealed class CreateUserSubscriptionCommandHandler
         CancellationToken ct
     )
     {
-        var tenantId = _enc.Decrypt(request.TenantId);
-        var userId = _enc.Decrypt(request.UserId);
-        var planId = _enc.Decrypt(request.TenantPlanId);
+        var decryptedTenantId = _enc.TryDecrypt(request.TenantId);
+        var decryptedUserId = _enc.TryDecrypt(request.UserId);
+        var decryptedPlanId = _enc.TryDecrypt(request.TenantPlanId);
+        if (decryptedTenantId is null || decryptedTenantId == Guid.Empty ||
+            decryptedUserId is null || decryptedUserId == Guid.Empty ||
+            decryptedPlanId is null || decryptedPlanId == Guid.Empty)
+            return Error.Validation(ErrorCodes.InvalidId, "Invalid tenant, user, or plan ID.");
+        var tenantId = decryptedTenantId.Value;
+        var userId = decryptedUserId.Value;
+        var planId = decryptedPlanId.Value;
 
         // Verify the plan exists and belongs to this tenant
         var plan = await _plans.GetByIdAsync(planId, ct);

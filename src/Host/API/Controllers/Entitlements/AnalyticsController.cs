@@ -274,7 +274,9 @@ public class AnalyticsController(ISender mediator, IIdEncryptionService idEncryp
         Guid? decryptedTenantId = null;
         if (!string.IsNullOrWhiteSpace(request.TenantId))
         {
-            decryptedTenantId = idEncryption.Decrypt(request.TenantId);
+            decryptedTenantId = idEncryption.TryDecrypt(request.TenantId);
+            if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
+                return BadRequest(new { error = "Invalid tenant ID." });
         }
 
         var result = await mediator.Send(
@@ -324,7 +326,9 @@ public class AnalyticsController(ISender mediator, IIdEncryptionService idEncryp
         Guid? decryptedTenantId = null;
         if (!string.IsNullOrWhiteSpace(request.TenantId))
         {
-            decryptedTenantId = idEncryption.Decrypt(request.TenantId);
+            decryptedTenantId = idEncryption.TryDecrypt(request.TenantId);
+            if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
+                return BadRequest(new { error = "Invalid tenant ID." });
         }
 
         var result = await mediator.Send(

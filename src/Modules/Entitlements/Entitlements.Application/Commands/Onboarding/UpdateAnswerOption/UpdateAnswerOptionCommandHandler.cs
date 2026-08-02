@@ -29,13 +29,15 @@ public sealed class UpdateAnswerOptionCommandHandler
 
     public async Task<Result> Handle(UpdateAnswerOptionCommand request, CancellationToken ct)
     {
-        var questionId = _idEncryption.Decrypt(request.QuestionId);
-        if (questionId == Guid.Empty)
+        var decryptedQuestionId = _idEncryption.TryDecrypt(request.QuestionId);
+        if (decryptedQuestionId is null || decryptedQuestionId == Guid.Empty)
             return Error.Validation("invalid_question_id", "Invalid question ID.");
+        var questionId = decryptedQuestionId.Value;
 
-        var optionId = _idEncryption.Decrypt(request.OptionId);
-        if (optionId == Guid.Empty)
+        var decryptedOptionId = _idEncryption.TryDecrypt(request.OptionId);
+        if (decryptedOptionId is null || decryptedOptionId == Guid.Empty)
             return Error.Validation("invalid_option_id", "Invalid option ID.");
+        var optionId = decryptedOptionId.Value;
 
         var option = await _optionRepo.GetByIdAsync(optionId, ct);
         if (option is null)

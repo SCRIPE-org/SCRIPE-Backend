@@ -38,8 +38,13 @@ public sealed class PublishTenantPlanCommandHandler : IRequestHandler<PublishTen
 
     public async Task<Result> Handle(PublishTenantPlanCommand request, CancellationToken ct)
     {
-        var id = _enc.Decrypt(request.Id);
-        var tenantId = _enc.Decrypt(request.TenantId);
+        var decryptedId = _enc.TryDecrypt(request.Id);
+        var decryptedTenantId = _enc.TryDecrypt(request.TenantId);
+        if (decryptedId is null || decryptedId == Guid.Empty ||
+            decryptedTenantId is null || decryptedTenantId == Guid.Empty)
+            return Error.NotFound(ErrorCodes.InvalidId, "Invalid plan or tenant ID.");
+        var id = decryptedId.Value;
+        var tenantId = decryptedTenantId.Value;
 
         // Load plan WITHOUT eager-loading child collections
         var plan = await _plans.GetByIdAsync(id, ct);

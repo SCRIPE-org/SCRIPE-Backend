@@ -35,8 +35,13 @@ public sealed class UpdateTenantPlanCommandHandler : IRequestHandler<UpdateTenan
 
     public async Task<Result> Handle(UpdateTenantPlanCommand request, CancellationToken ct)
     {
-        var id = _enc.Decrypt(request.Id);
-        var tenantId = _enc.Decrypt(request.TenantId);
+        var decryptedId = _enc.TryDecrypt(request.Id);
+        var decryptedTenantId = _enc.TryDecrypt(request.TenantId);
+        if (decryptedId is null || decryptedId == Guid.Empty ||
+            decryptedTenantId is null || decryptedTenantId == Guid.Empty)
+            return Error.NotFound(ErrorCodes.InvalidId, "Invalid plan or tenant ID.");
+        var id = decryptedId.Value;
+        var tenantId = decryptedTenantId.Value;
 
         // Load plan WITHOUT eager-loading child collections (we manage them via repo)
         var plan = await _plans.GetByIdAsync(id, ct);
@@ -73,7 +78,18 @@ public sealed class UpdateTenantPlanCommandHandler : IRequestHandler<UpdateTenan
         plan.IsContactSalesOnly = request.IsContactSalesOnly;
         plan.TrialDays = Math.Max(0, request.TrialDays);
         plan.GracePeriodDays = Math.Max(0, request.GracePeriodDays);
-        plan.FallbackPlanId = request.FallbackPlanId != null ? _enc.Decrypt(request.FallbackPlanId) : null;
+        Guid? fallbackPlanId = null;
+        if (request.FallbackPlanId != null)
+        {
+            var decryptedFallbackPlanId = _enc.TryDecrypt(request.FallbackPlanId);
+            if (decryptedFallbackPlanId is null || decryptedFallbackPlanId == Guid.Empty)
+                return Error.Validation(ErrorCodes.InvalidId, "Invalid fallback plan ID.");
+            var fallbackPlan = await _plans.GetByIdAsync(decryptedFallbackPlanId.Value, ct);
+            if (fallbackPlan == null || fallbackPlan.TenantId != tenantId)
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("fallback plan"));
+            fallbackPlanId = decryptedFallbackPlanId.Value;
+        }
+        plan.FallbackPlanId = fallbackPlanId;
         plan.TierLevel = request.TierLevel;
         plan.SortOrder = request.SortOrder;
         // NOTE: ModifiedAt is set automatically by BaseDbContext.HandleAuditableEntities()
@@ -87,12 +103,13 @@ public sealed class UpdateTenantPlanCommandHandler : IRequestHandler<UpdateTenan
             // Add new feature assignments directly via DbSet
             foreach (var f in request.Features)
             {
-                var defId = _enc.Decrypt(f.FeatureDefinitionId);
+                var defId = _enc.TryDecrypt(f.FeatureDefinitionId);
+                if (defId is null || defId == Guid.Empty) continue;
                 await _plans.AddFeatureAsync(new TenantPlanFeature
                 {
                     Id = Guid.NewGuid(),
                     TenantPlanId = id,
-                    TenantFeatureDefinitionId = defId,
+                    TenantFeatureDefinitionId = defId.Value,
                     Value = f.Value.Trim(),
                 }, ct);
             }

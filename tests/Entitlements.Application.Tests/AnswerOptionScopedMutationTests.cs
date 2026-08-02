@@ -25,8 +25,8 @@ public sealed class AnswerOptionScopedMutationTests
         var actualQuestionId = Guid.NewGuid();
         var option = Option(actualQuestionId);
 
-        _idEncryption.Decrypt("route-question").Returns(routeQuestionId);
-        _idEncryption.Decrypt("option").Returns(option.Id);
+        _idEncryption.TryDecrypt("route-question").Returns(routeQuestionId);
+        _idEncryption.TryDecrypt("option").Returns(option.Id);
         _optionRepo.GetByIdAsync(option.Id, Arg.Any<CancellationToken>())
             .Returns(option);
 
@@ -58,8 +58,8 @@ public sealed class AnswerOptionScopedMutationTests
         var actualQuestionId = Guid.NewGuid();
         var option = Option(actualQuestionId);
 
-        _idEncryption.Decrypt("route-question").Returns(routeQuestionId);
-        _idEncryption.Decrypt("option").Returns(option.Id);
+        _idEncryption.TryDecrypt("route-question").Returns(routeQuestionId);
+        _idEncryption.TryDecrypt("option").Returns(option.Id);
         _optionRepo.GetByIdAsync(option.Id, Arg.Any<CancellationToken>())
             .Returns(option);
 

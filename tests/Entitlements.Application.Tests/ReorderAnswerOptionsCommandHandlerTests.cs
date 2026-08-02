@@ -24,9 +24,9 @@ public sealed class ReorderAnswerOptionsCommandHandlerTests
         var first = Option(questionId, sortOrder: 10);
         var second = Option(questionId, sortOrder: 20);
 
-        _idEncryption.Decrypt("question").Returns(questionId);
-        _idEncryption.Decrypt("first").Returns(first.Id);
-        _idEncryption.Decrypt("second").Returns(second.Id);
+        _idEncryption.TryDecrypt("question").Returns(questionId);
+        _idEncryption.TryDecrypt("first").Returns(first.Id);
+        _idEncryption.TryDecrypt("second").Returns(second.Id);
         _optionRepo.GetTrackedByQuestionAsync(questionId, Arg.Any<CancellationToken>())
             .Returns([first, second]);
 
@@ -46,8 +46,8 @@ public sealed class ReorderAnswerOptionsCommandHandlerTests
         var questionId = Guid.NewGuid();
         var optionId = Guid.NewGuid();
 
-        _idEncryption.Decrypt("question").Returns(questionId);
-        _idEncryption.Decrypt("same").Returns(optionId);
+        _idEncryption.TryDecrypt("question").Returns(questionId);
+        _idEncryption.TryDecrypt("same").Returns(optionId);
 
         var result = await CreateSut().Handle(
             new ReorderAnswerOptionsCommand("question", ["same", "same"]),
@@ -65,9 +65,9 @@ public sealed class ReorderAnswerOptionsCommandHandlerTests
         var first = Option(questionId, sortOrder: 10);
         var missing = Guid.NewGuid();
 
-        _idEncryption.Decrypt("question").Returns(questionId);
-        _idEncryption.Decrypt("first").Returns(first.Id);
-        _idEncryption.Decrypt("missing").Returns(missing);
+        _idEncryption.TryDecrypt("question").Returns(questionId);
+        _idEncryption.TryDecrypt("first").Returns(first.Id);
+        _idEncryption.TryDecrypt("missing").Returns(missing);
         _optionRepo.GetTrackedByQuestionAsync(questionId, Arg.Any<CancellationToken>())
             .Returns([first]);
 

@@ -29,7 +29,10 @@ public sealed class GetActiveTenantFeatureDefinitionsQueryHandler
     public async Task<Result<IReadOnlyList<TenantFeatureDefinitionListResponse>>> Handle(
         GetActiveTenantFeatureDefinitionsQuery request, CancellationToken ct)
     {
-        var tenantId = _enc.Decrypt(request.TenantId);
+        var decryptedTenantId = _enc.TryDecrypt(request.TenantId);
+        if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
+            return Error.Validation(ErrorCodes.InvalidId, "Invalid tenant ID.");
+        var tenantId = decryptedTenantId.Value;
         var items = await _repo.GetAllActiveAsync(tenantId, ct);
 
         IReadOnlyList<TenantFeatureDefinitionListResponse> dtos = items.Select(f => new TenantFeatureDefinitionListResponse(

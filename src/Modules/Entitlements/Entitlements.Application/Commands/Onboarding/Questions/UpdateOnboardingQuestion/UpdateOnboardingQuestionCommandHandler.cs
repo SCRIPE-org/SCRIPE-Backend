@@ -35,12 +35,13 @@ public sealed class UpdateOnboardingQuestionCommandHandler
     public async Task<Result> Handle(UpdateOnboardingQuestionCommand request, CancellationToken ct)
     {
         // 1. Decrypt ID
-        var id = _idEncryption.Decrypt(request.Id);
-        if (id == Guid.Empty)
+        var decryptedId = _idEncryption.TryDecrypt(request.Id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
         {
             return Error.NotFound(ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("onboarding question") }]);
         }
+        var id = decryptedId.Value;
 
         // 2. Load entity with options
         var entity = await _questionRepo.AsQueryable()
@@ -74,10 +75,10 @@ public sealed class UpdateOnboardingQuestionCommandHandler
         Guid? categoryId = null;
         if (!string.IsNullOrEmpty(request.EditionCategoryId))
         {
-            var g = _idEncryption.Decrypt(request.EditionCategoryId);
-            if (g == Guid.Empty)
+            var g = _idEncryption.TryDecrypt(request.EditionCategoryId);
+            if (g is null || g == Guid.Empty)
                 return Error.Validation(ErrorCodes.InvalidId, "Invalid category ID.");
-            categoryId = g;
+            categoryId = g.Value;
         }
 
         // 7. Update scalar fields
