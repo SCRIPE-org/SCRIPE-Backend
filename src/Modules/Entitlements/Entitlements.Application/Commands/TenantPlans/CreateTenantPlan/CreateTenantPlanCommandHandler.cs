@@ -19,18 +19,21 @@ namespace Entitlements.Application.Commands.TenantPlans.CreateTenantPlan;
 public sealed class CreateTenantPlanCommandHandler : IRequestHandler<CreateTenantPlanCommand, Result<string>>
 {
     private readonly ITenantPlanRepository _plans;
+    private readonly ITenantFeatureDefinitionRepository _featureDefs;
     private readonly IIdEncryptionService _enc;
     private readonly IEntitlementsUnitOfWork _uow;
     private readonly ILocalizer _l;
 
     public CreateTenantPlanCommandHandler(
         ITenantPlanRepository plans,
+        ITenantFeatureDefinitionRepository featureDefs,
         IIdEncryptionService enc,
         IEntitlementsUnitOfWork uow,
         ILocalizer localizer
     )
     {
         _plans = plans;
+        _featureDefs = featureDefs;
         _enc = enc;
         _uow = uow;
         _l = localizer;
@@ -98,6 +101,11 @@ public sealed class CreateTenantPlanCommandHandler : IRequestHandler<CreateTenan
             {
                 var defId = _enc.TryDecrypt(f.FeatureDefinitionId);
                 if (defId is null || defId == Guid.Empty) continue;
+                // Reference-reassignment guard: defId must resolve to a real feature
+                // definition owned by THIS tenant, or a foreign/nonexistent id would be
+                // silently linked into this tenant's plan (F-25).
+                var def = await _featureDefs.GetByIdAsync(defId.Value, ct);
+                if (def == null || def.TenantId != tenantId) continue;
                 plan.Features.Add(new TenantPlanFeature
                 {
                     Id = Guid.NewGuid(),
