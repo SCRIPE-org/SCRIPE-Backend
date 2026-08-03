@@ -14,6 +14,10 @@ namespace API.Controllers;
 /// <summary>
 /// Controller for handling SAML 2.0 Single Sign-On (SP-Initiated Flow).
 /// Mirrors the exact logic in OidcClientController but utilizes XML AuthnRequests and Assertions.
+/// The ACS endpoint never places access/refresh tokens in the browser-navigated redirect URL —
+/// it mints a short-lived, single-use opaque code (bound to a state value) and the frontend
+/// exchanges that code via <see cref="Callback"/> to receive the JWTs in the response body,
+/// exactly like the OIDC code+state exchange in <c>OidcClientController</c>.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -24,18 +28,23 @@ public class SamlClientController : ControllerBase
     private readonly ISamlClientService _samlClientService;
     private readonly ISender _mediator;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ICacheService _cache;
     private readonly ILocalizer _l;
+
+    private static readonly TimeSpan SamlLoginCodeLifetime = TimeSpan.FromMinutes(2);
 
     public SamlClientController(
         ISamlClientService samlClientService,
         ISender mediator,
         IIdEncryptionService idEncryption,
+        ICacheService cache,
         ILocalizer localizer
     )
     {
         _samlClientService = samlClientService;
         _mediator = mediator;
         _idEncryption = idEncryption;
+        _cache = cache;
         _l = localizer;
     }
 
@@ -73,7 +82,8 @@ public class SamlClientController : ControllerBase
     [HttpPost("acs/{providerId}")]
     [AllowAnonymous]
     public async Task<IActionResult> AssertionConsumerService(
-        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid providerId)
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid providerId,
+        CancellationToken ct)
     {
         string? relayState = null;
         try
@@ -126,23 +136,35 @@ public class SamlClientController : ControllerBase
             }
 
             var result = authResult.Value;
-            var subParams = "";
-            if (result.Type == "admin")
-            {
-                if (result.SubscriptionStatus != null)
-                    subParams += $"&subscription_status={Uri.EscapeDataString(result.SubscriptionStatus)}";
-                if (result.GracePhase != null)
-                    subParams += $"&grace_phase={Uri.EscapeDataString(result.GracePhase)}";
-                if (result.EditionName != null)
-                    subParams += $"&edition_name={Uri.EscapeDataString(result.EditionName)}";
-            }
+
+            // SECURITY: Never place access/refresh tokens in the browser-navigated redirect URL
+            // (browser history, access logs, CDN/proxy logs, Referer headers). Mint a short-lived,
+            // single-use opaque code bound to a random state value instead — the frontend exchanges
+            // it via POST Callback() to receive the JWTs in the response body, mirroring the OIDC
+            // authorization-code exchange pattern used by OidcClientController.
+            var code = Guid.NewGuid().ToString("N");
+            var exchangeState = Guid.NewGuid().ToString("N");
+            var cacheKey = $"saml-login-code:{code}";
+            await _cache.SetAsync(
+                cacheKey,
+                new global::Identity.Application.DTOs.Auth.SamlPendingLoginData
+                {
+                    State = exchangeState,
+                    AccessToken = result.AccessToken,
+                    RefreshToken = result.RefreshToken,
+                    Type = result.Type,
+                    SubscriptionStatus = result.SubscriptionStatus,
+                    GracePhase = result.GracePhase,
+                    EditionName = result.EditionName
+                },
+                SamlLoginCodeLifetime,
+                ct
+            );
 
             var successUrl = string.IsNullOrEmpty(relayState)
                 ? "/sso/saml/callback"
                 : relayState;
-            return Redirect(
-                $"{successUrl}?access_token={result.AccessToken}&refresh_token={result.RefreshToken}&type={result.Type}{subParams}"
-            );
+            return Redirect($"{successUrl}?code={code}&state={exchangeState}");
         }
         catch (Exception)
         {
@@ -154,4 +176,35 @@ public class SamlClientController : ControllerBase
             return Redirect($"{errorUrl}?error=saml_callback_failed");
         }
     }
+
+    /// <summary>
+    /// Redeems the short-lived, single-use code minted by <see cref="AssertionConsumerService"/>.
+    /// Returns the JWT access/refresh tokens in the response body only — never in a URL —
+    /// mirroring the OIDC callback exchange in <c>OidcClientController.Callback</c>.
+    /// </summary>
+    [HttpPost("callback")]
+    [AllowAnonymous]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> Callback([FromBody] SamlCallbackRequest request, CancellationToken ct)
+    {
+        var result = await _mediator.Send(new CompleteSamlLoginCommand(request.Code, request.State), ct);
+        if (!result.IsSuccess)
+            return BadRequest(new { error = result.Error.Message });
+
+        var authResult = result.Value;
+        return Ok(new
+        {
+            type = authResult.Type,
+            accessToken = authResult.AccessToken,
+            refreshToken = authResult.RefreshToken,
+            subscriptionStatus = authResult.SubscriptionStatus,
+            gracePhase = authResult.GracePhase,
+            editionName = authResult.EditionName
+        });
+    }
 }
+
+// ─── Request DTOs ────────────────────────────────────────
+
+public record SamlCallbackRequest(string Code, string State);
