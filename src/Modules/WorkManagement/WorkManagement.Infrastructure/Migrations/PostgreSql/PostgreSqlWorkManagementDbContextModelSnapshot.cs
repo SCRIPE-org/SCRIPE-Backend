@@ -42,7 +42,7 @@ namespace WorkManagement.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_InboxMessages_ProcessedOn");
 
-                    b.ToTable("inbox_messages", null, t =>
+                    b.ToTable("inbox_messages", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -87,7 +87,7 @@ namespace WorkManagement.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("outbox_messages", null, t =>
+                    b.ToTable("outbox_messages", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -187,7 +187,7 @@ namespace WorkManagement.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("OwnerEntityTypeKey", "OwnerEntityId");
 
-                    b.ToTable("WorkItems", (string)null);
+                    b.ToTable("work_items");
                 });
 #pragma warning restore 612, 618
         }
