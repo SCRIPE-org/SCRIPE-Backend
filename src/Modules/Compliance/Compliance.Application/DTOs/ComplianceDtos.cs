@@ -247,7 +247,8 @@ public record DataInventoryItemResponse(
     string DataCategory,
     bool IsAnonymizedOnErasure,
     bool IsIncludedInExport,
-    string LegalBasis
+    string LegalBasis,
+    bool IsGlobal
 );
 
 // ── Compliance Reports ────────────────────────────────────────────────────────

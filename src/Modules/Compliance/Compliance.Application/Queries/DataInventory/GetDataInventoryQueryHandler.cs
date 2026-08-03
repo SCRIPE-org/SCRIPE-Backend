@@ -25,7 +25,7 @@ public sealed class GetDataInventoryQueryHandler(
         var paged = items.Select(i => new DataInventoryItemResponse(
             enc.Encrypt(i.Id), i.ModuleName, i.EntityName, i.FieldName,
             i.Description, i.DataCategory, i.IsAnonymizedOnErasure,
-            i.IsIncludedInExport, i.LegalBasis
+            i.IsIncludedInExport, i.LegalBasis, i.TenantId == null
         )).ToList();
 
         return Result.Success<object>(new
