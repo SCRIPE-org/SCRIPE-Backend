@@ -26,23 +26,23 @@ namespace Hrms.Infrastructure.Migrations.Oracle
                 {
                     b.Property<Guid>("EventId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("EVENTID");
+                        .HasColumnName("EVENT_ID");
 
                     b.Property<string>("HandlerName")
                         .HasMaxLength(500)
                         .HasColumnType("VARCHAR2(500)")
-                        .HasColumnName("HANDLERNAME");
+                        .HasColumnName("HANDLER_NAME");
 
                     b.Property<DateTime>("ProcessedOn")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("PROCESSEDON");
+                        .HasColumnName("PROCESSED_ON");
 
                     b.HasKey("EventId", "HandlerName");
 
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_InboxMessages_ProcessedOn");
 
-                    b.ToTable("INBOXMESSAGES", null, t =>
+                    b.ToTable("INBOX_MESSAGES", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -66,15 +66,15 @@ namespace Hrms.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime>("OccurredOn")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("OCCURREDON");
+                        .HasColumnName("OCCURRED_ON");
 
                     b.Property<DateTime?>("ProcessedOn")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("PROCESSEDON");
+                        .HasColumnName("PROCESSED_ON");
 
                     b.Property<int>("RetryCount")
                         .HasColumnType("NUMBER(10)")
-                        .HasColumnName("RETRYCOUNT");
+                        .HasColumnName("RETRY_COUNT");
 
                     b.Property<string>("Type")
                         .IsRequired()
@@ -87,7 +87,7 @@ namespace Hrms.Infrastructure.Migrations.Oracle
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("OUTBOXMESSAGES", null, t =>
+                    b.ToTable("OUTBOX_MESSAGES", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -102,35 +102,35 @@ namespace Hrms.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<DateTime?>("ExpiresOn")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("EXPIRESON");
+                        .HasColumnName("EXPIRES_ON");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime>("IssuedOn")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("ISSUEDON");
+                        .HasColumnName("ISSUED_ON");
 
                     b.Property<string>("Issuer")
                         .HasMaxLength(200)
@@ -139,11 +139,11 @@ namespace Hrms.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -159,17 +159,17 @@ namespace Hrms.Infrastructure.Migrations.Oracle
                     b.Property<string>("StaffMemberId")
                         .IsRequired()
                         .HasColumnType("CLOB")
-                        .HasColumnName("STAFFMEMBERID");
+                        .HasColumnName("STAFF_MEMBER_ID");
 
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANTID");
+                        .HasColumnName("TENANT_ID");
 
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("Certifications", (string)null);
+                    b.ToTable("CERTIFICATIONS");
                 });
 
             modelBuilder.Entity("Hrms.Domain.Entities.EmploymentRecord", b =>
@@ -181,44 +181,44 @@ namespace Hrms.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("EmploymentType")
                         .IsRequired()
                         .HasColumnType("CLOB")
-                        .HasColumnName("EMPLOYMENTTYPE");
+                        .HasColumnName("EMPLOYMENT_TYPE");
 
                     b.Property<DateTime?>("EndDate")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("ENDDATE");
+                        .HasColumnName("END_DATE");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -228,21 +228,21 @@ namespace Hrms.Infrastructure.Migrations.Oracle
                     b.Property<string>("StaffMemberId")
                         .IsRequired()
                         .HasColumnType("CLOB")
-                        .HasColumnName("STAFFMEMBERID");
+                        .HasColumnName("STAFF_MEMBER_ID");
 
                     b.Property<DateTime>("StartDate")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("STARTDATE");
+                        .HasColumnName("START_DATE");
 
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANTID");
+                        .HasColumnName("TENANT_ID");
 
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("EmploymentRecords", (string)null);
+                    b.ToTable("EMPLOYMENT_RECORDS");
                 });
 
             modelBuilder.Entity("Hrms.Domain.Entities.Qualification", b =>
@@ -254,23 +254,23 @@ namespace Hrms.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime?>("AwardedOn")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("AWARDEDON");
+                        .HasColumnName("AWARDED_ON");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("Institution")
                         .HasMaxLength(200)
@@ -279,19 +279,19 @@ namespace Hrms.Infrastructure.Migrations.Oracle
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -301,11 +301,11 @@ namespace Hrms.Infrastructure.Migrations.Oracle
                     b.Property<string>("StaffMemberId")
                         .IsRequired()
                         .HasColumnType("CLOB")
-                        .HasColumnName("STAFFMEMBERID");
+                        .HasColumnName("STAFF_MEMBER_ID");
 
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANTID");
+                        .HasColumnName("TENANT_ID");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -317,7 +317,7 @@ namespace Hrms.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("Qualifications", (string)null);
+                    b.ToTable("QUALIFICATIONS");
                 });
 
             modelBuilder.Entity("Hrms.Domain.Entities.StaffAssignment", b =>
@@ -330,39 +330,39 @@ namespace Hrms.Infrastructure.Migrations.Oracle
                     b.Property<string>("AssignmentType")
                         .IsRequired()
                         .HasColumnType("CLOB")
-                        .HasColumnName("ASSIGNMENTTYPE");
+                        .HasColumnName("ASSIGNMENT_TYPE");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -372,30 +372,30 @@ namespace Hrms.Infrastructure.Migrations.Oracle
                     b.Property<string>("OrganizationUnitId")
                         .IsRequired()
                         .HasColumnType("CLOB")
-                        .HasColumnName("ORGANIZATIONUNITID");
+                        .HasColumnName("ORGANIZATION_UNIT_ID");
 
                     b.Property<string>("StaffMemberId")
                         .IsRequired()
                         .HasColumnType("CLOB")
-                        .HasColumnName("STAFFMEMBERID");
+                        .HasColumnName("STAFF_MEMBER_ID");
 
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANTID");
+                        .HasColumnName("TENANT_ID");
 
                     b.Property<DateTime>("ValidFrom")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("VALIDFROM");
+                        .HasColumnName("VALID_FROM");
 
                     b.Property<DateTime?>("ValidTo")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("VALIDTO");
+                        .HasColumnName("VALID_TO");
 
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("StaffAssignments", (string)null);
+                    b.ToTable("STAFF_ASSIGNMENTS");
                 });
 
             modelBuilder.Entity("Hrms.Domain.Entities.StaffAvailability", b =>
@@ -407,48 +407,48 @@ namespace Hrms.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<int>("DayOfWeek")
                         .HasColumnType("NUMBER(10)")
-                        .HasColumnName("DAYOFWEEK");
+                        .HasColumnName("DAY_OF_WEEK");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("EndTime")
                         .IsRequired()
                         .HasColumnType("CLOB")
-                        .HasColumnName("ENDTIME");
+                        .HasColumnName("END_TIME");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsAvailable")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISAVAILABLE");
+                        .HasColumnName("IS_AVAILABLE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -458,22 +458,22 @@ namespace Hrms.Infrastructure.Migrations.Oracle
                     b.Property<string>("StaffMemberId")
                         .IsRequired()
                         .HasColumnType("CLOB")
-                        .HasColumnName("STAFFMEMBERID");
+                        .HasColumnName("STAFF_MEMBER_ID");
 
                     b.Property<string>("StartTime")
                         .IsRequired()
                         .HasColumnType("CLOB")
-                        .HasColumnName("STARTTIME");
+                        .HasColumnName("START_TIME");
 
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANTID");
+                        .HasColumnName("TENANT_ID");
 
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("StaffAvailabilities", (string)null);
+                    b.ToTable("STAFF_AVAILABILITIES");
                 });
 
             modelBuilder.Entity("Hrms.Domain.Entities.StaffCompetency", b =>
@@ -487,31 +487,31 @@ namespace Hrms.Infrastructure.Migrations.Oracle
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("VARCHAR2(200)")
-                        .HasColumnName("COMPETENCYNAME");
+                        .HasColumnName("COMPETENCY_NAME");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<string>("Level")
                         .IsRequired()
@@ -520,11 +520,11 @@ namespace Hrms.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -534,17 +534,17 @@ namespace Hrms.Infrastructure.Migrations.Oracle
                     b.Property<string>("StaffMemberId")
                         .IsRequired()
                         .HasColumnType("CLOB")
-                        .HasColumnName("STAFFMEMBERID");
+                        .HasColumnName("STAFF_MEMBER_ID");
 
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANTID");
+                        .HasColumnName("TENANT_ID");
 
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("StaffCompetencies", (string)null);
+                    b.ToTable("STAFF_COMPETENCIES");
                 });
 
             modelBuilder.Entity("Hrms.Domain.Entities.StaffMember", b =>
@@ -556,19 +556,19 @@ namespace Hrms.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("Email")
                         .HasMaxLength(320)
@@ -579,38 +579,38 @@ namespace Hrms.Infrastructure.Migrations.Oracle
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("VARCHAR2(200)")
-                        .HasColumnName("FIRSTNAME");
+                        .HasColumnName("FIRST_NAME");
 
                     b.Property<Guid?>("IdentityUserId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("IDENTITYUSERID");
+                        .HasColumnName("IDENTITY_USER_ID");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<string>("JobTitle")
                         .HasMaxLength(200)
                         .HasColumnType("VARCHAR2(200)")
-                        .HasColumnName("JOBTITLE");
+                        .HasColumnName("JOB_TITLE");
 
                     b.Property<string>("LastName")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("VARCHAR2(200)")
-                        .HasColumnName("LASTNAME");
+                        .HasColumnName("LAST_NAME");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -619,13 +619,13 @@ namespace Hrms.Infrastructure.Migrations.Oracle
 
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANTID");
+                        .HasColumnName("TENANT_ID");
 
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("StaffMembers", (string)null);
+                    b.ToTable("STAFF_MEMBERS");
                 });
 #pragma warning restore 612, 618
         }
