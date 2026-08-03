@@ -16,6 +16,7 @@ using Entity = PartyKernel.Domain.Entities.PartyRelationship;
 public sealed class CreatePartyRelationshipCommandHandlerTests
 {
     private readonly IPartyRelationshipRepository _repository = Substitute.For<IPartyRelationshipRepository>();
+    private readonly IPartyRepository _partyRepository = Substitute.For<IPartyRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IPartyKernelUnitOfWork _unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
@@ -24,7 +25,11 @@ public sealed class CreatePartyRelationshipCommandHandlerTests
 
     public CreatePartyRelationshipCommandHandlerTests()
     {
-        _handler = new CreatePartyRelationshipCommandHandler(_repository, _idEncryption, _unitOfWork, _l, _currentUser);
+        // Default: any queried party resolves as a valid, same-tenant party so existing
+        // happy-path tests below (which use inline Guid.NewGuid() ids) keep passing.
+        _partyRepository.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(callInfo => new Party { Id = callInfo.Arg<Guid>() });
+        _handler = new CreatePartyRelationshipCommandHandler(_repository, _partyRepository, _idEncryption, _unitOfWork, _l, _currentUser);
     }
 
     [Fact]
@@ -66,5 +71,83 @@ public sealed class CreatePartyRelationshipCommandHandlerTests
         result.IsSuccess.Should().BeTrue();
         captured.Should().NotBeNull();
         captured!.TenantId.Should().Be(tenantId);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnNotFound_WhenSourcePartyDoesNotExist()
+    {
+        // Recovery: SourcePartyId/TargetPartyId were previously assigned with
+        // zero existence/tenant check.
+        var sourcePartyId = Guid.NewGuid();
+        var targetPartyId = Guid.NewGuid();
+        var command = new CreatePartyRelationshipCommand(sourcePartyId, targetPartyId, PartyRelationshipType.Guardian, DateTime.UtcNow, null);
+        _partyRepository.GetByIdAsync(sourcePartyId, Arg.Any<CancellationToken>()).Returns((Party?)null);
+        _l.NotFound(Arg.Any<string>()).Returns("Not found");
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnNotFound_WhenSourcePartyBelongsToAnotherTenant()
+    {
+        // A cross-tenant source party is invisible to the tenant-scoped repository query, so
+        // it surfaces identically to a nonexistent id: GetByIdAsync returns null. Target side
+        // resolves via the constructor default (valid), proving source-side rejection is
+        // independent of the target side.
+        var sourcePartyId = Guid.NewGuid();
+        var targetPartyId = Guid.NewGuid();
+        var command = new CreatePartyRelationshipCommand(sourcePartyId, targetPartyId, PartyRelationshipType.Guardian, DateTime.UtcNow, null);
+        _partyRepository.GetByIdAsync(sourcePartyId, Arg.Any<CancellationToken>()).Returns((Party?)null);
+        _l.NotFound(Arg.Any<string>()).Returns("Not found");
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnNotFound_WhenTargetPartyDoesNotExist()
+    {
+        // Source side resolves via the constructor default (valid), proving the rejection is
+        // caused specifically by the target party check, independent of the source side.
+        var sourcePartyId = Guid.NewGuid();
+        var targetPartyId = Guid.NewGuid();
+        var command = new CreatePartyRelationshipCommand(sourcePartyId, targetPartyId, PartyRelationshipType.Guardian, DateTime.UtcNow, null);
+        _partyRepository.GetByIdAsync(targetPartyId, Arg.Any<CancellationToken>()).Returns((Party?)null);
+        _l.NotFound(Arg.Any<string>()).Returns("Not found");
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnNotFound_WhenTargetPartyBelongsToAnotherTenant()
+    {
+        // A cross-tenant target party is invisible to the tenant-scoped repository query, so
+        // it surfaces identically to a nonexistent id: GetByIdAsync returns null.
+        var sourcePartyId = Guid.NewGuid();
+        var targetPartyId = Guid.NewGuid();
+        var command = new CreatePartyRelationshipCommand(sourcePartyId, targetPartyId, PartyRelationshipType.Guardian, DateTime.UtcNow, null);
+        _partyRepository.GetByIdAsync(targetPartyId, Arg.Any<CancellationToken>()).Returns((Party?)null);
+        _l.NotFound(Arg.Any<string>()).Returns("Not found");
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

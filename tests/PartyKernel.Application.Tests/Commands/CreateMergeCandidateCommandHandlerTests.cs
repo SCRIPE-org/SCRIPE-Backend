@@ -16,6 +16,7 @@ using Entity = PartyKernel.Domain.Entities.MergeCandidate;
 public sealed class CreateMergeCandidateCommandHandlerTests
 {
     private readonly IMergeCandidateRepository _repository = Substitute.For<IMergeCandidateRepository>();
+    private readonly IPartyRepository _partyRepository = Substitute.For<IPartyRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IPartyKernelUnitOfWork _unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
@@ -24,7 +25,11 @@ public sealed class CreateMergeCandidateCommandHandlerTests
 
     public CreateMergeCandidateCommandHandlerTests()
     {
-        _handler = new CreateMergeCandidateCommandHandler(_repository, _idEncryption, _unitOfWork, _l, _currentUser);
+        // Default: any queried party resolves as a valid, same-tenant party so existing
+        // happy-path tests below (which use inline Guid.NewGuid() ids) keep passing.
+        _partyRepository.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(callInfo => new Party { Id = callInfo.Arg<Guid>() });
+        _handler = new CreateMergeCandidateCommandHandler(_repository, _partyRepository, _idEncryption, _unitOfWork, _l, _currentUser);
     }
 
     [Fact]
@@ -56,5 +61,83 @@ public sealed class CreateMergeCandidateCommandHandlerTests
         result.IsSuccess.Should().BeTrue();
         captured.Should().NotBeNull();
         captured!.TenantId.Should().Be(tenantId);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnNotFound_WhenPrimaryPartyDoesNotExist()
+    {
+        // Recovery: PrimaryPartyId/DuplicatePartyId were previously assigned with
+        // zero existence/tenant check.
+        var primaryPartyId = Guid.NewGuid();
+        var duplicatePartyId = Guid.NewGuid();
+        var command = new CreateMergeCandidateCommand(primaryPartyId, duplicatePartyId, MergeCandidateStatus.Pending, 87.4m, "Matching phone and DOB");
+        _partyRepository.GetByIdAsync(primaryPartyId, Arg.Any<CancellationToken>()).Returns((Party?)null);
+        _l.NotFound(Arg.Any<string>()).Returns("Not found");
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnNotFound_WhenPrimaryPartyBelongsToAnotherTenant()
+    {
+        // A cross-tenant primary party is invisible to the tenant-scoped repository query, so
+        // it surfaces identically to a nonexistent id: GetByIdAsync returns null. Duplicate
+        // side resolves via the constructor default (valid), proving primary-side rejection
+        // is independent of the duplicate side.
+        var primaryPartyId = Guid.NewGuid();
+        var duplicatePartyId = Guid.NewGuid();
+        var command = new CreateMergeCandidateCommand(primaryPartyId, duplicatePartyId, MergeCandidateStatus.Pending, 87.4m, "Matching phone and DOB");
+        _partyRepository.GetByIdAsync(primaryPartyId, Arg.Any<CancellationToken>()).Returns((Party?)null);
+        _l.NotFound(Arg.Any<string>()).Returns("Not found");
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnNotFound_WhenDuplicatePartyDoesNotExist()
+    {
+        // Primary side resolves via the constructor default (valid), proving the rejection is
+        // caused specifically by the duplicate party check, independent of the primary side.
+        var primaryPartyId = Guid.NewGuid();
+        var duplicatePartyId = Guid.NewGuid();
+        var command = new CreateMergeCandidateCommand(primaryPartyId, duplicatePartyId, MergeCandidateStatus.Pending, 87.4m, "Matching phone and DOB");
+        _partyRepository.GetByIdAsync(duplicatePartyId, Arg.Any<CancellationToken>()).Returns((Party?)null);
+        _l.NotFound(Arg.Any<string>()).Returns("Not found");
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnNotFound_WhenDuplicatePartyBelongsToAnotherTenant()
+    {
+        // A cross-tenant duplicate party is invisible to the tenant-scoped repository query,
+        // so it surfaces identically to a nonexistent id: GetByIdAsync returns null.
+        var primaryPartyId = Guid.NewGuid();
+        var duplicatePartyId = Guid.NewGuid();
+        var command = new CreateMergeCandidateCommand(primaryPartyId, duplicatePartyId, MergeCandidateStatus.Pending, 87.4m, "Matching phone and DOB");
+        _partyRepository.GetByIdAsync(duplicatePartyId, Arg.Any<CancellationToken>()).Returns((Party?)null);
+        _l.NotFound(Arg.Any<string>()).Returns("Not found");
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

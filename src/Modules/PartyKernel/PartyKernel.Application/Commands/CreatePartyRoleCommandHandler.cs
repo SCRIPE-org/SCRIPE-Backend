@@ -15,6 +15,7 @@ namespace PartyKernel.Application.Commands;
 public sealed class CreatePartyRoleCommandHandler : IRequestHandler<CreatePartyRoleCommand, Result<string>>
 {
     private readonly IPartyRoleRepository _repository;
+    private readonly IPartyRepository _partyRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IPartyKernelUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
@@ -22,12 +23,14 @@ public sealed class CreatePartyRoleCommandHandler : IRequestHandler<CreatePartyR
 
     public CreatePartyRoleCommandHandler(
         IPartyRoleRepository repository,
+        IPartyRepository partyRepository,
         IIdEncryptionService idEncryption,
         IPartyKernelUnitOfWork unitOfWork,
         ILocalizer localizer,
         ICurrentUser currentUser)
     {
         _repository = repository;
+        _partyRepository = partyRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
@@ -36,6 +39,12 @@ public sealed class CreatePartyRoleCommandHandler : IRequestHandler<CreatePartyR
 
     public async Task<Result<string>> Handle(CreatePartyRoleCommand request, CancellationToken ct)
     {
+        var party = await _partyRepository.GetByIdAsync(request.PartyId, ct);
+        if (party == null || party.IsDeleted)
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("party"));
+        }
+
         var entity = new PartyRole
         {
             TenantId = _currentUser.TenantId,

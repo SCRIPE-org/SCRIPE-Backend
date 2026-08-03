@@ -15,6 +15,7 @@ namespace PartyKernel.Application.Commands;
 public sealed class CreatePartyRelationshipCommandHandler : IRequestHandler<CreatePartyRelationshipCommand, Result<string>>
 {
     private readonly IPartyRelationshipRepository _repository;
+    private readonly IPartyRepository _partyRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IPartyKernelUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
@@ -22,12 +23,14 @@ public sealed class CreatePartyRelationshipCommandHandler : IRequestHandler<Crea
 
     public CreatePartyRelationshipCommandHandler(
         IPartyRelationshipRepository repository,
+        IPartyRepository partyRepository,
         IIdEncryptionService idEncryption,
         IPartyKernelUnitOfWork unitOfWork,
         ILocalizer localizer,
         ICurrentUser currentUser)
     {
         _repository = repository;
+        _partyRepository = partyRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
@@ -36,6 +39,18 @@ public sealed class CreatePartyRelationshipCommandHandler : IRequestHandler<Crea
 
     public async Task<Result<string>> Handle(CreatePartyRelationshipCommand request, CancellationToken ct)
     {
+        var sourceParty = await _partyRepository.GetByIdAsync(request.SourcePartyId, ct);
+        if (sourceParty == null || sourceParty.IsDeleted)
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("party"));
+        }
+
+        var targetParty = await _partyRepository.GetByIdAsync(request.TargetPartyId, ct);
+        if (targetParty == null || targetParty.IsDeleted)
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("party"));
+        }
+
         var entity = new PartyRelationship
         {
             TenantId = _currentUser.TenantId,

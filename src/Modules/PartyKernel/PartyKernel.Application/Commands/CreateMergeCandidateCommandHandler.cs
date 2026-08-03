@@ -15,6 +15,7 @@ namespace PartyKernel.Application.Commands;
 public sealed class CreateMergeCandidateCommandHandler : IRequestHandler<CreateMergeCandidateCommand, Result<string>>
 {
     private readonly IMergeCandidateRepository _repository;
+    private readonly IPartyRepository _partyRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IPartyKernelUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
@@ -22,12 +23,14 @@ public sealed class CreateMergeCandidateCommandHandler : IRequestHandler<CreateM
 
     public CreateMergeCandidateCommandHandler(
         IMergeCandidateRepository repository,
+        IPartyRepository partyRepository,
         IIdEncryptionService idEncryption,
         IPartyKernelUnitOfWork unitOfWork,
         ILocalizer localizer,
         ICurrentUser currentUser)
     {
         _repository = repository;
+        _partyRepository = partyRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
@@ -36,6 +39,18 @@ public sealed class CreateMergeCandidateCommandHandler : IRequestHandler<CreateM
 
     public async Task<Result<string>> Handle(CreateMergeCandidateCommand request, CancellationToken ct)
     {
+        var primaryParty = await _partyRepository.GetByIdAsync(request.PrimaryPartyId, ct);
+        if (primaryParty == null || primaryParty.IsDeleted)
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("party"));
+        }
+
+        var duplicateParty = await _partyRepository.GetByIdAsync(request.DuplicatePartyId, ct);
+        if (duplicateParty == null || duplicateParty.IsDeleted)
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("party"));
+        }
+
         var entity = new MergeCandidate
         {
             TenantId = _currentUser.TenantId,
