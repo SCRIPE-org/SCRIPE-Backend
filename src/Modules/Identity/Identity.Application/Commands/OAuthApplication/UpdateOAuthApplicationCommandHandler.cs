@@ -44,6 +44,16 @@ public sealed class UpdateOAuthApplicationCommandHandler
             return Result.Failure(Error.NotFound("NotFound", _l.NotFound("oauthApplication")));
         var id = idDecrypted.Value;
 
+        // Tenant-ownership guard MUST run before touching OpenIddict's own store: OpenIddict's
+        // application manager has no tenant column of its own (the tenant tag lives only inside
+        // an opaque JSON Properties blob, invisible to BaseDbContext's tenant filter), so
+        // FindByIdAsync/UpdateAsync below would otherwise mutate ANY tenant's live OAuth client
+        // (redirect URIs, PKCE, consent) -- our own mirror table IS correctly tenant-filtered and
+        // must gate the whole operation, not just its own sync step at the end.
+        var customApp = await _repository.GetByIdAsync(id, ct);
+        if (customApp == null)
+            return Result.Failure(Error.NotFound("NotFound", _l.NotFound("oauthApplication")));
+
         // Find the application in OpenIddict
         var application = await _applicationManager.FindByIdAsync(id.ToString(), ct);
         if (application == null)
@@ -187,43 +197,39 @@ public sealed class UpdateOAuthApplicationCommandHandler
         // Let OpenIddict update the application
         await _applicationManager.UpdateAsync(application, descriptor, ct);
 
-        // Sync with domain entity
-        var customApp = await _repository.GetByIdAsync(id, ct);
-        if (customApp != null)
-        {
-            if (request.DisplayName != null)
-                customApp.DisplayName = request.DisplayName;
-            if (request.RedirectUrisJson != null)
-                customApp.RedirectUrisJson = request.RedirectUrisJson;
-            if (request.PostLogoutRedirectUrisJson != null)
-                customApp.PostLogoutRedirectUrisJson = request.PostLogoutRedirectUrisJson;
-            if (request.AllowedScopes != null)
-                customApp.AllowedScopes = request.AllowedScopes;
-            if (request.AllowedGrantTypes != null)
-                customApp.AllowedGrantTypes = request.AllowedGrantTypes;
-            if (request.Protocol != null)
-                customApp.Protocol = request.Protocol;
-            if (request.RequireConsent.HasValue)
-                customApp.RequireConsent = request.RequireConsent.Value;
-            if (request.RequirePkce.HasValue)
-                customApp.RequirePkce = request.RequirePkce.Value;
-            if (request.LogoUri != null)
-                customApp.LogoUri = request.LogoUri;
-            if (request.Description != null)
-                customApp.Description = request.Description;
-            if (request.AccessTokenLifetimeMinutes.HasValue)
-                customApp.AccessTokenLifetimeMinutes = request.AccessTokenLifetimeMinutes.Value;
-            if (request.RefreshTokenLifetimeDays.HasValue)
-                customApp.RefreshTokenLifetimeDays = request.RefreshTokenLifetimeDays.Value;
-            if (request.SamlSpEntityId != null)
-                customApp.SamlSpEntityId = request.SamlSpEntityId;
-            if (request.SamlAcsUrl != null)
-                customApp.SamlAcsUrl = request.SamlAcsUrl;
-            if (request.SamlSpCertificate != null)
-                customApp.SamlSpCertificate = request.SamlSpCertificate;
+        // Sync with domain entity (already loaded and tenant-verified above)
+        if (request.DisplayName != null)
+            customApp.DisplayName = request.DisplayName;
+        if (request.RedirectUrisJson != null)
+            customApp.RedirectUrisJson = request.RedirectUrisJson;
+        if (request.PostLogoutRedirectUrisJson != null)
+            customApp.PostLogoutRedirectUrisJson = request.PostLogoutRedirectUrisJson;
+        if (request.AllowedScopes != null)
+            customApp.AllowedScopes = request.AllowedScopes;
+        if (request.AllowedGrantTypes != null)
+            customApp.AllowedGrantTypes = request.AllowedGrantTypes;
+        if (request.Protocol != null)
+            customApp.Protocol = request.Protocol;
+        if (request.RequireConsent.HasValue)
+            customApp.RequireConsent = request.RequireConsent.Value;
+        if (request.RequirePkce.HasValue)
+            customApp.RequirePkce = request.RequirePkce.Value;
+        if (request.LogoUri != null)
+            customApp.LogoUri = request.LogoUri;
+        if (request.Description != null)
+            customApp.Description = request.Description;
+        if (request.AccessTokenLifetimeMinutes.HasValue)
+            customApp.AccessTokenLifetimeMinutes = request.AccessTokenLifetimeMinutes.Value;
+        if (request.RefreshTokenLifetimeDays.HasValue)
+            customApp.RefreshTokenLifetimeDays = request.RefreshTokenLifetimeDays.Value;
+        if (request.SamlSpEntityId != null)
+            customApp.SamlSpEntityId = request.SamlSpEntityId;
+        if (request.SamlAcsUrl != null)
+            customApp.SamlAcsUrl = request.SamlAcsUrl;
+        if (request.SamlSpCertificate != null)
+            customApp.SamlSpCertificate = request.SamlSpCertificate;
 
-            _repository.Update(customApp);
-        }
+        _repository.Update(customApp);
 
         await _unitOfWork.SaveChangesAsync(ct);
 
