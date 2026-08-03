@@ -42,7 +42,7 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_InboxMessages_ProcessedOn");
 
-                    b.ToTable("inbox_messages", null, t =>
+                    b.ToTable("inbox_messages", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -87,7 +87,7 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("outbox_messages", null, t =>
+                    b.ToTable("outbox_messages", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -188,7 +188,7 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId", "EntityTypeKey", "Key")
                         .IsUnique();
 
-                    b.ToTable("CustomFields", (string)null);
+                    b.ToTable("custom_fields");
                 });
 #pragma warning restore 612, 618
         }
