@@ -581,8 +581,8 @@ namespace Hrms.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(200)")
                         .HasColumnName("first_name");
 
-                    b.Property<string>("IdentityUserId")
-                        .HasColumnType("text")
+                    b.Property<Guid?>("IdentityUserId")
+                        .HasColumnType("uuid")
                         .HasColumnName("identity_user_id");
 
                     b.Property<bool>("IsActive")

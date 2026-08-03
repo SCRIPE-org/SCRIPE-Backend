@@ -581,8 +581,8 @@ namespace Hrms.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(200)")
                         .HasColumnName("FIRSTNAME");
 
-                    b.Property<string>("IdentityUserId")
-                        .HasColumnType("CLOB")
+                    b.Property<Guid?>("IdentityUserId")
+                        .HasColumnType("RAW(16)")
                         .HasColumnName("IDENTITYUSERID");
 
                     b.Property<bool>("IsActive")
