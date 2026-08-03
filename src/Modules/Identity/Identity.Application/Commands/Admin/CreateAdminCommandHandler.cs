@@ -8,6 +8,7 @@ using AstraFlow.Mediator;
 using Core.Application.Settings;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
+using Identity.Application.Commands;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -148,11 +149,18 @@ public sealed class CreateAdminCommandHandler : IRequestHandler<CreateAdminComma
             }
 
             roleIds = roleIds.Distinct().ToList();
-            var existingRoleIds = await _roleRepository.GetExistingIdsAsync(roleIds, ct);
-            if (existingRoleIds.Count != roleIds.Count)
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
-            }
+
+            // SECURITY: existence + SYSTEM_SUPER_ADMIN exclusivity + tenant-compatibility --
+            // mirrors the checks AssignRoleToAdminCommandHandler applies when assigning a role
+            // to an EXISTING admin. Without this, any caller holding the ordinary admins.create
+            // permission could directly link SYSTEM_SUPER_ADMIN (TenantId=null, so it always
+            // resolves as "existing" regardless of the caller's own tenant scope) to a
+            // brand-new admin, or link a role belonging to a different tenant than this new
+            // admin's own request.TenantId.
+            var roleValidation = await RoleAssignabilityGuard.ValidateRoleIdsAsync(
+                _roleRepository, roleIds, request.TenantId, _l, ct);
+            if (roleValidation.IsFailure)
+                return roleValidation.Error;
         }
 
         // ===== VALIDATE ALL GROUPS EXIST =====
@@ -169,11 +177,12 @@ public sealed class CreateAdminCommandHandler : IRequestHandler<CreateAdminComma
             }
 
             groupIds = groupIds.Distinct().ToList();
-            var existingGroupIds = await _userGroupRepository.GetExistingIdsAsync(groupIds, ct);
-            if (existingGroupIds.Count != groupIds.Count)
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("userGroup"));
-            }
+
+            // SECURITY: existence + tenant-compatibility, same reasoning as the role check above.
+            var groupValidation = await RoleAssignabilityGuard.ValidateUserGroupIdsAsync(
+                _userGroupRepository, groupIds, request.TenantId, _l, ct);
+            if (groupValidation.IsFailure)
+                return groupValidation.Error;
         }
 
         // ===== VALIDATE USERNAME =====

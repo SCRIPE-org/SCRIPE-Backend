@@ -4,6 +4,7 @@ using Core.Application.Localization;
 using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
+using Identity.Application.Commands;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.UserGroup;
@@ -21,6 +22,7 @@ public sealed class CreateUserGroupForMyTenantCommandHandler
     : IRequestHandler<CreateUserGroupForMyTenantCommand, Result<string>>
 {
     private readonly IUserGroupRepository _repo;
+    private readonly IRoleRepository _roleRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ITenantQuotaService _quotaService;
     private readonly ICurrentUser _currentUser;
@@ -29,6 +31,7 @@ public sealed class CreateUserGroupForMyTenantCommandHandler
 
     public CreateUserGroupForMyTenantCommandHandler(
         IUserGroupRepository repo,
+        IRoleRepository roleRepository,
         IIdentityUnitOfWork unitOfWork,
         ITenantQuotaService quotaService,
         ICurrentUser currentUser,
@@ -37,6 +40,7 @@ public sealed class CreateUserGroupForMyTenantCommandHandler
     )
     {
         _repo = repo;
+        _roleRepository = roleRepository;
         _unitOfWork = unitOfWork;
         _quotaService = quotaService;
         _currentUser = currentUser;
@@ -60,6 +64,17 @@ public sealed class CreateUserGroupForMyTenantCommandHandler
                 _l["entity.alreadyExists", new { entity = "Code" }]
             );
         }
+
+        var roleIds = (request.RoleIds ?? [])
+            .Select(id => _idEncryption.TryDecrypt(id))
+            .Where(id => id.HasValue && id.Value != Guid.Empty)
+            .Select(id => id!.Value)
+            .ToList();
+
+        var roleValidation = await RoleAssignabilityGuard.ValidateRoleIdsAsync(
+            _roleRepository, roleIds, tenantId, _l, ct);
+        if (roleValidation.IsFailure)
+            return roleValidation.Error;
 
         // ===== QUOTA CHECK + CREATE (Transaction with execution strategy support) =====
         var txResult = await _unitOfWork.ExecuteInTransactionAsync<Result<string>>(async (cancellationToken) =>
@@ -88,16 +103,8 @@ public sealed class CreateUserGroupForMyTenantCommandHandler
 
             await _repo.AddAsync(group, cancellationToken);
 
-            // Process roles
-            if (request.RoleIds != null && request.RoleIds.Count > 0)
-            {
-                var roleIds = request
-                    .RoleIds.Select(id => _idEncryption.TryDecrypt(id))
-                    .Where(id => id.HasValue && id.Value != Guid.Empty)
-                    .Select(id => id!.Value)
-                    .ToList();
+            if (roleIds.Count > 0)
                 await _repo.SetRolesAsync(group.Id, roleIds, cancellationToken);
-            }
 
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 

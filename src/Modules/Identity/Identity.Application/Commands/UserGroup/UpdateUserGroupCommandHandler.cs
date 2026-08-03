@@ -4,6 +4,7 @@ using Core.Application.Localization;
 using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
+using Identity.Application.Commands;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.UserGroup;
@@ -26,18 +27,21 @@ namespace Identity.Application.Commands.UserGroup;
 public sealed class UpdateUserGroupCommandHandler : IRequestHandler<UpdateUserGroupCommand, Result>
 {
     private readonly IUserGroupRepository _repo;
+    private readonly IRoleRepository _roleRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
 
     public UpdateUserGroupCommandHandler(
         IUserGroupRepository repo,
+        IRoleRepository roleRepository,
         IIdentityUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption,
         ILocalizer localizer
     )
     {
         _repo = repo;
+        _roleRepository = roleRepository;
         _unitOfWork = unitOfWork;
         _idEncryption = idEncryption;
         _l = localizer;
@@ -66,8 +70,6 @@ public sealed class UpdateUserGroupCommandHandler : IRequestHandler<UpdateUserGr
         group.DescriptionAr = request.DescriptionAr;
         group.IsActive = request.IsActive;
 
-        _repo.Update(group);
-
         // Process roles
         if (request.RoleIds != null)
         {
@@ -76,7 +78,19 @@ public sealed class UpdateUserGroupCommandHandler : IRequestHandler<UpdateUserGr
                 .Where(rid => rid.HasValue && rid.Value != Guid.Empty)
                 .Select(rid => rid!.Value)
                 .ToList();
-            await _repo.SetRolesAsync(group.Id, roleIds, ct);
+
+            var roleValidation = await RoleAssignabilityGuard.ValidateRoleIdsAsync(
+                _roleRepository, roleIds, group.TenantId, _l, ct);
+            if (roleValidation.IsFailure)
+                return roleValidation.Error;
+
+            _repo.Update(group);
+            if (roleIds.Count > 0)
+                await _repo.SetRolesAsync(group.Id, roleIds, ct);
+        }
+        else
+        {
+            _repo.Update(group);
         }
 
         await _unitOfWork.SaveChangesAsync(ct);

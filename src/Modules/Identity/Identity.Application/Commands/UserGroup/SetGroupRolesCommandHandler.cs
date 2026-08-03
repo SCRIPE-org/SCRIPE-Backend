@@ -4,6 +4,7 @@ using Core.Application.Localization;
 using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
+using Identity.Application.Commands;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.UserGroup;
@@ -20,16 +21,19 @@ namespace Identity.Application.Commands.UserGroup;
 public sealed class SetGroupRolesCommandHandler : IRequestHandler<SetGroupRolesCommand, Result>
 {
     private readonly IUserGroupRepository _repo;
+    private readonly IRoleRepository _roleRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
 
     public SetGroupRolesCommandHandler(
         IUserGroupRepository repo,
+        IRoleRepository roleRepository,
         IIdEncryptionService idEncryption,
         ILocalizer localizer
     )
     {
         _repo = repo;
+        _roleRepository = roleRepository;
         _idEncryption = idEncryption;
         _l = localizer;
     }
@@ -56,6 +60,11 @@ public sealed class SetGroupRolesCommandHandler : IRequestHandler<SetGroupRolesC
             .Where(id => id.HasValue && id.Value != Guid.Empty)
             .Select(id => id!.Value)
             .ToList();
+
+        var roleValidation = await RoleAssignabilityGuard.ValidateRoleIdsAsync(
+            _roleRepository, roleIds, group.TenantId, _l, ct);
+        if (roleValidation.IsFailure)
+            return roleValidation.Error;
 
         await _repo.SetRolesAsync(groupId, roleIds, ct);
 

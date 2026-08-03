@@ -60,18 +60,22 @@ public sealed class CreateAdminCommandHandlerTests
             .Returns(false);
         _adminRepository.GetByEmailAsync("admin@example.test", null, Arg.Any<CancellationToken>())
             .Returns((Admin?)null);
+        // request.TenantId defaults to null (system-level admin) in this test, so the
+        // referenced role/group must also be global (TenantId = null) to pass the new
+        // RoleAssignabilityGuard tenant-compatibility check.
         _roleRepository
-            .GetExistingIdsAsync(
+            .GetByIdsAsync(
                 Arg.Do<IEnumerable<Guid>>(ids => requestedRoleIds = ids.ToArray()),
                 Arg.Any<CancellationToken>()
             )
-            .Returns(new[] { roleId });
+            .Returns(new List<Role> { new() { Id = roleId, Code = "SOME_ROLE", TenantId = null } });
         _userGroupRepository
-            .GetExistingIdsAsync(
-                Arg.Do<IEnumerable<Guid>>(ids => requestedGroupIds = ids.ToArray()),
-                Arg.Any<CancellationToken>()
-            )
-            .Returns(new[] { groupId });
+            .GetByIdAsync(groupId, Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                requestedGroupIds = new[] { call.Arg<Guid>() };
+                return new Identity.Domain.Entities.UserGroup { Id = groupId, TenantId = null, NameEn = "G", NameAr = "G" };
+            });
         _adminRepository
             .AddAsync(
                 Arg.Do<Admin>(admin => createdAdmin = admin),
@@ -116,10 +120,87 @@ public sealed class CreateAdminCommandHandlerTests
         createdAdmin.AdminRoles.Single().RoleId.Should().Be(roleId);
         createdAdmin.AdminUserGroups.Should().ContainSingle();
         createdAdmin.AdminUserGroups.Single().UserGroupId.Should().Be(groupId);
-        await _roleRepository.DidNotReceive()
-            .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
-        await _userGroupRepository.DidNotReceive()
-            .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>
+    /// Direct admin-role assignment during creation had no protection at all: SYSTEM_SUPER_ADMIN
+    /// has TenantId=null, so it always resolves as "existing" through the ambient tenant filter
+    /// regardless of the caller's own scope, and the handler never checked the role's Code.
+    /// </summary>
+    [Fact]
+    public async Task Handle_SystemSuperAdminRoleId_Rejected_AdminNotCreated()
+    {
+        var roleId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        _idEncryption.TryDecrypt("role-token").Returns(roleId);
+        _passwordHasher.Hash("P@ssw0rd!").Returns("hashed-password");
+        _passwordValidator.ValidateAsync("P@ssw0rd!", null, Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
+        _adminRepository.UsernameExistsAsync("system_admin", null, Arg.Any<CancellationToken>())
+            .Returns(false);
+        _roleRepository
+            .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<Role> { new() { Id = roleId, Code = "SYSTEM_SUPER_ADMIN", TenantId = null } });
+
+        var handler = CreateHandler();
+
+        var result = await handler.Handle(
+            new CreateAdminCommand(
+                Username: "admin",
+                Password: "P@ssw0rd!",
+                FirstName: "Ada",
+                LastName: "Lovelace",
+                PhoneNumber: null,
+                Email: null,
+                Notes: null,
+                RoleIds: ["role-token"],
+                UserGroupIds: null,
+                SendSetupEmail: false
+            ),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeFalse("SYSTEM_SUPER_ADMIN must never be assignable via admin creation");
+        await _adminRepository.DidNotReceive().AddAsync(Arg.Any<Admin>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_RoleBelongsToDifferentTenant_Rejected_AdminNotCreated()
+    {
+        var tenantId = Guid.NewGuid();
+        var foreignTenantId = Guid.NewGuid();
+        var roleId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        _idEncryption.TryDecrypt("role-token").Returns(roleId);
+        _idEncryption.TryDecrypt("tenant-token").Returns(tenantId);
+        _passwordHasher.Hash("P@ssw0rd!").Returns("hashed-password");
+        _passwordValidator.ValidateAsync("P@ssw0rd!", Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
+        _adminRepository.UsernameExistsAsync(Arg.Any<string>(), null, Arg.Any<CancellationToken>())
+            .Returns(false);
+        _roleRepository
+            .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<Role> { new() { Id = roleId, Code = "TENANT_ROLE", TenantId = foreignTenantId } });
+
+        var handler = CreateHandler();
+
+        var result = await handler.Handle(
+            new CreateAdminCommand(
+                Username: "admin",
+                Password: "P@ssw0rd!",
+                FirstName: "Ada",
+                LastName: "Lovelace",
+                PhoneNumber: null,
+                Email: null,
+                Notes: null,
+                RoleIds: ["role-token"],
+                UserGroupIds: null,
+                TenantId: tenantId,
+                SendSetupEmail: false
+            ),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeFalse("a role belonging to a different tenant must not be assignable to this new admin");
+        await _adminRepository.DidNotReceive().AddAsync(Arg.Any<Admin>(), Arg.Any<CancellationToken>());
     }
 
     private CreateAdminCommandHandler CreateHandler()
