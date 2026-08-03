@@ -83,7 +83,7 @@ public sealed class CreateAdminCommandHandlerTests
             )
             .Returns(new List<Role> { new() { Id = roleId, Code = "SOME_ROLE", TenantId = null } });
         _userGroupRepository
-            .GetByIdAsync(groupId, Arg.Any<CancellationToken>())
+            .GetByIdWithDetailsAsync(groupId, Arg.Any<CancellationToken>())
             .Returns(call =>
             {
                 requestedGroupIds = new[] { call.Arg<Guid>() };
@@ -559,6 +559,183 @@ public sealed class CreateAdminCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse("a scope-restricted caller must not create a global admin by omitting TenantId");
         await _adminRepository.DidNotReceive().AddAsync(Arg.Any<Admin>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>
+    /// A group's linked roles grant their full permission set to every member (indirect
+    /// escalation route). Attaching a brand-new admin straight to a group carrying a role the
+    /// caller couldn't assign directly must be rejected the same way ValidateRoleIdsAsync
+    /// rejects it for a direct RoleIds entry.
+    /// </summary>
+    [Fact]
+    public async Task Handle_UserGroupGrantsRoleCallerCannotAssign_Rejected_AdminNotCreated()
+    {
+        var groupId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+        var groupRoleId = Guid.NewGuid();
+        var callerAdminId = Guid.NewGuid();
+
+        _idEncryption.TryDecrypt("group-token").Returns(groupId);
+        _passwordHasher.Hash("P@ssw0rd!").Returns("hashed-password");
+        _passwordValidator.ValidateAsync("P@ssw0rd!", Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
+        _adminRepository.UsernameExistsAsync(Arg.Any<string>(), null, Arg.Any<CancellationToken>())
+            .Returns(false);
+        _userGroupRepository
+            .GetByIdWithDetailsAsync(groupId, Arg.Any<CancellationToken>())
+            .Returns(new Identity.Domain.Entities.UserGroup
+            {
+                Id = groupId,
+                TenantId = null,
+                NameEn = "G",
+                NameAr = "G",
+                UserGroupRoles =
+                [
+                    new UserGroupRole
+                    {
+                        UserGroupId = groupId,
+                        RoleId = groupRoleId,
+                        Role = new Role { Id = groupRoleId, Code = "PRIVILEGED_ROLE", TenantId = null, Priority = 0 },
+                    },
+                ],
+            });
+
+        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.Id.Returns(callerAdminId);
+        _adminRepository.GetWithRolesAsync(callerAdminId, Arg.Any<CancellationToken>())
+            .Returns(new Admin { Id = callerAdminId, Username = "caller", Email = "caller@example.test" });
+
+        var handler = CreateHandler();
+
+        var result = await handler.Handle(
+            new CreateAdminCommand(
+                Username: "admin",
+                Password: "P@ssw0rd!",
+                FirstName: "Ada",
+                LastName: "Lovelace",
+                PhoneNumber: null,
+                Email: null,
+                Notes: null,
+                RoleIds: null,
+                UserGroupIds: ["group-token"],
+                SendSetupEmail: false
+            ),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeFalse(
+            "attaching a new admin to a group carrying a role the caller couldn't assign directly must be rejected");
+        await _adminRepository.DidNotReceive().AddAsync(Arg.Any<Admin>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>
+    /// Positive counterpart: a group whose linked role IS within the caller's own priority and
+    /// permission range must still succeed -- the new check must not over-block legitimate use.
+    /// </summary>
+    [Fact]
+    public async Task Handle_UserGroupGrantsRoleCallerCanAssign_AdminCreated()
+    {
+        var groupId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+        var groupRoleId = Guid.NewGuid();
+        var callerAdminId = Guid.NewGuid();
+        var callerRoleId = Guid.NewGuid();
+        Admin? createdAdmin = null;
+
+        _idEncryption.TryDecrypt("group-token").Returns(groupId);
+        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("admin-token");
+        _passwordHasher.Hash("P@ssw0rd!").Returns("hashed-password");
+        _passwordValidator.ValidateAsync("P@ssw0rd!", Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
+        _adminRepository.UsernameExistsAsync(Arg.Any<string>(), null, Arg.Any<CancellationToken>())
+            .Returns(false);
+        _userGroupRepository
+            .GetByIdWithDetailsAsync(groupId, Arg.Any<CancellationToken>())
+            .Returns(new Identity.Domain.Entities.UserGroup
+            {
+                Id = groupId,
+                TenantId = null,
+                NameEn = "G",
+                NameAr = "G",
+                UserGroupRoles =
+                [
+                    new UserGroupRole
+                    {
+                        UserGroupId = groupId,
+                        RoleId = groupRoleId,
+                        Role = new Role { Id = groupRoleId, Code = "SOME_ROLE", TenantId = null, Priority = 20 },
+                    },
+                ],
+            });
+        _roleRepository.GetWithPermissionsAsync(groupRoleId, Arg.Any<CancellationToken>())
+            .Returns(new Role
+            {
+                Id = groupRoleId,
+                Code = "SOME_ROLE",
+                TenantId = null,
+                Priority = 20,
+                RolePermissions = [new RolePermission { Permission = new Permission { Resource = "admins", Action = "create" } }],
+            });
+
+        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.Id.Returns(callerAdminId);
+        _adminRepository.GetWithRolesAsync(callerAdminId, Arg.Any<CancellationToken>())
+            .Returns(new Admin
+            {
+                Id = callerAdminId,
+                Username = "caller",
+                Email = "caller@example.test",
+                AdminRoles =
+                [
+                    new AdminRole
+                    {
+                        Id = Guid.NewGuid(),
+                        AdminId = callerAdminId,
+                        RoleId = callerRoleId,
+                        Role = new Role
+                        {
+                            Id = callerRoleId,
+                            Code = "CALLER_ROLE",
+                            Priority = 5,
+                            RolePermissions = [new RolePermission { Permission = new Permission { Resource = "admins", Action = "create" } }],
+                        },
+                        IsActive = true,
+                    },
+                ],
+            });
+        _adminRepository
+            .AddAsync(Arg.Do<Admin>(admin => createdAdmin = admin), Arg.Any<CancellationToken>())
+            .Returns(call => Task.FromResult(call.Arg<Admin>()));
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(1);
+        _unitOfWork
+            .ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task<Result<string>>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(call =>
+                call.Arg<Func<CancellationToken, Task<Result<string>>>>()
+                    .Invoke(CancellationToken.None)
+            );
+
+        var handler = CreateHandler();
+
+        var result = await handler.Handle(
+            new CreateAdminCommand(
+                Username: "admin",
+                Password: "P@ssw0rd!",
+                FirstName: "Ada",
+                LastName: "Lovelace",
+                PhoneNumber: null,
+                Email: null,
+                Notes: null,
+                RoleIds: null,
+                UserGroupIds: ["group-token"],
+                SendSetupEmail: false
+            ),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        createdAdmin.Should().NotBeNull();
+        createdAdmin!.AdminUserGroups.Single().UserGroupId.Should().Be(groupId);
     }
 
     private CreateAdminCommandHandler CreateHandler()

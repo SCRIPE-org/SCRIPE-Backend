@@ -198,9 +198,13 @@ public sealed class CreateAdminCommandHandler : IRequestHandler<CreateAdminComma
 
             groupIds = groupIds.Distinct().ToList();
 
-            // SECURITY: existence + tenant-compatibility, same reasoning as the role check above.
+            // SECURITY: existence + tenant-compatibility + privilege escalation -- a group's
+            // linked roles grant their full permission set to every member, so attaching a
+            // brand-new admin to an existing, more-privileged group must be gated by the same
+            // priority/permission-subset check as a direct role assignment.
             var groupValidation = await RoleAssignabilityGuard.ValidateUserGroupIdsAsync(
-                _userGroupRepository, groupIds, request.TenantId, _l, ct);
+                _userGroupRepository, _roleRepository, _adminRepository, _currentUser, groupIds,
+                request.TenantId, _l, ct);
             if (groupValidation.IsFailure)
                 return groupValidation.Error;
         }
