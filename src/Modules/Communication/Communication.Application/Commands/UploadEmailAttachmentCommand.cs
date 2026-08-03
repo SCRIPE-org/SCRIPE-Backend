@@ -24,10 +24,17 @@ public record UploadEmailAttachmentCommand(string FileName, long Size, string Co
 public sealed class UploadEmailAttachmentCommandHandler : IRequestHandler<UploadEmailAttachmentCommand, Result<UploadEmailAttachmentResult>>
 {
     private readonly IFileService _fileService;
+    private readonly IMediaFileRegistrar _mediaFileRegistrar;
+    private readonly ICurrentUser _currentUser;
 
-    public UploadEmailAttachmentCommandHandler(IFileService fileService)
+    public UploadEmailAttachmentCommandHandler(
+        IFileService fileService,
+        IMediaFileRegistrar mediaFileRegistrar,
+        ICurrentUser currentUser)
     {
         _fileService = fileService;
+        _mediaFileRegistrar = mediaFileRegistrar;
+        _currentUser = currentUser;
     }
 
     public async Task<Result<UploadEmailAttachmentResult>> Handle(UploadEmailAttachmentCommand request, CancellationToken ct)
@@ -39,6 +46,19 @@ public sealed class UploadEmailAttachmentCommandHandler : IRequestHandler<Upload
             "email-attachments",
             uniqueFileName
         );
+
+        // Makes the attachment discoverable via CanAccessFileQuery/DownloadsController.
+        await _mediaFileRegistrar.RegisterAsync(
+            new MediaFileRegistration(
+                Name: Path.GetFileNameWithoutExtension(request.FileName),
+                FileName: uniqueFileName,
+                ContentType: request.ContentType,
+                Size: request.Size,
+                StoragePath: url,
+                PublicUrl: url,
+                TenantId: _currentUser.EffectiveTenantId),
+            ct);
+
         return Result<UploadEmailAttachmentResult>.Success(
             new UploadEmailAttachmentResult(request.FileName, request.Size, url, request.ContentType)
         );

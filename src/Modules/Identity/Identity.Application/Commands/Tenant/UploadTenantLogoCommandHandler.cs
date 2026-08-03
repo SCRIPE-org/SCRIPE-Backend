@@ -21,13 +21,15 @@ public sealed class UploadTenantLogoCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
+    private readonly IMediaFileRegistrar _mediaFileRegistrar;
 
     public UploadTenantLogoCommandHandler(
         ITenantRepository tenantRepository,
         IFileService fileService,
         IIdEncryptionService idEncryption,
         IIdentityUnitOfWork unitOfWork,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IMediaFileRegistrar mediaFileRegistrar
     )
     {
         _tenantRepository = tenantRepository;
@@ -35,6 +37,7 @@ public sealed class UploadTenantLogoCommandHandler
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
+        _mediaFileRegistrar = mediaFileRegistrar;
     }
 
     public async Task<Result<string>> Handle(
@@ -81,6 +84,24 @@ public sealed class UploadTenantLogoCommandHandler
                 preferredFileName: storedFileName,
                 cancellationToken: cancellationToken
             );
+
+            // Registered with a null TenantId, not tenant.Id: a tenant logo's
+            // entire purpose is to be displayed on that tenant's public,
+            // unauthenticated login page, so it is genuinely tenant-global —
+            // CanAccessFileQuery must allow the anonymous pre-login visitor
+            // to see it, which BaseDbContext's tenant filter only does for a
+            // null TenantId. This does not expose anything the login page
+            // wasn't already showing to any visitor by design.
+            await _mediaFileRegistrar.RegisterAsync(
+                new MediaFileRegistration(
+                    Name: $"{tenant.Code}_logo",
+                    FileName: storedFileName,
+                    ContentType: _fileService.GetContentType($".{extension}"),
+                    Size: request.FileSize,
+                    StoragePath: logoUrl,
+                    PublicUrl: logoUrl,
+                    TenantId: null),
+                cancellationToken);
 
             // Update Tenant Settings
             if (tenant.Settings == null)

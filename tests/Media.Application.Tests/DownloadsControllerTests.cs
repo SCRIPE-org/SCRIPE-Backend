@@ -6,6 +6,7 @@ using Core.Application.Authorization;
 using Core.Application.Common;
 using FluentAssertions;
 using global::Media.Application.Queries;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
@@ -103,5 +104,33 @@ public sealed class DownloadsControllerTests
 
         createSessionPermission.Should().NotBeNull("CreateSession must require the same permission as Download");
         createSessionPermission!.Permission.Should().Be(downloadPermission!.Permission);
+    }
+
+    /// <summary>
+    /// Regression guard for Gap 2 (F-101): the fix for the anonymous pre-login
+    /// branding case is CustomizationController minting a session server-side by
+    /// calling IDownloadService directly — never by relaxing CreateSession's own
+    /// auth requirement. CreateSession has no [AllowAnonymous] override, so it
+    /// inherits the controller's class-level [Authorize]; an anonymous caller
+    /// hitting POST .../downloads/session for an arbitrary file path must still
+    /// be rejected by the ASP.NET Core authorization filter pipeline before the
+    /// action body (and therefore CanAccessFileQuery) ever runs. Only
+    /// DownloadBySession is deliberately [AllowAnonymous], as the redemption
+    /// half of the session flow.
+    /// </summary>
+    [Fact]
+    public void CreateSession_ShouldNotAllowAnonymous_UnlikeDownloadBySession()
+    {
+        var controllerType = typeof(DownloadsController);
+        var createSessionMethod = controllerType.GetMethod(nameof(DownloadsController.CreateSession));
+        var downloadBySessionMethod = controllerType.GetMethod(nameof(DownloadsController.DownloadBySession));
+
+        controllerType.GetCustomAttribute<AuthorizeAttribute>()
+            .Should().NotBeNull("the controller's class-level [Authorize] is what actually gates CreateSession");
+        createSessionMethod!.GetCustomAttribute<AllowAnonymousAttribute>()
+            .Should().BeNull("removing/weakening CreateSession's auth requirement would let any " +
+                "authenticated-or-not caller mint a session for an arbitrary file path");
+        downloadBySessionMethod!.GetCustomAttribute<AllowAnonymousAttribute>()
+            .Should().NotBeNull("DownloadBySession redeems an already-minted session and must stay anonymous");
     }
 }

@@ -42,7 +42,7 @@ namespace Media.Infrastructure.Migrations.SqlServer
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_InboxMessages_ProcessedOn");
 
-                    b.ToTable("InboxMessages", null, t =>
+                    b.ToTable("InboxMessages", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -87,7 +87,7 @@ namespace Media.Infrastructure.Migrations.SqlServer
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("OutboxMessages", null, t =>
+                    b.ToTable("OutboxMessages", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -161,7 +161,7 @@ namespace Media.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("GrantedToUserId", "MediaFileId");
 
-                    b.ToTable("MediaAccessGrants", (string)null);
+                    b.ToTable("MediaAccessGrants");
                 });
 
             modelBuilder.Entity("Media.Domain.Entities.MediaFile", b =>
@@ -246,7 +246,7 @@ namespace Media.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(1024)")
                         .HasColumnName("StoragePath");
 
-                    b.Property<Guid>("TenantId")
+                    b.Property<Guid?>("TenantId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("TenantId");
 
@@ -256,7 +256,7 @@ namespace Media.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("MediaFiles", (string)null);
+                    b.ToTable("MediaFiles");
                 });
 
             modelBuilder.Entity("Media.Domain.Entities.MediaFolder", b =>
@@ -323,7 +323,7 @@ namespace Media.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("MediaFolders", (string)null);
+                    b.ToTable("MediaFolders");
                 });
 
             modelBuilder.Entity("Media.Domain.Entities.Medias", b =>
@@ -383,7 +383,7 @@ namespace Media.Infrastructure.Migrations.SqlServer
 
                     b.HasKey("Id");
 
-                    b.ToTable("Medias", (string)null);
+                    b.ToTable("Medias");
                 });
 
             modelBuilder.Entity("Media.Domain.Entities.MediaAccessGrant", b =>

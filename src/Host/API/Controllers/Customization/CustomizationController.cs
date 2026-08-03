@@ -28,14 +28,20 @@ public class CustomizationController : ControllerBase
 {
     private readonly ISender _mediator;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IDownloadService _downloadService;
+    private readonly ILogger<CustomizationController> _logger;
 
     public CustomizationController(
         ISender mediator,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        IDownloadService downloadService,
+        ILogger<CustomizationController> logger
     )
     {
         _mediator = mediator;
         _idEncryption = idEncryption;
+        _downloadService = downloadService;
+        _logger = logger;
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -54,7 +60,8 @@ public class CustomizationController : ControllerBase
     public async Task<IActionResult> ResolveTenantByDomain(
         [FromQuery] string? domain = null,
         [FromQuery] string? code = null,
-        [FromQuery] string? page = null
+        [FromQuery] string? page = null,
+        CancellationToken ct = default
     )
     {
         if (string.IsNullOrWhiteSpace(domain) && string.IsNullOrWhiteSpace(code))
@@ -67,7 +74,81 @@ public class CustomizationController : ControllerBase
         var query = new ResolveTenantByDomainQuery(domain, code, page);
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        if (!result.IsSuccess)
+        {
+            return NotFound(new { error = result.Error.Message });
+        }
+
+        var branding = await ResolveDownloadableBrandingAsync(result.Value, ct);
+        return Ok(branding);
+    }
+
+    /// <summary>
+    /// The caller here has no Authorization header by definition (this action is
+    /// [AllowAnonymous], reached by a pre-login visitor) so a raw LogoUrl/FaviconUrl
+    /// path would 404 against /api/files/* (JWT-gated) and against
+    /// DownloadsController.CreateSession (requires [Authorize] + medias.view).
+    /// Mint a download session for each branding image server-side instead and hand
+    /// back the session URL — this endpoint is trusted to expose exactly these
+    /// already-public-by-design assets (they render on the same unauthenticated
+    /// login page today as raw &lt;img&gt; src values). It does not widen who can
+    /// mint a session for an arbitrary path: CreateSession's own auth requirement is
+    /// untouched, and this goes straight to IDownloadService (the same internal
+    /// service CreateSession/CreateDownloadSessionCommand delegate to) rather than
+    /// through the command pipeline, because AstraFlow's FeatureCheckBehavior
+    /// rejects any IRequireFeature command from a tenant-less caller — which every
+    /// anonymous pre-login visitor is by definition — before it would ever reach
+    /// CreateDownloadSessionCommand's handler.
+    /// </summary>
+    private async Task<PublicTenantBrandingDto> ResolveDownloadableBrandingAsync(
+        PublicTenantBrandingDto branding,
+        CancellationToken ct)
+    {
+        var logoUrl = await ToDownloadSessionUrlAsync(branding.LogoUrl, ct);
+        var faviconUrl = await ToDownloadSessionUrlAsync(branding.FaviconUrl, ct);
+
+        if (logoUrl == branding.LogoUrl && faviconUrl == branding.FaviconUrl)
+        {
+            return branding;
+        }
+
+        return branding with { LogoUrl = logoUrl, FaviconUrl = faviconUrl };
+    }
+
+    /// <summary>
+    /// Mints a download session for a single branding image path. Falls back to
+    /// returning the original value untouched — never blocks the whole branding
+    /// response — if there is nothing to convert or the session mint fails.
+    /// </summary>
+    private async Task<string?> ToDownloadSessionUrlAsync(string? filePath, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(filePath))
+        {
+            return filePath;
+        }
+
+        // Already an absolute (e.g. cloud/blob storage) URL — there is nothing for
+        // the local session-based flow to gate; the frontend can load it directly.
+        if (filePath.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+            || filePath.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        {
+            return filePath;
+        }
+
+        try
+        {
+            var sessionId = await _downloadService.CreateDownloadSessionAsync(
+                filePath, TimeSpan.FromHours(24), ct);
+            return $"/api/v1/downloads/session/{sessionId}";
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "Failed to mint an anonymous download session for branding asset {FilePath} — returning the raw path instead.",
+                filePath);
+            return filePath;
+        }
     }
 
     // ═══════════════════════════════════════════════════════════════

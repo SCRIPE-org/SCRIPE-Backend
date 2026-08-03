@@ -1,4 +1,5 @@
 using Core.Domain.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Abstractions.Seeding;
 using Core.Infrastructure;
 using Core.Infrastructure.Architecture;
@@ -12,6 +13,7 @@ using Media.Infrastructure.BackgroundJobs;
 using Media.Infrastructure.Providers;
 using Media.Infrastructure.Persistence;
 using Media.Infrastructure.Persistence.Repositories;
+using Media.Infrastructure.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Media.Domain.Entities;
@@ -58,6 +60,11 @@ public static class DependencyInjection
             new Repository<MediaFolder, Guid>(sp.GetRequiredService<MediaDbContext>()));
         services.AddScoped<IRepository<MediaAccessGrant, Guid>>(sp =>
             new Repository<MediaAccessGrant, Guid>(sp.GetRequiredService<MediaDbContext>()));
+
+        // Cross-module port (Core.Application.Abstractions) — lets other modules
+        // (Identity, Communication, Host/API) register a file they saved via
+        // IFileService/IImageService without depending on Media.Domain/Media.Application.
+        services.AddScoped<IMediaFileRegistrar, MediaFileRegistrar>();
 
         // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)
         services.AddScoped<MediaSoftDeleteCleanupJob>();

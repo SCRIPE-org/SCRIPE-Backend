@@ -19,10 +19,17 @@ public record UploadEmailImageCommand(string FileName, Stream ContentStream) : I
 public sealed class UploadEmailImageCommandHandler : IRequestHandler<UploadEmailImageCommand, Result<string>>
 {
     private readonly IFileService _fileService;
+    private readonly IMediaFileRegistrar _mediaFileRegistrar;
+    private readonly ICurrentUser _currentUser;
 
-    public UploadEmailImageCommandHandler(IFileService fileService)
+    public UploadEmailImageCommandHandler(
+        IFileService fileService,
+        IMediaFileRegistrar mediaFileRegistrar,
+        ICurrentUser currentUser)
     {
         _fileService = fileService;
+        _mediaFileRegistrar = mediaFileRegistrar;
+        _currentUser = currentUser;
     }
 
     public async Task<Result<string>> Handle(UploadEmailImageCommand request, CancellationToken ct)
@@ -34,6 +41,19 @@ public sealed class UploadEmailImageCommandHandler : IRequestHandler<UploadEmail
             "email-images",
             uniqueFileName
         );
+
+        // Makes the embedded image discoverable via CanAccessFileQuery/DownloadsController.
+        await _mediaFileRegistrar.RegisterAsync(
+            new MediaFileRegistration(
+                Name: Path.GetFileNameWithoutExtension(request.FileName),
+                FileName: uniqueFileName,
+                ContentType: _fileService.GetContentType(Path.GetExtension(request.FileName)),
+                Size: request.ContentStream.CanSeek ? request.ContentStream.Length : 0,
+                StoragePath: url,
+                PublicUrl: url,
+                TenantId: _currentUser.EffectiveTenantId),
+            ct);
+
         return Result<string>.Success(url);
     }
 }

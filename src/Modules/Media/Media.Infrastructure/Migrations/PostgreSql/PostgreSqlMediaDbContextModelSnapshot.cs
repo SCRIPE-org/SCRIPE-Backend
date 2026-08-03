@@ -246,7 +246,7 @@ namespace Media.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(1024)")
                         .HasColumnName("storage_path");
 
-                    b.Property<Guid>("TenantId")
+                    b.Property<Guid?>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
 

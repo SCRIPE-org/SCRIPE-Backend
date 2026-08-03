@@ -246,7 +246,7 @@ namespace Media.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(1024)")
                         .HasColumnName("STORAGE_PATH");
 
-                    b.Property<Guid>("TenantId")
+                    b.Property<Guid?>("TenantId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("TENANT_ID");
 
