@@ -50,6 +50,20 @@ public sealed class RegenerateOAuthSecretCommandHandler
             );
         var id = idDecrypted.Value;
 
+        // Tenant-ownership guard MUST run before touching OpenIddict's own store: OpenIddict's
+        // application manager has no tenant column of its own (the tenant tag lives only inside
+        // an opaque JSON Properties blob, invisible to BaseDbContext's tenant filter), so
+        // FindByIdAsync/UpdateAsync below would otherwise rotate ANY tenant's live client_secret
+        // and hand the freshly-generated PLAINTEXT secret back to a caller from a different
+        // tenant while simultaneously invalidating the real owner's secret -- our own mirror
+        // table IS correctly tenant-filtered and must gate the entire operation, not just its
+        // own masked-hint sync step at the end.
+        var customApp = await _repository.GetByIdAsync(id, ct);
+        if (customApp == null)
+            return Result.Failure<RegenerateOAuthSecretResult>(
+                Error.NotFound("NotFound", _l.NotFound("oauthApplication"))
+            );
+
         var application = await _applicationManager.FindByIdAsync(id.ToString(), ct);
         if (application == null)
             return Result.Failure<RegenerateOAuthSecretResult>(
@@ -68,13 +82,10 @@ public sealed class RegenerateOAuthSecretCommandHandler
         var newSecret = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
         descriptor.ClientSecret = newSecret; // OpenIddict hashes this automatically
 
-        // Sync with domain entity — store only a masked hint (OpenIddict handles the actual hash)
-        var customApp = await _repository.GetByIdAsync(id, ct);
-        if (customApp != null)
-        {
-            customApp.ClientSecretHash = $"****{newSecret[^8..]}"; // Last 8 chars for display hint
-            _repository.Update(customApp);
-        }
+        // Sync with domain entity (already loaded and tenant-verified above) — store only a
+        // masked hint (OpenIddict handles the actual hash)
+        customApp.ClientSecretHash = $"****{newSecret[^8..]}"; // Last 8 chars for display hint
+        _repository.Update(customApp);
 
         await _applicationManager.UpdateAsync(application, descriptor, ct);
 

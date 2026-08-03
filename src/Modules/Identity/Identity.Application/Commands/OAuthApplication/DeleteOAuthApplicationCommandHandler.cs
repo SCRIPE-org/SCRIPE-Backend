@@ -48,6 +48,16 @@ public sealed class DeleteOAuthApplicationCommandHandler
             return Result.Failure(Error.NotFound("NotFound", _l.NotFound("oauthApplication")));
         var id = idDecrypted.Value;
 
+        // Tenant-ownership guard MUST run before touching OpenIddict's own store: OpenIddict's
+        // application manager has no tenant column of its own (the tenant tag lives only inside
+        // an opaque JSON Properties blob, invisible to BaseDbContext's tenant filter), so
+        // FindByIdAsync/DeleteAsync below would otherwise permanently delete ANY tenant's live
+        // OAuth application and revoke all its tokens/authorizations -- our own mirror table IS
+        // correctly tenant-filtered and must gate the whole operation, not just its own row.
+        var customApp = await _repository.GetByIdAsync(id, ct);
+        if (customApp == null)
+            return Result.Failure(Error.NotFound("NotFound", _l.NotFound("oauthApplication")));
+
         var application = await _applicationManager.FindByIdAsync(id.ToString(), ct);
         if (application == null)
             return Result.Failure(Error.NotFound("NotFound", _l.NotFound("oauthApplication")));
@@ -70,11 +80,7 @@ public sealed class DeleteOAuthApplicationCommandHandler
 
         await _applicationManager.DeleteAsync(application, ct);
 
-        var customApp = await _repository.GetByIdAsync(id, ct);
-        if (customApp != null)
-        {
-            _repository.Delete(customApp);
-        }
+        _repository.Delete(customApp);
 
         await _unitOfWork.SaveChangesAsync(ct);
 

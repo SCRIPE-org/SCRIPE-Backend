@@ -84,4 +84,45 @@ public sealed class UpdateOAuthApplicationCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
+
+    /// <summary>
+    /// Regression test for a second bug found in the same handler: when a caller updates only
+    /// AllowedScopes (AllowedGrantTypes left null), the permissions-rebuild block used to
+    /// hardcode "authorization_code" as the grant-types fallback instead of reading the real
+    /// current value off customApp (the tenant-verified entity already loaded earlier in the
+    /// method) -- silently stripping any other configured grant types (e.g. client_credentials,
+    /// refresh_token) from the live OpenIddict application. This locks in that the fallback now
+    /// reads customApp.AllowedGrantTypes instead.
+    /// </summary>
+    [Fact]
+    public async Task Handle_ScopesOnlyUpdate_RebuildsPermissionsFromExistingGrantTypes_NotHardcodedFallback()
+    {
+        var customApp = new OAuthApplication
+        {
+            Id = AppId,
+            DisplayName = "App",
+            ClientId = "client-1",
+            AllowedGrantTypes = "client_credentials refresh_token",
+        };
+        var appHandle = new object();
+        OpenIddictApplicationDescriptor? capturedDescriptor = null;
+
+        _repository.GetByIdAsync(AppId, Arg.Any<CancellationToken>()).Returns(customApp);
+        _applicationManager.FindByIdAsync(AppId.ToString(), Arg.Any<CancellationToken>()).Returns(appHandle);
+        _ = _applicationManager.UpdateAsync(
+            appHandle,
+            Arg.Do<OpenIddictApplicationDescriptor>(d => capturedDescriptor = d),
+            Arg.Any<CancellationToken>());
+
+        // AllowedGrantTypes is deliberately left null -- only scopes are being changed.
+        var command = BuildCommand() with { AllowedGrantTypes = null, AllowedScopes = "openid" };
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        capturedDescriptor.Should().NotBeNull();
+        capturedDescriptor!.Permissions.Should().Contain(OpenIddictConstants.Permissions.GrantTypes.ClientCredentials);
+        capturedDescriptor.Permissions.Should().Contain(OpenIddictConstants.Permissions.GrantTypes.RefreshToken);
+        capturedDescriptor.Permissions.Should().NotContain(OpenIddictConstants.Permissions.GrantTypes.AuthorizationCode);
+    }
 }

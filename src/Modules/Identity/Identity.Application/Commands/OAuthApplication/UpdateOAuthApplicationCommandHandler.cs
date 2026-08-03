@@ -86,11 +86,14 @@ public sealed class UpdateOAuthApplicationCommandHandler
             }
             else
             {
-                // This requires extracting the existing grant types from properties
-                // Since we don't have direct access here to the Entity without repo, we just trust the descriptor's existing permissions for grant types if not changing them.
-                // For simplicity, we assume we overwrite fully if any changes, or we just rebuild them.
-                // In a production app you'd parse descriptor.Permissions or use the Repository to load the Entity.
-                grantTypesStr = "authorization_code"; // Fallback placeholder
+                // customApp is the tenant-verified entity already loaded earlier in this method,
+                // so we read its real current grant types instead of guessing. This preserves
+                // whatever grant types were previously configured (e.g. client_credentials plus
+                // refresh_token) when the caller is only touching AllowedScopes -- otherwise those
+                // other grant types would be silently stripped from the live OpenIddict application.
+                grantTypesStr = !string.IsNullOrWhiteSpace(customApp.AllowedGrantTypes)
+                    ? customApp.AllowedGrantTypes
+                    : "authorization_code"; // Fallback only if the entity itself has nothing set
             }
 
             var grantTypes = grantTypesStr.Split(' ', StringSplitOptions.RemoveEmptyEntries);
