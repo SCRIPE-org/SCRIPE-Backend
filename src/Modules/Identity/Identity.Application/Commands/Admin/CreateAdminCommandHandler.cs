@@ -131,6 +131,26 @@ public sealed class CreateAdminCommandHandler : IRequestHandler<CreateAdminComma
                 return Error.Validation(ErrorCodes.ValidationFailed, _l["auth.tenantSuspended"]);
             }
         }
+        else
+        {
+            // SECURITY: request.TenantId is null, i.e. the caller is trying to create a GLOBAL
+            // admin (IsSuperAdmin=true, TenantId=null). A data-scope-restricted caller must not
+            // be able to reach that simply by omitting TenantId -- this branch was previously
+            // missing entirely, so the whole scope check above was skipped whenever TenantId was
+            // null. Mirrors CreateUserGroupCommandHandler's / CreateRoleCommandHandler's
+            // equivalent guard for the same "create a global resource" shape.
+            var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+                "admins.create",
+                ct
+            );
+            if (accessibleTenantIds != null)
+            {
+                return Error.Validation(
+                    ErrorCodes.RoleInsufficientPriority,
+                    _l["role.fallbackMustBeSameTenant"]
+                );
+            }
+        }
 
         // ===== VALIDATE ALL ROLES EXIST =====
 
@@ -158,7 +178,7 @@ public sealed class CreateAdminCommandHandler : IRequestHandler<CreateAdminComma
             // brand-new admin, or link a role belonging to a different tenant than this new
             // admin's own request.TenantId.
             var roleValidation = await RoleAssignabilityGuard.ValidateRoleIdsAsync(
-                _roleRepository, roleIds, request.TenantId, _l, ct);
+                _roleRepository, _adminRepository, _currentUser, roleIds, request.TenantId, _l, ct);
             if (roleValidation.IsFailure)
                 return roleValidation.Error;
         }

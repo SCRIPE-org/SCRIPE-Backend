@@ -23,6 +23,7 @@ public sealed class CreateUserGroupForMyTenantCommandHandler
 {
     private readonly IUserGroupRepository _repo;
     private readonly IRoleRepository _roleRepository;
+    private readonly IAdminRepository _adminRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ITenantQuotaService _quotaService;
     private readonly ICurrentUser _currentUser;
@@ -32,6 +33,7 @@ public sealed class CreateUserGroupForMyTenantCommandHandler
     public CreateUserGroupForMyTenantCommandHandler(
         IUserGroupRepository repo,
         IRoleRepository roleRepository,
+        IAdminRepository adminRepository,
         IIdentityUnitOfWork unitOfWork,
         ITenantQuotaService quotaService,
         ICurrentUser currentUser,
@@ -41,6 +43,7 @@ public sealed class CreateUserGroupForMyTenantCommandHandler
     {
         _repo = repo;
         _roleRepository = roleRepository;
+        _adminRepository = adminRepository;
         _unitOfWork = unitOfWork;
         _quotaService = quotaService;
         _currentUser = currentUser;
@@ -72,7 +75,7 @@ public sealed class CreateUserGroupForMyTenantCommandHandler
             .ToList();
 
         var roleValidation = await RoleAssignabilityGuard.ValidateRoleIdsAsync(
-            _roleRepository, roleIds, tenantId, _l, ct);
+            _roleRepository, _adminRepository, _currentUser, roleIds, tenantId, _l, ct);
         if (roleValidation.IsFailure)
             return roleValidation.Error;
 

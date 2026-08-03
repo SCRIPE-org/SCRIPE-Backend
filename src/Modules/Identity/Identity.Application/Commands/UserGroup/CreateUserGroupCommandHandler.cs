@@ -22,27 +22,33 @@ public sealed class CreateUserGroupCommandHandler : IRequestHandler<CreateUserGr
 {
     private readonly IUserGroupRepository _repo;
     private readonly IRoleRepository _roleRepository;
+    private readonly IAdminRepository _adminRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ITenantQuotaService _quotaService;
     private readonly IDataScopeService _dataScopeService;
+    private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
 
     public CreateUserGroupCommandHandler(
         IUserGroupRepository repo,
         IRoleRepository roleRepository,
+        IAdminRepository adminRepository,
         IIdentityUnitOfWork unitOfWork,
         ITenantQuotaService quotaService,
         IDataScopeService dataScopeService,
+        ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         ILocalizer localizer
     )
     {
         _repo = repo;
         _roleRepository = roleRepository;
+        _adminRepository = adminRepository;
         _unitOfWork = unitOfWork;
         _quotaService = quotaService;
         _dataScopeService = dataScopeService;
+        _currentUser = currentUser;
         _idEncryption = idEncryption;
         _l = localizer;
     }
@@ -91,7 +97,7 @@ public sealed class CreateUserGroupCommandHandler : IRequestHandler<CreateUserGr
             .ToList();
 
         var roleValidation = await RoleAssignabilityGuard.ValidateRoleIdsAsync(
-            _roleRepository, roleIds, tenantId, _l, ct);
+            _roleRepository, _adminRepository, _currentUser, roleIds, tenantId, _l, ct);
         if (roleValidation.IsFailure)
             return roleValidation.Error;
 

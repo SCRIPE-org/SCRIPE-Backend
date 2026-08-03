@@ -22,18 +22,24 @@ public sealed class SetGroupRolesCommandHandler : IRequestHandler<SetGroupRolesC
 {
     private readonly IUserGroupRepository _repo;
     private readonly IRoleRepository _roleRepository;
+    private readonly IAdminRepository _adminRepository;
+    private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
 
     public SetGroupRolesCommandHandler(
         IUserGroupRepository repo,
         IRoleRepository roleRepository,
+        IAdminRepository adminRepository,
+        ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         ILocalizer localizer
     )
     {
         _repo = repo;
         _roleRepository = roleRepository;
+        _adminRepository = adminRepository;
+        _currentUser = currentUser;
         _idEncryption = idEncryption;
         _l = localizer;
     }
@@ -62,7 +68,7 @@ public sealed class SetGroupRolesCommandHandler : IRequestHandler<SetGroupRolesC
             .ToList();
 
         var roleValidation = await RoleAssignabilityGuard.ValidateRoleIdsAsync(
-            _roleRepository, roleIds, group.TenantId, _l, ct);
+            _roleRepository, _adminRepository, _currentUser, roleIds, group.TenantId, _l, ct);
         if (roleValidation.IsFailure)
             return roleValidation.Error;
 

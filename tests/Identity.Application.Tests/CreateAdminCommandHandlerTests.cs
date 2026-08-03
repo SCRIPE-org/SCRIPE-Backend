@@ -39,6 +39,19 @@ public sealed class CreateAdminCommandHandlerTests
     public CreateAdminCommandHandlerTests()
     {
         _emailSender.ForRole(Arg.Any<EmailSenderRole>()).Returns(_emailSender);
+        // Default: caller bypasses the new RoleAssignabilityGuard priority/permission-escalation
+        // check (see AssignRoleToAdminCommandHandler's identical bypass) so pre-existing tests in
+        // this file -- which predate that check and don't set up caller role/permission data --
+        // keep exercising only what they were written to test. Tests below that specifically
+        // target the new escalation checks override this back to false.
+        _currentUser.IsSystemProtectedAdmin.Returns(true);
+        // Default: unrestricted (platform) data scope. NSubstitute auto-defaults an unconfigured
+        // IReadOnlyList<T>? call to an EMPTY list, not null -- without this, FIX 2's new
+        // TenantId==null branch (which now calls this for the first time whenever TenantId isn't
+        // supplied) would misread "no setup" as "scope-restricted" and reject every such test.
+        // Mirrors CreateUserGroupCommandHandlerTests' identical default for the same reason.
+        _dataScopeService.GetAccessibleTenantIdsAsync("admins.create", Arg.Any<CancellationToken>())
+            .Returns((IReadOnlyList<Guid>?)null);
     }
 
     [Fact]
@@ -200,6 +213,351 @@ public sealed class CreateAdminCommandHandlerTests
         );
 
         result.IsSuccess.Should().BeFalse("a role belonging to a different tenant must not be assignable to this new admin");
+        await _adminRepository.DidNotReceive().AddAsync(Arg.Any<Admin>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>
+    /// FIX 1: RoleAssignabilityGuard now also enforces AssignRoleToAdminCommandHandler's
+    /// priority-based escalation check for RoleIds attached at admin-creation time. A caller
+    /// whose own best (lowest-number) active role priority is not STRICTLY better than the role
+    /// they're attaching must be rejected -- equal priority included.
+    /// </summary>
+    [Fact]
+    public async Task Handle_CallerRolePriorityInsufficient_Rejected_AdminNotCreated()
+    {
+        var roleId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        var callerAdminId = Guid.NewGuid();
+        var callerRoleId = Guid.NewGuid();
+
+        _idEncryption.TryDecrypt("role-token").Returns(roleId);
+        _passwordHasher.Hash("P@ssw0rd!").Returns("hashed-password");
+        _passwordValidator.ValidateAsync("P@ssw0rd!", Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
+        _adminRepository.UsernameExistsAsync(Arg.Any<string>(), null, Arg.Any<CancellationToken>())
+            .Returns(false);
+        _roleRepository
+            .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<Role> { new() { Id = roleId, Code = "SOME_ROLE", TenantId = null, Priority = 10 } });
+
+        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.Id.Returns(callerAdminId);
+        _adminRepository.GetWithRolesAsync(callerAdminId, Arg.Any<CancellationToken>())
+            .Returns(new Admin
+            {
+                Id = callerAdminId,
+                Username = "caller",
+                Email = "caller@example.test",
+                AdminRoles =
+                [
+                    new AdminRole
+                    {
+                        Id = Guid.NewGuid(),
+                        AdminId = callerAdminId,
+                        RoleId = callerRoleId,
+                        Role = new Role { Id = callerRoleId, Code = "CALLER_ROLE", Priority = 10 },
+                        IsActive = true,
+                    },
+                ],
+            });
+
+        var handler = CreateHandler();
+
+        var result = await handler.Handle(
+            new CreateAdminCommand(
+                Username: "admin",
+                Password: "P@ssw0rd!",
+                FirstName: "Ada",
+                LastName: "Lovelace",
+                PhoneNumber: null,
+                Email: null,
+                Notes: null,
+                RoleIds: ["role-token"],
+                UserGroupIds: null,
+                SendSetupEmail: false
+            ),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeFalse("a caller cannot grant a role whose priority is equal to their own best priority");
+        await _adminRepository.DidNotReceive().AddAsync(Arg.Any<Admin>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>
+    /// FIX 1: permission-subset half of the escalation check -- a caller with sufficient
+    /// priority headroom but who lacks a permission the target role grants must still be
+    /// rejected, exactly like AssignRoleToAdminCommandHandler.
+    /// </summary>
+    [Fact]
+    public async Task Handle_CallerLacksPermissionGrantedByRole_Rejected_AdminNotCreated()
+    {
+        var roleId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        var callerAdminId = Guid.NewGuid();
+        var callerRoleId = Guid.NewGuid();
+
+        _idEncryption.TryDecrypt("role-token").Returns(roleId);
+        _passwordHasher.Hash("P@ssw0rd!").Returns("hashed-password");
+        _passwordValidator.ValidateAsync("P@ssw0rd!", Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
+        _adminRepository.UsernameExistsAsync(Arg.Any<string>(), null, Arg.Any<CancellationToken>())
+            .Returns(false);
+        _roleRepository
+            .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<Role> { new() { Id = roleId, Code = "SOME_ROLE", TenantId = null, Priority = 20 } });
+        _roleRepository.GetWithPermissionsAsync(roleId, Arg.Any<CancellationToken>())
+            .Returns(new Role
+            {
+                Id = roleId,
+                Code = "SOME_ROLE",
+                TenantId = null,
+                Priority = 20,
+                RolePermissions = [new RolePermission { Permission = new Permission { Resource = "admins", Action = "create" } }],
+            });
+
+        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.Id.Returns(callerAdminId);
+        _adminRepository.GetWithRolesAsync(callerAdminId, Arg.Any<CancellationToken>())
+            .Returns(new Admin
+            {
+                Id = callerAdminId,
+                Username = "caller",
+                Email = "caller@example.test",
+                AdminRoles =
+                [
+                    new AdminRole
+                    {
+                        Id = Guid.NewGuid(),
+                        AdminId = callerAdminId,
+                        RoleId = callerRoleId,
+                        Role = new Role
+                        {
+                            Id = callerRoleId,
+                            Code = "CALLER_ROLE",
+                            Priority = 5,
+                            RolePermissions = [new RolePermission { Permission = new Permission { Resource = "user_groups", Action = "view" } }],
+                        },
+                        IsActive = true,
+                    },
+                ],
+            });
+
+        var handler = CreateHandler();
+
+        var result = await handler.Handle(
+            new CreateAdminCommand(
+                Username: "admin",
+                Password: "P@ssw0rd!",
+                FirstName: "Ada",
+                LastName: "Lovelace",
+                PhoneNumber: null,
+                Email: null,
+                Notes: null,
+                RoleIds: ["role-token"],
+                UserGroupIds: null,
+                SendSetupEmail: false
+            ),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeFalse("a caller cannot grant a role bearing a permission they do not already hold");
+        await _adminRepository.DidNotReceive().AddAsync(Arg.Any<Admin>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>
+    /// FIX 1: a caller who legitimately outranks the role (strictly better priority) AND already
+    /// holds every permission it grants must succeed -- the new checks must not over-block.
+    /// </summary>
+    [Fact]
+    public async Task Handle_CallerHasSufficientPriorityAndPermissions_AdminCreated()
+    {
+        var roleId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        var callerAdminId = Guid.NewGuid();
+        var callerRoleId = Guid.NewGuid();
+        Admin? createdAdmin = null;
+
+        _idEncryption.TryDecrypt("role-token").Returns(roleId);
+        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("admin-token");
+        _passwordHasher.Hash("P@ssw0rd!").Returns("hashed-password");
+        _passwordValidator.ValidateAsync("P@ssw0rd!", Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
+        _adminRepository.UsernameExistsAsync(Arg.Any<string>(), null, Arg.Any<CancellationToken>())
+            .Returns(false);
+        _roleRepository
+            .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<Role> { new() { Id = roleId, Code = "SOME_ROLE", TenantId = null, Priority = 20 } });
+        _roleRepository.GetWithPermissionsAsync(roleId, Arg.Any<CancellationToken>())
+            .Returns(new Role
+            {
+                Id = roleId,
+                Code = "SOME_ROLE",
+                TenantId = null,
+                Priority = 20,
+                RolePermissions = [new RolePermission { Permission = new Permission { Resource = "admins", Action = "create" } }],
+            });
+
+        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.Id.Returns(callerAdminId);
+        _adminRepository.GetWithRolesAsync(callerAdminId, Arg.Any<CancellationToken>())
+            .Returns(new Admin
+            {
+                Id = callerAdminId,
+                Username = "caller",
+                Email = "caller@example.test",
+                AdminRoles =
+                [
+                    new AdminRole
+                    {
+                        Id = Guid.NewGuid(),
+                        AdminId = callerAdminId,
+                        RoleId = callerRoleId,
+                        Role = new Role
+                        {
+                            Id = callerRoleId,
+                            Code = "CALLER_ROLE",
+                            Priority = 5,
+                            RolePermissions = [new RolePermission { Permission = new Permission { Resource = "admins", Action = "create" } }],
+                        },
+                        IsActive = true,
+                    },
+                ],
+            });
+        _adminRepository
+            .AddAsync(Arg.Do<Admin>(admin => createdAdmin = admin), Arg.Any<CancellationToken>())
+            .Returns(call => Task.FromResult(call.Arg<Admin>()));
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(1);
+        _unitOfWork
+            .ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task<Result<string>>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(call =>
+                call.Arg<Func<CancellationToken, Task<Result<string>>>>()
+                    .Invoke(CancellationToken.None)
+            );
+
+        var handler = CreateHandler();
+
+        var result = await handler.Handle(
+            new CreateAdminCommand(
+                Username: "admin",
+                Password: "P@ssw0rd!",
+                FirstName: "Ada",
+                LastName: "Lovelace",
+                PhoneNumber: null,
+                Email: null,
+                Notes: null,
+                RoleIds: ["role-token"],
+                UserGroupIds: null,
+                SendSetupEmail: false
+            ),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        createdAdmin.Should().NotBeNull();
+        createdAdmin!.AdminRoles.Single().RoleId.Should().Be(roleId);
+    }
+
+    /// <summary>
+    /// FIX 1: System Protected Admin bypasses both new checks entirely, exactly like
+    /// AssignRoleToAdminCommandHandler -- even though the caller here has NO roles/permissions
+    /// of their own (which would otherwise fail both the priority and permission checks).
+    /// </summary>
+    [Fact]
+    public async Task Handle_SystemProtectedAdminCaller_BypassesPriorityAndPermissionChecks_AdminCreated()
+    {
+        var roleId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        var callerAdminId = Guid.NewGuid();
+        Admin? createdAdmin = null;
+
+        _idEncryption.TryDecrypt("role-token").Returns(roleId);
+        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("admin-token");
+        _passwordHasher.Hash("P@ssw0rd!").Returns("hashed-password");
+        _passwordValidator.ValidateAsync("P@ssw0rd!", Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
+        _adminRepository.UsernameExistsAsync(Arg.Any<string>(), null, Arg.Any<CancellationToken>())
+            .Returns(false);
+        // A very high-privilege, permission-heavy role -- would fail both the priority AND
+        // permission checks below if the escalation check weren't bypassed.
+        _roleRepository
+            .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<Role> { new() { Id = roleId, Code = "SOME_ROLE", TenantId = null, Priority = 0 } });
+
+        _currentUser.IsSystemProtectedAdmin.Returns(true);
+        _currentUser.Id.Returns(callerAdminId);
+        // Caller has NO roles/permissions of their own -- would fail if not bypassed.
+        _adminRepository.GetWithRolesAsync(callerAdminId, Arg.Any<CancellationToken>())
+            .Returns(new Admin { Id = callerAdminId, Username = "caller", Email = "caller@example.test" });
+        _adminRepository
+            .AddAsync(Arg.Do<Admin>(admin => createdAdmin = admin), Arg.Any<CancellationToken>())
+            .Returns(call => Task.FromResult(call.Arg<Admin>()));
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(1);
+        _unitOfWork
+            .ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task<Result<string>>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(call =>
+                call.Arg<Func<CancellationToken, Task<Result<string>>>>()
+                    .Invoke(CancellationToken.None)
+            );
+
+        var handler = CreateHandler();
+
+        var result = await handler.Handle(
+            new CreateAdminCommand(
+                Username: "admin",
+                Password: "P@ssw0rd!",
+                FirstName: "Ada",
+                LastName: "Lovelace",
+                PhoneNumber: null,
+                Email: null,
+                Notes: null,
+                RoleIds: ["role-token"],
+                UserGroupIds: null,
+                SendSetupEmail: false
+            ),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue("System Protected Admin bypasses the priority/permission escalation checks");
+        createdAdmin.Should().NotBeNull();
+        await _roleRepository.DidNotReceive().GetWithPermissionsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>
+    /// FIX 2: the scope/quota check block was entirely skipped when request.TenantId was null,
+    /// so a data-scope-restricted caller (accessibleTenantIds != null) could submit TenantId=null
+    /// and create a global/system-level admin (IsSuperAdmin=true, TenantId=null) with zero
+    /// rejection. Mirrors CreateUserGroupCommandHandler's equivalent guard.
+    /// </summary>
+    [Fact]
+    public async Task Handle_ScopeRestrictedCallerRequestsGlobalAdmin_Rejected_AdminNotCreated()
+    {
+        _passwordValidator.ValidateAsync("P@ssw0rd!", Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
+        _dataScopeService.GetAccessibleTenantIdsAsync("admins.create", Arg.Any<CancellationToken>())
+            .Returns(new List<Guid> { Guid.NewGuid() }); // restricted (not unrestricted/null) scope
+
+        var handler = CreateHandler();
+
+        var result = await handler.Handle(
+            new CreateAdminCommand(
+                Username: "admin",
+                Password: "P@ssw0rd!",
+                FirstName: "Ada",
+                LastName: "Lovelace",
+                PhoneNumber: null,
+                Email: null,
+                Notes: null,
+                RoleIds: ["irrelevant-role-token"],
+                UserGroupIds: null,
+                TenantId: null,
+                SendSetupEmail: false
+            ),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeFalse("a scope-restricted caller must not create a global admin by omitting TenantId");
         await _adminRepository.DidNotReceive().AddAsync(Arg.Any<Admin>(), Arg.Any<CancellationToken>());
     }
 
