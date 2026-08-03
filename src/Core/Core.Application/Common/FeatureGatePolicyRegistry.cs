@@ -36,6 +36,7 @@ public static class FeatureGatePolicyRegistry
         "ChangeAdminPasswordCommand",
         "CompleteOidcWorkspaceSelectionCommand",
         "CompletePasskeyRegistrationCommand",
+        "CompleteSamlLoginCommand",
         "Confirm2FACommand",
         "ConfirmUser2FACommand",
         "ConsumeSignupSessionCommand",
