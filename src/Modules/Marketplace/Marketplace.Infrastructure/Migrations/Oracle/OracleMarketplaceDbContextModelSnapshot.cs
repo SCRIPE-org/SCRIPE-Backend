@@ -959,6 +959,11 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
                         .HasColumnType("DECIMAL(18,4)")
                         .HasColumnName("AMOUNT");
 
+                    b.Property<Guid>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CONCURRENCY_STAMP");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("CREATEDAT");

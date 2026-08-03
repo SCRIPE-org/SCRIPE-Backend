@@ -30,6 +30,15 @@ public class DeveloperPayout : AuditableEntity<Guid>
     /// <summary>Stripe Transfer ID for reconciliation (empty until transfer is initiated).</summary>
     public string StripeTransferId { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Optimistic-concurrency token. Regenerated on every status transition so that
+    /// concurrent Pending → Processing claims race on the database write itself: only
+    /// the first writer's UPDATE (which still matches the row's current stamp) succeeds;
+    /// the second is rejected by the ORM with a concurrency-conflict exception instead of
+    /// both callers driving the same payout through to Paid.
+    /// </summary>
+    public Guid ConcurrencyStamp { get; set; }
+
     // ── Navigation Properties ──
 
     /// <summary>The developer profile receiving this payout.</summary>
