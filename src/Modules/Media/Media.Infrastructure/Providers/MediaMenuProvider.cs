@@ -52,7 +52,7 @@ public sealed class MediaMenuProvider : IModuleMenuProvider
                 {
                     new(Slug: "medias", NameEn: "Medias",
                         NameAr: "Medias",
-                        Route: "/medias", Icon: "List", SortOrder: 1,
+                        Route: "/media", Icon: "List", SortOrder: 1,
                         Resource: "medias"),
                 }.AsReadOnly()
             ),
