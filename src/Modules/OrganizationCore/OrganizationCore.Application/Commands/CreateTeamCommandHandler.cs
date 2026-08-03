@@ -15,6 +15,7 @@ namespace OrganizationCore.Application.Commands;
 public sealed class CreateTeamCommandHandler : IRequestHandler<CreateTeamCommand, Result<string>>
 {
     private readonly ITeamRepository _repository;
+    private readonly IDepartmentRepository _departmentRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IOrganizationCoreUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
@@ -23,6 +24,7 @@ public sealed class CreateTeamCommandHandler : IRequestHandler<CreateTeamCommand
 
     public CreateTeamCommandHandler(
         ITeamRepository repository,
+        IDepartmentRepository departmentRepository,
         IIdEncryptionService idEncryption,
         IOrganizationCoreUnitOfWork unitOfWork,
         ILocalizer localizer,
@@ -30,6 +32,7 @@ public sealed class CreateTeamCommandHandler : IRequestHandler<CreateTeamCommand
         IFeatureChecker featureChecker)
     {
         _repository = repository;
+        _departmentRepository = departmentRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
@@ -49,6 +52,13 @@ public sealed class CreateTeamCommandHandler : IRequestHandler<CreateTeamCommand
                 return Error.Validation(ErrorCodes.ValidationFailed, $"Maximum teams limit reached ({maxTeams}).");
             }
         }
+
+        var department = await _departmentRepository.GetByIdAsync(request.DepartmentId, ct);
+        if (department == null || department.IsDeleted)
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("department"));
+        }
+
         var entity = new Team
         {
             TenantId = _currentUser.TenantId,

@@ -15,6 +15,7 @@ namespace OrganizationCore.Application.Commands;
 public sealed class CreateDepartmentCommandHandler : IRequestHandler<CreateDepartmentCommand, Result<string>>
 {
     private readonly IDepartmentRepository _repository;
+    private readonly IBranchRepository _branchRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IOrganizationCoreUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
@@ -23,6 +24,7 @@ public sealed class CreateDepartmentCommandHandler : IRequestHandler<CreateDepar
 
     public CreateDepartmentCommandHandler(
         IDepartmentRepository repository,
+        IBranchRepository branchRepository,
         IIdEncryptionService idEncryption,
         IOrganizationCoreUnitOfWork unitOfWork,
         ILocalizer localizer,
@@ -30,6 +32,7 @@ public sealed class CreateDepartmentCommandHandler : IRequestHandler<CreateDepar
         IFeatureChecker featureChecker)
     {
         _repository = repository;
+        _branchRepository = branchRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
@@ -49,6 +52,22 @@ public sealed class CreateDepartmentCommandHandler : IRequestHandler<CreateDepar
                 return Error.Validation(ErrorCodes.ValidationFailed, $"Maximum departments limit reached ({maxDepts}).");
             }
         }
+
+        var branch = await _branchRepository.GetByIdAsync(request.BranchId, ct);
+        if (branch == null || branch.IsDeleted)
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("branch"));
+        }
+
+        if (request.ParentDepartmentId.HasValue)
+        {
+            var parent = await _repository.GetByIdAsync(request.ParentDepartmentId.Value, ct);
+            if (parent == null || parent.IsDeleted)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("department"));
+            }
+        }
+
         var entity = new Department
         {
             TenantId = _currentUser.TenantId,

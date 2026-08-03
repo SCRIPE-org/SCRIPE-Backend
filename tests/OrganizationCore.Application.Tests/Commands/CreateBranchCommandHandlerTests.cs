@@ -15,6 +15,7 @@ using Entity = OrganizationCore.Domain.Entities.Branch;
 public sealed class CreateBranchCommandHandlerTests
 {
     private readonly IBranchRepository _repository = Substitute.For<IBranchRepository>();
+    private readonly IBusinessUnitRepository _businessUnitRepository = Substitute.For<IBusinessUnitRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IOrganizationCoreUnitOfWork _unitOfWork = Substitute.For<IOrganizationCoreUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
@@ -27,7 +28,7 @@ public sealed class CreateBranchCommandHandlerTests
         _featureChecker.IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
         _featureChecker.GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(-1);
 
-        _handler = new CreateBranchCommandHandler(_repository, _idEncryption, _unitOfWork, _l, _currentUser, _featureChecker);
+        _handler = new CreateBranchCommandHandler(_repository, _businessUnitRepository, _idEncryption, _unitOfWork, _l, _currentUser, _featureChecker);
     }
 
     [Fact]
@@ -40,6 +41,8 @@ public sealed class CreateBranchCommandHandlerTests
         var businessUnitId = Guid.NewGuid();
         var command = new CreateBranchCommand("Test Branch", businessUnitId, "America/New_York");
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
+        _businessUnitRepository.GetByIdAsync(businessUnitId, Arg.Any<CancellationToken>())
+            .Returns(new OrganizationCore.Domain.Entities.BusinessUnit { Id = businessUnitId });
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -56,5 +59,32 @@ public sealed class CreateBranchCommandHandlerTests
                 e.TenantId == tenantId),
             Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnNotFound_WhenBusinessUnitDoesNotExist()
+    {
+        // Arrange -- recovery: BusinessUnitId was previously assigned with zero existence/tenant
+        // check, allowing a reference to any BusinessUnit row including another tenant's (the
+        // global query filter means a foreign-tenant row and a nonexistent one both resolve to
+        // null here, matching the sibling UpdateBranchCommandHandler fix, F-19).
+        var tenantId = Guid.NewGuid();
+        _currentUser.TenantId.Returns(tenantId);
+
+        var businessUnitId = Guid.NewGuid();
+        var command = new CreateBranchCommand("Test Branch", businessUnitId, "America/New_York");
+        _businessUnitRepository.GetByIdAsync(businessUnitId, Arg.Any<CancellationToken>())
+            .Returns((OrganizationCore.Domain.Entities.BusinessUnit?)null);
+        _l.NotFound(Arg.Any<string>()).Returns("Not found");
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

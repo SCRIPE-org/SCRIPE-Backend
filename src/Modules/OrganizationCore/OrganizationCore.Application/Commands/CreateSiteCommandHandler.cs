@@ -15,6 +15,7 @@ namespace OrganizationCore.Application.Commands;
 public sealed class CreateSiteCommandHandler : IRequestHandler<CreateSiteCommand, Result<string>>
 {
     private readonly ISiteRepository _repository;
+    private readonly IBranchRepository _branchRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IOrganizationCoreUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
@@ -22,12 +23,14 @@ public sealed class CreateSiteCommandHandler : IRequestHandler<CreateSiteCommand
 
     public CreateSiteCommandHandler(
         ISiteRepository repository,
+        IBranchRepository branchRepository,
         IIdEncryptionService idEncryption,
         IOrganizationCoreUnitOfWork unitOfWork,
         ILocalizer localizer,
         ICurrentUser currentUser)
     {
         _repository = repository;
+        _branchRepository = branchRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
@@ -36,6 +39,12 @@ public sealed class CreateSiteCommandHandler : IRequestHandler<CreateSiteCommand
 
     public async Task<Result<string>> Handle(CreateSiteCommand request, CancellationToken ct)
     {
+        var branch = await _branchRepository.GetByIdAsync(request.BranchId, ct);
+        if (branch == null || branch.IsDeleted)
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("branch"));
+        }
+
         var entity = new Site
         {
             TenantId = _currentUser.TenantId,

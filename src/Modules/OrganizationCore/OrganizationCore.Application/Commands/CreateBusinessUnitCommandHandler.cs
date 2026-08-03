@@ -15,6 +15,7 @@ namespace OrganizationCore.Application.Commands;
 public sealed class CreateBusinessUnitCommandHandler : IRequestHandler<CreateBusinessUnitCommand, Result<string>>
 {
     private readonly IBusinessUnitRepository _repository;
+    private readonly ILegalEntityRepository _legalEntityRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IOrganizationCoreUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
@@ -22,12 +23,14 @@ public sealed class CreateBusinessUnitCommandHandler : IRequestHandler<CreateBus
 
     public CreateBusinessUnitCommandHandler(
         IBusinessUnitRepository repository,
+        ILegalEntityRepository legalEntityRepository,
         IIdEncryptionService idEncryption,
         IOrganizationCoreUnitOfWork unitOfWork,
         ILocalizer localizer,
         ICurrentUser currentUser)
     {
         _repository = repository;
+        _legalEntityRepository = legalEntityRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
@@ -36,6 +39,21 @@ public sealed class CreateBusinessUnitCommandHandler : IRequestHandler<CreateBus
 
     public async Task<Result<string>> Handle(CreateBusinessUnitCommand request, CancellationToken ct)
     {
+        var legalEntity = await _legalEntityRepository.GetByIdAsync(request.LegalEntityId, ct);
+        if (legalEntity == null || legalEntity.IsDeleted)
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("legalEntity"));
+        }
+
+        if (request.ParentBusinessUnitId.HasValue)
+        {
+            var parent = await _repository.GetByIdAsync(request.ParentBusinessUnitId.Value, ct);
+            if (parent == null || parent.IsDeleted)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("businessUnit"));
+            }
+        }
+
         var entity = new BusinessUnit
         {
             TenantId = _currentUser.TenantId,

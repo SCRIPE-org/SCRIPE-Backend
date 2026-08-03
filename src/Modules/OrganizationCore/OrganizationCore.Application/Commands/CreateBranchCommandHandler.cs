@@ -15,6 +15,7 @@ namespace OrganizationCore.Application.Commands;
 public sealed class CreateBranchCommandHandler : IRequestHandler<CreateBranchCommand, Result<string>>
 {
     private readonly IBranchRepository _repository;
+    private readonly IBusinessUnitRepository _businessUnitRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IOrganizationCoreUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
@@ -23,6 +24,7 @@ public sealed class CreateBranchCommandHandler : IRequestHandler<CreateBranchCom
 
     public CreateBranchCommandHandler(
         IBranchRepository repository,
+        IBusinessUnitRepository businessUnitRepository,
         IIdEncryptionService idEncryption,
         IOrganizationCoreUnitOfWork unitOfWork,
         ILocalizer localizer,
@@ -30,6 +32,7 @@ public sealed class CreateBranchCommandHandler : IRequestHandler<CreateBranchCom
         IFeatureChecker featureChecker)
     {
         _repository = repository;
+        _businessUnitRepository = businessUnitRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
@@ -49,6 +52,13 @@ public sealed class CreateBranchCommandHandler : IRequestHandler<CreateBranchCom
                 return Error.Validation(ErrorCodes.ValidationFailed, $"Maximum branches limit reached ({maxBranches}).");
             }
         }
+
+        var businessUnit = await _businessUnitRepository.GetByIdAsync(request.BusinessUnitId, ct);
+        if (businessUnit == null || businessUnit.IsDeleted)
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("businessUnit"));
+        }
+
         var entity = new Branch
         {
             TenantId = _currentUser.TenantId,
