@@ -42,7 +42,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_InboxMessages_ProcessedOn");
 
-                    b.ToTable("inbox_messages", null, t =>
+                    b.ToTable("inbox_messages", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -87,7 +87,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("outbox_messages", null, t =>
+                    b.ToTable("outbox_messages", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -188,7 +188,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("IsDeleted");
 
-                    b.ToTable("AnalyticsReportPreferences", (string)null);
+                    b.ToTable("analytics_report_preferences");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.AnalyticsSnapshot", b =>
@@ -361,7 +361,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId", "Month")
                         .IsUnique();
 
-                    b.ToTable("AnalyticsSnapshots", (string)null);
+                    b.ToTable("analytics_snapshots");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.CommissionChargeAttempt", b =>
@@ -499,7 +499,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("Status", "ChargeStartedAt");
 
-                    b.ToTable("CommissionChargeAttempts", (string)null);
+                    b.ToTable("commission_charge_attempts");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.CommissionInvoice", b =>
@@ -636,7 +636,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "Status");
 
-                    b.ToTable("CommissionInvoices", (string)null);
+                    b.ToTable("commission_invoices");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.CommissionLedgerEntry", b =>
@@ -749,7 +749,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "Status");
 
-                    b.ToTable("CommissionLedgerEntries", (string)null);
+                    b.ToTable("commission_ledger_entries");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.ConnectPlatformSettings", b =>
@@ -821,7 +821,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("IsDeleted");
 
-                    b.ToTable("ConnectPlatformSettings", (string)null);
+                    b.ToTable("connect_platform_settings");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.DunningNotification", b =>
@@ -1075,7 +1075,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("Name")
                         .IsUnique();
 
-                    b.ToTable("Editions", (string)null);
+                    b.ToTable("editions");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.EditionCategory", b =>
@@ -1171,7 +1171,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("SortOrder");
 
-                    b.ToTable("EditionCategories", (string)null);
+                    b.ToTable("edition_categories");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.EditionFeature", b =>
@@ -1265,7 +1265,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("EditionId", "FeatureId")
                         .IsUnique();
 
-                    b.ToTable("EditionFeatures", (string)null);
+                    b.ToTable("edition_features");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.EditionPrice", b =>
@@ -1347,7 +1347,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("EditionId", "Currency", "BillingCycle")
                         .IsUnique();
 
-                    b.ToTable("EditionPrices", (string)null);
+                    b.ToTable("edition_prices");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.EditionPromotion", b =>
@@ -1513,7 +1513,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("EditionId", "PromoCode")
                         .IsUnique();
 
-                    b.ToTable("EditionPromotions", (string)null);
+                    b.ToTable("edition_promotions");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.EditionVersion", b =>
@@ -1625,7 +1625,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("EditionId", "VersionNumber")
                         .IsUnique();
 
-                    b.ToTable("EditionVersions", (string)null);
+                    b.ToTable("edition_versions");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.Feature", b =>
@@ -1745,7 +1745,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("Name")
                         .IsUnique();
 
-                    b.ToTable("Features", (string)null);
+                    b.ToTable("features");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.GatewayPriceMapping", b =>
@@ -1833,7 +1833,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .IsUnique()
                         .HasFilter("[IsActive] = 1");
 
-                    b.ToTable("GatewayPriceMappings", (string)null);
+                    b.ToTable("gateway_price_mappings");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.Invoice", b =>
@@ -1977,7 +1977,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("Invoices", (string)null);
+                    b.ToTable("invoices");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.InvoiceLineItem", b =>
@@ -2054,7 +2054,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("IsDeleted");
 
-                    b.ToTable("InvoiceLineItems", (string)null);
+                    b.ToTable("invoice_line_items");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.LeadActivity", b =>
@@ -2109,7 +2109,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("LeadId", "OccurredAt");
 
-                    b.ToTable("LeadActivities", (string)null);
+                    b.ToTable("lead_activities");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.LeadCommunicationLog", b =>
@@ -2230,7 +2230,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("SentByAdminId");
 
-                    b.ToTable("LeadCommunicationLogs", (string)null);
+                    b.ToTable("lead_communication_logs");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.OnboardingAnswerOption", b =>
@@ -2335,7 +2335,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("OnboardingQuestionId", "Value")
                         .IsUnique();
 
-                    b.ToTable("OnboardingAnswerOptions", (string)null);
+                    b.ToTable("onboarding_answer_options");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.OnboardingAnswerOptionCondition", b =>
@@ -2412,7 +2412,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("IsDeleted");
 
-                    b.ToTable("OnboardingAnswerOptionConditions", (string)null);
+                    b.ToTable("onboarding_answer_option_conditions");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.OnboardingQuestion", b =>
@@ -2543,7 +2543,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("SortOrder");
 
-                    b.ToTable("OnboardingQuestions", (string)null);
+                    b.ToTable("onboarding_questions");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.OperationalAlert", b =>
@@ -2645,7 +2645,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("Type");
 
-                    b.ToTable("OperationalAlerts", (string)null);
+                    b.ToTable("operational_alerts");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.OverrideCostAdjustment", b =>
@@ -2713,7 +2713,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("OverrideId")
                         .IsUnique();
 
-                    b.ToTable("OverrideCostAdjustments", (string)null);
+                    b.ToTable("override_cost_adjustments");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.PaymentTransaction", b =>
@@ -2832,7 +2832,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("PaymentTransactions", (string)null);
+                    b.ToTable("payment_transactions");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.PaymobEventLog", b =>
@@ -2927,7 +2927,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("Status", "ProcessedAt");
 
-                    b.ToTable("PaymobEventLogs", (string)null);
+                    b.ToTable("paymob_event_logs");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.PendingSignupSession", b =>
@@ -3049,7 +3049,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("Status", "ModifiedAt", "CreatedAt");
 
-                    b.ToTable("PendingSignupSessions", (string)null);
+                    b.ToTable("pending_signup_sessions");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.PlatformCommission", b =>
@@ -3185,7 +3185,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "CreatedAt");
 
-                    b.ToTable("PlatformCommissions", (string)null);
+                    b.ToTable("platform_commissions");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.PlatformLead", b =>
@@ -3325,7 +3325,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("Email", "CompanyName", "RequestedAt");
 
-                    b.ToTable("PlatformLeads", (string)null);
+                    b.ToTable("platform_leads");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.PromotionRedemption", b =>
@@ -3384,7 +3384,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("PromotionId", "EmailHash");
 
-                    b.ToTable("PromotionRedemptions", (string)null);
+                    b.ToTable("promotion_redemptions");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.QuotaCounter", b =>
@@ -3474,7 +3474,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("PoolRootTenantId", "ResourceType", "IsDeleted");
 
-                    b.ToTable("QuotaCounters", (string)null);
+                    b.ToTable("quota_counters");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.RecommendationRule", b =>
@@ -3579,7 +3579,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("RecommendedEditionId");
 
-                    b.ToTable("RecommendationRules", (string)null);
+                    b.ToTable("recommendation_rules");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.RecurringBillingAttempt", b =>
@@ -3726,7 +3726,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("Gateway", "Status", "ChargeStartedAt");
 
-                    b.ToTable("RecurringBillingAttempts", (string)null);
+                    b.ToTable("recurring_billing_attempts");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.SignupContentSettings", b =>
@@ -3790,7 +3790,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("Key")
                         .IsUnique();
 
-                    b.ToTable("SignupContentSettings", (string)null);
+                    b.ToTable("signup_content_settings");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.SignupCustomerLogo", b =>
@@ -3876,7 +3876,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("SortOrder");
 
-                    b.ToTable("SignupCustomerLogos", (string)null);
+                    b.ToTable("signup_customer_logos");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.SignupSessionAnswer", b =>
@@ -3954,7 +3954,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("SignupSessionRef", "QuestionKey")
                         .IsUnique();
 
-                    b.ToTable("SignupSessionAnswers", (string)null);
+                    b.ToTable("signup_session_answers");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.SignupTrustMark", b =>
@@ -4056,7 +4056,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("SortOrder");
 
-                    b.ToTable("SignupTrustMarks", (string)null);
+                    b.ToTable("signup_trust_marks");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.SignupWelcomeContent", b =>
@@ -4172,7 +4172,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("Key")
                         .IsUnique();
 
-                    b.ToTable("SignupWelcomeContents", (string)null);
+                    b.ToTable("signup_welcome_contents");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.StripeEventLog", b =>
@@ -4267,7 +4267,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("Status", "ProcessedAt");
 
-                    b.ToTable("StripeEventLogs", (string)null);
+                    b.ToTable("stripe_event_logs");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantFeatureDefinition", b =>
@@ -4369,7 +4369,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId", "Key")
                         .IsUnique();
 
-                    b.ToTable("TenantFeatureDefinitions", (string)null);
+                    b.ToTable("tenant_feature_definitions");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantFeatureOverride", b =>
@@ -4446,7 +4446,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId", "FeatureId")
                         .IsUnique();
 
-                    b.ToTable("TenantFeatureOverrides", (string)null);
+                    b.ToTable("tenant_feature_overrides");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantPaymentGateway", b =>
@@ -4552,7 +4552,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .IsUnique()
                         .HasFilter("\"IsDeleted\" = 0");
 
-                    b.ToTable("TenantPaymentGateways", (string)null);
+                    b.ToTable("tenant_payment_gateways");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantPlan", b =>
@@ -4741,7 +4741,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "SortOrder");
 
-                    b.ToTable("TenantPlans", (string)null);
+                    b.ToTable("tenant_plans");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantPlanFeature", b =>
@@ -4795,7 +4795,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantPlanId", "TenantFeatureDefinitionId")
                         .IsUnique();
 
-                    b.ToTable("TenantPlanFeatures", (string)null);
+                    b.ToTable("tenant_plan_features");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantPlanPrice", b =>
@@ -4870,7 +4870,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantPlanId", "Currency", "BillingCycle")
                         .IsUnique();
 
-                    b.ToTable("TenantPlanPrices", (string)null);
+                    b.ToTable("tenant_plan_prices");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantPlanPromotion", b =>
@@ -4991,7 +4991,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId", "Code")
                         .IsUnique();
 
-                    b.ToTable("TenantPlanPromotions", (string)null);
+                    b.ToTable("tenant_plan_promotions");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantPlanVersion", b =>
@@ -5090,7 +5090,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantPlanId", "VersionNumber")
                         .IsUnique();
 
-                    b.ToTable("TenantPlanVersions", (string)null);
+                    b.ToTable("tenant_plan_versions");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantStripeAccount", b =>
@@ -5219,7 +5219,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId")
                         .IsUnique();
 
-                    b.ToTable("TenantStripeAccounts", (string)null);
+                    b.ToTable("tenant_stripe_accounts");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantSubscription", b =>
@@ -5454,7 +5454,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "Type", "Status");
 
-                    b.ToTable("TenantSubscriptions", (string)null);
+                    b.ToTable("tenant_subscriptions");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TrialNotification", b =>
@@ -5533,7 +5533,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("SubscriptionId", "Stage")
                         .IsUnique();
 
-                    b.ToTable("TrialNotifications", (string)null);
+                    b.ToTable("trial_notifications");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TrialSnapshot", b =>
@@ -5763,7 +5763,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("UserId", "TenantId", "Status");
 
-                    b.ToTable("UserSubscriptions", (string)null);
+                    b.ToTable("user_subscriptions");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.CommissionChargeAttempt", b =>
