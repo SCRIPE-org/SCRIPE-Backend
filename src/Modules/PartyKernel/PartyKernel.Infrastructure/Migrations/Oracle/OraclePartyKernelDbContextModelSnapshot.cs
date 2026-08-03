@@ -26,23 +26,23 @@ namespace PartyKernel.Infrastructure.Migrations.Oracle
                 {
                     b.Property<Guid>("EventId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("EVENTID");
+                        .HasColumnName("EVENT_ID");
 
                     b.Property<string>("HandlerName")
                         .HasMaxLength(500)
                         .HasColumnType("VARCHAR2(500)")
-                        .HasColumnName("HANDLERNAME");
+                        .HasColumnName("HANDLER_NAME");
 
                     b.Property<DateTime>("ProcessedOn")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("PROCESSEDON");
+                        .HasColumnName("PROCESSED_ON");
 
                     b.HasKey("EventId", "HandlerName");
 
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_InboxMessages_ProcessedOn");
 
-                    b.ToTable("INBOXMESSAGES", null, t =>
+                    b.ToTable("INBOX_MESSAGES", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -66,15 +66,15 @@ namespace PartyKernel.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime>("OccurredOn")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("OCCURREDON");
+                        .HasColumnName("OCCURRED_ON");
 
                     b.Property<DateTime?>("ProcessedOn")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("PROCESSEDON");
+                        .HasColumnName("PROCESSED_ON");
 
                     b.Property<int>("RetryCount")
                         .HasColumnType("NUMBER(10)")
-                        .HasColumnName("RETRYCOUNT");
+                        .HasColumnName("RETRY_COUNT");
 
                     b.Property<string>("Type")
                         .IsRequired()
@@ -87,7 +87,7 @@ namespace PartyKernel.Infrastructure.Migrations.Oracle
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("OUTBOXMESSAGES", null, t =>
+                    b.ToTable("OUTBOX_MESSAGES", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -102,39 +102,39 @@ namespace PartyKernel.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<bool>("IsPrimary")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISPRIMARY");
+                        .HasColumnName("IS_PRIMARY");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -143,11 +143,11 @@ namespace PartyKernel.Infrastructure.Migrations.Oracle
 
                     b.Property<Guid>("PartyId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("PARTYID");
+                        .HasColumnName("PARTY_ID");
 
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANTID");
+                        .HasColumnName("TENANT_ID");
 
                     b.Property<int>("Type")
                         .HasColumnType("NUMBER(10)")
@@ -165,7 +165,7 @@ namespace PartyKernel.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("ContactPoints", (string)null);
+                    b.ToTable("CONTACT_POINTS");
                 });
 
             modelBuilder.Entity("PartyKernel.Domain.Entities.MergeCandidate", b =>
@@ -177,43 +177,43 @@ namespace PartyKernel.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<Guid>("DuplicatePartyId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DUPLICATEPARTYID");
+                        .HasColumnName("DUPLICATE_PARTY_ID");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<decimal>("MatchScore")
                         .HasColumnType("DECIMAL(18, 2)")
-                        .HasColumnName("MATCHSCORE");
+                        .HasColumnName("MATCH_SCORE");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -222,7 +222,7 @@ namespace PartyKernel.Infrastructure.Migrations.Oracle
 
                     b.Property<Guid>("PrimaryPartyId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("PRIMARYPARTYID");
+                        .HasColumnName("PRIMARY_PARTY_ID");
 
                     b.Property<string>("Reason")
                         .HasMaxLength(500)
@@ -235,7 +235,7 @@ namespace PartyKernel.Infrastructure.Migrations.Oracle
 
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANTID");
+                        .HasColumnName("TENANT_ID");
 
                     b.HasKey("Id");
 
@@ -245,7 +245,7 @@ namespace PartyKernel.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("MergeCandidates", (string)null);
+                    b.ToTable("MERGE_CANDIDATES");
                 });
 
             modelBuilder.Entity("PartyKernel.Domain.Entities.Party", b =>
@@ -257,49 +257,49 @@ namespace PartyKernel.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("DisplayName")
                         .IsRequired()
                         .HasMaxLength(300)
                         .HasColumnType("VARCHAR2(300)")
-                        .HasColumnName("DISPLAYNAME");
+                        .HasColumnName("DISPLAY_NAME");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<Guid?>("LinkedAdminId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("LINKEDADMINID");
+                        .HasColumnName("LINKED_ADMIN_ID");
 
                     b.Property<Guid?>("LinkedUserId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("LINKEDUSERID");
+                        .HasColumnName("LINKED_USER_ID");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -308,7 +308,7 @@ namespace PartyKernel.Infrastructure.Migrations.Oracle
 
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANTID");
+                        .HasColumnName("TENANT_ID");
 
                     b.Property<int>("Type")
                         .HasColumnType("NUMBER(10)")
@@ -318,7 +318,7 @@ namespace PartyKernel.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("Parties", (string)null);
+                    b.ToTable("PARTIES");
                 });
 
             modelBuilder.Entity("PartyKernel.Domain.Entities.PartyOrganization", b =>
@@ -330,41 +330,41 @@ namespace PartyKernel.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<string>("LegalName")
                         .IsRequired()
                         .HasMaxLength(300)
                         .HasColumnType("VARCHAR2(300)")
-                        .HasColumnName("LEGALNAME");
+                        .HasColumnName("LEGAL_NAME");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -373,16 +373,16 @@ namespace PartyKernel.Infrastructure.Migrations.Oracle
 
                     b.Property<Guid>("PartyId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("PARTYID");
+                        .HasColumnName("PARTY_ID");
 
                     b.Property<string>("TaxId")
                         .HasMaxLength(100)
                         .HasColumnType("VARCHAR2(100)")
-                        .HasColumnName("TAXID");
+                        .HasColumnName("TAX_ID");
 
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANTID");
+                        .HasColumnName("TENANT_ID");
 
                     b.HasKey("Id");
 
@@ -391,7 +391,7 @@ namespace PartyKernel.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("PartyOrganizations", (string)null);
+                    b.ToTable("PARTY_ORGANIZATIONS");
                 });
 
             modelBuilder.Entity("PartyKernel.Domain.Entities.PartyPerson", b =>
@@ -403,55 +403,55 @@ namespace PartyKernel.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DateOfBirth")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DATEOFBIRTH");
+                        .HasColumnName("DATE_OF_BIRTH");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("FirstName")
                         .IsRequired()
                         .HasMaxLength(150)
                         .HasColumnType("VARCHAR2(150)")
-                        .HasColumnName("FIRSTNAME");
+                        .HasColumnName("FIRST_NAME");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<bool>("IsMinor")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISMINOR");
+                        .HasColumnName("IS_MINOR");
 
                     b.Property<string>("LastName")
                         .IsRequired()
                         .HasMaxLength(150)
                         .HasColumnType("VARCHAR2(150)")
-                        .HasColumnName("LASTNAME");
+                        .HasColumnName("LAST_NAME");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -460,11 +460,11 @@ namespace PartyKernel.Infrastructure.Migrations.Oracle
 
                     b.Property<Guid>("PartyId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("PARTYID");
+                        .HasColumnName("PARTY_ID");
 
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANTID");
+                        .HasColumnName("TENANT_ID");
 
                     b.HasKey("Id");
 
@@ -473,7 +473,7 @@ namespace PartyKernel.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("PartyPeople", (string)null);
+                    b.ToTable("PARTY_PEOPLE");
                 });
 
             modelBuilder.Entity("PartyKernel.Domain.Entities.PartyRelationship", b =>
@@ -485,35 +485,35 @@ namespace PartyKernel.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -522,27 +522,27 @@ namespace PartyKernel.Infrastructure.Migrations.Oracle
 
                     b.Property<int>("RelationshipType")
                         .HasColumnType("NUMBER(10)")
-                        .HasColumnName("RELATIONSHIPTYPE");
+                        .HasColumnName("RELATIONSHIP_TYPE");
 
                     b.Property<Guid>("SourcePartyId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("SOURCEPARTYID");
+                        .HasColumnName("SOURCE_PARTY_ID");
 
                     b.Property<Guid>("TargetPartyId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("TARGETPARTYID");
+                        .HasColumnName("TARGET_PARTY_ID");
 
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANTID");
+                        .HasColumnName("TENANT_ID");
 
                     b.Property<DateTime>("ValidFrom")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("VALIDFROM");
+                        .HasColumnName("VALID_FROM");
 
                     b.Property<DateTime?>("ValidTo")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("VALIDTO");
+                        .HasColumnName("VALID_TO");
 
                     b.HasKey("Id");
 
@@ -552,7 +552,7 @@ namespace PartyKernel.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("PartyRelationships", (string)null);
+                    b.ToTable("PARTY_RELATIONSHIPS");
                 });
 
             modelBuilder.Entity("PartyKernel.Domain.Entities.PartyRole", b =>
@@ -564,35 +564,35 @@ namespace PartyKernel.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -601,23 +601,23 @@ namespace PartyKernel.Infrastructure.Migrations.Oracle
 
                     b.Property<Guid>("PartyId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("PARTYID");
+                        .HasColumnName("PARTY_ID");
 
                     b.Property<int>("RoleType")
                         .HasColumnType("NUMBER(10)")
-                        .HasColumnName("ROLETYPE");
+                        .HasColumnName("ROLE_TYPE");
 
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANTID");
+                        .HasColumnName("TENANT_ID");
 
                     b.Property<DateTime>("ValidFrom")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("VALIDFROM");
+                        .HasColumnName("VALID_FROM");
 
                     b.Property<DateTime?>("ValidTo")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("VALIDTO");
+                        .HasColumnName("VALID_TO");
 
                     b.HasKey("Id");
 
@@ -625,7 +625,7 @@ namespace PartyKernel.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("PartyRoles", (string)null);
+                    b.ToTable("PARTY_ROLES");
                 });
 
             modelBuilder.Entity("PartyKernel.Domain.Entities.ContactPoint", b =>
