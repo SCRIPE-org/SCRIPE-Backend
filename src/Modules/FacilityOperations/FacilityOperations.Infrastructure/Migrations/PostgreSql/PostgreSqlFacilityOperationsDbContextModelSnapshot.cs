@@ -169,7 +169,7 @@ namespace FacilityOperations.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("VenueProfileId", "Code")
                         .IsUnique();
 
-                    b.ToTable("Facilities", (string)null);
+                    b.ToTable("facilities", (string)null);
                 });
 
             modelBuilder.Entity("FacilityOperations.Domain.Entities.FacilityResourceProfile", b =>
@@ -254,7 +254,7 @@ namespace FacilityOperations.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("FacilityId", "Code")
                         .IsUnique();
 
-                    b.ToTable("FacilityResourceProfiles", (string)null);
+                    b.ToTable("facility_resource_profiles", (string)null);
                 });
 
             modelBuilder.Entity("FacilityOperations.Domain.Entities.VenueProfile", b =>
@@ -335,7 +335,7 @@ namespace FacilityOperations.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId", "Code")
                         .IsUnique();
 
-                    b.ToTable("VenueProfiles", (string)null);
+                    b.ToTable("venue_profiles", (string)null);
                 });
 
             modelBuilder.Entity("FacilityOperations.Domain.Entities.Facility", b =>
@@ -387,7 +387,7 @@ namespace FacilityOperations.Infrastructure.Migrations.PostgreSql
                             b1.HasIndex("FacilityResourceProfileId", "Code")
                                 .IsUnique();
 
-                            b1.ToTable("FacilityResourceUsageTypes", (string)null);
+                            b1.ToTable("facility_resource_usage_type", (string)null);
 
                             b1.WithOwner()
                                 .HasForeignKey("FacilityResourceProfileId");
@@ -427,7 +427,7 @@ namespace FacilityOperations.Infrastructure.Migrations.PostgreSql
 
                             b1.HasKey("Id");
 
-                            b1.ToTable("FacilityResourceProfiles", (string)null);
+                            b1.ToTable("facility_resource_profiles", (string)null);
 
                             b1.WithOwner()
                                 .HasForeignKey("Id");
