@@ -26,23 +26,23 @@ namespace Plugins.Infrastructure.Migrations.Oracle
                 {
                     b.Property<Guid>("EventId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("EVENTID");
+                        .HasColumnName("EVENT_ID");
 
                     b.Property<string>("HandlerName")
                         .HasMaxLength(500)
                         .HasColumnType("VARCHAR2(500)")
-                        .HasColumnName("HANDLERNAME");
+                        .HasColumnName("HANDLER_NAME");
 
                     b.Property<DateTime>("ProcessedOn")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("PROCESSEDON");
+                        .HasColumnName("PROCESSED_ON");
 
                     b.HasKey("EventId", "HandlerName");
 
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_InboxMessages_ProcessedOn");
 
-                    b.ToTable("INBOXMESSAGES", null, t =>
+                    b.ToTable("INBOX_MESSAGES", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -66,15 +66,15 @@ namespace Plugins.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime>("OccurredOn")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("OCCURREDON");
+                        .HasColumnName("OCCURRED_ON");
 
                     b.Property<DateTime?>("ProcessedOn")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("PROCESSEDON");
+                        .HasColumnName("PROCESSED_ON");
 
                     b.Property<int>("RetryCount")
                         .HasColumnType("NUMBER(10)")
-                        .HasColumnName("RETRYCOUNT");
+                        .HasColumnName("RETRY_COUNT");
 
                     b.Property<string>("Type")
                         .IsRequired()
@@ -87,7 +87,7 @@ namespace Plugins.Infrastructure.Migrations.Oracle
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("OUTBOXMESSAGES", null, t =>
+                    b.ToTable("OUTBOX_MESSAGES", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -102,55 +102,55 @@ namespace Plugins.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<DateTime?>("ExpiresAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("EXPIRESAT");
+                        .HasColumnName("EXPIRES_AT");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<string>("KeyHash")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("VARCHAR2(100)")
-                        .HasColumnName("KEYHASH");
+                        .HasColumnName("KEY_HASH");
 
                     b.Property<string>("KeyPrefix")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("VARCHAR2(20)")
-                        .HasColumnName("KEYPREFIX");
+                        .HasColumnName("KEY_PREFIX");
 
                     b.Property<DateTime?>("LastUsedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("LASTUSEDAT");
+                        .HasColumnName("LAST_USED_AT");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -159,11 +159,11 @@ namespace Plugins.Infrastructure.Migrations.Oracle
 
                     b.Property<Guid>("PluginInstallationId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("PLUGININSTALLATIONID");
+                        .HasColumnName("PLUGIN_INSTALLATION_ID");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANTID");
+                        .HasColumnName("TENANT_ID");
 
                     b.HasKey("Id");
 
@@ -172,7 +172,7 @@ namespace Plugins.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("PluginInstallationId", "TenantId");
 
-                    b.ToTable("PluginApiKeys", (string)null);
+                    b.ToTable("PLUGIN_API_KEYS");
                 });
 
             modelBuilder.Entity("Plugins.Domain.Entities.PluginDataStore", b =>
@@ -184,27 +184,27 @@ namespace Plugins.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<string>("Key")
                         .IsRequired()
@@ -214,11 +214,11 @@ namespace Plugins.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Namespace")
                         .IsRequired()
@@ -233,21 +233,21 @@ namespace Plugins.Infrastructure.Migrations.Oracle
 
                     b.Property<Guid>("PluginInstallationId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("PLUGININSTALLATIONID");
+                        .HasColumnName("PLUGIN_INSTALLATION_ID");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANTID");
+                        .HasColumnName("TENANT_ID");
 
                     b.Property<string>("ValueJson")
                         .IsRequired()
                         .HasMaxLength(4000)
                         .HasColumnType("VARCHAR2(4000)")
-                        .HasColumnName("VALUEJSON");
+                        .HasColumnName("VALUE_JSON");
 
                     b.Property<long>("ValueSizeBytes")
                         .HasColumnType("NUMBER(19)")
-                        .HasColumnName("VALUESIZEBYTES");
+                        .HasColumnName("VALUE_SIZE_BYTES");
 
                     b.HasKey("Id");
 
@@ -256,7 +256,7 @@ namespace Plugins.Infrastructure.Migrations.Oracle
                     b.HasIndex("PluginInstallationId", "Namespace", "Key")
                         .IsUnique();
 
-                    b.ToTable("PluginDataStores", (string)null);
+                    b.ToTable("PLUGIN_DATA_STORES");
                 });
 
             modelBuilder.Entity("Plugins.Domain.Entities.PluginDefinition", b =>
@@ -269,36 +269,36 @@ namespace Plugins.Infrastructure.Migrations.Oracle
                     b.Property<string>("AssemblyName")
                         .HasMaxLength(300)
                         .HasColumnType("VARCHAR2(300)")
-                        .HasColumnName("ASSEMBLYNAME");
+                        .HasColumnName("ASSEMBLY_NAME");
 
                     b.Property<string>("BaseUrl")
                         .HasMaxLength(500)
                         .HasColumnType("VARCHAR2(500)")
-                        .HasColumnName("BASEURL");
+                        .HasColumnName("BASE_URL");
 
                     b.Property<double?>("ColorChroma")
                         .HasColumnType("BINARY_DOUBLE")
-                        .HasColumnName("COLORCHROMA");
+                        .HasColumnName("COLOR_CHROMA");
 
                     b.Property<int?>("ColorHue")
                         .HasColumnType("NUMBER(10)")
-                        .HasColumnName("COLORHUE");
+                        .HasColumnName("COLOR_HUE");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("Description")
                         .IsRequired()
@@ -310,34 +310,34 @@ namespace Plugins.Infrastructure.Migrations.Oracle
                         .IsRequired()
                         .HasMaxLength(2000)
                         .HasColumnType("VARCHAR2(2000)")
-                        .HasColumnName("DESCRIPTIONAR");
+                        .HasColumnName("DESCRIPTION_AR");
 
                     b.Property<Guid?>("DeveloperTenantId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DEVELOPERTENANTID");
+                        .HasColumnName("DEVELOPER_TENANT_ID");
 
                     b.Property<string>("EntryPointType")
                         .HasMaxLength(500)
                         .HasColumnType("VARCHAR2(500)")
-                        .HasColumnName("ENTRYPOINTTYPE");
+                        .HasColumnName("ENTRY_POINT_TYPE");
 
                     b.Property<string>("FrontendUrl")
                         .HasMaxLength(500)
                         .HasColumnType("VARCHAR2(500)")
-                        .HasColumnName("FRONTENDURL");
+                        .HasColumnName("FRONTEND_URL");
 
                     b.Property<string>("IconUrl")
                         .HasMaxLength(500)
                         .HasColumnType("VARCHAR2(500)")
-                        .HasColumnName("ICONURL");
+                        .HasColumnName("ICON_URL");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<string>("Key")
                         .IsRequired()
@@ -349,15 +349,15 @@ namespace Plugins.Infrastructure.Migrations.Oracle
                         .IsRequired()
                         .HasMaxLength(4000)
                         .HasColumnType("VARCHAR2(4000)")
-                        .HasColumnName("MANIFESTJSON");
+                        .HasColumnName("MANIFEST_JSON");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -369,7 +369,7 @@ namespace Plugins.Infrastructure.Migrations.Oracle
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("VARCHAR2(200)")
-                        .HasColumnName("NAMEAR");
+                        .HasColumnName("NAME_AR");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -382,7 +382,7 @@ namespace Plugins.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("ScreenshotsJson")
                         .HasColumnType("CLOB")
-                        .HasColumnName("SCREENSHOTSJSON");
+                        .HasColumnName("SCREENSHOTS_JSON");
 
                     b.Property<int>("Status")
                         .HasColumnType("NUMBER(10)")
@@ -395,12 +395,12 @@ namespace Plugins.Infrastructure.Migrations.Oracle
                     b.Property<string>("WebhookUrl")
                         .HasMaxLength(500)
                         .HasColumnType("VARCHAR2(500)")
-                        .HasColumnName("WEBHOOKURL");
+                        .HasColumnName("WEBHOOK_URL");
 
                     b.Property<string>("WorkspaceKey")
                         .HasMaxLength(100)
                         .HasColumnType("VARCHAR2(100)")
-                        .HasColumnName("WORKSPACEKEY");
+                        .HasColumnName("WORKSPACE_KEY");
 
                     b.HasKey("Id");
 
@@ -413,7 +413,7 @@ namespace Plugins.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("Tier");
 
-                    b.ToTable("PluginDefinitions", (string)null);
+                    b.ToTable("PLUGIN_DEFINITIONS");
                 });
 
             modelBuilder.Entity("Plugins.Domain.Entities.PluginExecutionLog", b =>
@@ -425,23 +425,23 @@ namespace Plugins.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<int>("DurationMs")
                         .HasColumnType("NUMBER(10)")
-                        .HasColumnName("DURATIONMS");
+                        .HasColumnName("DURATION_MS");
 
                     b.Property<string>("Endpoint")
                         .IsRequired()
@@ -452,41 +452,41 @@ namespace Plugins.Infrastructure.Migrations.Oracle
                     b.Property<string>("ErrorMessage")
                         .HasMaxLength(2000)
                         .HasColumnType("VARCHAR2(2000)")
-                        .HasColumnName("ERRORMESSAGE");
+                        .HasColumnName("ERROR_MESSAGE");
 
                     b.Property<DateTime>("ExecutedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("EXECUTEDAT");
+                        .HasColumnName("EXECUTED_AT");
 
                     b.Property<string>("HttpMethod")
                         .IsRequired()
                         .HasMaxLength(10)
                         .HasColumnType("VARCHAR2(10)")
-                        .HasColumnName("HTTPMETHOD");
+                        .HasColumnName("HTTP_METHOD");
 
                     b.Property<int?>("HttpStatusCode")
                         .HasColumnType("NUMBER(10)")
-                        .HasColumnName("HTTPSTATUSCODE");
+                        .HasColumnName("HTTP_STATUS_CODE");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<bool>("IsSuccess")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISSUCCESS");
+                        .HasColumnName("IS_SUCCESS");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -495,11 +495,11 @@ namespace Plugins.Infrastructure.Migrations.Oracle
 
                     b.Property<Guid>("PluginInstallationId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("PLUGININSTALLATIONID");
+                        .HasColumnName("PLUGIN_INSTALLATION_ID");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANTID");
+                        .HasColumnName("TENANT_ID");
 
                     b.HasKey("Id");
 
@@ -507,7 +507,7 @@ namespace Plugins.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("PluginInstallationId", "ExecutedAt");
 
-                    b.ToTable("PluginExecutionLogs", (string)null);
+                    b.ToTable("PLUGIN_EXECUTION_LOGS");
                 });
 
             modelBuilder.Entity("Plugins.Domain.Entities.PluginInstallation", b =>
@@ -519,55 +519,55 @@ namespace Plugins.Infrastructure.Migrations.Oracle
 
                     b.Property<int>("ConsecutiveHealthCheckFails")
                         .HasColumnType("NUMBER(10)")
-                        .HasColumnName("CONSECUTIVEHEALTHCHECKFAILS");
+                        .HasColumnName("CONSECUTIVE_HEALTH_CHECK_FAILS");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<bool>("HealthCheckPassing")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("HEALTHCHECKPASSING");
+                        .HasColumnName("HEALTH_CHECK_PASSING");
 
                     b.Property<DateTime>("InstalledAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("INSTALLEDAT");
+                        .HasColumnName("INSTALLED_AT");
 
                     b.Property<Guid>("InstalledByUserId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("INSTALLEDBYUSERID");
+                        .HasColumnName("INSTALLED_BY_USER_ID");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("LastHealthCheckAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("LASTHEALTHCHECKAT");
+                        .HasColumnName("LAST_HEALTH_CHECK_AT");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -576,15 +576,15 @@ namespace Plugins.Infrastructure.Migrations.Oracle
 
                     b.Property<Guid>("PluginDefinitionId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("PLUGINDEFINITIONID");
+                        .HasColumnName("PLUGIN_DEFINITION_ID");
 
                     b.Property<Guid>("PluginVersionId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("PLUGINVERSIONID");
+                        .HasColumnName("PLUGIN_VERSION_ID");
 
                     b.Property<string>("SettingsJson")
                         .HasColumnType("CLOB")
-                        .HasColumnName("SETTINGSJSON");
+                        .HasColumnName("SETTINGS_JSON");
 
                     b.Property<int>("Status")
                         .HasColumnType("NUMBER(10)")
@@ -592,7 +592,7 @@ namespace Plugins.Infrastructure.Migrations.Oracle
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANTID");
+                        .HasColumnName("TENANT_ID");
 
                     b.HasKey("Id");
 
@@ -607,7 +607,7 @@ namespace Plugins.Infrastructure.Migrations.Oracle
                     b.HasIndex("TenantId", "PluginDefinitionId")
                         .IsUnique();
 
-                    b.ToTable("PluginInstallations", (string)null);
+                    b.ToTable("PLUGIN_INSTALLATIONS");
                 });
 
             modelBuilder.Entity("Plugins.Domain.Entities.PluginPermissionGrant", b =>
@@ -619,39 +619,39 @@ namespace Plugins.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<Guid>("GrantedByUserId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("GRANTEDBYUSERID");
+                        .HasColumnName("GRANTED_BY_USER_ID");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -666,11 +666,11 @@ namespace Plugins.Infrastructure.Migrations.Oracle
 
                     b.Property<Guid>("PluginInstallationId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("PLUGININSTALLATIONID");
+                        .HasColumnName("PLUGIN_INSTALLATION_ID");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANTID");
+                        .HasColumnName("TENANT_ID");
 
                     b.HasKey("Id");
 
@@ -679,7 +679,7 @@ namespace Plugins.Infrastructure.Migrations.Oracle
                     b.HasIndex("PluginInstallationId", "Permission")
                         .IsUnique();
 
-                    b.ToTable("PluginPermissionGrants", (string)null);
+                    b.ToTable("PLUGIN_PERMISSION_GRANTS");
                 });
 
             modelBuilder.Entity("Plugins.Domain.Entities.PluginVersion", b =>
@@ -691,45 +691,45 @@ namespace Plugins.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<bool>("IsLatest")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISLATEST");
+                        .HasColumnName("IS_LATEST");
 
                     b.Property<string>("ManifestJson")
                         .IsRequired()
                         .HasMaxLength(4000)
                         .HasColumnType("VARCHAR2(4000)")
-                        .HasColumnName("MANIFESTJSON");
+                        .HasColumnName("MANIFEST_JSON");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -738,21 +738,21 @@ namespace Plugins.Infrastructure.Migrations.Oracle
 
                     b.Property<Guid>("PluginDefinitionId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("PLUGINDEFINITIONID");
+                        .HasColumnName("PLUGIN_DEFINITION_ID");
 
                     b.Property<string>("ReleaseNotes")
                         .HasMaxLength(2000)
                         .HasColumnType("VARCHAR2(2000)")
-                        .HasColumnName("RELEASENOTES");
+                        .HasColumnName("RELEASE_NOTES");
 
                     b.Property<string>("ReleaseNotesAr")
                         .HasMaxLength(2000)
                         .HasColumnType("VARCHAR2(2000)")
-                        .HasColumnName("RELEASENOTESAR");
+                        .HasColumnName("RELEASE_NOTES_AR");
 
                     b.Property<DateTime>("ReleasedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("RELEASEDAT");
+                        .HasColumnName("RELEASED_AT");
 
                     b.Property<string>("Version")
                         .IsRequired()
@@ -767,7 +767,7 @@ namespace Plugins.Infrastructure.Migrations.Oracle
                     b.HasIndex("PluginDefinitionId", "Version")
                         .IsUnique();
 
-                    b.ToTable("PluginVersions", (string)null);
+                    b.ToTable("PLUGIN_VERSIONS");
                 });
 
             modelBuilder.Entity("Plugins.Domain.Entities.PluginWebhookSubscription", b =>
@@ -781,45 +781,45 @@ namespace Plugins.Infrastructure.Migrations.Oracle
                         .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("VARCHAR2(500)")
-                        .HasColumnName("CALLBACKURL");
+                        .HasColumnName("CALLBACK_URL");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("EventType")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("VARCHAR2(200)")
-                        .HasColumnName("EVENTTYPE");
+                        .HasColumnName("EVENT_TYPE");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -828,11 +828,11 @@ namespace Plugins.Infrastructure.Migrations.Oracle
 
                     b.Property<Guid>("PluginInstallationId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("PLUGININSTALLATIONID");
+                        .HasColumnName("PLUGIN_INSTALLATION_ID");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANTID");
+                        .HasColumnName("TENANT_ID");
 
                     b.HasKey("Id");
 
@@ -840,7 +840,7 @@ namespace Plugins.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("PluginInstallationId", "EventType");
 
-                    b.ToTable("PluginWebhookSubscriptions", (string)null);
+                    b.ToTable("PLUGIN_WEBHOOK_SUBSCRIPTIONS");
                 });
 
             modelBuilder.Entity("Plugins.Domain.Entities.PluginApiKey", b =>
