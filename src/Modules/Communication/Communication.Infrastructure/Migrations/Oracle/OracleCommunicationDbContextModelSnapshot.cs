@@ -36,43 +36,43 @@ namespace Communication.Infrastructure.Migrations.Oracle
                     b.Property<string>("ConfigurationJson")
                         .IsRequired()
                         .HasColumnType("CLOB")
-                        .HasColumnName("CONFIGURATIONJSON");
+                        .HasColumnName("CONFIGURATION_JSON");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("LastTestedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("LASTTESTEDAT");
+                        .HasColumnName("LAST_TESTED_AT");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -87,19 +87,19 @@ namespace Communication.Infrastructure.Migrations.Oracle
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANTID");
+                        .HasColumnName("TENANT_ID");
 
                     b.Property<string>("TestStatus")
                         .HasMaxLength(200)
                         .HasColumnType("VARCHAR2(200)")
-                        .HasColumnName("TESTSTATUS");
+                        .HasColumnName("TEST_STATUS");
 
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId", "Channel")
                         .IsUnique();
 
-                    b.ToTable("ChannelConfigurations", (string)null);
+                    b.ToTable("CHANNEL_CONFIGURATIONS");
                 });
 
             modelBuilder.Entity("Communication.Domain.Entities.DeliveryAttempt", b =>
@@ -111,47 +111,47 @@ namespace Communication.Infrastructure.Migrations.Oracle
 
                     b.Property<int>("AttemptNumber")
                         .HasColumnType("NUMBER(10)")
-                        .HasColumnName("ATTEMPTNUMBER");
+                        .HasColumnName("ATTEMPT_NUMBER");
 
                     b.Property<DateTime>("AttemptedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("ATTEMPTEDAT");
+                        .HasColumnName("ATTEMPTED_AT");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<bool>("IsSuccessful")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISSUCCESSFUL");
+                        .HasColumnName("IS_SUCCESSFUL");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -161,21 +161,21 @@ namespace Communication.Infrastructure.Migrations.Oracle
                     b.Property<string>("ResultCode")
                         .HasMaxLength(50)
                         .HasColumnType("VARCHAR2(50)")
-                        .HasColumnName("RESULTCODE");
+                        .HasColumnName("RESULT_CODE");
 
                     b.Property<string>("ResultMessage")
                         .HasColumnType("CLOB")
-                        .HasColumnName("RESULTMESSAGE");
+                        .HasColumnName("RESULT_MESSAGE");
 
                     b.Property<Guid>("SentEmailLogId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("SENTEMAILLOGID");
+                        .HasColumnName("SENT_EMAIL_LOG_ID");
 
                     b.HasKey("Id");
 
                     b.HasIndex("SentEmailLogId");
 
-                    b.ToTable("DeliveryAttempts", (string)null);
+                    b.ToTable("DELIVERY_ATTEMPTS");
                 });
 
             modelBuilder.Entity("Communication.Domain.Entities.MessageTemplateVersion", b =>
@@ -187,47 +187,47 @@ namespace Communication.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("BodyHtml")
                         .HasColumnType("CLOB")
-                        .HasColumnName("BODYHTML");
+                        .HasColumnName("BODY_HTML");
 
                     b.Property<string>("BodyText")
                         .HasColumnType("CLOB")
-                        .HasColumnName("BODYTEXT");
+                        .HasColumnName("BODY_TEXT");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<bool>("IsImmutable")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISIMMUTABLE");
+                        .HasColumnName("IS_IMMUTABLE");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -236,11 +236,11 @@ namespace Communication.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime?>("PublishedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("PUBLISHEDAT");
+                        .HasColumnName("PUBLISHED_AT");
 
                     b.Property<Guid?>("PublishedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("PUBLISHEDBY");
+                        .HasColumnName("PUBLISHED_BY");
 
                     b.Property<string>("Subject")
                         .HasMaxLength(200)
@@ -249,7 +249,7 @@ namespace Communication.Infrastructure.Migrations.Oracle
 
                     b.Property<Guid>("TemplateId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("TEMPLATEID");
+                        .HasColumnName("TEMPLATE_ID");
 
                     b.Property<string>("Variables")
                         .HasMaxLength(1000)
@@ -258,13 +258,13 @@ namespace Communication.Infrastructure.Migrations.Oracle
 
                     b.Property<int>("VersionNumber")
                         .HasColumnType("NUMBER(10)")
-                        .HasColumnName("VERSIONNUMBER");
+                        .HasColumnName("VERSION_NUMBER");
 
                     b.HasKey("Id");
 
                     b.HasIndex("TemplateId");
 
-                    b.ToTable("MessageTemplateVersions", (string)null);
+                    b.ToTable("MESSAGE_TEMPLATE_VERSIONS");
                 });
 
             modelBuilder.Entity("Communication.Domain.Entities.SentSmsLog", b =>
@@ -277,43 +277,43 @@ namespace Communication.Infrastructure.Migrations.Oracle
                     b.Property<string>("CorrelationId")
                         .HasMaxLength(100)
                         .HasColumnType("VARCHAR2(100)")
-                        .HasColumnName("CORRELATIONID");
+                        .HasColumnName("CORRELATION_ID");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<DateTime?>("DeliveredAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELIVEREDAT");
+                        .HasColumnName("DELIVERED_AT");
 
                     b.Property<int>("DeliveryStatus")
                         .HasColumnType("NUMBER(10)")
-                        .HasColumnName("DELIVERYSTATUS");
+                        .HasColumnName("DELIVERY_STATUS");
 
                     b.Property<string>("FailureReason")
                         .HasColumnType("CLOB")
-                        .HasColumnName("FAILUREREASON");
+                        .HasColumnName("FAILURE_REASON");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<string>("Message")
                         .IsRequired()
@@ -323,11 +323,11 @@ namespace Communication.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -338,15 +338,15 @@ namespace Communication.Infrastructure.Migrations.Oracle
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("VARCHAR2(50)")
-                        .HasColumnName("PHONENUMBER");
+                        .HasColumnName("PHONE_NUMBER");
 
                     b.Property<DateTime>("SentAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("SENTAT");
+                        .HasColumnName("SENT_AT");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANTID");
+                        .HasColumnName("TENANT_ID");
 
                     b.HasKey("Id");
 
@@ -354,7 +354,7 @@ namespace Communication.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("SentSmsLogs", (string)null);
+                    b.ToTable("SENT_SMS_LOGS");
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.MessageTemplate", b =>
@@ -381,19 +381,19 @@ namespace Communication.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("Description")
                         .HasMaxLength(500)
@@ -403,15 +403,15 @@ namespace Communication.Infrastructure.Migrations.Oracle
                     b.Property<string>("DesignVariables")
                         .HasMaxLength(2000)
                         .HasColumnType("VARCHAR2(2000)")
-                        .HasColumnName("DESIGNVARIABLES");
+                        .HasColumnName("DESIGN_VARIABLES");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<string>("Key")
                         .IsRequired()
@@ -427,15 +427,15 @@ namespace Communication.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime?>("LastUsedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("LASTUSEDAT");
+                        .HasColumnName("LAST_USED_AT");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -445,7 +445,7 @@ namespace Communication.Infrastructure.Migrations.Oracle
                     b.Property<string>("PlaceholderSchema")
                         .HasMaxLength(4000)
                         .HasColumnType("VARCHAR2(4000)")
-                        .HasColumnName("PLACEHOLDERSCHEMA");
+                        .HasColumnName("PLACEHOLDER_SCHEMA");
 
                     b.Property<string>("Subject")
                         .HasMaxLength(500)
@@ -459,11 +459,11 @@ namespace Communication.Infrastructure.Migrations.Oracle
 
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANTID");
+                        .HasColumnName("TENANT_ID");
 
                     b.Property<int>("UsageCount")
                         .HasColumnType("NUMBER(10)")
-                        .HasColumnName("USAGECOUNT");
+                        .HasColumnName("USAGE_COUNT");
 
                     b.Property<int>("Version")
                         .HasColumnType("NUMBER(10)")
@@ -473,9 +473,9 @@ namespace Communication.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("Key", "Language", "TenantId")
                         .IsUnique()
-                        .HasFilter("\"TENANTID\" IS NOT NULL");
+                        .HasFilter("\"TENANT_ID\" IS NOT NULL");
 
-                    b.ToTable("MessageTemplates", (string)null);
+                    b.ToTable("MESSAGE_TEMPLATES");
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.SentEmailLog", b =>
@@ -507,40 +507,40 @@ namespace Communication.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("ErrorMessage")
                         .HasMaxLength(2000)
                         .HasColumnType("VARCHAR2(2000)")
-                        .HasColumnName("ERRORMESSAGE");
+                        .HasColumnName("ERROR_MESSAGE");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -549,35 +549,35 @@ namespace Communication.Infrastructure.Migrations.Oracle
 
                     b.Property<Guid?>("OriginalEmailId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("ORIGINALEMAILID");
+                        .HasColumnName("ORIGINAL_EMAIL_ID");
 
                     b.Property<Guid?>("RecipientId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("RECIPIENTID");
+                        .HasColumnName("RECIPIENT_ID");
 
                     b.Property<int>("RecipientType")
                         .HasColumnType("NUMBER(10)")
-                        .HasColumnName("RECIPIENTTYPE");
+                        .HasColumnName("RECIPIENT_TYPE");
 
                     b.Property<int>("RetryCount")
                         .HasColumnType("NUMBER(10)")
-                        .HasColumnName("RETRYCOUNT");
+                        .HasColumnName("RETRY_COUNT");
 
                     b.Property<DateTime>("ScheduledAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("SCHEDULEDAT");
+                        .HasColumnName("SCHEDULED_AT");
 
                     b.Property<int>("SenderRole")
                         .HasColumnType("NUMBER(10)")
-                        .HasColumnName("SENDERROLE");
+                        .HasColumnName("SENDER_ROLE");
 
                     b.Property<DateTime?>("SentAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("SENTAT");
+                        .HasColumnName("SENT_AT");
 
                     b.Property<Guid>("SentByAdminId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("SENTBYADMINID");
+                        .HasColumnName("SENT_BY_ADMIN_ID");
 
                     b.Property<int>("Status")
                         .HasColumnType("NUMBER(10)")
@@ -592,11 +592,11 @@ namespace Communication.Infrastructure.Migrations.Oracle
                     b.Property<string>("TemplateKey")
                         .HasMaxLength(100)
                         .HasColumnType("VARCHAR2(100)")
-                        .HasColumnName("TEMPLATEKEY");
+                        .HasColumnName("TEMPLATE_KEY");
 
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANTID");
+                        .HasColumnName("TENANT_ID");
 
                     b.Property<string>("To")
                         .IsRequired()
@@ -606,30 +606,30 @@ namespace Communication.Infrastructure.Migrations.Oracle
 
                     b.HasKey("Id");
 
-                    b.ToTable("SENTEMAILLOGS");
+                    b.ToTable("SENT_EMAIL_LOGS");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.InboxMessage", b =>
                 {
                     b.Property<Guid>("EventId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("EVENTID");
+                        .HasColumnName("EVENT_ID");
 
                     b.Property<string>("HandlerName")
                         .HasMaxLength(500)
                         .HasColumnType("VARCHAR2(500)")
-                        .HasColumnName("HANDLERNAME");
+                        .HasColumnName("HANDLER_NAME");
 
                     b.Property<DateTime>("ProcessedOn")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("PROCESSEDON");
+                        .HasColumnName("PROCESSED_ON");
 
                     b.HasKey("EventId", "HandlerName");
 
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_InboxMessages_ProcessedOn");
 
-                    b.ToTable("INBOXMESSAGES", null, t =>
+                    b.ToTable("INBOX_MESSAGES", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -653,15 +653,15 @@ namespace Communication.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime>("OccurredOn")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("OCCURREDON");
+                        .HasColumnName("OCCURRED_ON");
 
                     b.Property<DateTime?>("ProcessedOn")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("PROCESSEDON");
+                        .HasColumnName("PROCESSED_ON");
 
                     b.Property<int>("RetryCount")
                         .HasColumnType("NUMBER(10)")
-                        .HasColumnName("RETRYCOUNT");
+                        .HasColumnName("RETRY_COUNT");
 
                     b.Property<string>("Type")
                         .IsRequired()
@@ -674,7 +674,7 @@ namespace Communication.Infrastructure.Migrations.Oracle
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("OUTBOXMESSAGES", null, t =>
+                    b.ToTable("OUTBOX_MESSAGES", t =>
                         {
                             t.ExcludeFromMigrations();
                         });

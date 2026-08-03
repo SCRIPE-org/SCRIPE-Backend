@@ -99,7 +99,7 @@ namespace Communication.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId", "Channel")
                         .IsUnique();
 
-                    b.ToTable("ChannelConfigurations", (string)null);
+                    b.ToTable("channel_configurations");
                 });
 
             modelBuilder.Entity("Communication.Domain.Entities.DeliveryAttempt", b =>
@@ -175,7 +175,7 @@ namespace Communication.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("SentEmailLogId");
 
-                    b.ToTable("DeliveryAttempts", (string)null);
+                    b.ToTable("delivery_attempts");
                 });
 
             modelBuilder.Entity("Communication.Domain.Entities.MessageTemplateVersion", b =>
@@ -264,7 +264,7 @@ namespace Communication.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TemplateId");
 
-                    b.ToTable("MessageTemplateVersions", (string)null);
+                    b.ToTable("message_template_versions");
                 });
 
             modelBuilder.Entity("Communication.Domain.Entities.SentSmsLog", b =>
@@ -354,7 +354,7 @@ namespace Communication.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("SentSmsLogs", (string)null);
+                    b.ToTable("sent_sms_logs");
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.MessageTemplate", b =>
@@ -474,7 +474,7 @@ namespace Communication.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("Key", "Language", "TenantId")
                         .IsUnique();
 
-                    b.ToTable("MessageTemplates", (string)null);
+                    b.ToTable("message_templates");
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.SentEmailLog", b =>
@@ -628,7 +628,7 @@ namespace Communication.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_InboxMessages_ProcessedOn");
 
-                    b.ToTable("inbox_messages", null, t =>
+                    b.ToTable("inbox_messages", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -673,7 +673,7 @@ namespace Communication.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("outbox_messages", null, t =>
+                    b.ToTable("outbox_messages", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
