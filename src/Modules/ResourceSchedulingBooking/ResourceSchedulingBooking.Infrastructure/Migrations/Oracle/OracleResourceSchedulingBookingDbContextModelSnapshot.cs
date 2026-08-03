@@ -26,23 +26,23 @@ namespace ResourceSchedulingBooking.Infrastructure.Migrations.Oracle
                 {
                     b.Property<Guid>("EventId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("EVENTID");
+                        .HasColumnName("EVENT_ID");
 
                     b.Property<string>("HandlerName")
                         .HasMaxLength(500)
                         .HasColumnType("VARCHAR2(500)")
-                        .HasColumnName("HANDLERNAME");
+                        .HasColumnName("HANDLER_NAME");
 
                     b.Property<DateTime>("ProcessedOn")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("PROCESSEDON");
+                        .HasColumnName("PROCESSED_ON");
 
                     b.HasKey("EventId", "HandlerName");
 
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_InboxMessages_ProcessedOn");
 
-                    b.ToTable("INBOXMESSAGES", null, t =>
+                    b.ToTable("INBOX_MESSAGES", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -66,15 +66,15 @@ namespace ResourceSchedulingBooking.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime>("OccurredOn")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("OCCURREDON");
+                        .HasColumnName("OCCURRED_ON");
 
                     b.Property<DateTime?>("ProcessedOn")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("PROCESSEDON");
+                        .HasColumnName("PROCESSED_ON");
 
                     b.Property<int>("RetryCount")
                         .HasColumnType("NUMBER(10)")
-                        .HasColumnName("RETRYCOUNT");
+                        .HasColumnName("RETRY_COUNT");
 
                     b.Property<string>("Type")
                         .IsRequired()
@@ -87,7 +87,7 @@ namespace ResourceSchedulingBooking.Infrastructure.Migrations.Oracle
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("OUTBOXMESSAGES", null, t =>
+                    b.ToTable("OUTBOX_MESSAGES", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -102,23 +102,23 @@ namespace ResourceSchedulingBooking.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime?>("ArchivedAtUtc")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("ARCHIVEDATUTC");
+                        .HasColumnName("ARCHIVED_AT_UTC");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("Description")
                         .HasMaxLength(1000)
@@ -127,27 +127,27 @@ namespace ResourceSchedulingBooking.Infrastructure.Migrations.Oracle
 
                     b.Property<Guid>("FacilityResourceProfileId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("FACILITYRESOURCEPROFILEID");
+                        .HasColumnName("FACILITY_RESOURCE_PROFILE_ID");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsComposite")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISCOMPOSITE");
+                        .HasColumnName("IS_COMPOSITE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -158,7 +158,7 @@ namespace ResourceSchedulingBooking.Infrastructure.Migrations.Oracle
                     b.Property<string>("NamedUnitLabel")
                         .HasMaxLength(100)
                         .HasColumnType("VARCHAR2(100)")
-                        .HasColumnName("NAMEDUNITLABEL");
+                        .HasColumnName("NAMED_UNIT_LABEL");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -167,23 +167,23 @@ namespace ResourceSchedulingBooking.Infrastructure.Migrations.Oracle
 
                     b.Property<Guid?>("ParentSchedulableResourceId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("PARENTSCHEDULABLERESOURCEID");
+                        .HasColumnName("PARENT_SCHEDULABLE_RESOURCE_ID");
 
                     b.Property<int>("PublicationStatus")
                         .HasColumnType("NUMBER(10)")
-                        .HasColumnName("PUBLICATIONSTATUS");
+                        .HasColumnName("PUBLICATION_STATUS");
 
                     b.Property<DateTime?>("PublishedAtUtc")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("PUBLISHEDATUTC");
+                        .HasColumnName("PUBLISHED_AT_UTC");
 
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANTID");
+                        .HasColumnName("TENANT_ID");
 
                     b.Property<int>("UnitCount")
                         .HasColumnType("NUMBER(10)")
-                        .HasColumnName("UNITCOUNT");
+                        .HasColumnName("UNIT_COUNT");
 
                     b.HasKey("Id");
 
@@ -193,7 +193,7 @@ namespace ResourceSchedulingBooking.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("SchedulableResources", (string)null);
+                    b.ToTable("SCHEDULABLE_RESOURCES");
                 });
 
             modelBuilder.Entity("ResourceSchedulingBooking.Domain.Entities.SchedulableResource", b =>
@@ -223,7 +223,7 @@ namespace ResourceSchedulingBooking.Infrastructure.Migrations.Oracle
 
                             b1.HasKey("Id");
 
-                            b1.ToTable("SchedulableResources", (string)null);
+                            b1.ToTable("SCHEDULABLE_RESOURCES");
 
                             b1.WithOwner()
                                 .HasForeignKey("Id");
