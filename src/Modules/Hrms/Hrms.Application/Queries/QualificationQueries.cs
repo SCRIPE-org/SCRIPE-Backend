@@ -12,7 +12,9 @@ namespace Hrms.Application.Queries;
 public sealed record GetQualificationsQuery(
 int Page = 1,
 int PageSize = 20,
-string? Search = null
+string? Search = null,
+string? SortBy = null,
+string? SortDirection = null
 ) : IQuery<Result<PagedResult<QualificationListResponse>>>;
 
 /// <summary>

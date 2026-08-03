@@ -20,6 +20,8 @@ public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMember
           int page,
           int pageSize,
           string? search = null,
+          string? sortBy = null,
+          string? sortDirection = null,
           CancellationToken ct = default)
     {
         var query = AsNoTracking().Where(new NotDeletedSpec<StaffMember>());
@@ -31,8 +33,20 @@ public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMember
 
         var totalCount = await query.CountAsync(ct);
 
+        // Column sort is opt-in via sortBy/sortDirection (F-85). An unset or
+        // unrecognized sortBy preserves the original default order exactly, so
+        // this stays additive for any existing caller that omits both params.
+        var descending = !string.Equals(sortDirection, "asc", StringComparison.OrdinalIgnoreCase);
+        query = sortBy?.ToLowerInvariant() switch
+        {
+            "firstname" => descending ? query.OrderByDescending(e => e.FirstName) : query.OrderBy(e => e.FirstName),
+            "lastname" => descending ? query.OrderByDescending(e => e.LastName) : query.OrderBy(e => e.LastName),
+            "email" => descending ? query.OrderByDescending(e => e.Email) : query.OrderBy(e => e.Email),
+            "jobtitle" => descending ? query.OrderByDescending(e => e.JobTitle) : query.OrderBy(e => e.JobTitle),
+            _ => query.OrderByDescending(e => e.CreatedAt),
+        };
+
         var items = await query
-        .OrderByDescending(e => e.CreatedAt)
         .Skip((page - 1) * pageSize)
         .Take(pageSize)
         .ToListAsync(ct);

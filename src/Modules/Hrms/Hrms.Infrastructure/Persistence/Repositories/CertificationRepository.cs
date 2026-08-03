@@ -20,6 +20,8 @@ public class CertificationRepository : Repository<Certification, Guid>, ICertifi
           int page,
           int pageSize,
           string? search = null,
+          string? sortBy = null,
+          string? sortDirection = null,
           CancellationToken ct = default)
     {
         var query = AsNoTracking().Where(new NotDeletedSpec<Certification>());
@@ -31,8 +33,21 @@ public class CertificationRepository : Repository<Certification, Guid>, ICertifi
 
         var totalCount = await query.CountAsync(ct);
 
+        // Column sort is opt-in via sortBy/sortDirection (F-85). An unset or
+        // unrecognized sortBy preserves the original default order exactly, so
+        // this stays additive for any existing caller that omits both params.
+        var descending = !string.Equals(sortDirection, "asc", StringComparison.OrdinalIgnoreCase);
+        query = sortBy?.ToLowerInvariant() switch
+        {
+            "name" => descending ? query.OrderByDescending(e => e.Name) : query.OrderBy(e => e.Name),
+            "issuer" => descending ? query.OrderByDescending(e => e.Issuer) : query.OrderBy(e => e.Issuer),
+            "staffmemberid" => descending ? query.OrderByDescending(e => e.StaffMemberId) : query.OrderBy(e => e.StaffMemberId),
+            "issuedon" => descending ? query.OrderByDescending(e => e.IssuedOn) : query.OrderBy(e => e.IssuedOn),
+            "expireson" => descending ? query.OrderByDescending(e => e.ExpiresOn) : query.OrderBy(e => e.ExpiresOn),
+            _ => query.OrderByDescending(e => e.CreatedAt),
+        };
+
         var items = await query
-        .OrderByDescending(e => e.CreatedAt)
         .Skip((page - 1) * pageSize)
         .Take(pageSize)
         .ToListAsync(ct);

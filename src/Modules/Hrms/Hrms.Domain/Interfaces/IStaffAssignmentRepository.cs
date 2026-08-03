@@ -15,5 +15,7 @@ public interface IStaffAssignmentRepository : IRepository<StaffAssignment, Guid>
           int page,
           int pageSize,
           string? search = null,
+          string? sortBy = null,
+          string? sortDirection = null,
           CancellationToken ct = default);
 }

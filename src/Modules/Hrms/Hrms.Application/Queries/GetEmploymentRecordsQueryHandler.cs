@@ -32,6 +32,8 @@ public sealed class GetEmploymentRecordsQueryHandler
             request.Page,
             request.PageSize,
             request.Search,
+            request.SortBy,
+            request.SortDirection,
             ct);
 
         var dtos = _mapper.Map<List<EmploymentRecordListResponse>>(items);
