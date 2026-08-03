@@ -118,7 +118,7 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("SubscriptionId", "CreatedAt");
 
-                    b.ToTable("WebhookDeliveryLogs", (string)null);
+                    b.ToTable("webhook_delivery_logs");
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.WebhookSubscription", b =>
@@ -246,7 +246,7 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("IsActive", "TenantId");
 
-                    b.ToTable("WebhookSubscriptions", (string)null);
+                    b.ToTable("webhook_subscriptions");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.InboxMessage", b =>
@@ -269,7 +269,7 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_InboxMessages_ProcessedOn");
 
-                    b.ToTable("inbox_messages", null, t =>
+                    b.ToTable("inbox_messages", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -314,7 +314,7 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("outbox_messages", null, t =>
+                    b.ToTable("outbox_messages", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -459,7 +459,7 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "Prefix");
 
-                    b.ToTable("ApiKeys", (string)null);
+                    b.ToTable("api_keys");
                 });
 
             modelBuilder.Entity("Integrations.Domain.Entities.ApiKeyDailyStats", b =>
@@ -526,7 +526,7 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ApiKeyId", "Date")
                         .IsUnique();
 
-                    b.ToTable("ApiKeyDailyStats", (string)null);
+                    b.ToTable("api_key_daily_stats");
                 });
 
             modelBuilder.Entity("Integrations.Domain.Entities.ApiKeyScopeChangeLog", b =>
@@ -591,7 +591,7 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("ApiKeyId", "ChangedAt");
 
-                    b.ToTable("ApiKeyScopeChangeLogs", (string)null);
+                    b.ToTable("api_key_scope_change_logs");
                 });
 
             modelBuilder.Entity("Integrations.Domain.Entities.ApiKeyUsageLog", b =>
@@ -661,7 +661,7 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("ApiKeyId", "RequestedAt");
 
-                    b.ToTable("ApiKeyUsageLogs", (string)null);
+                    b.ToTable("api_key_usage_logs");
                 });
 
             modelBuilder.Entity("Integrations.Domain.Entities.Integration", b =>
@@ -721,7 +721,7 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
 
                     b.HasKey("Id");
 
-                    b.ToTable("Integrations", (string)null);
+                    b.ToTable("integrations");
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.WebhookDeliveryLog", b =>
