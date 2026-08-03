@@ -28,15 +28,12 @@ public sealed class GetLeadCommunicationLogsQueryHandler
     )
     {
         // Decrypt the encrypted LeadId
-        Guid leadId;
-        try
-        {
-            leadId = _idEncryption.Decrypt(request.LeadId);
-        }
-        catch
+        var decrypted = _idEncryption.TryDecrypt(request.LeadId);
+        if (decrypted is null || decrypted == Guid.Empty)
         {
             return Error.Validation("Lead.InvalidId", "Invalid lead ID.");
         }
+        var leadId = decrypted.Value;
 
         // Retrieve all logs for this lead
         var logs = await _repository.GetByLeadIdAsync(leadId, cancellationToken);
