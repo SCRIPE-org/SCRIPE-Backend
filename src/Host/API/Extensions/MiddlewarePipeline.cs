@@ -2,6 +2,7 @@
 using System.Globalization;
 using API.Middleware;
 using Core.Infrastructure.Observability;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Localization;
 
 namespace API.Extensions;
@@ -18,7 +19,7 @@ namespace API.Extensions;
 ///   6. HTTPS Redirect (production only)
 ///   7. Response Compression
 ///   8. Localization
-///   9. Static Files
+///   9. Static Files (auth-gated: ad-hoc AuthenticateAsync check on /api/files, see below)
 ///  10. CORS
 ///  11. Background Jobs Dashboard
 ///  12. Rate Limiting
@@ -129,14 +130,50 @@ public static class MiddlewarePipeline
         contentTypeProvider.Mappings[".mov"] = "video/quicktime";
         contentTypeProvider.Mappings[".svg"] = "image/svg+xml";
 
-        app.UseStaticFiles(
-            new StaticFileOptions
-            {
-                FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(fileHostPath),
-                RequestPath = "/api/files",
-                ContentTypeProvider = contentTypeProvider,
-                // S0.13: Removed ServeUnknownFileTypes — only known MIME types served
-            }
+        // P0 fix: this middleware used to run unguarded here -- well before app.UseAuthentication()/
+        // UseAuthorization() further down this pipeline -- and ASP.NET Core's static-file middleware
+        // serves a matching file and short-circuits the request before those later middlewares (and
+        // before MVC/controllers) ever run. That meant every file under FileHost -- including
+        // "private/sensitive" local-disk-only schemes (pdf, document) and, in the default/dev
+        // BlobStorage:Provider=Local configuration, profile/admin avatar images -- was reachable by a
+        // fully unauthenticated caller with no [Authorize]/[PermissionRequired]/tenant check at all.
+        // Reordering the WHOLE pipeline to move Authentication ahead of CORS/Cloudflare-origin-
+        // verification/rate-limiting would be a much larger, riskier change (those have their own
+        // documented ordering dependencies above) -- instead, gate only this route with its own
+        // ad-hoc authentication check using the same default JWT bearer scheme the rest of the app
+        // relies on. CORS preflight (OPTIONS) is exempt since it carries no file content and typically
+        // carries no Authorization header either.
+        app.UseWhen(
+            context => context.Request.Path.StartsWithSegments("/api/files"),
+            branch =>
+                branch
+                    .Use(async (context, next) =>
+                    {
+                        if (HttpMethods.IsOptions(context.Request.Method))
+                        {
+                            await next();
+                            return;
+                        }
+
+                        var authResult = await context.AuthenticateAsync();
+                        if (!authResult.Succeeded)
+                        {
+                            await context.ChallengeAsync();
+                            return;
+                        }
+
+                        context.User = authResult.Principal;
+                        await next();
+                    })
+                    .UseStaticFiles(
+                        new StaticFileOptions
+                        {
+                            FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(fileHostPath),
+                            RequestPath = "/api/files",
+                            ContentTypeProvider = contentTypeProvider,
+                            // S0.13: Removed ServeUnknownFileTypes — only known MIME types served
+                        }
+                    )
         );
 
         // Use environment-aware CORS policy

@@ -19,6 +19,7 @@ public sealed class CreateFacilityCommandHandler : IRequestHandler<CreateFacilit
     private readonly IFeatureChecker _featureChecker;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
+    private readonly IDistributedLock _distributedLock;
 
     public CreateFacilityCommandHandler(
         IFacilityRepository repository,
@@ -27,7 +28,8 @@ public sealed class CreateFacilityCommandHandler : IRequestHandler<CreateFacilit
         IFacilityOperationsUnitOfWork unitOfWork,
         IFeatureChecker featureChecker,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IDistributedLock distributedLock)
     {
         _repository = repository;
         _venueProfileRepository = venueProfileRepository;
@@ -36,6 +38,7 @@ public sealed class CreateFacilityCommandHandler : IRequestHandler<CreateFacilit
         _featureChecker = featureChecker;
         _l = localizer;
         _currentUser = currentUser;
+        _distributedLock = distributedLock;
     }
 
     public async Task<Result<string>> Handle(CreateFacilityCommand request, CancellationToken ct)
@@ -61,35 +64,58 @@ public sealed class CreateFacilityCommandHandler : IRequestHandler<CreateFacilit
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("venueProfile"));
         }
 
-        var maxFacilities = await _featureChecker.GetLimitAsync(tenantId.Value, "Venue.MaxFacilities", ct);
-        if (maxFacilities >= 0)
+        // The quota check-then-insert was a TOCTOU race: two concurrent requests could both
+        // read a count under the limit before either committed, silently exceeding
+        // Venue.MaxFacilities with no error to either caller. A per-tenant distributed lock
+        // serializes the whole check-then-insert critical section, closing the race without
+        // depending on a DB-level constraint (there is no single unique VALUE to constrain --
+        // the rule is a row COUNT).
+        IAsyncDisposable? quotaLock;
+        try
         {
-            var currentCount = await _repository.CountForTenantAsync(ct);
-            if (currentCount >= maxFacilities)
+            quotaLock = await _distributedLock.AcquireAsync(
+                $"facility-quota:{tenantId.Value}",
+                expiry: TimeSpan.FromSeconds(10),
+                waitTimeout: TimeSpan.FromSeconds(5),
+                ct);
+        }
+        catch (TimeoutException)
+        {
+            return Error.Conflict(ErrorCodes.ConcurrencyConflict, _l["facility.quotaCheckBusy"]);
+        }
+
+        await using (quotaLock)
+        {
+            var maxFacilities = await _featureChecker.GetLimitAsync(tenantId.Value, "Venue.MaxFacilities", ct);
+            if (maxFacilities >= 0)
             {
-                return Error.Validation(ErrorCodes.QuotaExceeded, _l["facility.quotaExceeded"]);
+                var currentCount = await _repository.CountForTenantAsync(ct);
+                if (currentCount >= maxFacilities)
+                {
+                    return Error.Validation(ErrorCodes.QuotaExceeded, _l["facility.quotaExceeded"]);
+                }
             }
+
+            if (await _repository.CodeExistsAsync(venueProfileId.Value, request.Code, null, ct))
+            {
+                return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("facility"));
+            }
+
+            var entity = new Entity
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId.Value,
+                VenueProfileId = venueProfileId.Value,
+                Code = request.Code,
+                Name = request.Name,
+                Description = request.Description,
+                IsActive = true,
+            };
+
+            await _repository.AddAsync(entity, ct);
+            await _unitOfWork.SaveChangesAsync(ct);
+
+            return _idEncryption.Encrypt(entity.Id);
         }
-
-        if (await _repository.CodeExistsAsync(venueProfileId.Value, request.Code, null, ct))
-        {
-            return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("facility"));
-        }
-
-        var entity = new Entity
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId.Value,
-            VenueProfileId = venueProfileId.Value,
-            Code = request.Code,
-            Name = request.Name,
-            Description = request.Description,
-            IsActive = true,
-        };
-
-        await _repository.AddAsync(entity, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
-
-        return _idEncryption.Encrypt(entity.Id);
     }
 }

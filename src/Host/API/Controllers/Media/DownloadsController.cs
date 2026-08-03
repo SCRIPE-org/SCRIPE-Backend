@@ -106,6 +106,7 @@ public class DownloadsController : ControllerBase
     /// Create a temporary download session for secure downloads.
     /// </summary>
     [HttpPost("session")]
+    [PermissionRequired("medias.view")]
     public async Task<IActionResult> CreateSession(
         [FromBody] CreateDownloadSessionRequest request,
         CancellationToken ct

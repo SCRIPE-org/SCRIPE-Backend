@@ -16,7 +16,8 @@
   },
   "facility": {
     "hasResourceProfiles": "This facility still has resource profiles registered under it and cannot be deleted.",
-    "quotaExceeded": "The tenant's maximum number of facilities has been reached."
+    "quotaExceeded": "The tenant's maximum number of facilities has been reached.",
+    "quotaCheckBusy": "Another facility is being created for this tenant right now. Please try again in a moment."
   },
   "operatingPolicy": {
     "hoursRequired": "Opening and closing times are required when a timezone is set.",

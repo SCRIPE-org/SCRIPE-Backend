@@ -21,6 +21,7 @@ public sealed class CreateFacilityCommandHandlerTests
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IDistributedLock _distributedLock = Substitute.For<IDistributedLock>();
     private readonly CreateFacilityCommandHandler _handler;
     private readonly Guid _tenantId = Guid.NewGuid();
     private readonly Guid _venueProfileId = Guid.NewGuid();
@@ -33,8 +34,14 @@ public sealed class CreateFacilityCommandHandlerTests
             .Returns(new VenueEntity { Id = _venueProfileId, TenantId = _tenantId, IsActive = true });
         // Unlimited by default; individual tests override to exercise the quota boundary.
         _featureChecker.GetLimitAsync(_tenantId, "Venue.MaxFacilities", Arg.Any<CancellationToken>()).Returns(-1);
+        // Lock always granted by default; the dedicated concurrency test below overrides this
+        // to exercise the "another request is already inside the critical section" path.
+        _distributedLock
+            .AcquireAsync(Arg.Any<string>(), Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
+            .Returns(Substitute.For<IAsyncDisposable>());
         _handler = new CreateFacilityCommandHandler(
-            _repository, _venueProfileRepository, _idEncryption, _unitOfWork, _featureChecker, _l, _currentUser);
+            _repository, _venueProfileRepository, _idEncryption, _unitOfWork, _featureChecker, _l, _currentUser,
+            _distributedLock);
     }
 
     private static CreateFacilityCommand ValidCommand(string venueProfileId = "encrypted-venue-id") =>
@@ -133,6 +140,38 @@ public sealed class CreateFacilityCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.AlreadyExists);
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>
+    /// The quota check-then-insert was a TOCTOU race: two concurrent requests could both read
+    /// a count under the limit before either committed, silently exceeding Venue.MaxFacilities.
+    /// A per-tenant distributed lock now serializes the whole check-then-insert section.
+    /// </summary>
+    [Fact]
+    public async Task Handle_ShouldAcquireAPerTenantLock_BeforeCheckingQuota()
+    {
+        _repository.CodeExistsAsync(_venueProfileId, Arg.Any<string>(), null, Arg.Any<CancellationToken>()).Returns(false);
+
+        await _handler.Handle(ValidCommand(), CancellationToken.None);
+
+        await _distributedLock.Received(1).AcquireAsync(
+            $"facility-quota:{_tenantId}", Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnConflict_WhenTheQuotaLockCannotBeAcquired()
+    {
+        _distributedLock
+            .AcquireAsync(Arg.Any<string>(), Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
+            .Returns<IAsyncDisposable>(_ => throw new TimeoutException());
+        _l[Arg.Any<string>()].Returns("Busy, try again.");
+
+        var result = await _handler.Handle(ValidCommand(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.ConcurrencyConflict);
+        await _repository.DidNotReceive().CountForTenantAsync(Arg.Any<CancellationToken>());
         await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
     }
 }

@@ -9,7 +9,11 @@ namespace Compliance.Application.Commands.DataInventory;
 /// Executes the business operations for processing the <see cref="DeleteDataInventory"/> command.
 /// Integrates with atomic database tracking changes to validate rules, update records, and persist changes.
 /// </summary>
-public sealed class DeleteDataInventoryCommandHandler(IComplianceUnitOfWork unitOfWork, IDataInventoryRepository repository) : IRequestHandler<DeleteDataInventoryCommand, Result>
+public sealed class DeleteDataInventoryCommandHandler(
+    IComplianceUnitOfWork unitOfWork,
+    IDataInventoryRepository repository,
+    ICurrentUser currentUser
+) : IRequestHandler<DeleteDataInventoryCommand, Result>
 {
     public async Task<Result> Handle(DeleteDataInventoryCommand request, CancellationToken cancellationToken)
     {
@@ -18,6 +22,13 @@ public sealed class DeleteDataInventoryCommandHandler(IComplianceUnitOfWork unit
 
         if (item == null)
             return Error.NotFound("NotFound", "Data inventory item not found");
+
+        // Same tenant-ownership guard as UpdateDataInventoryCommandHandler: a tenant-scoped
+        // caller may only delete their OWN tenant's rows, never a shared/global (TenantId =
+        // null) reference-data row or another tenant's row that the nullable-tenant query
+        // filter would otherwise let them reach and soft-delete/hide with no ownership check.
+        if (currentUser.TenantId.HasValue && item.TenantId != currentUser.TenantId)
+            return Error.Forbidden("Forbidden", "Data inventory item does not belong to your tenant");
 
         repository.Delete(item);
         await unitOfWork.SaveChangesAsync(cancellationToken);

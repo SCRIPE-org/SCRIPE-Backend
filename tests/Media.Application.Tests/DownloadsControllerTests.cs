@@ -1,6 +1,8 @@
+using System.Reflection;
 using API.Controllers;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using FluentAssertions;
 using global::Media.Application.Queries;
@@ -79,5 +81,27 @@ public sealed class DownloadsControllerTests
 
         result.Should().BeOfType<OkObjectResult>();
         await _mediator.Received(1).Send(Arg.Any<CreateDownloadSessionCommand>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>
+    /// CreateSession used to carry only the controller's bare class-level [Authorize] --
+    /// resolving to "any authenticated principal" with no permission check -- unlike its
+    /// sibling Download, which requires medias.view. Since a minted session is redeemable
+    /// via the [AllowAnonymous] DownloadBySession action, that gap let any authenticated
+    /// caller (regardless of medias.view) fully bypass Download's permission gate one
+    /// route over. This is enforced by the ASP.NET Core authorization filter pipeline, not
+    /// by the controller method body, so it must be asserted via the attribute itself.
+    /// </summary>
+    [Fact]
+    public void CreateSession_ShouldRequireMediasViewPermission_MatchingDownload()
+    {
+        var createSessionMethod = typeof(DownloadsController).GetMethod(nameof(DownloadsController.CreateSession));
+        var downloadMethod = typeof(DownloadsController).GetMethod(nameof(DownloadsController.Download));
+
+        var createSessionPermission = createSessionMethod!.GetCustomAttribute<PermissionRequiredAttribute>();
+        var downloadPermission = downloadMethod!.GetCustomAttribute<PermissionRequiredAttribute>();
+
+        createSessionPermission.Should().NotBeNull("CreateSession must require the same permission as Download");
+        createSessionPermission!.Permission.Should().Be(downloadPermission!.Permission);
     }
 }
