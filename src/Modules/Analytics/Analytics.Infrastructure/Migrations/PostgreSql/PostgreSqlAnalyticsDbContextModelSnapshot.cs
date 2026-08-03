@@ -110,7 +110,7 @@ namespace Analytics.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId", "EventName", "BucketDateUtc")
                         .IsUnique();
 
-                    b.ToTable("AnalyticsDailyMetrics", (string)null);
+                    b.ToTable("analytics_daily_metrics");
                 });
 
             modelBuilder.Entity("Analytics.Domain.Entities.AnalyticsEvent", b =>
@@ -227,7 +227,7 @@ namespace Analytics.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "EventName", "OccurredAt");
 
-                    b.ToTable("AnalyticsEvents", (string)null);
+                    b.ToTable("analytics_events");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.InboxMessage", b =>
@@ -250,7 +250,7 @@ namespace Analytics.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_InboxMessages_ProcessedOn");
 
-                    b.ToTable("inbox_messages", null, t =>
+                    b.ToTable("inbox_messages", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -295,7 +295,7 @@ namespace Analytics.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("outbox_messages", null, t =>
+                    b.ToTable("outbox_messages", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
