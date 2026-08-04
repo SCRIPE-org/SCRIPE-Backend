@@ -1,4 +1,5 @@
 
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
@@ -73,9 +74,7 @@ public class AuditController : ControllerBase
         );
 
         var result = await _mediator.Send(query, ct);
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -87,9 +86,7 @@ public class AuditController : ControllerBase
     public async Task<IActionResult> GetHubSummary(CancellationToken ct)
     {
         var result = await _mediator.Send(new GetHubActivitySummaryQuery(), ct);
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -106,11 +103,7 @@ public class AuditController : ControllerBase
         if (decryptedId is null || decryptedId == Guid.Empty)
             return BadRequest(new { error = "Invalid audit log ID." });
         var result = await _mediator.Send(new GetAuditLogDetailQuery(decryptedId.Value), ct);
-        return result.IsSuccess ? Ok(result.Value)
-            : result.Error.Code == "AuditLog.NotFound"
-                ? NotFound(new { error = result.Error.Message })
-            : result.Error.Code == "AuditLog.AccessDenied" ? Forbid()
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -155,7 +148,7 @@ public class AuditController : ControllerBase
 
         var result = await _mediator.Send(query, ct);
         if (!result.IsSuccess)
-            return BadRequest(new { error = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         return File(result.Value.Data, result.Value.ContentType, result.Value.FileName);
     }

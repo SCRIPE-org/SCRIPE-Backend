@@ -1,3 +1,4 @@
+using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Authorization;
@@ -52,9 +53,7 @@ public class EditionCategoriesController : ControllerBase
         var query = new GetEditionCategoriesQuery(page, pageSize, search);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Get edition category by ID.</summary>
@@ -67,7 +66,7 @@ public class EditionCategoriesController : ControllerBase
         var query = new GetEditionCategoryByIdQuery(id);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Create a new edition category.</summary>
@@ -96,7 +95,7 @@ public class EditionCategoriesController : ControllerBase
                 new { id = result.Value },
                 new { id = result.Value }
             )
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>Update an existing edition category.</summary>
@@ -121,7 +120,7 @@ public class EditionCategoriesController : ControllerBase
         );
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>Delete an edition category (soft delete).</summary>
@@ -138,6 +137,6 @@ public class EditionCategoriesController : ControllerBase
         var command = new DeleteEditionCategoryCommand(id);
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 }

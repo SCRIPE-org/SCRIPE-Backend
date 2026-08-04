@@ -1,3 +1,4 @@
+using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Authorization;
@@ -60,9 +61,7 @@ public class CommissionInvoicesController : ControllerBase
             ct
         );
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -81,7 +80,7 @@ public class CommissionInvoicesController : ControllerBase
 
         return result.IsSuccess
             ? Ok(new { message = "Invoice marked for retry." })
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -110,7 +109,7 @@ public class CommissionInvoicesController : ControllerBase
 
         return result.IsSuccess
             ? Ok(new { message = "Invoice waived successfully." })
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 }
 

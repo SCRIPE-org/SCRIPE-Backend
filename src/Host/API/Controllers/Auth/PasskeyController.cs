@@ -1,4 +1,5 @@
 
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
@@ -56,7 +57,7 @@ public class PasskeyController : ControllerBase
             ct);
 
         if (!result.IsSuccess)
-            return BadRequest(result.Error);
+            return this.ErrorResult(result.Error);
 
         return Ok(result.Value);
     }
@@ -81,7 +82,7 @@ public class PasskeyController : ControllerBase
             ct);
 
         if (!result.IsSuccess)
-            return BadRequest(result.Error);
+            return this.ErrorResult(result.Error);
 
         return Ok(result.Value);
     }
@@ -106,7 +107,7 @@ public class PasskeyController : ControllerBase
             ct);
 
         if (!result.IsSuccess)
-            return BadRequest(result.Error);
+            return this.ErrorResult(result.Error);
 
         return Ok(result.Value);
     }
@@ -140,7 +141,7 @@ public class PasskeyController : ControllerBase
             ct);
 
         if (!result.IsSuccess)
-            return Unauthorized(result.Error);
+            return this.ErrorResult(result.Error);
 
         return Ok(result.Value);
     }
@@ -157,6 +158,8 @@ public class PasskeyController : ControllerBase
     [ProducesResponseType(typeof(List<PasskeyListResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> ListPasskeys(CancellationToken ct)
     {
+        // ListPasskeysQuery : IQuery<List<PasskeyListResponse>> returns the list
+        // directly (not Result-wrapped) -- Ok(result) here is correct as-is.
         var result = await _mediator.Send(new ListPasskeysQuery(), ct);
         return Ok(result);
     }
@@ -173,7 +176,7 @@ public class PasskeyController : ControllerBase
         var result = await _mediator.Send(new RemovePasskeyCommand(id), ct);
 
         if (!result.IsSuccess)
-            return NotFound(result.Error);
+            return this.ErrorResult(result.Error);
 
         return Ok();
     }
@@ -195,7 +198,7 @@ public class PasskeyController : ControllerBase
             ct);
 
         if (!result.IsSuccess)
-            return NotFound(result.Error);
+            return this.ErrorResult(result.Error);
 
         return Ok();
     }

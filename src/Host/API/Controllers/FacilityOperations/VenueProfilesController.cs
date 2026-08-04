@@ -1,3 +1,4 @@
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Common;
 using Core.Application.Authorization;
@@ -49,9 +50,7 @@ _mediator = mediator;
             var query = new GetVenueProfilesQuery(page, pageSize, search);
             var result = await _mediator.Send(query, ct);
 
-            return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
             }
 
             /// <summary>
@@ -66,9 +65,7 @@ _mediator = mediator;
                   var query = new GetVenueProfileByIdQuery(id);
                   var result = await _mediator.Send(query, ct);
 
-                  return result.IsSuccess
-                  ? Ok(result.Value)
-                  : NotFound(new { error = result.Error.Message });
+                  return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
                   }
 
                   /// <summary>
@@ -94,11 +91,7 @@ _mediator = mediator;
 
                         if (!result.IsSuccess)
                         {
-                        return result.Error.Type switch
-                        {
-                        ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
-                        _ => BadRequest(new { error = result.Error.Message }),
-                        };
+                            return this.ErrorResult(result.Error);
                         }
 
                         return Created($"/api/v1/venue-profiles/{result.Value}", new { id = result.Value });
@@ -128,12 +121,7 @@ _mediator = mediator;
 
                               if (!result.IsSuccess)
                               {
-                              return result.Error.Type switch
-                              {
-                              ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
-                              ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                              _ => BadRequest(new { error = result.Error.Message }),
-                              };
+                              return this.ErrorResult(result.Error);
                               }
 
                               return NoContent();
@@ -152,8 +140,6 @@ _mediator = mediator;
                                     var command = new DeleteVenueProfileCommand(id);
                                     var result = await _mediator.Send(command, ct);
 
-                                    return result.IsSuccess
-                                    ? NoContent()
-                                    : NotFound(new { error = result.Error.Message });
+                                    return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
                                     }
                                     }

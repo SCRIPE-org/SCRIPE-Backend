@@ -20,7 +20,7 @@ using Plugins.Application.Commands.UpdatePluginSettings;
 using Plugins.Application.Commands.UpgradePlugin;
 using Plugins.Application.DTOs;
 using Plugins.Application.Queries;
-using Core.Application.Common;
+using API.Extensions;
 namespace API.Controllers.Plugins;
 
 [ApiController]
@@ -46,7 +46,7 @@ public class PluginCatalogController(
             return BadRequest(new { error = "A tenant context is required. Please select a tenant first." });
         var tenantId = currentUser.EffectiveTenantId.Value;
         var result = await mediator.Send(new GetPluginCatalogQuery(tenantId), ct);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Get details of a specific plugin</summary>
@@ -61,7 +61,7 @@ public class PluginCatalogController(
         if (decryptedId is null || decryptedId == Guid.Empty)
             return NotFound(new { error = "Invalid plugin ID." });
         var result = await mediator.Send(new GetPluginDetailsQuery(decryptedId.Value), ct);
-        if (!result.IsSuccess) return NotFound(new { error = result.Error.Message });
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return Ok(result.Value);
     }
 
@@ -76,7 +76,7 @@ public class PluginCatalogController(
             return BadRequest(new { error = "A tenant context is required. Please select a tenant first." });
         var tenantId = currentUser.EffectiveTenantId.Value;
         var result = await mediator.Send(new GetInstalledPluginsQuery(tenantId), ct);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Install a plugin for a tenant</summary>
@@ -96,7 +96,7 @@ public class PluginCatalogController(
             return BadRequest(new { error = "Invalid plugin definition ID." });
 
         var result = await mediator.Send(new InstallPluginCommand(decryptedPluginId.Value, tenantId, userId, request.SettingsJson), ct);
-        if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
         var encryptedId = idEncryption.Encrypt(result.Value);
         return Created($"api/v1/plugins/installed/{encryptedId}", new { id = encryptedId });
     }
@@ -116,7 +116,7 @@ public class PluginCatalogController(
         if (decryptedInstallationId is null || decryptedInstallationId == Guid.Empty)
             return BadRequest(new { error = "Invalid installation ID." });
         var result = await mediator.Send(new UninstallPluginCommand(decryptedInstallationId.Value, tenantId), ct);
-        if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return NoContent();
     }
 
@@ -135,7 +135,7 @@ public class PluginCatalogController(
         if (decryptedInstallationId is null || decryptedInstallationId == Guid.Empty)
             return BadRequest(new { error = "Invalid installation ID." });
         var result = await mediator.Send(new ActivatePluginCommand(decryptedInstallationId.Value, tenantId), ct);
-        if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return NoContent();
     }
 
@@ -154,7 +154,7 @@ public class PluginCatalogController(
         if (decryptedInstallationId is null || decryptedInstallationId == Guid.Empty)
             return BadRequest(new { error = "Invalid installation ID." });
         var result = await mediator.Send(new DeactivatePluginCommand(decryptedInstallationId.Value, tenantId), ct);
-        if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return NoContent();
     }
 
@@ -175,7 +175,7 @@ public class PluginCatalogController(
             decryptedNewVersionId is null || decryptedNewVersionId == Guid.Empty)
             return BadRequest(new { error = "Invalid installation or version ID." });
         var result = await mediator.Send(new UpgradePluginCommand(decryptedInstallationId.Value, tenantId, decryptedNewVersionId.Value), ct);
-        if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return NoContent();
     }
 
@@ -194,7 +194,7 @@ public class PluginCatalogController(
         if (decryptedInstallationId is null || decryptedInstallationId == Guid.Empty)
             return BadRequest(new { error = "Invalid installation ID." });
         var result = await mediator.Send(new GetPluginExecutionLogsQuery(decryptedInstallationId.Value, tenantId, page, pageSize), ct);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Update settings JSON for an installed plugin</summary>
@@ -212,7 +212,7 @@ public class PluginCatalogController(
         if (decryptedInstallationId is null || decryptedInstallationId == Guid.Empty)
             return BadRequest(new { error = "Invalid installation ID." });
         var result = await mediator.Send(new UpdatePluginSettingsCommand(decryptedInstallationId.Value, tenantId, request.SettingsJson), ct);
-        if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return NoContent();
     }
 
@@ -224,7 +224,7 @@ public class PluginCatalogController(
     public async Task<IActionResult> GetDefinitions(CancellationToken ct)
     {
         var result = await mediator.Send(new GetPluginDefinitionsQuery(), ct);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Get a specific plugin definition by ID (platform admin detail view)</summary>
@@ -239,7 +239,7 @@ public class PluginCatalogController(
         if (decryptedId is null || decryptedId == Guid.Empty)
             return NotFound(new { error = "Invalid plugin ID." });
         var result = await mediator.Send(new GetPluginDetailsQuery(decryptedId.Value), ct);
-        if (!result.IsSuccess) return NotFound(new { error = result.Error.Message });
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return Ok(result.Value);
     }
 
@@ -267,7 +267,7 @@ public class PluginCatalogController(
             request.BaseUrl, request.FrontendUrl, request.WebhookUrl, developerTenantId);
 
         var result = await mediator.Send(command, ct);
-        if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
         var encryptedId = idEncryption.Encrypt(result.Value);
         return Created($"api/v1/plugins/catalog/{encryptedId}", new { id = encryptedId });
     }
@@ -291,9 +291,7 @@ public class PluginCatalogController(
             request.AssemblyName, request.EntryPointType,
             request.BaseUrl, request.FrontendUrl, request.WebhookUrl);
         var result = await mediator.Send(command, ct);
-        if (!result.IsSuccess) return result.Error.Code == "NotFound"
-            ? NotFound(new { error = result.Error.Message })
-            : BadRequest(new { error = result.Error.Message });
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return NoContent();
     }
 
@@ -310,9 +308,7 @@ public class PluginCatalogController(
         if (decryptedId is null || decryptedId == Guid.Empty)
             return BadRequest(new { error = "Invalid plugin definition ID." });
         var result = await mediator.Send(new DeletePluginDefinitionCommand(decryptedId.Value), ct);
-        if (!result.IsSuccess) return result.Error.Code == "NotFound"
-            ? NotFound(new { error = result.Error.Message })
-            : BadRequest(new { error = result.Error.Message });
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return NoContent();
     }
 
@@ -329,9 +325,7 @@ public class PluginCatalogController(
         if (decryptedId is null || decryptedId == Guid.Empty)
             return BadRequest(new { error = "Invalid plugin definition ID." });
         var result = await mediator.Send(new PublishPluginDefinitionCommand(decryptedId.Value), ct);
-        if (!result.IsSuccess) return result.Error.Code == "NotFound"
-            ? NotFound(new { error = result.Error.Message })
-            : BadRequest(new { error = result.Error.Message });
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return NoContent();
     }
 
@@ -348,9 +342,7 @@ public class PluginCatalogController(
         if (decryptedId is null || decryptedId == Guid.Empty)
             return BadRequest(new { error = "Invalid plugin definition ID." });
         var result = await mediator.Send(new DeprecatePluginDefinitionCommand(decryptedId.Value), ct);
-        if (!result.IsSuccess) return result.Error.Code == "NotFound"
-            ? NotFound(new { error = result.Error.Message })
-            : BadRequest(new { error = result.Error.Message });
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return NoContent();
     }
 }

@@ -14,7 +14,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
-using Core.Application.Common;
+using API.Extensions;
 using Core.Infrastructure.Architecture;
 namespace Host.API.Controllers.Entitlements;
 
@@ -56,7 +56,7 @@ public class TenantPaymentGatewaysController : ControllerBase
         var tenantId = _currentUser.TenantId
             ?? throw new UnauthorizedAccessException("User is not associated with a tenant.");
         var result = await _mediator.Send(new GetTenantGatewaysQuery(tenantId), ct);
-        return Ok(result.Value);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -82,7 +82,7 @@ public class TenantPaymentGatewaysController : ControllerBase
 
         var result = await _mediator.Send(command, ct);
         if (result.IsFailure)
-            return BadRequest(new { error = result.Error });
+            return this.ErrorResult(result.Error);
 
         return Ok(new { id = result.Value });
     }
@@ -101,7 +101,7 @@ public class TenantPaymentGatewaysController : ControllerBase
 
         var result = await _mediator.Send(command, ct);
         if (result.IsFailure)
-            return BadRequest(new { error = result.Error });
+            return this.ErrorResult(result.Error);
 
         return Ok(new { isVerified = result.Value });
     }
@@ -120,7 +120,7 @@ public class TenantPaymentGatewaysController : ControllerBase
 
         var result = await _mediator.Send(command, ct);
         if (result.IsFailure)
-            return BadRequest(new { error = result.Error });
+            return this.ErrorResult(result.Error);
 
         return NoContent();
     }
