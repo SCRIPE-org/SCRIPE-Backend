@@ -106,9 +106,12 @@ public sealed class CreateCustomFieldCommandHandlerTests
         // then race on SaveChangesAsync. The loser's DB-level unique-constraint violation
         // (CustomFieldConfiguration.cs: HasIndex(TenantId, EntityTypeKey, Key).IsUnique())
         // surfaces as a DbUpdateException, which CreateCustomFieldCommand handlers must catch
-        // and translate -- DomainExceptionHandler<TRequest,TResponse,TException> only applies
-        // to IQuery<TResponse>, never to commands, so an uncaught DbUpdateException here falls
-        // straight through to GlobalExceptionMiddleware's uncontrolled-500 default arm.
+        // and translate -- DomainExceptionHandler<TRequest,TResponse,TException> (fixed to
+        // apply to commands as well as queries, see Core.Application/Behaviors/
+        // DomainExceptionHandler.cs) only recognizes InvalidOperationException,
+        // UnauthorizedAccessException, KeyNotFoundException, and ArgumentException.
+        // DbUpdateException is not in that list, so an uncaught one here still falls straight
+        // through to GlobalExceptionMiddleware's uncontrolled-500 default arm.
         _entityTypes.IsRegistered("party.person").Returns(true);
         _repository.KeyExistsAsync("party.person", "shirt_size", null, Arg.Any<CancellationToken>()).Returns(false);
         _currentUser.TenantId.Returns(Guid.NewGuid());

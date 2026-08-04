@@ -62,6 +62,9 @@ public static class ErrorCodes
     /// <summary>Cannot delete or archive an entity while it still owns active child records</summary>
     public const string HasDependentChildren = "ENTITY_HAS_DEPENDENT_CHILDREN";
 
+    /// <summary>Operation rejected because it conflicts with the entity's current state</summary>
+    public const string OperationConflict = "ENTITY_OPERATION_CONFLICT";
+
     // ──────────────────────────────────────────────
     //  Validation
     // ──────────────────────────────────────────────
