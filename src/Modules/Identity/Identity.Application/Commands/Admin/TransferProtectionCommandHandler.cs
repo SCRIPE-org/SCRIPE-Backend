@@ -60,6 +60,14 @@ public sealed class TransferProtectionCommandHandler : IRequestHandler<TransferP
         if (toAdmin == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 
+        // GetByIdIgnoreFiltersAsync bypasses the tenant filter — without this check, any admin
+        // holding the ordinary admins.update permission could make an arbitrary admin in an
+        // arbitrary OTHER tenant the new protected guardian of that tenant. Mirrors
+        // TransferAdminCommandHandler's "Security: Prevent accessing admins from other tenants"
+        // check. See SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-8.
+        if (_currentUser.TenantId.HasValue && toAdmin.TenantId != _currentUser.TenantId)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+
         // Load the currently protected admin for this tenant scope
         var fromAdmin = await _adminRepository.GetProtectedAdminAsync(toAdmin.TenantId, ct);
 

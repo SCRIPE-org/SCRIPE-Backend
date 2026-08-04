@@ -60,6 +60,14 @@ public sealed class AddTenantDomainCommandHandler
             return Error.NotFound(ErrorCodes.InvalidId, _l.NotFound("tenant"));
         var tenantId = tenantIdDecrypted.Value;
 
+        // Tenant has no TenantId property, so it is never filtered by the ambient tenant
+        // filter regardless of the fetch below — without this explicit check, any admin
+        // holding the ordinary tenants.update permission could add a custom domain to ANY
+        // OTHER tenant by changing the route id. See
+        // SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-11.
+        if (_currentUser.TenantId.HasValue && tenantId != _currentUser.TenantId)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+
         var tenant = await _tenantRepo.GetByIdAsync(tenantId, ct: ct);
         if (tenant == null || tenant.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));

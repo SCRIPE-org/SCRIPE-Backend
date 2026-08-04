@@ -71,6 +71,14 @@ public sealed class SyncAdminRolesCommandHandler : IRequestHandler<SyncAdminRole
         if (admin == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 
+        // GetWithRolesAsync uses IgnoreQueryFilters — without this check, any admin holding the
+        // ordinary admins.assign_roles permission could nuke-and-pave another tenant's admin's
+        // roles (including wiping them entirely via an empty assignment list). Mirrors
+        // TransferAdminCommandHandler's "Security: Prevent accessing admins from other tenants"
+        // check. See SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-7.
+        if (_currentUser.TenantId.HasValue && admin.TenantId != _currentUser.TenantId)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+
         // 3. Decrypt and validate all incoming RoleIds
         var requestedAssignments =
             new List<(Guid RoleId, Guid? TenantId, bool InheritToChildren)>();
