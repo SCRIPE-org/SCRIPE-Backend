@@ -104,9 +104,13 @@ public static class RoleAssignabilityGuard
     /// priority than their own best active role, nor a role granting a permission they don't
     /// already hold. System Protected Admin bypasses this, exactly like the vetted handler.
     /// Shared by both id-list checks above since a role reached via group membership grants the
-    /// identical effective permissions as one assigned directly.
+    /// identical effective permissions as one assigned directly. Public so any OTHER path that
+    /// links roles to an admin outside the two id-list shapes above (e.g. a bulk "nuke & pave"
+    /// sync that already resolved its own SYSTEM_SUPER_ADMIN/tenant-compatibility checks and
+    /// only needs the priority/permission-subset half) can reuse this exact vetted logic
+    /// instead of growing its own drifted copy.
     /// </summary>
-    private static async Task<Result> ValidateAgainstCallerPrivilegeAsync(
+    public static async Task<Result> ValidateAgainstCallerPrivilegeAsync(
         IRoleRepository roleRepository,
         IAdminRepository adminRepository,
         ICurrentUser currentUser,

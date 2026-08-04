@@ -138,44 +138,28 @@ public sealed class SyncAdminRolesCommandHandler : IRequestHandler<SyncAdminRole
             }
         }
 
-        // ... (Privilege Check ignored for brevity in this snippet as it remains same) ...
-
-        // 4. Privilege Escalation Check (skip for System Protected Admin)
-        if (!_currentUser.IsSystemProtectedAdmin)
-        {
-            var currentAdminWithRoles = await _adminRepository.GetWithRolesAsync(
-                _currentUser.Id!.Value,
-                ct
-            );
-            var assignerBestPriority =
-                currentAdminWithRoles
-                    ?.AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted)
-                    .Where(ar => !ar.ExpiresAt.HasValue || ar.ExpiresAt > DateTime.UtcNow)
-                    .Select(ar => ar.Role.Priority)
-                    .DefaultIfEmpty(int.MaxValue)
-                    .Min() ?? int.MaxValue;
-
-            foreach (var (roleId, _, _) in decryptedAssignments)
-            {
-                var roleToCheck = rolesById[roleId];
-                // Allow assigning roles with EQUAL priority (e.g., System Admin assigning System Admin)
-                // Only block if role priority is strictly BETTER (lower number) than assigner's best
-                if (roleToCheck.Priority < assignerBestPriority)
-                {
-                    return Error.Forbidden(
-                        ErrorCodes.RoleInsufficientPriority,
-                        _l[
-                            "role.insufficientPriority",
-                            new
-                            {
-                                priority = roleToCheck.Priority,
-                                minPriority = assignerBestPriority,
-                            }
-                        ]
-                    );
-                }
-            }
-        }
+        // 4. Privilege Escalation Check — delegates to the same vetted priority +
+        // permission-subset check AssignRoleToAdminCommandHandler/RoleAssignabilityGuard use
+        // everywhere else a role gets linked to an admin. This used to be its own inline
+        // priority-only copy here (weaker comparison, and no permission-subset check at all —
+        // a caller could sync themselves/another admin into a same-priority role granting
+        // permissions they didn't already hold). SYSTEM_SUPER_ADMIN exclusivity and
+        // role-tenant compatibility are already fully checked above (step 3), so this only
+        // needs the roles being assigned.
+        var rolesBeingAssigned = decryptedAssignments
+            .Select(a => rolesById[a.RoleId])
+            .DistinctBy(role => role.Id)
+            .ToList();
+        var privilegeCheck = await RoleAssignabilityGuard.ValidateAgainstCallerPrivilegeAsync(
+            _roleRepository,
+            _adminRepository,
+            _currentUser,
+            rolesBeingAssigned,
+            _l,
+            ct
+        );
+        if (privilegeCheck.IsFailure)
+            return Result.Failure<bool>(privilegeCheck.Error);
 
         // 5. Calculate Diff for Audit (Filter current roles by scope first!)
         var currentScopeRoles = admin

@@ -279,7 +279,8 @@
       },
       "admin": {
             "cannotImpersonateInactive": "لا يمكن انتحال شخصية مشرف غير نشط",
-            "cannotDeactivateProtected": "لا يمكن تعطيل المشرف المحمي"
+            "cannotDeactivateProtected": "لا يمكن تعطيل المشرف المحمي",
+            "canOnlyChangeOwnPassword": "يمكنك تغيير كلمة المرور الخاصة بك فقط"
       },
       "userGroup": {
             "tenantRequired": "يجب أن تنتمي إلى مستأجر لتنفيذ هذه العملية"

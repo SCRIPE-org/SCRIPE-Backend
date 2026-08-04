@@ -279,7 +279,8 @@
       },
       "admin": {
             "cannotImpersonateInactive": "Cannot impersonate an inactive admin",
-            "cannotDeactivateProtected": "Cannot deactivate a protected admin"
+            "cannotDeactivateProtected": "Cannot deactivate a protected admin",
+            "canOnlyChangeOwnPassword": "You can only change your own password"
       },
       "userGroup": {
             "tenantRequired": "You must belong to a tenant to perform this operation"

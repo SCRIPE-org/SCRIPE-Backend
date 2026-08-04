@@ -64,9 +64,17 @@ public class SamlClientController : ControllerBase
         if (providerId == null || providerId == Guid.Empty)
             return BadRequest(new { error = _l["sso.invalidProviderId"] });
 
+        // SECURITY: redirectUri becomes the SAML RelayState, which the IdP echoes back
+        // verbatim on the ACS callback and is then used as the target of a real
+        // Redirect() carrying a live code+state exchange pair (see AssertionConsumerService).
+        // An attacker-supplied absolute/off-origin value would let a victim authenticate
+        // for real and have their session tokens redirected straight to the attacker's
+        // origin — never accept anything but a same-app relative path here.
+        var safeRedirectUri = IsSafeRelativeRedirectTarget(redirectUri) ? redirectUri : null;
+
         try
         {
-            return await _samlClientService.CreateLoginRequestAsync(providerId.Value, redirectUri);
+            return await _samlClientService.CreateLoginRequestAsync(providerId.Value, safeRedirectUri);
         }
         catch (InvalidOperationException ex)
         {
@@ -129,7 +137,7 @@ public class SamlClientController : ControllerBase
             {
                 if (authResult.Error.Code == "NO_LINKED_ACCOUNT")
                 {
-                    var errorUrl = string.IsNullOrEmpty(relayState) ? "/login" : relayState;
+                    var errorUrl = IsSafeRelativeRedirectTarget(relayState) ? relayState! : "/login";
                     return Redirect($"{errorUrl}?error=no_linked_account_saml");
                 }
                 return BadRequest(new { error = authResult.Error.Message });
@@ -161,20 +169,33 @@ public class SamlClientController : ControllerBase
                 ct
             );
 
-            var successUrl = string.IsNullOrEmpty(relayState)
-                ? "/sso/saml/callback"
-                : relayState;
+            var successUrl = IsSafeRelativeRedirectTarget(relayState)
+                ? relayState!
+                : "/sso/saml/callback";
             return Redirect($"{successUrl}?code={code}&state={exchangeState}");
         }
         catch (Exception)
         {
-            var errorUrl = string.IsNullOrEmpty(relayState)
-                ? (string.IsNullOrEmpty(Request.Form["RelayState"])
-                    ? "/login"
-                    : Request.Form["RelayState"].ToString())
-                : relayState;
+            var formRelayState = Request.Form["RelayState"].ToString();
+            var candidate = !string.IsNullOrEmpty(relayState) ? relayState : formRelayState;
+            var errorUrl = IsSafeRelativeRedirectTarget(candidate) ? candidate! : "/login";
             return Redirect($"{errorUrl}?error=saml_callback_failed");
         }
+    }
+
+    /// <summary>
+    /// True only for a same-app relative path: a single leading '/' not followed by another
+    /// '/' or '\' (both of which browsers/redirect clients normalize to a protocol-relative,
+    /// i.e. off-origin, target). Anything else — an absolute URL, empty, or null — is rejected.
+    /// This endpoint only ever needs to redirect within our own SPA, so "relative only" is
+    /// both the safe default and the only shape a legitimate caller sends.
+    /// </summary>
+    private static bool IsSafeRelativeRedirectTarget(string? path)
+    {
+        if (string.IsNullOrEmpty(path))
+            return false;
+
+        return path.StartsWith('/') && !path.StartsWith("//", StringComparison.Ordinal) && !path.StartsWith("/\\", StringComparison.Ordinal);
     }
 
     /// <summary>
