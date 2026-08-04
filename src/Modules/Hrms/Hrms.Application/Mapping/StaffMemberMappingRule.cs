@@ -43,7 +43,10 @@ public sealed class StaffMemberMappingRule : IDeclaredObjectMappingRule
                 entity.FirstName,
                 entity.LastName,
                 entity.Email,
-                entity.JobTitle
+                entity.JobTitle,
+                entity.IsActive,
+                entity.CreatedAt,
+                entity.ModifiedAt
             );
         }
 
