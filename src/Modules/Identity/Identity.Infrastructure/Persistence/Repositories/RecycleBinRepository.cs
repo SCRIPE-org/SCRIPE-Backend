@@ -28,43 +28,64 @@ public class RecycleBinRepository : IRecycleBinRepository
             .ToListAsync(ct);
     }
 
-    public async Task<IReadOnlyList<Admin>> GetDeletedAdminsAsync(CancellationToken ct = default)
+    public async Task<IReadOnlyList<Admin>> GetDeletedAdminsAsync(Guid? tenantId = null, CancellationToken ct = default)
     {
-        return await _context
+        var query = _context
             .Admins.IgnoreQueryFilters()
-            .Where(new IsDeletedSpec<Admin>())
+            .Where(new IsDeletedSpec<Admin>());
+        if (tenantId.HasValue)
+        {
+            query = query.Where(a => a.TenantId == tenantId.Value);
+        }
+        return await query
             .Include(a => a.Tenant)
             .OrderByDescending(a => a.DeletedAt)
             .ToListAsync(ct);
     }
 
-    public async Task<IReadOnlyList<User>> GetDeletedUsersAsync(CancellationToken ct = default)
+    public async Task<IReadOnlyList<User>> GetDeletedUsersAsync(Guid? tenantId = null, CancellationToken ct = default)
     {
-        return await _context
+        var query = _context
             .Users.IgnoreQueryFilters()
-            .Where(new IsDeletedSpec<User>())
+            .Where(new IsDeletedSpec<User>());
+        if (tenantId.HasValue)
+        {
+            query = query.Where(u => u.TenantId == tenantId.Value);
+        }
+        return await query
             .Include(u => u.Tenant)
             .OrderByDescending(u => u.DeletedAt)
             .ToListAsync(ct);
     }
 
-    public async Task<IReadOnlyList<Role>> GetDeletedRolesAsync(CancellationToken ct = default)
+    public async Task<IReadOnlyList<Role>> GetDeletedRolesAsync(Guid? tenantId = null, CancellationToken ct = default)
     {
-        return await _context
+        var query = _context
             .Roles.IgnoreQueryFilters()
-            .Where(new IsDeletedSpec<Role>())
+            .Where(new IsDeletedSpec<Role>());
+        if (tenantId.HasValue)
+        {
+            query = query.Where(r => r.TenantId == tenantId.Value);
+        }
+        return await query
             .Include(r => r.Tenant)
             .OrderByDescending(r => r.DeletedAt)
             .ToListAsync(ct);
     }
 
     public async Task<IReadOnlyList<UserGroup>> GetDeletedUserGroupsAsync(
+        Guid? tenantId = null,
         CancellationToken ct = default
     )
     {
-        return await _context
+        var query = _context
             .UserGroups.IgnoreQueryFilters()
-            .Where(new IsDeletedSpec<UserGroup>())
+            .Where(new IsDeletedSpec<UserGroup>());
+        if (tenantId.HasValue)
+        {
+            query = query.Where(g => g.TenantId == tenantId.Value);
+        }
+        return await query
             .Include(g => g.Tenant)
             .OrderByDescending(g => g.DeletedAt)
             .ToListAsync(ct);
@@ -87,11 +108,14 @@ public class RecycleBinRepository : IRecycleBinRepository
         return entity;
     }
 
-    public async Task<Admin?> RestoreAdminAsync(Guid id, CancellationToken ct = default)
+    public async Task<Admin?> RestoreAdminAsync(Guid id, Guid? tenantId = null, CancellationToken ct = default)
     {
         var entity = await _context
             .Admins.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(a => a.Id == id && a.IsDeleted, ct);
+            .FirstOrDefaultAsync(
+                a => a.Id == id && a.IsDeleted && (!tenantId.HasValue || a.TenantId == tenantId.Value),
+                ct
+            );
 
         if (entity != null)
         {
@@ -104,11 +128,14 @@ public class RecycleBinRepository : IRecycleBinRepository
         return entity;
     }
 
-    public async Task<User?> RestoreUserAsync(Guid id, CancellationToken ct = default)
+    public async Task<User?> RestoreUserAsync(Guid id, Guid? tenantId = null, CancellationToken ct = default)
     {
         var entity = await _context
             .Users.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(u => u.Id == id && u.IsDeleted, ct);
+            .FirstOrDefaultAsync(
+                u => u.Id == id && u.IsDeleted && (!tenantId.HasValue || u.TenantId == tenantId.Value),
+                ct
+            );
 
         if (entity != null)
         {
@@ -121,11 +148,14 @@ public class RecycleBinRepository : IRecycleBinRepository
         return entity;
     }
 
-    public async Task<Role?> RestoreRoleAsync(Guid id, CancellationToken ct = default)
+    public async Task<Role?> RestoreRoleAsync(Guid id, Guid? tenantId = null, CancellationToken ct = default)
     {
         var entity = await _context
             .Roles.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(r => r.Id == id && r.IsDeleted, ct);
+            .FirstOrDefaultAsync(
+                r => r.Id == id && r.IsDeleted && (!tenantId.HasValue || r.TenantId == tenantId.Value),
+                ct
+            );
 
         if (entity != null)
         {
@@ -141,12 +171,16 @@ public class RecycleBinRepository : IRecycleBinRepository
     public async Task<UserGroup?> RestoreUserGroupAsync(
         Guid id,
         bool restoreAdmins = false,
+        Guid? tenantId = null,
         CancellationToken ct = default
     )
     {
         var entity = await _context
             .UserGroups.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(g => g.Id == id && g.IsDeleted, ct);
+            .FirstOrDefaultAsync(
+                g => g.Id == id && g.IsDeleted && (!tenantId.HasValue || g.TenantId == tenantId.Value),
+                ct
+            );
 
         if (entity != null)
         {
