@@ -147,6 +147,7 @@ public sealed class IdentityPreAuthEncryptedIdTests
             Substitute.For<IIdentityUnitOfWork>(),
             _realIdEncryption,
             Substitute.For<IRefreshTokenRepository>(),
+            Substitute.For<IAccountRevocationCache>(),
             Substitute.For<ILogger<AdminResetPasswordWithOtpCommandHandler>>(),
             Localizer());
 
@@ -162,6 +163,48 @@ public sealed class IdentityPreAuthEncryptedIdTests
 
         var result = await handler.Handle(command, CancellationToken.None);
         result.IsSuccess.Should().BeTrue("the valid tenant id in the same list must still be processed");
+    }
+
+    /// <summary>
+    /// SF-4 regression: revoking refresh tokens alone doesn't touch an access token the
+    /// admin's device already holds. Every admin actually reset must also be marked in
+    /// IAccountRevocationCache so that token is rejected on its next request too.
+    /// </summary>
+    [Fact]
+    public async Task AdminResetPasswordWithOtp_MarksEveryResetAdmin_InAccountRevocationCache()
+    {
+        var otpService = Substitute.For<IOtpService>();
+        otpService.VerifyOtpAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Identity.Domain.Enums.OtpPurpose>(), Arg.Any<CancellationToken>())
+            .Returns(new OtpVerificationResult(true, null));
+
+        var adminA = new Admin { Id = Guid.NewGuid(), TenantId = Guid.NewGuid(), Username = "a", Email = "shared@example.com", PasswordHash = "old" };
+        var adminB = new Admin { Id = Guid.NewGuid(), TenantId = Guid.NewGuid(), Username = "b", Email = "shared@example.com", PasswordHash = "old" };
+
+        var adminRepository = Substitute.For<IAdminRepository>();
+        adminRepository.GetAllByEmailForPasswordResetAsync("shared@example.com", Arg.Any<CancellationToken>())
+            .Returns(new List<Admin> { adminA, adminB });
+
+        var revocationCache = Substitute.For<IAccountRevocationCache>();
+
+        var handler = new AdminResetPasswordWithOtpCommandHandler(
+            otpService,
+            adminRepository,
+            Substitute.For<IPasswordHasher>(),
+            Substitute.For<IIdentityUnitOfWork>(),
+            _realIdEncryption,
+            Substitute.For<IRefreshTokenRepository>(),
+            revocationCache,
+            Substitute.For<ILogger<AdminResetPasswordWithOtpCommandHandler>>(),
+            Localizer());
+
+        var command = new AdminResetPasswordWithOtpCommand(
+            "shared@example.com", "123456", "NewPassword@123", TenantIds: null);
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        revocationCache.Received(1).MarkRevoked(adminA.Id);
+        revocationCache.Received(1).MarkRevoked(adminB.Id);
     }
 
     // ── RequestMagicLinkLoginCommandHandler ──────────────────────────────────

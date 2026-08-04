@@ -30,6 +30,7 @@ public sealed class AdminResetPasswordWithOtpCommandHandler
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
+    private readonly IAccountRevocationCache _revocationCache;
     private readonly ILogger<AdminResetPasswordWithOtpCommandHandler> _logger;
     private readonly ILocalizer _l;
 
@@ -40,6 +41,7 @@ public sealed class AdminResetPasswordWithOtpCommandHandler
         IIdentityUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption,
         IRefreshTokenRepository refreshTokenRepository,
+        IAccountRevocationCache revocationCache,
         ILogger<AdminResetPasswordWithOtpCommandHandler> logger,
         ILocalizer localizer
     )
@@ -50,6 +52,7 @@ public sealed class AdminResetPasswordWithOtpCommandHandler
         _unitOfWork = unitOfWork;
         _idEncryption = idEncryption;
         _refreshTokenRepository = refreshTokenRepository;
+        _revocationCache = revocationCache;
         _logger = logger;
         _l = localizer;
     }
@@ -154,6 +157,15 @@ public sealed class AdminResetPasswordWithOtpCommandHandler
         );
 
         await _unitOfWork.SaveChangesAsync(ct);
+
+        // Revoking the refresh tokens alone doesn't touch any access token these admins'
+        // devices already hold \u2014 it would otherwise stay valid for its full remaining
+        // lifetime. Mark each account so the next request with that token is rejected
+        // outright, mirroring the User-side fix in ResetPasswordWithOtpCommandHandler.
+        foreach (var admin in adminsToReset)
+        {
+            _revocationCache.MarkRevoked(admin.Id);
+        }
 
         return Result.Success();
     }
