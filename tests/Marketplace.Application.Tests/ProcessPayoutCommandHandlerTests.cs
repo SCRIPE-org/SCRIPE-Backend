@@ -174,4 +174,46 @@ public sealed class ProcessPayoutCommandHandlerTests
         callCount.Should().Be(3);
         await _eventPublisher.DidNotReceive().PublishAsync(Arg.Any<PayoutProcessedEvent>(), Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task Handle_DoubleFaultDuringFailedPersist_ReturnsFailureWithoutThrowing()
+    {
+        // Arrange: the Pending -> Processing claim succeeds (1st SaveChangesAsync call), the
+        // Processing -> Paid save throws (2nd call, simulating a transient DB error), and then
+        // the fallback Failed-status persist *also* throws (3rd call, e.g. a second transient
+        // error immediately following the first). Before this fix, the 3rd exception was
+        // uncaught and propagated out of Handle() -- the payout would remain DB-committed at
+        // Processing with no application-level recovery, silently reproducing the original
+        // stuck-Processing bug in a double-fault scenario. The handler must now catch this,
+        // log it, and return a Result.Failure instead of throwing.
+        var payout = CreatePendingPayout();
+        _payoutRepo.GetByIdAsync(payout.Id, Arg.Any<CancellationToken>()).Returns(payout);
+        var callCount = 0;
+        _uow.SaveChangesAsync(Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                callCount++;
+                if (callCount == 2)
+                    throw new InvalidOperationException("simulated Stripe/DB failure");
+                if (callCount == 3)
+                    throw new InvalidOperationException("simulated second, unrelated DB failure while persisting Failed");
+                return Task.FromResult(1);
+            });
+        var command = new ProcessPayoutCommand(payout.Id, null);
+
+        // Act: if the double fault were still uncaught, this await would throw
+        // InvalidOperationException out of the test instead of returning a Result.
+        var result = await CreateHandler().Handle(command, CancellationToken.None);
+
+        // Assert: must not throw -- the double fault is caught and converted to a Result.Failure.
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Type.Should().Be(ErrorType.Failure);
+        // The in-memory object was already moved to Failed before the failed persist attempt;
+        // the DB row itself remains at Processing (the save that would have committed Failed is
+        // exactly what threw), which is why this scenario requires manual reconciliation rather
+        // than being silently treated as a normal Failed payout.
+        payout.Status.Should().Be(PayoutStatus.Failed);
+        callCount.Should().Be(3);
+        await _eventPublisher.DidNotReceive().PublishAsync(Arg.Any<PayoutProcessedEvent>(), Arg.Any<CancellationToken>());
+    }
 }

@@ -20,6 +20,7 @@ namespace API.Controllers.Marketplace;
 ///   POST /marketplace/financials/purchases               — record a new app purchase
 ///   GET  /marketplace/financials/payouts                 — paginated payout history for a developer
 ///   POST /marketplace/financials/payouts/{id}/process    — trigger payout transfer (platform admin)
+///   POST /marketplace/financials/payouts/{id}/retry       — retry a Failed payout transfer (platform admin)
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -119,6 +120,31 @@ public class AppFinancialsController(
         if (decryptedId is null || decryptedId == Guid.Empty)
             return NotFound(new { error = "Invalid payout ID." });
         var command = new ProcessPayoutCommand(decryptedId.Value, request.ExternalReference);
+        var result = await mediator.Send(command, ct);
+        if (!result.IsSuccess) return result.Error.Code == "NotFound"
+            ? NotFound(new { error = result.Error.Message })
+            : BadRequest(new { error = result.Error.Message });
+        return NoContent();
+    }
+
+    /// <summary>
+    /// Retries settlement for a payout that previously failed.
+    /// Transitions: Failed → Processing → Paid (or back to Failed on another error).
+    /// Requires "developerpayouts.process" permission (platform admin only) — the same
+    /// permission as the initial process action, since this re-enters the identical
+    /// concurrency-safe settlement path, just starting from Failed instead of Pending.
+    /// </summary>
+    [HttpPost("payouts/{id}/retry")]
+    [PermissionRequired("developerpayouts.process")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RetryPayout(string id, [FromBody] ProcessPayoutRequest request, CancellationToken ct)
+    {
+        var decryptedId = idEncryption.TryDecrypt(id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
+            return NotFound(new { error = "Invalid payout ID." });
+        var command = new RetryFailedPayoutCommand(decryptedId.Value, request.ExternalReference);
         var result = await mediator.Send(command, ct);
         if (!result.IsSuccess) return result.Error.Code == "NotFound"
             ? NotFound(new { error = result.Error.Message })
