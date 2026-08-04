@@ -290,7 +290,8 @@
             "authorityNotConfigured": "Authority URL is not configured",
             "connectionSuccess": "Connection successful",
             "connectionFailed": "Failed to connect: HTTP {statusCode}",
-            "connectionError": "Connection failed: {error}"
+            "connectionError": "Connection failed: {error}",
+            "ssoNotEnabled": "Single sign-on identity providers are not included in your current plan"
       },
       "oauthApplication": {
             "publicClientNoSecret": "Public clients do not have a client secret",

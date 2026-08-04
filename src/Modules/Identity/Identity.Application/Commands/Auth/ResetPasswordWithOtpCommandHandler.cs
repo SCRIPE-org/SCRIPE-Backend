@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
@@ -18,6 +19,8 @@ public sealed class ResetPasswordWithOtpCommandHandler
     private readonly IUserRepository _userRepository;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IIdentityUnitOfWork _unitOfWork;
+    private readonly IRefreshTokenRepository _refreshTokenRepository;
+    private readonly IAccountRevocationCache _revocationCache;
     private readonly ILocalizer _l;
 
     public ResetPasswordWithOtpCommandHandler(
@@ -25,6 +28,8 @@ public sealed class ResetPasswordWithOtpCommandHandler
         IUserRepository userRepository,
         IPasswordHasher passwordHasher,
         IIdentityUnitOfWork unitOfWork,
+        IRefreshTokenRepository refreshTokenRepository,
+        IAccountRevocationCache revocationCache,
         ILocalizer localizer
     )
     {
@@ -32,6 +37,8 @@ public sealed class ResetPasswordWithOtpCommandHandler
         _userRepository = userRepository;
         _passwordHasher = passwordHasher;
         _unitOfWork = unitOfWork;
+        _refreshTokenRepository = refreshTokenRepository;
+        _revocationCache = revocationCache;
         _l = localizer;
     }
 
@@ -69,7 +76,23 @@ public sealed class ResetPasswordWithOtpCommandHandler
         user.FailedLoginAttempts = 0;
         user.LockoutEnd = null;
 
+        // OWASP ASVS V3.3.3: invalidate ALL active sessions after a successful password
+        // reset — mirrors AdminResetPasswordWithOtpCommandHandler. Password reset is the
+        // strongest signal of suspected compromise; existing refresh tokens must not
+        // survive it (SF-4).
+        await _refreshTokenRepository.RevokeAllForUserAsync(
+            user.Id,
+            "Password reset via OTP — all sessions revoked (OWASP V3.3.3)",
+            ct
+        );
+
         await _unitOfWork.SaveChangesAsync(ct);
+
+        // Revoking the refresh tokens alone doesn't touch any access token this user's
+        // devices already hold — it would otherwise stay valid for its full remaining
+        // lifetime. Mark the account so the next request with that token is rejected
+        // outright, mirroring RevokeSessionCommandHandler's use of the same cache.
+        _revocationCache.MarkRevoked(user.Id);
 
         return Result.Success();
     }

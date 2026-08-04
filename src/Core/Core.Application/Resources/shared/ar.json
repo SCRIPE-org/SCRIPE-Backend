@@ -290,7 +290,8 @@
             "authorityNotConfigured": "رابط السلطة غير مكوّن",
             "connectionSuccess": "الاتصال ناجح",
             "connectionFailed": "فشل الاتصال: HTTP {statusCode}",
-            "connectionError": "فشل الاتصال: {error}"
+            "connectionError": "فشل الاتصال: {error}",
+            "ssoNotEnabled": "موفرو هوية تسجيل الدخول الموحد غير مشمولين في خطتك الحالية"
       },
       "oauthApplication": {
             "publicClientNoSecret": "العملاء العامّون لا يملكون سر عميل",

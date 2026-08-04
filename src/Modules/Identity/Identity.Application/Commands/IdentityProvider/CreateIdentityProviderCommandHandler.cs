@@ -20,6 +20,7 @@ public sealed class CreateIdentityProviderCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
     private readonly ITenantQuotaService _quotaService;
+    private readonly IFeatureChecker _featureChecker;
 
     public CreateIdentityProviderCommandHandler(
         IIdentityProviderRepository repository,
@@ -27,7 +28,8 @@ public sealed class CreateIdentityProviderCommandHandler
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
         ILocalizer localizer,
-        ITenantQuotaService quotaService
+        ITenantQuotaService quotaService,
+        IFeatureChecker featureChecker
     )
     {
         _repository = repository;
@@ -36,6 +38,7 @@ public sealed class CreateIdentityProviderCommandHandler
         _currentUser = currentUser;
         _l = localizer;
         _quotaService = quotaService;
+        _featureChecker = featureChecker;
     }
 
     public async Task<Result<string>> Handle(
@@ -47,6 +50,21 @@ public sealed class CreateIdentityProviderCommandHandler
 
         if (tenantId.HasValue)
         {
+            // SF-7: identity_providers.create is RequiredFeature-gated at role-grant time
+            // (see IdentityPermissionProvider), but that only controls which roles get the
+            // permission auto-synced to them when the tenant's edition changes — it is never
+            // re-checked per request. A role that already holds the permission (a custom
+            // role, or one that hasn't been re-synced since a downgrade) could still create
+            // SSO providers after the tenant's plan no longer includes them. Enforce the same
+            // flag here, mirroring AddTenantDomainCommandHandler's feature gate.
+            var isSsoEnabled = await _featureChecker.IsEnabledAsync(
+                tenantId.Value, "Identity.IdentityProviders.Enabled", ct);
+            if (!isSsoEnabled)
+            {
+                return Result.Failure<string>(
+                    Error.Forbidden(ErrorCodes.Forbidden, _l["identityProvider.ssoNotEnabled"]));
+            }
+
             var quotaCheck = await _quotaService.CanCreateIdentityProviderAsync(tenantId.Value, ct);
             if (quotaCheck.IsFailure)
             {
