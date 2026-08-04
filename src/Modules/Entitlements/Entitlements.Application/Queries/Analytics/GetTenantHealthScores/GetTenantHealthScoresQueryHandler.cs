@@ -55,7 +55,7 @@ public sealed class GetTenantHealthScoresQueryHandler
             {
                 Items = Array.Empty<TenantHealthScoreResponse>(),
                 TotalCount = 0,
-                Page = request.Page,
+                PageNumber = request.Page,
                 PageSize = pageSize,
             });
         }
@@ -96,7 +96,7 @@ public sealed class GetTenantHealthScoresQueryHandler
         {
             Items = responses,
             TotalCount = totalCount,
-            Page = request.Page,
+            PageNumber = request.Page,
             PageSize = pageSize,
             AtRiskCount = atRisk,
             ModerateCount = moderate,
