@@ -186,6 +186,7 @@ public sealed class SendManualEmailCommandHandler : IRequestHandler<SendManualEm
         var logEntry = new SentEmailLog
         {
             Id = Guid.NewGuid(),
+            TenantId = _currentUser.TenantId,
             To = request.RecipientEmail,
             Subject = subject,
             Body = body,

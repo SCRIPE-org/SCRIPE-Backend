@@ -133,6 +133,7 @@ public sealed class SendBulkEmailCommandHandler
             var entry = new SentEmailLog
             {
                 Id = Guid.NewGuid(),
+                TenantId = _currentUser.TenantId,
                 To = recipientEmail,
                 Subject = request.Subject,
                 Body = body,

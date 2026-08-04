@@ -67,6 +67,7 @@ public sealed class ResendEmailCommandHandler : IRequestHandler<ResendEmailComma
         var newEntry = new SentEmailLog
         {
             Id = Guid.NewGuid(),
+            TenantId = original.TenantId,
             To = original.To,
             Subject = original.Subject,
             Body = original.Body,
