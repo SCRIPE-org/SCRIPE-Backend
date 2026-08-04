@@ -2165,6 +2165,10 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(500)")
                         .HasColumnName("Notes");
 
+                    b.Property<bool>("PlatformOnly")
+                        .HasColumnType("bit")
+                        .HasColumnName("PlatformOnly");
+
                     b.Property<string>("RequiredFeature")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)")

@@ -43,7 +43,8 @@ public static class PermissionSeeder
                         d.NameAr,
                         d.Category ?? string.Empty,
                         d.RequiredModule ?? p.ModuleName,
-                        d.RequiredFeature
+                        d.RequiredFeature,
+                        d.PlatformOnly
                     ))
             )
             .ToList();
@@ -121,6 +122,11 @@ public static class PermissionSeeder
                     existing.RequiredFeature = def.RequiredFeature;
                     changed = true;
                 }
+                if (existing.PlatformOnly != def.PlatformOnly)
+                {
+                    existing.PlatformOnly = def.PlatformOnly;
+                    changed = true;
+                }
 
                 if (changed)
                     updated++;
@@ -141,6 +147,7 @@ public static class PermissionSeeder
                     Category = def.Category,
                     RequiredModule = def.RequiredModule,
                     RequiredFeature = def.RequiredFeature,
+                    PlatformOnly = def.PlatformOnly,
                     DefaultScope = "own_tenant",
                     IsSystem = true,
                     IsActive = true,

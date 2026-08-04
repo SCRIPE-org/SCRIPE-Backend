@@ -59,6 +59,16 @@ public class Permission : AuditableEntity<Guid>
 
     public bool IsSystem { get; set; }
 
+    /// <summary>
+    /// When true, this permission must never be auto-granted to a tenant's own role — not by
+    /// RequiredFeature/RequiredModule matching, not by bundle expansion. Reachable only through
+    /// an explicit platform-admin role assignment. Use for permissions that manage data across
+    /// ALL tenants (e.g. the platform billing dashboard, cross-tenant subscription management,
+    /// the platform's own CRM) as opposed to a tenant's self-service permissions over their own
+    /// data, even when both happen to share a RequiredFeature tag that looks tenant-facing.
+    /// </summary>
+    public bool PlatformOnly { get; set; }
+
     // Computed
     public string PermissionCode => $"{Resource}.{Action}";
 
