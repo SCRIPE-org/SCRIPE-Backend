@@ -19,6 +19,7 @@ public sealed class RevokeSessionCommandHandler : IRequestHandler<RevokeSessionC
     private readonly IIdEncryptionService _idEncryption;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
+    private readonly IAccountRevocationCache _revocationCache;
     private readonly ILocalizer _l;
 
     public RevokeSessionCommandHandler(
@@ -26,6 +27,7 @@ public sealed class RevokeSessionCommandHandler : IRequestHandler<RevokeSessionC
         IIdEncryptionService idEncryption,
         IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,
+        IAccountRevocationCache revocationCache,
         ILocalizer localizer
     )
     {
@@ -33,6 +35,7 @@ public sealed class RevokeSessionCommandHandler : IRequestHandler<RevokeSessionC
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _auditService = auditService;
+        _revocationCache = revocationCache;
         _l = localizer;
     }
 
@@ -61,6 +64,11 @@ public sealed class RevokeSessionCommandHandler : IRequestHandler<RevokeSessionC
 
         token.Revoke("manual_revocation");
         await _unitOfWork.SaveChangesAsync(ct);
+
+        // Revoking the refresh token alone doesn't touch the access token this session's device
+        // may already be holding — it would otherwise stay valid for its full remaining
+        // lifetime. Mark the account so the next request with that token is rejected outright.
+        _revocationCache.MarkRevoked(request.AdminId);
 
         await _auditService.LogSecurityEventAsync(
             AuditEventTypes.SessionRevoked,

@@ -285,6 +285,9 @@ public static class DependencyInjection
         services.AddMemoryCache();
         services.AddSingleton<IAdminPermissionCache, AdminPermissionCache>();
 
+        // Account-wide token revocation cache (singleton — same lifetime rationale as above).
+        services.AddSingleton<IAccountRevocationCache, AccountRevocationCache>();
+
         // Register tenant guardian service for protection rules
         services.AddScoped<ITenantGuardianService, TenantGuardianService>();
 
