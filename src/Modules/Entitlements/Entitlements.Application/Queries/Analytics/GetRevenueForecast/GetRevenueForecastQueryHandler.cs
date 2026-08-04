@@ -1,5 +1,6 @@
 using Entitlements.Application.Queries.Analytics.GetRevenueForecast;
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
@@ -17,18 +18,33 @@ public sealed class GetRevenueForecastQueryHandler
 {
     private readonly IAnalyticsSnapshotRepository _snapshotRepo;
     private readonly ISubscriptionRepository _subscriptionRepo;
+    private readonly IPermissionChecker _permissionChecker;
 
     public GetRevenueForecastQueryHandler(
         IAnalyticsSnapshotRepository snapshotRepo,
-        ISubscriptionRepository subscriptionRepo)
+        ISubscriptionRepository subscriptionRepo,
+        IPermissionChecker permissionChecker)
     {
         _snapshotRepo = snapshotRepo;
         _subscriptionRepo = subscriptionRepo;
+        _permissionChecker = permissionChecker;
     }
 
     public async Task<Result<RevenueForecastResponse>> Handle(
         GetRevenueForecastQuery request, CancellationToken ct)
     {
+        // Ownership gate — see SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-2.
+        if (request.TenantId.HasValue)
+        {
+            if (!await _permissionChecker.CanAccessTenantAsync(request.TenantId.Value, ct))
+                return Result.Failure<RevenueForecastResponse>(Error.NotFound("Tenant not found."));
+        }
+        else if (_permissionChecker.GetCurrentTenantId().HasValue)
+        {
+            return Result.Failure<RevenueForecastResponse>(
+                Error.Forbidden("Analytics.PlatformWideForbidden", "Platform-wide analytics require platform admin access."));
+        }
+
         var now = DateTime.UtcNow;
         var tenantId = request.TenantId ?? Guid.Empty;
         var forecastMonths = Math.Clamp(request.ForecastMonths, 3, 12);

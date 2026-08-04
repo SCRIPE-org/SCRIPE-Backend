@@ -24,6 +24,9 @@ public sealed class WebhookRepository : IWebhookRepository
 
     public async Task<WebhookSubscription?> GetByIdAsync(Guid id, CancellationToken ct) =>
         await _db.WebhookSubscriptions.FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted, ct);
+
+    public async Task<WebhookSubscription?> GetByIdIgnoreFiltersAsync(Guid id, CancellationToken ct = default) =>
+        await _db.WebhookSubscriptions.IgnoreQueryFilters().FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted, ct);
     public async Task<List<WebhookSubscription>> GetActiveByEventAsync(
         string eventType,
         CancellationToken ct

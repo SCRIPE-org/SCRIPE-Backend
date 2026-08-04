@@ -1,5 +1,6 @@
 using Entitlements.Application.Queries.Analytics.GenerateAnalyticsReport;
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.DTOs;
 using AstraFlow.Mediator;
@@ -18,20 +19,35 @@ public sealed class GenerateAnalyticsReportCommandHandler
     private readonly IAnalyticsSnapshotRepository _snapshotRepo;
     private readonly IAnalyticsExportService _exportService;
     private readonly ICurrentUser _currentUser;
+    private readonly IPermissionChecker _permissionChecker;
 
     public GenerateAnalyticsReportCommandHandler(
         IAnalyticsSnapshotRepository snapshotRepo,
         IAnalyticsExportService exportService,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IPermissionChecker permissionChecker)
     {
         _snapshotRepo = snapshotRepo;
         _exportService = exportService;
         _currentUser = currentUser;
+        _permissionChecker = permissionChecker;
     }
 
     public async Task<Result<byte[]>> Handle(
         GenerateAnalyticsReportCommand request, CancellationToken ct)
     {
+        // Ownership gate — see SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-2.
+        if (request.TenantId.HasValue)
+        {
+            if (!await _permissionChecker.CanAccessTenantAsync(request.TenantId.Value, ct))
+                return Result.Failure<byte[]>(Error.NotFound("Tenant not found."));
+        }
+        else if (_permissionChecker.GetCurrentTenantId().HasValue)
+        {
+            return Result.Failure<byte[]>(
+                Error.Forbidden("Analytics.PlatformWideForbidden", "Platform-wide analytics require platform admin access."));
+        }
+
         var to = request.To ?? DateTime.UtcNow;
         var from = request.From ?? to.AddMonths(-12);
 

@@ -74,7 +74,11 @@ public sealed partial class WebhookRetryJob : RecurringJobBase
         Core.Domain.Entities.WebhookDeliveryLog log,
         CancellationToken ct)
     {
-        var sub = await repo.GetByIdAsync(log.SubscriptionId, ct);
+        // This job runs with no ambient tenant (CurrentTenantId resolves to null), so the
+        // ordinary filtered GetByIdAsync would collapse to "TenantId == null" and silently
+        // dead-letter every real tenant's webhook retry on first attempt. See
+        // SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-4.
+        var sub = await repo.GetByIdIgnoreFiltersAsync(log.SubscriptionId, ct);
         if (sub is null)
         {
             log.Status = DeliveryStatus.DeadLettered;

@@ -88,20 +88,20 @@ public interface ISubscriptionRepository : IRepository<TenantSubscription, Guid>
 
     // ── SEC-02: Aggregate queries for dashboard (avoid loading all rows into memory) ──
 
-    /// <summary>Count active subscriptions (Status = Active, IsActive = true).</summary>
-    Task<int> CountActiveAsync(CancellationToken ct = default);
+    /// <summary>Count active subscriptions (Status = Active, IsActive = true). tenantId null = platform-wide.</summary>
+    Task<int> CountActiveAsync(Guid? tenantId = null, CancellationToken ct = default);
 
-    /// <summary>Count trial subscriptions (Status = Trialing, IsActive = true).</summary>
-    Task<int> CountTrialingAsync(CancellationToken ct = default);
+    /// <summary>Count trial subscriptions (Status = Trialing, IsActive = true). tenantId null = platform-wide.</summary>
+    Task<int> CountTrialingAsync(Guid? tenantId = null, CancellationToken ct = default);
 
-    /// <summary>Count subscriptions cancelled in the last N days.</summary>
-    Task<int> CountCancelledSinceAsync(DateTime since, CancellationToken ct = default);
+    /// <summary>Count subscriptions cancelled in the last N days. tenantId null = platform-wide.</summary>
+    Task<int> CountCancelledSinceAsync(DateTime since, Guid? tenantId = null, CancellationToken ct = default);
 
     /// <summary>
-    /// Compute MRR from active subscriptions at the DB level.
+    /// Compute MRR from active subscriptions at the DB level. tenantId null = platform-wide.
     /// Formula: SUM(Monthly.TotalAmount) + SUM(Yearly.TotalAmount / 12)
     /// </summary>
-    Task<decimal> ComputeMrrAsync(CancellationToken ct = default);
+    Task<decimal> ComputeMrrAsync(Guid? tenantId = null, CancellationToken ct = default);
 
     /// <summary>
     /// Get edition breakdown (active sub counts + revenue grouped by EditionId).
