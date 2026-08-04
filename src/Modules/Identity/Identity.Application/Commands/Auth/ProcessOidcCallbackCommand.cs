@@ -143,9 +143,27 @@ public sealed class ProcessOidcCallbackCommandHandler
                 );
             }
 
-            // Find existing external logins or admins by email (multi-workspace aware)
-            var allMatchingAdmins = await _adminRepository.FindByEmailAcrossTenantsAsync(userInfo.Email, ct);
-            var activeAdmins = allMatchingAdmins.Where(a => a.IsActive && a.IsAccountActivated).ToList();
+            // Find existing external logins or admins by email (multi-workspace aware).
+            // Scoped to the tenant that registered this Identity Provider — userInfo.TenantId
+            // is null only for system-wide providers (platform-admin-only to create: see
+            // CreateIdentityProviderCommandHandler, which stamps TenantId from the caller's
+            // own ICurrentUser.TenantId, never client-supplied), so the broader cross-tenant
+            // multi-workspace search below is legitimate only in that case. A tenant-registered
+            // custom OIDC provider must never resolve to an account outside its own tenant.
+            // See SCRIPE_System_Recovery_Master_Ledger.md SF-1.
+            List<Identity.Domain.Entities.Admin> activeAdmins;
+            if (userInfo.TenantId.HasValue)
+            {
+                var scopedAdmin = await _adminRepository.GetByEmailAsync(userInfo.Email, userInfo.TenantId, ct);
+                activeAdmins = scopedAdmin is { IsActive: true, IsAccountActivated: true }
+                    ? [scopedAdmin]
+                    : [];
+            }
+            else
+            {
+                var allMatchingAdmins = await _adminRepository.FindByEmailAcrossTenantsAsync(userInfo.Email, ct);
+                activeAdmins = allMatchingAdmins.Where(a => a.IsActive && a.IsAccountActivated).ToList();
+            }
 
             ExternalLogin? externalLogin = null;
 
@@ -214,8 +232,9 @@ public sealed class ProcessOidcCallbackCommandHandler
             }
             else
             {
-                // Auto-link: check if a User exists with this email
-                var existingUser = await _userRepository.GetByEmailAsync(userInfo.Email, ct);
+                // Auto-link: check if a User exists with this email, scoped to the provider's
+                // own tenant for tenant-registered custom providers (see comment above).
+                var existingUser = await _userRepository.GetByEmailAsync(userInfo.Email, userInfo.TenantId, ct);
                 if (existingUser != null)
                 {
                     externalLogin = await _externalLoginRepository.GetByUserAndProviderAsync(

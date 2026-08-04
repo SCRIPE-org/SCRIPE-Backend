@@ -67,7 +67,7 @@ public sealed class ExternalLoginCommandHandler
         }
 
         // Try to find existing user by email
-        var user = await _userRepository.GetByEmailAsync(externalUser.Email, ct);
+        var user = await _userRepository.GetByEmailAsync(externalUser.Email, ct: ct);
 
         if (user is null)
         {

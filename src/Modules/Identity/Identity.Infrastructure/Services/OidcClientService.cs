@@ -1,6 +1,8 @@
 // FILE-EXCEPTION: file length
+using System.IdentityModel.Tokens.Jwt;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -8,6 +10,7 @@ using Core.Application.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
+using Microsoft.IdentityModel.Tokens;
 
 namespace Identity.Infrastructure.Services;
 
@@ -177,8 +180,18 @@ public sealed class OidcClientService : IOidcClientService
         var idToken = tokenResult.GetProperty("id_token").GetString();
         var accessToken = tokenResult.GetProperty("access_token").GetString();
 
-        // Decode ID token claims (without validation — the provider already validated)
-        var claims = DecodeIdTokenClaims(idToken!);
+        if (string.IsNullOrEmpty(idToken))
+        {
+            throw new InvalidOperationException("Token endpoint response did not include an id_token");
+        }
+
+        // Validate the ID token's signature, issuer, and audience against the provider's own
+        // JWKS before trusting any claim inside it. For a tenant-registered custom provider,
+        // idp.Authority/ClientId/ClientSecret are all client-supplied at creation time — the
+        // registering tenant effectively controls "the provider," so trusting an unverified
+        // token let any claim (including an arbitrary email) through unchecked. See
+        // SCRIPE_System_Recovery_Master_Ledger.md SF-1.
+        var claims = await ValidateAndDecodeIdTokenClaimsAsync(idToken, idp, oidcConfig, ct);
 
         // Apply claim mapping if configured
         var claimMapping = ParseClaimMapping(idp.ClaimMappingJson);
@@ -204,6 +217,7 @@ public sealed class OidcClientService : IOidcClientService
             Name = name,
             ProviderName = idp.Slug,
             IdentityProviderId = identityProviderId,
+            TenantId = idp.TenantId,
         };
     }
 
@@ -233,36 +247,66 @@ public sealed class OidcClientService : IOidcClientService
         return Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
     }
 
-    private static Dictionary<string, string> DecodeIdTokenClaims(string idToken)
+    /// <summary>
+    /// Validates the ID token's signature (via the provider's own JWKS), issuer, audience,
+    /// and lifetime, then returns its claims. Replaces a prior implementation that
+    /// base64-decoded the payload with zero cryptographic verification — for a
+    /// tenant-registered custom provider, the registering tenant controls the token
+    /// endpoint's response entirely, so an unverified token could assert any claim
+    /// (including an arbitrary email), which combined with unscoped account lookup
+    /// enabled cross-tenant impersonation (SF-1).
+    /// </summary>
+    private async Task<Dictionary<string, string>> ValidateAndDecodeIdTokenClaimsAsync(
+        string idToken,
+        Identity.Domain.Entities.IdentityProvider idp,
+        OidcDiscoveryDocument oidcConfig,
+        CancellationToken ct
+    )
     {
-        // JWT structure: header.payload.signature — we just need the payload
-        var parts = idToken.Split('.');
-        if (parts.Length < 2)
-            throw new InvalidOperationException("Invalid ID token format");
-
-        var payload = parts[1];
-
-        // Add padding if necessary
-        switch (payload.Length % 4)
+        if (string.IsNullOrEmpty(oidcConfig.JwksUri))
         {
-            case 2:
-                payload += "==";
-                break;
-            case 3:
-                payload += "=";
-                break;
+            throw new InvalidOperationException(
+                "Identity provider discovery document did not include a jwks_uri; cannot verify ID token signature"
+            );
         }
 
-        var json = Encoding.UTF8.GetString(
-            Convert.FromBase64String(payload.Replace('-', '+').Replace('_', '/'))
-        );
+        var jwksJson = await _httpClient.GetStringAsync(oidcConfig.JwksUri, ct);
+        var jwks = new JsonWebKeySet(jwksJson);
 
-        var doc = JsonDocument.Parse(json);
-        var claims = new Dictionary<string, string>();
-
-        foreach (var prop in doc.RootElement.EnumerateObject())
+        var validationParameters = new TokenValidationParameters
         {
-            claims[prop.Name] = prop.Value.ToString();
+            ValidateIssuer = true,
+            ValidIssuer = oidcConfig.Issuer,
+            ValidateAudience = true,
+            ValidAudience = idp.ClientId,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKeys = jwks.GetSigningKeys(),
+            ClockSkew = TimeSpan.FromMinutes(2),
+        };
+
+        ClaimsPrincipal principal;
+        try
+        {
+            var handler = new JwtSecurityTokenHandler();
+            principal = handler.ValidateToken(idToken, validationParameters, out _);
+        }
+        catch (Exception ex) when (ex is SecurityTokenException or ArgumentException)
+        {
+            _logger.LogWarning(
+                ex,
+                "ID token validation failed for provider {ProviderId}",
+                idp.Id
+            );
+            throw new InvalidOperationException(
+                "ID token signature/issuer/audience validation failed", ex
+            );
+        }
+
+        var claims = new Dictionary<string, string>();
+        foreach (var claim in principal.Claims)
+        {
+            claims[claim.Type] = claim.Value;
         }
 
         return claims;

@@ -49,7 +49,7 @@ public sealed class VerifyEmailCommandHandler : IRequestHandler<VerifyEmailComma
         }
 
         // Find user by email
-        var user = await _userRepository.GetByEmailAsync(request.Email, ct);
+        var user = await _userRepository.GetByEmailAsync(request.Email, ct: ct);
         if (user is null)
         {
             return Result.Failure(Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user")));
