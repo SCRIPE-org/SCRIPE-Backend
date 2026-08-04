@@ -20,6 +20,7 @@ public sealed class CreateSchedulableResourceCommandHandler : IRequestHandler<Cr
     private readonly IFeatureChecker _featureChecker;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
+    private readonly IDistributedLock _distributedLock;
 
     public CreateSchedulableResourceCommandHandler(
         ISchedulableResourceRepository repository,
@@ -28,7 +29,8 @@ public sealed class CreateSchedulableResourceCommandHandler : IRequestHandler<Cr
         IFacilityResourceProfileReader profileReader,
         IFeatureChecker featureChecker,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IDistributedLock distributedLock)
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -37,6 +39,7 @@ public sealed class CreateSchedulableResourceCommandHandler : IRequestHandler<Cr
         _featureChecker = featureChecker;
         _l = localizer;
         _currentUser = currentUser;
+        _distributedLock = distributedLock;
     }
 
     public async Task<Result<string>> Handle(CreateSchedulableResourceCommand request, CancellationToken ct)
@@ -60,75 +63,97 @@ public sealed class CreateSchedulableResourceCommandHandler : IRequestHandler<Cr
             return profileResult.Error;
         }
 
-        var maxResources = await _featureChecker.GetLimitAsync(tenantId.Value, "Venue.MaxBookableResources", ct);
-        if (maxResources >= 0)
+        // The quota check-then-insert was a TOCTOU race: two concurrent requests could both
+        // read a count under the limit before either committed, silently exceeding
+        // Venue.MaxBookableResources with no error to either caller. A per-tenant distributed
+        // lock serializes the whole check-then-insert critical section, mirroring the identical
+        // fix in CreateFacilityCommandHandler.
+        IAsyncDisposable? quotaLock;
+        try
         {
-            var currentCount = await _repository.CountForTenantAsync(ct);
-            if (currentCount >= maxResources)
-            {
-                return Error.Validation(ErrorCodes.QuotaExceeded, _l["schedulableResource.quotaExceeded"]);
-            }
+            quotaLock = await _distributedLock.AcquireAsync(
+                $"resource-quota:{tenantId.Value}",
+                expiry: TimeSpan.FromSeconds(10),
+                waitTimeout: TimeSpan.FromSeconds(5),
+                ct);
+        }
+        catch (TimeoutException)
+        {
+            return Error.Conflict(ErrorCodes.ConcurrencyConflict, _l["schedulableResource.quotaCheckBusy"]);
         }
 
-        if (await _repository.NameExistsAsync(request.Name, null, ct))
+        await using (quotaLock)
         {
-            return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("schedulableResource"));
-        }
-
-        // A brand-new resource can never be its own ancestor — nothing can reference an id that
-        // doesn't exist yet — so the composition-cycle guard only applies on reparenting an
-        // EXISTING resource (see UpdateSchedulableResourceCommandHandler).
-        Guid? parentId = null;
-        if (!string.IsNullOrWhiteSpace(request.ParentSchedulableResourceId))
-        {
-            parentId = _idEncryption.TryDecrypt(request.ParentSchedulableResourceId);
-            if (!parentId.HasValue)
+            var maxResources = await _featureChecker.GetLimitAsync(tenantId.Value, "Venue.MaxBookableResources", ct);
+            if (maxResources >= 0)
             {
-                return Error.Validation(ErrorCodes.InvalidFormat, _l["entity.invalidId", new { entity = _l.Entity("schedulableResource") }]);
+                var currentCount = await _repository.CountForTenantAsync(ct);
+                if (currentCount >= maxResources)
+                {
+                    return Error.Validation(ErrorCodes.QuotaExceeded, _l["schedulableResource.quotaExceeded"]);
+                }
             }
 
-            var parent = await _repository.GetByIdAsync(parentId.Value, ct);
-            if (parent == null || parent.IsDeleted)
+            if (await _repository.NameExistsAsync(request.Name, null, ct))
             {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("schedulableResource"));
-            }
-        }
-
-        CapacityPolicy? capacity = null;
-        if (!request.IsComposite)
-        {
-            if (request.MaxConcurrentUsage < 1 || request.UnitCount < 1)
-            {
-                return Error.Validation(ErrorCodes.Range, _l["publicationChecklist.capacityPolicyInvalid"]);
+                return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("schedulableResource"));
             }
 
-            capacity = new CapacityPolicy
+            // A brand-new resource can never be its own ancestor — nothing can reference an id that
+            // doesn't exist yet — so the composition-cycle guard only applies on reparenting an
+            // EXISTING resource (see UpdateSchedulableResourceCommandHandler).
+            Guid? parentId = null;
+            if (!string.IsNullOrWhiteSpace(request.ParentSchedulableResourceId))
             {
-                AllocationMode = request.AllocationMode,
-                MaxConcurrentUsage = request.MaxConcurrentUsage,
-                OverbookingAllowed = false,
+                parentId = _idEncryption.TryDecrypt(request.ParentSchedulableResourceId);
+                if (!parentId.HasValue)
+                {
+                    return Error.Validation(ErrorCodes.InvalidFormat, _l["entity.invalidId", new { entity = _l.Entity("schedulableResource") }]);
+                }
+
+                var parent = await _repository.GetByIdAsync(parentId.Value, ct);
+                if (parent == null || parent.IsDeleted)
+                {
+                    return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("schedulableResource"));
+                }
+            }
+
+            CapacityPolicy? capacity = null;
+            if (!request.IsComposite)
+            {
+                if (request.MaxConcurrentUsage < 1 || request.UnitCount < 1)
+                {
+                    return Error.Validation(ErrorCodes.Range, _l["publicationChecklist.capacityPolicyInvalid"]);
+                }
+
+                capacity = new CapacityPolicy
+                {
+                    AllocationMode = request.AllocationMode,
+                    MaxConcurrentUsage = request.MaxConcurrentUsage,
+                    OverbookingAllowed = false,
+                };
+            }
+
+            var entity = new Entity
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId.Value,
+                FacilityResourceProfileId = profileId.Value,
+                Name = request.Name,
+                Description = request.Description,
+                ParentSchedulableResourceId = parentId,
+                IsComposite = request.IsComposite,
+                NamedUnitLabel = request.NamedUnitLabel,
+                UnitCount = request.IsComposite ? 0 : request.UnitCount,
+                Capacity = capacity,
+                PublicationStatus = PublicationStatus.Draft,
+                IsActive = true,
             };
+
+            await _repository.AddAsync(entity, ct);
+            await _unitOfWork.SaveChangesAsync(ct);
+
+            return _idEncryption.Encrypt(entity.Id);
         }
-
-        var entity = new Entity
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId.Value,
-            FacilityResourceProfileId = profileId.Value,
-            Name = request.Name,
-            Description = request.Description,
-            ParentSchedulableResourceId = parentId,
-            IsComposite = request.IsComposite,
-            NamedUnitLabel = request.NamedUnitLabel,
-            UnitCount = request.IsComposite ? 0 : request.UnitCount,
-            Capacity = capacity,
-            PublicationStatus = PublicationStatus.Draft,
-            IsActive = true,
-        };
-
-        await _repository.AddAsync(entity, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
-
-        return _idEncryption.Encrypt(entity.Id);
     }
 }

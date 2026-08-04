@@ -13,6 +13,7 @@
   },
   "schedulableResource": {
     "quotaExceeded": "The tenant's maximum number of bookable resources has been reached.",
+    "quotaCheckBusy": "Another resource is being created for this tenant right now. Please try again in a moment.",
     "compositionCycle": "This parent assignment would make the resource its own ancestor.",
     "hasChildren": "This resource still has child resources registered under it and cannot be deleted.",
     "notReady": "This resource does not meet the publication checklist yet."
