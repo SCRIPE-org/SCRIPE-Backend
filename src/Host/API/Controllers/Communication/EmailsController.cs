@@ -1,4 +1,5 @@
 
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Authorization;
 using Core.Application.Common;
@@ -75,7 +76,7 @@ public class EmailsController : ControllerBase
     {
         var result = await _mediator.Send(command);
         if (!result.IsSuccess)
-            return BadRequest(new { error = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         return Created("", new { id = result.Value, message = "Email queued for sending." });
     }
@@ -91,7 +92,7 @@ public class EmailsController : ControllerBase
     {
         var result = await _mediator.Send(command);
         if (!result.IsSuccess)
-            return BadRequest(new { error = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         return Created(
             "",
@@ -110,7 +111,7 @@ public class EmailsController : ControllerBase
         var result = await _mediator.Send(new SearchRecipientsQuery(search));
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -134,7 +135,7 @@ public class EmailsController : ControllerBase
         );
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -147,7 +148,7 @@ public class EmailsController : ControllerBase
     public async Task<IActionResult> GetSentEmailById(string id)
     {
         var result = await _mediator.Send(new GetSentEmailByIdQuery(id));
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -161,7 +162,7 @@ public class EmailsController : ControllerBase
         var result = await _mediator.Send(new GetEmailStatisticsQuery());
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -176,13 +177,7 @@ public class EmailsController : ControllerBase
         var result = await _mediator.Send(new ResendEmailCommand(id));
 
         if (!result.IsSuccess)
-        {
-            return result.Error.Type switch
-            {
-                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
-        }
+            return this.ErrorResult(result.Error);
 
         return Created("", new { id = result.Value, message = "Email re-queued for sending." });
     }
@@ -200,13 +195,7 @@ public class EmailsController : ControllerBase
         var result = await _mediator.Send(new CancelEmailCommand(id));
 
         if (!result.IsSuccess)
-        {
-            return result.Error.Type switch
-            {
-                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
-        }
+            return this.ErrorResult(result.Error);
 
         return Ok(new { message = "Email cancelled successfully." });
     }
@@ -241,7 +230,7 @@ public class EmailsController : ControllerBase
         using var stream = file.OpenReadStream();
         var result = await _mediator.Send(new UploadEmailImageCommand(file.FileName, stream));
         if (!result.IsSuccess)
-            return BadRequest(new { error = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         return Ok(new UploadResult(result.Value));
     }
@@ -276,7 +265,7 @@ public class EmailsController : ControllerBase
         using var stream = file.OpenReadStream();
         var result = await _mediator.Send(new UploadEmailAttachmentCommand(file.FileName, file.Length, file.ContentType ?? "application/octet-stream", stream));
         if (!result.IsSuccess)
-            return BadRequest(new { error = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         return Ok(
             new AttachmentResult(

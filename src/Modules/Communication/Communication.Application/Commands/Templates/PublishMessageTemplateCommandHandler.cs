@@ -15,17 +15,20 @@ public sealed class PublishMessageTemplateCommandHandler : IRequestHandler<Publi
     private readonly IMessageTemplateVersionRepository _versionRepository;
     private readonly ICommunicationUnitOfWork _unitOfWork;
     private readonly ILogger<PublishMessageTemplateCommandHandler> _logger;
+    private readonly ICurrentUser _currentUser;
 
     public PublishMessageTemplateCommandHandler(
         IMessageTemplateRepository templateRepository,
         IMessageTemplateVersionRepository versionRepository,
         ICommunicationUnitOfWork unitOfWork,
-        ILogger<PublishMessageTemplateCommandHandler> logger)
+        ILogger<PublishMessageTemplateCommandHandler> logger,
+        ICurrentUser currentUser)
     {
         _templateRepository = templateRepository;
         _versionRepository = versionRepository;
         _unitOfWork = unitOfWork;
         _logger = logger;
+        _currentUser = currentUser;
     }
 
     public async Task<Result> Handle(PublishMessageTemplateCommand request, CancellationToken ct)
@@ -37,6 +40,14 @@ public sealed class PublishMessageTemplateCommandHandler : IRequestHandler<Publi
 
         var template = await _templateRepository.GetByIdAsync(templateId, ct);
         if (template == null)
+        {
+            return Result.Failure(Error.NotFound("Template not found."));
+        }
+
+        // Ownership guard: see UpdateMessageTemplateCommandHandler (Core.Application) — a
+        // tenant-scoped caller must never publish a new version of a shared global template or
+        // another tenant's override.
+        if (_currentUser.TenantId.HasValue && template.TenantId != _currentUser.TenantId)
         {
             return Result.Failure(Error.NotFound("Template not found."));
         }

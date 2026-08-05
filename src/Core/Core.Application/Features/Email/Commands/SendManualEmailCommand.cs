@@ -86,6 +86,7 @@ public sealed class SendManualEmailCommandHandler : IRequestHandler<SendManualEm
     private readonly ILocalizer _l;
     private readonly ILogger<SendManualEmailCommandHandler> _logger;
     private readonly ManualEmailSettings _emailSettings;
+    private readonly IFeatureChecker _featureChecker;
 
     public SendManualEmailCommandHandler(
         IIdEncryptionService idEncryption,
@@ -96,7 +97,8 @@ public sealed class SendManualEmailCommandHandler : IRequestHandler<SendManualEm
         ICurrentUser currentUser,
         ILocalizer localizer,
         ILogger<SendManualEmailCommandHandler> logger,
-        IOptions<ManualEmailSettings> emailSettings
+        IOptions<ManualEmailSettings> emailSettings,
+        IFeatureChecker featureChecker
     )
     {
         _idEncryption = idEncryption;
@@ -108,6 +110,7 @@ public sealed class SendManualEmailCommandHandler : IRequestHandler<SendManualEm
         _l = localizer;
         _logger = logger;
         _emailSettings = emailSettings.Value;
+        _featureChecker = featureChecker;
     }
 
     public async Task<Result<string>> Handle(SendManualEmailCommand request, CancellationToken cancellationToken)
@@ -120,6 +123,31 @@ public sealed class SendManualEmailCommandHandler : IRequestHandler<SendManualEm
 
         if (!_currentUser.IsAuthenticated || _currentUser.Id == null)
             return Error.Forbidden(_l["email.mustBeAuthenticated"]);
+
+        // Quota check: daily manual email limit (Communication.ManualEmails.MaxPerDay). This was
+        // previously only enforced by the dead Communication.Application.Commands.Send vertical,
+        // never on this live send path — any tenant could send unlimited manual emails regardless
+        // of their edition's configured cap.
+        var quotaTenantId = _currentUser.TenantId ?? Guid.Empty;
+        var maxEmailsPerDay = await _featureChecker.GetLimitAsync(
+            quotaTenantId,
+            "Communication.ManualEmails.MaxPerDay",
+            cancellationToken
+        );
+        if (maxEmailsPerDay >= 0)
+        {
+            var startOfDay = DateTime.UtcNow.Date;
+            var sentTodayCount = await _logRepo.CountAsync(
+                x => x.TenantId == quotaTenantId && x.CreatedAt >= startOfDay && !x.IsDeleted,
+                cancellationToken
+            );
+            if (sentTodayCount >= maxEmailsPerDay)
+            {
+                return Error.Validation(
+                    $"Maximum manual emails limit reached for today ({maxEmailsPerDay})."
+                );
+            }
+        }
 
         // Parse recipient type
         if (!Enum.TryParse<RecipientType>(request.RecipientType, true, out var recipientType))

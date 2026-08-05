@@ -72,7 +72,7 @@ public sealed class CommunicationMenuProvider : IModuleMenuProvider
                         Route: "/communication/templates",
                         Icon: "FileText",
                         SortOrder: 3,
-                        Resource: "message_templates"
+                        Resource: "message-templates"
                     )
                 }.AsReadOnly()
             ),

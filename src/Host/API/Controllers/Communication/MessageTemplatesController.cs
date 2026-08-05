@@ -1,4 +1,5 @@
 
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
@@ -64,7 +65,7 @@ public class MessageTemplatesController : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -77,7 +78,7 @@ public class MessageTemplatesController : ControllerBase
     public async Task<IActionResult> GetById(string id)
     {
         var result = await _mediator.Send(new GetMessageTemplateByIdQuery(id));
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -91,7 +92,7 @@ public class MessageTemplatesController : ControllerBase
     {
         var result = await _mediator.Send(command);
         if (!result.IsSuccess)
-            return BadRequest(new { error = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         return CreatedAtAction(
             nameof(GetById),
@@ -118,7 +119,7 @@ public class MessageTemplatesController : ControllerBase
             Id = id,
         };
         var result = await _mediator.Send(updatedCommand);
-        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -131,7 +132,7 @@ public class MessageTemplatesController : ControllerBase
     public async Task<IActionResult> Delete(string id)
     {
         var result = await _mediator.Send(new DeleteMessageTemplateCommand(id));
-        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -145,7 +146,7 @@ public class MessageTemplatesController : ControllerBase
     {
         var result = await _mediator.Send(new CloneMessageTemplateCommand(id, suffix));
         if (!result.IsSuccess)
-            return NotFound(new { error = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         return CreatedAtAction(
             nameof(GetById),
@@ -164,7 +165,7 @@ public class MessageTemplatesController : ControllerBase
     public async Task<IActionResult> Publish(string id)
     {
         var result = await _mediator.Send(new global::Core.Application.Features.MessageTemplates.Commands.PublishMessageTemplateCommand(id));
-        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -177,7 +178,7 @@ public class MessageTemplatesController : ControllerBase
     public async Task<IActionResult> Archive(string id)
     {
         var result = await _mediator.Send(new global::Core.Application.Features.MessageTemplates.Commands.ArchiveMessageTemplateCommand(id));
-        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>

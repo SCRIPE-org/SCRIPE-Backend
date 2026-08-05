@@ -15,7 +15,6 @@ public record CreateMessageTemplateCommand(
     string Body,
     string Language,
     bool IsActive,
-    string? TenantId,
     string? Description,
     string? PlaceholderSchema,
     string? DesignVariables,

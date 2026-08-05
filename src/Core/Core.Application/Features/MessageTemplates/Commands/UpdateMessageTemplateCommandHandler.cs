@@ -14,16 +14,19 @@ public sealed class UpdateMessageTemplateCommandHandler
     private readonly IMessageTemplateRepository _repo;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ICurrentUser _currentUser;
 
     public UpdateMessageTemplateCommandHandler(
         IMessageTemplateRepository repo,
         IUnitOfWork unitOfWork,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        ICurrentUser currentUser
     )
     {
         _repo = repo;
         _unitOfWork = unitOfWork;
         _idEncryption = idEncryption;
+        _currentUser = currentUser;
     }
 
     public async Task<Result> Handle(UpdateMessageTemplateCommand request, CancellationToken cancellationToken)
@@ -35,6 +38,14 @@ public sealed class UpdateMessageTemplateCommandHandler
 
         var template = await _repo.GetByIdAsync(id, cancellationToken);
         if (template == null)
+            return Error.NotFound("Template not found.");
+
+        // Ownership guard: a tenant-scoped caller must never mutate a shared global template
+        // (TenantId == null) or another tenant's override — only a platform-level caller (no
+        // TenantId) may manage global definitions. Treated as NotFound rather than Forbidden to
+        // avoid leaking existence of another tenant's row (matches CustomFields' Update/Delete
+        // guard shape).
+        if (_currentUser.TenantId.HasValue && template.TenantId != _currentUser.TenantId)
             return Error.NotFound("Template not found.");
 
         // Validate Scriban syntax before saving

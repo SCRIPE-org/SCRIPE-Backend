@@ -14,16 +14,19 @@ public sealed class DeleteMessageTemplateCommandHandler
     private readonly IMessageTemplateRepository _repo;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ICurrentUser _currentUser;
 
     public DeleteMessageTemplateCommandHandler(
         IMessageTemplateRepository repo,
         IUnitOfWork unitOfWork,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        ICurrentUser currentUser
     )
     {
         _repo = repo;
         _unitOfWork = unitOfWork;
         _idEncryption = idEncryption;
+        _currentUser = currentUser;
     }
 
     public async Task<Result> Handle(DeleteMessageTemplateCommand request, CancellationToken cancellationToken)
@@ -35,6 +38,11 @@ public sealed class DeleteMessageTemplateCommandHandler
 
         var template = await _repo.GetByIdAsync(id, cancellationToken);
         if (template == null)
+            return Error.NotFound("Template not found.");
+
+        // Ownership guard: see UpdateMessageTemplateCommandHandler — a tenant-scoped caller must
+        // never delete a shared global template or another tenant's override.
+        if (_currentUser.TenantId.HasValue && template.TenantId != _currentUser.TenantId)
             return Error.NotFound("Template not found.");
 
         await _repo.DeleteAsync(template, cancellationToken);
