@@ -5,6 +5,7 @@ using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using PartyKernel.Application.Abstractions;
 using PartyKernel.Domain.Entities;
+using PartyKernel.Domain.Enums;
 using PartyKernel.Domain.Interfaces;
 
 namespace PartyKernel.Application.Commands;
@@ -43,6 +44,24 @@ public sealed class CreatePartyPersonCommandHandler : IRequestHandler<CreatePart
         if (party == null || party.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("party"));
+        }
+
+        // Type invariant: PartyPerson is the Person-side child table. Without this, a
+        // Type=Organization party could acquire a Person child row (and vice versa via
+        // CreatePartyOrganizationCommandHandler), even though PartyType models the two as
+        // mutually exclusive.
+        if (party.Type != PartyType.Person)
+        {
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Only a party of type Person can have a PartyPerson record.");
+        }
+
+        // Pre-empt the DB's real unique index on PartyId (PartyPersonConfiguration.cs) with a
+        // clean Conflict instead of an unhandled DbUpdateException at SaveChanges.
+        if (await _repository.PartyIdExistsAsync(request.PartyId, ct: ct))
+        {
+            return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("partyPerson"));
         }
 
         var entity = new PartyPerson

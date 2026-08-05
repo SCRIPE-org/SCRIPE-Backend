@@ -4,6 +4,7 @@ using Core.Application.Localization;
 using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using PartyKernel.Application.Abstractions;
+using PartyKernel.Domain.Enums;
 using PartyKernel.Domain.Interfaces;
 
 namespace PartyKernel.Application.Commands;
@@ -54,6 +55,24 @@ public sealed class UpdatePartyPersonCommandHandler : IRequestHandler<UpdatePart
         if (party == null || party.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("party"));
+        }
+
+        // Type invariant: PartyPerson is the Person-side child table (see
+        // CreatePartyPersonCommandHandler for the full rationale) -- also enforced here since
+        // Update can reassign PartyId to a different party.
+        if (party.Type != PartyType.Person)
+        {
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Only a party of type Person can have a PartyPerson record.");
+        }
+
+        // Pre-empt the DB's real unique index on PartyId (PartyPersonConfiguration.cs) with a
+        // clean Conflict instead of an unhandled DbUpdateException at SaveChanges. Excludes
+        // this entity's own id so re-saving the same PartyId isn't a false conflict.
+        if (await _repository.PartyIdExistsAsync(request.PartyId, entity.Id, ct))
+        {
+            return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("partyPerson"));
         }
 
         entity.PartyId = request.PartyId;

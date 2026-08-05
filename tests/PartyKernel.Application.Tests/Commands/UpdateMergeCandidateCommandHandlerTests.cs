@@ -137,4 +137,25 @@ public sealed class UpdateMergeCandidateCommandHandlerTests
 
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task Handle_ShouldReturnValidationError_WhenPrimaryAndDuplicateAreTheSameParty()
+    {
+        // Gap: nothing previously stopped a party from being recorded as its own merge
+        // duplicate.
+        var decryptedGuid = Guid.NewGuid();
+        var partyId = Guid.NewGuid();
+        var command = new UpdateMergeCandidateCommand("encrypted-id", partyId, partyId, MergeCandidateStatus.Confirmed, 95.5m, "Confirmed by data steward");
+        var existingEntity = new Entity { Id = decryptedGuid };
+
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
+        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+        await _partyRepository.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
 }

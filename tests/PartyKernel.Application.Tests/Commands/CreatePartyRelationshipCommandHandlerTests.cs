@@ -150,4 +150,21 @@ public sealed class CreatePartyRelationshipCommandHandlerTests
         await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task Handle_ShouldReturnValidationError_WhenSourceAndTargetAreTheSameParty()
+    {
+        // Gap: nothing previously stopped a party from being recorded in a relationship with
+        // itself.
+        var partyId = Guid.NewGuid();
+        var command = new CreatePartyRelationshipCommand(partyId, partyId, PartyRelationshipType.Guardian, DateTime.UtcNow, null);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+        await _partyRepository.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
 }

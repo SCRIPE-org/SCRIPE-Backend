@@ -50,6 +50,14 @@ public sealed class UpdatePartyRelationshipCommandHandler : IRequestHandler<Upda
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("partyRelationship"));
         }
 
+        // Self-reference guard: a party can never have a relationship with itself.
+        if (request.SourcePartyId == request.TargetPartyId)
+        {
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "A party cannot have a relationship with itself.");
+        }
+
         var sourceParty = await _partyRepository.GetByIdAsync(request.SourcePartyId, ct);
         if (sourceParty == null || sourceParty.IsDeleted)
         {

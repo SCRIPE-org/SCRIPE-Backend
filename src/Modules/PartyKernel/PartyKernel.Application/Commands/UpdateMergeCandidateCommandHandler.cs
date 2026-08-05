@@ -50,6 +50,14 @@ public sealed class UpdateMergeCandidateCommandHandler : IRequestHandler<UpdateM
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("mergeCandidate"));
         }
 
+        // Self-reference guard: a party can never be recorded as its own merge duplicate.
+        if (request.PrimaryPartyId == request.DuplicatePartyId)
+        {
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "A party cannot be recorded as its own merge duplicate.");
+        }
+
         var primaryParty = await _partyRepository.GetByIdAsync(request.PrimaryPartyId, ct);
         if (primaryParty == null || primaryParty.IsDeleted)
         {

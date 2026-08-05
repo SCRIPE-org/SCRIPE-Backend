@@ -6,6 +6,7 @@ using NSubstitute;
 using PartyKernel.Application.Commands;
 using PartyKernel.Application.Abstractions;
 using PartyKernel.Domain.Entities;
+using PartyKernel.Domain.Enums;
 using PartyKernel.Domain.Interfaces;
 
 namespace PartyKernel.Application.Tests.Commands;
@@ -24,10 +25,12 @@ public sealed class CreatePartyPersonCommandHandlerTests
 
     public CreatePartyPersonCommandHandlerTests()
     {
-        // Default: any queried party resolves as a valid, same-tenant party so existing
-        // happy-path tests below (which use inline Guid.NewGuid() ids) keep passing.
+        // Default: any queried party resolves as a valid, same-tenant, Type=Person party
+        // (matching the PartyPerson/Person type invariant) so existing happy-path tests below
+        // (which use inline Guid.NewGuid() ids) keep passing. PartyIdExistsAsync is left
+        // unconfigured, which NSubstitute resolves to false (no conflict) by default.
         _partyRepository.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(callInfo => new Party { Id = callInfo.Arg<Guid>() });
+            .Returns(callInfo => new Party { Id = callInfo.Arg<Guid>(), Type = PartyType.Person });
         _handler = new CreatePartyPersonCommandHandler(_repository, _partyRepository, _idEncryption, _unitOfWork, _l, _currentUser);
     }
 
@@ -93,6 +96,42 @@ public sealed class CreatePartyPersonCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnValidationError_WhenPartyTypeIsNotPerson()
+    {
+        // Gap: nothing previously stopped a Type=Organization party from acquiring a
+        // PartyPerson row, even though PartyType models the two as mutually exclusive.
+        var partyId = Guid.NewGuid();
+        var command = new CreatePartyPersonCommand(partyId, "Yusuf", "Karim", new DateTime(2010, 4, 3), true);
+        _partyRepository.GetByIdAsync(partyId, Arg.Any<CancellationToken>())
+            .Returns(new Party { Id = partyId, Type = PartyType.Organization });
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnConflict_WhenPartyAlreadyHasAPersonRecord()
+    {
+        // Gap: a second Create for the same PartyId previously reached SaveChanges and threw
+        // an unhandled DbUpdateException against the DB's unique index on PartyId.
+        var partyId = Guid.NewGuid();
+        var command = new CreatePartyPersonCommand(partyId, "Yusuf", "Karim", new DateTime(2010, 4, 3), true);
+        _repository.PartyIdExistsAsync(partyId, null, Arg.Any<CancellationToken>()).Returns(true);
+        _l.AlreadyExists(Arg.Any<string>()).Returns("Already exists");
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.AlreadyExists);
         await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }

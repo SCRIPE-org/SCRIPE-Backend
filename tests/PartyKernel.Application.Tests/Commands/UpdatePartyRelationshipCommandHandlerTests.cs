@@ -170,4 +170,25 @@ public sealed class UpdatePartyRelationshipCommandHandlerTests
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task Handle_ShouldReturnValidationError_WhenSourceAndTargetAreTheSameParty()
+    {
+        // Gap: nothing previously stopped a party from being recorded in a relationship with
+        // itself.
+        var id = Guid.NewGuid();
+        var partyId = Guid.NewGuid();
+        var existing = new Entity { Id = id };
+        _idEncryption.TryDecrypt("encrypted-id").Returns(id);
+        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
+        var command = new UpdatePartyRelationshipCommand(
+            "encrypted-id", partyId, partyId, PartyRelationshipType.Guardian, DateTime.UtcNow, null);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+        await _partyRepository.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
 }

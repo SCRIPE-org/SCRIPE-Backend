@@ -39,6 +39,16 @@ public sealed class CreateMergeCandidateCommandHandler : IRequestHandler<CreateM
 
     public async Task<Result<string>> Handle(CreateMergeCandidateCommand request, CancellationToken ct)
     {
+        // Self-reference guard: a party can never be recorded as its own merge duplicate.
+        // Checked before any DB round trip, same ordering as the analogous fallback
+        // self-reference guard in UpdateEditionCommandHandler.
+        if (request.PrimaryPartyId == request.DuplicatePartyId)
+        {
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "A party cannot be recorded as its own merge duplicate.");
+        }
+
         var primaryParty = await _partyRepository.GetByIdAsync(request.PrimaryPartyId, ct);
         if (primaryParty == null || primaryParty.IsDeleted)
         {
