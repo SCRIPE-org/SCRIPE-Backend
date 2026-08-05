@@ -29,6 +29,7 @@ public sealed class ReviewDsrCommandHandler(
         if (dsr.Status != DsrStatus.Pending && dsr.Status != DsrStatus.InReview)
             return Result.Failure(Error.Validation("DSR cannot be reviewed in its current status"));
 
+        var previousStatus = dsr.Status;
         var newStatus = request.IsApproved ? DsrStatus.Approved : DsrStatus.Rejected;
 
         // For erasure: calculate adaptive grace period
@@ -49,7 +50,7 @@ public sealed class ReviewDsrCommandHandler(
         {
             Id = Guid.NewGuid(),
             DataSubjectRequestId = dsr.Id,
-            FromStatus = DsrStatus.InReview,
+            FromStatus = previousStatus,
             ToStatus = newStatus,
             ChangedByAdminId = request.ReviewingAdminId,
             Notes = request.Resolution,

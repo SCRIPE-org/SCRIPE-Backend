@@ -38,16 +38,16 @@ public class ComplianceRetentionController(ISender mediator, ICurrentUser curren
     }
 
     /// <summary>Update a retention policy (within guardrails).</summary>
-    [HttpPut]
+    [HttpPut("{id}")]
     [PermissionRequired("compliance_retention.manage")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> UpdateRetentionPolicy(
+        string id,
         [FromBody] UpdateRetentionPolicyRequest request,
         CancellationToken ct)
     {
         var tenantId = currentUser.TenantId ?? Guid.Empty;
-        // Decrypt encrypted PolicyId from frontend before passing to domain
-        var policyId = idEnc.TryDecrypt(request.PolicyId) ?? Guid.Empty;
+        var policyId = idEnc.TryDecrypt(id) ?? Guid.Empty;
         if (policyId == Guid.Empty)
             return BadRequest(new { error = "Invalid Policy ID format." });
         var command = new UpdateRetentionPolicyCommand(

@@ -120,7 +120,12 @@ public class ComplianceDsrController(ISender mediator, ICurrentUser currentUser,
             return BadRequest(new { error = "Invalid DSR ID format." });
         var command = new ReviewDsrCommand(dsrId, request.IsApproved, currentUser.Id ?? Guid.Empty, request.Resolution);
         var result = await mediator.Send(command, ct);
-        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+        if (result.IsSuccess) return NoContent();
+        return result.Error.Type switch
+        {
+            ErrorType.NotFound => NotFound(ErrorResponse.FromError(result.Error)),
+            _ => BadRequest(ErrorResponse.FromError(result.Error)),
+        };
     }
 
     /// <summary>Nuclear gate: confirm erasure with password + email code verification.</summary>
@@ -133,7 +138,12 @@ public class ComplianceDsrController(ISender mediator, ICurrentUser currentUser,
         if (dsrId == Guid.Empty)
             return BadRequest(new { error = "Invalid DSR ID format." });
         var result = await mediator.Send(new ConfirmErasureCommand(dsrId, currentUser.Id ?? Guid.Empty), ct);
-        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+        if (result.IsSuccess) return NoContent();
+        return result.Error.Type switch
+        {
+            ErrorType.NotFound => NotFound(ErrorResponse.FromError(result.Error)),
+            _ => BadRequest(ErrorResponse.FromError(result.Error)),
+        };
     }
 
     /// <summary>Download DSR export file via time-limited session-bound URL.</summary>
@@ -161,6 +171,11 @@ public class ComplianceDsrController(ISender mediator, ICurrentUser currentUser,
         if (dsrId == Guid.Empty)
             return BadRequest(new { error = "Invalid DSR ID format." });
         var result = await mediator.Send(new CancelDsrCommand(dsrId, currentUser.Id ?? Guid.Empty, reason), ct);
-        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+        if (result.IsSuccess) return NoContent();
+        return result.Error.Type switch
+        {
+            ErrorType.NotFound => NotFound(ErrorResponse.FromError(result.Error)),
+            _ => BadRequest(ErrorResponse.FromError(result.Error)),
+        };
     }
 }

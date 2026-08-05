@@ -177,7 +177,6 @@ public record RetentionPolicyResponse(
 /// Defines utility methods and parameters for the Update Retention Policy Request component within the identity, billing, or system layers.
 /// </summary>
 public record UpdateRetentionPolicyRequest(
-    string PolicyId,
     int RetentionDays,
     string ExpiryAction,
     bool IsActive
