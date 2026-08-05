@@ -64,8 +64,8 @@ public interface IPluginDataStoreRepository : IRepository<PluginDataStore, Guid>
 {
     /// <summary>Gets a single data entry by installation, namespace, and key.</summary>
     Task<PluginDataStore?> GetAsync(Guid installationId, string ns, string key, CancellationToken ct = default);
-    /// <summary>Gets all entries in a namespace for a specific installation.</summary>
-    Task<List<PluginDataStore>> GetByNamespaceAsync(Guid installationId, string ns, CancellationToken ct = default);
+    /// <summary>Gets a page of entries (ordered by key) in a namespace for a specific installation.</summary>
+    Task<List<PluginDataStore>> GetByNamespaceAsync(Guid installationId, string ns, int page, int pageSize, CancellationToken ct = default);
     /// <summary>Creates or updates a data entry (insert-or-update pattern).</summary>
     Task UpsertAsync(PluginDataStore entry, CancellationToken ct = default);
     /// <summary>Deletes a single data entry by installation, namespace, and key.</summary>

@@ -32,6 +32,7 @@ public sealed class GetTenantGatewaysQueryHandler : IRequestHandler<GetTenantGat
             g.IsEnabled,
             g.IsDefault,
             g.IsVerified,
+            g.LastVerifiedAt,
             g.CreatedAt,
             g.ModifiedAt)).ToList();
 

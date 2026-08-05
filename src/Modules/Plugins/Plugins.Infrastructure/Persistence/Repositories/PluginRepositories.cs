@@ -137,10 +137,12 @@ public class PluginDataStoreRepository(PluginsDbContext context)
             .FirstOrDefaultAsync(x => x.PluginInstallationId == installationId && x.Namespace == ns && x.Key == key, cancellationToken);
 
     /// <inheritdoc/>
-    public async Task<List<PluginDataStore>> GetByNamespaceAsync(Guid installationId, string ns, CancellationToken cancellationToken = default)
+    public async Task<List<PluginDataStore>> GetByNamespaceAsync(Guid installationId, string ns, int page, int pageSize, CancellationToken cancellationToken = default)
         => await AsNoTracking()
             .Where(x => x.PluginInstallationId == installationId && x.Namespace == ns)
             .OrderBy(x => x.Key)
+            .Skip((Math.Max(1, page) - 1) * pageSize)
+            .Take(pageSize)
             .ToListAsync(cancellationToken);
 
     /// <inheritdoc/>

@@ -20,6 +20,6 @@ public sealed record GetPluginDetailsQuery(Guid PluginDefinitionId) : IQuery<Res
 public sealed record GetPluginExecutionLogsQuery(Guid InstallationId, Guid TenantId, int Page, int PageSize)
     : IQuery<Result<PagedResult<PluginExecutionLogResponse>>>;
 
-/// <summary>Query to retrieve all data store entries within a namespace for a specific plugin installation.</summary>
-public sealed record GetPluginDataStoreQuery(Guid InstallationId, Guid TenantId, string Namespace)
+/// <summary>Query to retrieve a page of data store entries within a namespace for a specific plugin installation.</summary>
+public sealed record GetPluginDataStoreQuery(Guid InstallationId, Guid TenantId, string Namespace, int Page, int PageSize)
     : IQuery<Result<List<PluginDataEntryResponse>>>;

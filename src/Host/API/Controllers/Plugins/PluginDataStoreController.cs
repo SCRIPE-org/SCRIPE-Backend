@@ -30,19 +30,27 @@ public class PluginDataStoreController(
     IIdEncryptionService idEncryption
 ) : ControllerBase
 {
-    /// <summary>Get all data entries in a namespace for the calling plugin. Tenant resolved from JWT.</summary>
+    /// <summary>
+    /// Get data entries in a namespace for the calling plugin. Tenant resolved from JWT.
+    /// Results are paginated (default 100/page) with a hard cap of 100 per page to
+    /// prevent unbounded responses for namespaces holding large key counts.
+    /// </summary>
     [HttpGet("{installationId}/{ns}")]
     [UserOnly]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<IActionResult> List(string installationId, string ns, CancellationToken ct)
+    public async Task<IActionResult> List(
+        string installationId, string ns,
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 100,
+        CancellationToken ct = default)
     {
+        pageSize = Math.Min(pageSize, 100);
         if (currentUser.EffectiveTenantId is null)
             return BadRequest(new { error = "A tenant context is required. Please select a tenant first." });
         var tenantId = currentUser.EffectiveTenantId.Value;
         var decryptedInstallationId = idEncryption.TryDecrypt(installationId);
         if (decryptedInstallationId is null || decryptedInstallationId == Guid.Empty)
             return BadRequest(new { error = "Invalid installation ID." });
-        var result = await mediator.Send(new GetPluginDataStoreQuery(decryptedInstallationId.Value, tenantId, ns), ct);
+        var result = await mediator.Send(new GetPluginDataStoreQuery(decryptedInstallationId.Value, tenantId, ns, page, pageSize), ct);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
     }
 
