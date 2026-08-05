@@ -80,6 +80,18 @@ public sealed class ChangeUserPlanCommandHandler
             return Error.Validation(ErrorCodes.ValidationFailed,
                 "User is already on this plan.");
 
+        // Enforce MaxUsers cap on the destination plan -- mirrors CreateUserSubscriptionCommandHandler.
+        // Without this, a plan change was the one write path onto a TenantPlan with zero seat
+        // enforcement at all (its siblings at least have a count-then-insert check).
+        var effectiveMax = newPlan.MaxSubscribers ?? newPlan.MaxUsers;
+        if (effectiveMax > 0)
+        {
+            var activeCount = await _subs.CountActiveByPlanAsync(newPlanId, ct);
+            if (activeCount >= effectiveMax)
+                return Error.Conflict(ErrorCodes.AlreadyExists,
+                    _l["quota.exceeded", new { resource = _l["entities.plan"], current = activeCount, max = effectiveMax }]);
+        }
+
         // ── Parse billing cycle ──
         if (!Enum.TryParse<PlanBillingCycle>(request.BillingCycle, true, out var billingCycle))
             return Error.Validation(ErrorCodes.ValidationFailed,

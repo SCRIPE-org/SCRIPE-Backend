@@ -159,7 +159,7 @@ public class CommissionsController : ControllerBase
     /// Rate is stored in DB (ConnectPlatformSettings singleton) — takes effect immediately.
     /// </summary>
     [HttpPut("global-rate")]
-    [PermissionRequired("commissions.view")]
+    [PermissionRequired("commissions.manage")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> UpdateGlobalCommissionRate(
