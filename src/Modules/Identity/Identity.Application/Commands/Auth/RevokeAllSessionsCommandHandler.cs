@@ -18,16 +18,19 @@ public sealed class RevokeAllSessionsCommandHandler : IRequestHandler<RevokeAllS
     private readonly IRefreshTokenRepository _tokenRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
+    private readonly IAccountRevocationCache _revocationCache;
 
     public RevokeAllSessionsCommandHandler(
         IRefreshTokenRepository tokenRepository,
         IIdentityUnitOfWork unitOfWork,
-        IAuditService auditService
+        IAuditService auditService,
+        IAccountRevocationCache revocationCache
     )
     {
         _tokenRepository = tokenRepository;
         _unitOfWork = unitOfWork;
         _auditService = auditService;
+        _revocationCache = revocationCache;
     }
 
     public async Task<Result<int>> Handle(RevokeAllSessionsCommand request, CancellationToken ct)
@@ -56,6 +59,16 @@ public sealed class RevokeAllSessionsCommandHandler : IRequestHandler<RevokeAllS
         );
 
         await _unitOfWork.SaveChangesAsync(ct);
+
+        // Revoking the other refresh tokens alone doesn't touch any access token those other
+        // devices may already be holding — it would otherwise stay valid for its full remaining
+        // lifetime (SF-6, same gap RevokeSessionCommandHandler closes for a single session). Mark
+        // the whole account so the next request with any pre-existing token is rejected outright.
+        // This also affects the caller's own current access token (the cache can't distinguish
+        // "this device" from "the others" since access tokens carry no per-device identifier) —
+        // that device's refresh token is deliberately excluded from revocation, so it silently
+        // mints a fresh, post-mark access token on its next refresh instead of being logged out.
+        _revocationCache.MarkRevoked(request.AdminId);
 
         await _auditService.LogSecurityEventAsync(
             AuditEventTypes.AllSessionsRevoked,
