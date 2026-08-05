@@ -18,19 +18,22 @@ public sealed class UpdateSiteCommandHandler : IRequestHandler<UpdateSiteCommand
     private readonly IIdEncryptionService _idEncryption;
     private readonly IOrganizationCoreUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
+    private readonly ICurrentUser _currentUser;
 
     public UpdateSiteCommandHandler(
         ISiteRepository repository,
         IBranchRepository branchRepository,
         IIdEncryptionService idEncryption,
         IOrganizationCoreUnitOfWork unitOfWork,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        ICurrentUser currentUser)
     {
         _repository = repository;
         _branchRepository = branchRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
+        _currentUser = currentUser;
     }
 
     public async Task<Result> Handle(UpdateSiteCommand request, CancellationToken ct)
@@ -50,14 +53,32 @@ public sealed class UpdateSiteCommandHandler : IRequestHandler<UpdateSiteCommand
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("site"));
         }
 
-        var branch = await _branchRepository.GetByIdAsync(request.BranchId, ct);
+        // Same-shape guard as the fixed Compliance F-35 defect: the ambient tenant filter
+        // intentionally lets a null-tenant (global/shared) row pass through for every tenant, so
+        // it alone does not stop a tenant-scoped caller from mutating a row that isn't theirs.
+        if (_currentUser.TenantId.HasValue && entity.TenantId != _currentUser.TenantId)
+        {
+            return Error.Forbidden(
+                ErrorCodes.TenantAccessDenied,
+                _l["entity.accessDenied", new { entity = _l.Entity("site") }]);
+        }
+
+        var branchId = _idEncryption.TryDecrypt(request.BranchId);
+        if (branchId is null || branchId == Guid.Empty)
+        {
+            return Error.Validation(
+                ErrorCodes.InvalidFormat,
+                _l["entity.invalidId", new { entity = _l.Entity("branch") }]);
+        }
+
+        var branch = await _branchRepository.GetByIdAsync(branchId.Value, ct);
         if (branch == null || branch.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("branch"));
         }
 
         entity.Name = request.Name;
-        entity.BranchId = request.BranchId;
+        entity.BranchId = branchId.Value;
         entity.Address = request.Address;
         entity.TimeZone = request.TimeZone;
 

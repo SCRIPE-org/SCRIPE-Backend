@@ -40,7 +40,9 @@ public sealed class CreateDepartmentCommandHandlerTests
 
         var branchId = Guid.NewGuid();
         var parentDepartmentId = Guid.NewGuid();
-        var command = new CreateDepartmentCommand("Test Department", branchId, parentDepartmentId);
+        var command = new CreateDepartmentCommand("Test Department", "encrypted-branch-id", "encrypted-parent-id");
+        _idEncryption.TryDecrypt(command.BranchId).Returns(branchId);
+        _idEncryption.TryDecrypt(command.ParentDepartmentId!).Returns(parentDepartmentId);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
         _branchRepository.GetByIdAsync(branchId, Arg.Any<CancellationToken>())
             .Returns(new OrganizationCore.Domain.Entities.Branch { Id = branchId });
@@ -57,11 +59,29 @@ public sealed class CreateDepartmentCommandHandlerTests
         await _repository.Received(1).AddAsync(
             Arg.Is<Entity>(e =>
                 e.Name == command.Name &&
-                e.BranchId == command.BranchId &&
-                e.ParentDepartmentId == command.ParentDepartmentId &&
+                e.BranchId == branchId &&
+                e.ParentDepartmentId == parentDepartmentId &&
                 e.TenantId == tenantId),
             Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnValidationError_WhenBranchIdIsMalformed()
+    {
+        // Arrange
+        var command = new CreateDepartmentCommand("Test Department", "not-a-valid-id", null);
+        _idEncryption.TryDecrypt(command.BranchId).Returns((Guid?)null);
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -75,7 +95,8 @@ public sealed class CreateDepartmentCommandHandlerTests
         _currentUser.TenantId.Returns(tenantId);
 
         var branchId = Guid.NewGuid();
-        var command = new CreateDepartmentCommand("Test Department", branchId, null);
+        var command = new CreateDepartmentCommand("Test Department", "encrypted-branch-id", null);
+        _idEncryption.TryDecrypt(command.BranchId).Returns(branchId);
         _branchRepository.GetByIdAsync(branchId, Arg.Any<CancellationToken>())
             .Returns((OrganizationCore.Domain.Entities.Branch?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
@@ -103,7 +124,9 @@ public sealed class CreateDepartmentCommandHandlerTests
 
         var branchId = Guid.NewGuid();
         var parentDepartmentId = Guid.NewGuid();
-        var command = new CreateDepartmentCommand("Test Department", branchId, parentDepartmentId);
+        var command = new CreateDepartmentCommand("Test Department", "encrypted-branch-id", "encrypted-parent-id");
+        _idEncryption.TryDecrypt(command.BranchId).Returns(branchId);
+        _idEncryption.TryDecrypt(command.ParentDepartmentId!).Returns(parentDepartmentId);
         _branchRepository.GetByIdAsync(branchId, Arg.Any<CancellationToken>())
             .Returns(new OrganizationCore.Domain.Entities.Branch { Id = branchId });
         _repository.GetByIdAsync(parentDepartmentId, Arg.Any<CancellationToken>())

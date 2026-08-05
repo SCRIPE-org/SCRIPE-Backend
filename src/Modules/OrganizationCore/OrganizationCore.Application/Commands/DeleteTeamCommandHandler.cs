@@ -17,17 +17,20 @@ public sealed class DeleteTeamCommandHandler : IRequestHandler<DeleteTeamCommand
     private readonly IIdEncryptionService _idEncryption;
     private readonly IOrganizationCoreUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
+    private readonly ICurrentUser _currentUser;
 
     public DeleteTeamCommandHandler(
         ITeamRepository repository,
         IIdEncryptionService idEncryption,
         IOrganizationCoreUnitOfWork unitOfWork,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        ICurrentUser currentUser)
     {
         _repository = repository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
+        _currentUser = currentUser;
     }
 
     public async Task<Result> Handle(DeleteTeamCommand request, CancellationToken ct)
@@ -45,6 +48,16 @@ public sealed class DeleteTeamCommandHandler : IRequestHandler<DeleteTeamCommand
         if (entity == null || entity.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("team"));
+        }
+
+        // Same-shape guard as the fixed Compliance F-35 defect: the ambient tenant filter
+        // intentionally lets a null-tenant (global/shared) row pass through for every tenant, so
+        // it alone does not stop a tenant-scoped caller from deleting a row that isn't theirs.
+        if (_currentUser.TenantId.HasValue && entity.TenantId != _currentUser.TenantId)
+        {
+            return Error.Forbidden(
+                ErrorCodes.TenantAccessDenied,
+                _l["entity.accessDenied", new { entity = _l.Entity("team") }]);
         }
 
         _repository.Delete(entity);

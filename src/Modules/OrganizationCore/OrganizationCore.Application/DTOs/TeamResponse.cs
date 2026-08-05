@@ -6,7 +6,7 @@ namespace OrganizationCore.Application.DTOs;
 public sealed record TeamResponse(
 string Id,
 string Name,
-Guid DepartmentId,
+string DepartmentId,
 DateTime CreatedAt,
 DateTime? ModifiedAt
 );

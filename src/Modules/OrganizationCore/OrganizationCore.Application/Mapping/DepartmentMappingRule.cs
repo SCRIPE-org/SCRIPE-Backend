@@ -48,8 +48,8 @@ public sealed class DepartmentMappingRule : IDeclaredObjectMappingRule
             return new DepartmentResponse(
                 _ids.Encrypt(entity.Id),
                 entity.Name,
-                entity.BranchId,
-                entity.ParentDepartmentId,
+                _ids.Encrypt(entity.BranchId),
+                entity.ParentDepartmentId.HasValue ? _ids.Encrypt(entity.ParentDepartmentId.Value) : null,
                 entity.CreatedAt,
                 entity.ModifiedAt);
         }

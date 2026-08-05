@@ -42,6 +42,14 @@ public sealed class CreateBranchCommandHandler : IRequestHandler<CreateBranchCom
 
     public async Task<Result<string>> Handle(CreateBranchCommand request, CancellationToken ct)
     {
+        var businessUnitId = _idEncryption.TryDecrypt(request.BusinessUnitId);
+        if (businessUnitId is null || businessUnitId == Guid.Empty)
+        {
+            return Error.Validation(
+                ErrorCodes.InvalidFormat,
+                _l["entity.invalidId", new { entity = _l.Entity("businessUnit") }]);
+        }
+
         var tenantId = _currentUser.TenantId ?? Guid.Empty;
         var maxBranches = await _featureChecker.GetLimitAsync(tenantId, "OrganizationCore.Branches.MaxPerTenant", ct);
         if (maxBranches >= 0)
@@ -53,7 +61,7 @@ public sealed class CreateBranchCommandHandler : IRequestHandler<CreateBranchCom
             }
         }
 
-        var businessUnit = await _businessUnitRepository.GetByIdAsync(request.BusinessUnitId, ct);
+        var businessUnit = await _businessUnitRepository.GetByIdAsync(businessUnitId.Value, ct);
         if (businessUnit == null || businessUnit.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("businessUnit"));
@@ -63,7 +71,7 @@ public sealed class CreateBranchCommandHandler : IRequestHandler<CreateBranchCom
         {
             TenantId = _currentUser.TenantId,
             Name = request.Name,
-            BusinessUnitId = request.BusinessUnitId,
+            BusinessUnitId = businessUnitId.Value,
             TimeZone = request.TimeZone,
         };
 

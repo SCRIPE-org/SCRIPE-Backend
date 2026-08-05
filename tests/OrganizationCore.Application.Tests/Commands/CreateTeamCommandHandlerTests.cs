@@ -39,7 +39,8 @@ public sealed class CreateTeamCommandHandlerTests
         _currentUser.TenantId.Returns(tenantId);
 
         var departmentId = Guid.NewGuid();
-        var command = new CreateTeamCommand("Test Team", departmentId);
+        var command = new CreateTeamCommand("Test Team", "encrypted-department-id");
+        _idEncryption.TryDecrypt(command.DepartmentId).Returns(departmentId);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
         _departmentRepository.GetByIdAsync(departmentId, Arg.Any<CancellationToken>())
             .Returns(new OrganizationCore.Domain.Entities.Department { Id = departmentId });
@@ -54,10 +55,28 @@ public sealed class CreateTeamCommandHandlerTests
         await _repository.Received(1).AddAsync(
             Arg.Is<Entity>(e =>
                 e.Name == command.Name &&
-                e.DepartmentId == command.DepartmentId &&
+                e.DepartmentId == departmentId &&
                 e.TenantId == tenantId),
             Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnValidationError_WhenDepartmentIdIsMalformed()
+    {
+        // Arrange
+        var command = new CreateTeamCommand("Test Team", "not-a-valid-id");
+        _idEncryption.TryDecrypt(command.DepartmentId).Returns((Guid?)null);
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -71,7 +90,8 @@ public sealed class CreateTeamCommandHandlerTests
         _currentUser.TenantId.Returns(tenantId);
 
         var departmentId = Guid.NewGuid();
-        var command = new CreateTeamCommand("Test Team", departmentId);
+        var command = new CreateTeamCommand("Test Team", "encrypted-department-id");
+        _idEncryption.TryDecrypt(command.DepartmentId).Returns(departmentId);
         _departmentRepository.GetByIdAsync(departmentId, Arg.Any<CancellationToken>())
             .Returns((OrganizationCore.Domain.Entities.Department?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");

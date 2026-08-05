@@ -42,6 +42,14 @@ public sealed class CreateTeamCommandHandler : IRequestHandler<CreateTeamCommand
 
     public async Task<Result<string>> Handle(CreateTeamCommand request, CancellationToken ct)
     {
+        var departmentId = _idEncryption.TryDecrypt(request.DepartmentId);
+        if (departmentId is null || departmentId == Guid.Empty)
+        {
+            return Error.Validation(
+                ErrorCodes.InvalidFormat,
+                _l["entity.invalidId", new { entity = _l.Entity("department") }]);
+        }
+
         var tenantId = _currentUser.TenantId ?? Guid.Empty;
         var maxTeams = await _featureChecker.GetLimitAsync(tenantId, "OrganizationCore.Teams.MaxPerTenant", ct);
         if (maxTeams >= 0)
@@ -53,7 +61,7 @@ public sealed class CreateTeamCommandHandler : IRequestHandler<CreateTeamCommand
             }
         }
 
-        var department = await _departmentRepository.GetByIdAsync(request.DepartmentId, ct);
+        var department = await _departmentRepository.GetByIdAsync(departmentId.Value, ct);
         if (department == null || department.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("department"));
@@ -63,7 +71,7 @@ public sealed class CreateTeamCommandHandler : IRequestHandler<CreateTeamCommand
         {
             TenantId = _currentUser.TenantId,
             Name = request.Name,
-            DepartmentId = request.DepartmentId,
+            DepartmentId = departmentId.Value,
         };
 
         await _repository.AddAsync(entity, ct);

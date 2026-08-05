@@ -48,7 +48,7 @@ public sealed class TeamMappingRule : IDeclaredObjectMappingRule
             return new TeamResponse(
                 _ids.Encrypt(entity.Id),
                 entity.Name,
-                entity.DepartmentId,
+                _ids.Encrypt(entity.DepartmentId),
                 entity.CreatedAt,
                 entity.ModifiedAt);
         }

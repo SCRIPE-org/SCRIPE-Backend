@@ -39,7 +39,8 @@ public sealed class CreateBranchCommandHandlerTests
         _currentUser.TenantId.Returns(tenantId);
 
         var businessUnitId = Guid.NewGuid();
-        var command = new CreateBranchCommand("Test Branch", businessUnitId, "America/New_York");
+        var command = new CreateBranchCommand("Test Branch", "encrypted-business-unit-id", "America/New_York");
+        _idEncryption.TryDecrypt(command.BusinessUnitId).Returns(businessUnitId);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
         _businessUnitRepository.GetByIdAsync(businessUnitId, Arg.Any<CancellationToken>())
             .Returns(new OrganizationCore.Domain.Entities.BusinessUnit { Id = businessUnitId });
@@ -54,11 +55,29 @@ public sealed class CreateBranchCommandHandlerTests
         await _repository.Received(1).AddAsync(
             Arg.Is<Entity>(e =>
                 e.Name == command.Name &&
-                e.BusinessUnitId == command.BusinessUnitId &&
+                e.BusinessUnitId == businessUnitId &&
                 e.TimeZone == command.TimeZone &&
                 e.TenantId == tenantId),
             Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnValidationError_WhenBusinessUnitIdIsMalformed()
+    {
+        // Arrange
+        var command = new CreateBranchCommand("Test Branch", "not-a-valid-id", "America/New_York");
+        _idEncryption.TryDecrypt(command.BusinessUnitId).Returns((Guid?)null);
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -72,7 +91,8 @@ public sealed class CreateBranchCommandHandlerTests
         _currentUser.TenantId.Returns(tenantId);
 
         var businessUnitId = Guid.NewGuid();
-        var command = new CreateBranchCommand("Test Branch", businessUnitId, "America/New_York");
+        var command = new CreateBranchCommand("Test Branch", "encrypted-business-unit-id", "America/New_York");
+        _idEncryption.TryDecrypt(command.BusinessUnitId).Returns(businessUnitId);
         _businessUnitRepository.GetByIdAsync(businessUnitId, Arg.Any<CancellationToken>())
             .Returns((OrganizationCore.Domain.Entities.BusinessUnit?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");

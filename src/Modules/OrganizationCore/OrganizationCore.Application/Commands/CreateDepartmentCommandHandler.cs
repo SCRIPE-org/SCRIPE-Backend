@@ -42,6 +42,14 @@ public sealed class CreateDepartmentCommandHandler : IRequestHandler<CreateDepar
 
     public async Task<Result<string>> Handle(CreateDepartmentCommand request, CancellationToken ct)
     {
+        var branchId = _idEncryption.TryDecrypt(request.BranchId);
+        if (branchId is null || branchId == Guid.Empty)
+        {
+            return Error.Validation(
+                ErrorCodes.InvalidFormat,
+                _l["entity.invalidId", new { entity = _l.Entity("branch") }]);
+        }
+
         var tenantId = _currentUser.TenantId ?? Guid.Empty;
         var maxDepts = await _featureChecker.GetLimitAsync(tenantId, "OrganizationCore.Departments.MaxPerTenant", ct);
         if (maxDepts >= 0)
@@ -53,15 +61,27 @@ public sealed class CreateDepartmentCommandHandler : IRequestHandler<CreateDepar
             }
         }
 
-        var branch = await _branchRepository.GetByIdAsync(request.BranchId, ct);
+        var branch = await _branchRepository.GetByIdAsync(branchId.Value, ct);
         if (branch == null || branch.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("branch"));
         }
 
-        if (request.ParentDepartmentId.HasValue)
+        // A brand-new department can never be its own ancestor -- nothing can reference an id
+        // that doesn't exist yet -- so the composition-cycle guard only applies on reparenting an
+        // EXISTING department (see UpdateDepartmentCommandHandler).
+        Guid? parentDepartmentId = null;
+        if (!string.IsNullOrWhiteSpace(request.ParentDepartmentId))
         {
-            var parent = await _repository.GetByIdAsync(request.ParentDepartmentId.Value, ct);
+            parentDepartmentId = _idEncryption.TryDecrypt(request.ParentDepartmentId);
+            if (parentDepartmentId is null || parentDepartmentId == Guid.Empty)
+            {
+                return Error.Validation(
+                    ErrorCodes.InvalidFormat,
+                    _l["entity.invalidId", new { entity = _l.Entity("department") }]);
+            }
+
+            var parent = await _repository.GetByIdAsync(parentDepartmentId.Value, ct);
             if (parent == null || parent.IsDeleted)
             {
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("department"));
@@ -72,8 +92,8 @@ public sealed class CreateDepartmentCommandHandler : IRequestHandler<CreateDepar
         {
             TenantId = _currentUser.TenantId,
             Name = request.Name,
-            BranchId = request.BranchId,
-            ParentDepartmentId = request.ParentDepartmentId,
+            BranchId = branchId.Value,
+            ParentDepartmentId = parentDepartmentId,
         };
 
         await _repository.AddAsync(entity, ct);

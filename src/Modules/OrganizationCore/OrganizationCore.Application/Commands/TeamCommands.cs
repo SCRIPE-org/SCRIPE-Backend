@@ -9,7 +9,7 @@ namespace OrganizationCore.Application.Commands;
 /// </summary>
 public sealed record CreateTeamCommand(
 string Name,
-Guid DepartmentId
+string DepartmentId
 ) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
     public string RequiredFeatureName => "OrganizationCore.Enabled";
@@ -22,7 +22,7 @@ Guid DepartmentId
 public sealed record UpdateTeamCommand(
     string Id,
     string Name,
-    Guid DepartmentId
+    string DepartmentId
 ) : ICommand, IInvalidatesCache, IRequireFeature
 {
     public string RequiredFeatureName => "OrganizationCore.Enabled";

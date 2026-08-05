@@ -48,8 +48,8 @@ public sealed class BusinessUnitMappingRule : IDeclaredObjectMappingRule
             return new BusinessUnitResponse(
                 _ids.Encrypt(entity.Id),
                 entity.Name,
-                entity.LegalEntityId,
-                entity.ParentBusinessUnitId,
+                _ids.Encrypt(entity.LegalEntityId),
+                entity.ParentBusinessUnitId.HasValue ? _ids.Encrypt(entity.ParentBusinessUnitId.Value) : null,
                 entity.CreatedAt,
                 entity.ModifiedAt);
         }

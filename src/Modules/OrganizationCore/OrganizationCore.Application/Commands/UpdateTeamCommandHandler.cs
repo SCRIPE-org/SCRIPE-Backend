@@ -18,19 +18,22 @@ public sealed class UpdateTeamCommandHandler : IRequestHandler<UpdateTeamCommand
     private readonly IIdEncryptionService _idEncryption;
     private readonly IOrganizationCoreUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
+    private readonly ICurrentUser _currentUser;
 
     public UpdateTeamCommandHandler(
         ITeamRepository repository,
         IDepartmentRepository departmentRepository,
         IIdEncryptionService idEncryption,
         IOrganizationCoreUnitOfWork unitOfWork,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        ICurrentUser currentUser)
     {
         _repository = repository;
         _departmentRepository = departmentRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
+        _currentUser = currentUser;
     }
 
     public async Task<Result> Handle(UpdateTeamCommand request, CancellationToken ct)
@@ -50,14 +53,32 @@ public sealed class UpdateTeamCommandHandler : IRequestHandler<UpdateTeamCommand
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("team"));
         }
 
-        var department = await _departmentRepository.GetByIdAsync(request.DepartmentId, ct);
+        // Same-shape guard as the fixed Compliance F-35 defect: the ambient tenant filter
+        // intentionally lets a null-tenant (global/shared) row pass through for every tenant, so
+        // it alone does not stop a tenant-scoped caller from mutating a row that isn't theirs.
+        if (_currentUser.TenantId.HasValue && entity.TenantId != _currentUser.TenantId)
+        {
+            return Error.Forbidden(
+                ErrorCodes.TenantAccessDenied,
+                _l["entity.accessDenied", new { entity = _l.Entity("team") }]);
+        }
+
+        var departmentId = _idEncryption.TryDecrypt(request.DepartmentId);
+        if (departmentId is null || departmentId == Guid.Empty)
+        {
+            return Error.Validation(
+                ErrorCodes.InvalidFormat,
+                _l["entity.invalidId", new { entity = _l.Entity("department") }]);
+        }
+
+        var department = await _departmentRepository.GetByIdAsync(departmentId.Value, ct);
         if (department == null || department.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("department"));
         }
 
         entity.Name = request.Name;
-        entity.DepartmentId = request.DepartmentId;
+        entity.DepartmentId = departmentId.Value;
 
         await _unitOfWork.SaveChangesAsync(ct);
         return Result.Success();

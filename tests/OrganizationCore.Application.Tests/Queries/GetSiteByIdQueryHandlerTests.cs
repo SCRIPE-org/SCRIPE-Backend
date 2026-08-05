@@ -36,7 +36,7 @@ public sealed class GetSiteByIdQueryHandlerTests
         var expectedResponse = new SiteResponse(
             query.Id,
             "Test Site",
-            Guid.NewGuid(),
+            "encrypted-branch-id",
             "123 Main St",
             "America/New_York",
             DateTime.UtcNow,

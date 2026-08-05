@@ -10,5 +10,11 @@
     "createSuccess": "تم إنشاء {entity} بنجاح",
     "updateSuccess": "تم تحديث {entity} بنجاح",
     "deleteSuccess": "تم حذف {entity} بنجاح"
+  },
+  "businessUnit": {
+    "compositionCycle": "تعيين هذا الأصل سيجعل وحدة الأعمال سلفًا لنفسها."
+  },
+  "department": {
+    "compositionCycle": "تعيين هذا الأصل سيجعل القسم سلفًا لنفسه."
   }
 }

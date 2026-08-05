@@ -36,7 +36,7 @@ public sealed class GetTeamByIdQueryHandlerTests
         var expectedResponse = new TeamResponse(
             query.Id,
             "Test Team",
-            Guid.NewGuid(),
+            "encrypted-department-id",
             DateTime.UtcNow,
             null);
 

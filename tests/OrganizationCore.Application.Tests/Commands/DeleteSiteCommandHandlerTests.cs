@@ -18,11 +18,12 @@ public sealed class DeleteSiteCommandHandlerTests
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IOrganizationCoreUnitOfWork _unitOfWork = Substitute.For<IOrganizationCoreUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly DeleteSiteCommandHandler _handler;
 
     public DeleteSiteCommandHandlerTests()
     {
-        _handler = new DeleteSiteCommandHandler(_repository, _idEncryption, _unitOfWork, _l);
+        _handler = new DeleteSiteCommandHandler(_repository, _idEncryption, _unitOfWork, _l, _currentUser);
     }
 
     [Fact]
@@ -81,6 +82,32 @@ public sealed class DeleteSiteCommandHandlerTests
         // Assert
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
+
+        _repository.DidNotReceive().Delete(Arg.Any<Entity>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnForbidden_WhenEntityBelongsToDifferentTenant()
+    {
+        // Arrange -- recovery: same shape as fixed Compliance F-35.
+        var callerTenantId = Guid.NewGuid();
+        var entityTenantId = Guid.NewGuid();
+        _currentUser.TenantId.Returns(callerTenantId);
+
+        var command = new DeleteSiteCommand("encrypted-id");
+        var decryptedGuid = Guid.NewGuid();
+        var existingEntity = new Entity { Id = decryptedGuid, TenantId = entityTenantId };
+
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
+        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.TenantAccessDenied);
 
         _repository.DidNotReceive().Delete(Arg.Any<Entity>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());

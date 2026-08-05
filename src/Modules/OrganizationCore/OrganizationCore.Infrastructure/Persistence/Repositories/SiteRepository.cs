@@ -22,6 +22,12 @@ public class SiteRepository : Repository<Site, Guid>, ISiteRepository
           string? search = null,
           CancellationToken ct = default)
     {
+        // Clamp paging before Skip/Take. The controller only caps the upper bound of
+        // pageSize; an unclamped page<=0 (negative OFFSET) or pageSize<=0 (invalid Take)
+        // is rejected by SQL Server/PostgreSQL/Oracle and would surface as a 500.
+        if (page < 1) page = 1;
+        if (pageSize < 1) pageSize = 1;
+
         var query = AsNoTracking().Where(new NotDeletedSpec<Site>());
 
         if (!string.IsNullOrEmpty(search))

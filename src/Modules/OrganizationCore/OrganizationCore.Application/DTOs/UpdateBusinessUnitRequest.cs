@@ -15,9 +15,9 @@ public sealed class UpdateBusinessUnitRequest
 
     [Required]
 
-    public Guid LegalEntityId { get; set; }
+    public string LegalEntityId { get; set; } = null!;
 
 
-    public Guid? ParentBusinessUnitId { get; set; }
+    public string? ParentBusinessUnitId { get; set; }
 
 }

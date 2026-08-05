@@ -19,11 +19,12 @@ public sealed class UpdateDepartmentCommandHandlerTests
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IOrganizationCoreUnitOfWork _unitOfWork = Substitute.For<IOrganizationCoreUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly UpdateDepartmentCommandHandler _handler;
 
     public UpdateDepartmentCommandHandlerTests()
     {
-        _handler = new UpdateDepartmentCommandHandler(_repository, _branchRepository, _idEncryption, _unitOfWork, _l);
+        _handler = new UpdateDepartmentCommandHandler(_repository, _branchRepository, _idEncryption, _unitOfWork, _l, _currentUser);
     }
 
     [Fact]
@@ -32,16 +33,20 @@ public sealed class UpdateDepartmentCommandHandlerTests
         // Arrange
         var newBranchId = Guid.NewGuid();
         var newParentDepartmentId = Guid.NewGuid();
-        var command = new UpdateDepartmentCommand("encrypted-id", "Updated Name", newBranchId, newParentDepartmentId);
+        var command = new UpdateDepartmentCommand("encrypted-id", "Updated Name", "encrypted-branch-id", "encrypted-parent-id");
         var decryptedGuid = Guid.NewGuid();
         var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name", BranchId = Guid.NewGuid() };
 
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _idEncryption.TryDecrypt(command.BranchId).Returns(newBranchId);
         _branchRepository.GetByIdAsync(newBranchId, Arg.Any<CancellationToken>())
             .Returns(new OrganizationCore.Domain.Entities.Branch { Id = newBranchId });
+        _idEncryption.TryDecrypt(command.ParentDepartmentId!).Returns(newParentDepartmentId);
         _repository.GetByIdAsync(newParentDepartmentId, Arg.Any<CancellationToken>())
             .Returns(new Entity { Id = newParentDepartmentId });
+        _repository.GetAncestorIdsAsync(newParentDepartmentId, Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<Guid>());
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -49,8 +54,8 @@ public sealed class UpdateDepartmentCommandHandlerTests
         // Assert
         result.IsSuccess.Should().BeTrue();
         existingEntity.Name.Should().Be(command.Name);
-        existingEntity.BranchId.Should().Be(command.BranchId);
-        existingEntity.ParentDepartmentId.Should().Be(command.ParentDepartmentId);
+        existingEntity.BranchId.Should().Be(newBranchId);
+        existingEntity.ParentDepartmentId.Should().Be(newParentDepartmentId);
 
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -59,7 +64,7 @@ public sealed class UpdateDepartmentCommandHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenIdIsInvalid()
     {
         // Arrange
-        var command = new UpdateDepartmentCommand("invalid-id", "Updated Name", Guid.NewGuid(), null);
+        var command = new UpdateDepartmentCommand("invalid-id", "Updated Name", "encrypted-branch-id", null);
         _idEncryption.TryDecrypt(command.Id).Returns(Guid.Empty);
 
         // Act
@@ -76,7 +81,7 @@ public sealed class UpdateDepartmentCommandHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenEntityDoesNotExist()
     {
         // Arrange
-        var command = new UpdateDepartmentCommand("encrypted-id", "Updated Name", Guid.NewGuid(), null);
+        var command = new UpdateDepartmentCommand("encrypted-id", "Updated Name", "encrypted-branch-id", null);
         var decryptedGuid = Guid.NewGuid();
 
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
@@ -97,7 +102,7 @@ public sealed class UpdateDepartmentCommandHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenEntityIsSoftDeleted()
     {
         // Arrange
-        var command = new UpdateDepartmentCommand("encrypted-id", "Updated Name", Guid.NewGuid(), null);
+        var command = new UpdateDepartmentCommand("encrypted-id", "Updated Name", "encrypted-branch-id", null);
         var decryptedGuid = Guid.NewGuid();
         var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name", IsDeleted = true };
 
@@ -116,17 +121,45 @@ public sealed class UpdateDepartmentCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_ShouldReturnForbidden_WhenEntityBelongsToDifferentTenant()
+    {
+        // Arrange -- recovery: same shape as fixed Compliance F-35.
+        var callerTenantId = Guid.NewGuid();
+        var entityTenantId = Guid.NewGuid();
+        _currentUser.TenantId.Returns(callerTenantId);
+
+        var command = new UpdateDepartmentCommand("encrypted-id", "Updated Name", "encrypted-branch-id", null);
+        var decryptedGuid = Guid.NewGuid();
+        var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name", TenantId = entityTenantId };
+
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
+        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.TenantAccessDenied);
+        existingEntity.Name.Should().Be("Old Name");
+
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task Handle_ShouldReturnNotFound_WhenBranchDoesNotExist()
     {
         // Arrange -- recovery: BranchId/ParentDepartmentId were previously assigned with
         // zero existence/tenant check.
-        var command = new UpdateDepartmentCommand("encrypted-id", "Updated Name", Guid.NewGuid(), null);
+        var command = new UpdateDepartmentCommand("encrypted-id", "Updated Name", "encrypted-branch-id", null);
         var decryptedGuid = Guid.NewGuid();
+        var newBranchId = Guid.NewGuid();
         var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name" };
 
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
-        _branchRepository.GetByIdAsync(command.BranchId, Arg.Any<CancellationToken>())
+        _idEncryption.TryDecrypt(command.BranchId).Returns(newBranchId);
+        _branchRepository.GetByIdAsync(newBranchId, Arg.Any<CancellationToken>())
             .Returns((OrganizationCore.Domain.Entities.Branch?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
@@ -136,7 +169,7 @@ public sealed class UpdateDepartmentCommandHandlerTests
         // Assert
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
-        existingEntity.BranchId.Should().NotBe(command.BranchId);
+        existingEntity.BranchId.Should().NotBe(newBranchId);
 
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -145,15 +178,19 @@ public sealed class UpdateDepartmentCommandHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenParentDepartmentDoesNotExist()
     {
         // Arrange
-        var command = new UpdateDepartmentCommand("encrypted-id", "Updated Name", Guid.NewGuid(), Guid.NewGuid());
+        var command = new UpdateDepartmentCommand("encrypted-id", "Updated Name", "encrypted-branch-id", "encrypted-parent-id");
         var decryptedGuid = Guid.NewGuid();
+        var branchId = Guid.NewGuid();
+        var parentDepartmentId = Guid.NewGuid();
         var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name" };
 
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
-        _branchRepository.GetByIdAsync(command.BranchId, Arg.Any<CancellationToken>())
-            .Returns(new OrganizationCore.Domain.Entities.Branch { Id = command.BranchId });
-        _repository.GetByIdAsync(command.ParentDepartmentId!.Value, Arg.Any<CancellationToken>())
+        _idEncryption.TryDecrypt(command.BranchId).Returns(branchId);
+        _branchRepository.GetByIdAsync(branchId, Arg.Any<CancellationToken>())
+            .Returns(new OrganizationCore.Domain.Entities.Branch { Id = branchId });
+        _idEncryption.TryDecrypt(command.ParentDepartmentId!).Returns(parentDepartmentId);
+        _repository.GetByIdAsync(parentDepartmentId, Arg.Any<CancellationToken>())
             .Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
@@ -165,5 +202,98 @@ public sealed class UpdateDepartmentCommandHandlerTests
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
 
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    // ---- Cycle prevention (recovery gap #1: no cycle-prevention on ParentDepartmentId) ----
+
+    [Fact]
+    public async Task Handle_ShouldRejectReparent_WhenProposedParentIsTheDepartmentItself()
+    {
+        // Arrange -- self-parenting: PUT with parentDepartmentId == the department's own id.
+        var decryptedGuid = Guid.NewGuid();
+        var branchId = Guid.NewGuid();
+        var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name" };
+        var command = new UpdateDepartmentCommand("encrypted-id", "Updated Name", "encrypted-branch-id", "encrypted-self-id");
+
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
+        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _idEncryption.TryDecrypt(command.BranchId).Returns(branchId);
+        _branchRepository.GetByIdAsync(branchId, Arg.Any<CancellationToken>())
+            .Returns(new OrganizationCore.Domain.Entities.Branch { Id = branchId });
+        _idEncryption.TryDecrypt("encrypted-self-id").Returns(decryptedGuid);
+        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository.GetAncestorIdsAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(Array.Empty<Guid>());
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.CompositionCycle);
+
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldRejectReparent_WhenProposedParentsAncestorChainContainsTheDepartment()
+    {
+        // Arrange -- multi-node cycle: dept -> A -> B -> dept. Reparenting "dept" under B (whose
+        // own ancestor chain already contains "dept") would close the loop.
+        var departmentId = Guid.NewGuid();
+        var branchId = Guid.NewGuid();
+        var proposedParentId = Guid.NewGuid();
+        var existingEntity = new Entity { Id = departmentId, Name = "Old Name" };
+        var proposedParent = new Entity { Id = proposedParentId };
+        var command = new UpdateDepartmentCommand("encrypted-id", "Updated Name", "encrypted-branch-id", "encrypted-parent-id");
+
+        _idEncryption.TryDecrypt(command.Id).Returns(departmentId);
+        _repository.GetByIdAsync(departmentId, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _idEncryption.TryDecrypt(command.BranchId).Returns(branchId);
+        _branchRepository.GetByIdAsync(branchId, Arg.Any<CancellationToken>())
+            .Returns(new OrganizationCore.Domain.Entities.Branch { Id = branchId });
+        _idEncryption.TryDecrypt("encrypted-parent-id").Returns(proposedParentId);
+        _repository.GetByIdAsync(proposedParentId, Arg.Any<CancellationToken>()).Returns(proposedParent);
+        // proposedParent's own ancestor chain already contains departmentId -- assigning
+        // proposedParent as department's parent would close a loop.
+        _repository.GetAncestorIdsAsync(proposedParentId, Arg.Any<CancellationToken>()).Returns([departmentId]);
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.CompositionCycle);
+
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldAllowReparent_WhenProposedParentIsUnrelated()
+    {
+        // Arrange -- an ordinary, non-cyclic reparent must still succeed.
+        var departmentId = Guid.NewGuid();
+        var branchId = Guid.NewGuid();
+        var proposedParentId = Guid.NewGuid();
+        var existingEntity = new Entity { Id = departmentId, Name = "Old Name" };
+        var proposedParent = new Entity { Id = proposedParentId };
+        var command = new UpdateDepartmentCommand("encrypted-id", "Updated Name", "encrypted-branch-id", "encrypted-parent-id");
+
+        _idEncryption.TryDecrypt(command.Id).Returns(departmentId);
+        _repository.GetByIdAsync(departmentId, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _idEncryption.TryDecrypt(command.BranchId).Returns(branchId);
+        _branchRepository.GetByIdAsync(branchId, Arg.Any<CancellationToken>())
+            .Returns(new OrganizationCore.Domain.Entities.Branch { Id = branchId });
+        _idEncryption.TryDecrypt("encrypted-parent-id").Returns(proposedParentId);
+        _repository.GetByIdAsync(proposedParentId, Arg.Any<CancellationToken>()).Returns(proposedParent);
+        _repository.GetAncestorIdsAsync(proposedParentId, Arg.Any<CancellationToken>()).Returns(Array.Empty<Guid>());
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        existingEntity.ParentDepartmentId.Should().Be(proposedParentId);
+
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

@@ -15,9 +15,9 @@ public sealed class CreateDepartmentRequest
 
     [Required]
 
-    public Guid BranchId { get; set; }
+    public string BranchId { get; set; } = null!;
 
 
-    public Guid? ParentDepartmentId { get; set; }
+    public string? ParentDepartmentId { get; set; }
 
 }

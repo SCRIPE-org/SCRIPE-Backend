@@ -17,17 +17,20 @@ public sealed class DeleteDepartmentCommandHandler : IRequestHandler<DeleteDepar
     private readonly IIdEncryptionService _idEncryption;
     private readonly IOrganizationCoreUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
+    private readonly ICurrentUser _currentUser;
 
     public DeleteDepartmentCommandHandler(
         IDepartmentRepository repository,
         IIdEncryptionService idEncryption,
         IOrganizationCoreUnitOfWork unitOfWork,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        ICurrentUser currentUser)
     {
         _repository = repository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
+        _currentUser = currentUser;
     }
 
     public async Task<Result> Handle(DeleteDepartmentCommand request, CancellationToken ct)
@@ -45,6 +48,26 @@ public sealed class DeleteDepartmentCommandHandler : IRequestHandler<DeleteDepar
         if (entity == null || entity.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("department"));
+        }
+
+        // Same-shape guard as the fixed Compliance F-35 defect: the ambient tenant filter
+        // intentionally lets a null-tenant (global/shared) row pass through for every tenant, so
+        // it alone does not stop a tenant-scoped caller from deleting a row that isn't theirs.
+        if (_currentUser.TenantId.HasValue && entity.TenantId != _currentUser.TenantId)
+        {
+            return Error.Forbidden(
+                ErrorCodes.TenantAccessDenied,
+                _l["entity.accessDenied", new { entity = _l.Entity("department") }]);
+        }
+
+        // Soft-delete is an UPDATE, not a real DELETE, so the FK's OnDelete(Restrict) never
+        // fires -- without this check a live Team or child Department would silently point at a
+        // "deleted" department.
+        if (await _repository.HasChildrenAsync(id, ct))
+        {
+            return Error.Conflict(
+                ErrorCodes.HasDependentChildren,
+                _l["entity.cannotDelete", new { entity = _l.Entity("department") }]);
         }
 
         _repository.Delete(entity);

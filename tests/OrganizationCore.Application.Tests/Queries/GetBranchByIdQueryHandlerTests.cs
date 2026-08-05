@@ -36,7 +36,7 @@ public sealed class GetBranchByIdQueryHandlerTests
         var expectedResponse = new BranchResponse(
             query.Id,
             "Test Branch",
-            Guid.NewGuid(),
+            "encrypted-business-unit-id",
             "America/New_York",
             DateTime.UtcNow,
             null);

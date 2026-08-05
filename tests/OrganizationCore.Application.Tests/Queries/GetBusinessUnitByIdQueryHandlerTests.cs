@@ -36,7 +36,7 @@ public sealed class GetBusinessUnitByIdQueryHandlerTests
         var expectedResponse = new BusinessUnitResponse(
             query.Id,
             "Test Business Unit",
-            Guid.NewGuid(),
+            "encrypted-legal-entity-id",
             null,
             DateTime.UtcNow,
             null);

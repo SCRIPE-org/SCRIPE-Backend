@@ -39,15 +39,35 @@ public sealed class CreateBusinessUnitCommandHandler : IRequestHandler<CreateBus
 
     public async Task<Result<string>> Handle(CreateBusinessUnitCommand request, CancellationToken ct)
     {
-        var legalEntity = await _legalEntityRepository.GetByIdAsync(request.LegalEntityId, ct);
+        var legalEntityId = _idEncryption.TryDecrypt(request.LegalEntityId);
+        if (legalEntityId is null || legalEntityId == Guid.Empty)
+        {
+            return Error.Validation(
+                ErrorCodes.InvalidFormat,
+                _l["entity.invalidId", new { entity = _l.Entity("legalEntity") }]);
+        }
+
+        var legalEntity = await _legalEntityRepository.GetByIdAsync(legalEntityId.Value, ct);
         if (legalEntity == null || legalEntity.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("legalEntity"));
         }
 
-        if (request.ParentBusinessUnitId.HasValue)
+        // A brand-new business unit can never be its own ancestor -- nothing can reference an id
+        // that doesn't exist yet -- so the composition-cycle guard only applies on reparenting an
+        // EXISTING business unit (see UpdateBusinessUnitCommandHandler).
+        Guid? parentBusinessUnitId = null;
+        if (!string.IsNullOrWhiteSpace(request.ParentBusinessUnitId))
         {
-            var parent = await _repository.GetByIdAsync(request.ParentBusinessUnitId.Value, ct);
+            parentBusinessUnitId = _idEncryption.TryDecrypt(request.ParentBusinessUnitId);
+            if (parentBusinessUnitId is null || parentBusinessUnitId == Guid.Empty)
+            {
+                return Error.Validation(
+                    ErrorCodes.InvalidFormat,
+                    _l["entity.invalidId", new { entity = _l.Entity("businessUnit") }]);
+            }
+
+            var parent = await _repository.GetByIdAsync(parentBusinessUnitId.Value, ct);
             if (parent == null || parent.IsDeleted)
             {
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("businessUnit"));
@@ -58,8 +78,8 @@ public sealed class CreateBusinessUnitCommandHandler : IRequestHandler<CreateBus
         {
             TenantId = _currentUser.TenantId,
             Name = request.Name,
-            LegalEntityId = request.LegalEntityId,
-            ParentBusinessUnitId = request.ParentBusinessUnitId,
+            LegalEntityId = legalEntityId.Value,
+            ParentBusinessUnitId = parentBusinessUnitId,
         };
 
         await _repository.AddAsync(entity, ct);

@@ -9,8 +9,8 @@ namespace OrganizationCore.Application.Commands;
 /// </summary>
 public sealed record CreateDepartmentCommand(
 string Name,
-Guid BranchId,
-Guid? ParentDepartmentId
+string BranchId,
+string? ParentDepartmentId
 ) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
     public string RequiredFeatureName => "OrganizationCore.Enabled";
@@ -23,8 +23,8 @@ Guid? ParentDepartmentId
 public sealed record UpdateDepartmentCommand(
     string Id,
     string Name,
-    Guid BranchId,
-    Guid? ParentDepartmentId
+    string BranchId,
+    string? ParentDepartmentId
 ) : ICommand, IInvalidatesCache, IRequireFeature
 {
     public string RequiredFeatureName => "OrganizationCore.Enabled";

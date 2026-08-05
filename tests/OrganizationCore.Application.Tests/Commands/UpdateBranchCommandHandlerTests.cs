@@ -19,11 +19,12 @@ public sealed class UpdateBranchCommandHandlerTests
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IOrganizationCoreUnitOfWork _unitOfWork = Substitute.For<IOrganizationCoreUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly UpdateBranchCommandHandler _handler;
 
     public UpdateBranchCommandHandlerTests()
     {
-        _handler = new UpdateBranchCommandHandler(_repository, _businessUnitRepository, _idEncryption, _unitOfWork, _l);
+        _handler = new UpdateBranchCommandHandler(_repository, _businessUnitRepository, _idEncryption, _unitOfWork, _l, _currentUser);
     }
 
     [Fact]
@@ -31,12 +32,13 @@ public sealed class UpdateBranchCommandHandlerTests
     {
         // Arrange
         var newBusinessUnitId = Guid.NewGuid();
-        var command = new UpdateBranchCommand("encrypted-id", "Updated Name", newBusinessUnitId, "America/Chicago");
+        var command = new UpdateBranchCommand("encrypted-id", "Updated Name", "encrypted-business-unit-id", "America/Chicago");
         var decryptedGuid = Guid.NewGuid();
         var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name", BusinessUnitId = Guid.NewGuid() };
 
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _idEncryption.TryDecrypt(command.BusinessUnitId).Returns(newBusinessUnitId);
         _businessUnitRepository.GetByIdAsync(newBusinessUnitId, Arg.Any<CancellationToken>())
             .Returns(new OrganizationCore.Domain.Entities.BusinessUnit { Id = newBusinessUnitId });
 
@@ -46,7 +48,7 @@ public sealed class UpdateBranchCommandHandlerTests
         // Assert
         result.IsSuccess.Should().BeTrue();
         existingEntity.Name.Should().Be(command.Name);
-        existingEntity.BusinessUnitId.Should().Be(command.BusinessUnitId);
+        existingEntity.BusinessUnitId.Should().Be(newBusinessUnitId);
         existingEntity.TimeZone.Should().Be(command.TimeZone);
 
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -56,7 +58,7 @@ public sealed class UpdateBranchCommandHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenIdIsInvalid()
     {
         // Arrange
-        var command = new UpdateBranchCommand("invalid-id", "Updated Name", Guid.NewGuid(), null);
+        var command = new UpdateBranchCommand("invalid-id", "Updated Name", "encrypted-business-unit-id", null);
         _idEncryption.TryDecrypt(command.Id).Returns(Guid.Empty);
 
         // Act
@@ -73,7 +75,7 @@ public sealed class UpdateBranchCommandHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenEntityDoesNotExist()
     {
         // Arrange
-        var command = new UpdateBranchCommand("encrypted-id", "Updated Name", Guid.NewGuid(), null);
+        var command = new UpdateBranchCommand("encrypted-id", "Updated Name", "encrypted-business-unit-id", null);
         var decryptedGuid = Guid.NewGuid();
 
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
@@ -94,7 +96,7 @@ public sealed class UpdateBranchCommandHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenEntityIsSoftDeleted()
     {
         // Arrange
-        var command = new UpdateBranchCommand("encrypted-id", "Updated Name", Guid.NewGuid(), null);
+        var command = new UpdateBranchCommand("encrypted-id", "Updated Name", "encrypted-business-unit-id", null);
         var decryptedGuid = Guid.NewGuid();
         var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name", IsDeleted = true };
 
@@ -113,17 +115,67 @@ public sealed class UpdateBranchCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnNotFound_WhenBusinessUnitDoesNotExist()
+    public async Task Handle_ShouldReturnForbidden_WhenEntityBelongsToDifferentTenant()
     {
-        // Arrange -- recovery: BusinessUnitId was previously assigned with zero existence/tenant
-        // check, allowing a reference to any BusinessUnit row including another tenant's.
-        var command = new UpdateBranchCommand("encrypted-id", "Updated Name", Guid.NewGuid(), null);
+        // Arrange -- recovery: same shape as fixed Compliance F-35.
+        var callerTenantId = Guid.NewGuid();
+        var entityTenantId = Guid.NewGuid();
+        _currentUser.TenantId.Returns(callerTenantId);
+
+        var command = new UpdateBranchCommand("encrypted-id", "Updated Name", "encrypted-business-unit-id", null);
+        var decryptedGuid = Guid.NewGuid();
+        var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name", TenantId = entityTenantId };
+
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
+        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.TenantAccessDenied);
+        existingEntity.Name.Should().Be("Old Name");
+
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnValidationError_WhenBusinessUnitIdIsMalformed()
+    {
+        // Arrange
+        var command = new UpdateBranchCommand("encrypted-id", "Updated Name", "not-a-valid-id", null);
         var decryptedGuid = Guid.NewGuid();
         var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name" };
 
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
-        _businessUnitRepository.GetByIdAsync(command.BusinessUnitId, Arg.Any<CancellationToken>())
+        _idEncryption.TryDecrypt(command.BusinessUnitId).Returns((Guid?)null);
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnNotFound_WhenBusinessUnitDoesNotExist()
+    {
+        // Arrange -- recovery: BusinessUnitId was previously assigned with zero existence/tenant
+        // check, allowing a reference to any BusinessUnit row including another tenant's.
+        var command = new UpdateBranchCommand("encrypted-id", "Updated Name", "encrypted-business-unit-id", null);
+        var decryptedGuid = Guid.NewGuid();
+        var newBusinessUnitId = Guid.NewGuid();
+        var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name" };
+
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
+        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _idEncryption.TryDecrypt(command.BusinessUnitId).Returns(newBusinessUnitId);
+        _businessUnitRepository.GetByIdAsync(newBusinessUnitId, Arg.Any<CancellationToken>())
             .Returns((OrganizationCore.Domain.Entities.BusinessUnit?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
@@ -133,7 +185,7 @@ public sealed class UpdateBranchCommandHandlerTests
         // Assert
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
-        existingEntity.BusinessUnitId.Should().NotBe(command.BusinessUnitId);
+        existingEntity.BusinessUnitId.Should().NotBe(newBusinessUnitId);
 
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }

@@ -39,7 +39,15 @@ public sealed class CreateSiteCommandHandler : IRequestHandler<CreateSiteCommand
 
     public async Task<Result<string>> Handle(CreateSiteCommand request, CancellationToken ct)
     {
-        var branch = await _branchRepository.GetByIdAsync(request.BranchId, ct);
+        var branchId = _idEncryption.TryDecrypt(request.BranchId);
+        if (branchId is null || branchId == Guid.Empty)
+        {
+            return Error.Validation(
+                ErrorCodes.InvalidFormat,
+                _l["entity.invalidId", new { entity = _l.Entity("branch") }]);
+        }
+
+        var branch = await _branchRepository.GetByIdAsync(branchId.Value, ct);
         if (branch == null || branch.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("branch"));
@@ -49,7 +57,7 @@ public sealed class CreateSiteCommandHandler : IRequestHandler<CreateSiteCommand
         {
             TenantId = _currentUser.TenantId,
             Name = request.Name,
-            BranchId = request.BranchId,
+            BranchId = branchId.Value,
             Address = request.Address,
             TimeZone = request.TimeZone,
         };

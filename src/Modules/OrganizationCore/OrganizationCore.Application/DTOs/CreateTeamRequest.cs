@@ -15,6 +15,6 @@ public sealed class CreateTeamRequest
 
     [Required]
 
-    public Guid DepartmentId { get; set; }
+    public string DepartmentId { get; set; } = null!;
 
 }

@@ -36,7 +36,7 @@ public sealed class GetDepartmentByIdQueryHandlerTests
         var expectedResponse = new DepartmentResponse(
             query.Id,
             "Test Department",
-            Guid.NewGuid(),
+            "encrypted-branch-id",
             null,
             DateTime.UtcNow,
             null);
