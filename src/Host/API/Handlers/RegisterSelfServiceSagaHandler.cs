@@ -51,7 +51,10 @@ public sealed class RegisterSelfServiceSagaCommandHandler(
         // SECURITY: the billing currency is derived from the SERVER-detected country only.
         // The client-submitted body.Region is NOT trusted here — otherwise a caller could
         // submit any region to obtain a cheaper hand-set local price (currency arbitrage).
-        // body.Region is still persisted as tenant metadata, but never drives money.
+        // NOTE: the server-detected `country` below is threaded through as Region on
+        // RegisterTenantSelfServiceCommand, but nothing currently persists it — Tenant and
+        // TenantSettings have no Region/Country column today. It is computed for
+        // billing-currency resolution only; do not assume it is stored anywhere.
         var country = GeoIpApplicationHelper.DetectCountry(
             command.CfCountryHeader,
             command.XCountryCodeHeader,

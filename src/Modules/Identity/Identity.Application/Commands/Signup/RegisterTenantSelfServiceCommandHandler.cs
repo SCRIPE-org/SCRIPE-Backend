@@ -163,6 +163,14 @@ public sealed class RegisterTenantSelfServiceCommandHandler
         var tenantCode = subdomain.ToUpperInvariant();
         AdminEntity superAdminUser = null!;
 
+        // Narrow TOCTOU window: the CodeExistsAsync check in Step 2 above and the INSERT
+        // below are not atomic, so two concurrent requests for the same subdomain can both
+        // pass the check and then race the insert. Tenant.Code carries a real DB-level unique
+        // index (see TenantConfiguration) that is the actual guard against a collision; the
+        // catch below only turns that DB-level violation into a friendly conflict response
+        // instead of letting it surface as an unhandled 500.
+        try
+        {
         await _unitOfWork.ExecuteInTransactionAsync(async (cancellationToken) =>
         {
             // ── Create Tenant ──
@@ -276,6 +284,24 @@ public sealed class RegisterTenantSelfServiceCommandHandler
             // Save Phase 1 (Identity entities, no permissions yet)
             await _unitOfWork.SaveChangesAsync(cancellationToken);
         }, ct);
+        }
+        // Matched by type name (not a catch clause on the concrete EF Core type) because the
+        // Application layer must not take a compile-time dependency on Microsoft.EntityFrameworkCore;
+        // see PayoutSettlementExecutor / TransferAdminCommandHandler for the same convention
+        // elsewhere in this codebase. Narrowed to unique-constraint violations only (by inner
+        // exception message) so any other DbUpdateException still surfaces as a genuine 500.
+        catch (Exception ex) when (ex.GetType().Name == "DbUpdateException"
+            && (ex.InnerException?.Message.Contains("UNIQUE", StringComparison.OrdinalIgnoreCase) == true
+                || ex.InnerException?.Message.Contains("duplicate", StringComparison.OrdinalIgnoreCase) == true
+                || ex.InnerException?.Message.Contains("unique constraint", StringComparison.OrdinalIgnoreCase) == true))
+        {
+            _logger.LogInformation(ex,
+                "Self-service signup: subdomain '{Subdomain}' lost a uniqueness race between the availability check and insert.",
+                subdomain);
+            return Error.Conflict(
+                ErrorCodes.AlreadyExists,
+                "This subdomain is already taken. Please choose another.");
+        }
 
         // ═══════════════════════════════════════════════════════════════════
         // Step 14: Determine checkout mode from checkoutMode hint (set by Host controller)
