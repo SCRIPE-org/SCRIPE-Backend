@@ -694,6 +694,40 @@ public static class EditionSeeder
             existing.RecommendationLabels = recommendationLabels;
             existing.EditionCategoryId = category.Id;
             repo.Update(existing);
+
+            // Sync Features: without this, an edition that already exists never receives
+            // Feature/quota keys registered after it was first seeded (e.g. a module whose
+            // IModuleFeatureProvider was only just wired into DI) -- the `features` list
+            // built by BuildFeatures(...) above was previously discarded entirely on this
+            // branch. Reload a tracked copy with Features eager-loaded: the plain
+            // FindAsync(...) used to obtain `existing` does not include the collection
+            // (no lazy-loading proxies are configured), so `existing.Features` cannot be
+            // trusted for this comparison. Only adds rows missing a FeatureId or refreshes
+            // values on rows that already exist -- never removes a row, so a manually
+            // removed admin override is never silently resurrected or destroyed by a
+            // routine reseed.
+            var tracked = await repo.GetWithFeaturesTrackedAsync(existing.Id) ?? existing;
+            var existingFeaturesByFeatureId = tracked.Features
+                .Where(ef => !ef.IsDeleted)
+                .ToDictionary(ef => ef.FeatureId);
+
+            foreach (var feature in features)
+            {
+                if (existingFeaturesByFeatureId.TryGetValue(feature.FeatureId, out var existingFeature))
+                {
+                    existingFeature.Value = feature.Value;
+                    existingFeature.DisplayLabelEn = feature.DisplayLabelEn;
+                    existingFeature.DisplayLabelAr = feature.DisplayLabelAr;
+                    existingFeature.IsHighlight = feature.IsHighlight;
+                    existingFeature.HighlightOrder = feature.HighlightOrder;
+                }
+                else
+                {
+                    feature.EditionId = tracked.Id;
+                    tracked.Features.Add(feature);
+                }
+            }
+
             return (existing, false);
         }
 

@@ -197,6 +197,12 @@ public sealed class GetPluginDataStoreQueryHandler(
 {
     public async Task<Result<List<PluginDataEntryResponse>>> Handle(GetPluginDataStoreQuery request, CancellationToken ct)
     {
+        // Reject cross-installation reads before touching the database: a plugin token
+        // issued to installation A must not be able to list installation B's data store
+        // entries just because both belong to the same tenant.
+        if (request.InstallationId != request.CallerInstallationId)
+            return Result.Failure<List<PluginDataEntryResponse>>(Error.NotFound("Installation not found"));
+
         var installationExists = await installationRepo.ExistsForTenantAsync(request.InstallationId, request.TenantId, ct);
         if (!installationExists)
             return Result.Failure<List<PluginDataEntryResponse>>(Error.NotFound("Installation not found"));
