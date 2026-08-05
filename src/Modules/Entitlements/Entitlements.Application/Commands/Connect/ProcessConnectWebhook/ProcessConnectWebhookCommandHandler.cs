@@ -28,6 +28,7 @@ public sealed class ProcessConnectWebhookCommandHandler
     private readonly IPlatformCommissionRepository _commissionRepo;
     private readonly IConnectPlatformSettingsRepository _settingsRepo;
     private readonly IUserSubscriptionRepository _userSubRepo;
+    private readonly IStripeEventLogRepository _stripeEventLogRepo;
     private readonly IStripeConnectService _connectService;
     private readonly IIdEncryptionService _enc;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
@@ -41,6 +42,7 @@ public sealed class ProcessConnectWebhookCommandHandler
         IPlatformCommissionRepository commissionRepo,
         IConnectPlatformSettingsRepository settingsRepo,
         IUserSubscriptionRepository userSubRepo,
+        IStripeEventLogRepository stripeEventLogRepo,
         IStripeConnectService connectService,
         IIdEncryptionService enc,
         IEntitlementsUnitOfWork unitOfWork,
@@ -54,6 +56,7 @@ public sealed class ProcessConnectWebhookCommandHandler
         _commissionRepo = commissionRepo;
         _settingsRepo = settingsRepo;
         _userSubRepo = userSubRepo;
+        _stripeEventLogRepo = stripeEventLogRepo;
         _connectService = connectService;
         _enc = enc;
         _unitOfWork = unitOfWork;
@@ -84,7 +87,7 @@ public sealed class ProcessConnectWebhookCommandHandler
             return await HandleAccountUpdated(webhookEvent.AccountUpdate, ct);
 
         if (webhookEvent.PayoutEvent != null)
-            return await HandlePayoutPaid(webhookEvent.PayoutEvent, ct);
+            return await HandlePayoutPaid(webhookEvent.EventId, webhookEvent.PayoutEvent, ct);
 
         if (webhookEvent.PaymentIntentEvent != null)
             return await HandlePaymentIntentSucceeded(webhookEvent.PaymentIntentEvent, ct);
@@ -141,8 +144,27 @@ public sealed class ProcessConnectWebhookCommandHandler
         return Result.Success();
     }
 
-    private async Task<Result> HandlePayoutPaid(ConnectPayoutEvent payoutEvent, CancellationToken ct)
+    /// <summary>
+    /// payout.paid — accumulates lifetime payout stats on the Connect account.
+    /// Idempotent — Stripe redelivers webhooks at-least-once, and this mutation is a
+    /// running total (not an upsert-by-key), so a replayed delivery would otherwise
+    /// double-count the payout. Guarded via StripeEventLog, mirroring the dedup gate
+    /// ProcessStripeWebhookCommandHandler uses for the primary Stripe webhook stream.
+    /// </summary>
+    private async Task<Result> HandlePayoutPaid(
+        string stripeEventId,
+        ConnectPayoutEvent payoutEvent,
+        CancellationToken ct)
     {
+        if (await _stripeEventLogRepo.ExistsAsync(stripeEventId, ct))
+        {
+            _logger.LogInformation(
+                "Duplicate payout.paid webhook skipped — Stripe event {StripeEventId} already processed",
+                stripeEventId
+            );
+            return Result.Success();
+        }
+
         if (string.IsNullOrEmpty(payoutEvent.ConnectedAccountId))
             return Result.Success();
 
@@ -158,6 +180,19 @@ public sealed class ProcessConnectWebhookCommandHandler
         tracked.LastPayoutAt = DateTime.UtcNow;
 
         _accountRepo.Update(tracked);
+
+        await _stripeEventLogRepo.AddAsync(new StripeEventLog
+        {
+            Id = Guid.NewGuid(),
+            StripeEventId = stripeEventId,
+            EventType = "payout.paid",
+            Status = "Completed",
+            AttemptCount = 1,
+            SafeMetadataJson = "{}",
+            ProcessedAt = DateTime.UtcNow,
+            IsActive = true,
+        }, ct);
+
         await _unitOfWork.SaveChangesAsync(ct);
 
         _logger.LogInformation(
