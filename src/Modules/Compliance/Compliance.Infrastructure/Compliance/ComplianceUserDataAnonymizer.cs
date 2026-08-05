@@ -28,6 +28,7 @@ public class ComplianceUserDataAnonymizer(
         {
             // 1. Anonymize DataSubjectRequests
             var dsrsUpdated = await context.DataSubjectRequests
+                .IgnoreQueryFilters()
                 .Where(d => d.SubjectId == subjectId && d.SubjectType == domainSubjectType && !d.SubjectEmail.StartsWith("ANONYMIZED-"))
                 .ExecuteUpdateAsync(s => s
                     .SetProperty(d => d.SubjectEmail, $"{anonymizedToken}@anonymized.invalid")
@@ -38,6 +39,7 @@ public class ComplianceUserDataAnonymizer(
 
             // 2. Anonymize ConsentRecords
             var consentsUpdated = await context.ConsentRecords
+                .IgnoreQueryFilters()
                 .Where(c => c.SubjectId == subjectId && c.SubjectType == domainSubjectType && c.IpAddress != null && !c.IpAddress.StartsWith("ANONYMIZED"))
                 .ExecuteUpdateAsync(s => s
                     .SetProperty(c => c.IpAddress, "ANONYMIZED")
@@ -71,6 +73,7 @@ public class ComplianceUserDataAnonymizer(
                 if (expiryAction.Equals("Anonymize", StringComparison.OrdinalIgnoreCase))
                 {
                     var consentsUpdated = await context.ConsentRecords
+                        .IgnoreQueryFilters()
                         .Where(c => c.TenantId == tenantId && c.RecordedAt < cutoffDate && c.IpAddress != null && !c.IpAddress.StartsWith("ANONYMIZED"))
                         .ExecuteUpdateAsync(s => s
                             .SetProperty(c => c.IpAddress, "ANONYMIZED")
