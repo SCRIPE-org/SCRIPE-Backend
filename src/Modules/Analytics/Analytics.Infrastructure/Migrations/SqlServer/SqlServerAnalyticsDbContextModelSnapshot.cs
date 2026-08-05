@@ -111,7 +111,7 @@ namespace Analytics.Infrastructure.Migrations.SqlServer
                         .IsUnique()
                         .HasFilter("[TenantId] IS NOT NULL");
 
-                    b.ToTable("AnalyticsDailyMetrics", (string)null);
+                    b.ToTable("AnalyticsDailyMetrics");
                 });
 
             modelBuilder.Entity("Analytics.Domain.Entities.AnalyticsEvent", b =>
@@ -224,11 +224,13 @@ namespace Analytics.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("SubjectEntityTypeKey", "SubjectEntityId");
 
-                    b.HasIndex("TenantId", "IdempotencyKey");
+                    b.HasIndex("TenantId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasFilter("[TenantId] IS NOT NULL AND [IdempotencyKey] IS NOT NULL");
 
                     b.HasIndex("TenantId", "EventName", "OccurredAt");
 
-                    b.ToTable("AnalyticsEvents", (string)null);
+                    b.ToTable("AnalyticsEvents");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.InboxMessage", b =>
@@ -251,7 +253,7 @@ namespace Analytics.Infrastructure.Migrations.SqlServer
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_InboxMessages_ProcessedOn");
 
-                    b.ToTable("InboxMessages", null, t =>
+                    b.ToTable("InboxMessages", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -296,7 +298,7 @@ namespace Analytics.Infrastructure.Migrations.SqlServer
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("OutboxMessages", null, t =>
+                    b.ToTable("OutboxMessages", t =>
                         {
                             t.ExcludeFromMigrations();
                         });

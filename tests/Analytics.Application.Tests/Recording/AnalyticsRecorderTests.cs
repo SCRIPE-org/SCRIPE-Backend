@@ -6,7 +6,10 @@ using Analytics.Domain.Entities;
 using Analytics.Domain.Interfaces;
 using Analytics.Infrastructure.Recording;
 using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 
 namespace Analytics.Application.Tests.Recording;
 
@@ -18,13 +21,23 @@ public sealed class AnalyticsRecorderTests
     private readonly IEntityTypeRegistry _entityTypes = Substitute.For<IEntityTypeRegistry>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
+    private readonly ILogger<AnalyticsRecorder> _logger = Substitute.For<ILogger<AnalyticsRecorder>>();
     private readonly AnalyticsRecorder _recorder;
 
     public AnalyticsRecorderTests()
     {
         _recorder = new AnalyticsRecorder(
-            _events, _metrics, _unitOfWork, _entityTypes, _currentUser, _l);
+            _events, _metrics, _unitOfWork, _entityTypes, _currentUser, _l, _logger);
     }
+
+    /// <summary>
+    /// Builds a <see cref="DbUpdateException"/> whose <see cref="Exception.InnerException"/>
+    /// message matches <c>AnalyticsRecorder</c>'s cross-provider unique-violation heuristic,
+    /// so the "when" catch filter on <see cref="AnalyticsRecorder.RecordAsync"/> actually
+    /// triggers, the same way a real SqlException/PostgresException/OracleException would.
+    /// </summary>
+    private static DbUpdateException UniqueViolation(string message = "Violation of UNIQUE KEY constraint") =>
+        new(message, new InvalidOperationException(message));
 
     private static RecordAnalyticsEvent ValidEvent(
         string name = "booking.created",
@@ -245,7 +258,8 @@ public sealed class AnalyticsRecorderTests
         var unitOfWork = Substitute.For<IAnalyticsUnitOfWork>();
         var entityTypes = Substitute.For<IEntityTypeRegistry>();
         var localizer = Substitute.For<ILocalizer>();
-        return new AnalyticsRecorder(events, metrics, unitOfWork, entityTypes, currentUser, localizer);
+        var logger = Substitute.For<ILogger<AnalyticsRecorder>>();
+        return new AnalyticsRecorder(events, metrics, unitOfWork, entityTypes, currentUser, localizer, logger);
     }
 
     [Fact]
@@ -320,5 +334,90 @@ public sealed class AnalyticsRecorderTests
         await recorder.RecordAsync(ValidEvent(idempotencyKey: "k-123"), CancellationToken.None);
 
         await events.DidNotReceive().GetByIdempotencyKeyAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    // -- Concurrent-write race regression tests (idempotency-key race / daily-bucket
+    // race, both proven by the Analytics forensic audit §2/§3 and fixed by adding a
+    // real DB unique index on (TenantId, IdempotencyKey) plus a catch around
+    // SaveChangesAsync in RecordAsync) -----------------------------------------------
+
+    [Fact]
+    public async Task RecordAsync_RecoversIdempotently_WhenConcurrentInsertWinsTheIdempotencyKeyRace()
+    {
+        // AnalyticsEventConfiguration's (TenantId, IdempotencyKey) index is now a real,
+        // DB-enforced unique constraint (filtered WHERE IdempotencyKey IS NOT NULL).
+        // Two truly concurrent RecordAsync calls for the same key can both pass the
+        // sequential GetByIdempotencyKeyAsync pre-check above (both see "not found"),
+        // then race on SaveChangesAsync -- the loser must recover by returning the
+        // winner's id, exactly like the sequential idempotent-hit case, not propagate
+        // the resulting DbUpdateException.
+        _currentUser.EffectiveTenantId.Returns(Guid.NewGuid());
+        var winnerId = Guid.NewGuid();
+        var winner = new AnalyticsEvent { Id = winnerId, IdempotencyKey = "k-race" };
+
+        // Pre-check (before the insert attempt): nothing committed yet.
+        // Post-failure recovery lookup: the concurrent winner is now visible.
+        _events.GetByIdempotencyKeyAsync("k-race", Arg.Any<CancellationToken>())
+            .Returns((AnalyticsEvent?)null, winner);
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).ThrowsAsync(UniqueViolation());
+
+        var result = await _recorder.RecordAsync(ValidEvent(idempotencyKey: "k-race"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().Be(winnerId);
+    }
+
+    [Fact]
+    public async Task RecordAsync_DegradesGracefully_WhenDailyBucketRaceCausesUniqueViolation()
+    {
+        // FoldIntoDailyProjectionAsync's (TenantId, EventName, BucketDateUtc) unique
+        // index can be violated when a concurrent call creates today's bucket between
+        // our read and this SaveChangesAsync. Per D-25 ("a missed analytics event has
+        // no correctness or tenant-isolation consequence"), this must degrade
+        // gracefully -- never fail or propagate into the caller's own operation.
+        _currentUser.EffectiveTenantId.Returns(Guid.NewGuid());
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).ThrowsAsync(UniqueViolation());
+
+        var result = await _recorder.RecordAsync(ValidEvent(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().Be(Guid.Empty);
+    }
+
+    [Fact]
+    public async Task RecordAsync_DegradesGracefully_WhenIdempotencyKeySet_ButCollisionWasNotTheIdempotencyRace()
+    {
+        // A unique-violation can also be the daily-bucket race (item 5) even when the
+        // event happens to carry an idempotency key. If the post-failure recovery
+        // lookup still finds nothing, that rules out the idempotency race -- fall back
+        // to the same graceful degradation as the no-idempotency-key case, not an
+        // exception.
+        _currentUser.EffectiveTenantId.Returns(Guid.NewGuid());
+        _events.GetByIdempotencyKeyAsync("k-other", Arg.Any<CancellationToken>())
+            .Returns((AnalyticsEvent?)null);
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).ThrowsAsync(UniqueViolation());
+
+        var result = await _recorder.RecordAsync(ValidEvent(idempotencyKey: "k-other"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().Be(Guid.Empty);
+    }
+
+    [Fact]
+    public async Task RecordAsync_DoesNotSwallowUnrelatedDbUpdateExceptions()
+    {
+        // Only a genuine unique/duplicate-key violation may be treated as a benign
+        // race. Any other DbUpdateException (e.g. a real connectivity failure unrelated
+        // to either unique index) must still propagate -- silently swallowing it here
+        // would hide a real operational problem instead of surfacing it.
+        _currentUser.EffectiveTenantId.Returns(Guid.NewGuid());
+        var unrelatedFailure = new DbUpdateException(
+            "An error occurred while saving the entity changes.",
+            new Exception("A network-related or instance-specific error occurred while establishing a connection to SQL Server."));
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).ThrowsAsync(unrelatedFailure);
+
+        var act = async () => await _recorder.RecordAsync(ValidEvent(), CancellationToken.None);
+
+        await act.Should().ThrowAsync<DbUpdateException>();
     }
 }

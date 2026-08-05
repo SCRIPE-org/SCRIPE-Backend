@@ -223,7 +223,8 @@ namespace Analytics.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("SubjectEntityTypeKey", "SubjectEntityId");
 
-                    b.HasIndex("TenantId", "IdempotencyKey");
+                    b.HasIndex("TenantId", "IdempotencyKey")
+                        .IsUnique();
 
                     b.HasIndex("TenantId", "EventName", "OccurredAt");
 

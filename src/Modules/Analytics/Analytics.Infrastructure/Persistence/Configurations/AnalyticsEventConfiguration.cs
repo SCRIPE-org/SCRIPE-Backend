@@ -39,13 +39,20 @@ public class AnalyticsEventConfiguration : IEntityTypeConfiguration<AnalyticsEve
         // Subject lookups (all events about one host entity).
         builder.HasIndex(e => new { e.SubjectEntityTypeKey, e.SubjectEntityId });
 
-        // Idempotency lookup index (per tenant + key). NOT a DB unique constraint:
-        // a partial/filtered unique index (WHERE IdempotencyKey IS NOT NULL) is the
-        // only correct cross-provider form — SQL Server treats multiple NULLs as
-        // equal and would reject the many null-key events, while the filter syntax
-        // diverges per provider and would fork the shared model snapshot. Idempotency
-        // is therefore enforced in AnalyticsRecorder via a key lookup before insert;
-        // this index keeps that lookup fast.
-        builder.HasIndex(e => new { e.TenantId, e.IdempotencyKey });
+        // Idempotency uniqueness (per tenant + key), enforced at the DB level, not just
+        // by AnalyticsRecorder's check-then-insert (which is TOCTOU-vulnerable to two
+        // truly concurrent RecordAsync calls racing on the same key). Both TenantId and
+        // IdempotencyKey are nullable columns, so EF Core automatically generates the
+        // correct per-provider filtered form — "WHERE [TenantId] IS NOT NULL AND
+        // [IdempotencyKey] IS NOT NULL" on SqlServer/Oracle, no filter needed on
+        // PostgreSql (NULLs are already distinct there) — exactly the same mechanism
+        // already relied on for AnalyticsDailyMetricConfiguration's bucket uniqueness.
+        // Events recorded without an idempotency key (the common case) are unaffected;
+        // a repeated key for the same tenant now fails fast at the DB instead of only
+        // racing on the in-app lookup. AnalyticsRecorder.RecordAsync catches the
+        // resulting DbUpdateException on the losing insert and treats it as an expected,
+        // ignorable duplicate rather than an error.
+        builder.HasIndex(e => new { e.TenantId, e.IdempotencyKey })
+            .IsUnique();
     }
 }

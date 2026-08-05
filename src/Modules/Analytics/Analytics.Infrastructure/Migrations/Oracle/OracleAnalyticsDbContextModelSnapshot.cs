@@ -224,7 +224,9 @@ namespace Analytics.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("SubjectEntityTypeKey", "SubjectEntityId");
 
-                    b.HasIndex("TenantId", "IdempotencyKey");
+                    b.HasIndex("TenantId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasFilter("\"TENANT_ID\" IS NOT NULL AND \"IDEMPOTENCY_KEY\" IS NOT NULL");
 
                     b.HasIndex("TenantId", "EventName", "OccurredAt");
 

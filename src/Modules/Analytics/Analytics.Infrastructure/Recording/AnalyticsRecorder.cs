@@ -4,6 +4,8 @@ using Core.Application.Localization;
 using Analytics.Application.Abstractions;
 using Analytics.Domain.Entities;
 using Analytics.Domain.Interfaces;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Analytics.Infrastructure.Recording;
 
@@ -21,6 +23,7 @@ public sealed class AnalyticsRecorder : IAnalyticsRecorder
     private readonly IEntityTypeRegistry _entityTypes;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly ILogger<AnalyticsRecorder> _logger;
 
     public AnalyticsRecorder(
         IAnalyticsEventRepository events,
@@ -28,7 +31,8 @@ public sealed class AnalyticsRecorder : IAnalyticsRecorder
         IAnalyticsUnitOfWork unitOfWork,
         IEntityTypeRegistry entityTypes,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        ILogger<AnalyticsRecorder> logger)
     {
         _events = events;
         _metrics = metrics;
@@ -36,6 +40,7 @@ public sealed class AnalyticsRecorder : IAnalyticsRecorder
         _entityTypes = entityTypes;
         _currentUser = currentUser;
         _l = localizer;
+        _logger = logger;
     }
 
     public async Task<Result<Guid>> RecordAsync(RecordAnalyticsEvent evt, CancellationToken ct = default)
@@ -109,10 +114,74 @@ public sealed class AnalyticsRecorder : IAnalyticsRecorder
         await FoldIntoDailyProjectionAsync(entity, ct);
 
         // Single transaction: the event and its projection update commit together.
-        await _unitOfWork.SaveChangesAsync(ct);
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException dbEx) when (IsUniqueConstraintViolation(dbEx))
+        {
+            return await RecoverFromConcurrentWriteAsync(evt, dbEx, ct);
+        }
 
         return entity.Id;
     }
+
+    /// <summary>
+    /// Two benign, code-proven races can surface here as a unique-constraint violation
+    /// on <c>SaveChangesAsync</c> (Analytics forensic audit §2/§3):
+    /// <list type="bullet">
+    /// <item>a concurrent <see cref="RecordAsync"/> call carrying the same
+    /// <see cref="RecordAnalyticsEvent.IdempotencyKey"/> committed between our lookup
+    /// above and our insert — the (TenantId, IdempotencyKey) index is now a filtered
+    /// unique index, not just a lookup index; or</item>
+    /// <item>a concurrent call for the same (TenantId, EventName, BucketDateUtc) created
+    /// today's daily-projection bucket between <see cref="FoldIntoDailyProjectionAsync"/>'s
+    /// read and this <c>SaveChangesAsync</c> — the bucket's own unique index.</item>
+    /// </list>
+    /// Per D-25 ("a missed analytics event has no correctness or tenant-isolation
+    /// consequence", <see cref="IAnalyticsRecorder"/>), neither is allowed to propagate
+    /// into the calling module's own operation/transaction — this degrades gracefully
+    /// instead, the same contract <see cref="NoOpAnalyticsRecorder"/> already promises.
+    /// </summary>
+    private async Task<Result<Guid>> RecoverFromConcurrentWriteAsync(
+        RecordAnalyticsEvent evt, DbUpdateException dbEx, CancellationToken ct)
+    {
+        if (!string.IsNullOrWhiteSpace(evt.IdempotencyKey))
+        {
+            var existing = await _events.GetByIdempotencyKeyAsync(evt.IdempotencyKey, ct);
+            if (existing is not null)
+            {
+                // Idempotency-key race: the concurrent winner's row is the canonical
+                // one — same outcome as the sequential idempotent-hit path above.
+                return existing.Id;
+            }
+        }
+
+        // Daily-bucket race (or an idempotency race whose winner row isn't visible to
+        // this read yet): the event this call tried to record was not persisted — the
+        // whole SaveChanges batch (event insert + projection fold) rolled back
+        // together. Recording is best-effort; log and report a degraded, non-persisted
+        // id rather than failing the caller's own transaction/operation.
+        _logger.LogWarning(dbEx,
+            "Analytics event {EventName} (source {SourceModule}) was not recorded: a " +
+            "concurrent write collided with it (idempotency-key or daily-bucket race). " +
+            "The caller's own operation is unaffected.",
+            evt.EventName, evt.SourceModule);
+
+        return Guid.Empty;
+    }
+
+    /// <summary>
+    /// Cross-provider heuristic for "this <see cref="DbUpdateException"/> is a
+    /// unique/duplicate-key violation", as opposed to some other failure (connection
+    /// loss, truncated column, etc.) that must keep propagating rather than being
+    /// silently swallowed. Same message-content check already used for this exact
+    /// purpose elsewhere in the codebase (e.g. CreateCustomFieldCommandHandler.cs).
+    /// </summary>
+    private static bool IsUniqueConstraintViolation(DbUpdateException dbEx) =>
+        dbEx.InnerException?.Message.Contains("UNIQUE", StringComparison.OrdinalIgnoreCase) == true
+        || dbEx.InnerException?.Message.Contains("duplicate", StringComparison.OrdinalIgnoreCase) == true
+        || dbEx.InnerException?.Message.Contains("unique constraint", StringComparison.OrdinalIgnoreCase) == true;
 
     /// <summary>
     /// Read-or-create the (tenant, event name, UTC day) bucket and fold the event

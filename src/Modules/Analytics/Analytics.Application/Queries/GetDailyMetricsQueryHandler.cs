@@ -33,6 +33,17 @@ public sealed class GetDailyMetricsQueryHandler
             return Error.Validation(ErrorCodes.Range, _l["analytics.invalidDateRange"]);
         }
 
+        // Upper bound on range size (same 366-day/1-year cap used for date-range
+        // queries elsewhere in the codebase, e.g. GetMyTransactionsQueryHandler).
+        // AnalyticsDailyMetric is a daily rollup, so even the largest allowed range
+        // returns on the order of ~366 rows for one event name, not an unbounded result
+        // set — but an unbounded "from 2020 to 2099" query is still needless DB load an
+        // authenticated admin could otherwise trigger on demand.
+        if ((request.ToDateUtc - request.FromDateUtc).TotalDays > 366)
+        {
+            return Error.Validation(ErrorCodes.Range, _l["analytics.dateRangeTooLarge"]);
+        }
+
         var buckets = await _repository.GetRangeAsync(
             request.EventName, request.FromDateUtc.Date, request.ToDateUtc.Date, ct);
 
