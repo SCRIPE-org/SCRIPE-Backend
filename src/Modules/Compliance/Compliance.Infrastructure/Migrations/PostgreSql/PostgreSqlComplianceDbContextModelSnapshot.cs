@@ -1059,7 +1059,7 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("integer")
                         .HasColumnName("retention_days");
 
-                    b.Property<Guid>("TenantId")
+                    b.Property<Guid?>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
 
