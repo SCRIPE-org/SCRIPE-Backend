@@ -40,6 +40,9 @@ public sealed class AdminPermissionCache : IAdminPermissionCache
 
     private static string IsSystemProtectedKey(Guid adminId) => $"admin:{adminId}:is_system_protected";
 
+    // Process-wide (not per-admin) — the catalog's PlatformOnly flag set
+    private const string PlatformOnlyCodesKey = "catalog:platform_only_permission_codes";
+
     private MemoryCacheEntryOptions CreateCacheOptions()
     {
         var options = new MemoryCacheEntryOptions
@@ -173,6 +176,36 @@ public sealed class AdminPermissionCache : IAdminPermissionCache
         await LoadAndCacheAsync(adminId, ct);
 
         return _cache.TryGetValue(IsSystemProtectedKey(adminId), out bool loaded) && loaded;
+    }
+
+    public async Task<HashSet<string>> GetPlatformOnlyPermissionCodesAsync(
+        CancellationToken ct = default
+    )
+    {
+        if (
+            _cache.TryGetValue(PlatformOnlyCodesKey, out HashSet<string>? cached)
+            && cached != null
+        )
+            return cached;
+
+        try
+        {
+            using var scope = _serviceProvider.CreateScope();
+            var permissionRepository = scope.ServiceProvider.GetRequiredService<IPermissionRepository>();
+            var codes = await permissionRepository.GetPlatformOnlyCodesAsync(ct);
+
+            var result = new HashSet<string>(codes, StringComparer.OrdinalIgnoreCase);
+            _cache.Set(PlatformOnlyCodesKey, result, CreateCacheOptions());
+            return result;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to load PlatformOnly permission codes from DB");
+            // Fail closed is not possible here without knowing the caller's intent;
+            // an empty set simply means the defense-in-depth check is skipped this
+            // request — the primary grant-time PlatformOnly filter is unaffected.
+            return [];
+        }
     }
 
     public void PrimeCache(

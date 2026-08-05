@@ -201,4 +201,14 @@ public class PermissionsController : ControllerBase
         var isProtected = await _permissionCache.GetIsSystemProtectedAdminAsync(adminId, ct);
         return Ok(isProtected);
     }
+
+    [HttpGet("internal/platform-only-codes")]
+    [AllowAnonymous]
+    [InternalServiceOnly]
+    [ApiExplorerSettings(IgnoreApi = true)]
+    public async Task<IActionResult> GetPlatformOnlyCodes(CancellationToken ct)
+    {
+        var codes = await _permissionCache.GetPlatformOnlyPermissionCodesAsync(ct);
+        return Ok(codes);
+    }
 }

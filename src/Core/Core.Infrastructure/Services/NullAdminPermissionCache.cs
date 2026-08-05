@@ -37,6 +37,10 @@ public sealed class NullAdminPermissionCache : IAdminPermissionCache
         CancellationToken ct = default
     ) => Task.FromResult(false);
 
+    public Task<HashSet<string>> GetPlatformOnlyPermissionCodesAsync(
+        CancellationToken ct = default
+    ) => Task.FromResult(new HashSet<string>());
+
     public void PrimeCache(
         Guid adminId,
         IReadOnlyList<string> roles,

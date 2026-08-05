@@ -54,10 +54,29 @@ public class PermissionAuthorizationHandler : AuthorizationHandler<PermissionReq
 
         var permissions = await _permissionCache.GetPermissionsAsync(adminId);
 
-        if (permissions.Contains(requirement.Permission))
+        if (!permissions.Contains(requirement.Permission))
         {
-            context.Succeed(requirement);
+            return;
         }
+
+        // Defense-in-depth: TenantPermissionManager already refuses to GRANT a PlatformOnly
+        // permission to a tenant-scoped role, but that is a grant-time filter only — it does
+        // nothing for a role that already carries a stale grant from before that filter existed
+        // (the exact scenario this codebase's own Master Ledger records as needing a manual
+        // per-tenant ResyncTenantPermissionsCommand run, not something enforced automatically).
+        // Re-checking here closes that gap categorically instead of depending on every tenant
+        // having already been resynced.
+        var platformOnlyCodes = await _permissionCache.GetPlatformOnlyPermissionCodesAsync();
+        if (platformOnlyCodes.Contains(requirement.Permission))
+        {
+            var tenantIdClaim = context.User.FindFirst("tenantId")?.Value;
+            if (!string.IsNullOrEmpty(tenantIdClaim))
+            {
+                return;
+            }
+        }
+
+        context.Succeed(requirement);
     }
 }
 

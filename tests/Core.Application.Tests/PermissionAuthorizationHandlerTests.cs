@@ -16,6 +16,9 @@ public class PermissionAuthorizationHandlerTests
     public PermissionAuthorizationHandlerTests()
     {
         _sut = new PermissionAuthorizationHandler(_permissionCache);
+        // Default: catalog has no PlatformOnly permissions. Tests targeting that
+        // defense-in-depth check override this explicitly.
+        _permissionCache.GetPlatformOnlyPermissionCodesAsync().Returns(new HashSet<string>());
     }
 
     private static AuthorizationHandlerContext BuildContext(string permission, Guid adminId, Guid tenantId)
@@ -25,6 +28,21 @@ public class PermissionAuthorizationHandlerTests
             new Claim("admin", "true"),
             new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
             new Claim("tenantId", tenantId.ToString())
+        };
+        var identity = new ClaimsIdentity(claims, "TestAuth");
+        var principal = new ClaimsPrincipal(identity);
+        var requirement = new PermissionRequiredAttribute(permission);
+        return new AuthorizationHandlerContext(new[] { requirement }, principal, null);
+    }
+
+    /// <summary>Platform-scoped caller: no "tenantId" claim at all (matches how a real
+    /// TenantId==null admin's token is issued — see AdminSecurityService.ExtractTokenData).</summary>
+    private static AuthorizationHandlerContext BuildPlatformScopedContext(string permission, Guid adminId)
+    {
+        var claims = new[]
+        {
+            new Claim("admin", "true"),
+            new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
         };
         var identity = new ClaimsIdentity(claims, "TestAuth");
         var principal = new ClaimsPrincipal(identity);
@@ -111,5 +129,45 @@ public class PermissionAuthorizationHandlerTests
 
         context.HasSucceeded.Should().BeFalse();
         await _permissionCache.DidNotReceive().GetPermissionsAsync(Arg.Any<Guid>());
+    }
+
+    /// <summary>
+    /// Defense-in-depth regression test for S5-P0-2: TenantPermissionManager already refuses to
+    /// GRANT a PlatformOnly permission to a tenant-scoped role, but that's a grant-time filter
+    /// only — it does nothing for a role that already carries a stale pre-fix grant. This proves
+    /// the authorization handler itself now also refuses a PlatformOnly permission for any caller
+    /// that carries a "tenantId" claim, even when that permission is (wrongly) present in their
+    /// cached permission set.
+    /// </summary>
+    [Fact]
+    public async Task HandleRequirementAsync_WhenPlatformOnlyPermissionInCache_ButCallerIsTenantScoped_ShouldNotSucceed()
+    {
+        var tenantId = Guid.NewGuid();
+        var adminId = Guid.NewGuid();
+        var context = BuildContext("billing.manage", adminId, tenantId);
+        _permissionCache.GetPermissionsAsync(adminId).Returns(new HashSet<string> { "billing.manage" });
+        _permissionCache.GetPlatformOnlyPermissionCodesAsync().Returns(new HashSet<string> { "billing.manage" });
+
+        await _sut.HandleAsync(context);
+
+        context.HasSucceeded.Should().BeFalse();
+    }
+
+    /// <summary>
+    /// Same PlatformOnly permission, but the caller has no "tenantId" claim at all — a genuine
+    /// platform-level admin. Must still succeed; the defense-in-depth check must not become a
+    /// blanket denial of PlatformOnly permissions.
+    /// </summary>
+    [Fact]
+    public async Task HandleRequirementAsync_WhenPlatformOnlyPermissionInCache_AndCallerIsPlatformScoped_ShouldSucceed()
+    {
+        var adminId = Guid.NewGuid();
+        var context = BuildPlatformScopedContext("billing.manage", adminId);
+        _permissionCache.GetPermissionsAsync(adminId).Returns(new HashSet<string> { "billing.manage" });
+        _permissionCache.GetPlatformOnlyPermissionCodesAsync().Returns(new HashSet<string> { "billing.manage" });
+
+        await _sut.HandleAsync(context);
+
+        context.HasSucceeded.Should().BeTrue();
     }
 }

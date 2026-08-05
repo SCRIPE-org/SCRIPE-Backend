@@ -55,4 +55,9 @@ public interface IPermissionRepository : IRepository<Permission, Guid>
         IEnumerable<string> codes,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Get dot-separated codes ("resource.action") for every permission flagged PlatformOnly.
+    /// </summary>
+    Task<IReadOnlyList<string>> GetPlatformOnlyCodesAsync(CancellationToken ct = default);
 }

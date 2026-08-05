@@ -133,4 +133,14 @@ public class PermissionRepository : Repository<Permission, Guid>, IPermissionRep
 
         return ids;
     }
+
+    public async Task<IReadOnlyList<string>> GetPlatformOnlyCodesAsync(
+        CancellationToken ct = default
+    )
+    {
+        return await AsNoTracking()
+            .Where(p => p.PlatformOnly && !p.IsDeleted)
+            .Select(p => p.Resource + "." + p.Action)
+            .ToListAsync(ct);
+    }
 }
