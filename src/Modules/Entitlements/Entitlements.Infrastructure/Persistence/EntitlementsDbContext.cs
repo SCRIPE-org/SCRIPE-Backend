@@ -99,5 +99,47 @@ public abstract class EntitlementsDbContext : BaseDbContext
         base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(EntitlementsDbContext).Assembly);
         ApplyTenantFilters(modelBuilder);
+        ApplyProviderSpecificIndexFilters(modelBuilder);
+    }
+
+    /// <summary>
+    /// Applies the "active"/"not deleted" scoping for two unique indexes whose filter text
+    /// cannot be a single provider-agnostic string (see remarks on GatewayPriceMappingConfiguration
+    /// and TenantPaymentGatewayConfiguration). Runs after DatabaseConventions has already renamed
+    /// columns for the active provider (PascalCase on SqlServer, snake_case on PostgreSql,
+    /// UPPERCASE on Oracle — see DatabaseConventions.ApplyConventions, invoked from
+    /// BaseDbContext.OnModelCreating before this method runs), so each branch below references
+    /// the column name as it actually exists for that provider.
+    /// Oracle intentionally gets no filter: BaseDbContext already avoids IsDeleted-based global
+    /// query filters because "the Oracle EF Core provider has issues with boolean handling in
+    /// query filters", and this module's EditionPromotionConfiguration / Identity's
+    /// WebhookDeliveryLogConfiguration both document that Oracle doesn't support filtered
+    /// indexes either. The index still exists for Oracle — it just applies to all rows,
+    /// including soft-deleted/inactive ones, so reusing a key after delete/deactivation on
+    /// Oracle requires clearing out the old row first.
+    /// </summary>
+    private void ApplyProviderSpecificIndexFilters(ModelBuilder modelBuilder)
+    {
+        if (Provider == DatabaseProvider.SqlServer)
+        {
+            modelBuilder.Entity<GatewayPriceMapping>()
+                .HasIndex(m => new { m.EditionPriceId, m.Gateway })
+                .HasFilter("\"IsActive\" = 1");
+
+            modelBuilder.Entity<TenantPaymentGateway>()
+                .HasIndex(e => new { e.TenantId, e.Gateway })
+                .HasFilter("\"IsDeleted\" = 0");
+        }
+        else if (Provider == DatabaseProvider.PostgreSql)
+        {
+            modelBuilder.Entity<GatewayPriceMapping>()
+                .HasIndex(m => new { m.EditionPriceId, m.Gateway })
+                .HasFilter("\"is_active\" = true");
+
+            modelBuilder.Entity<TenantPaymentGateway>()
+                .HasIndex(e => new { e.TenantId, e.Gateway })
+                .HasFilter("\"is_deleted\" = false");
+        }
+        // DatabaseProvider.Oracle: left unfiltered — see remarks above.
     }
 }

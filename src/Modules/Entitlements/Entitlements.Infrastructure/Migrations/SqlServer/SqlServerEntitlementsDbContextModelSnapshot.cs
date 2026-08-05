@@ -42,7 +42,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_InboxMessages_ProcessedOn");
 
-                    b.ToTable("InboxMessages", null, t =>
+                    b.ToTable("InboxMessages", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -87,7 +87,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("OutboxMessages", null, t =>
+                    b.ToTable("OutboxMessages", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -188,7 +188,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("IsDeleted");
 
-                    b.ToTable("AnalyticsReportPreferences", (string)null);
+                    b.ToTable("AnalyticsReportPreferences");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.AnalyticsSnapshot", b =>
@@ -361,7 +361,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasIndex("TenantId", "Month")
                         .IsUnique();
 
-                    b.ToTable("AnalyticsSnapshots", (string)null);
+                    b.ToTable("AnalyticsSnapshots");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.CommissionChargeAttempt", b =>
@@ -372,8 +372,8 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnName("Id");
 
                     b.Property<decimal>("Amount")
-                        .HasPrecision(18, 3)
-                        .HasColumnType("decimal(18,3)")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)")
                         .HasColumnName("Amount");
 
                     b.Property<DateTime?>("ChargeStartedAt")
@@ -499,7 +499,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("Status", "ChargeStartedAt");
 
-                    b.ToTable("CommissionChargeAttempts", (string)null);
+                    b.ToTable("CommissionChargeAttempts");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.CommissionInvoice", b =>
@@ -523,6 +523,11 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)")
                         .HasColumnName("ChargeGatewayTxId");
+
+                    b.Property<Guid>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("ConcurrencyStamp");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2")
@@ -636,7 +641,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId", "Status");
 
-                    b.ToTable("CommissionInvoices", (string)null);
+                    b.ToTable("CommissionInvoices");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.CommissionLedgerEntry", b =>
@@ -749,7 +754,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId", "Status");
 
-                    b.ToTable("CommissionLedgerEntries", (string)null);
+                    b.ToTable("CommissionLedgerEntries");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.ConnectPlatformSettings", b =>
@@ -821,7 +826,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("IsDeleted");
 
-                    b.ToTable("ConnectPlatformSettings", (string)null);
+                    b.ToTable("ConnectPlatformSettings");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.DunningNotification", b =>
@@ -1075,7 +1080,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasIndex("Name")
                         .IsUnique();
 
-                    b.ToTable("Editions", (string)null);
+                    b.ToTable("Editions");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.EditionCategory", b =>
@@ -1171,7 +1176,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("SortOrder");
 
-                    b.ToTable("EditionCategories", (string)null);
+                    b.ToTable("EditionCategories");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.EditionFeature", b =>
@@ -1265,7 +1270,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasIndex("EditionId", "FeatureId")
                         .IsUnique();
 
-                    b.ToTable("EditionFeatures", (string)null);
+                    b.ToTable("EditionFeatures");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.EditionPrice", b =>
@@ -1347,7 +1352,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasIndex("EditionId", "Currency", "BillingCycle")
                         .IsUnique();
 
-                    b.ToTable("EditionPrices", (string)null);
+                    b.ToTable("EditionPrices");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.EditionPromotion", b =>
@@ -1514,7 +1519,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .IsUnique()
                         .HasFilter("[PromoCode] IS NOT NULL");
 
-                    b.ToTable("EditionPromotions", (string)null);
+                    b.ToTable("EditionPromotions");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.EditionVersion", b =>
@@ -1626,7 +1631,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasIndex("EditionId", "VersionNumber")
                         .IsUnique();
 
-                    b.ToTable("EditionVersions", (string)null);
+                    b.ToTable("EditionVersions");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.Feature", b =>
@@ -1746,7 +1751,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasIndex("Name")
                         .IsUnique();
 
-                    b.ToTable("Features", (string)null);
+                    b.ToTable("Features");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.GatewayPriceMapping", b =>
@@ -1832,9 +1837,9 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("EditionPriceId", "Gateway")
                         .IsUnique()
-                        .HasFilter("[IsActive] = 1");
+                        .HasFilter("\"IsActive\" = 1");
 
-                    b.ToTable("GatewayPriceMappings", (string)null);
+                    b.ToTable("GatewayPriceMappings");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.Invoice", b =>
@@ -1978,7 +1983,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("Invoices", (string)null);
+                    b.ToTable("Invoices");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.InvoiceLineItem", b =>
@@ -2055,7 +2060,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("IsDeleted");
 
-                    b.ToTable("InvoiceLineItems", (string)null);
+                    b.ToTable("InvoiceLineItems");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.LeadActivity", b =>
@@ -2110,7 +2115,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("LeadId", "OccurredAt");
 
-                    b.ToTable("LeadActivities", (string)null);
+                    b.ToTable("LeadActivities");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.LeadCommunicationLog", b =>
@@ -2231,7 +2236,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("SentByAdminId");
 
-                    b.ToTable("LeadCommunicationLogs", (string)null);
+                    b.ToTable("LeadCommunicationLogs");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.OnboardingAnswerOption", b =>
@@ -2336,7 +2341,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasIndex("OnboardingQuestionId", "Value")
                         .IsUnique();
 
-                    b.ToTable("OnboardingAnswerOptions", (string)null);
+                    b.ToTable("OnboardingAnswerOptions");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.OnboardingAnswerOptionCondition", b =>
@@ -2413,7 +2418,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("IsDeleted");
 
-                    b.ToTable("OnboardingAnswerOptionConditions", (string)null);
+                    b.ToTable("OnboardingAnswerOptionConditions");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.OnboardingQuestion", b =>
@@ -2544,7 +2549,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("SortOrder");
 
-                    b.ToTable("OnboardingQuestions", (string)null);
+                    b.ToTable("OnboardingQuestions");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.OperationalAlert", b =>
@@ -2646,7 +2651,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("Type");
 
-                    b.ToTable("OperationalAlerts", (string)null);
+                    b.ToTable("OperationalAlerts");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.OverrideCostAdjustment", b =>
@@ -2714,7 +2719,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasIndex("OverrideId")
                         .IsUnique();
 
-                    b.ToTable("OverrideCostAdjustments", (string)null);
+                    b.ToTable("OverrideCostAdjustments");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.PaymentTransaction", b =>
@@ -2834,7 +2839,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("PaymentTransactions", (string)null);
+                    b.ToTable("PaymentTransactions");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.PaymobEventLog", b =>
@@ -2929,7 +2934,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("Status", "ProcessedAt");
 
-                    b.ToTable("PaymobEventLogs", (string)null);
+                    b.ToTable("PaymobEventLogs");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.PendingSignupSession", b =>
@@ -3051,7 +3056,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("Status", "ModifiedAt", "CreatedAt");
 
-                    b.ToTable("PendingSignupSessions", (string)null);
+                    b.ToTable("PendingSignupSessions");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.PlatformCommission", b =>
@@ -3187,7 +3192,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId", "CreatedAt");
 
-                    b.ToTable("PlatformCommissions", (string)null);
+                    b.ToTable("PlatformCommissions");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.PlatformLead", b =>
@@ -3327,7 +3332,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("Email", "CompanyName", "RequestedAt");
 
-                    b.ToTable("PlatformLeads", (string)null);
+                    b.ToTable("PlatformLeads");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.PromotionRedemption", b =>
@@ -3386,7 +3391,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("PromotionId", "EmailHash");
 
-                    b.ToTable("PromotionRedemptions", (string)null);
+                    b.ToTable("PromotionRedemptions");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.QuotaCounter", b =>
@@ -3476,7 +3481,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("PoolRootTenantId", "ResourceType", "IsDeleted");
 
-                    b.ToTable("QuotaCounters", (string)null);
+                    b.ToTable("QuotaCounters");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.RecommendationRule", b =>
@@ -3581,7 +3586,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("RecommendedEditionId");
 
-                    b.ToTable("RecommendationRules", (string)null);
+                    b.ToTable("RecommendationRules");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.RecurringBillingAttempt", b =>
@@ -3728,7 +3733,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("Gateway", "Status", "ChargeStartedAt");
 
-                    b.ToTable("RecurringBillingAttempts", (string)null);
+                    b.ToTable("RecurringBillingAttempts");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.SignupContentSettings", b =>
@@ -3792,7 +3797,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasIndex("Key")
                         .IsUnique();
 
-                    b.ToTable("SignupContentSettings", (string)null);
+                    b.ToTable("SignupContentSettings");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.SignupCustomerLogo", b =>
@@ -3878,7 +3883,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("SortOrder");
 
-                    b.ToTable("SignupCustomerLogos", (string)null);
+                    b.ToTable("SignupCustomerLogos");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.SignupSessionAnswer", b =>
@@ -3956,7 +3961,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasIndex("SignupSessionRef", "QuestionKey")
                         .IsUnique();
 
-                    b.ToTable("SignupSessionAnswers", (string)null);
+                    b.ToTable("SignupSessionAnswers");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.SignupTrustMark", b =>
@@ -4058,7 +4063,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("SortOrder");
 
-                    b.ToTable("SignupTrustMarks", (string)null);
+                    b.ToTable("SignupTrustMarks");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.SignupWelcomeContent", b =>
@@ -4174,7 +4179,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasIndex("Key")
                         .IsUnique();
 
-                    b.ToTable("SignupWelcomeContents", (string)null);
+                    b.ToTable("SignupWelcomeContents");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.StripeEventLog", b =>
@@ -4269,7 +4274,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("Status", "ProcessedAt");
 
-                    b.ToTable("StripeEventLogs", (string)null);
+                    b.ToTable("StripeEventLogs");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantFeatureDefinition", b =>
@@ -4371,7 +4376,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasIndex("TenantId", "Key")
                         .IsUnique();
 
-                    b.ToTable("TenantFeatureDefinitions", (string)null);
+                    b.ToTable("TenantFeatureDefinitions");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantFeatureOverride", b =>
@@ -4448,7 +4453,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasIndex("TenantId", "FeatureId")
                         .IsUnique();
 
-                    b.ToTable("TenantFeatureOverrides", (string)null);
+                    b.ToTable("TenantFeatureOverrides");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantPaymentGateway", b =>
@@ -4554,7 +4559,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .IsUnique()
                         .HasFilter("\"IsDeleted\" = 0");
 
-                    b.ToTable("TenantPaymentGateways", (string)null);
+                    b.ToTable("TenantPaymentGateways");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantPlan", b =>
@@ -4743,7 +4748,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId", "SortOrder");
 
-                    b.ToTable("TenantPlans", (string)null);
+                    b.ToTable("TenantPlans");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantPlanFeature", b =>
@@ -4797,7 +4802,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasIndex("TenantPlanId", "TenantFeatureDefinitionId")
                         .IsUnique();
 
-                    b.ToTable("TenantPlanFeatures", (string)null);
+                    b.ToTable("TenantPlanFeatures");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantPlanPrice", b =>
@@ -4872,7 +4877,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasIndex("TenantPlanId", "Currency", "BillingCycle")
                         .IsUnique();
 
-                    b.ToTable("TenantPlanPrices", (string)null);
+                    b.ToTable("TenantPlanPrices");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantPlanPromotion", b =>
@@ -4993,7 +4998,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasIndex("TenantId", "Code")
                         .IsUnique();
 
-                    b.ToTable("TenantPlanPromotions", (string)null);
+                    b.ToTable("TenantPlanPromotions");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantPlanVersion", b =>
@@ -5092,7 +5097,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasIndex("TenantPlanId", "VersionNumber")
                         .IsUnique();
 
-                    b.ToTable("TenantPlanVersions", (string)null);
+                    b.ToTable("TenantPlanVersions");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantStripeAccount", b =>
@@ -5221,7 +5226,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasIndex("TenantId")
                         .IsUnique();
 
-                    b.ToTable("TenantStripeAccounts", (string)null);
+                    b.ToTable("TenantStripeAccounts");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantSubscription", b =>
@@ -5456,7 +5461,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId", "Type", "Status");
 
-                    b.ToTable("TenantSubscriptions", (string)null);
+                    b.ToTable("TenantSubscriptions");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TrialNotification", b =>
@@ -5535,7 +5540,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasIndex("SubscriptionId", "Stage")
                         .IsUnique();
 
-                    b.ToTable("TrialNotifications", (string)null);
+                    b.ToTable("TrialNotifications");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TrialSnapshot", b =>
@@ -5765,7 +5770,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("UserId", "TenantId", "Status");
 
-                    b.ToTable("UserSubscriptions", (string)null);
+                    b.ToTable("UserSubscriptions");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.CommissionChargeAttempt", b =>

@@ -372,8 +372,8 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("id");
 
                     b.Property<decimal>("Amount")
-                        .HasPrecision(18, 3)
-                        .HasColumnType("numeric(18,3)")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
                         .HasColumnName("amount");
 
                     b.Property<DateTime?>("ChargeStartedAt")
@@ -523,6 +523,11 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("charge_gateway_tx_id");
+
+                    b.Property<Guid>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("concurrency_stamp");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -1831,7 +1836,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("EditionPriceId", "Gateway")
                         .IsUnique()
-                        .HasFilter("[IsActive] = 1");
+                        .HasFilter("\"is_active\" = true");
 
                     b.ToTable("gateway_price_mappings");
                 });
@@ -4550,7 +4555,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "Gateway")
                         .IsUnique()
-                        .HasFilter("\"IsDeleted\" = 0");
+                        .HasFilter("\"is_deleted\" = false");
 
                     b.ToTable("tenant_payment_gateways");
                 });

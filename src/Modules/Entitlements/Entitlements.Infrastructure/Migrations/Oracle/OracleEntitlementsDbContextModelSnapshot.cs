@@ -372,8 +372,8 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnName("ID");
 
                     b.Property<decimal>("Amount")
-                        .HasPrecision(18, 3)
-                        .HasColumnType("DECIMAL(18,3)")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("DECIMAL(18,4)")
                         .HasColumnName("AMOUNT");
 
                     b.Property<DateTime?>("ChargeStartedAt")
@@ -523,6 +523,11 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasMaxLength(200)
                         .HasColumnType("VARCHAR2(200)")
                         .HasColumnName("CHARGE_GATEWAY_TX_ID");
+
+                    b.Property<Guid>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CONCURRENCY_STAMP");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
@@ -1831,8 +1836,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.HasIndex("GatewayProductId");
 
                     b.HasIndex("EditionPriceId", "Gateway")
-                        .IsUnique()
-                        .HasFilter("[IsActive] = 1");
+                        .IsUnique();
 
                     b.ToTable("GATEWAY_PRICE_MAPPINGS");
                 });
@@ -4551,8 +4555,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId", "Gateway")
-                        .IsUnique()
-                        .HasFilter("\"IsDeleted\" = 0");
+                        .IsUnique();
 
                     b.ToTable("TENANT_PAYMENT_GATEWAYS");
                 });
