@@ -41,7 +41,7 @@ public sealed class GetApiKeysQueryHandler : IRequestHandler<GetApiKeysQuery, Re
             x.Scopes,
             x.ExpiresAt,
             x.RevokedAt,
-            x.IsActive,
+            x.IsCurrentlyActive,
             x.CreatedAt
         )).ToList();
 

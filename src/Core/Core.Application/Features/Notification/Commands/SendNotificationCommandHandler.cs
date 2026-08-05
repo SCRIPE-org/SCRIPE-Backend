@@ -17,27 +17,37 @@ public sealed class SendNotificationCommandHandler : IRequestHandler<SendNotific
     private readonly INotificationService _notificationService;
     private readonly ILocalizer _l;
     private readonly ILogger<SendNotificationCommandHandler> _logger;
+    private readonly ICurrentUser _currentUser;
 
     public SendNotificationCommandHandler(
         INotificationService notificationService,
         ILocalizer localizer,
-        ILogger<SendNotificationCommandHandler> logger
+        ILogger<SendNotificationCommandHandler> logger,
+        ICurrentUser currentUser
     )
     {
         _notificationService = notificationService;
         _l = localizer;
         _logger = logger;
+        _currentUser = currentUser;
     }
 
     public async Task<Result> Handle(SendNotificationCommand request, CancellationToken cancellationToken)
     {
+        // Never trust a client-supplied TenantId for a tenant-scoped caller — force it to their
+        // own tenant so an ordinary admin cannot target another tenant's users (Target.Tenant) or
+        // stamp another tenant's id onto a User/Role-targeted notification. Only a platform-level
+        // caller (no TenantId of their own) may explicitly target/stamp an arbitrary tenant —
+        // needed for the legitimate "platform admin broadcasts to tenant X" use case.
+        var tenantId = _currentUser.TenantId ?? request.TenantId;
+
         await _notificationService.SendAsync(
             request.Title,
             request.Body,
             request.Type,
             request.Target,
             request.UserId,
-            request.TenantId,
+            tenantId,
             request.Category,
             request.ActionUrl,
             request.MetadataJson,

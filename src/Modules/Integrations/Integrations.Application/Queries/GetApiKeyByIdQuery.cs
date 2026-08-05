@@ -47,7 +47,7 @@ public sealed class GetApiKeyByIdQueryHandler : IRequestHandler<GetApiKeyByIdQue
 
         return Result<ApiKeyDetailResponse>.Success(new ApiKeyDetailResponse(
             _idEncryption.Encrypt(key.Id), key.Name, key.Description, key.Prefix, key.Scopes,
-            key.ExpiresAt, key.RevokedAt, key.IsActive, key.CreatedAt,
+            key.ExpiresAt, key.RevokedAt, key.IsCurrentlyActive, key.CreatedAt,
             key.RateLimitPerMinute, key.BurstAllowancePercent,
             key.MonthlyQuota, key.QuotaResetDay, key.AlertThresholdPercent,
             key.TotalHits, key.TotalSuccessHits, key.TotalFailureHits,

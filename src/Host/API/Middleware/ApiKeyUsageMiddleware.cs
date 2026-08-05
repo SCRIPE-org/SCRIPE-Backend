@@ -33,7 +33,7 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
         var apiKey = await db.Set<ApiKey>()
             .FirstOrDefaultAsync(k => k.KeyHash == keyHash && !k.IsDeleted);
 
-        if (apiKey == null || !apiKey.IsActive)
+        if (apiKey == null || !apiKey.IsCurrentlyActive)
         {
             context.Response.StatusCode = 401;
             context.Response.ContentType = "application/json";

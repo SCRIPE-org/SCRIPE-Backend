@@ -7,6 +7,9 @@ using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Microsoft.Extensions.Logging;
+// WebhookUrlPolicy lives directly in Core.Application.Features.Webhooks; a nested
+// namespace does not automatically see its parent's members in C#.
+using Core.Application.Features.Webhooks;
 
 namespace Core.Application.Features.Webhooks.Commands;
 
@@ -52,12 +55,12 @@ public sealed class CreateWebhookSubscriptionCommandHandler
                 new Error("Webhook.UrlRequired", "Webhook URL is required.")
             );
 
-        if (
-            !Uri.TryCreate(request.Url, UriKind.Absolute, out var uri)
-            || (uri.Scheme != "https" && uri.Scheme != "http")
-        )
+        if (!WebhookUrlPolicy.IsStructurallyValid(request.Url))
             return Result.Failure<WebhookSubscriptionResponse>(
-                new Error("Webhook.InvalidUrl", "Webhook URL must be a valid HTTP(S) URL.")
+                new Error(
+                    "Webhook.InvalidUrl",
+                    "Webhook URL must be a valid HTTPS URL (localhost and loopback addresses are not allowed)."
+                )
             );
 
         if (request.Events.Length == 0)

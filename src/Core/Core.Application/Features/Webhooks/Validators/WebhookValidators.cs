@@ -2,6 +2,10 @@ using System.Text.RegularExpressions;
 using Core.Application.Features.Webhooks.Commands;
 using FluentValidation;
 
+// WebhookUrlPolicy lives directly in Core.Application.Features.Webhooks; a nested
+// namespace does not automatically see its parent's members in C#.
+using Core.Application.Features.Webhooks;
+
 namespace Core.Application.Features.Webhooks.Validators;
 
 /// <summary>
@@ -20,7 +24,9 @@ public class CreateWebhookSubscriptionValidator : AbstractValidator<CreateWebhoo
     {
         RuleFor(x => x.Url)
             .NotEmpty().WithMessage("Webhook URL is required.")
-            .Must(BeValidHttpUrl).WithMessage("Webhook URL must be a valid HTTP or HTTPS URL.")
+            .Must(BeValidHttpUrl).WithMessage(
+                "Webhook URL must be a valid HTTPS URL (localhost and loopback addresses are not allowed)."
+            )
             .MaximumLength(2048);
 
         RuleFor(x => x.Description)
@@ -40,9 +46,7 @@ public class CreateWebhookSubscriptionValidator : AbstractValidator<CreateWebhoo
             .InclusiveBetween(1, 100).WithMessage("Max consecutive failures must be between 1 and 100.");
     }
 
-    private static bool BeValidHttpUrl(string url) =>
-        Uri.TryCreate(url, UriKind.Absolute, out var uri)
-        && (uri.Scheme == "https" || uri.Scheme == "http");
+    private static bool BeValidHttpUrl(string url) => WebhookUrlPolicy.IsStructurallyValid(url);
 }
 
 /// <summary>
@@ -60,7 +64,9 @@ public class UpdateWebhookSubscriptionValidator : AbstractValidator<UpdateWebhoo
         When(x => x.Url is not null, () =>
         {
             RuleFor(x => x.Url!)
-                .Must(BeValidHttpUrl).WithMessage("Webhook URL must be a valid HTTP or HTTPS URL.")
+                .Must(BeValidHttpUrl).WithMessage(
+                    "Webhook URL must be a valid HTTPS URL (localhost and loopback addresses are not allowed)."
+                )
                 .MaximumLength(2048);
         });
 
@@ -90,7 +96,5 @@ public class UpdateWebhookSubscriptionValidator : AbstractValidator<UpdateWebhoo
         });
     }
 
-    private static bool BeValidHttpUrl(string url) =>
-        Uri.TryCreate(url, UriKind.Absolute, out var uri)
-        && (uri.Scheme == "https" || uri.Scheme == "http");
+    private static bool BeValidHttpUrl(string url) => WebhookUrlPolicy.IsStructurallyValid(url);
 }

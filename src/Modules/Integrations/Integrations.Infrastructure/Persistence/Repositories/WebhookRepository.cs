@@ -206,7 +206,15 @@ public sealed class WebhookRepository : IWebhookRepository
     {
         var now = DateTime.UtcNow;
 
+        // WebhookRetryJob runs with no ambient tenant (CurrentTenantId resolves to null), so
+        // the ambient WebhookDeliveryLog tenant filter (via the owning subscription) would
+        // otherwise silently collapse this to global-scope subscriptions only, starving every
+        // real tenant's retries — the same "NEW-P0-4" shape already fixed once for the
+        // subscription lookup in this same job (see WebhookRetryJob.cs). This job re-derives
+        // and re-checks the subscription itself (via GetByIdIgnoreFiltersAsync) before acting,
+        // so bypassing here is safe.
         return await _db.WebhookDeliveryLogs
+            .IgnoreQueryFilters()
             .Where(l => l.Status == DeliveryStatus.Retrying && l.NextRetryAt != null && l.NextRetryAt <= now)
             .OrderBy(l => l.NextRetryAt) // Process oldest first
             .Take(batchSize)
@@ -338,9 +346,16 @@ public sealed class WebhookRepository : IWebhookRepository
         var totalAll = totalSuccess + totalFailed;
         var successRate = totalAll > 0 ? (double)totalSuccess / totalAll * 100 : 0;
 
-        // Last 24h stats from delivery logs
+        // Last 24h stats from delivery logs.
+        // IgnoreQueryFilters(): this method already does its OWN correct tenant scoping right
+        // below — Contains(tenantSubIds) when scoped, intentionally system-wide (every
+        // tenant's logs) when scopeTenantId is null for a system admin's platform health view.
+        // The ambient WebhookDeliveryLog filter (keyed off the CALLER's CurrentTenantId) would
+        // otherwise silently narrow the system-wide branch to global-scope subscriptions only
+        // — the same class of bug already fixed once for WebhookRetryJob (see
+        // GetDueRetriesAsync above) — so it must be bypassed here in both branches.
         var last24h = DateTime.UtcNow.AddHours(-24);
-        var logsQuery = _db.WebhookDeliveryLogs.AsNoTracking()
+        var logsQuery = _db.WebhookDeliveryLogs.AsNoTracking().IgnoreQueryFilters()
             .Where(l => l.CreatedAt >= last24h);
 
         // Scope logs to tenant's subscriptions
@@ -354,8 +369,9 @@ public sealed class WebhookRepository : IWebhookRepository
         var last24hDelivered = await logsQuery.CountAsync(l => l.IsSuccess, ct);
         var last24hFailed = last24hTotal - last24hDelivered;
 
-        // Dead-lettered and retrying counts (system-wide, not just last 24h)
-        var allLogsQuery = _db.WebhookDeliveryLogs.AsNoTracking();
+        // Dead-lettered and retrying counts (system-wide, not just last 24h) — same
+        // IgnoreQueryFilters() reasoning as logsQuery above.
+        var allLogsQuery = _db.WebhookDeliveryLogs.AsNoTracking().IgnoreQueryFilters();
         if (scopeTenantId.HasValue)
         {
             var tenantSubIds = await subsQuery.Select(s => s.Id).ToListAsync(ct);
@@ -388,8 +404,14 @@ public sealed class WebhookRepository : IWebhookRepository
         CancellationToken ct
     )
     {
+        // WebhookLogCleanupJob runs with no ambient tenant, so — same reasoning as
+        // GetDueRetriesAsync above — this must bypass the ambient WebhookDeliveryLog tenant
+        // filter or it would silently stop cleaning up every real tenant's old logs and only
+        // ever touch global-scope subscriptions' logs. This job's whole purpose is a
+        // system-wide sweep across every tenant, so bypassing here is correct, not just safe.
         // NEVER delete Retrying or DeadLettered — only Delivered and Pending (completed)
         return await _db.WebhookDeliveryLogs
+            .IgnoreQueryFilters()
             .Where(l => l.CreatedAt < cutoffDate
                        && l.Status != DeliveryStatus.Retrying
                        && l.Status != DeliveryStatus.DeadLettered)
