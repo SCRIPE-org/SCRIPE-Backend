@@ -381,7 +381,13 @@ namespace Media.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(500)")
                         .HasColumnName("Notes");
 
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("TenantId");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
 
                     b.ToTable("Medias");
                 });
