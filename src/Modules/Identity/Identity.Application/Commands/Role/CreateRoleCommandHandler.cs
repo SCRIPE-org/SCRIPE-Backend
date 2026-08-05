@@ -114,9 +114,10 @@ public sealed class CreateRoleCommandHandler : IRequestHandler<CreateRoleCommand
             );
             if (accessibleTenantIds != null)
             {
-                // If I have any restriction, I cannot create global roles
+                // Tenant-scope violation, not a role-priority one: this admin is
+                // restricted to specific tenants and global roles have no tenant.
                 return Error.Validation(
-                    ErrorCodes.RoleInsufficientPriority,
+                    ErrorCodes.TenantAccessDenied,
                     _l["role.insufficientPermissions"]
                 );
             }

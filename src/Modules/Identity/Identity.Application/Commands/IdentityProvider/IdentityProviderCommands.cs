@@ -7,6 +7,8 @@ namespace Identity.Application.Commands.IdentityProvider;
 
 /// <summary>
 /// Create a new identity provider. Returns encrypted ID.
+/// Gated by Identity.IdentityProviders.Enabled — without this, a tenant could register
+/// SSO regardless of edition entitlement (widens the SF-1 SSO auto-link blast radius).
 /// </summary>
 public sealed record CreateIdentityProviderCommand(
     string Name,
@@ -30,9 +32,11 @@ public sealed record CreateIdentityProviderCommand(
     string? ButtonColor,
     string? ButtonLabel,
     int DisplayOrder
-) : ICommand<string>, IWebhookEmitter, IInvalidatesCache
+) : ICommand<string>, IRequireFeature, IWebhookEmitter, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["IdentityProvider:"];
+
+    public string RequiredFeatureName => "Identity.IdentityProviders.Enabled";
 
     public string WebhookEventType => "identity_provider.created";
 }
