@@ -17,6 +17,7 @@ public sealed class CreateEmploymentRecordCommandHandler : IRequestHandler<Creat
     private readonly IEmploymentRecordRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IHrmsUnitOfWork _unitOfWork;
+    private readonly IStaffReader _staffReader;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
 
@@ -24,18 +25,45 @@ public sealed class CreateEmploymentRecordCommandHandler : IRequestHandler<Creat
         IEmploymentRecordRepository repository,
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
+        IStaffReader staffReader,
         ILocalizer localizer,
         ICurrentUser currentUser)
     {
         _repository = repository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
+        _staffReader = staffReader;
         _l = localizer;
         _currentUser = currentUser;
     }
 
     public async Task<Result<string>> Handle(CreateEmploymentRecordCommand request, CancellationToken ct)
     {
+        // F-18: StaffMemberId is a cross-entity reference -- still a plain string, not yet a
+        // Guid FK (the full string->Guid migration is a separate, larger work package). Decrypt
+        // it and validate it names a real StaffMember belonging to the caller's own tenant via
+        // IStaffReader (tenant-scoped, enumeration-safe: a foreign or non-existent id returns the
+        // identical NotFound) before trusting it, matching the pattern already established for
+        // StaffMember's own IdentityUserId reference (CreateStaffMemberCommandHandler). No tenant
+        // context (system-level creation) skips the existence check rather than inventing new
+        // behavior for that edge case.
+        var staffMemberId = _idEncryption.TryDecrypt(request.StaffMemberId);
+        if (staffMemberId is null || staffMemberId == Guid.Empty)
+        {
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("staffMember") }]);
+        }
+
+        if (_currentUser.TenantId.HasValue)
+        {
+            var staffResult = await _staffReader.GetByIdAsync(_currentUser.TenantId.Value, staffMemberId.Value, ct);
+            if (staffResult.IsFailure)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("staffMember"));
+            }
+        }
+
         var entity = new EmploymentRecord
         {
             TenantId = _currentUser.TenantId,

@@ -19,10 +19,15 @@ namespace Hrms.Application.Tests;
 /// 500 instead of the typed NotFound the handler already intends. Uses the REAL
 /// <see cref="IdEncryptionService"/>.
 ///
-/// NOTE: this covers ONLY the request.Id decode boundary. The StaffMemberId/
-/// OrganizationUnitId reference fields on Certification/EmploymentRecord/Qualification/
-/// StaffAssignment/StaffAvailability/StaffCompetency are a SEPARATE, more severe finding
-/// (typed string, never decrypted/validated at all) -- see ledger F-19, not fixed here.
+/// NOTE: this covers ONLY the request.Id decode boundary -- these tests always supply an
+/// invalid request.Id, which short-circuits the handler before it ever reaches the
+/// StaffMemberId reassignment check, so the placeholder "staff-encrypted-id"/
+/// "org-unit-encrypted-id" literals below are never actually decrypted here. StaffMemberId
+/// reassignment validation (F-18) is now fixed and covered separately per-entity in
+/// Commands/Create*CommandHandlerTests.cs and Commands/Update*CommandHandlerTests.cs
+/// (decrypt + IStaffReader existence/tenant check). OrganizationUnitId (StaffAssignment
+/// only) remains unvalidated -- no OrganizationUnit reader exists anywhere in the codebase
+/// yet; see CreateStaffAssignmentCommandHandler's NOTE for the full rationale.
 /// Contract: reports/system-recovery/SCRIPE_Encrypted_Id_Safe_Decode_Contract.md case A/C.
 /// </summary>
 public sealed class HrmsMalformedIdTests
@@ -118,7 +123,8 @@ public sealed class HrmsMalformedIdTests
     {
         var unitOfWork = Substitute.For<IHrmsUnitOfWork>();
         var handler = new UpdateCertificationCommandHandler(
-            Substitute.For<ICertificationRepository>(), _realIdEncryption, unitOfWork, Localizer());
+            Substitute.For<ICertificationRepository>(), _realIdEncryption, unitOfWork,
+            Substitute.For<IStaffReader>(), Localizer(), Substitute.For<ICurrentUser>());
         var command = new UpdateCertificationCommand(badId, "staff-encrypted-id", "Name", null, DateTime.UtcNow, null);
 
         var act = async () => await handler.Handle(command, CancellationToken.None);
@@ -167,7 +173,8 @@ public sealed class HrmsMalformedIdTests
     {
         var unitOfWork = Substitute.For<IHrmsUnitOfWork>();
         var handler = new UpdateEmploymentRecordCommandHandler(
-            Substitute.For<IEmploymentRecordRepository>(), _realIdEncryption, unitOfWork, Localizer());
+            Substitute.For<IEmploymentRecordRepository>(), _realIdEncryption, unitOfWork,
+            Substitute.For<IStaffReader>(), Localizer(), Substitute.For<ICurrentUser>());
         var command = new UpdateEmploymentRecordCommand(badId, "staff-encrypted-id", "FullTime", DateTime.UtcNow, null);
 
         var act = async () => await handler.Handle(command, CancellationToken.None);
@@ -216,7 +223,8 @@ public sealed class HrmsMalformedIdTests
     {
         var unitOfWork = Substitute.For<IHrmsUnitOfWork>();
         var handler = new UpdateQualificationCommandHandler(
-            Substitute.For<IQualificationRepository>(), _realIdEncryption, unitOfWork, Localizer());
+            Substitute.For<IQualificationRepository>(), _realIdEncryption, unitOfWork,
+            Substitute.For<IStaffReader>(), Localizer(), Substitute.For<ICurrentUser>());
         var command = new UpdateQualificationCommand(badId, "staff-encrypted-id", "Title", null, null);
 
         var act = async () => await handler.Handle(command, CancellationToken.None);
@@ -265,7 +273,8 @@ public sealed class HrmsMalformedIdTests
     {
         var unitOfWork = Substitute.For<IHrmsUnitOfWork>();
         var handler = new UpdateStaffAssignmentCommandHandler(
-            Substitute.For<IStaffAssignmentRepository>(), _realIdEncryption, unitOfWork, Localizer());
+            Substitute.For<IStaffAssignmentRepository>(), _realIdEncryption, unitOfWork,
+            Substitute.For<IStaffReader>(), Localizer(), Substitute.For<ICurrentUser>());
         var command = new UpdateStaffAssignmentCommand(
             badId, "staff-encrypted-id", "org-unit-encrypted-id", "Primary", DateTime.UtcNow, null);
 
@@ -315,7 +324,8 @@ public sealed class HrmsMalformedIdTests
     {
         var unitOfWork = Substitute.For<IHrmsUnitOfWork>();
         var handler = new UpdateStaffAvailabilityCommandHandler(
-            Substitute.For<IStaffAvailabilityRepository>(), _realIdEncryption, unitOfWork, Localizer());
+            Substitute.For<IStaffAvailabilityRepository>(), _realIdEncryption, unitOfWork,
+            Substitute.For<IStaffReader>(), Localizer(), Substitute.For<ICurrentUser>());
         var command = new UpdateStaffAvailabilityCommand(badId, "staff-encrypted-id", 1, "09:00", "17:00", true);
 
         var act = async () => await handler.Handle(command, CancellationToken.None);
@@ -364,7 +374,8 @@ public sealed class HrmsMalformedIdTests
     {
         var unitOfWork = Substitute.For<IHrmsUnitOfWork>();
         var handler = new UpdateStaffCompetencyCommandHandler(
-            Substitute.For<IStaffCompetencyRepository>(), _realIdEncryption, unitOfWork, Localizer());
+            Substitute.For<IStaffCompetencyRepository>(), _realIdEncryption, unitOfWork,
+            Substitute.For<IStaffReader>(), Localizer(), Substitute.For<ICurrentUser>());
         var command = new UpdateStaffCompetencyCommand(badId, "staff-encrypted-id", "Coaching", "Advanced");
 
         var act = async () => await handler.Handle(command, CancellationToken.None);

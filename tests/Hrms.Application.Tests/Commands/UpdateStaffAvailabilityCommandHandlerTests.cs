@@ -18,18 +18,21 @@ public sealed class UpdateStaffAvailabilityCommandHandlerTests
     private readonly IStaffAvailabilityRepository _repository = Substitute.For<IStaffAvailabilityRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
+    private readonly IStaffReader _staffReader = Substitute.For<IStaffReader>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly UpdateStaffAvailabilityCommandHandler _handler;
 
     public UpdateStaffAvailabilityCommandHandlerTests()
     {
-        _handler = new UpdateStaffAvailabilityCommandHandler(_repository, _idEncryption, _unitOfWork, _l);
+        _handler = new UpdateStaffAvailabilityCommandHandler(_repository, _idEncryption, _unitOfWork, _staffReader, _l, _currentUser);
     }
 
     [Fact]
     public async Task Handle_ShouldReturnSuccess_WhenEntityIsUpdatedSuccessfully()
     {
-        // Arrange
+        // Arrange -- no tenant context configured, so the StaffMemberId existence/tenant
+        // check is skipped; only the format (TryDecrypt) gate applies.
         var id = Guid.NewGuid();
         var existing = new Entity
         {
@@ -41,6 +44,7 @@ public sealed class UpdateStaffAvailabilityCommandHandlerTests
             IsAvailable = true,
         };
         _idEncryption.TryDecrypt("enc-id").Returns(id);
+        _idEncryption.TryDecrypt("stf_2").Returns(Guid.NewGuid());
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
 
         var command = new UpdateStaffAvailabilityCommand("enc-id", "stf_2", 3, "17:00", "21:00", false);
@@ -93,6 +97,76 @@ public sealed class UpdateStaffAvailabilityCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
 
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnInvalidId_WhenStaffMemberIdIsMalformed()
+    {
+        // Arrange -- the availability row itself is found, but the new StaffMemberId does
+        // not decrypt to anything, so the reassignment must fail closed before saving.
+        var id = Guid.NewGuid();
+        var existing = new Entity
+        {
+            Id = id,
+            StaffMemberId = "stf_1",
+            DayOfWeek = 1,
+            StartTime = "16:00",
+            EndTime = "20:00",
+            IsAvailable = true,
+        };
+        _idEncryption.TryDecrypt("enc-id").Returns(id);
+        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
+        _idEncryption.TryDecrypt("not-a-real-token").Returns((Guid?)null);
+
+        var command = new UpdateStaffAvailabilityCommand("enc-id", "not-a-real-token", 3, "17:00", "21:00", false);
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.InvalidId);
+        existing.StaffMemberId.Should().Be("stf_1", "a failed validation must not mutate the entity");
+        await _staffReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnNotFound_WhenStaffMemberIsForeignTenantOrNonExistent()
+    {
+        // Arrange -- decrypts fine, but the reader can't resolve it in the caller's own
+        // tenant (either it doesn't exist at all, or it belongs to a different tenant --
+        // enumeration-safe: both produce the identical outcome).
+        var id = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var foreignStaffId = Guid.NewGuid();
+        var existing = new Entity
+        {
+            Id = id,
+            StaffMemberId = "stf_1",
+            DayOfWeek = 1,
+            StartTime = "16:00",
+            EndTime = "20:00",
+            IsAvailable = true,
+        };
+        _currentUser.TenantId.Returns(tenantId);
+        _idEncryption.TryDecrypt("enc-id").Returns(id);
+        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
+        _idEncryption.TryDecrypt("stf_foreign").Returns(foreignStaffId);
+        _staffReader.GetByIdAsync(tenantId, foreignStaffId, Arg.Any<CancellationToken>())
+            .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced staff member was not found."));
+        _l.NotFound(Arg.Any<string>()).Returns("Not found");
+
+        var command = new UpdateStaffAvailabilityCommand("enc-id", "stf_foreign", 3, "17:00", "21:00", false);
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        existing.StaffMemberId.Should().Be("stf_1", "a failed validation must not mutate the entity");
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

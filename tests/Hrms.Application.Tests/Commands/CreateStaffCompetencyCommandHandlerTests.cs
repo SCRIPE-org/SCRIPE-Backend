@@ -17,19 +17,22 @@ public sealed class CreateStaffCompetencyCommandHandlerTests
     private readonly IStaffCompetencyRepository _repository = Substitute.For<IStaffCompetencyRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
+    private readonly IStaffReader _staffReader = Substitute.For<IStaffReader>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly CreateStaffCompetencyCommandHandler _handler;
 
     public CreateStaffCompetencyCommandHandlerTests()
     {
-        _handler = new CreateStaffCompetencyCommandHandler(_repository, _idEncryption, _unitOfWork, _l, _currentUser);
+        _handler = new CreateStaffCompetencyCommandHandler(_repository, _idEncryption, _unitOfWork, _staffReader, _l, _currentUser);
     }
 
     [Fact]
     public async Task Handle_ShouldReturnEncryptedId_WhenEntityIsCreatedSuccessfully()
     {
-        // Arrange
+        // Arrange -- no tenant context configured, so the StaffMemberId existence/tenant
+        // check is skipped; only the format (TryDecrypt) gate applies.
+        _idEncryption.TryDecrypt("stf_1").Returns(Guid.NewGuid());
         var command = new CreateStaffCompetencyCommand("stf_1", "Goalkeeper Coaching", "Advanced");
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("enc-id");
 
@@ -49,7 +52,11 @@ public sealed class CreateStaffCompetencyCommandHandlerTests
     {
         // Arrange
         var tenantId = Guid.NewGuid();
+        var staffMemberId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
+        _idEncryption.TryDecrypt("stf_1").Returns(staffMemberId);
+        _staffReader.GetByIdAsync(tenantId, staffMemberId, Arg.Any<CancellationToken>())
+            .Returns(new StaffSummary(staffMemberId, tenantId, "Test Staff", "test@example.com", true));
 
         Entity? captured = null;
         await _repository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());
@@ -66,5 +73,70 @@ public sealed class CreateStaffCompetencyCommandHandlerTests
         captured.StaffMemberId.Should().Be("stf_1");
         captured.CompetencyName.Should().Be("Goalkeeper Coaching");
         captured.Level.Should().Be("Advanced");
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnInvalidId_WhenStaffMemberIdIsMalformed()
+    {
+        // Arrange -- not a decryptable token at all (garbage/tampered input), so this must
+        // fail closed before ever reaching the tenant-scoped reader check or the repository.
+        _idEncryption.TryDecrypt("not-a-real-token").Returns((Guid?)null);
+        var command = new CreateStaffCompetencyCommand("not-a-real-token", "Goalkeeper Coaching", "Advanced");
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.InvalidId);
+        await _staffReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnNotFound_WhenStaffMemberIsForeignTenantOrNonExistent()
+    {
+        // Arrange -- decrypts fine, but the reader can't resolve it in the caller's own
+        // tenant (either it doesn't exist at all, or it belongs to a different tenant --
+        // enumeration-safe: both produce the identical outcome).
+        var tenantId = Guid.NewGuid();
+        var foreignStaffId = Guid.NewGuid();
+        _currentUser.TenantId.Returns(tenantId);
+        _idEncryption.TryDecrypt("stf_foreign").Returns(foreignStaffId);
+        _staffReader.GetByIdAsync(tenantId, foreignStaffId, Arg.Any<CancellationToken>())
+            .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced staff member was not found."));
+        _l.NotFound(Arg.Any<string>()).Returns("Not found");
+
+        var command = new CreateStaffCompetencyCommand("stf_foreign", "Goalkeeper Coaching", "Advanced");
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldSkipStaffMemberValidation_WhenNoTenantContext()
+    {
+        // Arrange -- system-level creation (no tenant): no tenant context to validate the
+        // cross-entity reference against, so the pre-existing behavior (unvalidated
+        // assignment) is preserved rather than inventing new rules for this edge case.
+        var staffMemberId = Guid.NewGuid();
+        _idEncryption.TryDecrypt("stf_1").Returns(staffMemberId);
+        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("enc-id");
+
+        var command = new CreateStaffCompetencyCommand("stf_1", "Goalkeeper Coaching", "Advanced");
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        await _staffReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
     }
 }
