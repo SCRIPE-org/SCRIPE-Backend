@@ -40,7 +40,8 @@ public sealed class FacilityMappingRule : IDeclaredObjectMappingRule
                 _ids.Encrypt(entity.VenueProfileId),
                 entity.Code,
                 entity.Name,
-                entity.Description
+                entity.Description,
+                entity.CreatedAt
             );
         }
 

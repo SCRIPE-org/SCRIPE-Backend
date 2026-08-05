@@ -6,5 +6,6 @@ public sealed record FacilityListResponse(
     string VenueProfileId,
     string Code,
     string Name,
-    string? Description
+    string? Description,
+    DateTime CreatedAt
 );

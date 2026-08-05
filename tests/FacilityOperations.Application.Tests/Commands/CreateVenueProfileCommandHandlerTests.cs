@@ -19,6 +19,7 @@ public sealed class CreateVenueProfileCommandHandlerTests
     private readonly ISiteReader _siteReader = Substitute.For<ISiteReader>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IDistributedLock _distributedLock = Substitute.For<IDistributedLock>();
     private readonly CreateVenueProfileCommandHandler _handler;
     private readonly Guid _tenantId = Guid.NewGuid();
     private readonly Guid _siteId = Guid.NewGuid();
@@ -29,7 +30,13 @@ public sealed class CreateVenueProfileCommandHandlerTests
         _idEncryption.TryDecrypt("encrypted-site-id").Returns(_siteId);
         _siteReader.GetByIdAsync(_tenantId, _siteId, Arg.Any<CancellationToken>())
             .Returns(Result.Success(new SiteSummary(_siteId, _tenantId, "Main Site", "Africa/Cairo")));
-        _handler = new CreateVenueProfileCommandHandler(_repository, _idEncryption, _unitOfWork, _siteReader, _l, _currentUser);
+        // Lock always granted by default; the dedicated concurrency test below overrides this
+        // to exercise the "another request is already inside the critical section" path.
+        _distributedLock
+            .AcquireAsync(Arg.Any<string>(), Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
+            .Returns(Substitute.For<IAsyncDisposable>());
+        _handler = new CreateVenueProfileCommandHandler(
+            _repository, _idEncryption, _unitOfWork, _siteReader, _l, _currentUser, _distributedLock);
     }
 
     private static CreateVenueProfileCommand ValidCommand(string siteId = "encrypted-site-id") =>
@@ -133,6 +140,41 @@ public sealed class CreateVenueProfileCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.AlreadyExists);
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>
+    /// True-concurrent duplicate Code/Name creation used to be an uncaught-500 path: two
+    /// simultaneous requests could both pass CodeExistsAsync/NameExistsAsync before either
+    /// committed, then race at the DB's unique index. A per-tenant distributed lock now
+    /// serializes the whole check-then-insert section, mirroring CreateFacilityCommandHandler.
+    /// </summary>
+    [Fact]
+    public async Task Handle_ShouldAcquireAPerTenantLock_BeforeCheckingCodeAndNameUniqueness()
+    {
+        var command = ValidCommand();
+        _repository.CodeExistsAsync(command.Code, null, Arg.Any<CancellationToken>()).Returns(false);
+        _repository.NameExistsAsync(command.Name, null, Arg.Any<CancellationToken>()).Returns(false);
+
+        await _handler.Handle(command, CancellationToken.None);
+
+        await _distributedLock.Received(1).AcquireAsync(
+            $"venue-profile-code:{_tenantId}", Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnConflict_WhenTheCodeLockCannotBeAcquired()
+    {
+        _distributedLock
+            .AcquireAsync(Arg.Any<string>(), Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
+            .Returns<IAsyncDisposable>(_ => throw new TimeoutException());
+        _l[Arg.Any<string>()].Returns("Busy, try again.");
+
+        var result = await _handler.Handle(ValidCommand(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.ConcurrencyConflict);
+        await _repository.DidNotReceive().CodeExistsAsync(Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
         await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
     }
 }

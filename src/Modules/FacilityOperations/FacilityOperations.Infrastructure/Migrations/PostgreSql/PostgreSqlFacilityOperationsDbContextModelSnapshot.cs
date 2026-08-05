@@ -42,7 +42,7 @@ namespace FacilityOperations.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_InboxMessages_ProcessedOn");
 
-                    b.ToTable("inbox_messages", null, t =>
+                    b.ToTable("inbox_messages", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -87,7 +87,7 @@ namespace FacilityOperations.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("outbox_messages", null, t =>
+                    b.ToTable("outbox_messages", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -169,7 +169,7 @@ namespace FacilityOperations.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("VenueProfileId", "Code")
                         .IsUnique();
 
-                    b.ToTable("facilities", (string)null);
+                    b.ToTable("facilities");
                 });
 
             modelBuilder.Entity("FacilityOperations.Domain.Entities.FacilityResourceProfile", b =>
@@ -254,7 +254,7 @@ namespace FacilityOperations.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("FacilityId", "Code")
                         .IsUnique();
 
-                    b.ToTable("facility_resource_profiles", (string)null);
+                    b.ToTable("facility_resource_profiles");
                 });
 
             modelBuilder.Entity("FacilityOperations.Domain.Entities.VenueProfile", b =>
@@ -335,7 +335,10 @@ namespace FacilityOperations.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId", "Code")
                         .IsUnique();
 
-                    b.ToTable("venue_profiles", (string)null);
+                    b.HasIndex("TenantId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("venue_profiles");
                 });
 
             modelBuilder.Entity("FacilityOperations.Domain.Entities.Facility", b =>
@@ -387,7 +390,7 @@ namespace FacilityOperations.Infrastructure.Migrations.PostgreSql
                             b1.HasIndex("FacilityResourceProfileId", "Code")
                                 .IsUnique();
 
-                            b1.ToTable("facility_resource_usage_type", (string)null);
+                            b1.ToTable("facility_resource_usage_type");
 
                             b1.WithOwner()
                                 .HasForeignKey("FacilityResourceProfileId");
@@ -427,7 +430,7 @@ namespace FacilityOperations.Infrastructure.Migrations.PostgreSql
 
                             b1.HasKey("Id");
 
-                            b1.ToTable("facility_resource_profiles", (string)null);
+                            b1.ToTable("facility_resource_profiles");
 
                             b1.WithOwner()
                                 .HasForeignKey("Id");

@@ -42,7 +42,7 @@ namespace FacilityOperations.Infrastructure.Migrations.Oracle
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_InboxMessages_ProcessedOn");
 
-                    b.ToTable("INBOX_MESSAGES", null, t =>
+                    b.ToTable("INBOX_MESSAGES", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -87,7 +87,7 @@ namespace FacilityOperations.Infrastructure.Migrations.Oracle
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("OUTBOX_MESSAGES", null, t =>
+                    b.ToTable("OUTBOX_MESSAGES", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -169,7 +169,7 @@ namespace FacilityOperations.Infrastructure.Migrations.Oracle
                     b.HasIndex("VenueProfileId", "Code")
                         .IsUnique();
 
-                    b.ToTable("FACILITIES", (string)null);
+                    b.ToTable("FACILITIES");
                 });
 
             modelBuilder.Entity("FacilityOperations.Domain.Entities.FacilityResourceProfile", b =>
@@ -254,7 +254,7 @@ namespace FacilityOperations.Infrastructure.Migrations.Oracle
                     b.HasIndex("FacilityId", "Code")
                         .IsUnique();
 
-                    b.ToTable("FACILITY_RESOURCE_PROFILES", (string)null);
+                    b.ToTable("FACILITY_RESOURCE_PROFILES");
                 });
 
             modelBuilder.Entity("FacilityOperations.Domain.Entities.VenueProfile", b =>
@@ -336,7 +336,11 @@ namespace FacilityOperations.Infrastructure.Migrations.Oracle
                         .IsUnique()
                         .HasFilter("\"TENANT_ID\" IS NOT NULL");
 
-                    b.ToTable("VENUE_PROFILES", (string)null);
+                    b.HasIndex("TenantId", "Name")
+                        .IsUnique()
+                        .HasFilter("\"TENANT_ID\" IS NOT NULL");
+
+                    b.ToTable("VENUE_PROFILES");
                 });
 
             modelBuilder.Entity("FacilityOperations.Domain.Entities.Facility", b =>
@@ -388,7 +392,7 @@ namespace FacilityOperations.Infrastructure.Migrations.Oracle
                             b1.HasIndex("FacilityResourceProfileId", "Code")
                                 .IsUnique();
 
-                            b1.ToTable("FACILITY_RESOURCE_USAGE_TYPE", (string)null);
+                            b1.ToTable("FACILITY_RESOURCE_USAGE_TYPE");
 
                             b1.WithOwner()
                                 .HasForeignKey("FacilityResourceProfileId");
@@ -430,7 +434,7 @@ namespace FacilityOperations.Infrastructure.Migrations.Oracle
 
                             b1.HasKey("Id");
 
-                            b1.ToTable("FACILITY_RESOURCE_PROFILES", (string)null);
+                            b1.ToTable("FACILITY_RESOURCE_PROFILES");
 
                             b1.WithOwner()
                                 .HasForeignKey("Id");

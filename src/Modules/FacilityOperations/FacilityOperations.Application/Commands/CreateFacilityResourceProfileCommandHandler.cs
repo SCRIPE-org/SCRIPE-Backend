@@ -20,6 +20,7 @@ public sealed class CreateFacilityResourceProfileCommandHandler
     private readonly IFacilityOperationsUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
+    private readonly IDistributedLock _distributedLock;
 
     public CreateFacilityResourceProfileCommandHandler(
         IFacilityResourceProfileRepository repository,
@@ -27,7 +28,8 @@ public sealed class CreateFacilityResourceProfileCommandHandler
         IIdEncryptionService idEncryption,
         IFacilityOperationsUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IDistributedLock distributedLock)
     {
         _repository = repository;
         _facilityRepository = facilityRepository;
@@ -35,6 +37,7 @@ public sealed class CreateFacilityResourceProfileCommandHandler
         _unitOfWork = unitOfWork;
         _l = localizer;
         _currentUser = currentUser;
+        _distributedLock = distributedLock;
     }
 
     public async Task<Result<string>> Handle(CreateFacilityResourceProfileCommand request, CancellationToken ct)
@@ -57,11 +60,8 @@ public sealed class CreateFacilityResourceProfileCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("facility"));
         }
 
-        if (await _repository.CodeExistsAsync(facilityId.Value, request.Code, null, ct))
-        {
-            return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("facilityResourceProfile"));
-        }
-
+        // Validate the payload before taking the lock — no reason to hold a distributed lock
+        // across avoidable work when the request is already invalid.
         var policyResult = FacilityResourceProfileValidation.BuildOperatingPolicy(
             request.TimeZoneId, request.Days, request.OpensAt, request.ClosesAt,
             request.SetupBufferMinutes, request.CleanupBufferMinutes, _l);
@@ -76,23 +76,51 @@ public sealed class CreateFacilityResourceProfileCommandHandler
             return usageTypesResult.Error;
         }
 
-        var entity = new Entity
+        // True-concurrent duplicate-Code creation was an uncaught-500 path: two simultaneous
+        // requests could both pass CodeExistsAsync before either committed, then race at the
+        // DB's (FacilityId, Code) unique index and throw an unhandled DbUpdateException (commands
+        // never pass through DomainExceptionHandler). A per-facility distributed lock serializes
+        // the whole check-then-insert critical section, mirroring the identical fix in
+        // CreateFacilityCommandHandler.
+        IAsyncDisposable? codeLock;
+        try
         {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId.Value,
-            FacilityId = facilityId.Value,
-            Code = request.Code,
-            Name = request.Name,
-            Description = request.Description,
-            ResourceKindCode = request.ResourceKindCode,
-            OperatingPolicy = policyResult.Value,
-            UsageTypes = usageTypesResult.Value,
-            IsActive = true,
-        };
+            codeLock = await _distributedLock.AcquireAsync(
+                $"facility-resource-profile-code:{facilityId.Value}",
+                expiry: TimeSpan.FromSeconds(10),
+                waitTimeout: TimeSpan.FromSeconds(5),
+                ct);
+        }
+        catch (TimeoutException)
+        {
+            return Error.Conflict(ErrorCodes.ConcurrencyConflict, _l["facilityResourceProfile.codeCheckBusy"]);
+        }
 
-        await _repository.AddAsync(entity, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
+        await using (codeLock)
+        {
+            if (await _repository.CodeExistsAsync(facilityId.Value, request.Code, null, ct))
+            {
+                return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("facilityResourceProfile"));
+            }
 
-        return _idEncryption.Encrypt(entity.Id);
+            var entity = new Entity
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId.Value,
+                FacilityId = facilityId.Value,
+                Code = request.Code,
+                Name = request.Name,
+                Description = request.Description,
+                ResourceKindCode = request.ResourceKindCode,
+                OperatingPolicy = policyResult.Value,
+                UsageTypes = usageTypesResult.Value,
+                IsActive = true,
+            };
+
+            await _repository.AddAsync(entity, ct);
+            await _unitOfWork.SaveChangesAsync(ct);
+
+            return _idEncryption.Encrypt(entity.Id);
+        }
     }
 }

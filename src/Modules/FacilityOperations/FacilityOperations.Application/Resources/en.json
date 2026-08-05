@@ -12,12 +12,16 @@
     "deleteSuccess": "{entity} deleted successfully"
   },
   "venueProfile": {
-    "hasFacilities": "This venue still has facilities registered under it and cannot be deleted."
+    "hasFacilities": "This venue still has facilities registered under it and cannot be deleted.",
+    "codeCheckBusy": "Another venue is being created for this tenant right now. Please try again in a moment."
   },
   "facility": {
     "hasResourceProfiles": "This facility still has resource profiles registered under it and cannot be deleted.",
     "quotaExceeded": "The tenant's maximum number of facilities has been reached.",
     "quotaCheckBusy": "Another facility is being created for this tenant right now. Please try again in a moment."
+  },
+  "facilityResourceProfile": {
+    "codeCheckBusy": "Another resource profile is being created for this facility right now. Please try again in a moment."
   },
   "operatingPolicy": {
     "hoursRequired": "Opening and closing times are required when a timezone is set.",
