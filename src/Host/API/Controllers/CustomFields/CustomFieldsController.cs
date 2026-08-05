@@ -1,3 +1,4 @@
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Common;
 using Core.Application.Authorization;
@@ -42,9 +43,7 @@ public class CustomFieldsController : ControllerBase
         var query = new GetEntityTypesQuery();
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -66,9 +65,7 @@ public class CustomFieldsController : ControllerBase
         var query = new GetCustomFieldsQuery(page, pageSize, search, entityTypeKey);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess
-        ? Ok(result.Value)
-        : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -83,9 +80,7 @@ public class CustomFieldsController : ControllerBase
         var query = new GetCustomFieldByIdQuery(id);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess
-        ? Ok(result.Value)
-        : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -94,7 +89,8 @@ public class CustomFieldsController : ControllerBase
     [HttpPost]
     [PermissionRequired("custom-fields.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CreateCustomField(
           [FromBody] CreateCustomFieldRequest request,
@@ -113,17 +109,9 @@ public class CustomFieldsController : ControllerBase
 
         var result = await _mediator.Send(command, ct);
 
-        if (!result.IsSuccess)
-        {
-            return result.Error.Type switch
-            {
-                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
-                ErrorType.Forbidden => StatusCode(StatusCodes.Status403Forbidden, new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
-        }
-
-        return Created($"/api/v1/custom-fields/{result.Value}", new { id = result.Value });
+        return result.IsSuccess
+            ? Created($"/api/v1/custom-fields/{result.Value}", new { id = result.Value })
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -133,6 +121,8 @@ public class CustomFieldsController : ControllerBase
     [PermissionRequired("custom-fields.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> UpdateCustomField(
           string id,
           [FromBody] UpdateCustomFieldRequest request,
@@ -150,18 +140,7 @@ public class CustomFieldsController : ControllerBase
 
         var result = await _mediator.Send(command, ct);
 
-        if (!result.IsSuccess)
-        {
-            return result.Error.Type switch
-            {
-                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
-                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                ErrorType.Forbidden => StatusCode(StatusCodes.Status403Forbidden, new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
-        }
-
-        return NoContent();
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -171,21 +150,13 @@ public class CustomFieldsController : ControllerBase
     [PermissionRequired("custom-fields.delete")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> DeleteCustomField(string id, CancellationToken ct =
           default)
     {
         var command = new DeleteCustomFieldCommand(id);
         var result = await _mediator.Send(command, ct);
 
-        if (result.IsSuccess)
-        {
-            return NoContent();
-        }
-
-        return result.Error.Type switch
-        {
-            ErrorType.Forbidden => StatusCode(StatusCodes.Status403Forbidden, new { error = result.Error.Message }),
-            _ => NotFound(new { error = result.Error.Message }),
-        };
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 }
