@@ -83,29 +83,35 @@ public class CustomizationController : ControllerBase
         return Ok(branding);
     }
 
+    private static readonly TimeSpan BrandingSessionExpiration = TimeSpan.FromHours(24);
+
     /// <summary>
     /// The caller here has no Authorization header by definition (this action is
     /// [AllowAnonymous], reached by a pre-login visitor) so a raw LogoUrl/FaviconUrl
     /// path would 404 against /api/files/* (JWT-gated) and against
     /// DownloadsController.CreateSession (requires [Authorize] + medias.view).
-    /// Mint a download session for each branding image server-side instead and hand
-    /// back the session URL — this endpoint is trusted to expose exactly these
+    /// Delegates to <see cref="DownloadSessionUrlResolver"/> (shared with the
+    /// SSO provider-icon path in GetEnabledIdentityProvidersQueryHandler) to mint a
+    /// download session for each branding image server-side and hand back the
+    /// session URL — this endpoint is trusted to expose exactly these
     /// already-public-by-design assets (they render on the same unauthenticated
     /// login page today as raw &lt;img&gt; src values). It does not widen who can
     /// mint a session for an arbitrary path: CreateSession's own auth requirement is
-    /// untouched, and this goes straight to IDownloadService (the same internal
-    /// service CreateSession/CreateDownloadSessionCommand delegate to) rather than
-    /// through the command pipeline, because AstraFlow's FeatureCheckBehavior
-    /// rejects any IRequireFeature command from a tenant-less caller — which every
-    /// anonymous pre-login visitor is by definition — before it would ever reach
-    /// CreateDownloadSessionCommand's handler.
+    /// untouched, and the resolver goes straight to IDownloadService (the same
+    /// internal service CreateSession/CreateDownloadSessionCommand delegate to)
+    /// rather than through the command pipeline, because AstraFlow's
+    /// FeatureCheckBehavior rejects any IRequireFeature command from a tenant-less
+    /// caller — which every anonymous pre-login visitor is by definition — before
+    /// it would ever reach CreateDownloadSessionCommand's handler.
     /// </summary>
     private async Task<PublicTenantBrandingDto> ResolveDownloadableBrandingAsync(
         PublicTenantBrandingDto branding,
         CancellationToken ct)
     {
-        var logoUrl = await ToDownloadSessionUrlAsync(branding.LogoUrl, ct);
-        var faviconUrl = await ToDownloadSessionUrlAsync(branding.FaviconUrl, ct);
+        var logoUrl = await DownloadSessionUrlResolver.ToSessionUrlAsync(
+            _downloadService, branding.LogoUrl, BrandingSessionExpiration, _logger, ct);
+        var faviconUrl = await DownloadSessionUrlResolver.ToSessionUrlAsync(
+            _downloadService, branding.FaviconUrl, BrandingSessionExpiration, _logger, ct);
 
         if (logoUrl == branding.LogoUrl && faviconUrl == branding.FaviconUrl)
         {
@@ -113,42 +119,6 @@ public class CustomizationController : ControllerBase
         }
 
         return branding with { LogoUrl = logoUrl, FaviconUrl = faviconUrl };
-    }
-
-    /// <summary>
-    /// Mints a download session for a single branding image path. Falls back to
-    /// returning the original value untouched — never blocks the whole branding
-    /// response — if there is nothing to convert or the session mint fails.
-    /// </summary>
-    private async Task<string?> ToDownloadSessionUrlAsync(string? filePath, CancellationToken ct)
-    {
-        if (string.IsNullOrWhiteSpace(filePath))
-        {
-            return filePath;
-        }
-
-        // Already an absolute (e.g. cloud/blob storage) URL — there is nothing for
-        // the local session-based flow to gate; the frontend can load it directly.
-        if (filePath.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
-            || filePath.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
-        {
-            return filePath;
-        }
-
-        try
-        {
-            var sessionId = await _downloadService.CreateDownloadSessionAsync(
-                filePath, TimeSpan.FromHours(24), ct);
-            return $"/api/v1/downloads/session/{sessionId}";
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(
-                ex,
-                "Failed to mint an anonymous download session for branding asset {FilePath} — returning the raw path instead.",
-                filePath);
-            return filePath;
-        }
     }
 
     // ═══════════════════════════════════════════════════════════════
