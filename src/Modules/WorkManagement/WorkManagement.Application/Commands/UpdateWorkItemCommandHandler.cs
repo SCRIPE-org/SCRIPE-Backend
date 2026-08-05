@@ -19,6 +19,8 @@ public sealed class UpdateWorkItemCommandHandler : IRequestHandler<UpdateWorkIte
     private readonly IWorkItemRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IWorkManagementUnitOfWork _unitOfWork;
+    private readonly IAdminReader _adminReader;
+    private readonly IUserReader _userReader;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
@@ -26,12 +28,16 @@ public sealed class UpdateWorkItemCommandHandler : IRequestHandler<UpdateWorkIte
         IWorkItemRepository repository,
         IIdEncryptionService idEncryption,
         IWorkManagementUnitOfWork unitOfWork,
+        IAdminReader adminReader,
+        IUserReader userReader,
         ICurrentUser currentUser,
         ILocalizer localizer)
     {
         _repository = repository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
+        _adminReader = adminReader;
+        _userReader = userReader;
         _currentUser = currentUser;
         _l = localizer;
     }
@@ -64,6 +70,27 @@ public sealed class UpdateWorkItemCommandHandler : IRequestHandler<UpdateWorkIte
         if (_currentUser.TenantId.HasValue && entity.TenantId != _currentUser.TenantId)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("workItem"));
+        }
+
+        // F-29: AssignedToId is documented as "an Identity actor id reference" without
+        // distinguishing Admin vs. User, so both read-only cross-module adapters are
+        // tried (Admin first, then User) before failing closed -- same shape as the
+        // Create handler above and PartyKernel's UpdatePartyCommandHandler (F-18b).
+        // Validated against the entity's OWN tenant (already confirmed to match the
+        // caller above for tenant principals) rather than _currentUser.TenantId
+        // directly, so a system principal updating a specific tenant's task still
+        // validates against that task's real tenant instead of skipping the check.
+        if (request.AssignedToId.HasValue && entity.TenantId.HasValue)
+        {
+            var adminResult = await _adminReader.GetByIdAsync(entity.TenantId.Value, request.AssignedToId.Value, ct);
+            if (adminResult.IsFailure)
+            {
+                var userResult = await _userReader.GetByIdAsync(entity.TenantId.Value, request.AssignedToId.Value, ct);
+                if (userResult.IsFailure)
+                {
+                    return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("assignee"));
+                }
+            }
         }
 
         entity.Title = request.Title;

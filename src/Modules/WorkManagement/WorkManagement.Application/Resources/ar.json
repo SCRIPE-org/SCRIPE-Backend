@@ -12,6 +12,10 @@
     "updateSuccess": "تم تحديث {entity} بنجاح",
     "deleteSuccess": "تم حذف {entity} بنجاح"
   },
+  "entities": {
+    "workItem": "عنصر العمل",
+    "assignee": "المكلّف"
+  },
   "workManagement": {
     "unknownEntityType": "'{key}' ليس نوع كيان مُسجّل"
   }
