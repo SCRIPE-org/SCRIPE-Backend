@@ -108,11 +108,13 @@ public sealed class TenantPlanRepository : Repository<Entity, Guid>, ITenantPlan
         CancellationToken ct = default
     )
     {
+        // No !IsDeleted filter: the DB unique index on (TenantId, Name) (TenantPlanConfiguration)
+        // has no filter either, so it applies to soft-deleted rows too — matching here avoids
+        // a DbUpdateException on insert when a name collides with a soft-deleted plan.
         return await AsNoTracking()
             .AnyAsync(p =>
                 p.TenantId == tenantId &&
                 p.Name == name &&
-                !p.IsDeleted &&
                 (!excludeId.HasValue || p.Id != excludeId.Value),
                 ct
             );

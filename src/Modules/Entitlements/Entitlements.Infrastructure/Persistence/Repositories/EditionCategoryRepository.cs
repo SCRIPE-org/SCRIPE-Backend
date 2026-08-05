@@ -50,10 +50,12 @@ public class EditionCategoryRepository : Repository<EditionCategory, Guid>, IEdi
         Guid? excludeId = null,
         CancellationToken ct = default)
     {
+        // No !IsDeleted filter: the DB unique index on Name (EditionCategoryConfiguration)
+        // has no filter either, so it applies to soft-deleted rows too — matching here
+        // avoids a DbUpdateException on insert when a name collides with a soft-deleted row.
         return await AsNoTracking()
             .AnyAsync(
                 c => c.Name == name
-                && !c.IsDeleted
                 && (!excludeId.HasValue || c.Id != excludeId.Value),
                 ct
             );

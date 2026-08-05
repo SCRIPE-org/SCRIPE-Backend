@@ -77,11 +77,14 @@ public sealed class TenantFeatureDefinitionRepository : Repository<Entity, Guid>
         CancellationToken ct = default
     )
     {
+        // No !IsDeleted filter: the DB unique index on (TenantId, Key)
+        // (TenantFeatureDefinitionConfiguration) has no filter either, so it applies to
+        // soft-deleted rows too — matching here avoids a DbUpdateException on insert when a
+        // key collides with a soft-deleted definition.
         return await AsNoTracking()
             .AnyAsync(f =>
                 f.TenantId == tenantId &&
                 f.Key == key &&
-                !f.IsDeleted &&
                 (!excludeId.HasValue || f.Id != excludeId.Value),
                 ct
             );

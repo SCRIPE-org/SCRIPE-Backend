@@ -51,8 +51,11 @@ public class OnboardingQuestionRepository : Repository<OnboardingQuestion, Guid>
 
     public async Task<bool> KeyExistsAsync(string key, Guid? excludeId = null, CancellationToken ct = default)
     {
+        // No !IsDeleted filter: the DB unique index on Key (OnboardingQuestionConfiguration)
+        // has no filter either, so it applies to soft-deleted rows too — matching here
+        // avoids a DbUpdateException on insert when a key collides with a soft-deleted row.
         return await AsNoTracking()
-            .AnyAsync(q => q.Key == key && !q.IsDeleted && (!excludeId.HasValue || q.Id != excludeId.Value), ct);
+            .AnyAsync(q => q.Key == key && (!excludeId.HasValue || q.Id != excludeId.Value), ct);
     }
 
     public async Task<(IReadOnlyList<OnboardingQuestion> Items, int TotalCount)> GetPagedAsync(
