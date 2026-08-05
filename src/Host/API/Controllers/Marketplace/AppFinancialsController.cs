@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Marketplace.Application.Commands;
+using Marketplace.Application.Commands.UpdateMarketplaceCommissionRate;
 using Marketplace.Application.DTOs;
 using Marketplace.Application.Queries;
 
@@ -21,6 +22,8 @@ namespace API.Controllers.Marketplace;
 ///   GET  /marketplace/financials/payouts                 — paginated payout history for a developer
 ///   POST /marketplace/financials/payouts/{id}/process    — trigger payout transfer (platform admin)
 ///   POST /marketplace/financials/payouts/{id}/retry       — retry a Failed payout transfer (platform admin)
+///   GET  /marketplace/financials/commission-settings      — current platform commission rate
+///   PUT  /marketplace/financials/commission-settings      — update the platform commission rate (platform admin)
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -151,4 +154,37 @@ public class AppFinancialsController(
             : BadRequest(new { error = result.Error.Message });
         return NoContent();
     }
+
+    /// <summary>
+    /// Returns the current platform-wide marketplace commission settings.
+    /// Requires "marketplacesettings.manage" permission (platform admin only).
+    /// </summary>
+    [HttpGet("commission-settings")]
+    [PermissionRequired("marketplacesettings.manage")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetCommissionSettings(CancellationToken ct)
+    {
+        var result = await mediator.Send(new GetMarketplaceCommissionSettingsQuery(), ct);
+        return Ok(result);
+    }
+
+    /// <summary>
+    /// Updates the platform-wide default marketplace commission rate.
+    /// Per-edition and per-developer overrides still take priority over this value.
+    /// Requires "marketplacesettings.manage" permission (platform admin only).
+    /// </summary>
+    [HttpPut("commission-settings")]
+    [PermissionRequired("marketplacesettings.manage")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> UpdateCommissionSettings(
+        [FromBody] UpdateMarketplaceCommissionSettingsRequest request, CancellationToken ct)
+    {
+        var result = await mediator.Send(new UpdateMarketplaceCommissionRateCommand(request.GlobalCommissionRate), ct);
+        if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
+        return NoContent();
+    }
 }
+
+/// <summary>Request DTO for updating the platform-wide marketplace commission rate.</summary>
+public sealed record UpdateMarketplaceCommissionSettingsRequest(decimal GlobalCommissionRate);

@@ -44,6 +44,9 @@ public class MarketplaceModuleSeeder : IModuleSeeder
         // Seed default marketplace categories
         await AppCategorySeeder.SeedIfEmptyAsync(context, logger, ct);
 
+        // Seed the commission-rate settings singleton
+        await MarketplaceCommissionSettingsSeeder.SeedIfEmptyAsync(context, logger, ct);
+
         logger.LogInformation("Marketplace seeding complete ✅");
     }
 

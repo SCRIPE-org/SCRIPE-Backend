@@ -948,6 +948,7 @@ public static class EditionSeeder
             ["Marketplace.SubmitApps"] = "false",
             ["Marketplace.Monetization"] = "false",
             ["Marketplace.MaxListings"] = "0",
+            ["Marketplace.CommissionRatePercent"] = "-1",
 
             // ── Compliance (Legally required — enabled for all tiers) ──
             ["Compliance.Enabled"] = "true",
@@ -1171,6 +1172,7 @@ public static class EditionSeeder
             ["Marketplace.SubmitApps"] = "false",
             ["Marketplace.Monetization"] = "false",
             ["Marketplace.MaxListings"] = "0",
+            ["Marketplace.CommissionRatePercent"] = "-1",
 
             // ── Compliance (Legally required — enabled for all tiers) ──
             ["Compliance.Enabled"] = "true",
@@ -1369,6 +1371,11 @@ public static class EditionSeeder
             ["Marketplace.SubmitApps"] = "true",
             ["Marketplace.Monetization"] = "true",
             ["Marketplace.MaxListings"] = "-1",
+            // Enterprise is currently the only tier that can vendor on the marketplace at
+            // all (SubmitApps is false everywhere else) -- give the one tier that can
+            // actually sell the best rate, matching the "-1 unlimited" treatment everything
+            // else gets at this tier. 0 = platform takes no cut from Enterprise vendors.
+            ["Marketplace.CommissionRatePercent"] = "0",
 
             ["Integrations.Access"] = "true",
             ["Integrations.Enabled"] = "true",
@@ -1562,6 +1569,7 @@ public static class EditionSeeder
             ["Marketplace.SubmitApps"] = "false",
             ["Marketplace.Monetization"] = "false",
             ["Marketplace.MaxListings"] = "0",
+            ["Marketplace.CommissionRatePercent"] = "-1",
             ["Integrations.Access"] = "false",
             ["Integrations.Enabled"] = "false",
             ["Hrms.Access"] = "false",
@@ -1733,6 +1741,7 @@ public static class EditionSeeder
             ["Marketplace.SubmitApps"] = "false",
             ["Marketplace.Monetization"] = "false",
             ["Marketplace.MaxListings"] = "0",
+            ["Marketplace.CommissionRatePercent"] = "-1",
             ["Integrations.Access"] = "true",
             ["Integrations.Enabled"] = "true",
             ["Hrms.Access"] = "true",

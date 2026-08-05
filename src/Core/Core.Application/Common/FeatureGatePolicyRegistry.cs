@@ -243,6 +243,7 @@ public static class FeatureGatePolicyRegistry
         "RefreshExchangeRatesCommand",
         "UpdateGlobalCommissionRateCommand",
         "UpdateTenantCommissionRateCommand",
+        "UpdateMarketplaceCommissionRateCommand",
         "RetryCommissionInvoiceChargeCommand",
         "WaiveCommissionInvoiceCommand",
         

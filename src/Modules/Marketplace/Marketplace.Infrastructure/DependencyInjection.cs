@@ -59,6 +59,8 @@ public static class DependencyInjection
         services.AddScoped<IAppReviewRepository, AppReviewRepository>();
         services.AddScoped<IAppPurchaseRepository, AppPurchaseRepository>();
         services.AddScoped<IDeveloperPayoutRepository, DeveloperPayoutRepository>();
+        services.AddScoped<IMarketplaceCommissionSettingsRepository, MarketplaceCommissionSettingsRepository>();
+        services.AddScoped<Marketplace.Application.Services.MarketplaceCommissionRateResolver>();
         services.AddScoped<IAppCategoryRepository, AppCategoryRepository>();
         services.AddScoped<IAppPricingRepository, AppPricingRepository>();
         services.AddScoped<IAppReviewTaskRepository, AppReviewTaskRepository>();

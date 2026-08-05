@@ -20,6 +20,9 @@ public class DeveloperPayoutConfiguration : IEntityTypeConfiguration<DeveloperPa
         builder.HasKey(e => e.Id);
 
         builder.Property(x => x.Amount).HasPrecision(18, 4);
+        builder.Property(x => x.GrossAmount).HasPrecision(18, 4);
+        builder.Property(x => x.CommissionRate).HasPrecision(5, 4);
+        builder.Property(x => x.CommissionAmount).HasPrecision(18, 4);
         builder.Property(x => x.Currency).HasMaxLength(3);
         builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(50);
         builder.Property(x => x.StripeTransferId).HasMaxLength(100);

@@ -61,6 +61,7 @@ public sealed class MarketplacePermissionProvider : IModulePermissionProvider
             new("apppurchases",    "view",    "View Purchases",    "عرض المشتريات",      "View Purchases",    "عرض المشتريات",      "Marketplace", "Marketplace"),
             new("apppurchases",    "create",  "Create Purchases",  "إنشاء مشتريات",      "Create Purchases",  "إنشاء مشتريات",      "Marketplace", "Marketplace"),
             new("developerpayouts","view",    "View Payouts",      "عرض المدفوعات",       "View Payouts",      "عرض المدفوعات",       "Marketplace", "Marketplace"),
-            new("developerpayouts","process", "Process Payouts",   "معالجة المدفوعات",    "Process Payouts",   "معالجة المدفوعات",    "Marketplace", "Marketplace")
+            new("developerpayouts","process", "Process Payouts",   "معالجة المدفوعات",    "Process Payouts",   "معالجة المدفوعات",    "Marketplace", "Marketplace"),
+            new("marketplacesettings","manage", "Manage Marketplace Settings", "إدارة إعدادات السوق", "Manage Marketplace Settings", "إدارة إعدادات السوق", "Marketplace", "Marketplace")
         }.AsReadOnly();
 }

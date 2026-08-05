@@ -1,6 +1,8 @@
 using Core.Application.Abstractions;
 using Core.Infrastructure.BackgroundJobs;
+using Marketplace.Application.Services;
 using Marketplace.Domain.Enums;
+using Marketplace.Domain.Services;
 using Marketplace.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -10,7 +12,9 @@ namespace Marketplace.Infrastructure.BackgroundJobs;
 /// <summary>
 /// Monthly payout batch job for marketplace developers.
 /// Aggregates unpaid purchase revenue per developer profile for the previous calendar month,
-/// creates DeveloperPayout records, and marks them as pending for manual or automated settlement.
+/// creates DeveloperPayout records (net of platform commission -- see
+/// <see cref="MarketplaceCommissionRateResolver"/>), and marks them as pending for manual or
+/// automated settlement.
 ///
 /// <para><b>Schedule:</b> 1st of every month at 2:00 AM UTC.</para>
 /// <para><b>Idempotency:</b> Skips developers who already have a payout for the target period.</para>
@@ -20,6 +24,7 @@ namespace Marketplace.Infrastructure.BackgroundJobs;
 public class PayoutBatchJob(
     MarketplaceDbContext context,
     IDistributedLock distributedLock,
+    MarketplaceCommissionRateResolver rateResolver,
     ILogger<PayoutBatchJob> logger
 ) : IAutoRegisteredJob
 {
@@ -69,6 +74,13 @@ public class PayoutBatchJob(
             })
             .ToListAsync(ct);
 
+        // Same IgnoreQueryFilters rationale as above: no ambient tenant in this job.
+        var developerTenants = await context.DeveloperProfiles
+            .IgnoreQueryFilters()
+            .Where(d => developerRevenue.Select(r => r.DeveloperProfileId).Contains(d.Id))
+            .Select(d => new { d.Id, d.TenantId, d.CommissionRateOverride })
+            .ToDictionaryAsync(d => d.Id, ct);
+
         var existingPayouts = await context.DeveloperPayouts
             .Where(p => p.PeriodStart == periodStart && p.PeriodEnd == periodEnd)
             .Select(p => p.DeveloperProfileId)
@@ -78,13 +90,32 @@ public class PayoutBatchJob(
             .Where(r => !existingPayouts.Contains(r.DeveloperProfileId) && r.TotalAmount > 0)
             .ToList();
 
+        decimal totalNet = 0;
         foreach (var revenue in newPayouts)
         {
+            // A purchase can only exist for a DeveloperProfileId that exists (FK), but guard
+            // anyway rather than throwing mid-batch over one bad row.
+            if (!developerTenants.TryGetValue(revenue.DeveloperProfileId, out var developer))
+            {
+                logger.LogWarning(
+                    "Skipping payout for DeveloperProfileId {DeveloperProfileId}: profile not found.",
+                    revenue.DeveloperProfileId);
+                continue;
+            }
+
+            var rate = await rateResolver.ResolveRateAsync(
+                developer.TenantId, developer.CommissionRateOverride, ct);
+            var (commissionAmount, netAmount) = CommissionMath.Split(revenue.TotalAmount, rate);
+            totalNet += netAmount;
+
             context.DeveloperPayouts.Add(new Marketplace.Domain.Entities.DeveloperPayout
             {
                 Id = Guid.NewGuid(),
                 DeveloperProfileId = revenue.DeveloperProfileId,
-                Amount = revenue.TotalAmount,
+                GrossAmount = revenue.TotalAmount,
+                CommissionRate = rate,
+                CommissionAmount = commissionAmount,
+                Amount = netAmount,
                 Currency = revenue.Currency ?? "USD",
                 PeriodStart = periodStart,
                 PeriodEnd = periodEnd,
@@ -96,8 +127,8 @@ public class PayoutBatchJob(
         {
             await context.SaveChangesAsync(ct);
             logger.LogInformation(
-                "Created {Count} payout records totaling {Total:C} for period {Period:yyyy-MM}",
-                newPayouts.Count, newPayouts.Sum(p => p.TotalAmount), periodStart);
+                "Created {Count} payout records totaling {Total:C} net for period {Period:yyyy-MM}",
+                newPayouts.Count, totalNet, periodStart);
         }
         else
         {
