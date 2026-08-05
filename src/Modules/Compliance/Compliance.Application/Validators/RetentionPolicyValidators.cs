@@ -4,6 +4,7 @@ using Compliance.Application.Commands.Dsr;
 using Compliance.Application.Commands.Regulations;
 using Compliance.Application.Commands.Reports;
 using Compliance.Application.Commands.Retention;
+using Compliance.Domain.Enums;
 using FluentValidation;
 
 namespace Compliance.Application.Validators;
@@ -24,7 +25,8 @@ public class CreateRetentionPolicyCommandValidator : AbstractValidator<CreateRet
 
         RuleFor(x => x.Category)
             .NotEmpty().WithMessage("Data category is required.")
-            .MaximumLength(100).WithMessage("Data category must not exceed 100 characters.");
+            .Must(c => Enum.TryParse<RetentionCategory>(c, true, out _))
+            .WithMessage($"Data category must be one of: {string.Join(", ", Enum.GetNames<RetentionCategory>())}.");
 
         RuleFor(x => x.RetentionDays)
             .GreaterThan(0).WithMessage("Retention days must be a positive number.")

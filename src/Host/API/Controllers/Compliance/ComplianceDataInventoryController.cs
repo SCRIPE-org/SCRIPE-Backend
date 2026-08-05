@@ -61,7 +61,7 @@ public class ComplianceDataInventoryController(
         var tenantId = currentUser.TenantId ?? Guid.Empty;
         var command = new CreateDataInventoryCommand(
             tenantId, request.ModuleName, request.EntityName, request.FieldName,
-            request.Category, request.Description,
+            request.DataCategory, request.Description,
             request.IsErasable, request.IsExportable, request.LegalBasis);
         var result = await mediator.Send(command, ct);
         return result.IsSuccess
@@ -79,7 +79,7 @@ public class ComplianceDataInventoryController(
         if (itemId == Guid.Empty)
             return BadRequest(new { error = "Invalid item ID format." });
         var command = new UpdateDataInventoryCommand(
-            itemId, request.ModuleName, request.EntityName, request.FieldName, request.Category,
+            itemId, request.ModuleName, request.EntityName, request.FieldName, request.DataCategory,
             request.Description, request.IsErasable, request.IsExportable, request.LegalBasis);
         var result = await mediator.Send(command, ct);
         return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
