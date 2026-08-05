@@ -11,6 +11,13 @@ namespace Marketplace.Application.Commands;
 /// <summary>Registers a new developer profile for a tenant, enabling them to publish apps.
 /// Requires the Marketplace.DeveloperPortal feature to be enabled for the tenant.
 /// </summary>
+/// <param name="TenantId">
+/// SECURITY: not trusted. <see cref="RegisterDeveloperProfileCommandHandler"/> ignores this
+/// value and always derives the real tenant from the caller's authenticated session
+/// (<c>ICurrentUser.TenantId</c>) -- a client-supplied value here would let any caller
+/// register/impersonate a developer profile under another tenant's identity. Kept on the
+/// wire contract only because this handler cannot change the Host controller's request shape.
+/// </param>
 public sealed record RegisterDeveloperProfileCommand(
     Guid TenantId,
     string DeveloperName,
@@ -42,6 +49,12 @@ public sealed record VerifyDeveloperCommand(Guid Id) : ICommand<bool>;
 // ═══════════════════════════════════════════════════════════════
 
 /// <summary>Creates a new app listing in the marketplace, optionally assigning categories.</summary>
+/// <param name="DeveloperProfileId">
+/// SECURITY: <see cref="CreateAppListingCommandHandler"/> verifies this profile actually
+/// belongs to the caller's own tenant (not just that it exists) before allowing the listing
+/// to be created under it -- a caller must not be able to publish a listing that appears to
+/// belong to another developer.
+/// </param>
 public sealed record CreateAppListingCommand(
     Guid PluginId,
     Guid DeveloperProfileId,
@@ -150,6 +163,14 @@ public sealed record RequestRevisionsCommand(Guid SubmissionId, string Feedback)
 /// <summary>Creates a new user review for an app listing (1–5 rating + text). One review per user per app.
 /// Requires Marketplace.Reviews feature to be enabled.
 /// </summary>
+/// <param name="TenantId">
+/// SECURITY: not trusted. <see cref="CreateAppReviewCommandHandler"/> ignores this value and
+/// always derives the real tenant/user from the caller's authenticated session
+/// (<c>ICurrentUser</c>) -- a client-supplied value here would let any caller post a review
+/// attributed to any tenant/user of their choosing. Kept on the wire contract only because
+/// this handler cannot change the Host controller's request shape.
+/// </param>
+/// <param name="UserId">SECURITY: not trusted -- see <paramref name="TenantId"/>.</param>
 public sealed record CreateAppReviewCommand(
     Guid AppListingId,
     Guid TenantId,
@@ -172,6 +193,14 @@ public sealed record DeleteAppReviewCommand(Guid Id) : ICommand<bool>;
 /// <summary>Records a purchase transaction when a tenant buys/installs a paid app.
 /// Requires Marketplace.Catalog feature to be enabled for the tenant.
 /// </summary>
+/// <param name="TenantId">
+/// SECURITY [FINANCIAL]: not trusted. <see cref="PurchaseAppCommandHandler"/> ignores this
+/// value and always derives the real tenant from the caller's authenticated session
+/// (<c>ICurrentUser.TenantId</c>) -- the charged AmountPaid is already server-derived from
+/// AppPricing (safe), but a client-supplied TenantId here would let any caller attribute the
+/// purchase/install record to another tenant. Kept on the wire contract only because this
+/// handler cannot change the Host controller's request shape.
+/// </param>
 public sealed record PurchaseAppCommand(
     Guid AppListingId,
     Guid TenantId
