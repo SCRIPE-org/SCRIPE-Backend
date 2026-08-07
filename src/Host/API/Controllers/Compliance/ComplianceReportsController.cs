@@ -64,6 +64,8 @@ public class ComplianceReportsController(ISender mediator, ICurrentUser currentU
     /// </summary>
     [HttpGet("{id}/download")]
     [PermissionRequired("compliance_reports.view")]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> DownloadReport(
         string id,
         [FromQuery] string format = "csv",
@@ -82,11 +84,7 @@ public class ComplianceReportsController(ISender mediator, ICurrentUser currentU
         var tenantIdEnc = idEnc.Encrypt(currentUser.TenantId ?? Guid.Empty);
         var query = new DownloadComplianceReportQuery(reportId, tenantIdEnc, format);
         var result = await mediator.Send(query, ct);
-
-        if (!result.IsSuccess)
-            return result.Error.Code == "Error.Validation"
-                ? Conflict(new { error = result.Error.Message, status = "Pending" })
-                : NotFound(new { error = result.Error.Message });
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
 
         return File(result.Value.Content, result.Value.ContentType, result.Value.FileName);
     }
