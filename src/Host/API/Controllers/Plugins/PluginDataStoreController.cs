@@ -90,6 +90,7 @@ public class PluginDataStoreController(
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Delete(string installationId, string ns, string key, CancellationToken ct)
     {
         if (currentUser.EffectiveTenantId is null)

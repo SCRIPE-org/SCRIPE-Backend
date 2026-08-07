@@ -85,6 +85,9 @@ public class PluginCatalogController(
     [PermissionRequired("plugins_catalog.install")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Install([FromBody] InstallPluginRequest request, CancellationToken ct)
     {
         if (currentUser.EffectiveTenantId is null)
@@ -107,6 +110,9 @@ public class PluginCatalogController(
     [PermissionRequired("plugins_catalog.uninstall")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Uninstall(string installationId, CancellationToken ct)
     {
         if (currentUser.EffectiveTenantId is null)
@@ -126,6 +132,9 @@ public class PluginCatalogController(
     [PermissionRequired("plugins_installed.manage")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Activate(string installationId, CancellationToken ct)
     {
         if (currentUser.EffectiveTenantId is null)
@@ -145,6 +154,9 @@ public class PluginCatalogController(
     [PermissionRequired("plugins_installed.manage")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Deactivate(string installationId, CancellationToken ct)
     {
         if (currentUser.EffectiveTenantId is null)
@@ -164,6 +176,9 @@ public class PluginCatalogController(
     [PermissionRequired("plugins_installed.manage")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Upgrade(string installationId, [FromBody] UpgradePluginRequest request, CancellationToken ct)
     {
         if (currentUser.EffectiveTenantId is null)
@@ -184,6 +199,7 @@ public class PluginCatalogController(
     [AdminOnly]
     [PermissionRequired("plugins_execution_logs.view")]
     [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetLogs(string installationId, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default)
     {
         pageSize = Math.Min(pageSize, 100);
@@ -203,6 +219,8 @@ public class PluginCatalogController(
     [PermissionRequired("plugins_installed.manage")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> UpdateSettings(string installationId, [FromBody] UpdatePluginSettingsRequest request, CancellationToken ct)
     {
         if (currentUser.EffectiveTenantId is null)
@@ -249,6 +267,8 @@ public class PluginCatalogController(
     [PermissionRequired("plugins_definition.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Register([FromBody] RegisterPluginDefinitionRequest request, CancellationToken ct)
     {
         Guid? developerTenantId = null;
@@ -302,6 +322,7 @@ public class PluginCatalogController(
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> DeleteDefinition(string id, CancellationToken ct)
     {
         var decryptedId = idEncryption.TryDecrypt(id);
@@ -319,6 +340,7 @@ public class PluginCatalogController(
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> PublishDefinition(string id, CancellationToken ct)
     {
         var decryptedId = idEncryption.TryDecrypt(id);
@@ -336,6 +358,7 @@ public class PluginCatalogController(
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> DeprecateDefinition(string id, CancellationToken ct)
     {
         var decryptedId = idEncryption.TryDecrypt(id);
