@@ -1,4 +1,5 @@
 
+using API.Extensions;
 using Asp.Versioning;
 using Compliance.Application.Commands.Reports;
 using Compliance.Application.Queries.Reports;
@@ -38,20 +39,21 @@ public class ComplianceReportsController(ISender mediator, ICurrentUser currentU
         pageSize = Math.Min(pageSize, 100);
         var tenantId = currentUser.TenantId ?? Guid.Empty;
         var result = await mediator.Send(new GetComplianceReportsQuery(tenantId, page, pageSize), ct);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Get a single compliance report by ID.</summary>
     [HttpGet("{id}")]
     [PermissionRequired("compliance_reports.view")]
     [ProducesResponseType(typeof(ComplianceReportResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetReportById(string id, CancellationToken ct)
     {
         var reportId = idEnc.TryDecrypt(id) ?? Guid.Empty;
         if (reportId == Guid.Empty)
             return BadRequest(new { error = "Invalid report ID format." });
         var result = await mediator.Send(new GetComplianceReportByIdQuery(reportId), ct);
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -73,7 +75,7 @@ public class ComplianceReportsController(ISender mediator, ICurrentUser currentU
 
         // If a real blob URL exists, redirect without building anything (Phase 2 / blob storage)
         var peek = await mediator.Send(new GetComplianceReportByIdQuery(reportId), ct);
-        if (!peek.IsSuccess) return NotFound(new { error = peek.Error.Message });
+        if (!peek.IsSuccess) return this.ErrorResult(peek.Error);
         if (!string.IsNullOrEmpty(peek.Value.FileUrl)) return Redirect(peek.Value.FileUrl);
 
         // All format logic lives in the handler — controller is a pure dispatcher
@@ -93,6 +95,7 @@ public class ComplianceReportsController(ISender mediator, ICurrentUser currentU
     [HttpPost("generate")]
     [PermissionRequired("compliance_reports.generate")]
     [ProducesResponseType(typeof(object), StatusCodes.Status202Accepted)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> GenerateReport([FromBody] GenerateReportRequest request, CancellationToken ct)
     {
         var tenantId = currentUser.TenantId ?? Guid.Empty;
@@ -103,6 +106,6 @@ public class ComplianceReportsController(ISender mediator, ICurrentUser currentU
         var result = await mediator.Send(command, ct);
         return result.IsSuccess
             ? Accepted(new { id = result.Value, message = "Report generation queued. Refresh in a few moments.", status = "Pending" })
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 }

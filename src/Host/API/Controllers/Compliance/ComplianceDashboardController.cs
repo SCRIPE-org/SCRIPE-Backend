@@ -1,4 +1,5 @@
 
+using API.Extensions;
 using Asp.Versioning;
 using Compliance.Application.Queries.Dashboard;
 using Compliance.Application.DTOs;
@@ -33,7 +34,7 @@ public class ComplianceDashboardController(ISender mediator, ICurrentUser curren
     {
         var tenantId = currentUser.IsSuperAdmin ? (Guid?)null : currentUser.TenantId;
         var result = await mediator.Send(new GetComplianceDashboardQuery(tenantId), ct);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Export a compliance dashboard summary (CSV/XLSX).</summary>
