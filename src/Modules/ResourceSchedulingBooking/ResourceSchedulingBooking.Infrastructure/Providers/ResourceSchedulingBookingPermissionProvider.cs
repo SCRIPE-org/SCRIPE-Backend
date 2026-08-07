@@ -13,7 +13,8 @@ namespace ResourceSchedulingBooking.Infrastructure.Providers;
 /// The DatabaseSeeder discovers all providers at startup via
 ///   GetServices&lt;IModulePermissionProvider&gt;()
 ///
-/// OWNED RESOURCES: schedulable-resources, availability-calendars, availability-exceptions
+/// OWNED RESOURCES: schedulable-resources, availability-calendars, availability-exceptions,
+/// reservations, booking-requests, booking-holds
 /// </summary>
 public sealed class ResourceSchedulingBookingPermissionProvider : IModulePermissionProvider
 {
@@ -87,6 +88,40 @@ public sealed class ResourceSchedulingBookingPermissionProvider : IModulePermiss
                 DescriptionAr: "إنشاء استثناء توفر مؤرخ (فتح أو إغلاق استثنائي) لمورد.",
                 NameEn: "Create Availability Exception",
                 NameAr: "إنشاء استثناء توفر",
+                Category: "ResourceSchedulingBooking Management",
+                RequiredModule: "ResourceSchedulingBooking"
+            ),
+
+            // ── Booking Lifecycle (Slice B: T01-T04) ──
+            // Only the "create" action each of the 3 commands actually performs is listed — same
+            // rationale as Availability Management above (D-02 2026-08-07 changelog entry).
+            new(
+                Resource: "reservations",
+                Action: "create",
+                DescriptionEn: "Create a booking draft (Reservation) for a schedulable resource.",
+                DescriptionAr: "إنشاء مسودة حجز (Reservation) لمورد قابل للجدولة.",
+                NameEn: "Create Reservation Draft",
+                NameAr: "إنشاء مسودة حجز",
+                Category: "ResourceSchedulingBooking Management",
+                RequiredModule: "ResourceSchedulingBooking"
+            ),
+            new(
+                Resource: "booking-requests",
+                Action: "create",
+                DescriptionEn: "Submit a booking draft as a formal request.",
+                DescriptionAr: "تقديم مسودة الحجز كطلب رسمي.",
+                NameEn: "Request Booking",
+                NameAr: "تقديم طلب حجز",
+                Category: "ResourceSchedulingBooking Management",
+                RequiredModule: "ResourceSchedulingBooking"
+            ),
+            new(
+                Resource: "booking-holds",
+                Action: "create",
+                DescriptionEn: "Create a hold — atomically allocate capacity and a quota slot for a booking request.",
+                DescriptionAr: "إنشاء حجز مؤقت — تخصيص السعة وحصة الحصة لطلب الحجز بشكل ذري.",
+                NameEn: "Create Booking Hold",
+                NameAr: "إنشاء حجز مؤقت",
                 Category: "ResourceSchedulingBooking Management",
                 RequiredModule: "ResourceSchedulingBooking"
             ),
