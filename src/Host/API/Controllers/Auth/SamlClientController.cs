@@ -140,7 +140,7 @@ public class SamlClientController : ControllerBase
                     var errorUrl = IsSafeRelativeRedirectTarget(relayState) ? relayState! : "/login";
                     return Redirect($"{errorUrl}?error=no_linked_account_saml");
                 }
-                return BadRequest(new { error = authResult.Error.Message });
+                return this.ErrorResult(authResult.Error);
             }
 
             var result = authResult.Value;
@@ -206,12 +206,12 @@ public class SamlClientController : ControllerBase
     [HttpPost("callback")]
     [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Callback([FromBody] SamlCallbackRequest request, CancellationToken ct)
     {
         var result = await _mediator.Send(new CompleteSamlLoginCommand(request.Code, request.State), ct);
         if (!result.IsSuccess)
-            return BadRequest(new { error = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         var authResult = result.Value;
         return Ok(new
