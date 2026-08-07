@@ -126,6 +126,16 @@ public sealed class ResourceSchedulingBookingPermissionProvider : IModulePermiss
                 RequiredModule: "ResourceSchedulingBooking"
             ),
             new(
+                Resource: "reservations",
+                Action: "view",
+                DescriptionEn: "View reservations and their booking details.",
+                DescriptionAr: "عرض الحجوزات وتفاصيلها.",
+                NameEn: "View Reservations",
+                NameAr: "عرض الحجوزات",
+                Category: "ResourceSchedulingBooking Management",
+                RequiredModule: "ResourceSchedulingBooking"
+            ),
+            new(
                 Resource: "booking-requests",
                 Action: "create",
                 DescriptionEn: "Submit a booking draft as a formal request.",

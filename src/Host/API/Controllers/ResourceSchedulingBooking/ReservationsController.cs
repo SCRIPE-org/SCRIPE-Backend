@@ -1,9 +1,11 @@
 using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Authorization;
+using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using ResourceSchedulingBooking.Application.Commands;
 using ResourceSchedulingBooking.Application.DTOs;
+using ResourceSchedulingBooking.Application.Queries;
 using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -31,6 +33,46 @@ public class ReservationsController : ControllerBase
     public ReservationsController(ISender mediator)
     {
         _mediator = mediator;
+    }
+
+    /// <summary>
+    /// Get paginated list of reservations, optionally scoped to one resource.
+    /// </summary>
+    [HttpGet]
+    [PermissionRequired("reservations.view")]
+    [ProducesResponseType(typeof(PagedResult<ReservationListResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetReservations(
+                [FromQuery] int page = 1,
+                [FromQuery] int pageSize = 20,
+                [FromQuery] string? resourceId = null,
+                CancellationToken ct = default)
+    {
+        // P5.3: Cap pageSize to prevent abuse
+        pageSize = Math.Min(pageSize, 100);
+
+        var query = new GetReservationsQuery(page, pageSize, resourceId);
+        var result = await _mediator.Send(query, ct);
+
+        return result.IsSuccess
+        ? Ok(result.Value)
+        : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
+    /// Get a reservation by ID.
+    /// </summary>
+    [HttpGet("{id}")]
+    [PermissionRequired("reservations.view")]
+    [ProducesResponseType(typeof(ReservationResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetReservation(string id, CancellationToken ct = default)
+    {
+        var query = new GetReservationByIdQuery(id);
+        var result = await _mediator.Send(query, ct);
+
+        return result.IsSuccess
+        ? Ok(result.Value)
+        : this.ErrorResult(result.Error);
     }
 
     /// <summary>

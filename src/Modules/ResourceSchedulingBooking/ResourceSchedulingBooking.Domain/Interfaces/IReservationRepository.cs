@@ -21,4 +21,21 @@ public interface IReservationRepository : IRepository<Entity, Guid>
     /// </summary>
     Task<IReadOnlyList<Entity>> GetActiveAllocationsOverlappingAsync(
         Guid resourceId, DateTime startUtc, DateTime endUtc, CancellationToken ct = default);
+
+    /// <summary>
+    /// T08's Reservation-level CAS transition, driven by the hold-expiry job:
+    /// <c>UPDATE ... SET Status = Expired WHERE Id=@reservationId AND TenantId=@tenantId AND
+    /// Status = Held</c>. Bypasses the ambient tenant filter (R-04). Returns 0 when the reservation
+    /// is no longer <see cref="ReservationStatus.Held"/> — today that is unreachable (no other
+    /// command transitions away from <see cref="ReservationStatus.Held"/> yet) since the caller
+    /// only reaches this after winning the owning <see cref="Entities.BookingHold"/>'s own CAS
+    /// (D-24: the hold's status transition is the true linearization point), but the guard is kept
+    /// so a future Confirm/Cancel command can never have its transition silently overwritten by a
+    /// late-running expiry job.
+    /// </summary>
+    Task<int> TryExpireHeldReservationAsync(Guid tenantId, Guid reservationId, CancellationToken ct = default);
+
+    /// <summary>Paged reservations, optionally scoped to one resource (the natural filter — a reservation always books exactly one resource).</summary>
+    Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(
+        int page, int pageSize, Guid? resourceId = null, CancellationToken ct = default);
 }
