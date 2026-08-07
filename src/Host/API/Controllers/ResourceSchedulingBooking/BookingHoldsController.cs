@@ -1,9 +1,11 @@
 using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Authorization;
+using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using ResourceSchedulingBooking.Application.Commands;
 using ResourceSchedulingBooking.Application.DTOs;
+using ResourceSchedulingBooking.Application.Queries;
 using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -32,6 +34,46 @@ public class BookingHoldsController : ControllerBase
     public BookingHoldsController(ISender mediator)
     {
         _mediator = mediator;
+    }
+
+    /// <summary>
+    /// Get paginated list of booking holds, optionally scoped to one reservation.
+    /// </summary>
+    [HttpGet]
+    [PermissionRequired("booking-holds.view")]
+    [ProducesResponseType(typeof(PagedResult<BookingHoldListResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetBookingHolds(
+                [FromQuery] int page = 1,
+                [FromQuery] int pageSize = 20,
+                [FromQuery] string? reservationId = null,
+                CancellationToken ct = default)
+    {
+        // P5.3: Cap pageSize to prevent abuse
+        pageSize = Math.Min(pageSize, 100);
+
+        var query = new GetBookingHoldsQuery(page, pageSize, reservationId);
+        var result = await _mediator.Send(query, ct);
+
+        return result.IsSuccess
+        ? Ok(result.Value)
+        : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
+    /// Get a booking hold by ID.
+    /// </summary>
+    [HttpGet("{id}")]
+    [PermissionRequired("booking-holds.view")]
+    [ProducesResponseType(typeof(BookingHoldResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetBookingHold(string id, CancellationToken ct = default)
+    {
+        var query = new GetBookingHoldByIdQuery(id);
+        var result = await _mediator.Send(query, ct);
+
+        return result.IsSuccess
+        ? Ok(result.Value)
+        : this.ErrorResult(result.Error);
     }
 
     /// <summary>

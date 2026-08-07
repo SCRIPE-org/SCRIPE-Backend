@@ -43,4 +43,8 @@ public interface IBookingHoldRepository : IRepository<Entity, Guid>
     /// means "take no action", never retry and never force the transition.
     /// </summary>
     Task<int> TryExpireAsync(Guid tenantId, Guid holdId, CancellationToken ct = default);
+
+    /// <summary>Paged bookingHolds, optionally scoped to one reservation (the natural filter — a BookingHold references its owning Reservation by id and has no ResourceId of its own).</summary>
+    Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(
+        int page, int pageSize, Guid? reservationId = null, CancellationToken ct = default);
 }

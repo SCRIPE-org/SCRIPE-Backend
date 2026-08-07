@@ -165,5 +165,15 @@ public sealed class ResourceSchedulingBookingPermissionProvider : IModulePermiss
                 Category: "ResourceSchedulingBooking Management",
                 RequiredModule: "ResourceSchedulingBooking"
             ),
+            new(
+                Resource: "booking-holds",
+                Action: "view",
+                DescriptionEn: "View booking holds.",
+                DescriptionAr: "عرض الحجوزات المؤقتة.",
+                NameEn: "View Booking Holds",
+                NameAr: "عرض الحجوزات المؤقتة",
+                Category: "ResourceSchedulingBooking Management",
+                RequiredModule: "ResourceSchedulingBooking"
+            ),
         }.AsReadOnly();
 }
