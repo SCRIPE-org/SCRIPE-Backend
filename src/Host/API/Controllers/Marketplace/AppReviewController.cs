@@ -1,4 +1,5 @@
 
+using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Authorization;
@@ -38,13 +39,17 @@ public class AppReviewController(
             return BadRequest(new { error = "Invalid app listing ID." });
         var result = await mediator.Send(
             new GetAppReviewsQuery(decryptedAppListingId.Value, page, Math.Min(pageSize, 100)), ct);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     [HttpPost]
     [PermissionRequired("appreviews.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Create([FromBody] CreateAppReviewRequest request, CancellationToken ct)
     {
         var decryptedAppListingId = idEncryption.TryDecrypt(request.AppListingId);
@@ -61,7 +66,7 @@ public class AppReviewController(
             request.Title, request.Content);
 
         var result = await mediator.Send(command, ct);
-        if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
         var encryptedId = idEncryption.Encrypt(result.Value);
         return Created($"api/v1/marketplace/reviews/{encryptedId}", new { id = encryptedId });
     }
@@ -70,13 +75,14 @@ public class AppReviewController(
     [PermissionRequired("appreviews.delete")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(string id, CancellationToken ct)
     {
         var decryptedId = idEncryption.TryDecrypt(id);
         if (decryptedId is null || decryptedId == Guid.Empty)
             return BadRequest(new { error = "Invalid review ID." });
         var result = await mediator.Send(new DeleteAppReviewCommand(decryptedId.Value), ct);
-        if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return NoContent();
     }
 }

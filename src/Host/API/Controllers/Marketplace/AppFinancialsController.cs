@@ -1,3 +1,4 @@
+using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Authorization;
@@ -59,7 +60,7 @@ public class AppFinancialsController(
 
         var result = await mediator.Send(
             new GetAppPurchasesQuery(page, Math.Min(pageSize, 100), decryptedTenantId), ct);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -71,6 +72,10 @@ public class AppFinancialsController(
     [PermissionRequired("apppurchases.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Purchase([FromBody] CreateAppPurchaseRequest request, CancellationToken ct)
     {
         var decryptedListingId = idEncryption.TryDecrypt(request.AppListingId);
@@ -81,7 +86,7 @@ public class AppFinancialsController(
 
         var command = new PurchaseAppCommand(decryptedListingId.Value, decryptedTenantId.Value);
         var result = await mediator.Send(command, ct);
-        if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
         var encryptedId = idEncryption.Encrypt(result.Value);
         return Created($"api/v1/marketplace/financials/purchases/{encryptedId}", new { id = encryptedId });
     }
@@ -104,7 +109,7 @@ public class AppFinancialsController(
             return BadRequest(new { error = "Invalid developer profile ID." });
         var result = await mediator.Send(
             new GetDeveloperPayoutsQuery(decryptedDeveloperProfileId.Value, page, Math.Min(pageSize, 100)), ct);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -116,7 +121,10 @@ public class AppFinancialsController(
     [PermissionRequired("developerpayouts.process")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> ProcessPayout(string id, [FromBody] ProcessPayoutRequest request, CancellationToken ct)
     {
         var decryptedId = idEncryption.TryDecrypt(id);
@@ -124,9 +132,7 @@ public class AppFinancialsController(
             return NotFound(new { error = "Invalid payout ID." });
         var command = new ProcessPayoutCommand(decryptedId.Value, request.ExternalReference);
         var result = await mediator.Send(command, ct);
-        if (!result.IsSuccess) return result.Error.Code == "NotFound"
-            ? NotFound(new { error = result.Error.Message })
-            : BadRequest(new { error = result.Error.Message });
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return NoContent();
     }
 
@@ -141,7 +147,10 @@ public class AppFinancialsController(
     [PermissionRequired("developerpayouts.process")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> RetryPayout(string id, [FromBody] ProcessPayoutRequest request, CancellationToken ct)
     {
         var decryptedId = idEncryption.TryDecrypt(id);
@@ -149,9 +158,7 @@ public class AppFinancialsController(
             return NotFound(new { error = "Invalid payout ID." });
         var command = new RetryFailedPayoutCommand(decryptedId.Value, request.ExternalReference);
         var result = await mediator.Send(command, ct);
-        if (!result.IsSuccess) return result.Error.Code == "NotFound"
-            ? NotFound(new { error = result.Error.Message })
-            : BadRequest(new { error = result.Error.Message });
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return NoContent();
     }
 
@@ -176,12 +183,12 @@ public class AppFinancialsController(
     [HttpPut("commission-settings")]
     [PermissionRequired("marketplacesettings.manage")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> UpdateCommissionSettings(
         [FromBody] UpdateMarketplaceCommissionSettingsRequest request, CancellationToken ct)
     {
         var result = await mediator.Send(new UpdateMarketplaceCommissionRateCommand(request.GlobalCommissionRate), ct);
-        if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return NoContent();
     }
 }
