@@ -152,6 +152,7 @@ public class NotificationsController : ControllerBase
     [PermissionRequired("notifications.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> MarkAsRead(string id)
     {
         var result = await _mediator.Send(new MarkAsReadCommand(id, _currentUser.Id!.Value));
@@ -177,6 +178,7 @@ public class NotificationsController : ControllerBase
     [PermissionRequired("notifications.delete")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> DeleteNotification(string id)
     {
         var result = await _mediator.Send(new DeleteNotificationCommand(id, _currentUser.Id!.Value));

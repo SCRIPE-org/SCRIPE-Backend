@@ -55,7 +55,7 @@ public sealed class ExportAnalyticsCommandHandler
         var format = (request.Format ?? "csv").ToLowerInvariant();
         if (format is not ("csv" or "excel" or "xlsx" or "pdf"))
             return Result.Failure<byte[]>(
-                new Error("Export.InvalidFormat", "Format must be 'csv', 'excel', 'xlsx', or 'pdf'."));
+                Error.Validation("Export.InvalidFormat", "Format must be 'csv', 'excel', 'xlsx', or 'pdf'."));
 
         // Date range defaults (last 12 months)
         var to = request.To ?? DateTime.UtcNow;

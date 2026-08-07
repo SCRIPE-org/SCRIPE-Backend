@@ -360,6 +360,7 @@ public class SubscriptionsController : ControllerBase
     [HttpGet("subscriptions/export")]
     [PermissionRequired("subscriptions.view")]
     [ProducesResponseType(typeof(FileResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> ExportSubscriptions(
         [FromQuery] string format = "excel",
         [FromQuery] string? status = null,

@@ -167,6 +167,7 @@ public class DashboardController : ControllerBase
     [HttpGet("export/overview")]
     [PermissionRequired("dashboard.view")]
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> ExportOverview(
         [FromQuery] string format = "csv",
         [FromQuery] DateTime? dateFrom = null,
@@ -190,6 +191,7 @@ public class DashboardController : ControllerBase
     [HttpGet("export/analytics")]
     [PermissionRequired("dashboard.view")]
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> ExportAnalytics(
         [FromQuery] string format = "csv",
         [FromQuery] DateTime? dateFrom = null,
@@ -213,6 +215,7 @@ public class DashboardController : ControllerBase
     [HttpGet("export/security")]
     [PermissionRequired("security.view")]
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> ExportSecurity(
         [FromQuery] string format = "csv",
         [FromQuery] DateTime? dateFrom = null,

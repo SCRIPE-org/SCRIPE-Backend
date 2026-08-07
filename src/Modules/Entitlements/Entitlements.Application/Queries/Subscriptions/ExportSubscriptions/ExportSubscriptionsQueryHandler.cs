@@ -47,7 +47,7 @@ public sealed class ExportSubscriptionsQueryHandler
         var format = (request.Format ?? "excel").ToLowerInvariant();
         if (format is not ("csv" or "excel" or "pdf"))
             return Result.Failure<ExportResult>(
-                new Error("Export.InvalidFormat", "Format must be 'csv', 'excel', or 'pdf'.")
+                Error.Validation("Export.InvalidFormat", "Format must be 'csv', 'excel', or 'pdf'.")
             );
 
         // Fetch all subscriptions (including canceled/suspended/expired)

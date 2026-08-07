@@ -40,7 +40,7 @@ public sealed class ExportDashboardAnalyticsQueryHandler
         var format = (request.Format ?? "csv").ToLowerInvariant();
         if (format is not ("csv" or "excel" or "pdf"))
             return Result.Failure<ExportResult>(
-                new Error("Export.InvalidFormat", "Format must be 'csv', 'excel', or 'pdf'.")
+                Error.Validation("Export.InvalidFormat", "Format must be 'csv', 'excel', or 'pdf'.")
             );
 
         var tenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("dashboard.view", ct);

@@ -276,6 +276,7 @@ public class AnalyticsController(ISender mediator, IIdEncryptionService idEncryp
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Export(
         [FromBody] ExportAnalyticsRequest request,
         CancellationToken ct = default
