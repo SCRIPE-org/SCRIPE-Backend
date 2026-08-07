@@ -18,21 +18,32 @@ public sealed class CreateStaffAssignmentCommandHandlerTests
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
     private readonly IStaffReader _staffReader = Substitute.For<IStaffReader>();
+    private readonly IEntityTypeRegistry _entityTypes = Substitute.For<IEntityTypeRegistry>();
+    private readonly IEntityExistenceRegistry _entityExistence = Substitute.For<IEntityExistenceRegistry>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly CreateStaffAssignmentCommandHandler _handler;
 
     public CreateStaffAssignmentCommandHandlerTests()
     {
-        _handler = new CreateStaffAssignmentCommandHandler(_repository, _idEncryption, _unitOfWork, _staffReader, _l, _currentUser);
+        // A single fake OrganizationCore-owned type so OrganizationUnitValidator has
+        // something to iterate -- individual tests stub IEntityExistenceRegistry per case.
+        _entityTypes.GetAll().Returns(
+        [
+            new EntityTypeItem("organization.site", "OrganizationCore", "Site", "الموقع"),
+        ]);
+
+        _handler = new CreateStaffAssignmentCommandHandler(
+            _repository, _idEncryption, _unitOfWork, _staffReader, _entityTypes, _entityExistence, _l, _currentUser);
     }
 
     [Fact]
     public async Task Handle_ShouldReturnEncryptedId_WhenAssignmentIsCreatedSuccessfully()
     {
-        // Arrange -- no tenant context configured, so the StaffMemberId existence/tenant
-        // check is skipped; only the format (TryDecrypt) gate applies.
+        // Arrange -- no tenant context configured, so the StaffMemberId AND OrganizationUnitId
+        // existence/tenant checks are both skipped; only the format (TryDecrypt) gate applies.
         _idEncryption.TryDecrypt("stf_1").Returns(Guid.NewGuid());
+        _idEncryption.TryDecrypt("site_9").Returns(Guid.NewGuid());
         var command = new CreateStaffAssignmentCommand("stf_1", "site_9", "Primary", new DateTime(2025, 3, 1), null);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("enc-id");
 
@@ -53,11 +64,17 @@ public sealed class CreateStaffAssignmentCommandHandlerTests
         // Arrange
         var tenantId = Guid.NewGuid();
         var staffMemberId = Guid.NewGuid();
+        var organizationUnitId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
+        _currentUser.ContextTenantId.Returns((Guid?)null);
+        _currentUser.EffectiveTenantId.Returns(tenantId);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("enc-id");
         _idEncryption.TryDecrypt("stf_1").Returns(staffMemberId);
+        _idEncryption.TryDecrypt("site_9").Returns(organizationUnitId);
         _staffReader.GetByIdAsync(tenantId, staffMemberId, Arg.Any<CancellationToken>())
             .Returns(new StaffSummary(staffMemberId, tenantId, "Test Staff", "test@example.com", true));
+        _entityExistence.ExistsAsync("organization.site", organizationUnitId, tenantId, Arg.Any<CancellationToken>())
+            .Returns(true);
 
         Entity? captured = null;
         await _repository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());
@@ -128,6 +145,7 @@ public sealed class CreateStaffAssignmentCommandHandlerTests
         // assignment) is preserved rather than inventing new rules for this edge case.
         var staffMemberId = Guid.NewGuid();
         _idEncryption.TryDecrypt("stf_1").Returns(staffMemberId);
+        _idEncryption.TryDecrypt("site_9").Returns(Guid.NewGuid());
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("enc-id");
 
         var command = new CreateStaffAssignmentCommand("stf_1", "site_9", "Primary", new DateTime(2025, 3, 1), null);
@@ -138,5 +156,54 @@ public sealed class CreateStaffAssignmentCommandHandlerTests
         // Assert
         result.IsSuccess.Should().BeTrue();
         await _staffReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
+        await _entityExistence.DidNotReceiveWithAnyArgs().ExistsAsync(default!, default, default, default);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnInvalidId_WhenOrganizationUnitIdIsMalformed()
+    {
+        // Arrange -- StaffMemberId decrypts fine, but OrganizationUnitId doesn't -- must
+        // fail closed before ever reaching the existence check or the repository.
+        _idEncryption.TryDecrypt("stf_1").Returns(Guid.NewGuid());
+        _idEncryption.TryDecrypt("not-a-real-token").Returns((Guid?)null);
+        var command = new CreateStaffAssignmentCommand(
+            "stf_1", "not-a-real-token", "Primary", new DateTime(2025, 3, 1), null);
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.InvalidId);
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnNotFound_WhenOrganizationUnitIdMatchesNoOrganizationCoreType()
+    {
+        // Arrange -- decrypts fine, but no OrganizationCore-owned entity type (site, in this
+        // test's fake registry) has a row with that id.
+        var tenantId = Guid.NewGuid();
+        var staffMemberId = Guid.NewGuid();
+        var organizationUnitId = Guid.NewGuid();
+        _currentUser.TenantId.Returns(tenantId);
+        _currentUser.EffectiveTenantId.Returns(tenantId);
+        _idEncryption.TryDecrypt("stf_1").Returns(staffMemberId);
+        _idEncryption.TryDecrypt("nowhere").Returns(organizationUnitId);
+        _staffReader.GetByIdAsync(tenantId, staffMemberId, Arg.Any<CancellationToken>())
+            .Returns(new StaffSummary(staffMemberId, tenantId, "Test Staff", "test@example.com", true));
+        _entityExistence.ExistsAsync("organization.site", organizationUnitId, tenantId, Arg.Any<CancellationToken>())
+            .Returns(false);
+        _l.NotFound(Arg.Any<string>()).Returns("Not found");
+
+        var command = new CreateStaffAssignmentCommand("stf_1", "nowhere", "Primary", new DateTime(2025, 3, 1), null);
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
     }
 }

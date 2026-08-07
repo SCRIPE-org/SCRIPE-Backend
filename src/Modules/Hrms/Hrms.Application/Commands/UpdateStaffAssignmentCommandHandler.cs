@@ -17,6 +17,8 @@ public sealed class UpdateStaffAssignmentCommandHandler : IRequestHandler<Update
     private readonly IIdEncryptionService _idEncryption;
     private readonly IHrmsUnitOfWork _unitOfWork;
     private readonly IStaffReader _staffReader;
+    private readonly IEntityTypeRegistry _entityTypes;
+    private readonly IEntityExistenceRegistry _entityExistence;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
 
@@ -25,6 +27,8 @@ public sealed class UpdateStaffAssignmentCommandHandler : IRequestHandler<Update
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
         IStaffReader staffReader,
+        IEntityTypeRegistry entityTypes,
+        IEntityExistenceRegistry entityExistence,
         ILocalizer localizer,
         ICurrentUser currentUser)
     {
@@ -32,6 +36,8 @@ public sealed class UpdateStaffAssignmentCommandHandler : IRequestHandler<Update
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _staffReader = staffReader;
+        _entityTypes = entityTypes;
+        _entityExistence = entityExistence;
         _l = localizer;
         _currentUser = currentUser;
     }
@@ -72,11 +78,26 @@ public sealed class UpdateStaffAssignmentCommandHandler : IRequestHandler<Update
             }
         }
 
-        // NOTE (F-18, OrganizationUnitId half): intentionally not validated here either --
-        // see CreateStaffAssignmentCommandHandler's NOTE for the full rationale (no
-        // OrganizationUnit reader exists anywhere in the codebase; which OrganizationCore
-        // aggregate it should map to is an unresolved product decision outside this
-        // module's ownership).
+        // F-18, OrganizationUnitId half: re-validated on Update too, not just Create --
+        // see OrganizationUnitValidator for the full rationale.
+        var organizationUnitId = _idEncryption.TryDecrypt(request.OrganizationUnitId);
+        if (organizationUnitId is null || organizationUnitId == Guid.Empty)
+        {
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("organizationUnit") }]);
+        }
+
+        if (_currentUser.TenantId.HasValue)
+        {
+            var exists = await OrganizationUnitValidator.ExistsAsync(
+                organizationUnitId.Value, _entityTypes, _entityExistence, _currentUser.EffectiveTenantId, ct);
+            if (!exists)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("organizationUnit"));
+            }
+        }
+
         entity.StaffMemberId = request.StaffMemberId;
         entity.OrganizationUnitId = request.OrganizationUnitId;
         entity.AssignmentType = request.AssignmentType;

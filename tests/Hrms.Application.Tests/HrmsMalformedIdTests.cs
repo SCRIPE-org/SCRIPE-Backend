@@ -274,7 +274,8 @@ public sealed class HrmsMalformedIdTests
         var unitOfWork = Substitute.For<IHrmsUnitOfWork>();
         var handler = new UpdateStaffAssignmentCommandHandler(
             Substitute.For<IStaffAssignmentRepository>(), _realIdEncryption, unitOfWork,
-            Substitute.For<IStaffReader>(), Localizer(), Substitute.For<ICurrentUser>());
+            Substitute.For<IStaffReader>(), Substitute.For<IEntityTypeRegistry>(),
+            Substitute.For<IEntityExistenceRegistry>(), Localizer(), Substitute.For<ICurrentUser>());
         var command = new UpdateStaffAssignmentCommand(
             badId, "staff-encrypted-id", "org-unit-encrypted-id", "Primary", DateTime.UtcNow, null);
 

@@ -10,5 +10,9 @@
     "createSuccess": "{entity} created successfully",
     "updateSuccess": "{entity} updated successfully",
     "deleteSuccess": "{entity} deleted successfully"
+  },
+  "entities": {
+    "staffMember": "Staff Member",
+    "organizationUnit": "Organization Unit"
   }
 }

@@ -18,13 +18,23 @@ public sealed class UpdateStaffAssignmentCommandHandlerTests
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
     private readonly IStaffReader _staffReader = Substitute.For<IStaffReader>();
+    private readonly IEntityTypeRegistry _entityTypes = Substitute.For<IEntityTypeRegistry>();
+    private readonly IEntityExistenceRegistry _entityExistence = Substitute.For<IEntityExistenceRegistry>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly UpdateStaffAssignmentCommandHandler _handler;
 
     public UpdateStaffAssignmentCommandHandlerTests()
     {
-        _handler = new UpdateStaffAssignmentCommandHandler(_repository, _idEncryption, _unitOfWork, _staffReader, _l, _currentUser);
+        // A single fake OrganizationCore-owned type so OrganizationUnitValidator has
+        // something to iterate -- individual tests stub IEntityExistenceRegistry per case.
+        _entityTypes.GetAll().Returns(
+        [
+            new EntityTypeItem("organization.site", "OrganizationCore", "Site", "الموقع"),
+        ]);
+
+        _handler = new UpdateStaffAssignmentCommandHandler(
+            _repository, _idEncryption, _unitOfWork, _staffReader, _entityTypes, _entityExistence, _l, _currentUser);
     }
 
     [Fact]
@@ -45,6 +55,7 @@ public sealed class UpdateStaffAssignmentCommandHandlerTests
 
         _idEncryption.TryDecrypt("enc-id").Returns(id);
         _idEncryption.TryDecrypt("stf_2").Returns(Guid.NewGuid());
+        _idEncryption.TryDecrypt("site_12").Returns(Guid.NewGuid());
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
 
         var command = new UpdateStaffAssignmentCommand(
@@ -171,6 +182,80 @@ public sealed class UpdateStaffAssignmentCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
         existing.StaffMemberId.Should().Be("stf_1", "a failed validation must not mutate the entity");
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnInvalidId_WhenOrganizationUnitIdIsMalformed()
+    {
+        // Arrange -- the assignment and the new StaffMemberId both resolve fine, but the
+        // new OrganizationUnitId doesn't decrypt at all -- fails closed before saving.
+        var id = Guid.NewGuid();
+        var existing = new Entity
+        {
+            Id = id,
+            StaffMemberId = "stf_1",
+            OrganizationUnitId = "site_9",
+            AssignmentType = "Primary",
+            ValidFrom = new DateTime(2025, 3, 1),
+        };
+        _idEncryption.TryDecrypt("enc-id").Returns(id);
+        _idEncryption.TryDecrypt("stf_2").Returns(Guid.NewGuid());
+        _idEncryption.TryDecrypt("not-a-real-token").Returns((Guid?)null);
+        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
+
+        var command = new UpdateStaffAssignmentCommand(
+            "enc-id", "stf_2", "not-a-real-token", "Secondary", new DateTime(2025, 9, 1), null);
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.InvalidId);
+        existing.OrganizationUnitId.Should().Be("site_9", "a failed validation must not mutate the entity");
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnNotFound_WhenOrganizationUnitIdMatchesNoOrganizationCoreType()
+    {
+        // Arrange -- decrypts fine, but no OrganizationCore-owned entity type (site, in this
+        // test's fake registry) has a row with that id.
+        var id = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var staffMemberId = Guid.NewGuid();
+        var organizationUnitId = Guid.NewGuid();
+        var existing = new Entity
+        {
+            Id = id,
+            StaffMemberId = "stf_1",
+            OrganizationUnitId = "site_9",
+            AssignmentType = "Primary",
+            ValidFrom = new DateTime(2025, 3, 1),
+        };
+        _currentUser.TenantId.Returns(tenantId);
+        _currentUser.EffectiveTenantId.Returns(tenantId);
+        _idEncryption.TryDecrypt("enc-id").Returns(id);
+        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
+        _idEncryption.TryDecrypt("stf_2").Returns(staffMemberId);
+        _idEncryption.TryDecrypt("nowhere").Returns(organizationUnitId);
+        _staffReader.GetByIdAsync(tenantId, staffMemberId, Arg.Any<CancellationToken>())
+            .Returns(new StaffSummary(staffMemberId, tenantId, "Test Staff", "test@example.com", true));
+        _entityExistence.ExistsAsync("organization.site", organizationUnitId, tenantId, Arg.Any<CancellationToken>())
+            .Returns(false);
+        _l.NotFound(Arg.Any<string>()).Returns("Not found");
+
+        var command = new UpdateStaffAssignmentCommand(
+            "enc-id", "stf_2", "nowhere", "Secondary", new DateTime(2025, 9, 1), null);
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        existing.OrganizationUnitId.Should().Be("site_9", "a failed validation must not mutate the entity");
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

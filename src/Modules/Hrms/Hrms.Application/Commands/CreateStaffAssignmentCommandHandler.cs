@@ -18,6 +18,8 @@ public sealed class CreateStaffAssignmentCommandHandler : IRequestHandler<Create
     private readonly IIdEncryptionService _idEncryption;
     private readonly IHrmsUnitOfWork _unitOfWork;
     private readonly IStaffReader _staffReader;
+    private readonly IEntityTypeRegistry _entityTypes;
+    private readonly IEntityExistenceRegistry _entityExistence;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
 
@@ -26,6 +28,8 @@ public sealed class CreateStaffAssignmentCommandHandler : IRequestHandler<Create
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
         IStaffReader staffReader,
+        IEntityTypeRegistry entityTypes,
+        IEntityExistenceRegistry entityExistence,
         ILocalizer localizer,
         ICurrentUser currentUser)
     {
@@ -33,6 +37,8 @@ public sealed class CreateStaffAssignmentCommandHandler : IRequestHandler<Create
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _staffReader = staffReader;
+        _entityTypes = entityTypes;
+        _entityExistence = entityExistence;
         _l = localizer;
         _currentUser = currentUser;
     }
@@ -64,15 +70,29 @@ public sealed class CreateStaffAssignmentCommandHandler : IRequestHandler<Create
             }
         }
 
-        // NOTE (F-18, OrganizationUnitId half -- intentionally NOT validated here): unlike
-        // StaffMemberId, there is no "OrganizationUnit" aggregate or cross-module reader
-        // anywhere in the codebase to validate this against. OrganizationCore owns several
-        // plausible candidates (Department, BusinessUnit, Branch, Team, Site) but only Site
-        // has a reader (ISiteReader), and which of those "Organization Unit" is actually
-        // meant to mean is an unresolved product/architecture decision, not something this
-        // fix should guess at. Building a new cross-module reader also means touching
-        // OrganizationCore, outside this module's ownership. Left as an unvalidated string
-        // pending that decision -- tracked as a follow-up, not silently dropped.
+        // F-18, OrganizationUnitId half: no type key travels alongside this field (the
+        // frontend is a single free-text "Organization Unit" input, never a type-aware
+        // picker) and OrganizationCore owns 6 plausible entity types with nothing in the
+        // product distinguishing which one is meant -- so accept the id if it exists as
+        // ANY of them. See OrganizationUnitValidator for the full rationale.
+        var organizationUnitId = _idEncryption.TryDecrypt(request.OrganizationUnitId);
+        if (organizationUnitId is null || organizationUnitId == Guid.Empty)
+        {
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("organizationUnit") }]);
+        }
+
+        if (_currentUser.TenantId.HasValue)
+        {
+            var exists = await OrganizationUnitValidator.ExistsAsync(
+                organizationUnitId.Value, _entityTypes, _entityExistence, _currentUser.EffectiveTenantId, ct);
+            if (!exists)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("organizationUnit"));
+            }
+        }
+
         var entity = new StaffAssignment
         {
             TenantId = _currentUser.TenantId,
