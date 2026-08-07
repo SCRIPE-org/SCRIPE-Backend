@@ -7,6 +7,7 @@ using Entitlements.Application.Queries.Connect;
 using Entitlements.Application.Queries.Connect.GetConnectAccount;
 using Entitlements.Application.Queries.Connect.GetConnectAccounts;
 using Entitlements.Application.Queries.Connect.GetConnectDashboardLink;
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Authorization;
 using Core.Application.Common;
@@ -55,11 +56,12 @@ public class StripeConnectController : ControllerBase
     [HttpGet("accounts/{tenantId}")]
     [PermissionRequired("stripe_connect.view")]
     [ProducesResponseType(typeof(ConnectAccountResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetAccount(string tenantId, CancellationToken ct = default)
     {
         var result = await _mediator.Send(new GetConnectAccountQuery(tenantId), ct);
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Get all Connect accounts (platform admin view).</summary>
@@ -80,7 +82,7 @@ public class StripeConnectController : ControllerBase
 
         var result = await _mediator.Send(
             new GetConnectAccountsQuery(page, pageSize, search, status), ct);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -97,7 +99,7 @@ public class StripeConnectController : ControllerBase
     )
     {
         var result = await _mediator.Send(new GetEligibleTenantsForConnectQuery(search), ct);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Create a Stripe Connect Express account for a tenant.</summary>
@@ -105,6 +107,7 @@ public class StripeConnectController : ControllerBase
     [PermissionRequired("stripe_connect.create")]
     [ProducesResponseType(typeof(ConnectAccountResult), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CreateAccount(
         [FromBody] CreateConnectRequest request,
@@ -118,11 +121,7 @@ public class StripeConnectController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return result.Error.Type switch
-            {
-                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
         }
 
         // OWASP A01: Don't leak internal IDs in Location header — use encrypted ID
@@ -139,12 +138,7 @@ public class StripeConnectController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return result.Error.Type switch
-            {
-                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
-                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
         }
 
         return Ok(new { onboardingUrl = result.Value });
@@ -160,12 +154,7 @@ public class StripeConnectController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return result.Error.Type switch
-            {
-                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
-                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
         }
 
         return Ok(new { dashboardUrl = result.Value });
@@ -178,6 +167,8 @@ public class StripeConnectController : ControllerBase
     [PermissionRequired("stripe_connect.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UpdateCommissionRate(
         string tenantId,
         [FromBody] UpdateCommissionRateRequest request,
@@ -192,11 +183,7 @@ public class StripeConnectController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return result.Error.Type switch
-            {
-                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
         }
 
         return NoContent();
@@ -210,6 +197,7 @@ public class StripeConnectController : ControllerBase
     [HttpGet("accounts/{tenantId}/payouts")]
     [PermissionRequired("stripe_connect.view")]
     [ProducesResponseType(typeof(PayoutHistoryResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetTenantPayouts(
         string tenantId,
@@ -226,11 +214,7 @@ public class StripeConnectController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return result.Error.Type switch
-            {
-                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
         }
 
         return Ok(result.Value);

@@ -1,4 +1,5 @@
 using Entitlements.Application.Queries.Billing.GetPlatformStripeDashboard;
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
@@ -46,10 +47,6 @@ public class PlatformStripeController : ControllerBase
         var query = new GetPlatformStripeDashboardQuery();
         var result = await _mediator.Send(query, ct);
 
-        if (!result.IsSuccess)
-            return StatusCode(StatusCodes.Status500InternalServerError,
-                new { error = result.Error.Message });
-
-        return Ok(result.Value);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }

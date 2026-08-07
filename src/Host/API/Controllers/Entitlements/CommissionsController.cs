@@ -1,3 +1,4 @@
+using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Authorization;
@@ -52,7 +53,7 @@ public class CommissionsController : ControllerBase
         var result = await _mediator.Send(new GetCommissionDashboardQuery(), ct);
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>Get all commissions (platform admin view).</summary>
@@ -82,7 +83,7 @@ public class CommissionsController : ControllerBase
         );
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>Get commissions for a specific tenant.</summary>
@@ -111,7 +112,7 @@ public class CommissionsController : ControllerBase
         );
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>Get commission trend data for charting.</summary>
@@ -130,7 +131,7 @@ public class CommissionsController : ControllerBase
         var result = await _mediator.Send(new GetCommissionTrendsQuery(days, tenantId), ct);
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>Get top revenue-generating tenants.</summary>
@@ -149,7 +150,7 @@ public class CommissionsController : ControllerBase
         var result = await _mediator.Send(new GetTopTenantsQuery(top, fromDate), ct);
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -162,6 +163,7 @@ public class CommissionsController : ControllerBase
     [PermissionRequired("commissions.manage")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> UpdateGlobalCommissionRate(
         [FromBody] UpdateGlobalRateRequest request,
         CancellationToken ct = default
@@ -172,7 +174,7 @@ public class CommissionsController : ControllerBase
 
         var result = await _mediator.Send(new UpdateGlobalCommissionRateCommand(request.Rate), ct);
 
-        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 }
 

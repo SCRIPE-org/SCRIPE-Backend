@@ -5,6 +5,7 @@ using Entitlements.Application.Queries.Commissions.GetMyTransactions;
 using Entitlements.Application.Queries.Connect;
 using Entitlements.Application.Queries.Connect.GetConnectAccount;
 using Entitlements.Application.Queries.Connect.GetConnectDashboardLink;
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
@@ -64,12 +65,13 @@ public class TenantStripeConnectController : ControllerBase
     [HttpGet("status")]
     [PermissionRequired("tenant_stripe_connect.view")]
     [ProducesResponseType(typeof(ConnectAccountResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetStatus(CancellationToken ct = default)
     {
         var tenantId = GetEncryptedTenantId();
         var result = await _mediator.Send(new GetConnectAccountQuery(tenantId), ct);
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Create a Stripe Connect Express account and return the onboarding URL.</summary>
@@ -80,31 +82,35 @@ public class TenantStripeConnectController : ControllerBase
     {
         var tenantId = GetEncryptedTenantId();
         var result = await _mediator.Send(new CreateConnectAccountCommand(tenantId), ct);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Generate a fresh onboarding link if the previous one expired.</summary>
     [HttpPost("refresh-link")]
     [PermissionRequired("tenant_stripe_connect.manage")]
     [ProducesResponseType(typeof(string), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> RefreshLink(CancellationToken ct = default)
     {
         var tenantId = GetEncryptedTenantId();
         var result = await _mediator.Send(new RefreshOnboardingLinkCommand(tenantId), ct);
-        return result.IsSuccess ? Ok(new { onboardingUrl = result.Value }) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(new { onboardingUrl = result.Value }) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Get a login link to the Stripe Express Dashboard.</summary>
     [HttpPost("dashboard")]
     [PermissionRequired("tenant_stripe_connect.manage")]
     [ProducesResponseType(typeof(string), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> GetDashboardLink(CancellationToken ct = default)
     {
         var tenantId = GetEncryptedTenantId();
         var result = await _mediator.Send(new GetConnectDashboardLinkQuery(tenantId), ct);
-        return result.IsSuccess ? Ok(new { dashboardUrl = result.Value }) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(new { dashboardUrl = result.Value }) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -115,6 +121,7 @@ public class TenantStripeConnectController : ControllerBase
     [HttpGet("transactions")]
     [PermissionRequired("tenant_stripe_connect.view")]
     [ProducesResponseType(typeof(TenantTransactionsResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetMyTransactions(
         [FromQuery] int page = 1,
@@ -137,7 +144,7 @@ public class TenantStripeConnectController : ControllerBase
         var result = await _mediator.Send(
             new GetMyTransactionsQuery(tenantId, page, pageSize, status, type, fromDate, toDate), ct);
 
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -148,7 +155,9 @@ public class TenantStripeConnectController : ControllerBase
     [HttpPost("sync")]
     [PermissionRequired("tenant_stripe_connect.manage")]
     [ProducesResponseType(typeof(ConnectAccountResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<IActionResult> SyncFromStripe(CancellationToken ct = default)
     {
         var tenantId = GetEncryptedTenantId();
@@ -156,12 +165,7 @@ public class TenantStripeConnectController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return result.Error.Type switch
-            {
-                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                ErrorType.Failure => StatusCode(502, new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
         }
 
         return Ok(result.Value);
