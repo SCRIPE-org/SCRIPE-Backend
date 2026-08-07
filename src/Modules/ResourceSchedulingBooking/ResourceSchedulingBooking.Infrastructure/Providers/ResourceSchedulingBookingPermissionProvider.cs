@@ -146,6 +146,16 @@ public sealed class ResourceSchedulingBookingPermissionProvider : IModulePermiss
                 RequiredModule: "ResourceSchedulingBooking"
             ),
             new(
+                Resource: "booking-requests",
+                Action: "view",
+                DescriptionEn: "View booking requests.",
+                DescriptionAr: "عرض طلبات الحجز.",
+                NameEn: "View Booking Requests",
+                NameAr: "عرض طلبات الحجز",
+                Category: "ResourceSchedulingBooking Management",
+                RequiredModule: "ResourceSchedulingBooking"
+            ),
+            new(
                 Resource: "booking-holds",
                 Action: "create",
                 DescriptionEn: "Create a hold — atomically allocate capacity and a quota slot for a booking request.",
