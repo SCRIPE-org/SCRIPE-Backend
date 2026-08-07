@@ -34,6 +34,15 @@ public abstract class ResourceSchedulingBookingDbContext : BaseDbContext
     public DbSet<Blackout> Blackouts => Set<Blackout>();
     public DbSet<MaintenanceBlock> MaintenanceBlocks => Set<MaintenanceBlock>();
 
+    // ── Slice B: booking lifecycle core ────────────────────
+    public DbSet<Reservation> Reservations => Set<Reservation>();
+    public DbSet<BookingRequest> BookingRequests => Set<BookingRequest>();
+    public DbSet<BookingHold> BookingHolds => Set<BookingHold>();
+    public DbSet<ResourceCapacityBucket> ResourceCapacityBuckets => Set<ResourceCapacityBucket>();
+    public DbSet<CapacityLedgerEntry> CapacityLedgerEntries => Set<CapacityLedgerEntry>();
+    public DbSet<BookingStatusHistory> BookingStatusHistories => Set<BookingStatusHistory>();
+    public DbSet<BookingIdempotencyRecord> BookingIdempotencyRecords => Set<BookingIdempotencyRecord>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

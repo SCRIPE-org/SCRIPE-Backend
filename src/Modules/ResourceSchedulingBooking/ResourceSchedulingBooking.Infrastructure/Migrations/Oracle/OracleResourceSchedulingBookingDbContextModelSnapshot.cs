@@ -439,6 +439,426 @@ namespace ResourceSchedulingBooking.Infrastructure.Migrations.Oracle
                     b.ToTable("BLACKOUTS");
                 });
 
+            modelBuilder.Entity("ResourceSchedulingBooking.Domain.Entities.BookingHold", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<Guid?>("BookingRequestId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("BOOKING_REQUEST_ID");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("EXPIRES_AT_UTC");
+
+                    b.Property<string>("IdempotencyKey")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("VARCHAR2(128)")
+                        .HasColumnName("IDEMPOTENCY_KEY");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<Guid>("ReservationId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("RESERVATION_ID");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("STATUS");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingRequestId");
+
+                    b.HasIndex("ReservationId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("ExpiresAtUtc", "Status");
+
+                    b.HasIndex("TenantId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasFilter("\"TENANT_ID\" IS NOT NULL");
+
+                    b.ToTable("BOOKING_HOLDS");
+                });
+
+            modelBuilder.Entity("ResourceSchedulingBooking.Domain.Entities.BookingIdempotencyRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("ERROR_CODE");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasMaxLength(2000)
+                        .HasColumnType("VARCHAR2(2000)")
+                        .HasColumnName("ERROR_MESSAGE");
+
+                    b.Property<string>("ErrorType")
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("ERROR_TYPE");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<bool>("IsSuccess")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_SUCCESS");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("VARCHAR2(128)")
+                        .HasColumnName("KEY");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<string>("OperationName")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("VARCHAR2(128)")
+                        .HasColumnName("OPERATION_NAME");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.Property<string>("ValueJson")
+                        .HasColumnType("CLOB")
+                        .HasColumnName("VALUE_JSON");
+
+                    b.Property<string>("ValueTypeName")
+                        .HasMaxLength(300)
+                        .HasColumnType("VARCHAR2(300)")
+                        .HasColumnName("VALUE_TYPE_NAME");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "OperationName", "Key")
+                        .IsUnique()
+                        .HasFilter("\"TENANT_ID\" IS NOT NULL");
+
+                    b.ToTable("BOOKING_IDEMPOTENCY_RECORDS");
+                });
+
+            modelBuilder.Entity("ResourceSchedulingBooking.Domain.Entities.BookingRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<Guid>("ReservationId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("RESERVATION_ID");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReservationId");
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("BOOKING_REQUESTS");
+                });
+
+            modelBuilder.Entity("ResourceSchedulingBooking.Domain.Entities.BookingStatusHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<Guid?>("ActorId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ACTOR_ID");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CORRELATION_ID");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<int?>("FromStatus")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("FROM_STATUS");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("VARCHAR2(1000)")
+                        .HasColumnName("REASON");
+
+                    b.Property<Guid>("ReservationId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("RESERVATION_ID");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.Property<int>("ToStatus")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("TO_STATUS");
+
+                    b.Property<string>("TransitionCode")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("VARCHAR2(10)")
+                        .HasColumnName("TRANSITION_CODE");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("ReservationId", "CreatedAt");
+
+                    b.ToTable("BOOKING_STATUS_HISTORIES");
+                });
+
+            modelBuilder.Entity("ResourceSchedulingBooking.Domain.Entities.CapacityLedgerEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<Guid?>("BookingHoldId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("BOOKING_HOLD_ID");
+
+                    b.Property<DateTime>("BucketStartUtc")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("BUCKET_START_UTC");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<int>("DeltaQuantity")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("DELTA_QUANTITY");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<int>("Reason")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("REASON");
+
+                    b.Property<Guid>("ReservationId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("RESERVATION_ID");
+
+                    b.Property<Guid>("ResourceId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("RESOURCE_ID");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingHoldId");
+
+                    b.HasIndex("ReservationId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("ResourceId", "BucketStartUtc", "CreatedAt");
+
+                    b.ToTable("CAPACITY_LEDGER_ENTRIES");
+                });
+
             modelBuilder.Entity("ResourceSchedulingBooking.Domain.Entities.MaintenanceBlock", b =>
                 {
                     b.Property<Guid>("Id")
@@ -524,6 +944,194 @@ namespace ResourceSchedulingBooking.Infrastructure.Migrations.Oracle
                     b.HasIndex("TenantId", "ResourceId", "StartUtc", "EndUtc");
 
                     b.ToTable("MAINTENANCE_BLOCKS");
+                });
+
+            modelBuilder.Entity("ResourceSchedulingBooking.Domain.Entities.Reservation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<Guid>("BookerPartyId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("BOOKER_PARTY_ID");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<Guid>("CustomerPartyId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CUSTOMER_PARTY_ID");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<Guid>("PayerPartyId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("PAYER_PARTY_ID");
+
+                    b.Property<Guid?>("PriceSnapshotId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("PRICE_SNAPSHOT_ID");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("QUANTITY");
+
+                    b.Property<DateTime>("RequestedEndUtc")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("REQUESTED_END_UTC");
+
+                    b.Property<DateTime>("RequestedStartUtc")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("REQUESTED_START_UTC");
+
+                    b.Property<string>("ReservationNumber")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("RESERVATION_NUMBER");
+
+                    b.Property<Guid>("ResourceId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("RESOURCE_ID");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("STATUS");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerPartyId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "ReservationNumber")
+                        .IsUnique()
+                        .HasFilter("\"TENANT_ID\" IS NOT NULL");
+
+                    b.HasIndex("TenantId", "Status");
+
+                    b.HasIndex("ResourceId", "Status", "RequestedStartUtc", "RequestedEndUtc");
+
+                    b.ToTable("RESERVATIONS");
+                });
+
+            modelBuilder.Entity("ResourceSchedulingBooking.Domain.Entities.ResourceCapacityBucket", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<DateTime>("BucketStartUtc")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("BUCKET_START_UTC");
+
+                    b.Property<int>("ConsumedQuantity")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("CONSUMED_QUANTITY");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<Guid>("ResourceId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("RESOURCE_ID");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("UPDATED_AT_UTC");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("VERSION");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ResourceId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "ResourceId", "BucketStartUtc")
+                        .IsUnique()
+                        .HasFilter("\"TENANT_ID\" IS NOT NULL");
+
+                    b.ToTable("RESOURCE_CAPACITY_BUCKETS");
                 });
 
             modelBuilder.Entity("ResourceSchedulingBooking.Domain.Entities.SchedulableResource", b =>
@@ -673,7 +1281,77 @@ namespace ResourceSchedulingBooking.Infrastructure.Migrations.Oracle
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("ResourceSchedulingBooking.Domain.Entities.BookingHold", b =>
+                {
+                    b.HasOne("ResourceSchedulingBooking.Domain.Entities.BookingRequest", null)
+                        .WithMany()
+                        .HasForeignKey("BookingRequestId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ResourceSchedulingBooking.Domain.Entities.Reservation", null)
+                        .WithMany()
+                        .HasForeignKey("ReservationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ResourceSchedulingBooking.Domain.Entities.BookingRequest", b =>
+                {
+                    b.HasOne("ResourceSchedulingBooking.Domain.Entities.Reservation", null)
+                        .WithMany()
+                        .HasForeignKey("ReservationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ResourceSchedulingBooking.Domain.Entities.BookingStatusHistory", b =>
+                {
+                    b.HasOne("ResourceSchedulingBooking.Domain.Entities.Reservation", null)
+                        .WithMany()
+                        .HasForeignKey("ReservationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ResourceSchedulingBooking.Domain.Entities.CapacityLedgerEntry", b =>
+                {
+                    b.HasOne("ResourceSchedulingBooking.Domain.Entities.BookingHold", null)
+                        .WithMany()
+                        .HasForeignKey("BookingHoldId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ResourceSchedulingBooking.Domain.Entities.Reservation", null)
+                        .WithMany()
+                        .HasForeignKey("ReservationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ResourceSchedulingBooking.Domain.Entities.SchedulableResource", null)
+                        .WithMany()
+                        .HasForeignKey("ResourceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ResourceSchedulingBooking.Domain.Entities.MaintenanceBlock", b =>
+                {
+                    b.HasOne("ResourceSchedulingBooking.Domain.Entities.SchedulableResource", null)
+                        .WithMany()
+                        .HasForeignKey("ResourceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ResourceSchedulingBooking.Domain.Entities.Reservation", b =>
+                {
+                    b.HasOne("ResourceSchedulingBooking.Domain.Entities.SchedulableResource", null)
+                        .WithMany()
+                        .HasForeignKey("ResourceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ResourceSchedulingBooking.Domain.Entities.ResourceCapacityBucket", b =>
                 {
                     b.HasOne("ResourceSchedulingBooking.Domain.Entities.SchedulableResource", null)
                         .WithMany()
