@@ -45,6 +45,8 @@ public class AnalyticsController(ISender mediator, IIdEncryptionService idEncryp
     [HttpGet("overview")]
     [PermissionRequired("revenue_analytics.view")]
     [ProducesResponseType(typeof(AnalyticsOverviewResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetOverview(
         [FromQuery] DateTime? from = null,
         [FromQuery] DateTime? to = null,
@@ -58,7 +60,7 @@ public class AnalyticsController(ISender mediator, IIdEncryptionService idEncryp
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     // ── MRR Movement ───────────────────────────────────────────
@@ -69,6 +71,8 @@ public class AnalyticsController(ISender mediator, IIdEncryptionService idEncryp
     [HttpGet("mrr-movement")]
     [PermissionRequired("revenue_analytics.view")]
     [ProducesResponseType(typeof(MrrMovementResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetMrrMovement(
         [FromQuery] DateTime? from = null,
         [FromQuery] DateTime? to = null,
@@ -82,7 +86,7 @@ public class AnalyticsController(ISender mediator, IIdEncryptionService idEncryp
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     // ── Cohort Retention ───────────────────────────────────────
@@ -93,6 +97,7 @@ public class AnalyticsController(ISender mediator, IIdEncryptionService idEncryp
     [HttpGet("cohort")]
     [PermissionRequired("revenue_analytics.view")]
     [ProducesResponseType(typeof(CohortAnalysisResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetCohortAnalysis(
         [FromQuery] DateTime? cohortStart = null,
         [FromQuery] DateTime? cohortEnd = null,
@@ -109,7 +114,7 @@ public class AnalyticsController(ISender mediator, IIdEncryptionService idEncryp
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     // ── LTV by Edition ─────────────────────────────────────────
@@ -131,7 +136,7 @@ public class AnalyticsController(ISender mediator, IIdEncryptionService idEncryp
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     // ── Revenue Forecast ───────────────────────────────────────
@@ -142,6 +147,8 @@ public class AnalyticsController(ISender mediator, IIdEncryptionService idEncryp
     [HttpGet("forecast")]
     [PermissionRequired("revenue_analytics.view")]
     [ProducesResponseType(typeof(RevenueForecastResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetForecast(
         [FromQuery] int forecastMonths = 6,
         [FromQuery]
@@ -154,7 +161,7 @@ public class AnalyticsController(ISender mediator, IIdEncryptionService idEncryp
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     // ── Tenant Health Scores ───────────────────────────────────
@@ -165,6 +172,7 @@ public class AnalyticsController(ISender mediator, IIdEncryptionService idEncryp
     [HttpGet("health")]
     [PermissionRequired("revenue_analytics.view_health")]
     [ProducesResponseType(typeof(TenantHealthScoresPagedResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetHealthScores(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
@@ -190,7 +198,7 @@ public class AnalyticsController(ISender mediator, IIdEncryptionService idEncryp
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -207,7 +215,7 @@ public class AnalyticsController(ISender mediator, IIdEncryptionService idEncryp
     {
         var result = await mediator.Send(new GetTenantHealthByIdQuery(tenantId), ct);
 
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     // ── Report Preferences ─────────────────────────────────────
@@ -224,7 +232,7 @@ public class AnalyticsController(ISender mediator, IIdEncryptionService idEncryp
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -233,7 +241,7 @@ public class AnalyticsController(ISender mediator, IIdEncryptionService idEncryp
     [HttpPut("report-preference")]
     [PermissionRequired("revenue_analytics.manage_reports")]
     [ProducesResponseType(typeof(ReportPreferenceResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> UpdateReportPreference(
         [FromBody] UpdateReportPreferenceRequest request,
         CancellationToken ct = default
@@ -254,7 +262,7 @@ public class AnalyticsController(ISender mediator, IIdEncryptionService idEncryp
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     // ── Export ──────────────────────────────────────────────────────
@@ -266,6 +274,8 @@ public class AnalyticsController(ISender mediator, IIdEncryptionService idEncryp
     [PermissionRequired("revenue_analytics.export")]
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> Export(
         [FromBody] ExportAnalyticsRequest request,
         CancellationToken ct = default
@@ -294,7 +304,7 @@ public class AnalyticsController(ISender mediator, IIdEncryptionService idEncryp
         );
 
         if (!result.IsSuccess)
-            return BadRequest(new { error = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         var format = (request.Format ?? "csv").ToLowerInvariant();
         var (contentType, ext) = format switch
@@ -318,6 +328,8 @@ public class AnalyticsController(ISender mediator, IIdEncryptionService idEncryp
     [HttpPost("generate-report")]
     [PermissionRequired("revenue_analytics.manage_reports")]
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GenerateReport(
         [FromBody] GenerateAnalyticsReportRequest request,
         CancellationToken ct = default
@@ -342,7 +354,7 @@ public class AnalyticsController(ISender mediator, IIdEncryptionService idEncryp
         );
 
         if (!result.IsSuccess)
-            return BadRequest(new { error = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         var timestamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss");
         return File(result.Value, "application/pdf", $"analytics-report-{timestamp}.pdf");

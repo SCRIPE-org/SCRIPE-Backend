@@ -1,4 +1,5 @@
 using Entitlements.Application.Queries.TenantPlans.GetPublicTenantPlans;
+using API.Extensions;
 using Asp.Versioning;
 using Core.Infrastructure.Architecture;
 using Entitlements.Application.DTOs;
@@ -64,6 +65,6 @@ public class PublicStorefrontController : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : NotFound(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 }

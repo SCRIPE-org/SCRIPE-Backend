@@ -1,3 +1,4 @@
+using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Authorization;
@@ -42,6 +43,7 @@ public class BillingController : ControllerBase
     [PermissionRequired("billing.manage")]
     [ProducesResponseType(typeof(CheckoutSessionResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> CreateCheckoutSession(
         string tenantId,
@@ -82,9 +84,7 @@ public class BillingController : ControllerBase
         if (result.IsSuccess)
             return Ok(result.Value);
 
-        return result.Error.Type == ErrorType.NotFound
-            ? NotFound(new { error = result.Error.Message })
-            : BadRequest(new { error = result.Error.Message });
+        return this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -94,7 +94,7 @@ public class BillingController : ControllerBase
     [HttpPost("tenants/{tenantId}/portal")]
     [PermissionRequired("billing.manage")]
     [ProducesResponseType(typeof(BillingPortalResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> CreateBillingPortal(
         string tenantId,
@@ -108,9 +108,7 @@ public class BillingController : ControllerBase
         if (result.IsSuccess)
             return Ok(result.Value);
 
-        return result.Error.Type == ErrorType.NotFound
-            ? NotFound(new { error = result.Error.Message })
-            : BadRequest(new { error = result.Error.Message });
+        return this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -121,7 +119,7 @@ public class BillingController : ControllerBase
     [HttpPost("tenants/{tenantId}/cancel-gateway")]
     [PermissionRequired("billing.manage")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> CancelGatewaySubscription(
         string tenantId,
@@ -135,9 +133,7 @@ public class BillingController : ControllerBase
         if (result.IsSuccess)
             return NoContent();
 
-        return result.Error.Type == ErrorType.NotFound
-            ? NotFound(new { error = result.Error.Message })
-            : BadRequest(new { error = result.Error.Message });
+        return this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -162,7 +158,7 @@ public class BillingController : ControllerBase
     [HttpPost("tenants/{tenantId}/payment-link")]
     [PermissionRequired("billing.manage")]
     [ProducesResponseType(typeof(PaymentLinkResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> CreatePaymentLink(
         string tenantId,
@@ -182,9 +178,7 @@ public class BillingController : ControllerBase
         if (result.IsSuccess)
             return Ok(result.Value);
 
-        return result.Error.Type == ErrorType.NotFound
-            ? NotFound(new { error = result.Error.Message })
-            : BadRequest(new { error = result.Error.Message });
+        return this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -203,6 +197,6 @@ public class BillingController : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 }
