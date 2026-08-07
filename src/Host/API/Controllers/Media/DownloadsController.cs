@@ -1,4 +1,5 @@
 
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Infrastructure.Architecture;
@@ -227,9 +228,10 @@ public class DownloadsController : ControllerBase
             request.FilePath,
             TimeSpan.FromHours(request.ExpirationHours ?? 1)
         ));
-        var sessionId = sessionResult.Value;
+        if (!sessionResult.IsSuccess)
+            return this.ErrorResult(sessionResult.Error);
 
-        return Ok(new { sessionId, expiresIn = $"{request.ExpirationHours ?? 1} hours" });
+        return Ok(new { sessionId = sessionResult.Value, expiresIn = $"{request.ExpirationHours ?? 1} hours" });
     }
 
     /// <summary>
