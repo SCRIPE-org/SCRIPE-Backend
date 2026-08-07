@@ -38,7 +38,7 @@ public sealed class GetAuditLogDetailQueryHandler
         var entry = await _auditLogRepository.GetByIdAsync(request.Id, ct);
         if (entry == null)
             return Result.Failure<AuditLogDetailResponse>(
-                new Error("AuditLog.NotFound", "Audit log entry not found.")
+                Error.NotFound("AuditLog.NotFound", "Audit log entry not found.")
             );
 
         // Verify tenant scope: user can only view logs they have access to
@@ -49,7 +49,7 @@ public sealed class GetAuditLogDetailQueryHandler
             && !tenantIds.Contains(entry.TenantId.Value)
         )
             return Result.Failure<AuditLogDetailResponse>(
-                new Error(
+                Error.Forbidden(
                     "AuditLog.AccessDenied",
                     "You do not have access to this audit log entry."
                 )

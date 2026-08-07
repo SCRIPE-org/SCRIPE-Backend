@@ -1,4 +1,5 @@
 
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
@@ -45,7 +46,7 @@ public class MenusController : ControllerBase
         var result = await _mediator.Send(new GetAllMenuItemsQuery());
 
         if (result.IsFailure)
-            return BadRequest(new { message = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         return Ok(
             new
@@ -72,7 +73,7 @@ public class MenusController : ControllerBase
         var result = await _mediator.Send(new GetMyMenuQuery(workspace));
 
         if (result.IsFailure)
-            return BadRequest(new { message = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         return Ok(
             new
@@ -106,7 +107,7 @@ public class MenusController : ControllerBase
         var result = await _mediator.Send(new GetMyWorkspacesQuery());
 
         if (result.IsFailure)
-            return BadRequest(new { message = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         return Ok(
             new
@@ -126,12 +127,14 @@ public class MenusController : ControllerBase
     [HttpPost("my/workspaces/{key}/pin")]
     [AdminOnly]
     [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> ToggleWorkspacePin(string key)
     {
         var result = await _mediator.Send(new ToggleWorkspacePinCommand(key));
 
         if (result.IsFailure)
-            return BadRequest(new { message = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         return Ok(
             new
@@ -169,7 +172,7 @@ public class MenusController : ControllerBase
         var result = await _mediator.Send(new GetMyRoutesQuery());
 
         if (result.IsFailure)
-            return BadRequest(new { message = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         return Ok(
             new
@@ -194,7 +197,7 @@ public class MenusController : ControllerBase
         var result = await _mediator.Send(new GetMyMenuOverridesQuery());
 
         if (result.IsFailure)
-            return BadRequest(new { message = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         return Ok(
             new
@@ -214,6 +217,8 @@ public class MenusController : ControllerBase
     [AdminOnly]
     [PermissionRequired("menus.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Create([FromBody] CreateMenuItemRequest request)
     {
         Guid? parentId = null;
@@ -250,7 +255,7 @@ public class MenusController : ControllerBase
         var result = await _mediator.Send(command);
 
         if (result.IsFailure)
-            return BadRequest(new { message = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         return CreatedAtAction(
             nameof(GetMyMenu),
@@ -272,6 +277,9 @@ public class MenusController : ControllerBase
     [AdminOnly]
     [PermissionRequired("menus.update")]
     [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Update(string id, [FromBody] UpdateMenuItemRequest request)
     {
         var decryptedIdOrNull = _idEncryption.TryDecrypt(id);
@@ -315,7 +323,7 @@ public class MenusController : ControllerBase
         var result = await _mediator.Send(command);
 
         if (result.IsFailure)
-            return BadRequest(new { message = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         return Ok(
             new
@@ -334,6 +342,8 @@ public class MenusController : ControllerBase
     [AdminOnly]
     [PermissionRequired("menus.delete")]
     [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(string id)
     {
         var decryptedId = _idEncryption.TryDecrypt(id);
@@ -342,7 +352,7 @@ public class MenusController : ControllerBase
         var result = await _mediator.Send(new DeleteMenuItemCommand(decryptedId.Value));
 
         if (result.IsFailure)
-            return BadRequest(new { message = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         return Ok(
             new
@@ -361,6 +371,8 @@ public class MenusController : ControllerBase
     [AdminOnly]
     [PermissionRequired("menus.update")]
     [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Reorder([FromBody] ReorderMenuItemsRequest request)
     {
         var items = new List<ReorderItem>();
@@ -383,7 +395,7 @@ public class MenusController : ControllerBase
         var result = await _mediator.Send(new ReorderMenuItemsCommand(items));
 
         if (result.IsFailure)
-            return BadRequest(new { message = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         return Ok(
             new
@@ -402,6 +414,7 @@ public class MenusController : ControllerBase
     [AdminOnly]
     [PermissionRequired("menus.update")]
     [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> SetRoleMenuVisibility(
         [FromBody] SetRoleMenuVisibilityRequest request
     )
@@ -421,7 +434,7 @@ public class MenusController : ControllerBase
         );
 
         if (result.IsFailure)
-            return BadRequest(new { message = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         return Ok(
             new
@@ -442,6 +455,10 @@ public class MenusController : ControllerBase
     [AdminOnly]
     [PermissionRequired("menus.customize")]
     [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> SaveOverride([FromBody] SaveMenuOverrideRequest request)
     {
         var decryptedMenuItemIdOrNull = _idEncryption.TryDecrypt(request.MenuItemId);
@@ -483,12 +500,7 @@ public class MenusController : ControllerBase
         );
 
         if (result.IsFailure)
-            return result.Error.Type switch
-            {
-                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                ErrorType.Forbidden => StatusCode(403, new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
 
         return Ok(
             new
@@ -507,6 +519,9 @@ public class MenusController : ControllerBase
     [AdminOnly]
     [PermissionRequired("menus.customize")]
     [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> DeleteOverride(string id)
     {
         var decryptedId = _idEncryption.TryDecrypt(id);
@@ -515,12 +530,7 @@ public class MenusController : ControllerBase
         var result = await _mediator.Send(new DeleteMenuOverrideCommand(decryptedId.Value));
 
         if (result.IsFailure)
-            return result.Error.Type switch
-            {
-                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                ErrorType.Forbidden => StatusCode(403, new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
 
         return Ok(
             new

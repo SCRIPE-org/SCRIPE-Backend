@@ -1,4 +1,5 @@
 
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
@@ -58,7 +59,7 @@ public sealed class WorkspacesController : ControllerBase
         var result = await _mediator.Send(new GetAllWorkspacesQuery(includeDisabled));
 
         if (result.IsFailure)
-            return BadRequest(new { message = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         return Ok(
             new
@@ -98,11 +99,7 @@ public sealed class WorkspacesController : ControllerBase
 
         if (result.IsFailure)
         {
-            return result.Error.Type switch
-            {
-                ErrorType.Conflict => Conflict(new { message = result.Error.Message }),
-                _ => BadRequest(new { message = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
         }
 
         return Created(
@@ -124,6 +121,7 @@ public sealed class WorkspacesController : ControllerBase
     [HttpPut("{id}")]
     [PermissionRequired("menus.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Update(
         [FromRoute] string id,
@@ -149,11 +147,7 @@ public sealed class WorkspacesController : ControllerBase
 
         if (result.IsFailure)
         {
-            return result.Error.Type switch
-            {
-                ErrorType.NotFound => NotFound(new { message = result.Error.Message }),
-                _ => BadRequest(new { message = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
         }
 
         return NoContent();
@@ -166,6 +160,7 @@ public sealed class WorkspacesController : ControllerBase
     [HttpDelete("{id}")]
     [PermissionRequired("menus.delete")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete([FromRoute] string id)
@@ -177,16 +172,7 @@ public sealed class WorkspacesController : ControllerBase
 
         if (result.IsFailure)
         {
-            return result.Error.Type switch
-            {
-                ErrorType.NotFound => NotFound(new { message = result.Error.Message }),
-                ErrorType.Forbidden
-                    => StatusCode(
-                        StatusCodes.Status403Forbidden,
-                        new { message = result.Error.Message }
-                    ),
-                _ => BadRequest(new { message = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
         }
 
         return NoContent();
@@ -199,6 +185,7 @@ public sealed class WorkspacesController : ControllerBase
     [HttpPut("reorder")]
     [PermissionRequired("menus.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Reorder([FromBody] ReorderWorkspacesRequest request)
     {
         var items = new List<(Guid Id, int SortOrder)>();
@@ -213,7 +200,7 @@ public sealed class WorkspacesController : ControllerBase
         var result = await _mediator.Send(new ReorderWorkspacesCommand(items));
 
         if (result.IsFailure)
-            return BadRequest(new { message = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         return NoContent();
     }

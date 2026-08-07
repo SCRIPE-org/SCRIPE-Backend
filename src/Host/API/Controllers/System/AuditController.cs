@@ -114,6 +114,7 @@ public class AuditController : ControllerBase
     [HttpGet("export")]
     [PermissionRequired("audit.export")]
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> ExportLogs(
         [FromQuery] string format = "csv",
         [FromQuery] string? eventType = null,
