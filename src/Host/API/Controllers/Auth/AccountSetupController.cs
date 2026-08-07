@@ -1,4 +1,5 @@
 
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Authorization;
 using Core.Application.Localization;
@@ -45,7 +46,7 @@ public class AccountSetupController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return BadRequest(new { error = result.Error.Message });
+            return this.ErrorResult(result.Error);
         }
 
         return Ok(result.Value);
@@ -69,7 +70,7 @@ public class AccountSetupController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return BadRequest(new { error = result.Error.Message });
+            return this.ErrorResult(result.Error);
         }
 
         if (!result.Value.Success)
@@ -92,14 +93,15 @@ public class AccountSetupController : ControllerBase
     [HttpPost("resend")]
     [PermissionRequired("admins.update")]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> ResendSetupEmail([FromBody] ResendSetupEmailRequest request)
     {
         var result = await _mediator.Send(new ResendAccountSetupEmailCommand(request.AdminId));
 
         if (!result.IsSuccess)
         {
-            return BadRequest(new { error = result.Error.Message });
+            return this.ErrorResult(result.Error);
         }
 
         return Ok(new { success = true, message = _l["auth.setupEmailResent"] });

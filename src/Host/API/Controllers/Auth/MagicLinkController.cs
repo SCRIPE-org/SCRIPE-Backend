@@ -1,4 +1,5 @@
 
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
@@ -74,7 +75,7 @@ public class MagicLinkController : ControllerBase
             ct);
 
         if (!result.IsSuccess)
-            return Unauthorized(new { error = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         // Return the full auth response — CookieAuthMiddleware intercepts the body,
         // moves refreshToken into the httpOnly scr_refresh_token cookie, and strips it
