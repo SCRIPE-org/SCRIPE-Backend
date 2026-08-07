@@ -28,6 +28,11 @@ public abstract class ResourceSchedulingBookingDbContext : BaseDbContext
 
     // ── DbSets ──────────────────────────────────────────────
     public DbSet<SchedulableResource> SchedulableResources => Set<SchedulableResource>();
+    public DbSet<AvailabilityCalendar> AvailabilityCalendars => Set<AvailabilityCalendar>();
+    public DbSet<AvailabilityWindow> AvailabilityWindows => Set<AvailabilityWindow>();
+    public DbSet<AvailabilityException> AvailabilityExceptions => Set<AvailabilityException>();
+    public DbSet<Blackout> Blackouts => Set<Blackout>();
+    public DbSet<MaintenanceBlock> MaintenanceBlocks => Set<MaintenanceBlock>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

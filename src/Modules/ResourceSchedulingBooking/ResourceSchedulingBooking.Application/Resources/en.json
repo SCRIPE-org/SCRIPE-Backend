@@ -25,5 +25,14 @@
     "profileMissingUsageTypes": "The linked facility resource profile has no usage types configured.",
     "compositeMissingChildren": "A composite resource needs at least one active child resource.",
     "capacityPolicyInvalid": "A valid capacity policy (at least one unit, at least one concurrent usage) is required."
+  },
+  "availability": {
+    "effectiveRangeInvalid": "The effective-to date must be after the effective-from date.",
+    "windowsRequired": "At least one weekly availability window is required.",
+    "windowInvalid": "A window's start time must be before its end time.",
+    "windowOverlap": "Two submitted windows overlap on the same day.",
+    "calendarOverlap": "An active availability calendar already covers part of this effective date range for this resource.",
+    "exceptionIntervalInvalid": "The exception's start time must be before its end time.",
+    "hardBlockPresent": "This resource has a hard safety closure during the requested period ({reason}) that requires a privileged override."
   }
 }

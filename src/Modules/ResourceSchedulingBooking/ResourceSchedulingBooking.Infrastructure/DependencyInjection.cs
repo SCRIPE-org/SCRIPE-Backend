@@ -50,6 +50,11 @@ public static class DependencyInjection
 
         // Register repositories
         services.AddScoped<ISchedulableResourceRepository, SchedulableResourceRepository>();
+        services.AddScoped<IAvailabilityCalendarRepository, AvailabilityCalendarRepository>();
+        services.AddScoped<IAvailabilityWindowRepository, AvailabilityWindowRepository>();
+        services.AddScoped<IAvailabilityExceptionRepository, AvailabilityExceptionRepository>();
+        services.AddScoped<IBlackoutRepository, BlackoutRepository>();
+        services.AddScoped<IMaintenanceBlockRepository, MaintenanceBlockRepository>();
 
         // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)
         services.AddScoped<ResourceSchedulingBookingSoftDeleteCleanupJob>();
