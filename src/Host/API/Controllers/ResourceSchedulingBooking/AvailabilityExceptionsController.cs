@@ -1,9 +1,11 @@
 using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Authorization;
+using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using ResourceSchedulingBooking.Application.Commands;
 using ResourceSchedulingBooking.Application.DTOs;
+using ResourceSchedulingBooking.Application.Queries;
 using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -29,6 +31,46 @@ public class AvailabilityExceptionsController : ControllerBase
     public AvailabilityExceptionsController(ISender mediator)
     {
         _mediator = mediator;
+    }
+
+    /// <summary>
+    /// Get paginated list of availability exceptions, optionally scoped to one resource.
+    /// </summary>
+    [HttpGet]
+    [PermissionRequired("availability-exceptions.view")]
+    [ProducesResponseType(typeof(PagedResult<AvailabilityExceptionListResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetAvailabilityExceptions(
+                [FromQuery] int page = 1,
+                [FromQuery] int pageSize = 20,
+                [FromQuery] string? resourceId = null,
+                CancellationToken ct = default)
+    {
+        // P5.3: Cap pageSize to prevent abuse
+        pageSize = Math.Min(pageSize, 100);
+
+        var query = new GetAvailabilityExceptionsQuery(page, pageSize, resourceId);
+        var result = await _mediator.Send(query, ct);
+
+        return result.IsSuccess
+        ? Ok(result.Value)
+        : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
+    /// Get an availability exception by ID.
+    /// </summary>
+    [HttpGet("{id}")]
+    [PermissionRequired("availability-exceptions.view")]
+    [ProducesResponseType(typeof(AvailabilityExceptionResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetAvailabilityException(string id, CancellationToken ct = default)
+    {
+        var query = new GetAvailabilityExceptionByIdQuery(id);
+        var result = await _mediator.Send(query, ct);
+
+        return result.IsSuccess
+        ? Ok(result.Value)
+        : this.ErrorResult(result.Error);
     }
 
     /// <summary>

@@ -101,6 +101,16 @@ public sealed class ResourceSchedulingBookingPermissionProvider : IModulePermiss
                 Category: "ResourceSchedulingBooking Management",
                 RequiredModule: "ResourceSchedulingBooking"
             ),
+            new(
+                Resource: "availability-exceptions",
+                Action: "view",
+                DescriptionEn: "View dated availability exceptions (opening or closure overrides) for resources.",
+                DescriptionAr: "عرض استثناءات التوفر المؤرخة (فتح أو إغلاق استثنائي) للموارد.",
+                NameEn: "View Availability Exceptions",
+                NameAr: "عرض استثناءات التوفر",
+                Category: "ResourceSchedulingBooking Management",
+                RequiredModule: "ResourceSchedulingBooking"
+            ),
 
             // ── Booking Lifecycle (Slice B: T01-T04) ──
             // Only the "create" action each of the 3 commands actually performs is listed — same
