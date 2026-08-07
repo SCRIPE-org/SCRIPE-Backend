@@ -78,7 +78,7 @@ public class ComplianceRetentionController(ISender mediator, ICurrentUser curren
     /// <summary>Create a retention policy.</summary>
     [HttpPost]
     [PermissionRequired("compliance_retention.manage")]
-    [ProducesResponseType(typeof(Guid), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(string), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> CreateRetentionPolicy([FromBody] CreateRetentionPolicyRequest request, CancellationToken ct)
     {
@@ -87,7 +87,7 @@ public class ComplianceRetentionController(ISender mediator, ICurrentUser curren
             tenantId, request.Category, request.Name, request.Description,
             request.RetentionDays, request.ExpiryAction, request.IsActive);
         var result = await mediator.Send(command, ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(idEnc.Encrypt(result.Value)) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Delete a retention policy.</summary>

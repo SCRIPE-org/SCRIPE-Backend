@@ -39,11 +39,14 @@ public class TenantPaymentGatewaysController : ControllerBase
 {
     private readonly ISender _mediator;
     private readonly ICurrentUser _currentUser;
+    private readonly IIdEncryptionService _idEncryption;
 
-    public TenantPaymentGatewaysController(ISender mediator, ICurrentUser currentUser)
+    public TenantPaymentGatewaysController(
+        ISender mediator, ICurrentUser currentUser, IIdEncryptionService idEncryption)
     {
         _mediator = mediator;
         _currentUser = currentUser;
+        _idEncryption = idEncryption;
     }
 
     /// <summary>
@@ -84,7 +87,7 @@ public class TenantPaymentGatewaysController : ControllerBase
         if (result.IsFailure)
             return this.ErrorResult(result.Error);
 
-        return Ok(new { id = result.Value });
+        return Ok(new { id = _idEncryption.Encrypt(result.Value) });
     }
 
     /// <summary>

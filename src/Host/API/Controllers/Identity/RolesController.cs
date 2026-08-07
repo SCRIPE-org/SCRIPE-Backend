@@ -345,9 +345,10 @@ public class RolesController : ControllerBase
             return this.ErrorResult(result.Error);
         }
 
+        var encryptedId = _idEncryption.Encrypt(result.Value);
         return Created(
-            $"/api/roles/{result.Value}",
-            new { id = _idEncryption.Encrypt(result.Value) }
+            $"/api/roles/{encryptedId}",
+            new { id = encryptedId }
         );
     }
 }
