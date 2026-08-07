@@ -1,5 +1,6 @@
 using Core.Infrastructure.Persistence;
 using Marketplace.Domain.Entities;
+using Marketplace.Domain.Enums;
 using Marketplace.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
@@ -37,11 +38,13 @@ public class AppListingRepository : Repository<AppListing, Guid>, IAppListingRep
     }
 
     /// <summary>
-    /// Returns a paginated list of listings with optional text search, category filter,
-    /// and publication status filter. Results are sorted by featured flag then creation date.
+    /// Returns a paginated list of listings with optional text search, category, publication,
+    /// and pricing-model filters. Sorted by the requested key, defaulting to featured then
+    /// creation date descending.
     /// </summary>
     public async Task<(List<AppListing> Items, int Total)> GetPagedAsync(
-        int page, int pageSize, string? search, Guid? categoryId, bool? publishedOnly, CancellationToken ct = default)
+        int page, int pageSize, string? search, Guid? categoryId, bool? publishedOnly,
+        PricingModel? pricingModel, string? sortBy, CancellationToken ct = default)
     {
         var query = AsNoTracking()
             .Include(l => l.DeveloperProfile)
@@ -57,10 +60,20 @@ public class AppListingRepository : Repository<AppListing, Guid>, IAppListingRep
         if (publishedOnly == true)
             query = query.Where(l => l.IsPublished);
 
+        if (pricingModel.HasValue)
+            query = query.Where(l => l.Pricing != null && l.Pricing.Model == pricingModel.Value);
+
         var total = await query.CountAsync(ct);
+
+        query = sortBy switch
+        {
+            "popular" => query.OrderByDescending(l => l.TotalInstalls),
+            "rating" => query.OrderByDescending(l => l.AverageRating),
+            "price" => query.OrderBy(l => l.Pricing != null ? l.Pricing.Price : 0m),
+            _ => query.OrderByDescending(l => l.IsFeatured).ThenByDescending(l => l.CreatedAt),
+        };
+
         var items = await query
-            .OrderByDescending(l => l.IsFeatured)
-            .ThenByDescending(l => l.CreatedAt)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(ct);

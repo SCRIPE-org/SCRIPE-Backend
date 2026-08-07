@@ -1,3 +1,4 @@
+using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -53,9 +54,7 @@ public class IntegrationsController : ControllerBase
         var query = new GetIntegrationsQuery(page, pageSize, search);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -70,7 +69,7 @@ public class IntegrationsController : ControllerBase
         var query = new GetIntegrationByIdQuery(id);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -79,7 +78,6 @@ public class IntegrationsController : ControllerBase
     [HttpPost]
     [PermissionRequired("integrations.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CreateIntegration(
         [FromBody] CreateIntegrationRequest request,
@@ -92,11 +90,7 @@ public class IntegrationsController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return result.Error.Type switch
-            {
-                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
         }
 
         return Created($"/api/v1/integrations/{result.Value}", new { id = result.Value });
@@ -109,6 +103,7 @@ public class IntegrationsController : ControllerBase
     [PermissionRequired("integrations.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> UpdateIntegration(
         string id,
         [FromBody] UpdateIntegrationRequest request,
@@ -126,12 +121,7 @@ public class IntegrationsController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return result.Error.Type switch
-            {
-                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
-                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
         }
 
         return NoContent();
@@ -149,7 +139,7 @@ public class IntegrationsController : ControllerBase
         var command = new DeleteIntegrationCommand(id);
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -169,9 +159,7 @@ public class IntegrationsController : ControllerBase
         var query = new GetApiKeysQuery(tenantId, page, pageSize);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -180,7 +168,7 @@ public class IntegrationsController : ControllerBase
     [HttpPost("apikeys")]
     [PermissionRequired("apikeys.create")]
     [ProducesResponseType(typeof(CreateApiKeyResult), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> CreateApiKey(
         [FromBody] CreateApiKeyRequest request,
         CancellationToken ct = default
@@ -201,7 +189,7 @@ public class IntegrationsController : ControllerBase
 
         return result.IsSuccess
             ? Created("", result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -211,13 +199,14 @@ public class IntegrationsController : ControllerBase
     [PermissionRequired("apikeys.delete")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> RevokeApiKey(string id, CancellationToken ct = default)
     {
         var tenantId = _currentUser.TenantId ?? Guid.Empty;
         var command = new RevokeApiKeyCommand(tenantId, id);
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -236,7 +225,7 @@ public class IntegrationsController : ControllerBase
         var command = new DeleteApiKeyCommand(id, tenantId);
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -252,7 +241,7 @@ public class IntegrationsController : ControllerBase
         var query = new GetApiKeyByIdQuery(id, tenantId);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -261,8 +250,8 @@ public class IntegrationsController : ControllerBase
     [HttpPut("apikeys/{id}")]
     [PermissionRequired("apikeys.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> UpdateApiKey(
         string id,
         [FromBody] UpdateApiKeyRequest request,
@@ -291,10 +280,7 @@ public class IntegrationsController : ControllerBase
 
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess ? NoContent()
-            : result.Error.Type == ErrorType.NotFound
-                ? NotFound(new { error = result.Error.Message })
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -304,13 +290,14 @@ public class IntegrationsController : ControllerBase
     [PermissionRequired("apikeys.update")]
     [ProducesResponseType(typeof(CreateApiKeyResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> RotateApiKey(string id, CancellationToken ct = default)
     {
         var tenantId = _currentUser.TenantId ?? Guid.Empty;
         var command = new RotateApiKeyCommand(id, tenantId);
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -319,13 +306,14 @@ public class IntegrationsController : ControllerBase
     [HttpGet("apikeys/{id}/stats")]
     [PermissionRequired("apikeys.view")]
     [ProducesResponseType(typeof(ApiKeyStatsResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetApiKeyStats(string id, CancellationToken ct = default)
     {
         var tenantId = _currentUser.TenantId ?? Guid.Empty;
         var query = new GetApiKeyStatsQuery(id, tenantId);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -334,6 +322,7 @@ public class IntegrationsController : ControllerBase
     [HttpGet("apikeys/{id}/chart-data")]
     [PermissionRequired("apikeys.view")]
     [ProducesResponseType(typeof(IReadOnlyList<ApiKeyChartDataPoint>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetApiKeyChartData(
         string id,
         [FromQuery] string granularity = "hourly",
@@ -361,9 +350,7 @@ public class IntegrationsController : ControllerBase
         );
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -372,6 +359,7 @@ public class IntegrationsController : ControllerBase
     [HttpGet("apikeys/{id}/activity")]
     [PermissionRequired("apikeys.view")]
     [ProducesResponseType(typeof(PagedResult<ApiKeyActivityEntry>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetApiKeyActivity(
         string id,
         [FromQuery] int page = 1,
@@ -403,7 +391,7 @@ public class IntegrationsController : ControllerBase
         );
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }
 

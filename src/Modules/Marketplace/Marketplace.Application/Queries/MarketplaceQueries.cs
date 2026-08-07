@@ -1,4 +1,5 @@
 using Marketplace.Application.DTOs;
+using Marketplace.Domain.Enums;
 
 namespace Marketplace.Application.Queries;
 
@@ -26,8 +27,10 @@ public sealed record GetDeveloperProfileByTenantQuery(Guid TenantId)
 public sealed record GetAppListingByIdQuery(Guid Id)
     : IQuery<Result<AppListingResponse>>;
 
-/// <summary>Retrieves a paginated list of app listings with search, category, and publication filters.</summary>
-public sealed record GetAppListingsQuery(int Page, int PageSize, string? Search, Guid? CategoryId, bool? PublishedOnly)
+/// <summary>Retrieves a paginated list of app listings with search, category, publication, and pricing filters.</summary>
+public sealed record GetAppListingsQuery(
+    int Page, int PageSize, string? Search, Guid? CategoryId, bool? PublishedOnly,
+    PricingModel? PricingModel, string? SortBy)
     : IQuery<Result<PagedResult<AppListingListResponse>>>;
 
 /// <summary>Retrieves featured/promoted app listings for the storefront hero section.</summary>

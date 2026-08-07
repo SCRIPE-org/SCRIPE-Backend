@@ -1,5 +1,6 @@
 using Core.Domain.Abstractions;
 using Marketplace.Domain.Entities;
+using Marketplace.Domain.Enums;
 
 namespace Marketplace.Domain.Interfaces;
 
@@ -28,9 +29,11 @@ public interface IAppListingRepository : IRepository<AppListing, Guid>
     /// <param name="search">Optional text search across name and description.</param>
     /// <param name="categoryId">Optional category filter.</param>
     /// <param name="publishedOnly">If true, only return published listings.</param>
+    /// <param name="pricingModel">Optional pricing-model filter.</param>
+    /// <param name="sortBy">Optional sort key: "popular" (installs), "rating", "price", or "newest"/null (featured then creation date).</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>A tuple of matching items and total count for pagination.</returns>
-    Task<(List<AppListing> Items, int Total)> GetPagedAsync(int page, int pageSize, string? search, Guid? categoryId, bool? publishedOnly, CancellationToken ct = default);
+    Task<(List<AppListing> Items, int Total)> GetPagedAsync(int page, int pageSize, string? search, Guid? categoryId, bool? publishedOnly, PricingModel? pricingModel, string? sortBy, CancellationToken ct = default);
 
     /// <summary>
     /// Retrieves the top featured app listings for the storefront hero section.

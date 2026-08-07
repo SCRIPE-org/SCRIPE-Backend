@@ -132,7 +132,9 @@ public sealed class GetAppListingsQueryHandler(
     /// <summary>Fetches a page of listings and maps to lightweight list DTOs.</summary>
     public async Task<Result<PagedResult<AppListingListResponse>>> Handle(GetAppListingsQuery request, CancellationToken ct)
     {
-        var (listings, total) = await repo.GetPagedAsync(request.Page, request.PageSize, request.Search, request.CategoryId, request.PublishedOnly, ct);
+        var (listings, total) = await repo.GetPagedAsync(
+            request.Page, request.PageSize, request.Search, request.CategoryId, request.PublishedOnly,
+            request.PricingModel, request.SortBy, ct);
         var items = listings.Select(l => new AppListingListResponse(
             idEncryption.Encrypt(l.Id), l.Name, l.Tagline, l.IconUrl,
             l.DeveloperProfile?.DeveloperName ?? "",

@@ -52,15 +52,15 @@ public sealed class ReplayAllDeadLettersCommandHandler
     {
         var subId = _idEncryption.TryDecrypt(request.SubscriptionId);
         if (subId is null)
-            return Result.Failure(new Error("Webhook.InvalidId", "Invalid subscription ID."));
+            return Result.Failure(Error.Validation("Webhook.InvalidId", "Invalid subscription ID."));
 
         var sub = await _repo.GetByIdAsync(subId.Value, cancellationToken);
         if (sub is null || !CreateWebhookSubscriptionCommandHandler.HasTenantAccess(_currentUser, sub))
-            return Result.Failure(new Error("Webhook.NotFound", _l.NotFound("webhook")));
+            return Result.Failure(Error.NotFound("Webhook.NotFound", _l.NotFound("webhook")));
 
         var allDeadLetters = await _repo.GetAllDeadLettersAsync(subId.Value, cancellationToken);
         if (allDeadLetters.Count == 0)
-            return Result.Failure(new Error("Webhook.NoDeadLetters", "No dead-lettered deliveries to replay."));
+            return Result.Failure(Error.Conflict("Webhook.NoDeadLetters", "No dead-lettered deliveries to replay."));
 
         // LOW-05: Cap replay batch to prevent burst abuse
         var deadLetters = allDeadLetters.Take(MaxReplayBatchSize).ToList();

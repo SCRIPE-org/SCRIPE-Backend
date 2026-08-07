@@ -52,12 +52,12 @@ public sealed class CreateWebhookSubscriptionCommandHandler
         // Validate URL
         if (string.IsNullOrWhiteSpace(request.Url))
             return Result.Failure<WebhookSubscriptionResponse>(
-                new Error("Webhook.UrlRequired", "Webhook URL is required.")
+                Error.Validation("Webhook.UrlRequired", "Webhook URL is required.")
             );
 
         if (!WebhookUrlPolicy.IsStructurallyValid(request.Url))
             return Result.Failure<WebhookSubscriptionResponse>(
-                new Error(
+                Error.Validation(
                     "Webhook.InvalidUrl",
                     "Webhook URL must be a valid HTTPS URL (localhost and loopback addresses are not allowed)."
                 )
@@ -65,7 +65,7 @@ public sealed class CreateWebhookSubscriptionCommandHandler
 
         if (request.Events.Length == 0)
             return Result.Failure<WebhookSubscriptionResponse>(
-                new Error("Webhook.EventsRequired", "At least one event type must be selected.")
+                Error.Validation("Webhook.EventsRequired", "At least one event type must be selected.")
             );
 
         // â”€â”€â”€ Scope logic â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -74,7 +74,7 @@ public sealed class CreateWebhookSubscriptionCommandHandler
         // Non-admin without tenant â†’ blocked
         if (_currentUser.TenantId is null && !_currentUser.IsSystemProtectedAdmin)
             return Result.Failure<WebhookSubscriptionResponse>(
-                new Error(
+                Error.Forbidden(
                     "Webhook.Unauthorized",
                     "You must be a system protected admin or belong to a tenant to create webhooks."
                 )
@@ -96,7 +96,7 @@ public sealed class CreateWebhookSubscriptionCommandHandler
             && scope != Core.Domain.Enums.WebhookScope.AllTenants
         )
             return Result.Failure<WebhookSubscriptionResponse>(
-                new Error(
+                Error.Validation(
                     "Webhook.InvalidScope",
                     "System admins can only create platform or all-tenants webhooks."
                 )
@@ -108,7 +108,7 @@ public sealed class CreateWebhookSubscriptionCommandHandler
             && scope != Core.Domain.Enums.WebhookScope.TenantWithChildren
         )
             return Result.Failure<WebhookSubscriptionResponse>(
-                new Error(
+                Error.Validation(
                     "Webhook.InvalidScope",
                     "Tenant admins can only create tenant-scoped webhooks."
                 )
@@ -134,7 +134,7 @@ public sealed class CreateWebhookSubscriptionCommandHandler
                 if (currentCount >= maxWebhooks)
                 {
                     return Result.Failure<WebhookSubscriptionResponse>(
-                        new Error(
+                        Error.Validation(
                             "Webhook.QuotaExceeded",
                             $"Maximum active webhook subscriptions limit reached ({maxWebhooks})."
                         )

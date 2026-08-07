@@ -46,19 +46,19 @@ public sealed class ReplayDeadLetterCommandHandler
     {
         var logId = _idEncryption.TryDecrypt(request.LogId);
         if (logId is null)
-            return Result.Failure(new Error("Webhook.InvalidId", "Invalid delivery log ID."));
+            return Result.Failure(Error.Validation("Webhook.InvalidId", "Invalid delivery log ID."));
 
         var log = await _repo.GetDeliveryLogByIdAsync(logId.Value, cancellationToken);
         if (log is null)
-            return Result.Failure(new Error("Webhook.LogNotFound", "Delivery log not found."));
+            return Result.Failure(Error.NotFound("Webhook.LogNotFound", "Delivery log not found."));
 
         // Tenant isolation: verify the parent subscription belongs to the caller
         var sub = await _repo.GetByIdAsync(log.SubscriptionId, cancellationToken);
         if (sub is null || !CreateWebhookSubscriptionCommandHandler.HasTenantAccess(_currentUser, sub))
-            return Result.Failure(new Error("Webhook.LogNotFound", "Delivery log not found."));
+            return Result.Failure(Error.NotFound("Webhook.LogNotFound", "Delivery log not found."));
 
         if (log.Status != Core.Domain.Enums.DeliveryStatus.DeadLettered)
-            return Result.Failure(new Error("Webhook.NotDeadLettered", "Only dead-lettered deliveries can be replayed."));
+            return Result.Failure(Error.Conflict("Webhook.NotDeadLettered", "Only dead-lettered deliveries can be replayed."));
 
         log.Status = Core.Domain.Enums.DeliveryStatus.Retrying;
         log.NextRetryAt = DateTime.UtcNow;

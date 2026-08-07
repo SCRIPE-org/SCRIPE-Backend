@@ -49,13 +49,13 @@ public sealed class TestWebhookSubscriptionCommandHandler
         var id = _idEncryption.TryDecrypt(request.Id);
         if (id is null)
             return Result.Failure<Core.Application.Abstractions.WebhookTestResult>(
-                new Error("Webhook.InvalidId", "Invalid webhook ID.")
+                Error.Validation("Webhook.InvalidId", "Invalid webhook ID.")
             );
 
         var sub = await _repo.GetByIdAsync(id.Value, cancellationToken);
         if (sub is null || !CreateWebhookSubscriptionCommandHandler.HasTenantAccess(_currentUser, sub))
             return Result.Failure<Core.Application.Abstractions.WebhookTestResult>(
-                new Error("Webhook.NotFound", _l.NotFound("webhook"))
+                Error.NotFound("Webhook.NotFound", _l.NotFound("webhook"))
             );
 
         var result = await _webhookService.TestAsync(sub.Id, cancellationToken);
