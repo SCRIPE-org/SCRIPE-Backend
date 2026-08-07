@@ -1,4 +1,5 @@
 
+using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -29,6 +30,8 @@ public class PluginWebhookController(ISender mediator, ICurrentUser currentUser,
     [UserOnly]
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Subscribe([FromBody] SubscribeWebhookRequest request, CancellationToken ct)
     {
         if (currentUser.EffectiveTenantId is null)
@@ -42,7 +45,7 @@ public class PluginWebhookController(ISender mediator, ICurrentUser currentUser,
         var command = new SubscribePluginWebhookCommand(
             decryptedInstallationId.Value, tenantId, request.EventType, request.CallbackUrl, currentUser.Id.Value);
         var result = await mediator.Send(command, ct);
-        if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return Created(string.Empty, new { id = idEncryption.Encrypt(result.Value) });
     }
 
@@ -51,6 +54,7 @@ public class PluginWebhookController(ISender mediator, ICurrentUser currentUser,
     [UserOnly]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Unsubscribe(string subscriptionId, CancellationToken ct)
     {
         if (currentUser.EffectiveTenantId is null)
@@ -63,7 +67,7 @@ public class PluginWebhookController(ISender mediator, ICurrentUser currentUser,
             return BadRequest(new { error = "Invalid subscription ID." });
         var command = new UnsubscribePluginWebhookCommand(decryptedSubscriptionId.Value, tenantId, currentUser.Id.Value);
         var result = await mediator.Send(command, ct);
-        if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return NoContent();
     }
 }

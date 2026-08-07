@@ -1,4 +1,5 @@
 
+using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -38,6 +39,7 @@ public class PluginDataStoreController(
     [HttpGet("{installationId}/{ns}")]
     [UserOnly]
     [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> List(
         string installationId, string ns,
         [FromQuery] int page = 1, [FromQuery] int pageSize = 100,
@@ -53,7 +55,7 @@ public class PluginDataStoreController(
         if (decryptedInstallationId is null || decryptedInstallationId == Guid.Empty)
             return BadRequest(new { error = "Invalid installation ID." });
         var result = await mediator.Send(new GetPluginDataStoreQuery(decryptedInstallationId.Value, tenantId, ns, page, pageSize, currentUser.Id.Value), ct);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Set (upsert) a data entry. Tenant resolved from JWT.</summary>
@@ -61,6 +63,8 @@ public class PluginDataStoreController(
     [UserOnly]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Set(
         string installationId, string ns, string key,
         [FromBody] SetPluginDataRequest request,
@@ -76,7 +80,7 @@ public class PluginDataStoreController(
             return BadRequest(new { error = "Invalid installation ID." });
         var result = await mediator.Send(
             new SetPluginDataCommand(decryptedInstallationId.Value, tenantId, ns, key, request.ValueJson, currentUser.Id.Value), ct);
-        if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return Ok(new { message = "Data stored successfully." });
     }
 
@@ -85,6 +89,7 @@ public class PluginDataStoreController(
     [UserOnly]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(string installationId, string ns, string key, CancellationToken ct)
     {
         if (currentUser.EffectiveTenantId is null)
@@ -96,7 +101,7 @@ public class PluginDataStoreController(
         if (decryptedInstallationId is null || decryptedInstallationId == Guid.Empty)
             return BadRequest(new { error = "Invalid installation ID." });
         var result = await mediator.Send(new DeletePluginDataCommand(decryptedInstallationId.Value, tenantId, ns, key, currentUser.Id.Value), ct);
-        if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return NoContent();
     }
 }
