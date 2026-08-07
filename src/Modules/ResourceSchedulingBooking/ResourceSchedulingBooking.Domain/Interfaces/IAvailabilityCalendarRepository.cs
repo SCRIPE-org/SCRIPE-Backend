@@ -25,4 +25,16 @@ public interface IAvailabilityCalendarRepository : IRepository<Entity, Guid>
     /// request's start instant.
     /// </summary>
     Task<Entity?> GetActiveForResourceAsync(Guid resourceId, DateTime instantUtc, CancellationToken ct = default);
+
+    /// <summary>
+    /// A single calendar by id with its <see cref="AvailabilityWindow"/> children eagerly loaded —
+    /// the base <c>GetByIdAsync</c> does not include navigations, and no lazy-loading proxies are
+    /// configured, so a GET-by-id read needs this dedicated method to return a calendar's actual
+    /// weekly windows.
+    /// </summary>
+    Task<Entity?> GetByIdWithWindowsAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>Paged availabilityCalendars, optionally scoped to one resource (the natural filter — a calendar always governs exactly one resource).</summary>
+    Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(
+        int page, int pageSize, Guid? resourceId = null, CancellationToken ct = default);
 }

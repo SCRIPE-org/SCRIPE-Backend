@@ -66,11 +66,11 @@ public sealed class ResourceSchedulingBookingPermissionProvider : IModulePermiss
             ),
 
             // ── Availability Management (Slice B) ──
-            // Only the actions the two Slice B commands actually use are listed here — no
-            // unused view/update/delete rows. Continues the generic shipped convention (no
-            // module-kebab prefix) per the Decision Register D-02 2026-08-07 changelog entry:
-            // Slice B does not retroactively apply D-02's {module-kebab}.{capability}.{view|manage}
-            // shape to this module.
+            // Read (.view) rows were added alongside the GET endpoints that back them (Slice B
+            // read-side work package). Continues the generic shipped convention (no module-kebab
+            // prefix) per the Decision Register D-02 2026-08-07 changelog entry: Slice B does not
+            // retroactively apply D-02's {module-kebab}.{capability}.{view|manage} shape to this
+            // module.
             new(
                 Resource: "availability-calendars",
                 Action: "create",
@@ -78,6 +78,16 @@ public sealed class ResourceSchedulingBookingPermissionProvider : IModulePermiss
                 DescriptionAr: "تحديد تقويم التوفر الأسبوعي الأساسي للمورد ونوافذه.",
                 NameEn: "Define Availability Calendar",
                 NameAr: "تحديد تقويم التوفر",
+                Category: "ResourceSchedulingBooking Management",
+                RequiredModule: "ResourceSchedulingBooking"
+            ),
+            new(
+                Resource: "availability-calendars",
+                Action: "view",
+                DescriptionEn: "View availability calendars and their weekly windows.",
+                DescriptionAr: "عرض تقاويم التوفر ونوافذها الأسبوعية.",
+                NameEn: "View Availability Calendars",
+                NameAr: "عرض تقاويم التوفر",
                 Category: "ResourceSchedulingBooking Management",
                 RequiredModule: "ResourceSchedulingBooking"
             ),
