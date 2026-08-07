@@ -21,6 +21,8 @@ public sealed class ResetAdminPasswordCommandHandler : IRequestHandler<ResetAdmi
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
     private readonly IAuditService _auditService;
+    private readonly IRefreshTokenRepository _refreshTokenRepository;
+    private readonly IAccountRevocationCache _revocationCache;
     private readonly ILocalizer _l;
 
     public ResetAdminPasswordCommandHandler(
@@ -31,6 +33,8 @@ public sealed class ResetAdminPasswordCommandHandler : IRequestHandler<ResetAdmi
         IIdentityUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
         IAuditService auditService,
+        IRefreshTokenRepository refreshTokenRepository,
+        IAccountRevocationCache revocationCache,
         ILocalizer localizer
     )
     {
@@ -41,6 +45,8 @@ public sealed class ResetAdminPasswordCommandHandler : IRequestHandler<ResetAdmi
         _unitOfWork = unitOfWork;
         _dataScopeService = dataScopeService;
         _auditService = auditService;
+        _refreshTokenRepository = refreshTokenRepository;
+        _revocationCache = revocationCache;
         _l = localizer;
     }
 
@@ -125,7 +131,21 @@ public sealed class ResetAdminPasswordCommandHandler : IRequestHandler<ResetAdmi
         // Force password change on next login
         admin.MustChangePassword = true;
 
+        // OWASP ASVS V3.3.3: an admin-forced password reset is a remediation action — the target
+        // account may be compromised. Invalidate ALL of its active sessions, mirroring
+        // ChangeAdminPasswordCommandHandler / AdminResetPasswordWithOtpCommandHandler.
+        await _refreshTokenRepository.RevokeAllForAdminAsync(
+            admin.Id,
+            "Password reset by administrator — all sessions revoked (OWASP V3.3.3)",
+            ct
+        );
+
         await _unitOfWork.SaveChangesAsync(ct);
+
+        // Revoking the refresh token alone doesn't touch any access token this admin already
+        // holds — it would otherwise stay valid for its full remaining lifetime. Mark the account
+        // so the next request with that token is rejected outright.
+        _revocationCache.MarkRevoked(admin.Id);
 
         // Audit password reset event
         await _auditService.LogSecurityEventAsync(

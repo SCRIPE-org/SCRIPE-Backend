@@ -23,6 +23,7 @@ public sealed class ChangeAdminPasswordCommandHandler : IRequestHandler<ChangeAd
     private readonly IDataScopeService _dataScopeService;
     private readonly IAuditService _auditService;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
+    private readonly IAccountRevocationCache _revocationCache;
     private readonly ILogger<ChangeAdminPasswordCommandHandler> _logger;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
@@ -36,6 +37,7 @@ public sealed class ChangeAdminPasswordCommandHandler : IRequestHandler<ChangeAd
         IDataScopeService dataScopeService,
         IAuditService auditService,
         IRefreshTokenRepository refreshTokenRepository,
+        IAccountRevocationCache revocationCache,
         ILogger<ChangeAdminPasswordCommandHandler> logger,
         ILocalizer localizer,
         ICurrentUser currentUser
@@ -49,6 +51,7 @@ public sealed class ChangeAdminPasswordCommandHandler : IRequestHandler<ChangeAd
         _dataScopeService = dataScopeService;
         _auditService = auditService;
         _refreshTokenRepository = refreshTokenRepository;
+        _revocationCache = revocationCache;
         _logger = logger;
         _l = localizer;
         _currentUser = currentUser;
@@ -163,6 +166,12 @@ public sealed class ChangeAdminPasswordCommandHandler : IRequestHandler<ChangeAd
         );
 
         await _unitOfWork.SaveChangesAsync(ct);
+
+        // Revoking the refresh token alone doesn't touch any access token this admin's other
+        // devices already hold — it would otherwise stay valid for its full remaining lifetime.
+        // Mark the account so the next request with that token is rejected outright, mirroring
+        // AdminResetPasswordWithOtpCommandHandler / ResetPasswordWithOtpCommandHandler.
+        _revocationCache.MarkRevoked(admin.Id);
 
         await _auditService.LogSecurityEventAsync(
             AuditEventTypes.PasswordChanged,

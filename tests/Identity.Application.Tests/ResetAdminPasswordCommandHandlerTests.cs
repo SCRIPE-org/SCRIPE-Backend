@@ -1,0 +1,114 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using FluentAssertions;
+using Identity.Application.Abstractions;
+using Identity.Application.Commands.Admin;
+using Identity.Domain.Entities;
+using Identity.Domain.Interfaces;
+using NSubstitute;
+using Xunit;
+
+namespace Identity.Application.Tests;
+
+public sealed class ResetAdminPasswordCommandHandlerTests
+{
+    private readonly IAdminRepository _adminRepository = Substitute.For<IAdminRepository>();
+    private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
+    private readonly IPasswordHasher _passwordHasher = Substitute.For<IPasswordHasher>();
+    private readonly ITenantPasswordValidator _passwordValidator = Substitute.For<ITenantPasswordValidator>();
+    private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
+    private readonly IDataScopeService _dataScopeService = Substitute.For<IDataScopeService>();
+    private readonly IAuditService _auditService = Substitute.For<IAuditService>();
+    private readonly IRefreshTokenRepository _refreshTokenRepository = Substitute.For<IRefreshTokenRepository>();
+    private readonly IAccountRevocationCache _revocationCache = Substitute.For<IAccountRevocationCache>();
+    private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
+
+    private readonly ResetAdminPasswordCommandHandler _handler;
+    private readonly Guid _adminId = Guid.NewGuid();
+    private const string EncryptedId = "encrypted-admin-id";
+
+    public ResetAdminPasswordCommandHandlerTests()
+    {
+        _localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
+        _idEncryption.TryDecrypt(EncryptedId).Returns(_adminId);
+        _passwordValidator
+            .ValidateAsync(Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
+        _handler = new ResetAdminPasswordCommandHandler(
+            _adminRepository,
+            _idEncryption,
+            _passwordHasher,
+            _passwordValidator,
+            _unitOfWork,
+            _dataScopeService,
+            _auditService,
+            _refreshTokenRepository,
+            _revocationCache,
+            _localizer);
+    }
+
+    /// <summary>
+    /// Regression test for SF-6: an admin force-resetting another admin's password (the
+    /// admins.reset_password-gated remediation action) is the strongest possible compromise
+    /// signal, yet did NEITHER of the two things every other password-reset/change path does —
+    /// it never revoked existing refresh tokens NOR marked the account in the revocation cache.
+    /// Both the refresh token and any already-issued access token must die immediately, mirroring
+    /// AdminResetPasswordWithOtpCommandHandler / ChangeAdminPasswordCommandHandler.
+    /// </summary>
+    [Fact]
+    public async Task Handle_ShouldRevokeAllSessions_AndMarkAccountRevoked_OnSuccessfulReset()
+    {
+        var admin = new Admin
+        {
+            Id = _adminId,
+            Username = "someadmin",
+            Email = "someadmin@example.test",
+            PasswordHash = "old-hash",
+            IsAccountActivated = true,
+            FailedLoginAttempts = 3,
+            LockoutEnd = DateTime.UtcNow.AddMinutes(10),
+        };
+        _adminRepository.GetWithRolesAsync(_adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        _passwordHasher.Hash("NewPassword@123").Returns("new-hash");
+
+        var result = await _handler.Handle(
+            new ResetAdminPasswordCommand(EncryptedId, "NewPassword@123"),
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        admin.PasswordHash.Should().Be("new-hash");
+        admin.MustChangePassword.Should().BeTrue();
+        admin.FailedLoginAttempts.Should().Be(0);
+        admin.LockoutEnd.Should().BeNull();
+
+        await _refreshTokenRepository.Received(1).RevokeAllForAdminAsync(
+            _adminId, Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        _revocationCache.Received(1).MarkRevoked(_adminId);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldNotRevokeSessions_WhenPasswordPolicyFails()
+    {
+        var admin = new Admin
+        {
+            Id = _adminId,
+            Username = "someadmin",
+            Email = "someadmin@example.test",
+            PasswordHash = "old-hash",
+        };
+        _adminRepository.GetWithRolesAsync(_adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        _passwordValidator
+            .ValidateAsync(Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Failure(Error.Validation("password.tooWeak", "too weak")));
+
+        var result = await _handler.Handle(
+            new ResetAdminPasswordCommand(EncryptedId, "weak"),
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        await _refreshTokenRepository.DidNotReceiveWithAnyArgs().RevokeAllForAdminAsync(default, default, default);
+        _revocationCache.DidNotReceiveWithAnyArgs().MarkRevoked(default);
+    }
+}
