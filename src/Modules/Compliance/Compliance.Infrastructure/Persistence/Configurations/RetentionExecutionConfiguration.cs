@@ -12,7 +12,7 @@ public class RetentionExecutionConfiguration : IEntityTypeConfiguration<Retentio
     public void Configure(EntityTypeBuilder<RetentionExecution> builder)
     {
         builder.HasKey(e => e.Id);
-        
+
         builder.Property(x => x.ErrorMessage).HasMaxLength(1000);
 
         builder.Ignore(x => x.Duration);

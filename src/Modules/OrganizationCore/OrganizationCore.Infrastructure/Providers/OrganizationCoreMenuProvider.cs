@@ -46,7 +46,7 @@ public sealed class OrganizationCoreMenuProvider : IModuleMenuProvider
         Type: WorkspaceType.Module,
         ContextScope: WorkspaceContextScope.Both,
         FeatureFlag: "OrganizationCore.Access"
-        // HomeRoute intentionally omitted (defaults to null) — see class doc above.
+    // HomeRoute intentionally omitted (defaults to null) — see class doc above.
     );
 
     // No menu items declared — see class doc above. All 6 entities' routes

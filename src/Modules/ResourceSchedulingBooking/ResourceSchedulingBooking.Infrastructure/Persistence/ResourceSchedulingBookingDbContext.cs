@@ -6,33 +6,33 @@ using Microsoft.EntityFrameworkCore;
 namespace ResourceSchedulingBooking.Infrastructure.Persistence;
 
 /// <summary>
-    /// /// ResourceSchedulingBooking module database context.
-    /// /// NOTE: Audit logs and notifications are centralized in the Identity module.
-    /// /// This DbContext does NOT implement IAuditDbContext or INotificationDbContext.
-    /// /// </summary>
+/// /// ResourceSchedulingBooking module database context.
+/// /// NOTE: Audit logs and notifications are centralized in the Identity module.
+/// /// This DbContext does NOT implement IAuditDbContext or INotificationDbContext.
+/// /// </summary>
 public abstract class ResourceSchedulingBookingDbContext : BaseDbContext
 {
-public ResourceSchedulingBookingDbContext(
-DbContextOptions options,
-DatabaseOptions databaseOptions,
-ICurrentUser? currentUser = null)
-: base(options, databaseOptions, currentUser)
-{
-}
+    public ResourceSchedulingBookingDbContext(
+    DbContextOptions options,
+    DatabaseOptions databaseOptions,
+    ICurrentUser? currentUser = null)
+    : base(options, databaseOptions, currentUser)
+    {
+    }
 
-/// <summary>
+    /// <summary>
     /// Override schema - null means use provider default (dbo for SQL Server).
     /// Set to a specific value if this module uses a custom schema.
     /// </summary>
-protected override string? Schema => null;
+    protected override string? Schema => null;
 
-// ── DbSets ──────────────────────────────────────────────
-public DbSet<SchedulableResource> SchedulableResources => Set<SchedulableResource>();
+    // ── DbSets ──────────────────────────────────────────────
+    public DbSet<SchedulableResource> SchedulableResources => Set<SchedulableResource>();
 
-                protected override void OnModelCreating(ModelBuilder modelBuilder)
-                {
-                base.OnModelCreating(modelBuilder);
-                modelBuilder.ApplyConfigurationsFromAssembly(typeof(ResourceSchedulingBookingDbContext).Assembly);
-                ApplyTenantFilters(modelBuilder);
-                }
-                }
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(ResourceSchedulingBookingDbContext).Assembly);
+        ApplyTenantFilters(modelBuilder);
+    }
+}
