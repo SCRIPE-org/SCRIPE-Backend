@@ -59,6 +59,22 @@ public class StripeWebhooksController : ControllerBase
         if (result.IsSuccess)
             return Ok(new { received = true });
 
+        // NOT migrated to this.ErrorResult(result.Error) — intentionally. This switch is not a
+        // hand-rolled duplicate of the generic ErrorType→status mapping; it dispatches on
+        // specific Error.Code values to control Stripe's retry behavior, which a generic
+        // ErrorType mapping cannot express:
+        //   - InvalidSignature/InvalidEvent  → 400, will never succeed on retry.
+        //   - DirectCheckoutFulfillmentFailed → 200 (requiresReview), acknowledge so Stripe
+        //     stops retrying; a human needs to reconcile this one.
+        //   - DirectCheckoutRecoveryPending/AlreadyProcessing → 200 (recoveryPending), another
+        //     in-flight attempt already owns this event; acknowledging prevents a retry storm.
+        //   - everything else (incl. "Webhook.EventAlreadyProcessing", not special-cased here
+        //     on purpose) → 500, so Stripe DOES retry a genuinely transient failure.
+        // Collapsing this into ErrorResult would drop the 200-to-avoid-retry cases entirely
+        // (they'd fall through to whatever their ErrorType maps to) and would only be able to
+        // pick one status per ErrorType, which this handler's Paymob-mirrored design doesn't fit.
+        // See ProcessStripeWebhookCommandHandler and StripeWebhookEventProcessor for the Error
+        // sources; both use typed factories (Validation/Problem), not the raw Error constructor.
         if (result.Error.Code is "Webhook.InvalidSignature" or "Webhook.InvalidEvent")
             return BadRequest(new { error = "Invalid Stripe webhook" });
 

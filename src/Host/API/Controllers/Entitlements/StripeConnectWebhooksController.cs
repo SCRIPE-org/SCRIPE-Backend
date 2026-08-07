@@ -1,4 +1,5 @@
 using Entitlements.Application.Commands.Connect.ProcessConnectWebhook;
+using API.Extensions;
 using Core.Infrastructure.Architecture;
 
 using AstraFlow.Mediator;
@@ -79,6 +80,10 @@ public class StripeConnectWebhooksController : ControllerBase
             sourceIp, result.Error.Message
         );
 
-        return BadRequest(new { error = result.Error.Message });
+        // ProcessConnectWebhookCommandHandler's only failure path is a typed Error.Validation
+        // on a bad/unparseable signature — every other branch (unknown account, unknown event,
+        // etc.) returns Result.Success() to avoid Stripe retry storms. Safe 1:1 ErrorResult
+        // migration: still 422 (4xx, no retry), just the standard envelope.
+        return this.ErrorResult(result.Error);
     }
 }

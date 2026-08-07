@@ -72,8 +72,9 @@ public class CommissionInvoicesController : ControllerBase
     [AdminOnly]
     [PermissionRequired("commissions.manage")]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> RetryCharge(string id, CancellationToken ct = default)
     {
         var result = await _mediator.Send(new RetryCommissionInvoiceChargeCommand(id), ct);
@@ -92,6 +93,7 @@ public class CommissionInvoicesController : ControllerBase
     [PermissionRequired("commissions.waive")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> WaiveInvoice(
         string id,
