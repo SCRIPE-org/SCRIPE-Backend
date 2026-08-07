@@ -1,3 +1,4 @@
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Common;
 using Core.Application.Authorization;
@@ -54,7 +55,7 @@ public class MediasController : ControllerBase
 
         return result.IsSuccess
         ? Ok(result.Value)
-        : BadRequest(new { error = result.Error.Message });
+        : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -71,7 +72,7 @@ public class MediasController : ControllerBase
 
         return result.IsSuccess
         ? Ok(result.Value)
-        : NotFound(new { error = result.Error.Message });
+        : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -80,7 +81,6 @@ public class MediasController : ControllerBase
     [HttpPost]
     [PermissionRequired("medias.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CreateMedias(
           [FromBody] CreateMediasRequest request,
@@ -95,11 +95,7 @@ public class MediasController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return result.Error.Type switch
-            {
-                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
         }
 
         return Created($"/api/v1/medias/{result.Value}", new { id = result.Value });
@@ -128,12 +124,7 @@ public class MediasController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return result.Error.Type switch
-            {
-                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
-                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
         }
 
         return NoContent();
@@ -153,7 +144,7 @@ public class MediasController : ControllerBase
 
         return result.IsSuccess
             ? NoContent()
-            : NotFound(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -179,7 +170,7 @@ public class MediasController : ControllerBase
         var result = await _mediator.Send(command, ct);
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -214,7 +205,7 @@ public class MediasController : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 }
 

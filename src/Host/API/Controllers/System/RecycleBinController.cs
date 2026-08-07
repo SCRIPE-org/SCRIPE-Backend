@@ -1,4 +1,5 @@
 
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
@@ -37,7 +38,7 @@ public class RecycleBinController : ControllerBase
         var result = await _mediator.Send(new GetDeletedItemsQuery(), ct);
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -60,7 +61,7 @@ public class RecycleBinController : ControllerBase
             new RestoreDeletedItemCommand(entityType, id, restoreAdmins),
             ct
         );
-        return result.IsSuccess ? Ok() : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -79,7 +80,7 @@ public class RecycleBinController : ControllerBase
         var result = await _mediator.Send(command, ct);
         return result.IsSuccess
             ? Ok(new { restoredCount = result.Value })
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 }
 

@@ -1,3 +1,4 @@
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Common;
 using Core.Application.Authorization;
@@ -51,7 +52,7 @@ _mediator = mediator;
 
             return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
             }
 
             /// <summary>
@@ -68,7 +69,7 @@ _mediator = mediator;
 
                   return result.IsSuccess
                   ? Ok(result.Value)
-                  : NotFound(new { error = result.Error.Message });
+                  : this.ErrorResult(result.Error);
                   }
 
                   /// <summary>
@@ -77,7 +78,8 @@ _mediator = mediator;
                   [HttpPost]
                   [PermissionRequired("schedulable-resources.create")]
                   [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
-                  [ProducesResponseType(StatusCodes.Status400BadRequest)]
+                  [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+                  [ProducesResponseType(StatusCodes.Status404NotFound)]
                   [ProducesResponseType(StatusCodes.Status409Conflict)]
                   public async Task<IActionResult> CreateSchedulableResource(
                         [FromBody] CreateSchedulableResourceRequest request,
@@ -99,11 +101,7 @@ _mediator = mediator;
 
                         if (!result.IsSuccess)
                         {
-                        return result.Error.Type switch
-                        {
-                        ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
-                        _ => BadRequest(new { error = result.Error.Message }),
-                        };
+                        return this.ErrorResult(result.Error);
                         }
 
                         return Created($"/api/v1/schedulable-resources/{result.Value}", new { id = result.Value });
@@ -137,12 +135,7 @@ _mediator = mediator;
 
                               if (!result.IsSuccess)
                               {
-                              return result.Error.Type switch
-                              {
-                              ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
-                              ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                              _ => BadRequest(new { error = result.Error.Message }),
-                              };
+                              return this.ErrorResult(result.Error);
                               }
 
                               return NoContent();
@@ -163,7 +156,7 @@ _mediator = mediator;
 
                                     return result.IsSuccess
                                     ? NoContent()
-                                    : NotFound(new { error = result.Error.Message });
+                                    : this.ErrorResult(result.Error);
                                     }
 
     /// <summary>Get the full publication checklist for a schedulable resource.</summary>
@@ -178,14 +171,15 @@ _mediator = mediator;
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : NotFound(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>Publish a schedulable resource for operational scheduling.</summary>
     [HttpPost("{id}/publish")]
     [PermissionRequired("schedulable-resources.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> PublishSchedulableResource(string id, CancellationToken ct = default)
     {
@@ -194,11 +188,7 @@ _mediator = mediator;
 
         if (!result.IsSuccess)
         {
-            return result.Error.Type switch
-            {
-                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
         }
 
         return NoContent();
