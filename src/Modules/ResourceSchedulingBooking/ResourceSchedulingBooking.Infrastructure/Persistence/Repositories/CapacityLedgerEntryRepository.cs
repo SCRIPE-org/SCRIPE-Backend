@@ -1,5 +1,7 @@
 using Core.Infrastructure.Persistence;
+using ResourceSchedulingBooking.Domain.Entities;
 using ResourceSchedulingBooking.Domain.Interfaces;
+using Microsoft.EntityFrameworkCore;
 
 namespace ResourceSchedulingBooking.Infrastructure.Persistence.Repositories;
 
@@ -10,4 +12,16 @@ public class CapacityLedgerEntryRepository : Repository<Entity, Guid>, ICapacity
 {
     public CapacityLedgerEntryRepository(ResourceSchedulingBookingDbContext context)
         : base(context) { }
+
+    // IgnoreQueryFilters: the hold-expiry background job runs with no ambient tenant, so the
+    // ordinary ambient-filtered accessors would silently see nothing for a real tenant — R-04 /
+    // SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-4 (WebhookRetryJob precedent).
+    public async Task<IReadOnlyList<Entity>> GetByBookingHoldIdIgnoreFiltersAsync(
+        Guid tenantId, Guid bookingHoldId, CancellationToken ct = default) =>
+        await AsNoTrackingIgnoreFilters()
+            .Where(e =>
+                e.TenantId == tenantId &&
+                e.BookingHoldId == bookingHoldId &&
+                e.Reason == CapacityLedgerEntryReason.HoldCreated)
+            .ToListAsync(ct);
 }

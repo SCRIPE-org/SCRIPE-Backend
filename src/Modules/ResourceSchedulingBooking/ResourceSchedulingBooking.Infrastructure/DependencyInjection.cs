@@ -76,6 +76,11 @@ public static class DependencyInjection
         services.AddScoped<IAutoRegisteredJob>(sp =>
             sp.GetRequiredService<ResourceSchedulingBookingSoftDeleteCleanupJob>());
 
+        // Register hold-expiry background job (T08 — Decision Register D-24/D-22/D-01; IAutoRegisteredJob — auto-discovered by all providers)
+        services.AddScoped<BookingHoldExpiryJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<BookingHoldExpiryJob>());
+
         // Register module in the Module Registry
         services.AddSingleton<IModuleRegistration>(new ResourceSchedulingBookingModuleRegistration());
 

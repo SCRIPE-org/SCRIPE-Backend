@@ -39,4 +39,32 @@ public interface IResourceCapacityBucketRepository : IRepository<Entity, Guid>
         int newConsumedQuantity,
         int observedVersion,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Background-job counterpart of <see cref="GetOrCreateAsync"/> — reads the bucket row for
+    /// <c>(TenantId, ResourceId, BucketStartUtc)</c> bypassing the ambient tenant filter (R-04: a
+    /// background job has no ambient tenant, so the ordinary ambient-filtered accessors would
+    /// silently see nothing). Deliberately does NOT create the row if missing: a missing bucket
+    /// during hold-expiry release means the bucket a hold's own <see cref="CapacityLedgerEntry"/>
+    /// says it touched no longer exists, which is a data-integrity anomaly the caller must treat as
+    /// an error, never as "nothing to release".
+    /// </summary>
+    Task<Entity?> GetExistingIgnoreFiltersAsync(
+        Guid tenantId, Guid resourceId, DateTime bucketStartUtc, CancellationToken ct = default);
+
+    /// <summary>
+    /// Background-job counterpart of <see cref="TryApplyDeltaAsync"/> — the same D-24
+    /// compare-and-swap, bypassing the ambient tenant filter (R-04) so the hold-expiry job can
+    /// apply a release delta for the correct tenant instead of silently matching zero rows.
+    /// Returns the number of rows affected — 0 means the observed version was stale (concurrent
+    /// activity on this bucket) and, per D-24, the caller must NOT retry: it takes no action on
+    /// this hold and lets the next job run re-attempt from a fresh read.
+    /// </summary>
+    Task<int> TryApplyDeltaIgnoreFiltersAsync(
+        Guid tenantId,
+        Guid resourceId,
+        DateTime bucketStartUtc,
+        int newConsumedQuantity,
+        int observedVersion,
+        CancellationToken ct = default);
 }

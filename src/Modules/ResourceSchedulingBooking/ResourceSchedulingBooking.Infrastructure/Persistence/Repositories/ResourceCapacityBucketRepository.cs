@@ -71,4 +71,32 @@ public class ResourceCapacityBucketRepository : Repository<Entity, Guid>, IResou
                 .SetProperty(b => b.ConsumedQuantity, newConsumedQuantity)
                 .SetProperty(b => b.Version, b => b.Version + 1)
                 .SetProperty(b => b.UpdatedAtUtc, DateTime.UtcNow), ct);
+
+    // IgnoreQueryFilters below: the hold-expiry background job runs with no ambient tenant, so the
+    // ordinary ambient-filtered accessors above would silently see nothing for a real tenant — R-04
+    // / SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-4 (WebhookRetryJob precedent).
+
+    public async Task<Entity?> GetExistingIgnoreFiltersAsync(
+        Guid tenantId, Guid resourceId, DateTime bucketStartUtc, CancellationToken ct = default) =>
+        await AsNoTrackingIgnoreFilters()
+            .FirstOrDefaultAsync(b =>
+                b.TenantId == tenantId && b.ResourceId == resourceId && b.BucketStartUtc == bucketStartUtc, ct);
+
+    public async Task<int> TryApplyDeltaIgnoreFiltersAsync(
+        Guid tenantId,
+        Guid resourceId,
+        DateTime bucketStartUtc,
+        int newConsumedQuantity,
+        int observedVersion,
+        CancellationToken ct = default) =>
+        await AsQueryableIgnoreFilters()
+            .Where(b =>
+                b.TenantId == tenantId &&
+                b.ResourceId == resourceId &&
+                b.BucketStartUtc == bucketStartUtc &&
+                b.Version == observedVersion)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(b => b.ConsumedQuantity, newConsumedQuantity)
+                .SetProperty(b => b.Version, b => b.Version + 1)
+                .SetProperty(b => b.UpdatedAtUtc, DateTime.UtcNow), ct);
 }

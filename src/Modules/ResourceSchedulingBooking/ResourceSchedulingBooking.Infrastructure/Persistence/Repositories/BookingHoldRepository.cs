@@ -1,4 +1,5 @@
 using Core.Infrastructure.Persistence;
+using ResourceSchedulingBooking.Domain.Entities;
 using ResourceSchedulingBooking.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,4 +15,29 @@ public class BookingHoldRepository : Repository<Entity, Guid>, IBookingHoldRepos
 
     public async Task<Entity?> GetByIdempotencyKeyAsync(string idempotencyKey, CancellationToken ct = default) =>
         await AsNoTracking().FirstOrDefaultAsync(e => e.IdempotencyKey == idempotencyKey, ct);
+
+    // IgnoreQueryFilters below: the hold-expiry background job runs with no ambient tenant
+    // (ICurrentUser.TenantId is null outside an HTTP request), so the ordinary ambient-filtered
+    // accessors would silently collapse to "TenantId == null" and never see a real tenant's holds
+    // — R-04 / SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-4 (WebhookRetryJob precedent).
+
+    public async Task<IReadOnlyList<Guid>> GetDistinctTenantIdsWithExpiredActiveHoldsAsync(
+        DateTime nowUtc, CancellationToken ct = default) =>
+        await AsNoTrackingIgnoreFilters()
+            .Where(h => h.TenantId != null && h.Status == BookingHoldStatus.Active && h.ExpiresAtUtc <= nowUtc)
+            .Select(h => h.TenantId!.Value)
+            .Distinct()
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<Entity>> GetExpiredActiveHoldsForTenantAsync(
+        Guid tenantId, DateTime nowUtc, CancellationToken ct = default) =>
+        await AsNoTrackingIgnoreFilters()
+            .Where(h => h.TenantId == tenantId && h.Status == BookingHoldStatus.Active && h.ExpiresAtUtc <= nowUtc)
+            .ToListAsync(ct);
+
+    public async Task<int> TryExpireAsync(Guid tenantId, Guid holdId, CancellationToken ct = default) =>
+        await AsQueryableIgnoreFilters()
+            .Where(h => h.Id == holdId && h.TenantId == tenantId && h.Status == BookingHoldStatus.Active)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(h => h.Status, BookingHoldStatus.Expired), ct);
 }
