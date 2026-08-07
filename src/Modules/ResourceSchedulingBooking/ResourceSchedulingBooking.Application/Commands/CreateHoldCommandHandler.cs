@@ -219,7 +219,7 @@ public sealed class CreateHoldCommandHandler : IRequestHandler<CreateHoldCommand
             {
                 await _unitOfWork.RollbackTransactionAsync(ct);
                 await _quotaCounterService.ReleaseReservationAsync(tenantId.Value, QuotaResourceType, ct);
-                var rejection = MapRejection(outcome.Evaluation);
+                var rejection = ConflictRejectionMapper.ToError(outcome.Evaluation, _l);
                 await PersistIdempotencyOutcomeAsync(tenantId.Value, request.IdempotencyKey, Result.Failure<CreateHoldResult>(rejection), ct);
                 return rejection;
             }
@@ -307,16 +307,4 @@ public sealed class CreateHoldCommandHandler : IRequestHandler<CreateHoldCommand
             BookingIdempotencyRecordMapper.ToRecord(tenantId, OperationName, key, result), ct);
         await _unitOfWork.SaveChangesAsync(ct);
     }
-
-    private Error MapRejection(ConflictEvaluation evaluation) =>
-        evaluation.ReasonCode switch
-        {
-            ConflictReasonCode.AvailabilityNotOpen =>
-                Error.Conflict(ErrorCodes.OperationConflict, _l["booking.availabilityNotOpen"]),
-            ConflictReasonCode.ExclusiveOverlap or ConflictReasonCode.SharedCapacityExceeded =>
-                Error.Conflict(ErrorCodes.OperationConflict, _l["booking.resourceUnavailable"]),
-            ConflictReasonCode.CapacityPolicyMissing =>
-                Error.Validation(ErrorCodes.ValidationFailed, _l["booking.capacityPolicyMissing"]),
-            _ => Error.Conflict(ErrorCodes.OperationConflict, evaluation.Explanation),
-        };
 }
