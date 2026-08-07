@@ -19,6 +19,7 @@ public sealed class CreateWorkItemCommandHandlerTests
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IWorkManagementUnitOfWork _unitOfWork = Substitute.For<IWorkManagementUnitOfWork>();
     private readonly IEntityTypeRegistry _entityTypes = Substitute.For<IEntityTypeRegistry>();
+    private readonly IEntityExistenceRegistry _entityExistence = Substitute.For<IEntityExistenceRegistry>();
     private readonly IAdminReader _adminReader = Substitute.For<IAdminReader>();
     private readonly IUserReader _userReader = Substitute.For<IUserReader>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -32,7 +33,8 @@ public sealed class CreateWorkItemCommandHandlerTests
         _featureChecker.GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(-1);
 
         _handler = new CreateWorkItemCommandHandler(
-            _repository, _idEncryption, _unitOfWork, _entityTypes, _adminReader, _userReader, _currentUser, _l, _featureChecker);
+            _repository, _idEncryption, _unitOfWork, _entityTypes, _entityExistence,
+            _adminReader, _userReader, _currentUser, _l, _featureChecker);
     }
 
     private static CreateWorkItemCommand ValidCommand(
@@ -97,9 +99,11 @@ public sealed class CreateWorkItemCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldAllowRegisteredOwnerEntityTypeKey()
+    public async Task Handle_ShouldAllowRegisteredOwnerEntityTypeKey_WhenTheIdExists()
     {
         _entityTypes.IsRegistered("party.person").Returns(true);
+        _entityExistence.ExistsAsync("party.person", Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(true);
         _currentUser.TenantId.Returns(Guid.NewGuid());
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
 
@@ -108,6 +112,23 @@ public sealed class CreateWorkItemCommandHandlerTests
 
         result.IsSuccess.Should().BeTrue();
         await _repository.Received(1).AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnNotFound_WhenOwnerEntityTypeKeyIsRegistered_ButIdDoesNotExist()
+    {
+        _entityTypes.IsRegistered("party.person").Returns(true);
+        _entityExistence.ExistsAsync("party.person", Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(false);
+        _currentUser.TenantId.Returns(Guid.NewGuid());
+        _l["workManagement.ownerEntityNotFound", Arg.Any<object>()].Returns("not found");
+
+        var result = await _handler.Handle(
+            ValidCommand(ownerKey: "party.person"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
     }
 
     // F-29: AssignedToId existence/tenant-ownership validation.

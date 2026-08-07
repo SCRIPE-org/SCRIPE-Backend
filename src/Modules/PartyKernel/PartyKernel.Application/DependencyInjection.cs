@@ -1,5 +1,7 @@
 using System.Reflection;
+using Core.Application.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
+using PartyKernel.Application.Services;
 
 namespace PartyKernel.Application;
 
@@ -18,6 +20,10 @@ public static class DependencyInjection
         // auto-discovered by AddAstraFlowMapper via assembly scanning.
         // Do NOT register them manually here — that declares each mapping pair
         // twice and fails startup with AFD301 (duplicate-pair) diagnostics.
+
+        // Answers IEntityExistenceRegistry lookups for this module's 7 entity types
+        // (see CoreEntityTypeCatalog for the registered keys).
+        services.AddScoped<IEntityExistenceChecker, PartyKernelEntityExistenceChecker>();
 
         return services;
     }

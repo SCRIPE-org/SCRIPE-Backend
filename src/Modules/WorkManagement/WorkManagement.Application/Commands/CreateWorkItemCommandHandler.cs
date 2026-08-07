@@ -12,8 +12,9 @@ using Entity = WorkManagement.Domain.Entities.WorkItem;
 
 /// <summary>
 /// Handler for <see cref="CreateWorkItemCommand"/>. Validates the optional
-/// owning entity-type key against the cross-module registry and stamps the
-/// current tenant.
+/// owning entity-type key against the cross-module type registry, then -- when
+/// an id is also given -- that it's a real, existing row of that type via
+/// <see cref="IEntityExistenceRegistry"/>. Stamps the current tenant.
 /// </summary>
 public sealed class CreateWorkItemCommandHandler : IRequestHandler<CreateWorkItemCommand, Result<string>>
 {
@@ -21,6 +22,7 @@ public sealed class CreateWorkItemCommandHandler : IRequestHandler<CreateWorkIte
     private readonly IIdEncryptionService _idEncryption;
     private readonly IWorkManagementUnitOfWork _unitOfWork;
     private readonly IEntityTypeRegistry _entityTypes;
+    private readonly IEntityExistenceRegistry _entityExistence;
     private readonly IAdminReader _adminReader;
     private readonly IUserReader _userReader;
     private readonly ICurrentUser _currentUser;
@@ -32,6 +34,7 @@ public sealed class CreateWorkItemCommandHandler : IRequestHandler<CreateWorkIte
         IIdEncryptionService idEncryption,
         IWorkManagementUnitOfWork unitOfWork,
         IEntityTypeRegistry entityTypes,
+        IEntityExistenceRegistry entityExistence,
         IAdminReader adminReader,
         IUserReader userReader,
         ICurrentUser currentUser,
@@ -42,6 +45,7 @@ public sealed class CreateWorkItemCommandHandler : IRequestHandler<CreateWorkIte
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _entityTypes = entityTypes;
+        _entityExistence = entityExistence;
         _adminReader = adminReader;
         _userReader = userReader;
         _currentUser = currentUser;
@@ -72,12 +76,27 @@ public sealed class CreateWorkItemCommandHandler : IRequestHandler<CreateWorkIte
         }
         // If the task is attached to a host entity, its owning entity-type key must
         // be a registered, valid cross-module key.
-        if (!string.IsNullOrWhiteSpace(request.OwnerEntityTypeKey)
-            && !_entityTypes.IsRegistered(request.OwnerEntityTypeKey))
+        if (!string.IsNullOrWhiteSpace(request.OwnerEntityTypeKey))
         {
-            return Error.Validation(
-                ErrorCodes.InvalidFormat,
-                _l["workManagement.unknownEntityType", new { key = request.OwnerEntityTypeKey }]);
+            if (!_entityTypes.IsRegistered(request.OwnerEntityTypeKey))
+            {
+                return Error.Validation(
+                    ErrorCodes.InvalidFormat,
+                    _l["workManagement.unknownEntityType", new { key = request.OwnerEntityTypeKey }]);
+            }
+
+            // The key is a known type -- now prove this specific id is a real row of
+            // that type. Closes F-29's residual gap (see the removed comment this
+            // replaces): IEntityTypeRegistry only proved the key was valid, never that
+            // OwnerEntityId pointed at an actual, existing row.
+            if (request.OwnerEntityId.HasValue
+                && !await _entityExistence.ExistsAsync(
+                    request.OwnerEntityTypeKey, request.OwnerEntityId.Value, _currentUser.EffectiveTenantId, ct))
+            {
+                return Error.NotFound(
+                    ErrorCodes.NotFound,
+                    _l["workManagement.ownerEntityNotFound", new { key = request.OwnerEntityTypeKey }]);
+            }
         }
 
         // F-29: AssignedToId is documented as "an Identity actor id reference" without
@@ -100,18 +119,6 @@ public sealed class CreateWorkItemCommandHandler : IRequestHandler<CreateWorkIte
             }
         }
 
-        // F-29, residual/documented gap: unlike AssignedToId above, OwnerEntityId is NOT
-        // existence/tenant-validated here. It is polymorphic across every type in the
-        // cross-module Entity-Type Registry (IEntityTypeRegistry only proves the *key*
-        // is a known type -- see the check above -- never that this specific id is a
-        // real row of that type owned by the caller's tenant). Closing this fully would
-        // need a new per-type existence-check reader registry (each owning module
-        // registering a checker for its own key(s)), which does not exist anywhere in
-        // this codebase today and would span every module that registers an entity
-        // type -- a real architecture addition outside a single module's ownership
-        // boundary, not a small fix. Tracked as the open half of F-29; do not treat this
-        // comment's presence as "handled," and do not silently add a fake/no-op check
-        // that would misrepresent this as closed.
         var isTerminal = request.Status is WorkItemStatus.Done or WorkItemStatus.Cancelled;
 
         var entity = new Entity
