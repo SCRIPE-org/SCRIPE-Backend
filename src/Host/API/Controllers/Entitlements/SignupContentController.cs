@@ -1,3 +1,4 @@
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
@@ -56,7 +57,7 @@ public class SignupContentController : ControllerBase
     public async Task<IActionResult> GetContent(CancellationToken ct = default)
     {
         var result = await _mediator.Send(new GetAdminSignupContentQuery(), ct);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     // ── Mode ───────────────────────────────────────────────────────────────────
@@ -69,7 +70,7 @@ public class SignupContentController : ControllerBase
         CancellationToken ct = default)
     {
         var result = await _mediator.Send(new SetSignupContentModeCommand(body.Mode), ct);
-        return result.IsSuccess ? Ok(new { success = true }) : BadRequest(result.Error);
+        return result.IsSuccess ? Ok(new { success = true }) : this.ErrorResult(result.Error);
     }
 
     // ── Welcome Content ────────────────────────────────────────────────────────
@@ -92,7 +93,7 @@ public class SignupContentController : ControllerBase
             TrustedByLabelEn: body.TrustedByLabelEn,
             TrustedByLabelAr: body.TrustedByLabelAr
         ), ct);
-        return result.IsSuccess ? Ok(new { success = true }) : BadRequest(result.Error);
+        return result.IsSuccess ? Ok(new { success = true }) : this.ErrorResult(result.Error);
     }
 
     // ── Trust Marks ────────────────────────────────────────────────────────────
@@ -114,7 +115,7 @@ public class SignupContentController : ControllerBase
             IsRealData: body.IsRealData
         ), ct);
 
-        if (!result.IsSuccess) return BadRequest(result.Error);
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return Created($"/api/v1/signup/content/trust-marks/{result.Value}",
             new { id = result.Value });
     }
@@ -138,11 +139,8 @@ public class SignupContentController : ControllerBase
         ), ct);
 
         if (!result.IsSuccess)
-        {
-            return result.Error?.Code == "trust_mark_not_found"
-                ? NotFound(result.Error)
-                : BadRequest(result.Error);
-        }
+            return this.ErrorResult(result.Error);
+
         return Ok(new { success = true });
     }
 
@@ -153,11 +151,8 @@ public class SignupContentController : ControllerBase
     {
         var result = await _mediator.Send(new DeleteSignupTrustMarkCommand(id), ct);
         if (!result.IsSuccess)
-        {
-            return result.Error?.Code == "trust_mark_not_found"
-                ? NotFound(result.Error)
-                : BadRequest(result.Error);
-        }
+            return this.ErrorResult(result.Error);
+
         return NoContent();
     }
 
@@ -170,7 +165,7 @@ public class SignupContentController : ControllerBase
     {
         var result = await _mediator.Send(
             new ReorderSignupTrustMarksCommand(body.OrderedIds), ct);
-        return result.IsSuccess ? NoContent() : BadRequest(result.Error);
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     // ── Customer Logos ─────────────────────────────────────────────────────────
@@ -189,7 +184,7 @@ public class SignupContentController : ControllerBase
             IsRealData: body.IsRealData
         ), ct);
 
-        if (!result.IsSuccess) return BadRequest(result.Error);
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return Created($"/api/v1/signup/content/logos/{result.Value}",
             new { id = result.Value });
     }
@@ -210,11 +205,8 @@ public class SignupContentController : ControllerBase
         ), ct);
 
         if (!result.IsSuccess)
-        {
-            return result.Error?.Code == "logo_not_found"
-                ? NotFound(result.Error)
-                : BadRequest(result.Error);
-        }
+            return this.ErrorResult(result.Error);
+
         return Ok(new { success = true });
     }
 
@@ -225,11 +217,8 @@ public class SignupContentController : ControllerBase
     {
         var result = await _mediator.Send(new DeleteSignupCustomerLogoCommand(id), ct);
         if (!result.IsSuccess)
-        {
-            return result.Error?.Code == "logo_not_found"
-                ? NotFound(result.Error)
-                : BadRequest(result.Error);
-        }
+            return this.ErrorResult(result.Error);
+
         return NoContent();
     }
 
@@ -242,7 +231,7 @@ public class SignupContentController : ControllerBase
     {
         var result = await _mediator.Send(
             new ReorderSignupCustomerLogosCommand(body.OrderedIds), ct);
-        return result.IsSuccess ? NoContent() : BadRequest(result.Error);
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 }
 
