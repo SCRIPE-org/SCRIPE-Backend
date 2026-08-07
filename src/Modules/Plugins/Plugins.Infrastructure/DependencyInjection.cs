@@ -95,9 +95,9 @@ public static class DependencyInjection
             sp.GetRequiredService<PluginDataCleanupJob>());
 
         // Module providers
-        // services.AddSingleton<IModulePermissionProvider, PluginsPermissionProvider>();
-        // services.AddSingleton<IModuleMenuProvider, PluginsMenuProvider>();
-        // services.AddSingleton<IModuleFeatureProvider, PluginsFeatureProvider>();
+        services.AddSingleton<IModulePermissionProvider, PluginsPermissionProvider>();
+        services.AddSingleton<IModuleMenuProvider, PluginsMenuProvider>();
+        services.AddSingleton<IModuleFeatureProvider, PluginsFeatureProvider>();
 
         services.AddSingleton<IModuleRegistration>(new PluginsModuleRegistration());
 
