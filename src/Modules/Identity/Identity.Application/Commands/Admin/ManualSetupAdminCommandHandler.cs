@@ -76,6 +76,19 @@ public sealed class ManualSetupAdminCommandHandler : IRequestHandler<ManualSetup
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         }
 
+        // Manual Setup is for admins still pending the email-invitation flow — the same
+        // guard ResendAccountSetupEmailCommandHandler uses. An already-activated admin
+        // has a real password of their own choosing; changing it is ResetAdminPasswordCommand's
+        // job, not this one's. Without this guard the two commands overlap silently and
+        // Manual Setup would double as an undocumented second reset-password path.
+        if (admin.IsAccountActivated)
+        {
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Account is already activated. Use Reset Password to change an active admin's password."
+            );
+        }
+
         // Validate Data Scope
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
             "admins.update",
