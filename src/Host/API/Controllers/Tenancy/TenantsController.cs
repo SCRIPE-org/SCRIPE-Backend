@@ -459,8 +459,13 @@ public class TenantsController : ControllerBase
         }
 
         // ── Assign edition if provided (bridges Identity → Entitlements) ──
+        // GAP-EDITION-ROLLBACK FIX: a tenant with an EditionId that fails to assign
+        // must NOT be left behind. Without a subscription, no permissions/features/quotas
+        // ever resolve (FeatureChecker.IsEnabledAsync fails closed, but GetLimitAsync
+        // fails OPEN to -1/unlimited) — a silently-broken, quota-bypassing tenant.
+        // On any failure below, roll back everything CreateTenantCommand just created
+        // and return an error instead of 201.
         string? subscriptionId = null;
-        string? editionAssignmentError = null;
         if (!string.IsNullOrWhiteSpace(request.EditionId))
         {
             // Parse SubscriptionType — if null/empty, pass null so the handler
@@ -478,43 +483,51 @@ public class TenantsController : ControllerBase
             if (!typeParseOk)
             {
                 _logger.LogWarning(
-                    "Invalid SubscriptionType '{Type}' for tenant {TenantId}, skipping edition assignment",
+                    "Invalid SubscriptionType '{Type}' for tenant {TenantId}, rolling back tenant creation",
                     request.SubscriptionType, result.Value.TenantId);
-                editionAssignmentError = $"Invalid subscription type '{request.SubscriptionType}'. Edition was not assigned.";
+
+                await _mediator.Send(new RollbackTenantCreationCommand(result.Value.TenantId));
+
+                return this.ErrorResult(Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    $"Invalid subscription type '{request.SubscriptionType}'. Tenant was not created."));
+            }
+
+            var currency = Enum.TryParse<Core.Domain.Enums.Currency>(request.Currency, true, out var cur)
+                ? cur
+                : Core.Domain.Enums.Currency.USD;
+
+            var assignCmd = new AssignEditionCommand(
+                TenantId: result.Value.TenantId,
+                EditionId: request.EditionId,
+                Type: subType,
+                EndDate: null,
+                Currency: currency,
+                PromoCode: request.PromoCode,
+                PromotionId: request.PromotionId,
+                SkipPayment: request.SkipPayment
+            );
+
+            var assignResult = await _mediator.Send(assignCmd);
+            if (assignResult.IsSuccess)
+            {
+                subscriptionId = assignResult.Value;
             }
             else
             {
-                var currency = Enum.TryParse<Core.Domain.Enums.Currency>(request.Currency, true, out var cur)
-                    ? cur
-                    : Core.Domain.Enums.Currency.USD;
+                _logger.LogWarning(
+                    "Edition assignment failed for Tenant {TenantId}: {Error} — rolling back tenant creation",
+                    result.Value.TenantId, assignResult.Error.Message);
 
-                var assignCmd = new AssignEditionCommand(
-                    TenantId: result.Value.TenantId,
-                    EditionId: request.EditionId,
-                    Type: subType,
-                    EndDate: null,
-                    Currency: currency,
-                    PromoCode: request.PromoCode,
-                    PromotionId: request.PromotionId,
-                    SkipPayment: request.SkipPayment
-                );
+                await _mediator.Send(new RollbackTenantCreationCommand(result.Value.TenantId));
 
-                var assignResult = await _mediator.Send(assignCmd);
-                if (assignResult.IsSuccess)
-                {
-                    subscriptionId = assignResult.Value;
-                }
-                else
-                {
-                    _logger.LogWarning(
-                        "Edition assignment failed for Tenant {TenantId}: {Error}",
-                        result.Value.TenantId, assignResult.Error.Message);
-                    editionAssignmentError = assignResult.Error.Message;
-                }
+                return this.ErrorResult(assignResult.Error);
             }
         }
 
-        // Return result with subscription ID from edition assignment
+        // Return result with subscription ID from edition assignment.
+        // EditionAssignmentError is always null here now — any assignment failure
+        // above rolls back the tenant and returns an error response instead.
         var finalResult = new CreateTenantResult(
             result.Value.TenantId,
             result.Value.AdminId,
@@ -522,7 +535,7 @@ public class TenantsController : ControllerBase
             result.Value.AdminEmail,
             result.Value.AccountSetupUrl,
             subscriptionId,
-            editionAssignmentError
+            EditionAssignmentError: null
         );
 
         return Created($"/api/tenants/{finalResult.TenantId}", finalResult);

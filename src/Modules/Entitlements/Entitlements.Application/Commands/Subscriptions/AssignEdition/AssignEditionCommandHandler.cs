@@ -111,6 +111,17 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
         SubscriptionType? resolvedType = request.Type;
         if (resolvedType == null)
         {
+            // Contact-Sales editions never auto-resolve: they carry no enabled billing
+            // type by design and require an admin-negotiated price. Callers MUST pass
+            // an explicit Type (and normally a NegotiatedAmount) — never leave this to
+            // auto-resolution. Fail with a specific message instead of falling through
+            // to the generic "no allowed subscription types" case below.
+            if (edition.IsContactSalesOnly)
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    "This edition requires Contact Sales: an explicit subscription type and negotiated price must be provided. It cannot be auto-assigned."
+                );
+
             if (edition.IsFree)
                 resolvedType = SubscriptionType.Free; // Free = permanent $0 subscription
             else if (edition.AllowTrial)
