@@ -65,3 +65,20 @@ public sealed record ResetAdminPasswordCommand(string AdminId, string NewPasswor
     public string RequiredFeatureName => "Identity.Admins.ResetPassword.Enabled";
     public string WebhookEventType => "security.password_reset_requested";
 }
+
+/// <summary>
+/// Manually complete account setup for an admin who was invited by email (by super admin).
+/// Unlike ResetAdminPasswordCommand, MustChangePassword is caller-controlled rather than
+/// always forced to true — the admin doing the manual setup decides whether the target
+/// must change their password on next login.
+/// </summary>
+public sealed record ManualSetupAdminCommand(
+    string AdminId,
+    string NewPassword,
+    string ConfirmPassword,
+    bool MustChangePassword
+) : ICommand, IRequireFeature, IWebhookEmitter
+{
+    public string RequiredFeatureName => "Identity.Admins.ResetPassword.Enabled";
+    public string WebhookEventType => "admin.manual_setup_completed";
+}

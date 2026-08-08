@@ -415,6 +415,32 @@ public class AdminsController : ControllerBase
     }
 
     /// <summary>
+    /// Manually complete account setup for an email-invited admin who hasn't activated yet
+    /// (by super admin) — sets the password directly and chooses whether the admin must
+    /// change it on next login, as an alternative to resending the setup email.
+    /// </summary>
+    [HttpPost("{id}/manual-setup")]
+    [PermissionRequired("admins.reset_password")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> ManualSetup(
+        string id,
+        [FromBody] ManualSetupRequest request
+    )
+    {
+        var command = new ManualSetupAdminCommand(
+            id,
+            request.NewPassword,
+            request.ConfirmPassword,
+            request.MustChangePassword
+        );
+        var result = await _mediator.Send(command);
+
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
     /// Assign role to admin
     /// </summary>
     [HttpPost("{id}/roles")]

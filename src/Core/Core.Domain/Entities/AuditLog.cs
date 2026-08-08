@@ -185,6 +185,7 @@ public static class AuditEventTypes
     public const string ProfileUpdated = "ProfileUpdated";
     public const string BackupCodesRegenerated = "BackupCodesRegenerated";
     public const string AllSessionsRevoked = "AllSessionsRevoked";
+    public const string ManualAccountSetup = "ManualAccountSetup";
 
     // Guardian Protection Events
     public const string GuardianAdminDeleteBlocked = "GuardianAdminDeleteBlocked";
