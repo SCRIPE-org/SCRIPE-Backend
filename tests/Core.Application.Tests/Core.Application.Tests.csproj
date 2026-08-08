@@ -54,6 +54,8 @@
     <ProjectReference Include="..\..\src\Modules\FacilityOperations\FacilityOperations.Infrastructure\FacilityOperations.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Modules\ResourceSchedulingBooking\ResourceSchedulingBooking.Application\ResourceSchedulingBooking.Application.csproj" />
     <ProjectReference Include="..\..\src\Modules\ResourceSchedulingBooking\ResourceSchedulingBooking.Infrastructure\ResourceSchedulingBooking.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\CatalogPricing\CatalogPricing.Application\CatalogPricing.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\CatalogPricing\CatalogPricing.Infrastructure\CatalogPricing.Infrastructure.csproj" />
     <ProjectReference Include="..\TestCommon\TestCommon.csproj" />
     <!-- Real (non-mocked) IIdEncryptionService, used to prove the actual
          thrown-exception behavior of malformed/stale-id decryption end to end.
