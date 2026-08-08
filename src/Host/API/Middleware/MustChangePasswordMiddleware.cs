@@ -2,6 +2,7 @@
 using System.Net;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Core.Application.Common;
 
 namespace API.Middleware;
 
@@ -17,6 +18,17 @@ namespace API.Middleware;
 public sealed class MustChangePasswordMiddleware
 {
     private readonly RequestDelegate _next;
+
+    // JsonSerializer.Serialize(obj) with no explicit options defaults to PascalCase
+    // property names (JsonSerializerOptions.Default), not the camelCase the rest of the
+    // API emits via the MVC pipeline's configured JSON formatter. Confirmed live: without
+    // this, the body came back as {"StatusCode":403,"ErrorCode":...} and the frontend's
+    // `data.errorCode` check (lowercase) never matched, falling through to the same
+    // hard-redirect-to-/not-authorized behavior this fix was meant to eliminate.
+    private static readonly JsonSerializerOptions CamelCaseOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+    };
 
     // Allowed endpoint patterns when mcp=true
     private static readonly Regex[] AllowedPatterns =
@@ -64,13 +76,22 @@ public sealed class MustChangePasswordMiddleware
                     context.Response.StatusCode = (int)HttpStatusCode.Forbidden;
                     context.Response.ContentType = "application/json";
 
-                    var response = new
-                    {
-                        error = "Password change required before accessing the system.",
-                        code = "MustChangePassword",
-                    };
+                    // Must match the app-wide ErrorResponse shape (statusCode/errorCode/message).
+                    // The frontend's 403 handler only treats a response as a surfaceable
+                    // business-rule rejection when it has an `errorCode` field — anything else
+                    // falls through to a hard redirect to /not-authorized (see api.service.ts).
+                    // The old { error, code } shape here had no `errorCode`, so it always fell
+                    // through — even requests to /change-password itself got redirected away
+                    // before the admin could ever act on the must-change-password prompt.
+                    var response = new ErrorResponse(
+                        (int)HttpStatusCode.Forbidden,
+                        "MUST_CHANGE_PASSWORD",
+                        "Password change required before accessing the system."
+                    );
 
-                    await context.Response.WriteAsync(JsonSerializer.Serialize(response));
+                    await context.Response.WriteAsync(
+                        JsonSerializer.Serialize(response, CamelCaseOptions)
+                    );
                     return;
                 }
             }

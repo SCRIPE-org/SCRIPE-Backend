@@ -165,6 +165,16 @@ public sealed class ChangeAdminPasswordCommandHandler : IRequestHandler<ChangeAd
             id
         );
 
+        // GetWithRolesAsync's projection is .AsNoTracking() — the mutations above are on a
+        // detached instance EF isn't watching. Without this, SaveChangesAsync silently no-ops.
+        //
+        // Tenant/AdminRoles were only needed for the scope/policy checks above — DbSet.Update()
+        // walks the full entity graph and tries to re-attach them, but they're already tracked
+        // elsewhere in this DbContext scope (confirmed live: caused ENTITY_OPERATION_CONFLICT
+        // on Tenant). Clear them first so only the Admin row itself gets attached.
+        admin.Tenant = null;
+        admin.AdminRoles = [];
+        _adminRepository.Update(admin);
         await _unitOfWork.SaveChangesAsync(ct);
 
         // Revoking the refresh token alone doesn't touch any access token this admin's other
