@@ -17,6 +17,10 @@
     <PackageReference Include="FluentAssertions" Version="7.*" />
     <PackageReference Include="NSubstitute" Version="5.*" />
     <PackageReference Include="AstraFlow.Testing" Version="1.9.0" />
+    <!-- Test-only, in-process EF provider (no Docker/external DB) used to exercise the real
+         EF configurations (tenant filter, indexes-as-constraints-where-enforceable) rather than
+         only mocking IRepository interfaces. Version matches the other EF packages in this repo. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.2" />
   </ItemGroup>
 
   <ItemGroup>

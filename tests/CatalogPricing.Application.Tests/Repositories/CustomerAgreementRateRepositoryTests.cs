@@ -1,0 +1,55 @@
+using CatalogPricing.Application.Tests.TestSupport;
+using CatalogPricing.Domain.Entities;
+using CatalogPricing.Infrastructure.Persistence.Repositories;
+using FluentAssertions;
+
+namespace CatalogPricing.Application.Tests.Repositories;
+
+public class CustomerAgreementRateRepositoryTests
+{
+    private static readonly Guid TenantId = Guid.NewGuid();
+
+    [Fact]
+    public async Task AddAsync_ThenGetByIdAsync_RoundTripsAllFields_IncludingNullableAgreementId()
+    {
+        await using var context = CatalogPricingTestDbContextFactory.Create(TenantId);
+        var repo = new CustomerAgreementRateRepository(context);
+        var offeringId = Guid.NewGuid();
+        var partyId = Guid.NewGuid();
+        var rate = new CustomerAgreementRate
+        {
+            Id = Guid.NewGuid(), TenantId = TenantId, OfferingId = offeringId, PartyId = partyId,
+            AgreementId = null, // negotiated rate with no formal BookingAgreement -- must be allowed
+            UnitPrice = 35m, CurrencyCode = "USD",
+            EffectiveFromUtc = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+        };
+
+        await repo.AddAsync(rate);
+        await context.SaveChangesAsync();
+
+        var loaded = await repo.GetByIdAsync(rate.Id);
+        loaded.Should().NotBeNull();
+        loaded!.AgreementId.Should().BeNull();
+        loaded.PartyId.Should().Be(partyId);
+        loaded.UnitPrice.Should().Be(35m);
+    }
+
+    [Fact]
+    public async Task GetByPartyAndOfferingAsync_ValidationPath_ScopesToBothIds()
+    {
+        await using var context = CatalogPricingTestDbContextFactory.Create(TenantId);
+        var repo = new CustomerAgreementRateRepository(context);
+        var partyA = Guid.NewGuid();
+        var partyB = Guid.NewGuid();
+        var offeringId = Guid.NewGuid();
+
+        await repo.AddAsync(new CustomerAgreementRate { Id = Guid.NewGuid(), TenantId = TenantId, OfferingId = offeringId, PartyId = partyA, UnitPrice = 10m, CurrencyCode = "USD", EffectiveFromUtc = DateTime.UtcNow });
+        await repo.AddAsync(new CustomerAgreementRate { Id = Guid.NewGuid(), TenantId = TenantId, OfferingId = offeringId, PartyId = partyB, UnitPrice = 20m, CurrencyCode = "USD", EffectiveFromUtc = DateTime.UtcNow });
+        await context.SaveChangesAsync();
+
+        var results = await repo.GetByPartyAndOfferingAsync(partyA, offeringId);
+
+        results.Should().ContainSingle();
+        results[0].PartyId.Should().Be(partyA);
+    }
+}
