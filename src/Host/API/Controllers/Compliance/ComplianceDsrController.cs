@@ -111,7 +111,8 @@ public class ComplianceDsrController(ISender mediator, ICurrentUser currentUser,
         var dsrId = idEnc.TryDecrypt(id) ?? Guid.Empty;
         if (dsrId == Guid.Empty)
             return BadRequest(new { error = "Invalid DSR ID format." });
-        var result = await mediator.Send(new GetDsrByIdQuery(dsrId), ct);
+        var tenantId = currentUser.IsSuperAdmin ? (Guid?)null : currentUser.TenantId;
+        var result = await mediator.Send(new GetDsrByIdQuery(dsrId, tenantId), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -146,19 +147,20 @@ public class ComplianceDsrController(ISender mediator, ICurrentUser currentUser,
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
-    /// <summary>Download DSR export file via time-limited session-bound URL.</summary>
+    /// <summary>Download the assembled DSR export payload.</summary>
     [HttpGet("{id}/download")]
     [PermissionRequired("compliance_dsr.view")]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> DownloadExport(string id, CancellationToken ct)
     {
         var dsrId = idEnc.TryDecrypt(id) ?? Guid.Empty;
         if (dsrId == Guid.Empty)
             return BadRequest(new { error = "Invalid DSR ID format." });
-        var dsr = await mediator.Send(new GetDsrByIdQuery(dsrId), ct);
-        if (!dsr.IsSuccess) return this.ErrorResult(dsr.Error);
-        if (string.IsNullOrEmpty(dsr.Value.ExportFileUrl))
-            return NotFound(new { error = "Export not yet available. Please wait for processing to complete." });
-        return Redirect(dsr.Value.ExportFileUrl);
+        var tenantId = currentUser.IsSuperAdmin ? (Guid?)null : currentUser.TenantId;
+        var result = await mediator.Send(new GetDsrExportDownloadQuery(dsrId, tenantId), ct);
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
+        return File(result.Value.Content, result.Value.ContentType, result.Value.FileName);
     }
 
     /// <summary>Cancel a pending or approved DSR.</summary>

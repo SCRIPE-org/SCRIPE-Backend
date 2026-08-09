@@ -564,6 +564,10 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("ERASURE_EXECUTE_AFTER");
 
+                    b.Property<string>("ExportDataJson")
+                        .HasColumnType("CLOB")
+                        .HasColumnName("EXPORT_DATA_JSON");
+
                     b.Property<string>("ExportFileUrl")
                         .HasMaxLength(500)
                         .HasColumnType("VARCHAR2(500)")

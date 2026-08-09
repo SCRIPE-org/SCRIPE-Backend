@@ -27,6 +27,7 @@ public class DsrExportCleanupJob(
         foreach (var dsr in expired)
         {
             dsr.ExportFileUrl = null;
+            dsr.ExportDataJson = null;
             dsrRepo.Update(dsr);
         }
 

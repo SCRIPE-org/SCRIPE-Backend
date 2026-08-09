@@ -46,6 +46,14 @@ public class DataSubjectRequest : AuditableEntity<Guid>
     /// <summary>UTC time when export file was generated.</summary>
     public DateTime? ExportGeneratedAt { get; set; }
 
+    /// <summary>
+    /// The assembled per-module export payload, JSON-serialized. Populated by
+    /// DsrExecutionJob when all IUserDataProvider modules report success; served
+    /// by the download endpoint. Nulled (alongside ExportFileUrl) by
+    /// DsrExportCleanupJob once the retention window elapses.
+    /// </summary>
+    public string? ExportDataJson { get; set; }
+
     /// <summary>UTC time when the DSR was completed (all modules processed).</summary>
     public DateTime? CompletedAt { get; set; }
 

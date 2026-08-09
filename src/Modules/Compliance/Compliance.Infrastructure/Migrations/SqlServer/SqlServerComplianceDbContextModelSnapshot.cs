@@ -564,6 +564,10 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                         .HasColumnType("datetime2")
                         .HasColumnName("ErasureExecuteAfter");
 
+                    b.Property<string>("ExportDataJson")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("ExportDataJson");
+
                     b.Property<string>("ExportFileUrl")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)")

@@ -563,6 +563,10 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("erasure_execute_after");
 
+                    b.Property<string>("ExportDataJson")
+                        .HasColumnType("text")
+                        .HasColumnName("export_data_json");
+
                     b.Property<string>("ExportFileUrl")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
