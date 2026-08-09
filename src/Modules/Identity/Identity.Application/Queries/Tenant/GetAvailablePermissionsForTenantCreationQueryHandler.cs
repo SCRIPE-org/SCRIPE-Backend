@@ -69,6 +69,11 @@ public sealed class GetAvailablePermissionsForTenantCreationQueryHandler
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
             }
 
+            if (!_currentUser.CanAccessTenant(parentId))
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+            }
+
             // Get parent's available permission IDs
             var parentPermissionIds =
                 await _tenantPermissionRepository.GetPermissionIdsForTenantAsync(

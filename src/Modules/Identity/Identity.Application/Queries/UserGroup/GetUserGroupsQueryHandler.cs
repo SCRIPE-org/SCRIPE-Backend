@@ -52,6 +52,15 @@ public sealed class GetUserGroupsQueryHandler
             ct
         );
 
+        if (
+            tenantId.HasValue
+            && accessibleTenantIds != null
+            && !accessibleTenantIds.Contains(tenantId.Value)
+        )
+        {
+            return Error.NotFound(ErrorCodes.NotFound, "Tenant not found");
+        }
+
         var result = await _repo.GetPagedAsync(
             request.Page,
             request.PageSize,

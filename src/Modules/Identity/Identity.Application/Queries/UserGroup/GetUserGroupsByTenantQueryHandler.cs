@@ -21,16 +21,19 @@ public sealed class GetUserGroupsByTenantQueryHandler
 {
     private readonly IUserGroupRepository _repo;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IDataScopeService _dataScopeService;
     private readonly ILocalizer _l;
 
     public GetUserGroupsByTenantQueryHandler(
         IUserGroupRepository repo,
         IIdEncryptionService idEncryption,
+        IDataScopeService dataScopeService,
         ILocalizer localizer
     )
     {
         _repo = repo;
         _idEncryption = idEncryption;
+        _dataScopeService = dataScopeService;
         _l = localizer;
     }
 
@@ -46,6 +49,15 @@ public sealed class GetUserGroupsByTenantQueryHandler
                 _l["entity.invalidId", new { entity = _l.Entity("tenant") }]
             );
         var tenantId = tenantIdDecrypted.Value;
+
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "user_groups.view",
+            ct
+        );
+        if (accessibleTenantIds != null && !accessibleTenantIds.Contains(tenantId))
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+        }
 
         var groups = await _repo.GetByTenantIdAsync(tenantId, ct);
 
