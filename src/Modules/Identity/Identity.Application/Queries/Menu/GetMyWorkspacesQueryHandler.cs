@@ -128,7 +128,7 @@ public sealed class GetMyWorkspacesQueryHandler
             {
                 isLocked = false;
             }
-            else if (!hasTenantContext)
+            else if (!hasTenantContext && !isSuperAdmin)
             {
                 isLocked = true;
                 lockReason = "TenantContextRequired";

@@ -83,7 +83,7 @@ public sealed class GetMyRoutesQueryHandler : IRequestHandler<GetMyRoutesQuery, 
         var workspaces = await _workspaceRepository.GetAllEnabledAsync(ct);
         var ordered = workspaces.OrderBy(w => w.SortOrder).ThenBy(w => w.Key).ToList();
 
-        if (!adminTenantId.HasValue)
+        if (!adminTenantId.HasValue && !isSuperAdmin)
             ordered = ordered.Where(w => w.Type != Identity.Domain.Entities.WorkspaceType.Module).ToList();
 
         // 6. Build workspace → routes map
