@@ -88,7 +88,7 @@ public sealed class RenewSubscriptionCommandHandler : IRequestHandler<RenewSubsc
             }
         }
 
-        // â”€â”€ B2: CREATE NEW ROW instead of in-place overwrite (Stripe pattern) â”€â”€
+        // ── B2: CREATE NEW ROW instead of in-place overwrite (Stripe pattern) ──
         // This preserves a complete revenue audit trail per billing cycle.
 
         // Get the tracked old entity to mark it Expired
@@ -100,7 +100,7 @@ public sealed class RenewSubscriptionCommandHandler : IRequestHandler<RenewSubsc
         oldTracked.Status = SubscriptionStatus.Expired;
         oldTracked.IsActive = false;
 
-        // â”€â”€ RECALCULATE PRICING at current edition rates â”€â”€
+        // ── RECALCULATE PRICING at current edition rates ──
         var pricing = await _pricingService.CalculateAsync(
             subscription.EditionId,
             subscription.Currency,

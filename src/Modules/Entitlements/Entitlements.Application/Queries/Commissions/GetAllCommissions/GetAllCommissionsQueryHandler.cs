@@ -50,7 +50,7 @@ public sealed class GetAllCommissionsQueryHandler
         var responses = items.Select(c => new CommissionResponse(
             Id: _idEncryption.Encrypt(c.Id),
             TenantId: _idEncryption.Encrypt(c.TenantId),
-            UserSubscriptionId: _idEncryption.Encrypt(c.UserSubscriptionId),
+            UserSubscriptionId: c.UserSubscriptionId.HasValue ? _idEncryption.Encrypt(c.UserSubscriptionId.Value) : null,
             StripePaymentIntentId: c.StripePaymentIntentId,
             GrossAmount: c.GrossAmount,
             CommissionAmount: c.CommissionAmount,

@@ -26,7 +26,7 @@ public sealed class ProcessConnectWebhookCommandHandler
 {
     private readonly ITenantStripeAccountRepository _accountRepo;
     private readonly IPlatformCommissionRepository _commissionRepo;
-    private readonly IConnectPlatformSettingsRepository _settingsRepo;
+    private readonly IConnectCommissionRateResolver _rateResolver;
     private readonly IUserSubscriptionRepository _userSubRepo;
     private readonly IStripeEventLogRepository _stripeEventLogRepo;
     private readonly IStripeConnectService _connectService;
@@ -40,7 +40,7 @@ public sealed class ProcessConnectWebhookCommandHandler
     public ProcessConnectWebhookCommandHandler(
         ITenantStripeAccountRepository accountRepo,
         IPlatformCommissionRepository commissionRepo,
-        IConnectPlatformSettingsRepository settingsRepo,
+        IConnectCommissionRateResolver rateResolver,
         IUserSubscriptionRepository userSubRepo,
         IStripeEventLogRepository stripeEventLogRepo,
         IStripeConnectService connectService,
@@ -54,7 +54,7 @@ public sealed class ProcessConnectWebhookCommandHandler
     {
         _accountRepo = accountRepo;
         _commissionRepo = commissionRepo;
-        _settingsRepo = settingsRepo;
+        _rateResolver = rateResolver;
         _userSubRepo = userSubRepo;
         _stripeEventLogRepo = stripeEventLogRepo;
         _connectService = connectService;
@@ -240,10 +240,9 @@ public sealed class ProcessConnectWebhookCommandHandler
             return Result.Success();
         }
 
-        // Determine commission rate: per-tenant override > global DB setting > config fallback
-        var commissionRate = account.CommissionRate
-            ?? (await _settingsRepo.GetAsync(ct))?.GlobalCommissionRate
-            ?? 0.10m; // hardcoded fallback — ConnectPlatformSettings singleton is the source of truth
+        // Determine commission rate via the shared 3-level resolver (tenant override > edition > global DB setting > fallback) —
+        // must match GetConnectAccountQueryHandler.ResolveCommissionRate exactly, or the ledger disagrees with the tenant's dashboard.
+        var commissionRate = await _rateResolver.ResolveAsync(account, account.TenantId, ct);
 
         var grossAmount = piEvent.AmountInCents / 100m;
         var commissionAmount = piEvent.ApplicationFeeInCents / 100m; // actual fee charged
@@ -297,6 +296,8 @@ public sealed class ProcessConnectWebhookCommandHandler
                 var userSub = await _userSubRepo.GetByIdAsync(userSubId, ct);
                 if (userSub != null && userSub.Status == UserSubscriptionStatus.PendingPayment)
                 {
+                    commission.UserSubscriptionId = userSub.Id;
+
                     userSub.Status = UserSubscriptionStatus.Active;
                     userSub.PaymentMethod = "stripe_connect";
                     userSub.ExternalPaymentId = piEvent.PaymentIntentId;

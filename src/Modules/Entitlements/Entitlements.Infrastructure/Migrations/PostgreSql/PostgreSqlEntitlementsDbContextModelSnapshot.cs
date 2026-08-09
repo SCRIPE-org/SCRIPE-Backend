@@ -3169,7 +3169,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_stripe_account_id");
 
-                    b.Property<Guid>("UserSubscriptionId")
+                    b.Property<Guid?>("UserSubscriptionId")
                         .HasColumnType("uuid")
                         .HasColumnName("user_subscription_id");
 
@@ -5978,8 +5978,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.HasOne("Entitlements.Domain.Entities.UserSubscription", "UserSubscription")
                         .WithMany()
                         .HasForeignKey("UserSubscriptionId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("TenantStripeAccount");
 

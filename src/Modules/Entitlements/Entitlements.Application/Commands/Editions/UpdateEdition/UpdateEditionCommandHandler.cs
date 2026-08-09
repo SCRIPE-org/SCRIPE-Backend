@@ -133,7 +133,7 @@ public sealed class UpdateEditionCommandHandler : IRequestHandler<UpdateEditionC
                         "An edition cannot be its own fallback."
                     );
 
-                // Walk the chain to prevent circular references: Aâ†’Bâ†’Câ†’A
+                // Walk the chain to prevent circular references: A→B→C→A
                 var visited = new HashSet<Guid> { id };
                 Guid? walkId = fallbackId;
                 while (walkId.HasValue)
@@ -156,7 +156,7 @@ public sealed class UpdateEditionCommandHandler : IRequestHandler<UpdateEditionC
             }
         }
 
-        // â”€â”€ Billing Controls (patch only if provided) â”€â”€
+        // ── Billing Controls (patch only if provided) ──
         if (request.AllowMonthly.HasValue)
             edition.AllowMonthly = request.AllowMonthly.Value;
         if (request.AllowYearly.HasValue)
@@ -177,7 +177,7 @@ public sealed class UpdateEditionCommandHandler : IRequestHandler<UpdateEditionC
             edition.MaxActiveSubscriptions = request.MaxActiveSubscriptions.Value;
         if (request.TierLevel.HasValue)
             edition.TierLevel = request.TierLevel.Value;
-        // â”€â”€ Self-Service Controls â”€â”€
+        // ── Self-Service Controls ──
         if (request.IsSelfServiceEnabled.HasValue)
             edition.IsSelfServiceEnabled = request.IsSelfServiceEnabled.Value;
         if (request.IsContactSalesOnly.HasValue)

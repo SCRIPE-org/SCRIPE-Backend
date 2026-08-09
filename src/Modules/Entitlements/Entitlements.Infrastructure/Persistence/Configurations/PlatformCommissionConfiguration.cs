@@ -36,6 +36,7 @@ public class PlatformCommissionConfiguration : IEntityTypeConfiguration<Platform
             .HasOne(c => c.UserSubscription)
             .WithMany()
             .HasForeignKey(c => c.UserSubscriptionId)
+            .IsRequired(false)
             .OnDelete(DeleteBehavior.Restrict);
 
         builder

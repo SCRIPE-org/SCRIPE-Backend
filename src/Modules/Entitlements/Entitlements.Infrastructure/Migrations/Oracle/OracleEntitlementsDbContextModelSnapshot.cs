@@ -3170,7 +3170,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("TENANT_STRIPE_ACCOUNT_ID");
 
-                    b.Property<Guid>("UserSubscriptionId")
+                    b.Property<Guid?>("UserSubscriptionId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("USER_SUBSCRIPTION_ID");
 
@@ -5978,8 +5978,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.HasOne("Entitlements.Domain.Entities.UserSubscription", "UserSubscription")
                         .WithMany()
                         .HasForeignKey("UserSubscriptionId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("TenantStripeAccount");
 

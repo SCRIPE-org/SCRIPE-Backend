@@ -48,7 +48,7 @@ public sealed class CreateEditionCommandHandler : IRequestHandler<CreateEditionC
 
     public async Task<Result<string>> Handle(CreateEditionCommand request, CancellationToken ct)
     {
-        // â”€â”€ Retail Edition Gate â”€â”€
+        // ── Retail Edition Gate ──
         // When a tenant admin (non-system) creates an edition, it's a "retail" edition.
         // Check if their subscription includes the Tenancy.RetailerEditions feature.
         if (_currentUser.ClaimTenantId.HasValue)
@@ -66,7 +66,7 @@ public sealed class CreateEditionCommandHandler : IRequestHandler<CreateEditionC
                 );
             }
 
-            // â”€â”€ MaxRetailEditions Quota â”€â”€
+            // ── MaxRetailEditions Quota ──
             // Check if the tenant has reached the maximum number of retail editions allowed.
             var maxRetailEditions = await _featureChecker.GetLimitAsync(
                 _currentUser.ClaimTenantId.Value,
@@ -134,9 +134,9 @@ public sealed class CreateEditionCommandHandler : IRequestHandler<CreateEditionC
             RecommendationLabels = request.RecommendationLabels,
             IsSystem = false,
             IsActive = true,
-            // Tenant admin creates retail edition â†’ scope to their tenant
+            // Tenant admin creates retail edition → scope to their tenant
             CreatedByTenantId = _currentUser.ClaimTenantId,
-            // â”€â”€ Billing Controls â”€â”€
+            // ── Billing Controls ──
             AllowMonthly = request.AllowMonthly,
             AllowYearly = request.AllowYearly,
             AllowLifetime = request.AllowLifetime,
@@ -226,7 +226,7 @@ public sealed class CreateEditionCommandHandler : IRequestHandler<CreateEditionC
 
         await _editionRepo.AddAsync(edition, ct);
 
-        // â”€â”€ Iron Law Validation (Child â‰¤ Parent) â”€â”€
+        // ── Iron Law Validation (Child â‰¤ Parent) ──
         // For retail editions, validate that the features don't exceed the creator's own subscription.
         // We validate AFTER building the features but BEFORE saving, so we have full feature data.
         if (_currentUser.ClaimTenantId.HasValue)

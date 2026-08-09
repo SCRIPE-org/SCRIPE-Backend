@@ -81,7 +81,7 @@ public sealed class RevokeSubscriptionCommandHandler : IRequestHandler<RevokeSub
         subscription.RefundReason = "Admin revocation";
         subscription.RefundAmount = subscription.TotalAmount;
 
-        // â”€â”€ Soft-delete all tenant overrides AND their cost adjustments â”€â”€
+        // ── Soft-delete all tenant overrides AND their cost adjustments ──
         await _overrideRepo.SoftDeleteByTenantAsync(subscription.TenantId, ct);
 
         await _unitOfWork.SaveChangesAsync(ct);

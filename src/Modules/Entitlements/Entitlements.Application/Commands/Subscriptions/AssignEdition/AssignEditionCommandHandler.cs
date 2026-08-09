@@ -487,7 +487,7 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
             // PendingPayment â€ permissions will be granted after webhook confirms payment
         }
 
-        // â”€â”€ IMMEDIATE TRIAL ACTIVATION EMAIL â”€â”€
+        // ── IMMEDIATE TRIAL ACTIVATION EMAIL ──
         // Send a rich "Trial Activated" email to the tenant's protected admin immediately,
         // so they don't wait up to 17 hours for the TrialNotificationJob background job.
         if (subscription.Type == SubscriptionType.Trial)
@@ -614,7 +614,7 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
                     <li>Your data is preserved after trial ends</li>
                   </ul>
                   <p style="color: #6b7280; font-size: 13px; line-height: 1.6; margin: 0;">
-                    Questions? Reply to this email â€” our team is here to help.
+                    Questions? Reply to this email — our team is here to help.
                   </p>
                 </div>
                 <div style="background: #f8fafc; border: 1px solid #e5e7eb; border-top: none; border-radius: 0 0 16px 16px; padding: 20px 32px; text-align: center;">

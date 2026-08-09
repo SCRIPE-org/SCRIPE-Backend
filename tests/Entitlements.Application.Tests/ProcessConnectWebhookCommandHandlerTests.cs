@@ -1,9 +1,11 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Events;
 using Core.Application.Localization;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Connect.ProcessConnectWebhook;
 using Entitlements.Domain.Entities;
+using Entitlements.Domain.Events;
 using Entitlements.Domain.Interfaces;
 using FluentAssertions;
 using Microsoft.Extensions.Logging;
@@ -24,7 +26,7 @@ public class ProcessConnectWebhookCommandHandlerTests
 
     private readonly ITenantStripeAccountRepository _accountRepo = Substitute.For<ITenantStripeAccountRepository>();
     private readonly IPlatformCommissionRepository _commissionRepo = Substitute.For<IPlatformCommissionRepository>();
-    private readonly IConnectPlatformSettingsRepository _settingsRepo = Substitute.For<IConnectPlatformSettingsRepository>();
+    private readonly IConnectCommissionRateResolver _rateResolver = Substitute.For<IConnectCommissionRateResolver>();
     private readonly IUserSubscriptionRepository _userSubRepo = Substitute.For<IUserSubscriptionRepository>();
     private readonly IStripeEventLogRepository _stripeEventLogRepo = Substitute.For<IStripeEventLogRepository>();
     private readonly IStripeConnectService _connectService = Substitute.For<IStripeConnectService>();
@@ -44,7 +46,7 @@ public class ProcessConnectWebhookCommandHandlerTests
         _sut = new ProcessConnectWebhookCommandHandler(
             _accountRepo,
             _commissionRepo,
-            _settingsRepo,
+            _rateResolver,
             _userSubRepo,
             _stripeEventLogRepo,
             _connectService,
@@ -157,4 +159,145 @@ public class ProcessConnectWebhookCommandHandlerTests
         AccountUpdate: null,
         PayoutEvent: new ConnectPayoutEvent(ConnectedAccountId, 5000m),
         PaymentIntentEvent: null);
+}
+
+/// <summary>
+/// Tests for ProcessConnectWebhookCommandHandler's payment_intent.succeeded path.
+/// Regression coverage for two bugs found while documenting Billing &amp; Entitlements:
+///   1. PlatformCommission.UserSubscriptionId is a required FK — the handler must never
+///      construct a commission with an unset (Guid.Empty) value, or SaveChangesAsync throws
+///      a foreign-key violation for every real Connect payment.
+///   2. The commission rate must come from the shared 3-level resolver (tenant override →
+///      edition → global settings → fallback), not a hand-rolled 2-level chain that skips
+///      the edition level and can disagree with what GetConnectAccountQueryHandler reports.
+/// </summary>
+public class ProcessConnectWebhookCommandHandlerPaymentIntentTests
+{
+    private const string ConnectedAccountId = "acct_test123";
+
+    private readonly ITenantStripeAccountRepository _accountRepo = Substitute.For<ITenantStripeAccountRepository>();
+    private readonly IPlatformCommissionRepository _commissionRepo = Substitute.For<IPlatformCommissionRepository>();
+    private readonly IConnectCommissionRateResolver _rateResolver = Substitute.For<IConnectCommissionRateResolver>();
+    private readonly IUserSubscriptionRepository _userSubRepo = Substitute.For<IUserSubscriptionRepository>();
+    private readonly IStripeEventLogRepository _stripeEventLogRepo = Substitute.For<IStripeEventLogRepository>();
+    private readonly IStripeConnectService _connectService = Substitute.For<IStripeConnectService>();
+    private readonly IIdEncryptionService _enc = Substitute.For<IIdEncryptionService>();
+    private readonly IEntitlementsUnitOfWork _unitOfWork = Substitute.For<IEntitlementsUnitOfWork>();
+    private readonly IPublisher _publisher = Substitute.For<IPublisher>();
+    private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
+    private readonly ILogger<ProcessConnectWebhookCommandHandler> _logger =
+        Substitute.For<ILogger<ProcessConnectWebhookCommandHandler>>();
+
+    private readonly ProcessConnectWebhookCommandHandler _sut;
+
+    public ProcessConnectWebhookCommandHandlerPaymentIntentTests()
+    {
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(1);
+
+        _sut = new ProcessConnectWebhookCommandHandler(
+            _accountRepo,
+            _commissionRepo,
+            _rateResolver,
+            _userSubRepo,
+            _stripeEventLogRepo,
+            _connectService,
+            _enc,
+            _unitOfWork,
+            _publisher,
+            _localizer,
+            _logger);
+    }
+
+    [Fact]
+    public async Task HandlePaymentIntentSucceeded_NoSubscriptionMetadata_RecordsCommissionWithNullUserSubscriptionId()
+    {
+        // A Connect payment with no scr_user_sub_id metadata (e.g. a facility booking or academy
+        // payment, not a platform subscription purchase) must still record a commission — with
+        // UserSubscriptionId left null, never a fabricated Guid.Empty that violates the FK.
+        var accountId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var account = new TenantStripeAccount { Id = accountId, TenantId = tenantId, StripeAccountId = ConnectedAccountId };
+
+        _connectService.VerifyAndParseWebhook(Arg.Any<string>(), Arg.Any<string>())
+            .Returns(CreatePaymentIntentWebhookEvent(new ConnectPaymentIntentEvent(
+                ConnectedAccountId, "pi_no_sub", 10000m, 1000m, "usd", new Dictionary<string, string>())));
+        _commissionRepo.GetByPaymentIntentIdAsync("pi_no_sub", Arg.Any<CancellationToken>())
+            .Returns((PlatformCommission?)null);
+        _accountRepo.GetByStripeAccountIdAsync(ConnectedAccountId, Arg.Any<CancellationToken>())
+            .Returns(account);
+        _accountRepo.GetByIdAsync(accountId, Arg.Any<CancellationToken>())
+            .Returns(account);
+        _rateResolver.ResolveAsync(account, tenantId, Arg.Any<CancellationToken>())
+            .Returns(0.12m);
+
+        var result = await _sut.Handle(
+            new ProcessConnectWebhookCommand("{}", "sig"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        await _commissionRepo.Received(1).AddAsync(
+            Arg.Is<PlatformCommission>(c =>
+                c.UserSubscriptionId == null &&
+                c.CommissionRate == 0.12m &&
+                c.TenantId == tenantId &&
+                c.StripePaymentIntentId == "pi_no_sub"),
+            Arg.Any<CancellationToken>());
+        await _userSubRepo.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task HandlePaymentIntentSucceeded_ValidSubscriptionMetadata_ActivatesSubscriptionAndLinksCommission()
+    {
+        var accountId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var account = new TenantStripeAccount { Id = accountId, TenantId = tenantId, StripeAccountId = ConnectedAccountId };
+        var userSub = new UserSubscription
+        {
+            Id = Guid.NewGuid(),
+            UserId = Guid.NewGuid(),
+            TenantId = tenantId,
+            TenantPlanId = Guid.NewGuid(),
+            Status = UserSubscriptionStatus.PendingPayment,
+        };
+
+        var metadata = new Dictionary<string, string>
+        {
+            ["scr_user_sub_id"] = userSub.Id.ToString(), // dev/test fallback: raw (unencrypted) Guid
+            ["scripeBillingCycle"] = "Monthly",
+        };
+
+        _connectService.VerifyAndParseWebhook(Arg.Any<string>(), Arg.Any<string>())
+            .Returns(CreatePaymentIntentWebhookEvent(new ConnectPaymentIntentEvent(
+                ConnectedAccountId, "pi_with_sub", 5000m, 500m, "usd", metadata)));
+        _commissionRepo.GetByPaymentIntentIdAsync("pi_with_sub", Arg.Any<CancellationToken>())
+            .Returns((PlatformCommission?)null);
+        _accountRepo.GetByStripeAccountIdAsync(ConnectedAccountId, Arg.Any<CancellationToken>())
+            .Returns(account);
+        _accountRepo.GetByIdAsync(accountId, Arg.Any<CancellationToken>())
+            .Returns(account);
+        _rateResolver.ResolveAsync(account, tenantId, Arg.Any<CancellationToken>())
+            .Returns(0.10m);
+        _enc.TryDecrypt(userSub.Id.ToString()).Returns((Guid?)null); // not AES-encrypted → falls back to raw parse
+        _userSubRepo.GetByIdAsync(userSub.Id, Arg.Any<CancellationToken>())
+            .Returns(userSub);
+
+        var result = await _sut.Handle(
+            new ProcessConnectWebhookCommand("{}", "sig"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        userSub.Status.Should().Be(UserSubscriptionStatus.Active);
+        userSub.ExternalPaymentId.Should().Be("pi_with_sub");
+        await _commissionRepo.Received(1).AddAsync(
+            Arg.Is<PlatformCommission>(c => c.UserSubscriptionId == userSub.Id && c.CommissionRate == 0.10m),
+            Arg.Any<CancellationToken>());
+        await _publisher.Received(1).Publish(
+            Arg.Any<DomainEventNotification<UserSubscriptionActivatedByPaymentEvent>>(), Arg.Any<CancellationToken>());
+    }
+
+    private static ConnectWebhookEvent CreatePaymentIntentWebhookEvent(ConnectPaymentIntentEvent piEvent) => new(
+        EventId: "evt_payment_intent_test_1",
+        EventType: "payment_intent.succeeded",
+        AccountId: ConnectedAccountId,
+        AccountUpdate: null,
+        PayoutEvent: null,
+        PaymentIntentEvent: piEvent);
 }

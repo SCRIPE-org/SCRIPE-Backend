@@ -68,10 +68,10 @@ public sealed class CreateWebhookSubscriptionCommandHandler
                 Error.Validation("Webhook.EventsRequired", "At least one event type must be selected.")
             );
 
-        // â”€â”€â”€ Scope logic â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-        // Super Admin with no tenant â†’ System scope (TenantId = null)
-        // Admin with tenant â†’ Tenant scope
-        // Non-admin without tenant â†’ blocked
+        // ─── Scope logic ─────────────────────────────────────────────
+        // Super Admin with no tenant → System scope (TenantId = null)
+        // Admin with tenant → Tenant scope
+        // Non-admin without tenant → blocked
         if (_currentUser.TenantId is null && !_currentUser.IsSystemProtectedAdmin)
             return Result.Failure<WebhookSubscriptionResponse>(
                 Error.Forbidden(
@@ -165,7 +165,7 @@ public sealed class CreateWebhookSubscriptionCommandHandler
         await _uow.SaveChangesAsync(cancellationToken);
 
         _logger.LogInformation(
-            "Webhook subscription created: {Id} â†’ {Url} ({EventCount} events)",
+            "Webhook subscription created: {Id} → {Url} ({EventCount} events)",
             subscription.Id,
             subscription.Url,
             subscription.Events.Length

@@ -3171,7 +3171,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("TenantStripeAccountId");
 
-                    b.Property<Guid>("UserSubscriptionId")
+                    b.Property<Guid?>("UserSubscriptionId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("UserSubscriptionId");
 
@@ -5980,8 +5980,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasOne("Entitlements.Domain.Entities.UserSubscription", "UserSubscription")
                         .WithMany()
                         .HasForeignKey("UserSubscriptionId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("TenantStripeAccount");
 
