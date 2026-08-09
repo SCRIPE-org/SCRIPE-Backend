@@ -96,9 +96,9 @@ public static class DependencyInjection
         // Register permission + menu providers (auto-discovered by DatabaseSeeder at startup)
         // The DatabaseSeeder calls GetServices<IModulePermissionProvider>() and
         // GetServices<IModuleMenuProvider>() — no manual edits to PermissionSeeder.cs needed.
-        // services.AddSingleton<IModulePermissionProvider, MarketplacePermissionProvider>();
-        // services.AddSingleton<IModuleMenuProvider, MarketplaceMenuProvider>();
-        // services.AddSingleton<IModuleFeatureProvider, MarketplaceFeatureProvider>();
+        services.AddSingleton<IModulePermissionProvider, MarketplacePermissionProvider>();
+        services.AddSingleton<IModuleMenuProvider, MarketplaceMenuProvider>();
+        services.AddSingleton<IModuleFeatureProvider, MarketplaceFeatureProvider>();
 
         return services;
     }

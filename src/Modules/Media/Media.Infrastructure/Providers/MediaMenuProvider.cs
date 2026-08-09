@@ -5,56 +5,48 @@ namespace Media.Infrastructure.Providers;
 /// <summary>
 /// Media module menu provider.
 ///
-/// Declares an isolated workspace for Media in the Nexus primary rail.
-/// Each workspace gets its own secondary-rail navigation, fully isolated from
-/// the admin workspace unless you set Workspace.Key = "admin".
+/// MERGED INTO ADMIN WORKSPACE (was a standalone "media" workspace with a
+/// single menu item). This also fixes a latent bug: the old standalone
+/// Workspace.FeatureFlag was "Media.Access", but MediaFeatureProvider never
+/// declared that key (only Media.Enabled, Media.MaxStorageMB, Media.MaxFileSizeMB,
+/// Media.ImageProcessing.Enabled, Media.AllowedTypes) — so the standalone media
+/// workspace could never be unlocked for any tenant. Merging into admin (which
+/// is not feature-gated) removes the broken flag entirely.
 ///
-/// WORKSPACE KEY: "media"  |  SORT ORDER: 10 (adjust as needed)
+/// GetMenuItems() is now intentionally EMPTY: IdentityMenuProvider's admin
+/// workspace already has a fully-equivalent live "Media Library" group
+/// (Slug: "media", Route: "/media") pointing at the exact same route this
+/// module used to declare ("medias", Route: "/media"). Keeping both would have
+/// (a) shown two redundant nav entries for the same page, and (b) collided on
+/// the group Slug "media-group" — IdentityMenuProvider already uses that exact
+/// Slug for its "Media Library" group, and MenuItemSeeder upserts by Slug
+/// globally, so a second provider declaring "media-group" with different
+/// NameEn/Icon/SortOrder would have silently overwritten Identity's row on
+/// every seeder run (order-dependent). Removing this module's items avoids both.
 ///
-/// MENU SMART-SYNC: The MenuItemSeeder uses Slug as the natural sync key.
-/// New items are inserted; existing items update metadata but preserve
-/// admin-set overrides (IsSystem = false on the MenuItem entity).
-///
-/// TO MERGE INTO ADMIN WORKSPACE: Change Key to "admin", NameEn to "Administration",
-/// NameAr to "الإدارة", Icon to "ShieldCheck", SortOrder to 1, ColorHue to 270.
+/// The WorkspaceSeeder de-duplicates Workspace metadata by Key — it groups all
+/// providers by Key and keeps only the FIRST-registered one's fields (see
+/// WorkspaceSeeder.SyncAsync, GroupBy(w => w.Key).Select(g => g.First())).
+/// Identity registers before Media in ModuleRegistration.cs, so
+/// IdentityMenuProvider's admin definition always wins; this record mirrors it
+/// exactly (byte-for-byte) so the shared upsert is a safe no-op regardless of
+/// provider registration order.
 /// </summary>
 public sealed class MediaMenuProvider : IModuleMenuProvider
 {
     public string ModuleName => "Media";
 
     public WorkspaceDefinition Workspace => new(
-        Key: "media",
-        NameEn: "Media",
-        NameAr: "Media",
-        Icon: "LayoutGrid",
-        SortOrder: 10,
-        ColorHue: 136,
-        ColorChroma: 0.18,
-        Type: WorkspaceType.Module,
-        ContextScope: WorkspaceContextScope.Both,
-        FeatureFlag: "Media.Access",
-        HomeRoute: "/media"
+        Key: "admin",
+        NameEn: "Administration",
+        NameAr: "الإدارة",
+        Icon: "ShieldCheck",
+        SortOrder: 1,
+        ColorHue: 270,
+        ColorChroma: 0.22,
+        HomeRoute: "/overview"
     );
 
     public IReadOnlyList<MenuItemDefinition> GetMenuItems() =>
-        new List<MenuItemDefinition>
-        {
-            // ═══════════════════════════════════════════════════
-            //  GROUP: Medias Management
-            // ═══════════════════════════════════════════════════
-            new(
-                Slug: "media-group",
-                NameEn: "Media",
-                NameAr: "Media",
-                Icon: "LayoutGrid",
-                SortOrder: 1,
-                Children: new List<MenuItemDefinition>
-                {
-                    new(Slug: "medias", NameEn: "Medias",
-                        NameAr: "Medias",
-                        Route: "/media", Icon: "List", SortOrder: 1,
-                        Resource: "medias"),
-                }.AsReadOnly()
-            ),
-        }.AsReadOnly();
+        Array.Empty<MenuItemDefinition>();
 }

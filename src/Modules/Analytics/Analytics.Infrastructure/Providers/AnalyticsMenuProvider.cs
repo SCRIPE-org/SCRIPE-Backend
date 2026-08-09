@@ -5,51 +5,56 @@ namespace Analytics.Infrastructure.Providers;
 /// <summary>
 /// Analytics module menu provider.
 ///
-/// Declares an isolated workspace for Analytics in the Nexus primary rail.
-/// Each workspace gets its own secondary-rail navigation, fully isolated from
-/// the admin workspace unless you set Workspace.Key = "admin".
+/// MERGED INTO ADMIN WORKSPACE (was a standalone "analytics" workspace with a
+/// single menu item). Now contributes an "Analytics" group to the shared
+/// "admin" workspace, alongside Identity/Communication/Integrations.
+/// The WorkspaceSeeder de-duplicates Workspace metadata by Key — it groups all
+/// providers by Key and keeps only the FIRST-registered one's fields (see
+/// WorkspaceSeeder.SyncAsync, GroupBy(w => w.Key).Select(g => g.First())).
+/// Identity registers before Analytics in ModuleRegistration.cs, so
+/// IdentityMenuProvider's admin definition always wins; this record mirrors it
+/// exactly (byte-for-byte) so the shared upsert is a safe no-op regardless of
+/// provider registration order.
 ///
-/// WORKSPACE KEY: "analytics"  |  SORT ORDER: 10 (adjust as needed)
+/// The real "Analytics.Access" edition feature flag (see AnalyticsFeatureProvider,
+/// actively enforced by EditionSeeder + AnalyticsQueries) moved from the
+/// workspace level down to this group's MenuItemDefinition.FeatureFlag — the
+/// admin workspace itself is not feature-gated, but GetMyMenuQueryHandler still
+/// enforces per-item FeatureFlag (IsVisible), so entitlement gating is preserved.
 ///
 /// MENU SMART-SYNC: The MenuItemSeeder uses Slug as the natural sync key.
 /// New items are inserted; existing items update metadata but preserve
 /// admin-set overrides (IsSystem = false on the MenuItem entity).
-///
-/// TO MERGE INTO ADMIN WORKSPACE: Change Key to "admin", NameEn to "Administration",
-/// NameAr to "الإدارة", Icon to "ShieldCheck", SortOrder to 1, ColorHue to 270.
 /// </summary>
 public sealed class AnalyticsMenuProvider : IModuleMenuProvider
 {
     public string ModuleName => "Analytics";
 
     public WorkspaceDefinition Workspace => new(
-        Key: "analytics",
-        NameEn: "Analytics",
-        NameAr: "التحليلات",
-        Icon: "BarChart3",
-        SortOrder: 10,
-        ColorHue: 320,
-        ColorChroma: 0.18,
-        Type: WorkspaceType.Module,
-        ContextScope: WorkspaceContextScope.Both
-        ,
-        FeatureFlag: "Analytics.Access"
-        ,
-        HomeRoute: "/analytics/events"
-                    );
+        Key: "admin",
+        NameEn: "Administration",
+        NameAr: "الإدارة",
+        Icon: "ShieldCheck",
+        SortOrder: 1,
+        ColorHue: 270,
+        ColorChroma: 0.22,
+        HomeRoute: "/overview"
+    );
 
     public IReadOnlyList<MenuItemDefinition> GetMenuItems() =>
         new List<MenuItemDefinition>
         {
             // ═══════════════════════════════════════════════════
-            //  GROUP: Analytics
+            //  GROUP: Analytics (nests near admin's Dashboard group;
+            //  icon matches the existing "Analytics" Dashboard entry)
             // ═══════════════════════════════════════════════════
             new(
                 Slug: "analytics-group",
                 NameEn: "Analytics",
                 NameAr: "التحليلات",
-                Icon: "BarChart3",
-                SortOrder: 1,
+                Icon: "TrendingUp",
+                SortOrder: 3,
+                FeatureFlag: "Analytics.Access",
                 Children: new List<MenuItemDefinition>
                 {
                     new(Slug: "analytics-events", NameEn: "Event Stream",
