@@ -60,6 +60,17 @@ public sealed class MustChangePasswordMiddleware
 
     public async Task InvokeAsync(HttpContext context)
     {
+        // SignalR's client library POSTs to /hubs/*/negotiate internally and can't be made
+        // to skip that call while mcp=true — blocking it here just breaks the connection
+        // with an unhandled 403 instead of gracefully doing nothing. ReplayProtectionMiddleware,
+        // RequestLoggingMiddleware, and CsrfMiddleware already carve out this exact path for
+        // the same reason; this was the one pipeline stage missing it.
+        if (context.Request.Path.StartsWithSegments("/hubs", StringComparison.OrdinalIgnoreCase))
+        {
+            await _next(context);
+            return;
+        }
+
         // Only check authenticated requests
         if (context.User.Identity?.IsAuthenticated == true)
         {
