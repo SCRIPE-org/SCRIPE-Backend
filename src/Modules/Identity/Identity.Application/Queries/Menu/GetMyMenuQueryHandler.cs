@@ -123,19 +123,19 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
         var resolvedOverrides = ResolveOverrides(overrides);
         visibleItems = ApplyOverrides(visibleItems, resolvedOverrides);
 
-        // â”€â”€ Fetch Pins â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // ── Fetch Pins ───────────────────────────────────────────────────────────
         IReadOnlyList<Identity.Domain.Entities.AdminWorkspacePin> pins =
             Array.Empty<Identity.Domain.Entities.AdminWorkspacePin>();
         if (_currentUser.Id is Guid pinAdminId)
             pins = await _pinRepository.GetByAdminIdAsync(pinAdminId, adminTenantId, ct);
         var pinDict = pins.ToDictionary(p => p.WorkspaceId, p => p.SortOrder);
-        // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // ─────────────────────────────────────────────────────────────────────────────
 
-        // â”€â”€ JIT Workspace path (no WorkspaceKey) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // ── JIT Workspace path (no WorkspaceKey) ────────────────────────────────────
         // Returns ONLY the default (admin) workspace's menu tree.
-        // Module workspace menus are NOT loaded here â€” they are fetched on demand
+        // Module workspace menus are NOT loaded here — they are fetched on demand
         // via GET /Menus/my?workspace={key} when the user navigates to that module.
-        // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // ─────────────────────────────────────────────────────────────────────────────
         if (request.WorkspaceKey is null)
         {
             var workspaces = await _workspaceRepository.GetAllEnabledAsync(ct);
@@ -143,7 +143,7 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
             // Sort deterministically so the "first" workspace is always the admin workspace
             var ordered = workspaces.OrderBy(w => w.SortOrder).ThenBy(w => w.Key).ToList();
 
-            // â”€â”€ Context Scope Filtering â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+            // ── Context Scope Filtering ───────────────────────────────────────────────────
             // Only return workspaces appropriate for the current context:
             //   Platform (no tenant): Both + PlatformOnly
             //   Tenant (drilled/native): Both + TenantOnly
@@ -154,7 +154,7 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
                 (!hasTenantContext && w.ContextScope == Identity.Domain.Entities.WorkspaceContextScope.PlatformOnly)
             ).ToList();
 
-            // â”€â”€ Pre-compute module unlock status (async) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+            // ── Pre-compute module unlock status (async) ──────────────────────────────
             var moduleWorkspaces = contextFiltered
                 .Where(w => w.Type == Identity.Domain.Entities.WorkspaceType.Module
                             && !string.IsNullOrEmpty(w.FeatureFlag))
@@ -178,7 +178,7 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
             if (defaultWorkspace is null)
                 return new MyMenuResponse([], [], []);
 
-            // â”€â”€ Build menu only for the default workspace â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+            // ── Build menu only for the default workspace ────────────────────────────
             var defaultWorkspaceItems = visibleItems
                 .Where(m =>
                     m.WorkspaceId == defaultWorkspace.Id
@@ -190,7 +190,7 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
             var defaultPruned = PruneEmptyParents(defaultTree);
             var defaultRoutes = ExtractRoutes(defaultPruned);
 
-            // â”€â”€ Build WorkspaceGroups with 5-Gate Pipeline â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+            // ── Build WorkspaceGroups with 5-Gate Pipeline ────────────────────────────
             // Can this admin manage subscriptions? (determines locked workspace visibility)
             var canManageSubscriptions = isSuperAdmin
                 || adminPermissions.Any(p => SubscriptionManagementPermissions.Contains(p));
@@ -201,7 +201,7 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
             {
                 var isModuleWs = w.Type == Identity.Domain.Entities.WorkspaceType.Module;
 
-                // â”€â”€ Gate 3: FeatureFlag (licensing) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                // ── Gate 3: FeatureFlag (licensing) ──────────────────────────────────
                 bool isLocked;
                 if (!isModuleWs)
                 {
@@ -224,14 +224,14 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
                 if (isLocked && !canManageSubscriptions)
                     continue; // Hide locked workspaces from operators
 
-                // â”€â”€ Gate 4: Explicit RequiredPermission â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                // ── Gate 4: Explicit RequiredPermission ──────────────────────────────
                 if (!isSuperAdmin && !string.IsNullOrEmpty(w.RequiredPermission))
                 {
                     if (!adminPermissions.Contains(w.RequiredPermission))
-                        continue; // Skip â€” admin lacks explicit workspace permission
+                        continue; // Skip — admin lacks explicit workspace permission
                 }
 
-                // â”€â”€ Gate 5: Auto-Compute (menu item access) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                // ── Gate 5: Auto-Compute (menu item access) ─────────────────────────
                 var accessibleItemCount = 0;
                 if (!isLocked)
                 {
@@ -243,7 +243,7 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
 
                     if (isSuperAdmin)
                     {
-                        // SuperAdmin has access to everything â€” count leaf items
+                        // SuperAdmin has access to everything — count leaf items
                         accessibleItemCount = leafItems.Count;
                     }
                     else
@@ -253,7 +253,7 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
                             adminPermissions.Contains($"{m.Resource}.view")
                         );
                         if (accessibleItemCount == 0)
-                            continue; // Skip â€” zero accessible menu items in this workspace
+                            continue; // Skip — zero accessible menu items in this workspace
                     }
                 }
 
@@ -302,8 +302,8 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
             return new MyMenuResponse([], [], []);
         }
 
-        // Block JIT fetch for locked workspaces (defense in depth â€” frontend should not request these).
-        // Check 1: No tenant context â†’ all Module workspaces are locked (superadmin exempt â€” see IsVisible above).
+        // Block JIT fetch for locked workspaces (defense in depth — frontend should not request these).
+        // Check 1: No tenant context → all Module workspaces are locked (superadmin exempt — see IsVisible above).
         var hasTenantContextJit = _currentUser.TenantId.HasValue;
         var isModuleWsJit = targetWorkspace.Type == Identity.Domain.Entities.WorkspaceType.Module;
         if (isModuleWsJit && !hasTenantContextJit && !isSuperAdmin)
@@ -319,7 +319,7 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
                 return new MyMenuResponse([], [], []);
         }
 
-        // â”€â”€ JIT Gate 4: Explicit RequiredPermission â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // ── JIT Gate 4: Explicit RequiredPermission ──────────────────────────────
         if (!isSuperAdmin && !string.IsNullOrEmpty(targetWorkspace.RequiredPermission))
         {
             if (!adminPermissions.Contains(targetWorkspace.RequiredPermission))
@@ -334,7 +334,7 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
         var singlePruned = PruneEmptyParents(singleTree);
         var singleRoutes = ExtractRoutes(singlePruned);
 
-        // â”€â”€ JIT Gate 5: Auto-Compute â€” reject if zero accessible items â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // ── JIT Gate 5: Auto-Compute — reject if zero accessible items ──────────
         if (!isSuperAdmin && singlePruned.Count == 0)
             return new MyMenuResponse([], [], []);
 
@@ -581,7 +581,7 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
             if (ov.IsHidden)
                 continue;
 
-            // Clone the item before mutation â€” GetAllActiveAsync uses AsNoTracking() so
+            // Clone the item before mutation — GetAllActiveAsync uses AsNoTracking() so
             // this is safe, but cloning makes the intent explicit and guards against
             // future repository changes that might re-enable tracking.
             var clone = item.ShallowClone();

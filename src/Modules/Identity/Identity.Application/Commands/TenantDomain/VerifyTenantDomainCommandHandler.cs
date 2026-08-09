@@ -55,7 +55,7 @@ public sealed class VerifyTenantDomainCommandHandler
         if (domain == null || domain.TenantId != tenantId)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("domain"));
 
-        // Already verified â€” return current state (idempotent)
+        // Already verified — return current state (idempotent)
         if (!domain.IsVerified)
         {
             // NOTE: For MVP, we mark as verified when the verify endpoint is called.

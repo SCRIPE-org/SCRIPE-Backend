@@ -55,7 +55,7 @@ public sealed class CreateUserGroupCommandHandler : IRequestHandler<CreateUserGr
 
     public async Task<Result<string>> Handle(CreateUserGroupCommand request, CancellationToken ct)
     {
-        // TenantId is optional â€” null means a system-level group (like system roles)
+        // TenantId is optional — null means a system-level group (like system roles)
         Guid? tenantId = request.TenantId;
 
         // Data-scope guard: this endpoint accepts an explicit client-supplied TenantId (unlike

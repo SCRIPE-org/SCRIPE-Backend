@@ -8,7 +8,7 @@ namespace Identity.Application.Queries.Dashboard;
 
 
 /// <summary>
-/// Handler for ExportDashboardSecurityQuery â€” focuses on security events, blocked IPs, and threats.
+/// Handler for ExportDashboardSecurityQuery — focuses on security events, blocked IPs, and threats.
 /// </summary>
 public sealed class ExportDashboardSecurityQueryHandler
     : IRequestHandler<ExportDashboardSecurityQuery, Result<ExportResult>>
