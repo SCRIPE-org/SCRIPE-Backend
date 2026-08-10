@@ -387,8 +387,49 @@ public static class EditionSeeder
         else
             updated++;
 
-        // Batch SaveChangesAsync to save all 12 editions and 1300+ features in a single roundtrip
-        await unitOfWork.SaveChangesAsync();
+        // Batch SaveChangesAsync to save all 12 editions and 1300+ features in a single
+        // roundtrip. This seeder is idempotent by design (upsert-by-stable-Name-key /
+        // upsert-by-EditionId+FeatureId) and runs on every app boot (EntitlementsStartupSeeder
+        // is an IHostedService — every `dotnet watch` restart re-runs it automatically), so
+        // two instances starting at once -- two replicas, a redeploy overlapping the outgoing
+        // instance's own boot seed, or a local watch restart overlapping a manual CLI reseed
+        // -- legitimately race on the same rows. Both sides are converging on the identical
+        // target values (BuildFeatures is a pure function of the same hardcoded catalog), so
+        // on a concurrency conflict the correct move is reload-and-retry (EF's documented
+        // pattern), not fail: the "conflict" is never a real edit being clobbered, only two
+        // writers reaching the same answer at the same time.
+        //
+        // maxAttempts=3 was measured insufficient: a slower concurrent writer can still be
+        // mid-batch on its OWN 1944-row pass, so each of our retries can land on a *different*
+        // still-uncommitted row and burn through a low attempt budget without ever catching up.
+        // A short backoff plus more headroom lets our retry land after the other writer's single
+        // SaveChangesAsync call (it's one batch too, not a per-row race) has fully settled.
+        const int maxAttempts = 8;
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                await unitOfWork.SaveChangesAsync();
+                break;
+            }
+            catch (Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException ex) when (attempt < maxAttempts)
+            {
+                logger.LogWarning(
+                    "EditionSeeder hit a concurrent-seed conflict on {Count} row(s) (attempt {Attempt}/{Max}) -- reloading and retrying",
+                    ex.Entries.Count, attempt, maxAttempts);
+                foreach (var entry in ex.Entries)
+                {
+                    // The other writer already committed this row (or removed it).
+                    // Refresh from the database: if it still exists, EF resets this same
+                    // tracked entry to Unchanged with the fresh DB values in place (no
+                    // detach, so no risk of it being rediscovered as a new Add via the
+                    // parent Edition's Features navigation on the next SaveChanges); if
+                    // it's gone, EF detaches it and the retry simply omits that command.
+                    await entry.ReloadAsync();
+                }
+                await Task.Delay(50 * attempt);
+            }
+        }
 
         // ── 5. Set FallbackEditionId (Pro/Ultra/Enterprise → Free within each category) ──
         await SetFallbackAsync(editionRepo, unitOfWork, gPro, gFree);
