@@ -1,4 +1,6 @@
 using System.Reflection;
+using Core.Application.Abstractions;
+using FacilityOperations.Application.Services;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace FacilityOperations.Application;
@@ -22,6 +24,10 @@ public static class DependencyInjection
         // redundant explicit registration by default (another CO-02/C-02-class generator defect —
         // see Wave 2B Risk Register), matching neither Hrms's nor any other already-shipped
         // module's convention.
+
+        // ── Entity-Type Registry (cross-module entity-type catalog) ────────────
+        services.AddSingleton<IEntityTypeCatalog, FacilityOperationsEntityTypeCatalog>();
+        services.AddScoped<IEntityExistenceChecker, FacilityOperationsEntityExistenceChecker>();
 
         return services;
     }
