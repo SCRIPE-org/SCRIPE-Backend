@@ -1,5 +1,7 @@
 using System.Reflection;
+using Core.Application.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
+using WorkManagement.Application.Services;
 
 namespace WorkManagement.Application;
 
@@ -18,6 +20,10 @@ public static class DependencyInjection
         // auto-discovered by AddAstraFlowMapper via assembly scanning.
         // Do NOT register them manually here — that declares each mapping pair
         // twice and fails startup with AFD301 (duplicate-pair) diagnostics.
+
+        // ── Entity-Type Registry (cross-module entity-type catalog) ────────────
+        services.AddSingleton<IEntityTypeCatalog, WorkManagementEntityTypeCatalog>();
+        services.AddScoped<IEntityExistenceChecker, WorkManagementEntityExistenceChecker>();
 
         return services;
     }
