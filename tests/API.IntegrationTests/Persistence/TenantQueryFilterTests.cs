@@ -2,6 +2,9 @@
 using Compliance.Domain.Entities;
 using Compliance.Infrastructure.Persistence;
 using Core.Application.Abstractions;
+using CustomFields.Domain.Entities;
+using CustomFields.Domain.Enums;
+using CustomFields.Infrastructure.Persistence;
 using Core.Domain.Enums;
 using Core.Infrastructure.Database;
 using Entitlements.Domain.Entities;
@@ -235,6 +238,61 @@ public sealed class TenantQueryFilterTests : BaseIntegrationTest
         systemVisibleCount.Should().Be(0);
     }
 
+    [Fact]
+    public async Task TenantFilters_ShouldScopeCustomFieldValueTenantRows()
+    {
+        var tenantA = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        var tenantB = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+        var fieldId = Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc");
+
+        await using (var context = CreateCustomFieldsContext(tenantA))
+        {
+            context.CustomFields.Add(new CustomField
+            {
+                Id = fieldId,
+                TenantId = tenantA,
+                EntityTypeKey = "party.person",
+                Key = "shirt_size",
+                LabelEn = "Shirt Size",
+                ValueType = CustomFieldValueType.Text,
+                IsActive = true,
+            });
+            await context.SaveChangesAsync();
+        }
+
+        await using (var context = CreateCustomFieldsContext(tenantA))
+        {
+            context.CustomFieldValues.AddRange(
+                new CustomFieldValue
+                {
+                    Id = Guid.NewGuid(), TenantId = tenantA, CustomFieldId = fieldId,
+                    EntityTypeKey = "party.person", OwnerEntityId = Guid.NewGuid(), ValueText = "tenant-a-value",
+                },
+                new CustomFieldValue
+                {
+                    Id = Guid.NewGuid(), TenantId = tenantB, CustomFieldId = fieldId,
+                    EntityTypeKey = "party.person", OwnerEntityId = Guid.NewGuid(), ValueText = "tenant-b-value",
+                }
+            );
+            await context.SaveChangesAsync();
+        }
+
+        await using var tenantAContext = CreateCustomFieldsContext(tenantA);
+
+        var visibleValues = await tenantAContext
+            .CustomFieldValues
+            .Select(v => v.ValueText)
+            .ToListAsync();
+
+        visibleValues.Should().Equal("tenant-a-value");
+
+        await using var systemContext = CreateCustomFieldsContext(null);
+
+        var systemVisibleCount = await systemContext.CustomFieldValues.CountAsync();
+
+        systemVisibleCount.Should().Be(0);
+    }
+
     private PostgreSqlHrmsDbContext CreateHrmsContext(Guid? tenantId)
     {
         var options = new DbContextOptionsBuilder<PostgreSqlHrmsDbContext>()
@@ -315,6 +373,19 @@ public sealed class TenantQueryFilterTests : BaseIntegrationTest
             .Options;
 
         return new PostgreSqlComplianceDbContext(
+            options,
+            CreateDatabaseOptions(),
+            new TestCurrentUser(tenantId)
+        );
+    }
+
+    private PostgreSqlCustomFieldsDbContext CreateCustomFieldsContext(Guid? tenantId)
+    {
+        var options = new DbContextOptionsBuilder<PostgreSqlCustomFieldsDbContext>()
+            .UseNpgsql(Factory.ConnectionString)
+            .Options;
+
+        return new PostgreSqlCustomFieldsDbContext(
             options,
             CreateDatabaseOptions(),
             new TestCurrentUser(tenantId)
