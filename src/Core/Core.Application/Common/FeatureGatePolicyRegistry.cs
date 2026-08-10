@@ -140,7 +140,12 @@ public static class FeatureGatePolicyRegistry
         "VerifyTenantGatewayCommand",
         "ResyncTenantPermissionsCommand",
         "RemoveTenantGatewayCommand",
-        
+        // Compensating action for a just-failed CreateTenantCommand, sent in-process only
+        // (never routed through a controller endpoint). Must always be allowed to run
+        // regardless of feature flags — gating it could leave a partially-created,
+        // subscription-less tenant unrecoverable if the flag were off.
+        "RollbackTenantCreationCommand",
+
         // Lead Management (Internal CRM)
         "AddLeadNoteCommand",
         "AssignLeadCommand",
