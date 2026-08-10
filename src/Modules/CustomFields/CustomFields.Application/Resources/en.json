@@ -25,7 +25,8 @@
       "selectInvalidOption": "'{value}' is not one of the allowed options for '{key}'.",
       "numberExpected": "'{key}' expects a number.",
       "booleanExpected": "'{key}' expects a boolean.",
-      "dateExpected": "'{key}' expects a date."
+      "dateExpected": "'{key}' expects a date.",
+      "unsupportedType": "Unsupported value type for '{key}'."
     }
   }
 }

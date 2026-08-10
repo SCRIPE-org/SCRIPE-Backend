@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -50,6 +51,12 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
     {
         Id = FieldId, EntityTypeKey = "party.person", Key = "shirt_size",
         LabelEn = "Shirt Size", ValueType = CustomFieldValueType.Text, IsRequired = required, IsActive = true,
+    };
+
+    private Entity DateField(bool required = false) => new()
+    {
+        Id = FieldId, EntityTypeKey = "party.person", Key = "birthday",
+        LabelEn = "Birthday", ValueType = CustomFieldValueType.Date, IsRequired = required, IsActive = true,
     };
 
     [Fact]
@@ -227,5 +234,57 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
         await _values.Received(1).AddAsync(
             Arg.Is<ValueEntity>(v => v.ValueBoolean == true && v.ValueText == null),
             Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldRejectValue_WhenJsonBodyValueIsAnArrayOrObject()
+    {
+        _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .Returns(new List<Entity> { TextField() });
+        _values.GetByOwnerAsync("party.person", OwnerId, Arg.Any<CancellationToken>())
+            .Returns(new List<ValueEntity>());
+
+        using var doc = JsonDocument.Parse("[1,2,3]");
+
+        var result = await _handler.Handle(
+            Command(new() { ["shirt_size"] = doc.RootElement }), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldStoreDateValue_OnTheDateColumn()
+    {
+        _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .Returns(new List<Entity> { DateField() });
+        _values.GetByOwnerAsync("party.person", OwnerId, Arg.Any<CancellationToken>())
+            .Returns(new List<ValueEntity>());
+
+        var result = await _handler.Handle(
+            Command(new() { ["birthday"] = "2025-06-15T00:00:00Z" }), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        await _values.Received(1).AddAsync(
+            Arg.Is<ValueEntity>(v =>
+                v.ValueDate == new DateTime(2025, 6, 15, 0, 0, 0, DateTimeKind.Utc) &&
+                v.ValueDate!.Value.Kind == DateTimeKind.Utc),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldRejectDateValue_WhenNotParseable()
+    {
+        _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .Returns(new List<Entity> { DateField() });
+        _values.GetByOwnerAsync("party.person", OwnerId, Arg.Any<CancellationToken>())
+            .Returns(new List<ValueEntity>());
+
+        var result = await _handler.Handle(
+            Command(new() { ["birthday"] = "not-a-date" }), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
     }
 }

@@ -102,7 +102,22 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
         foreach (var definition in definitions)
         {
             var hasIncomingValue = request.Values.TryGetValue(definition.Key, out var raw);
-            var scalar = hasIncomingValue ? ExtractScalar(raw) : null;
+            object? scalar = null;
+            if (hasIncomingValue)
+            {
+                var (extracted, wasExtractable) = ExtractScalar(raw);
+                if (!wasExtractable)
+                {
+                    // The body's JSON shape for this key can't be a scalar (e.g. an
+                    // array or object), or a JSON number couldn't be represented as
+                    // decimal (out of range) -- reject cleanly instead of letting
+                    // ExtractScalar throw into the caller.
+                    return Error.Validation(
+                        ErrorCodes.InvalidFormat,
+                        _l["customFields.values.unsupportedType", new { key = definition.Key }]);
+                }
+                scalar = extracted;
+            }
 
             // The required check must run unconditionally -- before the "nothing to
             // do" skip below -- so a required field that is merely omitted from the
@@ -218,36 +233,55 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
             default:
                 // Unreachable via any defined CustomFieldValueType member (every enum
                 // value has an explicit case above) -- defensive-only guard against a
-                // corrupt/out-of-range stored ValueType. Not one of the six new
-                // user-reachable failure modes task-11-brief.md's localization
-                // correction enumerates, so intentionally left as-is rather than
-                // inventing an unrequested seventh resource key.
-                return Error.Validation(ErrorCodes.InvalidFormat, $"Unsupported value type for '{definition.Key}'.");
+                // corrupt/out-of-range stored ValueType. Localized like every other
+                // branch here (review finding: this was the one branch the original
+                // six-key localization correction missed).
+                return Error.Validation(
+                    ErrorCodes.InvalidFormat,
+                    _l["customFields.values.unsupportedType", new { key = definition.Key }]);
         }
     }
 
-    private static object? ExtractScalar(object? raw)
+    /// <summary>
+    /// Unwraps a raw CLR value or System.Text.Json.JsonElement to a plain scalar.
+    /// Returns WasExtractable = false (never throws) when the JSON shape can't be a
+    /// scalar (array/object/other) or a JSON number can't be represented as decimal
+    /// (out of range) -- the caller turns that into a clean Error.Validation instead
+    /// of an unhandled exception reaching the global exception handler.
+    /// </summary>
+    private static (object? Scalar, bool WasExtractable) ExtractScalar(object? raw)
     {
         if (raw is null)
         {
-            return null;
+            return (null, true);
         }
 
         if (raw is JsonElement element)
         {
-            return element.ValueKind switch
+            switch (element.ValueKind)
             {
-                JsonValueKind.Null or JsonValueKind.Undefined => null,
-                JsonValueKind.String => element.GetString(),
-                JsonValueKind.Number => element.GetDecimal(),
-                JsonValueKind.True => true,
-                JsonValueKind.False => false,
-                _ => throw new InvalidOperationException(
-                    $"Unsupported JSON value kind '{element.ValueKind}' for a custom field value."),
-            };
+                case JsonValueKind.Null:
+                case JsonValueKind.Undefined:
+                    return (null, true);
+                case JsonValueKind.String:
+                    return (element.GetString(), true);
+                case JsonValueKind.Number:
+                    // TryGetDecimal (not GetDecimal) so a JSON number outside
+                    // decimal's range fails cleanly instead of throwing
+                    // OverflowException/FormatException.
+                    return element.TryGetDecimal(out var number) ? (number, true) : (null, false);
+                case JsonValueKind.True:
+                    return (true, true);
+                case JsonValueKind.False:
+                    return (false, true);
+                default:
+                    // Array/Object (or any other JsonValueKind) can't be a scalar
+                    // custom-field value.
+                    return (null, false);
+            }
         }
 
-        return raw;
+        return (raw, true);
     }
 
     private static bool TryToDecimal(object scalar, out decimal value)
