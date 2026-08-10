@@ -69,14 +69,16 @@ public sealed class GetEntityCustomFieldValuesQueryHandler
             {
                 return Error.NotFound(
                     ErrorCodes.InvalidId,
-                    _l["entity.invalidId", new { entity = _l.Entity("record") }]);
+                    _l["customFields.values.invalidOwnerId"]);
             }
 
             var tenantId = _currentUser.EffectiveTenantId;
             var exists = await _existence.ExistsAsync(request.EntityTypeKey, decrypted.Value, tenantId, ct);
             if (!exists)
             {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("record"));
+                return Error.NotFound(
+                    ErrorCodes.NotFound,
+                    _l["customFields.values.recordNotFound", new { entityType = entityType.DisplayNameEn }]);
             }
 
             ownerId = decrypted.Value;

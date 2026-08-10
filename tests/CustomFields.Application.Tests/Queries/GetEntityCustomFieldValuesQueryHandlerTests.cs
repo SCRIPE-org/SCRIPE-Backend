@@ -146,4 +146,21 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
         result.Value.Should().ContainSingle();
         result.Value[0].Value.Should().Be("M");
     }
+
+    [Fact]
+    public async Task Handle_ShouldReturnForbidden_WithoutCheckingExistence_WhenPermissionDeniedEvenWithOwnerId()
+    {
+        var ownerId = Guid.NewGuid();
+        _entityTypes.Get("party.person").Returns(PartyPersonType());
+        _currentUser.HasPermission("party-people.view").Returns(false);
+        _idEncryption.TryDecrypt("encrypted-owner-id").Returns(ownerId);
+
+        var result = await _handler.Handle(
+            new GetEntityCustomFieldValuesQuery("party.person", "encrypted-owner-id"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        await _existence.DidNotReceive().ExistsAsync(
+            Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
 }

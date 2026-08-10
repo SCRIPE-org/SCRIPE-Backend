@@ -15,6 +15,11 @@
   "customFields": {
     "unknownEntityType": "'{key}' ليس نوع كيان مُسجّل",
     "optionsRequired": "الخيارات مطلوبة لحقول الاختيار",
-    "optionsNotAllowed": "الخيارات مسموح بها فقط لحقول الاختيار"
+    "optionsNotAllowed": "الخيارات مسموح بها فقط لحقول الاختيار",
+    "values": {
+      "forbidden": "لا تملك الإذن لعرض قيم الحقول المخصصة لهذا النوع من السجلات",
+      "invalidOwnerId": "معرّف السجل غير صالح",
+      "recordNotFound": "سجل {entityType} غير موجود"
+    }
   }
 }
