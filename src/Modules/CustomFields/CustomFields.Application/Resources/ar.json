@@ -16,10 +16,16 @@
     "unknownEntityType": "'{key}' ليس نوع كيان مُسجّل",
     "optionsRequired": "الخيارات مطلوبة لحقول الاختيار",
     "optionsNotAllowed": "الخيارات مسموح بها فقط لحقول الاختيار",
+    "unknownKey": "مفاتيح حقول مخصصة غير معروفة: {keys}.",
     "values": {
       "forbidden": "لا تملك الإذن لعرض قيم الحقول المخصصة لهذا النوع من السجلات",
       "invalidOwnerId": "معرّف السجل غير صالح",
-      "recordNotFound": "سجل {entityType} غير موجود"
+      "recordNotFound": "سجل {entityType} غير موجود",
+      "required": "الحقل '{key}' مطلوب.",
+      "selectInvalidOption": "'{value}' ليست ضمن الخيارات المسموح بها لـ '{key}'.",
+      "numberExpected": "'{key}' يتطلب رقمًا.",
+      "booleanExpected": "'{key}' يتطلب قيمة منطقية (صواب أو خطأ).",
+      "dateExpected": "'{key}' يتطلب تاريخًا صحيحًا."
     }
   }
 }
