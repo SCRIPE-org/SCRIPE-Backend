@@ -1,4 +1,5 @@
 using System.Reflection;
+using Core.Application.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 using ResourceSchedulingBooking.Application.Abstractions;
 using ResourceSchedulingBooking.Application.Services;
@@ -20,6 +21,10 @@ public static class DependencyInjection
         // AddAstraFlowMapper via assembly scanning. Do NOT register it manually here — that
         // declares each mapping pair twice and fails startup with AFD301 (duplicate-pair)
         // diagnostics.
+
+        // ── Entity-Type Registry (cross-module entity-type catalog) ────────────
+        services.AddSingleton<IEntityTypeCatalog, ResourceSchedulingBookingEntityTypeCatalog>();
+        services.AddScoped<IEntityExistenceChecker, ResourceSchedulingBookingEntityExistenceChecker>();
 
         // Slice B: booking/hold orchestration services.
         services.AddScoped<IAvailabilityProjectionResolver, AvailabilityProjectionResolver>();
