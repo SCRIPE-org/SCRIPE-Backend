@@ -99,4 +99,23 @@ public sealed class EntityExistenceRegistryCompletenessTests
 
         result.Should().BeFalse();
     }
+
+    [Fact]
+    [Trait("Category", "RuntimeArchitecture")]
+    public void EveryRegisteredEntityType_HasANonEmptyPermissionResource()
+    {
+        // Defense in depth alongside EntityTypeRegistry.Register's own fail-fast throw:
+        // proves the real, DI-wired CoreEntityTypeCatalog actually supplies one for every
+        // key it registers, not just that the registry *would* reject a bad call.
+        var typeRegistry = BuildPopulatedTypeRegistry();
+
+        var withoutResource = typeRegistry.GetAll()
+            .Where(t => string.IsNullOrWhiteSpace(t.PermissionResource))
+            .Select(t => t.Key)
+            .ToList();
+
+        withoutResource.Should().BeEmpty(
+            "every registered entity type must supply a non-empty PermissionResource, or " +
+            "custom-field value reads/writes for that type have no permission to authorize against");
+    }
 }

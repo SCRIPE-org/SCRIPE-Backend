@@ -20,29 +20,29 @@ internal sealed class CoreEntityTypeCatalog : IEntityTypeCatalog
     public void Register(IEntityTypeRegistry registry)
     {
         // ── Organization Core ──────────────────────────────────────────
-        registry.Register("organization.legal-entity", "OrganizationCore", "Legal Entity", "الكيان القانوني");
-        registry.Register("organization.business-unit", "OrganizationCore", "Business Unit", "وحدة الأعمال");
-        registry.Register("organization.branch", "OrganizationCore", "Branch", "الفرع");
-        registry.Register("organization.site", "OrganizationCore", "Site", "الموقع");
-        registry.Register("organization.department", "OrganizationCore", "Department", "القسم");
-        registry.Register("organization.team", "OrganizationCore", "Team", "الفريق");
+        registry.Register("organization.legal-entity", "OrganizationCore", "Legal Entity", "الكيان القانوني", "legal-entities");
+        registry.Register("organization.business-unit", "OrganizationCore", "Business Unit", "وحدة الأعمال", "business-units");
+        registry.Register("organization.branch", "OrganizationCore", "Branch", "الفرع", "branches");
+        registry.Register("organization.site", "OrganizationCore", "Site", "الموقع", "sites");
+        registry.Register("organization.department", "OrganizationCore", "Department", "القسم", "departments");
+        registry.Register("organization.team", "OrganizationCore", "Team", "الفريق", "teams");
 
         // ── Party & Relationship Kernel ────────────────────────────────
-        registry.Register("party.party", "PartyKernel", "Party", "الطرف");
-        registry.Register("party.person", "PartyKernel", "Party Person", "الشخص");
-        registry.Register("party.organization", "PartyKernel", "Party Organization", "المؤسسة");
-        registry.Register("party.role", "PartyKernel", "Party Role", "دور الطرف");
-        registry.Register("party.relationship", "PartyKernel", "Party Relationship", "علاقة الطرف");
-        registry.Register("party.contact-point", "PartyKernel", "Contact Point", "نقطة الاتصال");
-        registry.Register("party.merge-candidate", "PartyKernel", "Merge Candidate", "مرشح الدمج");
+        registry.Register("party.party", "PartyKernel", "Party", "الطرف", "parties");
+        registry.Register("party.person", "PartyKernel", "Party Person", "الشخص", "party-people");
+        registry.Register("party.organization", "PartyKernel", "Party Organization", "المؤسسة", "party-organizations");
+        registry.Register("party.role", "PartyKernel", "Party Role", "دور الطرف", "party-roles");
+        registry.Register("party.relationship", "PartyKernel", "Party Relationship", "علاقة الطرف", "party-relationships");
+        registry.Register("party.contact-point", "PartyKernel", "Contact Point", "نقطة الاتصال", "contact-points");
+        registry.Register("party.merge-candidate", "PartyKernel", "Merge Candidate", "مرشح الدمج", "merge-candidates");
 
         // ── HRMS Core ──────────────────────────────────────────────────
-        registry.Register("hrms.staff-member", "Hrms", "Staff Member", "الموظف");
-        registry.Register("hrms.employment-record", "Hrms", "Employment Record", "سجل التوظيف");
-        registry.Register("hrms.staff-assignment", "Hrms", "Staff Assignment", "تكليف الموظف");
-        registry.Register("hrms.staff-competency", "Hrms", "Staff Competency", "كفاءة الموظف");
-        registry.Register("hrms.qualification", "Hrms", "Qualification", "المؤهل");
-        registry.Register("hrms.certification", "Hrms", "Certification", "الشهادة");
-        registry.Register("hrms.staff-availability", "Hrms", "Staff Availability", "توفر الموظف");
+        registry.Register("hrms.staff-member", "Hrms", "Staff Member", "الموظف", "staff-members");
+        registry.Register("hrms.employment-record", "Hrms", "Employment Record", "سجل التوظيف", "employment-records");
+        registry.Register("hrms.staff-assignment", "Hrms", "Staff Assignment", "تكليف الموظف", "staff-assignments");
+        registry.Register("hrms.staff-competency", "Hrms", "Staff Competency", "كفاءة الموظف", "staff-competencies");
+        registry.Register("hrms.qualification", "Hrms", "Qualification", "المؤهل", "qualifications");
+        registry.Register("hrms.certification", "Hrms", "Certification", "الشهادة", "certifications");
+        registry.Register("hrms.staff-availability", "Hrms", "Staff Availability", "توفر الموظف", "staff-availabilities");
     }
 }

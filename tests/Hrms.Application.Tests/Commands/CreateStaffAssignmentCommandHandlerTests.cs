@@ -30,7 +30,7 @@ public sealed class CreateStaffAssignmentCommandHandlerTests
         // something to iterate -- individual tests stub IEntityExistenceRegistry per case.
         _entityTypes.GetAll().Returns(
         [
-            new EntityTypeItem("organization.site", "OrganizationCore", "Site", "الموقع"),
+            new EntityTypeItem("organization.site", "OrganizationCore", "Site", "الموقع", "sites"),
         ]);
 
         _handler = new CreateStaffAssignmentCommandHandler(
