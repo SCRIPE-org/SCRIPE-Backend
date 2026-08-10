@@ -5,6 +5,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
 using CustomFields.Application.Abstractions;
+using CustomFields.Application.Helpers;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
@@ -61,7 +62,7 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
 
         if (!_currentUser.HasPermission($"{entityType.PermissionResource}.update"))
         {
-            return Error.Forbidden(ErrorCodes.Forbidden, _l["customFields.values.forbidden"]);
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["customFields.values.forbiddenUpdate"]);
         }
 
         // NOTE: unlike entity.invalidId / _l.NotFound("record") used by the sibling
@@ -80,9 +81,12 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
         var tenantId = _currentUser.EffectiveTenantId;
         if (!await _existence.ExistsAsync(request.EntityTypeKey, ownerId, tenantId, ct))
         {
+            var entityDisplayName = _currentUser.Language == "ar" && !string.IsNullOrEmpty(entityType.DisplayNameAr)
+                ? entityType.DisplayNameAr
+                : entityType.DisplayNameEn;
             return Error.NotFound(
                 ErrorCodes.NotFound,
-                _l["customFields.values.recordNotFound", new { entityType = entityType.DisplayNameEn }]);
+                _l["customFields.values.recordNotFound", new { entityType = entityDisplayName }]);
         }
 
         var definitions = await _definitions.GetActiveByEntityTypeAsync(request.EntityTypeKey, ct);
@@ -96,8 +100,17 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
                 _l["customFields.unknownKey", new { keys = string.Join(", ", unknownKeys) }]);
         }
 
+        // Grouped, not a bare ToDictionary: the global tenant filter surfaces both a
+        // tenant-scoped row and a global (TenantId == null) row for the same
+        // CustomFieldId when both legitimately exist (same convention as
+        // CustomField itself -- see CustomFieldConfiguration.cs). A bare
+        // .ToDictionary(v => v.CustomFieldId) throws ArgumentException the moment
+        // that happens; GroupBy can't produce duplicate keys, and the tenant-scoped
+        // row wins over the inherited global one when both are present, so an
+        // explicit tenant write updates its own row instead of the global default.
         var existingByFieldId = (await _values.GetByOwnerAsync(request.EntityTypeKey, ownerId, ct))
-            .ToDictionary(v => v.CustomFieldId);
+            .GroupBy(v => v.CustomFieldId)
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(v => v.TenantId.HasValue).First());
 
         foreach (var definition in definitions)
         {
@@ -141,7 +154,10 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
             row ??= new CustomFieldValue
             {
                 Id = Guid.NewGuid(),
-                TenantId = _currentUser.TenantId,
+                // EffectiveTenantId (not TenantId) -- matches the tenant the existence
+                // gate above already checked against, so a new row is always stamped
+                // with the same tenant the write was authorized under.
+                TenantId = _currentUser.EffectiveTenantId,
                 EntityTypeKey = request.EntityTypeKey,
                 OwnerEntityId = ownerId,
                 CustomFieldId = definition.Id,
@@ -189,8 +205,7 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
 
             case CustomFieldValueType.Select:
                 var text = scalar.ToString();
-                var allowed = (definition.Options ?? string.Empty)
-                    .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                var allowed = CustomFieldOptionsParser.ParseOptions(definition.Options);
                 if (!allowed.Contains(text, StringComparer.Ordinal))
                 {
                     return Error.Validation(

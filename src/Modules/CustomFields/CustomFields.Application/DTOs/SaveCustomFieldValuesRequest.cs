@@ -7,5 +7,5 @@ namespace CustomFields.Application.DTOs;
 /// value for this record. An unrecognized key is rejected, not silently ignored.
 /// </summary>
 public sealed record SaveCustomFieldValuesRequest(
-    Dictionary<string, object>? Values
+    Dictionary<string, object?>? Values
 );

@@ -3,6 +3,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
 using CustomFields.Application.DTOs;
+using CustomFields.Application.Helpers;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
@@ -58,7 +59,7 @@ public sealed class GetEntityCustomFieldValuesQueryHandler
 
         if (!_currentUser.HasPermission($"{entityType.PermissionResource}.view"))
         {
-            return Error.Forbidden(ErrorCodes.Forbidden, _l["customFields.values.forbidden"]);
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["customFields.values.forbiddenView"]);
         }
 
         Guid? ownerId = null;
@@ -76,9 +77,12 @@ public sealed class GetEntityCustomFieldValuesQueryHandler
             var exists = await _existence.ExistsAsync(request.EntityTypeKey, decrypted.Value, tenantId, ct);
             if (!exists)
             {
+                var entityDisplayName = _currentUser.Language == "ar" && !string.IsNullOrEmpty(entityType.DisplayNameAr)
+                    ? entityType.DisplayNameAr
+                    : entityType.DisplayNameEn;
                 return Error.NotFound(
                     ErrorCodes.NotFound,
-                    _l["customFields.values.recordNotFound", new { entityType = entityType.DisplayNameEn }]);
+                    _l["customFields.values.recordNotFound", new { entityType = entityDisplayName }]);
             }
 
             ownerId = decrypted.Value;
@@ -86,10 +90,18 @@ public sealed class GetEntityCustomFieldValuesQueryHandler
 
         var definitions = await _definitions.GetActiveByEntityTypeAsync(request.EntityTypeKey, ct);
 
+        // Grouped, not a bare ToDictionary: the global tenant filter surfaces both a
+        // tenant-scoped row and a global (TenantId == null) row for the same
+        // CustomFieldId when both legitimately exist (same convention as
+        // CustomField itself -- see CustomFieldConfiguration.cs). A bare
+        // .ToDictionary(v => v.CustomFieldId) throws ArgumentException the moment
+        // that happens; GroupBy can't produce duplicate keys, and the tenant-scoped
+        // row wins over the inherited global one when both are present.
         var valuesByFieldId = ownerId is null
             ? new Dictionary<Guid, CustomFieldValue>()
             : (await _values.GetByOwnerAsync(request.EntityTypeKey, ownerId.Value, ct))
-                .ToDictionary(v => v.CustomFieldId);
+                .GroupBy(v => v.CustomFieldId)
+                .ToDictionary(g => g.Key, g => g.OrderByDescending(v => v.TenantId.HasValue).First());
 
         var response = definitions
             .Select(def => ToResponse(def, valuesByFieldId.GetValueOrDefault(def.Id)))
@@ -112,7 +124,7 @@ public sealed class GetEntityCustomFieldValuesQueryHandler
             };
 
         var options = definition.ValueType == CustomFieldValueType.Select
-            ? (definition.Options ?? string.Empty).Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            ? CustomFieldOptionsParser.ParseOptions(definition.Options)
             : null;
 
         return new EntityCustomFieldValueResponse(

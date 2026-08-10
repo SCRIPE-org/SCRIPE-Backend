@@ -176,6 +176,38 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_ShouldUpdateTenantScopedRow_WhenBothGlobalAndTenantScopedRowsExistForSameField()
+    {
+        var globalRow = new ValueEntity
+        {
+            Id = Guid.NewGuid(), CustomFieldId = FieldId, TenantId = null, ValueText = "GLOBAL-DEFAULT",
+        };
+        var tenantRow = new ValueEntity
+        {
+            Id = Guid.NewGuid(), CustomFieldId = FieldId, TenantId = TenantId, ValueText = "S",
+        };
+        _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .Returns(new List<Entity> { TextField() });
+        // Both a global (TenantId == null) row and a tenant-scoped row exist for the
+        // same CustomFieldId. This is legal: the unique index is on (TenantId,
+        // EntityTypeKey, OwnerEntityId, CustomFieldId) and a NULL TenantId doesn't
+        // collide with a non-null one, and the global tenant filter
+        // (TenantId == null || TenantId == CurrentTenantId) makes both rows visible
+        // to this tenant-scoped caller. A bare .ToDictionary(v => v.CustomFieldId)
+        // would throw ArgumentException the moment both rows are read together.
+        _values.GetByOwnerAsync("party.person", OwnerId, Arg.Any<CancellationToken>())
+            .Returns(new List<ValueEntity> { globalRow, tenantRow });
+
+        var result = await _handler.Handle(
+            Command(new() { ["shirt_size"] = "L" }), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        tenantRow.ValueText.Should().Be("L");
+        globalRow.ValueText.Should().Be("GLOBAL-DEFAULT");
+        await _values.DidNotReceive().AddAsync(Arg.Any<ValueEntity>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task Handle_ShouldRejectSelectValue_NotInAllowedOptions()
     {
         var selectField = new Entity

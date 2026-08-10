@@ -81,7 +81,7 @@ public class CustomFieldValuesController : ControllerBase
         CancellationToken ct = default)
     {
         var command = new SaveEntityCustomFieldValuesCommand(
-            entityTypeKey, ownerId, request.Values ?? new Dictionary<string, object>());
+            entityTypeKey, ownerId, request.Values ?? new Dictionary<string, object?>());
 
         var result = await _mediator.Send(command, ct);
 

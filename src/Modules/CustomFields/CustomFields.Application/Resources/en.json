@@ -18,7 +18,8 @@
     "optionsNotAllowed": "Options are only allowed for Select fields",
     "unknownKey": "Unknown custom field key(s): {keys}.",
     "values": {
-      "forbidden": "You do not have permission to view custom field values for this record type",
+      "forbiddenView": "You do not have permission to view custom field values for this record type",
+      "forbiddenUpdate": "You do not have permission to update custom field values for this record type",
       "invalidOwnerId": "The record id is invalid",
       "recordNotFound": "{entityType} record not found",
       "required": "The '{key}' field is required.",
