@@ -14,7 +14,7 @@ namespace ResourceSchedulingBooking.Infrastructure.Providers;
 ///   GetServices&lt;IModulePermissionProvider&gt;()
 ///
 /// OWNED RESOURCES: schedulable-resources, availability-calendars, availability-exceptions,
-/// reservations, booking-requests, booking-holds
+/// reservations, booking-requests, booking-holds, blackouts, maintenance-blocks
 /// </summary>
 public sealed class ResourceSchedulingBookingPermissionProvider : IModulePermissionProvider
 {
@@ -172,6 +172,97 @@ public sealed class ResourceSchedulingBookingPermissionProvider : IModulePermiss
                 DescriptionAr: "عرض الحجوزات المؤقتة.",
                 NameEn: "View Booking Holds",
                 NameAr: "عرض الحجوزات المؤقتة",
+                Category: "ResourceSchedulingBooking Management",
+                RequiredModule: "ResourceSchedulingBooking"
+            ),
+
+            // ── Blackout Management ──
+            // Blackout is an ordinary operational record (Architecture Map §7 precedence-chain
+            // layer 3) with no create/view-only constraint, so it follows the full four-action
+            // schedulable-resources shape above rather than the create/view-only shape used by
+            // reservations/booking-requests/booking-holds.
+            new(
+                Resource: "blackouts",
+                Action: "view",
+                DescriptionEn: "View the list of blackouts and their basic information.",
+                DescriptionAr: "عرض قائمة Blackouts ومعلوماتهم الأساسية.",
+                NameEn: "View Blackouts",
+                NameAr: "عرض Blackouts",
+                Category: "ResourceSchedulingBooking Management",
+                RequiredModule: "ResourceSchedulingBooking"
+            ),
+            new(
+                Resource: "blackouts",
+                Action: "create",
+                DescriptionEn: "Create new blackout records.",
+                DescriptionAr: "إنشاء سجلات Blackout جديدة.",
+                NameEn: "Create Blackout",
+                NameAr: "إنشاء Blackout",
+                Category: "ResourceSchedulingBooking Management",
+                RequiredModule: "ResourceSchedulingBooking"
+            ),
+            new(
+                Resource: "blackouts",
+                Action: "update",
+                DescriptionEn: "Modify existing blackout details.",
+                DescriptionAr: "تعديل تفاصيل Blackout الحالي.",
+                NameEn: "Update Blackout",
+                NameAr: "تعديل Blackout",
+                Category: "ResourceSchedulingBooking Management",
+                RequiredModule: "ResourceSchedulingBooking"
+            ),
+            new(
+                Resource: "blackouts",
+                Action: "delete",
+                DescriptionEn: "Delete a blackout record (soft delete).",
+                DescriptionAr: "حذف سجل Blackout (حذف مؤقت).",
+                NameEn: "Delete Blackout",
+                NameAr: "حذف Blackout",
+                Category: "ResourceSchedulingBooking Management",
+                RequiredModule: "ResourceSchedulingBooking"
+            ),
+
+            // ── MaintenanceBlock Management ──
+            // MaintenanceBlock is structurally a twin of Blackout (Architecture Map §7
+            // precedence-chain layer 4) and is likewise an ordinary operational record, so it
+            // gets the same full four-action shape.
+            new(
+                Resource: "maintenance-blocks",
+                Action: "view",
+                DescriptionEn: "View the list of maintenanceBlocks and their basic information.",
+                DescriptionAr: "عرض قائمة MaintenanceBlocks ومعلوماتهم الأساسية.",
+                NameEn: "View MaintenanceBlocks",
+                NameAr: "عرض MaintenanceBlocks",
+                Category: "ResourceSchedulingBooking Management",
+                RequiredModule: "ResourceSchedulingBooking"
+            ),
+            new(
+                Resource: "maintenance-blocks",
+                Action: "create",
+                DescriptionEn: "Create new maintenanceBlock records.",
+                DescriptionAr: "إنشاء سجلات MaintenanceBlock جديدة.",
+                NameEn: "Create MaintenanceBlock",
+                NameAr: "إنشاء MaintenanceBlock",
+                Category: "ResourceSchedulingBooking Management",
+                RequiredModule: "ResourceSchedulingBooking"
+            ),
+            new(
+                Resource: "maintenance-blocks",
+                Action: "update",
+                DescriptionEn: "Modify existing maintenanceBlock details.",
+                DescriptionAr: "تعديل تفاصيل MaintenanceBlock الحالي.",
+                NameEn: "Update MaintenanceBlock",
+                NameAr: "تعديل MaintenanceBlock",
+                Category: "ResourceSchedulingBooking Management",
+                RequiredModule: "ResourceSchedulingBooking"
+            ),
+            new(
+                Resource: "maintenance-blocks",
+                Action: "delete",
+                DescriptionEn: "Delete a maintenanceBlock record (soft delete).",
+                DescriptionAr: "حذف سجل MaintenanceBlock (حذف مؤقت).",
+                NameEn: "Delete MaintenanceBlock",
+                NameAr: "حذف MaintenanceBlock",
                 Category: "ResourceSchedulingBooking Management",
                 RequiredModule: "ResourceSchedulingBooking"
             ),
