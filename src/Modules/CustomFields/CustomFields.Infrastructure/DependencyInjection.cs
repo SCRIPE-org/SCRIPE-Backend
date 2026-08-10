@@ -50,6 +50,7 @@ public static class DependencyInjection
 
         // Register repositories
         services.AddScoped<ICustomFieldRepository, CustomFieldRepository>();
+        services.AddScoped<ICustomFieldValueRepository, CustomFieldValueRepository>();
 
         // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)
         services.AddScoped<CustomFieldsSoftDeleteCleanupJob>();
