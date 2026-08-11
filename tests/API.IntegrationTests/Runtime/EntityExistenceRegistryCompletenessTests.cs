@@ -1,11 +1,15 @@
 using Core.Application;
 using Core.Application.Abstractions;
 using Core.Application.Services;
+using FacilityOperations.Application.Services;
 using FluentAssertions;
 using Hrms.Application.Services;
+using Identity.Application.Services;
 using Microsoft.Extensions.DependencyInjection;
 using OrganizationCore.Application.Services;
 using PartyKernel.Application.Services;
+using ResourceSchedulingBooking.Application.Services;
+using WorkManagement.Application.Services;
 
 namespace API.IntegrationTests.Runtime;
 
@@ -23,7 +27,7 @@ namespace API.IntegrationTests.Runtime;
 /// no HTTP host, no Docker -- same lightweight pattern as <see cref="RuntimeArchitectureTests"/>).
 /// The checkers themselves are constructed directly with null repositories -- HandledKeys
 /// is populated from constructor-literal strings and never touches them, and DI-activating
-/// the real checkers here would require also standing up all 20 entities' Infrastructure-
+/// the real checkers here would require also standing up all 31 entities' Infrastructure-
 /// layer repositories (real DbContexts), which is exactly the live-database dependency this
 /// test is designed to avoid.
 /// </summary>
@@ -43,6 +47,10 @@ public sealed class EntityExistenceRegistryCompletenessTests
         new OrganizationCoreEntityExistenceChecker(null!, null!, null!, null!, null!, null!),
         new PartyKernelEntityExistenceChecker(null!, null!, null!, null!, null!, null!, null!),
         new HrmsEntityExistenceChecker(null!, null!, null!, null!, null!, null!, null!),
+        new WorkManagementEntityExistenceChecker(null!),
+        new FacilityOperationsEntityExistenceChecker(null!, null!, null!),
+        new ResourceSchedulingBookingEntityExistenceChecker(null!, null!, null!, null!),
+        new IdentityEntityExistenceChecker(null!, null!, null!),
     ];
 
     [Fact]
