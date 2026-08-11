@@ -1,14 +1,18 @@
 using Core.Application;
 using Core.Application.Abstractions;
 using Core.Application.Services;
+using FacilityOperations.Application;
 using FacilityOperations.Application.Services;
 using FluentAssertions;
 using Hrms.Application.Services;
+using Identity.Application;
 using Identity.Application.Services;
 using Microsoft.Extensions.DependencyInjection;
 using OrganizationCore.Application.Services;
 using PartyKernel.Application.Services;
+using ResourceSchedulingBooking.Application;
 using ResourceSchedulingBooking.Application.Services;
+using WorkManagement.Application;
 using WorkManagement.Application.Services;
 
 namespace API.IntegrationTests.Runtime;
@@ -23,8 +27,14 @@ namespace API.IntegrationTests.Runtime;
 /// masking what looks like "the id doesn't exist" when the real problem is "nobody
 /// wired up a checker for this type yet."
 ///
-/// The type registry is built via the real Core.Application DI entry point (no database,
-/// no HTTP host, no Docker -- same lightweight pattern as <see cref="RuntimeArchitectureTests"/>).
+/// The type registry is built via the real Core.Application DI entry point plus each Phase
+/// 2B+ module's own Application-layer DI entry point -- CoreEntityTypeCatalog hard-codes the
+/// original 20 keys directly, but WorkManagement/FacilityOperations/ResourceSchedulingBooking/
+/// Identity each ship their own IEntityTypeCatalog and only self-register it via their own
+/// AddXApplication() (no database, no HTTP host, no Docker -- same lightweight pattern as
+/// <see cref="RuntimeArchitectureTests"/>; verified none of the 4 AddXApplication() calls below
+/// need IConfiguration or touch a DbContext -- that only happens one layer up, in each module's
+/// Infrastructure-layer AddXModule(), which this test deliberately never calls).
 /// The checkers themselves are constructed directly with null repositories -- HandledKeys
 /// is populated from constructor-literal strings and never touches them, and DI-activating
 /// the real checkers here would require also standing up all 31 entities' Infrastructure-
@@ -37,6 +47,20 @@ public sealed class EntityExistenceRegistryCompletenessTests
     {
         var services = new ServiceCollection();
         services.AddCoreApplication();
+
+        // CoreEntityTypeCatalog (registered above) only carries the original 20 keys.
+        // Each Phase 2B+ module ships its own IEntityTypeCatalog and self-registers it
+        // via its own AddXApplication() -- without calling these too, registry.GetAll()
+        // below could only ever return the original 20 keys, making
+        // EveryRegisteredEntityType_HasAnExistenceChecker vacuous for all 11 of this
+        // phase's new keys (a real typo in any of the 4 catalogs, e.g. "identity.admn",
+        // would silently pass). Application-layer only, deliberately not the
+        // Infrastructure-layer AddXModule() -- no IConfiguration, no DbContext.
+        services.AddWorkManagementApplication();
+        services.AddFacilityOperationsApplication();
+        services.AddResourceSchedulingBookingApplication();
+        services.AddIdentityApplication();
+
         using var provider = services.BuildServiceProvider();
         provider.InitializeEntityTypeCatalogs();
         return provider.GetRequiredService<IEntityTypeRegistry>();
