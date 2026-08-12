@@ -74,7 +74,7 @@ public sealed class EntityExistenceRegistryCompletenessTests
         new WorkManagementEntityExistenceChecker(null!),
         new FacilityOperationsEntityExistenceChecker(null!, null!, null!),
         new ResourceSchedulingBookingEntityExistenceChecker(null!, null!, null!, null!),
-        new IdentityEntityExistenceChecker(null!, null!, null!),
+        new IdentityEntityExistenceChecker(null!),
     ];
 
     [Fact]

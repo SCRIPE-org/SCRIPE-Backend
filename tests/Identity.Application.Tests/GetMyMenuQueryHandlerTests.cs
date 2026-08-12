@@ -1,0 +1,82 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using FluentAssertions;
+using Identity.Application.Queries.Menu;
+using Identity.Domain.Entities;
+using Identity.Domain.Interfaces;
+using NSubstitute;
+
+namespace Identity.Application.Tests;
+
+public sealed class GetMyMenuQueryHandlerTests
+{
+    private readonly IMenuItemRepository _menuItemRepository = Substitute.For<IMenuItemRepository>();
+    private readonly IRoleMenuItemRepository _roleMenuItemRepository = Substitute.For<IRoleMenuItemRepository>();
+    private readonly ITenantMenuOverrideRepository _overrideRepository = Substitute.For<ITenantMenuOverrideRepository>();
+    private readonly IAdminRepository _adminRepository = Substitute.For<IAdminRepository>();
+    private readonly IWorkspaceRepository _workspaceRepository = Substitute.For<IWorkspaceRepository>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
+    private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
+    private readonly IAdminWorkspacePinRepository _pinRepository = Substitute.For<IAdminWorkspacePinRepository>();
+    private readonly GetMyMenuQueryHandler _handler;
+
+    public GetMyMenuQueryHandlerTests()
+    {
+        _menuItemRepository.GetAllActiveAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<MenuItem>());
+        _roleMenuItemRepository.GetByRoleIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<RoleMenuItem>());
+        _overrideRepository.GetResolvedOverridesAsync(Arg.Any<Guid?>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(new List<TenantMenuOverride>());
+        _adminRepository.GetRoleIdsForAdminAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(new List<Guid>());
+        _pinRepository.GetByAdminIdAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(new List<AdminWorkspacePin>());
+        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
+        _featureChecker.IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(false);
+        _currentUser.Permissions.Returns(Array.Empty<string>());
+        _currentUser.Id.Returns((Guid?)null);
+
+        _handler = new GetMyMenuQueryHandler(
+            _menuItemRepository,
+            _roleMenuItemRepository,
+            _overrideRepository,
+            _adminRepository,
+            _workspaceRepository,
+            _currentUser,
+            _featureChecker,
+            _idEncryption,
+            _pinRepository);
+    }
+
+    [Fact]
+    public async Task Handle_LocksModuleWorkspace_WhenSuperAdminHasNoTenantContext()
+    {
+        // Regression test: Gate 3's lock computation used to read
+        // "else if (!hasTenantContext && !isSuperAdmin)", so a SuperAdmin with no tenant
+        // context (platform-level, not drilled into any tenant) saw a tenant-only Module
+        // workspace (e.g. HRMS, PartyKernel) as UNLOCKED. SuperAdmin still legitimately
+        // bypasses Gates 4/5 (permission-based) below -- just not the tenant-context gate.
+        var workspace = new Workspace
+        {
+            Id = Guid.NewGuid(),
+            Key = "hrms",
+            NameEn = "HRMS",
+            NameAr = "HRMS",
+            Type = WorkspaceType.Module,
+            ContextScope = WorkspaceContextScope.Both,
+            SortOrder = 0,
+        };
+        _workspaceRepository.GetAllEnabledAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<Workspace> { workspace });
+        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.TenantId.Returns((Guid?)null);
+
+        var result = await _handler.Handle(new GetMyMenuQuery(WorkspaceKey: null), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.WorkspaceGroups.Should().ContainSingle(g => g.WorkspaceKey == workspace.Key)
+            .Which.IsLocked.Should().BeTrue();
+    }
+}

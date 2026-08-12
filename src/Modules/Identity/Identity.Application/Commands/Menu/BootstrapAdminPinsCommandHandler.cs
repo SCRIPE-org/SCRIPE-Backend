@@ -101,10 +101,9 @@ public sealed class BootstrapAdminPinsCommandHandler : IRequestHandler<Bootstrap
             .ThenBy(w => w.Key)
             .FirstOrDefault(w =>
             {
-                // SuperAdmin bypasses all permission gates
-                if (isSuperAdmin) return true;
-
-                // Gate 3: FeatureFlag — skip locked module workspaces
+                // Gate 3: FeatureFlag — skip locked module workspaces. Applies to every
+                // admin including SuperAdmin: a platform admin outside a tenant should
+                // never auto-pin a tenant-only module just because they're SuperAdmin.
                 var isModuleWs = w.Type == WorkspaceType.Module;
                 if (isModuleWs)
                 {
@@ -112,6 +111,9 @@ public sealed class BootstrapAdminPinsCommandHandler : IRequestHandler<Bootstrap
                     if (!string.IsNullOrEmpty(w.FeatureFlag) && !unlockedFlags.Contains(w.FeatureFlag))
                         return false; // Module not licensed
                 }
+
+                // SuperAdmin bypasses the remaining permission gates (4/5).
+                if (isSuperAdmin) return true;
 
                 // Gate 4: RequiredPermission
                 if (!string.IsNullOrEmpty(w.RequiredPermission)

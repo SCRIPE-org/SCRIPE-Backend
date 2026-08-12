@@ -1,0 +1,96 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using FluentAssertions;
+using Identity.Application.Queries.Menu;
+using Identity.Domain.Entities;
+using Identity.Domain.Interfaces;
+using NSubstitute;
+
+namespace Identity.Application.Tests;
+
+public sealed class GetMyWorkspacesQueryHandlerTests
+{
+    private readonly IWorkspaceRepository _workspaceRepository = Substitute.For<IWorkspaceRepository>();
+    private readonly IMenuItemRepository _menuItemRepository = Substitute.For<IMenuItemRepository>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
+    private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
+    private readonly IAdminWorkspacePinRepository _pinRepository = Substitute.For<IAdminWorkspacePinRepository>();
+    private readonly GetMyWorkspacesQueryHandler _handler;
+
+    public GetMyWorkspacesQueryHandlerTests()
+    {
+        _menuItemRepository.GetAllActiveAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<MenuItem>());
+        _pinRepository.GetByAdminIdAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(new List<AdminWorkspacePin>());
+        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
+        _featureChecker.IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(false);
+        _currentUser.Permissions.Returns(Array.Empty<string>());
+        _currentUser.Id.Returns((Guid?)null);
+
+        _handler = new GetMyWorkspacesQueryHandler(
+            _workspaceRepository,
+            _menuItemRepository,
+            _currentUser,
+            _featureChecker,
+            _idEncryption,
+            _pinRepository);
+    }
+
+    [Fact]
+    public async Task Handle_ExcludesTenantOnlyWorkspace_WhenSuperAdminHasNoTenantContext()
+    {
+        // Regression test: Gate 2's context-scope filter used to read
+        // "isSuperAdmin || (hasTenantContext && ContextScope == TenantOnly) || ...", so a
+        // SuperAdmin saw TenantOnly-scoped workspaces (e.g. HRMS, PartyKernel) even at the
+        // platform level with no tenant selected. A platform admin must actually drill into
+        // a tenant before a TenantOnly workspace is visible at all -- not merely locked.
+        var workspace = new Workspace
+        {
+            Id = Guid.NewGuid(),
+            Key = "hrms",
+            NameEn = "HRMS",
+            NameAr = "HRMS",
+            Type = WorkspaceType.Module,
+            ContextScope = WorkspaceContextScope.TenantOnly,
+            SortOrder = 0,
+        };
+        _workspaceRepository.GetAllEnabledAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<Workspace> { workspace });
+        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.TenantId.Returns((Guid?)null);
+
+        var result = await _handler.Handle(new GetMyWorkspacesQuery(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Handle_LocksModuleWorkspace_WhenSuperAdminHasNoTenantContext()
+    {
+        // Same Gate-3 fix as GetMyMenuQueryHandler: a Both-scoped Module workspace must
+        // still come back LOCKED for a SuperAdmin with no tenant context, not auto-unlocked.
+        var workspace = new Workspace
+        {
+            Id = Guid.NewGuid(),
+            Key = "hrms",
+            NameEn = "HRMS",
+            NameAr = "HRMS",
+            Type = WorkspaceType.Module,
+            ContextScope = WorkspaceContextScope.Both,
+            SortOrder = 0,
+        };
+        _workspaceRepository.GetAllEnabledAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<Workspace> { workspace });
+        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.TenantId.Returns((Guid?)null);
+
+        var result = await _handler.Handle(new GetMyWorkspacesQuery(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().ContainSingle(w => w.WorkspaceKey == workspace.Key)
+            .Which.IsLocked.Should().BeTrue();
+    }
+}

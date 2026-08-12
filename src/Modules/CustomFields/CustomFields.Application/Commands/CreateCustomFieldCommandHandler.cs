@@ -46,22 +46,32 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
 
     public async Task<Result<string>> Handle(CreateCustomFieldCommand request, CancellationToken ct)
     {
-        var tenantId = _currentUser.TenantId ?? Guid.Empty;
-        var maxFields = await _featureChecker.GetLimitAsync(tenantId, "CustomFields.Fields.MaxPerTenant", ct);
-        if (maxFields >= 0)
-        {
-            var currentCount = await _repository.CountAsync(x => x.TenantId == tenantId && !x.IsDeleted, ct);
-            if (currentCount >= maxFields)
-            {
-                return Error.Validation(ErrorCodes.ValidationFailed, $"Maximum custom fields limit reached ({maxFields}).");
-            }
-        }
-        // The entity-type key must be a registered, valid cross-module key.
+        // The entity-type key must be a registered, valid cross-module key -- checked
+        // before the quota below so an unknown key fails with the right error instead
+        // of a quota message that has nothing to do with the actual problem.
         if (!_entityTypes.IsRegistered(request.EntityTypeKey))
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
                 _l["customFields.unknownEntityType", new { key = request.EntityTypeKey }]);
+        }
+
+        // Per-tenant quota only applies when there IS a tenant: a platform/system
+        // principal (no TenantId) is creating a GLOBAL definition, not consuming any
+        // one tenant's quota, so "CustomFields.Fields.MaxPerTenant" doesn't apply to it
+        // at all -- same unrestricted authority Update/Delete already grant system
+        // principals over global definitions (see the ownership-guard comments there).
+        if (_currentUser.TenantId is { } tenantId)
+        {
+            var maxFields = await _featureChecker.GetLimitAsync(tenantId, "CustomFields.Fields.MaxPerTenant", ct);
+            if (maxFields >= 0)
+            {
+                var currentCount = await _repository.CountAsync(x => x.TenantId == tenantId && !x.IsDeleted, ct);
+                if (currentCount >= maxFields)
+                {
+                    return Error.Validation(ErrorCodes.ValidationFailed, $"Maximum custom fields limit reached ({maxFields}).");
+                }
+            }
         }
 
         // Select fields must ship their allowed options; non-Select fields must not.

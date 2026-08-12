@@ -85,6 +85,50 @@ public sealed class CreateCustomFieldCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_ShouldReturnValidation_WhenEntityTypeNotRegistered_BeforeCheckingQuota()
+    {
+        // Order regression test: the entity-type-registered check must run before the
+        // quota check so an unknown key always fails with "unknown entity type", never
+        // with a misleading quota error, regardless of tenant context.
+        _entityTypes.IsRegistered("party.person").Returns(false);
+        _currentUser.TenantId.Returns((Guid?)null);
+
+        var result = await _handler.Handle(ValidCommand(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+        await _featureChecker.DidNotReceive().GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldSkipQuotaCheck_AndCreateGlobalDefinition_WhenCallerHasNoTenant()
+    {
+        // Regression test for the reported bug: a platform/system principal (no
+        // TenantId -- e.g. a Super Admin who hasn't drilled into a tenant) creates a
+        // GLOBAL definition. It used to coalesce TenantId to Guid.Empty and resolve
+        // "CustomFields.Fields.MaxPerTenant" for that fake tenant, which fell through to
+        // the feature's hardcoded default value of "0" and rejected every no-tenant
+        // create with "Maximum custom fields limit reached (0)." A global definition
+        // isn't consuming any one tenant's quota, so it must skip the quota check
+        // entirely -- same unrestricted authority Update/Delete already grant system
+        // principals over global definitions.
+        _entityTypes.IsRegistered("party.person").Returns(true);
+        _repository.KeyExistsAsync("party.person", "shirt_size", null, Arg.Any<CancellationToken>()).Returns(false);
+        _currentUser.TenantId.Returns((Guid?)null);
+        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
+
+        Entity? captured = null;
+        await _repository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());
+
+        var result = await _handler.Handle(ValidCommand(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        captured.Should().NotBeNull();
+        captured!.TenantId.Should().BeNull();
+        await _featureChecker.DidNotReceive().GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task Handle_ShouldReturnConflict_WhenKeyAlreadyExists()
     {
         _entityTypes.IsRegistered("party.person").Returns(true);

@@ -31,7 +31,7 @@ public sealed class PartyKernelMenuProvider : IModuleMenuProvider
         ColorHue: 54,
         ColorChroma: 0.18,
         Type: WorkspaceType.Module,
-        ContextScope: WorkspaceContextScope.Both,
+        ContextScope: WorkspaceContextScope.TenantOnly,
         FeatureFlag: "PartyKernel.Access",
         HomeRoute: "/party-kernel"
     );

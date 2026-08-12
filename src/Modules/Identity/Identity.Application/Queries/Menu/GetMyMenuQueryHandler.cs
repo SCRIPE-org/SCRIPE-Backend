@@ -207,7 +207,7 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
                 {
                     isLocked = false;
                 }
-                else if (!hasTenantContext && !isSuperAdmin)
+                else if (!hasTenantContext)
                 {
                     isLocked = true;
                 }
@@ -303,10 +303,12 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
         }
 
         // Block JIT fetch for locked workspaces (defense in depth — frontend should not request these).
-        // Check 1: No tenant context → all Module workspaces are locked (superadmin exempt — see IsVisible above).
+        // Check 1: No tenant context → all Module workspaces are locked, no exceptions —
+        // a platform admin (SuperAdmin included) only gets a tenant's modules by actually
+        // drilling into that tenant.
         var hasTenantContextJit = _currentUser.TenantId.HasValue;
         var isModuleWsJit = targetWorkspace.Type == Identity.Domain.Entities.WorkspaceType.Module;
-        if (isModuleWsJit && !hasTenantContextJit && !isSuperAdmin)
+        if (isModuleWsJit && !hasTenantContextJit)
         {
             return new MyMenuResponse([], [], []);
         }
