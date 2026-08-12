@@ -93,4 +93,32 @@ public sealed class GetMyWorkspacesQueryHandlerTests
         result.Value.Should().ContainSingle(w => w.WorkspaceKey == workspace.Key)
             .Which.IsLocked.Should().BeTrue();
     }
+
+    [Fact]
+    public async Task Handle_IncludesTenantOnlyWorkspace_WhenSuperAdminHasRealTenantContext()
+    {
+        // Overcorrection guard: the fix must not lock SuperAdmin out of a TenantOnly
+        // workspace once they've genuinely drilled into a tenant -- only the "no tenant
+        // context at all" case should exclude/lock it.
+        var workspace = new Workspace
+        {
+            Id = Guid.NewGuid(),
+            Key = "hrms",
+            NameEn = "HRMS",
+            NameAr = "HRMS",
+            Type = WorkspaceType.Module,
+            ContextScope = WorkspaceContextScope.TenantOnly,
+            SortOrder = 0,
+        };
+        _workspaceRepository.GetAllEnabledAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<Workspace> { workspace });
+        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.TenantId.Returns(Guid.NewGuid());
+
+        var result = await _handler.Handle(new GetMyWorkspacesQuery(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().ContainSingle(w => w.WorkspaceKey == workspace.Key)
+            .Which.IsLocked.Should().BeFalse();
+    }
 }

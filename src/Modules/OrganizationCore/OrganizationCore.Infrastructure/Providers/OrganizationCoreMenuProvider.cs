@@ -44,7 +44,7 @@ public sealed class OrganizationCoreMenuProvider : IModuleMenuProvider
         ColorHue: 236,
         ColorChroma: 0.18,
         Type: WorkspaceType.Module,
-        ContextScope: WorkspaceContextScope.Both,
+        ContextScope: WorkspaceContextScope.TenantOnly,
         FeatureFlag: "OrganizationCore.Access"
     // HomeRoute intentionally omitted (defaults to null) — see class doc above.
     );
