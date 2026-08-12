@@ -560,11 +560,19 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
         CancellationToken ct
     )
     {
+        // Tenant-context check unconditional, before any SuperAdmin bypass -- matches
+        // the pattern established for every other tenant-context gate in this file.
+        // Inert today (the JIT caller's own "Check 1" already blocks no-tenant Module
+        // workspaces before this is reached), kept unconditional anyway as defense in
+        // depth against this private method being reused or that upstream check
+        // changing shape later.
+        if (!tenantId.HasValue)
+            return false;
+
         if (_currentUser.IsSuperAdmin)
             return true;
 
-        return tenantId.HasValue
-            && await _featureChecker.IsEnabledAsync(tenantId.Value, featureFlag, ct);
+        return await _featureChecker.IsEnabledAsync(tenantId.Value, featureFlag, ct);
     }
 
     private static List<Identity.Domain.Entities.MenuItem> ApplyOverrides(

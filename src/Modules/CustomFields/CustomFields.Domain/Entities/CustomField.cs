@@ -5,10 +5,13 @@ using CustomFields.Domain.Enums;
 namespace CustomFields.Domain.Entities;
 
 /// <summary>
-/// A tenant-configurable custom field definition. Tenant-scoped. Attached to a
-/// host entity by its stable entity-type key (from the cross-module Entity-Type
-/// Registry, 2A-08) rather than an FK, so CustomFields never couples to another
-/// module's schema. Values are stored per-instance and typed (no MetadataJson).
+/// A tenant-configurable custom field definition. Tenant-scoped when `TenantId`
+/// is set; `TenantId == null` is a deliberate GLOBAL/system row (created by a
+/// platform principal with no tenant context) inherited by every tenant. Attached
+/// to a host entity by its stable entity-type key (from the cross-module
+/// Entity-Type Registry, 2A-08) rather than an FK, so CustomFields never couples
+/// to another module's schema. Values are stored per-instance and typed (no
+/// MetadataJson).
 /// </summary>
 public class CustomField : AuditableEntity<Guid>, ITenantAwareEntity
 {
