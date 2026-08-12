@@ -55,6 +55,18 @@ public sealed class CreateWorkItemCommandHandler : IRequestHandler<CreateWorkIte
 
     public async Task<Result<string>> Handle(CreateWorkItemCommand request, CancellationToken ct)
     {
+        // P0: WorkItem has no documented "null = global/system row" design (unlike
+        // CustomField). A no-tenant-context caller (e.g. a platform Super Admin who
+        // hasn't drilled into a tenant) must be rejected outright -- otherwise the
+        // entity below would be stamped TenantId = null, and BaseDbContext's global
+        // tenant filter (TenantId == null OR TenantId == CurrentTenantId) would then
+        // expose that row to every tenant, unconditionally.
+        var tenantId = _currentUser.TenantId;
+        if (!tenantId.HasValue)
+        {
+            return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
+        }
+
         // Quota-bypass edge case (WorkManagement.md §2, distinct from F-29 below):
         // keep the raw (possibly null) tenant separate from the feature-checker's
         // required non-nullable id. Using the substituted Guid.Empty for BOTH here
@@ -63,7 +75,8 @@ public sealed class CreateWorkItemCommandHandler : IRequestHandler<CreateWorkIte
         // a real TenantId=null row -- so the quota silently never triggered for
         // global-task creation. Comparing against the real nullable tenantId (EF
         // translates `== null` to `IS NULL`) makes the count reflect reality too.
-        var tenantId = _currentUser.TenantId;
+        // (tenantId is now guaranteed non-null by the guard above -- the no-tenant
+        // "global task" scenario this comment describes can no longer reach here.)
         var featureTenantId = tenantId ?? Guid.Empty;
         var maxTasks = await _featureChecker.GetLimitAsync(featureTenantId, "WorkManagement.Tasks.MaxPerTenant", ct);
         if (maxTasks >= 0)
@@ -124,7 +137,11 @@ public sealed class CreateWorkItemCommandHandler : IRequestHandler<CreateWorkIte
         var entity = new Entity
         {
             Id = Guid.NewGuid(),
-            TenantId = _currentUser.TenantId,
+            // tenantId is captured by the CountAsync predicate lambda above, which
+            // makes the compiler's null-flow analysis lose track of the HasValue
+            // guard at the top of this method (CS8629) -- ! is safe: we returned
+            // early otherwise.
+            TenantId = tenantId!.Value,
             Title = request.Title,
             Description = request.Description,
             Status = request.Status,

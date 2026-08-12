@@ -42,6 +42,12 @@ public sealed class CreateTeamCommandHandler : IRequestHandler<CreateTeamCommand
 
     public async Task<Result<string>> Handle(CreateTeamCommand request, CancellationToken ct)
     {
+        var tenantId = _currentUser.TenantId;
+        if (!tenantId.HasValue)
+        {
+            return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
+        }
+
         var departmentId = _idEncryption.TryDecrypt(request.DepartmentId);
         if (departmentId is null || departmentId == Guid.Empty)
         {
@@ -50,8 +56,7 @@ public sealed class CreateTeamCommandHandler : IRequestHandler<CreateTeamCommand
                 _l["entity.invalidId", new { entity = _l.Entity("department") }]);
         }
 
-        var tenantId = _currentUser.TenantId ?? Guid.Empty;
-        var maxTeams = await _featureChecker.GetLimitAsync(tenantId, "OrganizationCore.Teams.MaxPerTenant", ct);
+        var maxTeams = await _featureChecker.GetLimitAsync(tenantId.Value, "OrganizationCore.Teams.MaxPerTenant", ct);
         if (maxTeams >= 0)
         {
             var currentCount = await _repository.CountAsync(x => x.TenantId == tenantId && !x.IsDeleted, ct);
@@ -69,7 +74,7 @@ public sealed class CreateTeamCommandHandler : IRequestHandler<CreateTeamCommand
 
         var entity = new Team
         {
-            TenantId = _currentUser.TenantId,
+            TenantId = tenantId.Value,
             Name = request.Name,
             DepartmentId = departmentId.Value,
         };

@@ -45,11 +45,16 @@ public sealed class CreateStaffMemberCommandHandler : IRequestHandler<CreateStaf
 
     public async Task<Result<string>> Handle(CreateStaffMemberCommand request, CancellationToken ct)
     {
-        var tenantId = _currentUser.TenantId ?? Guid.Empty;
-        var maxStaff = await _featureChecker.GetLimitAsync(tenantId, "Hrms.Staff.MaxPerTenant", ct);
+        var tenantId = _currentUser.TenantId;
+        if (!tenantId.HasValue)
+        {
+            return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
+        }
+
+        var maxStaff = await _featureChecker.GetLimitAsync(tenantId.Value, "Hrms.Staff.MaxPerTenant", ct);
         if (maxStaff >= 0)
         {
-            var currentCount = await _repository.CountAsync(x => x.TenantId == tenantId && !x.IsDeleted, ct);
+            var currentCount = await _repository.CountAsync(x => x.TenantId == tenantId.Value && !x.IsDeleted, ct);
             if (currentCount >= maxStaff)
             {
                 return Error.Validation(ErrorCodes.ValidationFailed, $"Maximum staff profiles limit reached ({maxStaff}).");
@@ -93,7 +98,7 @@ public sealed class CreateStaffMemberCommandHandler : IRequestHandler<CreateStaf
 
         var entity = new StaffMember
         {
-            TenantId = _currentUser.TenantId,
+            TenantId = tenantId.Value,
             IdentityUserId = identityUserId,
             FirstName = request.FirstName,
             LastName = request.LastName,

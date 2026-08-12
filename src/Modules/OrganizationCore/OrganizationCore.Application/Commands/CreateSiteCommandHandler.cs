@@ -39,6 +39,12 @@ public sealed class CreateSiteCommandHandler : IRequestHandler<CreateSiteCommand
 
     public async Task<Result<string>> Handle(CreateSiteCommand request, CancellationToken ct)
     {
+        var tenantId = _currentUser.TenantId;
+        if (!tenantId.HasValue)
+        {
+            return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
+        }
+
         var branchId = _idEncryption.TryDecrypt(request.BranchId);
         if (branchId is null || branchId == Guid.Empty)
         {
@@ -55,7 +61,7 @@ public sealed class CreateSiteCommandHandler : IRequestHandler<CreateSiteCommand
 
         var entity = new Site
         {
-            TenantId = _currentUser.TenantId,
+            TenantId = tenantId.Value,
             Name = request.Name,
             BranchId = branchId.Value,
             Address = request.Address,

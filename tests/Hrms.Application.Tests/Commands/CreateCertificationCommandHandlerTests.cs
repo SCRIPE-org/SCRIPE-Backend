@@ -31,9 +31,13 @@ public sealed class CreateCertificationCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnEncryptedId_WhenEntityIsCreatedSuccessfully()
     {
-        // Arrange -- no tenant context configured, so the StaffMemberId existence/tenant
-        // check is skipped; only the format (TryDecrypt) gate applies.
-        _idEncryption.TryDecrypt("stf_1").Returns(Guid.NewGuid());
+        // Arrange
+        var tenantId = Guid.NewGuid();
+        var staffMemberId = Guid.NewGuid();
+        _currentUser.TenantId.Returns(tenantId);
+        _idEncryption.TryDecrypt("stf_1").Returns(staffMemberId);
+        _staffReader.GetByIdAsync(tenantId, staffMemberId, Arg.Any<CancellationToken>())
+            .Returns(new StaffSummary(staffMemberId, tenantId, "Test Staff", "test@example.com", true));
         var command = new CreateCertificationCommand(
             "stf_1",
             "UEFA B License",
@@ -89,6 +93,7 @@ public sealed class CreateCertificationCommandHandlerTests
     {
         // Arrange -- not a decryptable token at all (garbage/tampered input), so this must
         // fail closed before ever reaching the tenant-scoped reader check or the repository.
+        _currentUser.TenantId.Returns(Guid.NewGuid());
         _idEncryption.TryDecrypt("not-a-real-token").Returns((Guid?)null);
         var command = new CreateCertificationCommand(
             "not-a-real-token", "UEFA B License", "UEFA", new DateTime(2022, 9, 10), null);
@@ -132,14 +137,15 @@ public sealed class CreateCertificationCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldSkipStaffMemberValidation_WhenNoTenantContext()
+    public async Task Handle_ShouldReturnUnauthorized_WhenNoTenantContext()
     {
-        // Arrange -- system-level creation (no tenant): no tenant context to validate the
-        // cross-entity reference against, so the pre-existing behavior (unvalidated
-        // assignment) is preserved rather than inventing new rules for this edge case.
+        // Arrange -- a platform Super Admin with no tenant context (no drill-down/impersonation
+        // into a tenant) must be rejected outright, not silently create a NULL-TenantId row: the
+        // global tenant query filter (BaseDbContext.ApplyTenantFilterForEntity) treats
+        // TenantId == null as visible to every tenant, so a null-tenant Certification would leak
+        // cross-tenant. _currentUser.TenantId is left unset here, so it defaults to null.
         var staffMemberId = Guid.NewGuid();
         _idEncryption.TryDecrypt("stf_1").Returns(staffMemberId);
-        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("enc-id");
 
         var command = new CreateCertificationCommand(
             "stf_1", "UEFA B License", "UEFA", new DateTime(2022, 9, 10), null);
@@ -148,7 +154,10 @@ public sealed class CreateCertificationCommandHandlerTests
         var result = await _handler.Handle(command, CancellationToken.None);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
         await _staffReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

@@ -42,6 +42,12 @@ public sealed class CreateDepartmentCommandHandler : IRequestHandler<CreateDepar
 
     public async Task<Result<string>> Handle(CreateDepartmentCommand request, CancellationToken ct)
     {
+        var tenantId = _currentUser.TenantId;
+        if (!tenantId.HasValue)
+        {
+            return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
+        }
+
         var branchId = _idEncryption.TryDecrypt(request.BranchId);
         if (branchId is null || branchId == Guid.Empty)
         {
@@ -50,8 +56,7 @@ public sealed class CreateDepartmentCommandHandler : IRequestHandler<CreateDepar
                 _l["entity.invalidId", new { entity = _l.Entity("branch") }]);
         }
 
-        var tenantId = _currentUser.TenantId ?? Guid.Empty;
-        var maxDepts = await _featureChecker.GetLimitAsync(tenantId, "OrganizationCore.Departments.MaxPerTenant", ct);
+        var maxDepts = await _featureChecker.GetLimitAsync(tenantId.Value, "OrganizationCore.Departments.MaxPerTenant", ct);
         if (maxDepts >= 0)
         {
             var currentCount = await _repository.CountAsync(x => x.TenantId == tenantId && !x.IsDeleted, ct);
@@ -90,7 +95,7 @@ public sealed class CreateDepartmentCommandHandler : IRequestHandler<CreateDepar
 
         var entity = new Department
         {
-            TenantId = _currentUser.TenantId,
+            TenantId = tenantId.Value,
             Name = request.Name,
             BranchId = branchId.Value,
             ParentDepartmentId = parentDepartmentId,

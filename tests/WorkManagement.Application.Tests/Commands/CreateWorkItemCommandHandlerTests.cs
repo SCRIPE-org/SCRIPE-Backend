@@ -88,6 +88,7 @@ public sealed class CreateWorkItemCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldValidateOwnerEntityTypeKey_AgainstRegistry()
     {
+        _currentUser.TenantId.Returns(Guid.NewGuid());
         _entityTypes.IsRegistered("party.person").Returns(false);
 
         var result = await _handler.Handle(
@@ -197,47 +198,44 @@ public sealed class CreateWorkItemCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldSkipAssignedToIdValidation_WhenNoTenantContext()
+    public async Task Handle_ShouldReturnUnauthorized_WhenNoTenantContext()
     {
-        // System-level creation (no tenant context) skips the check rather than
-        // inventing new behavior for that edge case -- same convention as
-        // CreatePartyCommandHandler/CreateStaffMemberCommandHandler.
+        // P0 supersedes the old "system-level creation (no tenant context) skips the
+        // AssignedToId check" design: WorkItem has no documented "null = global/system
+        // row" semantics (unlike CustomField), so a no-tenant caller must now be
+        // rejected outright, before the AssignedToId cross-module lookup ever runs --
+        // not silently allowed through with TenantId = null on the created row, which
+        // BaseDbContext's global tenant filter would then expose to every tenant.
         _currentUser.TenantId.Returns((Guid?)null);
-        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
         var someId = Guid.NewGuid();
 
         var result = await _handler.Handle(ValidCommand(assignedToId: someId), CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
         await _adminReader.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await _userReader.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
-    // Quota-bypass edge case (WorkManagement.md §2): a no-tenant-context principal's
-    // global-task count must reflect real TenantId=null rows, not silently
-    // under-count against a substituted Guid.Empty that never matches any real row.
+    // P0 supersedes the old quota-bypass-for-global-tasks design (WorkManagement.md
+    // §2): there is no more "global task" creation path. A no-tenant-context caller
+    // is now rejected by the top-of-method guard before the quota block -- and
+    // everything after it -- ever runs.
 
     [Fact]
-    public async Task Handle_ShouldEnforceQuota_ForGlobalTasks_WhenNoTenantContext()
+    public async Task Handle_ShouldReturnUnauthorized_BeforeReachingQuotaCheck_WhenNoTenantContext()
     {
         _currentUser.TenantId.Returns((Guid?)null);
-        _featureChecker.GetLimitAsync(Guid.Empty, "WorkManagement.Tasks.MaxPerTenant", Arg.Any<CancellationToken>())
-            .Returns(1);
-        // Existing global (TenantId=null) rows already at the limit. Compiling and
-        // invoking the captured predicate against a synthetic TenantId=null row is
-        // deliberate: it is the only way to catch a regression back to comparing
-        // against a substituted Guid.Empty (which would never match this row and
-        // silently return the default/unmatched count instead).
-        _repository.CountAsync(
-                Arg.Is<Expression<Func<Entity, bool>>>(
-                    expr => expr.Compile()(new Entity { TenantId = null, IsDeleted = false })),
-                Arg.Any<CancellationToken>())
-            .Returns(1);
 
         var result = await _handler.Handle(ValidCommand(), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
-        result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+        result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
+        await _featureChecker.DidNotReceive().GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _repository.DidNotReceive().CountAsync(Arg.Any<Expression<Func<Entity, bool>>>(), Arg.Any<CancellationToken>());
         await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

@@ -42,6 +42,12 @@ public sealed class CreateBranchCommandHandler : IRequestHandler<CreateBranchCom
 
     public async Task<Result<string>> Handle(CreateBranchCommand request, CancellationToken ct)
     {
+        var tenantId = _currentUser.TenantId;
+        if (!tenantId.HasValue)
+        {
+            return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
+        }
+
         var businessUnitId = _idEncryption.TryDecrypt(request.BusinessUnitId);
         if (businessUnitId is null || businessUnitId == Guid.Empty)
         {
@@ -50,8 +56,7 @@ public sealed class CreateBranchCommandHandler : IRequestHandler<CreateBranchCom
                 _l["entity.invalidId", new { entity = _l.Entity("businessUnit") }]);
         }
 
-        var tenantId = _currentUser.TenantId ?? Guid.Empty;
-        var maxBranches = await _featureChecker.GetLimitAsync(tenantId, "OrganizationCore.Branches.MaxPerTenant", ct);
+        var maxBranches = await _featureChecker.GetLimitAsync(tenantId.Value, "OrganizationCore.Branches.MaxPerTenant", ct);
         if (maxBranches >= 0)
         {
             var currentCount = await _repository.CountAsync(x => x.TenantId == tenantId && !x.IsDeleted, ct);
@@ -69,7 +74,7 @@ public sealed class CreateBranchCommandHandler : IRequestHandler<CreateBranchCom
 
         var entity = new Branch
         {
-            TenantId = _currentUser.TenantId,
+            TenantId = tenantId.Value,
             Name = request.Name,
             BusinessUnitId = businessUnitId.Value,
             TimeZone = request.TimeZone,

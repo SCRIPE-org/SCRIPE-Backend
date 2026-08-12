@@ -25,6 +25,11 @@ public sealed class CreatePartyOrganizationCommandHandlerTests
 
     public CreatePartyOrganizationCommandHandlerTests()
     {
+        // Default: an authenticated caller has a tenant context, so existing tests below that
+        // don't stub TenantId explicitly still exercise the tenant-scoped path rather than the
+        // null-tenant Unauthorized guard (Handle_ShouldReturnUnauthorized_WhenCurrentUserHasNoTenantContext
+        // below overrides this back to null to test that guard specifically).
+        _currentUser.TenantId.Returns(Guid.NewGuid());
         // Default: any queried party resolves as a valid, same-tenant, Type=Organization party
         // (matching the PartyOrganization/Organization type invariant) so existing happy-path
         // tests below (which use inline Guid.NewGuid() ids) keep passing. PartyIdExistsAsync is
@@ -132,6 +137,25 @@ public sealed class CreatePartyOrganizationCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.AlreadyExists);
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnUnauthorized_WhenCurrentUserHasNoTenantContext()
+    {
+        // P0 fix: a null TenantId (e.g. a platform Super Admin with no tenant context) must
+        // never reach entity construction — BaseDbContext's global tenant query filter treats a
+        // NULL TenantId row as visible to every tenant, turning a missing guard into a live
+        // cross-tenant leak.
+        _currentUser.TenantId.Returns((Guid?)null);
+        var command = new CreatePartyOrganizationCommand(Guid.NewGuid(), "Sahara Sports Complex LLC", "EG-4471928");
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
+        await _partyRepository.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }

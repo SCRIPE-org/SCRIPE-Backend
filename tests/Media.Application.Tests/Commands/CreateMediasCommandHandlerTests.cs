@@ -30,6 +30,7 @@ public sealed class CreateMediasCommandHandlerTests
     public async Task Handle_ShouldReturnEncryptedId_WhenEntityIsCreatedSuccessfully()
     {
         // Arrange
+        _currentUser.TenantId.Returns(Guid.NewGuid());
         var command = new CreateMediasCommand("Test Name", "Test Description");
         _repository.NameExistsAsync(command.Name, null, Arg.Any<CancellationToken>()).Returns(false);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
@@ -75,6 +76,7 @@ public sealed class CreateMediasCommandHandlerTests
     public async Task Handle_ShouldReturnConflict_WhenNameAlreadyExists()
     {
         // Arrange
+        _currentUser.TenantId.Returns(Guid.NewGuid());
         var command = new CreateMediasCommand("Duplicate Name", "Test Description");
         _repository.NameExistsAsync(command.Name, null, Arg.Any<CancellationToken>()).Returns(true);
         _l.AlreadyExists(Arg.Any<string>()).Returns("Already exists");
@@ -86,6 +88,28 @@ public sealed class CreateMediasCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.AlreadyExists);
 
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnUnauthorized_WhenNoTenantContext()
+    {
+        // P0: a platform Super Admin with no tenant context previously fell through
+        // to TenantId = null on the created entity, which BaseDbContext's global
+        // tenant filter (TenantId == null OR TenantId == CurrentTenantId) then
+        // exposed to -- and made mutable by -- every tenant in the system.
+        _currentUser.TenantId.Returns((Guid?)null);
+        var command = new CreateMediasCommand("Test Name", "Test Description");
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
+
+        await _repository.DidNotReceive().NameExistsAsync(Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
         await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }

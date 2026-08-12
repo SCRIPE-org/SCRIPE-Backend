@@ -53,4 +53,26 @@ public sealed class CreateLegalEntityCommandHandlerTests
             Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task Handle_ShouldReturnUnauthorized_WhenNoTenantContext()
+    {
+        // P0: a platform Super Admin with no tenant context previously fell through
+        // to TenantId = null on the created entity, which BaseDbContext's global
+        // tenant filter (TenantId == null OR TenantId == CurrentTenantId) then
+        // exposed to -- and made mutable by -- every tenant in the system.
+        _currentUser.TenantId.Returns((Guid?)null);
+
+        var command = new CreateLegalEntityCommand("Test Legal Entity", "REG-123", "US", "America/New_York");
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
+
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
 }

@@ -37,6 +37,12 @@ public sealed class CreateMediasCommandHandler : IRequestHandler<CreateMediasCom
 
     public async Task<Result<string>> Handle(CreateMediasCommand request, CancellationToken ct)
     {
+        var tenantId = _currentUser.TenantId;
+        if (!tenantId.HasValue)
+        {
+            return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
+        }
+
         // Check name uniqueness. NameExistsAsync runs against the repository's
         // AsNoTracking() query, which the ambient tenant filter already scopes to
         // the caller's own tenant (plus TenantId == null rows) -- so this is a
@@ -53,7 +59,7 @@ public sealed class CreateMediasCommandHandler : IRequestHandler<CreateMediasCom
             Name = request.Name,
             Description = request.Description,
             IsActive = true,
-            TenantId = _currentUser.TenantId,
+            TenantId = tenantId.Value,
         };
 
         await _repository.AddAsync(entity, ct);

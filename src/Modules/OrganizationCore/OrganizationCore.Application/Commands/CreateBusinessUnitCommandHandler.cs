@@ -39,6 +39,12 @@ public sealed class CreateBusinessUnitCommandHandler : IRequestHandler<CreateBus
 
     public async Task<Result<string>> Handle(CreateBusinessUnitCommand request, CancellationToken ct)
     {
+        var tenantId = _currentUser.TenantId;
+        if (!tenantId.HasValue)
+        {
+            return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
+        }
+
         var legalEntityId = _idEncryption.TryDecrypt(request.LegalEntityId);
         if (legalEntityId is null || legalEntityId == Guid.Empty)
         {
@@ -76,7 +82,7 @@ public sealed class CreateBusinessUnitCommandHandler : IRequestHandler<CreateBus
 
         var entity = new BusinessUnit
         {
-            TenantId = _currentUser.TenantId,
+            TenantId = tenantId.Value,
             Name = request.Name,
             LegalEntityId = legalEntityId.Value,
             ParentBusinessUnitId = parentBusinessUnitId,

@@ -37,6 +37,7 @@ public sealed class CreateStaffMemberCommandHandlerTests
     public async Task Handle_ShouldReturnEncryptedId_WhenEntityIsCreatedSuccessfully()
     {
         // Arrange
+        _currentUser.TenantId.Returns(Guid.NewGuid());
         var command = new CreateStaffMemberCommand(null, "Layla", "Haddad", "layla.haddad@academy.eg", "Head Coach", true);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("enc-id");
 
@@ -159,6 +160,7 @@ public sealed class CreateStaffMemberCommandHandlerTests
     {
         // Arrange — not a decryptable token at all (garbage/tampered input), so this must
         // fail closed before ever reaching the tenant-scoped reader checks.
+        _currentUser.TenantId.Returns(Guid.NewGuid());
         _idEncryption.TryDecrypt("not-a-real-token").Returns((Guid?)null);
 
         var command = new CreateStaffMemberCommand("not-a-real-token", "Layla", "Haddad", "layla.haddad@academy.eg", "Head Coach", true);
@@ -176,17 +178,15 @@ public sealed class CreateStaffMemberCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldSkipIdentityUserValidation_WhenNoTenantContext()
+    public async Task Handle_ShouldReturnUnauthorized_WhenNoTenantContext()
     {
-        // Arrange — system-level creation (no tenant): no tenant context to validate the
-        // cross-module reference against, so the pre-existing behavior (unvalidated
-        // assignment) is preserved rather than inventing new rules for this edge case.
+        // Arrange — a platform Super Admin with no tenant context (no drill-down/impersonation
+        // into a tenant) must be rejected outright, not silently create a NULL-TenantId row: the
+        // global tenant query filter (BaseDbContext.ApplyTenantFilterForEntity) treats
+        // TenantId == null as visible to every tenant, so a null-tenant StaffMember would leak
+        // cross-tenant. _currentUser.TenantId is left unset here, so it defaults to null.
         var identityUserId = Guid.NewGuid();
-        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("enc-id");
         _idEncryption.TryDecrypt("encrypted-identity-id").Returns(identityUserId);
-
-        Entity? captured = null;
-        await _repository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());
 
         var command = new CreateStaffMemberCommand("encrypted-identity-id", "Layla", "Haddad", "layla.haddad@academy.eg", "Head Coach", true);
 
@@ -194,10 +194,11 @@ public sealed class CreateStaffMemberCommandHandlerTests
         var result = await _handler.Handle(command, CancellationToken.None);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        captured.Should().NotBeNull();
-        captured!.IdentityUserId.Should().Be(identityUserId);
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
         await _adminReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
         await _userReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

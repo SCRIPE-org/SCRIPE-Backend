@@ -65,6 +65,7 @@ public sealed class CreateTeamCommandHandlerTests
     public async Task Handle_ShouldReturnValidationError_WhenDepartmentIdIsMalformed()
     {
         // Arrange
+        _currentUser.TenantId.Returns(Guid.NewGuid());
         var command = new CreateTeamCommand("Test Team", "not-a-valid-id");
         _idEncryption.TryDecrypt(command.DepartmentId).Returns((Guid?)null);
 
@@ -103,6 +104,29 @@ public sealed class CreateTeamCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
 
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnUnauthorized_WhenNoTenantContext()
+    {
+        // P0: a platform Super Admin with no tenant context previously fell through
+        // to TenantId = null on the created entity, which BaseDbContext's global
+        // tenant filter (TenantId == null OR TenantId == CurrentTenantId) then
+        // exposed to -- and made mutable by -- every tenant in the system.
+        _currentUser.TenantId.Returns((Guid?)null);
+
+        var command = new CreateTeamCommand("Test Team", "encrypted-department-id");
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
+
+        await _featureChecker.DidNotReceive().GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
         await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }

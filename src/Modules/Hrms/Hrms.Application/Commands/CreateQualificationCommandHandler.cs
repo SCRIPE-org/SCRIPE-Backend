@@ -39,6 +39,12 @@ public sealed class CreateQualificationCommandHandler : IRequestHandler<CreateQu
 
     public async Task<Result<string>> Handle(CreateQualificationCommand request, CancellationToken ct)
     {
+        var tenantId = _currentUser.TenantId;
+        if (!tenantId.HasValue)
+        {
+            return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
+        }
+
         // F-18: StaffMemberId is a cross-entity reference -- still a plain string, not yet a
         // Guid FK (the full string->Guid migration is a separate, larger work package). Decrypt
         // it and validate it names a real StaffMember belonging to the caller's own tenant via
@@ -66,7 +72,7 @@ public sealed class CreateQualificationCommandHandler : IRequestHandler<CreateQu
 
         var entity = new Qualification
         {
-            TenantId = _currentUser.TenantId,
+            TenantId = tenantId.Value,
             StaffMemberId = request.StaffMemberId,
             Title = request.Title,
             Institution = request.Institution,

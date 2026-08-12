@@ -40,10 +40,21 @@ public sealed class CreateStaffAssignmentCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnEncryptedId_WhenAssignmentIsCreatedSuccessfully()
     {
-        // Arrange -- no tenant context configured, so the StaffMemberId AND OrganizationUnitId
-        // existence/tenant checks are both skipped; only the format (TryDecrypt) gate applies.
-        _idEncryption.TryDecrypt("stf_1").Returns(Guid.NewGuid());
-        _idEncryption.TryDecrypt("site_9").Returns(Guid.NewGuid());
+        // Arrange
+        var tenantId = Guid.NewGuid();
+        var staffMemberId = Guid.NewGuid();
+        var organizationUnitId = Guid.NewGuid();
+        _currentUser.TenantId.Returns(tenantId);
+        // OrganizationUnitValidator.ExistsAsync is called with EffectiveTenantId, not
+        // TenantId directly -- both must be stubbed or the existence check resolves
+        // against a mismatched (null) tenant and this "happy path" test would 404.
+        _currentUser.EffectiveTenantId.Returns(tenantId);
+        _idEncryption.TryDecrypt("stf_1").Returns(staffMemberId);
+        _idEncryption.TryDecrypt("site_9").Returns(organizationUnitId);
+        _staffReader.GetByIdAsync(tenantId, staffMemberId, Arg.Any<CancellationToken>())
+            .Returns(new StaffSummary(staffMemberId, tenantId, "Test Staff", "test@example.com", true));
+        _entityExistence.ExistsAsync("organization.site", organizationUnitId, tenantId, Arg.Any<CancellationToken>())
+            .Returns(true);
         var command = new CreateStaffAssignmentCommand("stf_1", "site_9", "Primary", new DateTime(2025, 3, 1), null);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("enc-id");
 
@@ -97,6 +108,7 @@ public sealed class CreateStaffAssignmentCommandHandlerTests
     {
         // Arrange -- not a decryptable token at all (garbage/tampered input), so this must
         // fail closed before ever reaching the tenant-scoped reader check or the repository.
+        _currentUser.TenantId.Returns(Guid.NewGuid());
         _idEncryption.TryDecrypt("not-a-real-token").Returns((Guid?)null);
         var command = new CreateStaffAssignmentCommand("not-a-real-token", "site_9", "Primary", new DateTime(2025, 3, 1), null);
 
@@ -138,11 +150,13 @@ public sealed class CreateStaffAssignmentCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldSkipStaffMemberValidation_WhenNoTenantContext()
+    public async Task Handle_ShouldReturnUnauthorized_WhenNoTenantContext()
     {
-        // Arrange -- system-level creation (no tenant): no tenant context to validate the
-        // cross-entity reference against, so the pre-existing behavior (unvalidated
-        // assignment) is preserved rather than inventing new rules for this edge case.
+        // Arrange -- a platform Super Admin with no tenant context (no drill-down/impersonation
+        // into a tenant) must be rejected outright, not silently create a NULL-TenantId row: the
+        // global tenant query filter (BaseDbContext.ApplyTenantFilterForEntity) treats
+        // TenantId == null as visible to every tenant, so a null-tenant StaffAssignment would
+        // leak cross-tenant. _currentUser.TenantId is left unset here, so it defaults to null.
         var staffMemberId = Guid.NewGuid();
         _idEncryption.TryDecrypt("stf_1").Returns(staffMemberId);
         _idEncryption.TryDecrypt("site_9").Returns(Guid.NewGuid());
@@ -154,9 +168,12 @@ public sealed class CreateStaffAssignmentCommandHandlerTests
         var result = await _handler.Handle(command, CancellationToken.None);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
         await _staffReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
         await _entityExistence.DidNotReceiveWithAnyArgs().ExistsAsync(default!, default, default, default);
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -164,8 +181,13 @@ public sealed class CreateStaffAssignmentCommandHandlerTests
     {
         // Arrange -- StaffMemberId decrypts fine, but OrganizationUnitId doesn't -- must
         // fail closed before ever reaching the existence check or the repository.
-        _idEncryption.TryDecrypt("stf_1").Returns(Guid.NewGuid());
+        var tenantId = Guid.NewGuid();
+        var staffMemberId = Guid.NewGuid();
+        _currentUser.TenantId.Returns(tenantId);
+        _idEncryption.TryDecrypt("stf_1").Returns(staffMemberId);
         _idEncryption.TryDecrypt("not-a-real-token").Returns((Guid?)null);
+        _staffReader.GetByIdAsync(tenantId, staffMemberId, Arg.Any<CancellationToken>())
+            .Returns(new StaffSummary(staffMemberId, tenantId, "Test Staff", "test@example.com", true));
         var command = new CreateStaffAssignmentCommand(
             "stf_1", "not-a-real-token", "Primary", new DateTime(2025, 3, 1), null);
 

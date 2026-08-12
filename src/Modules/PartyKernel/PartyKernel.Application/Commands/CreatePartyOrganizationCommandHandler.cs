@@ -40,6 +40,16 @@ public sealed class CreatePartyOrganizationCommandHandler : IRequestHandler<Crea
 
     public async Task<Result<string>> Handle(CreatePartyOrganizationCommand request, CancellationToken ct)
     {
+        // Guard against a null tenant context (e.g. a platform Super Admin who hasn't drilled
+        // into/impersonated a tenant): BaseDbContext's global tenant query filter treats a NULL
+        // TenantId row as visible to every tenant, so skipping this turns a missing guard into
+        // a live cross-tenant leak. Must run before any entity construction.
+        var tenantId = _currentUser.TenantId;
+        if (!tenantId.HasValue)
+        {
+            return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
+        }
+
         var party = await _partyRepository.GetByIdAsync(request.PartyId, ct);
         if (party == null || party.IsDeleted)
         {
@@ -66,7 +76,7 @@ public sealed class CreatePartyOrganizationCommandHandler : IRequestHandler<Crea
 
         var entity = new PartyOrganization
         {
-            TenantId = _currentUser.TenantId,
+            TenantId = tenantId,
             PartyId = request.PartyId,
             LegalName = request.LegalName,
             TaxId = request.TaxId,

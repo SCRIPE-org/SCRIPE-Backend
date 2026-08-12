@@ -39,6 +39,17 @@ public sealed class CreateMergeCandidateCommandHandler : IRequestHandler<CreateM
 
     public async Task<Result<string>> Handle(CreateMergeCandidateCommand request, CancellationToken ct)
     {
+        // Guard against a null tenant context (e.g. a platform Super Admin who hasn't drilled
+        // into/impersonated a tenant): BaseDbContext's global tenant query filter treats a NULL
+        // TenantId row as visible to every tenant, so skipping this turns a missing guard into
+        // a live cross-tenant leak. Must run before any entity construction (and before any
+        // other logic in this method).
+        var tenantId = _currentUser.TenantId;
+        if (!tenantId.HasValue)
+        {
+            return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
+        }
+
         // Self-reference guard: a party can never be recorded as its own merge duplicate.
         // Checked before any DB round trip, same ordering as the analogous fallback
         // self-reference guard in UpdateEditionCommandHandler.
@@ -63,7 +74,7 @@ public sealed class CreateMergeCandidateCommandHandler : IRequestHandler<CreateM
 
         var entity = new MergeCandidate
         {
-            TenantId = _currentUser.TenantId,
+            TenantId = tenantId,
             PrimaryPartyId = request.PrimaryPartyId,
             DuplicatePartyId = request.DuplicatePartyId,
             Status = request.Status,

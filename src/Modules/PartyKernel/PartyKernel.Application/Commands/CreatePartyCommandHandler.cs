@@ -45,6 +45,18 @@ public sealed class CreatePartyCommandHandler : IRequestHandler<CreatePartyComma
 
     public async Task<Result<string>> Handle(CreatePartyCommand request, CancellationToken ct)
     {
+        // Guard against a null tenant context (e.g. a platform Super Admin who hasn't drilled
+        // into/impersonated a tenant): BaseDbContext's global tenant query filter treats a NULL
+        // TenantId row as visible to every tenant, so skipping this turns a missing guard into
+        // a live cross-tenant leak. Must run before any entity construction. This also closes
+        // the quota-check bug below: the party-limit feature check for a no-tenant caller
+        // previously fell back to Guid.Empty and always rejected on the feature's default
+        // limit of 0 — that code is now unreachable for a no-tenant caller.
+        if (!_currentUser.TenantId.HasValue)
+        {
+            return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
+        }
+
         var tenantId = _currentUser.TenantId ?? Guid.Empty;
         var maxParties = await _featureChecker.GetLimitAsync(tenantId, "PartyKernel.Parties.MaxPerTenant", ct);
         if (maxParties >= 0)
