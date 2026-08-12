@@ -106,7 +106,7 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(50)")
                         .HasColumnName("report_type");
 
-                    b.Property<Guid>("TenantId")
+                    b.Property<Guid?>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
 
@@ -633,7 +633,7 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("integer")
                         .HasColumnName("subject_type");
 
-                    b.Property<Guid>("TenantId")
+                    b.Property<Guid?>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
 

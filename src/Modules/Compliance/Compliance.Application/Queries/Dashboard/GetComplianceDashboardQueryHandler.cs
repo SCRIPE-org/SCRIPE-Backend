@@ -14,7 +14,8 @@ public sealed class GetComplianceDashboardQueryHandler(
     IDataSubjectRequestRepository dsrRepo,
     IConsentSnapshotRepository snapshotRepo,
     IRegulationProfileRepository regulationRepo,
-    IIdEncryptionService enc
+    IIdEncryptionService enc,
+    ITenantInfoResolver tenantInfoResolver
 ) : IRequestHandler<GetComplianceDashboardQuery, Result<ComplianceDashboardResponse>>
 {
     public async Task<Result<ComplianceDashboardResponse>> Handle(
@@ -60,16 +61,28 @@ public sealed class GetComplianceDashboardQueryHandler(
             .Select(r => new RegulationCoverageResponse(r.Code, r.Name, r.IsActive, 0))
             .ToList();
 
-        var recentDsrs = allDsrs
+        var recentDsrsSource = allDsrs
             .OrderByDescending(d => d.CreatedAt)
             .Take(10)
+            .ToList();
+
+        // Batch-resolve tenant names to avoid N+1 -- same pattern as GetDsrListQueryHandler.
+        // Rows with a null TenantId (platform-level/global DSRs) resolve to a null TenantName.
+        var recentTenantIds = recentDsrsSource
+            .Where(d => d.TenantId.HasValue).Select(d => d.TenantId!.Value).Distinct().ToList();
+        var recentTenantInfoMap = await tenantInfoResolver.GetByIdsAsync(recentTenantIds, ct);
+
+        var recentDsrs = recentDsrsSource
             .Select(dsr => new DsrListResponse(
                 enc.Encrypt(dsr.Id), dsr.SubjectEmail, dsr.SubjectType, dsr.RequestType, dsr.Status,
                 dsr.RegulationProfile?.Code ?? string.Empty, dsr.Deadline,
                 Math.Max(0, (int)(dsr.Deadline - DateTime.UtcNow).TotalDays),
                 (int)Math.Min(100, (DateTime.UtcNow - dsr.CreatedAt).TotalDays /
                     Math.Max(1, (dsr.Deadline - dsr.CreatedAt).TotalDays) * 100),
-                dsr.CreatedAt))
+                dsr.CreatedAt,
+                dsr.TenantId.HasValue
+                    ? recentTenantInfoMap.TryGetValue(dsr.TenantId.Value, out var info) ? info.Name : "Unknown"
+                    : null))
             .ToList();
 
         return Result.Success<ComplianceDashboardResponse>(new ComplianceDashboardResponse(

@@ -106,7 +106,7 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(50)")
                         .HasColumnName("REPORT_TYPE");
 
-                    b.Property<Guid>("TenantId")
+                    b.Property<Guid?>("TenantId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("TENANT_ID");
 
@@ -634,7 +634,7 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("SUBJECT_TYPE");
 
-                    b.Property<Guid>("TenantId")
+                    b.Property<Guid?>("TenantId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("TENANT_ID");
 

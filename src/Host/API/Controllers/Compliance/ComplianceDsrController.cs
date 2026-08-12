@@ -55,8 +55,10 @@ public class ComplianceDsrController(ISender mediator, ICurrentUser currentUser,
         [FromBody] SubmitDsrRequest request,
         CancellationToken ct = default)
     {
+        // No coalescing to Guid.Empty: a genuine platform-level caller (no TenantId) submits a
+        // real global DSR (see DataSubjectRequest.TenantId), not a fake Guid.Empty-tenant one.
         var command = new SubmitDsrCommand(
-            TenantId: currentUser.TenantId ?? Guid.Empty,
+            TenantId: currentUser.TenantId,
             SubjectType: request.SubjectType ?? SubjectType.Admin,
             SubjectId: request.SubjectId ?? currentUser.Id ?? Guid.Empty,
             SubjectEmail: request.SubjectEmail ?? currentUser.GetClaim("email") ?? string.Empty,
@@ -85,8 +87,9 @@ public class ComplianceDsrController(ISender mediator, ICurrentUser currentUser,
         // end users (client-facing JWT) have SubjectType.User.
         var subjectType = currentUser.IsAdmin ? SubjectType.Admin : SubjectType.User;
 
+        // No coalescing to Guid.Empty: see SubmitDsr above.
         var command = new SubmitDsrCommand(
-            TenantId: currentUser.TenantId ?? Guid.Empty,
+            TenantId: currentUser.TenantId,
             SubjectType: subjectType,
             SubjectId: currentUser.Id ?? Guid.Empty,
             SubjectEmail: currentUser.GetClaim("email") ?? currentUser.Username ?? string.Empty,

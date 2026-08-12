@@ -9,8 +9,13 @@ namespace Compliance.Application.Commands.Dsr;
 /// Command payload record used to execute state changes for submit dsr command.
 /// Contains fields such as TenantId, SubjectId, SubjectEmail, RegulationCode.
 /// </summary>
+/// <param name="TenantId">
+/// Null submits a platform-level/global DSR (see <see cref="Compliance.Domain.Entities.DataSubjectRequest.TenantId"/>).
+/// Only reachable by a genuine platform-level caller, since the feature-check pipeline behavior
+/// rejects any other no-tenant caller before this handler runs. Otherwise the submitting tenant.
+/// </param>
 public sealed record SubmitDsrCommand(
-    Guid TenantId,
+    Guid? TenantId,
     SubjectType SubjectType,
     Guid SubjectId,
     string SubjectEmail,

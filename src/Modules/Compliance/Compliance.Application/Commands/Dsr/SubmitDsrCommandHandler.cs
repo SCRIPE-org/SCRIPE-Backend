@@ -21,23 +21,35 @@ public sealed class SubmitDsrCommandHandler(
 {
     public async Task<Result<string>> Handle(SubmitDsrCommand request, CancellationToken ct)
     {
-        var limit = await featureChecker.GetLimitAsync(
-            request.TenantId,
-            "Compliance.Dsr.MaxActivePerTenant",
-            ct
-        );
-        if (limit >= 0)
+        // Per-tenant quota only applies when there IS a tenant: a platform/system principal (no
+        // TenantId -- only reachable here as a genuine platform-level caller, since the
+        // feature-check pipeline behavior rejects any other no-tenant caller) is submitting a
+        // GLOBAL DSR, not consuming any one tenant's quota, so Compliance.Dsr.MaxActivePerTenant
+        // doesn't apply to it at all -- mirrors CreateRetentionPolicyCommandHandler. Previously
+        // this coalesced the no-tenant case to a fake Guid.Empty "tenant" at the controller
+        // boundary and checked the quota against THAT, so every no-tenant caller platform-wide
+        // shared one fake quota bucket -- and with the default limit of 0, every global DSR
+        // submission was rejected outright.
+        if (request.TenantId is { } tenantId)
         {
-            var activeCount = await dsrRepo.CountAsync(x => x.TenantId == request.TenantId
-                && x.Status != DsrStatus.Completed
-                && x.Status != DsrStatus.Rejected
-                && x.Status != DsrStatus.Cancelled, ct);
-            if (activeCount >= limit)
+            var limit = await featureChecker.GetLimitAsync(
+                tenantId,
+                "Compliance.Dsr.MaxActivePerTenant",
+                ct
+            );
+            if (limit >= 0)
             {
-                return Error.Validation(
-                    ErrorCodes.QuotaExceeded,
-                    $"Maximum active DSR requests limit reached ({limit})."
-                );
+                var activeCount = await dsrRepo.CountAsync(x => x.TenantId == tenantId
+                    && x.Status != DsrStatus.Completed
+                    && x.Status != DsrStatus.Rejected
+                    && x.Status != DsrStatus.Cancelled, ct);
+                if (activeCount >= limit)
+                {
+                    return Error.Validation(
+                        ErrorCodes.QuotaExceeded,
+                        $"Maximum active DSR requests limit reached ({limit})."
+                    );
+                }
             }
         }
 

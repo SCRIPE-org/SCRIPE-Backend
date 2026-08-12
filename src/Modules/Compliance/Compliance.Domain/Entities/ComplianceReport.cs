@@ -8,7 +8,14 @@ namespace Compliance.Domain.Entities;
 /// </summary>
 public class ComplianceReport : AuditableEntity<Guid>
 {
-    public Guid TenantId { get; set; }
+    /// <summary>
+    /// Null means a platform-level/global report, covering every tenant (e.g. "DSR handling
+    /// across every tenant this quarter") -- a genuine compliance-officer scenario, not
+    /// tenant-scoped like most entities. Visible to every tenant via the tenant filter's null
+    /// disjunct (see BaseDbContext.ApplyTenantFilters). Only reachable as a real record via a
+    /// genuine platform-level caller (see GenerateComplianceReportCommandHandler).
+    /// </summary>
+    public Guid? TenantId { get; set; }
 
     /// <summary>Report type: "ComplianceSummary", "ConsentAudit", "DsrLog", "RetentionStatus".</summary>
     [Required, MaxLength(100)]

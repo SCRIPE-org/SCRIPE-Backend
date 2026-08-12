@@ -11,7 +11,8 @@ namespace Compliance.Application.Queries.Reports;
 /// </summary>
 public sealed class GetComplianceReportByIdQueryHandler(
     IComplianceReportRepository reportRepo,
-    IIdEncryptionService enc
+    IIdEncryptionService enc,
+    ITenantInfoResolver tenantInfoResolver
 ) : IRequestHandler<GetComplianceReportByIdQuery, Result<ComplianceReportResponse>>
 {
     public async Task<Result<ComplianceReportResponse>> Handle(
@@ -20,6 +21,14 @@ public sealed class GetComplianceReportByIdQueryHandler(
         var report = await reportRepo.GetByIdAsync(request.Id, ct);
         if (report is null)
             return Result.Failure<ComplianceReportResponse>(Error.NotFound("Report not found"));
+
+        // Null TenantId (platform-level/global report) resolves to a null TenantName.
+        string? tenantName = null;
+        if (report.TenantId is { } tenantId)
+        {
+            var info = await tenantInfoResolver.GetByIdAsync(tenantId, ct);
+            tenantName = info?.Name ?? "Unknown";
+        }
 
         return Result.Success(new ComplianceReportResponse(
             enc.Encrypt(report.Id),
@@ -31,7 +40,8 @@ public sealed class GetComplianceReportByIdQueryHandler(
             report.FileUrl,
             report.FileSizeBytes,
             report.IsReady,
-            report.GeneratedAt
+            report.GeneratedAt,
+            tenantName
         ));
     }
 }

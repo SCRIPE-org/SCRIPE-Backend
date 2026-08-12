@@ -37,7 +37,11 @@ public class ComplianceReportsController(ISender mediator, ICurrentUser currentU
         CancellationToken ct = default)
     {
         pageSize = Math.Min(pageSize, 100);
-        var tenantId = currentUser.TenantId ?? Guid.Empty;
+        // Cross-tenant by design: Super Admin passes null to see every tenant's reports (plus
+        // platform-level ones) -- same pattern as ComplianceDsrController.GetDsrList /
+        // ComplianceDashboardController.GetDashboard. Previously this coalesced a Super Admin's
+        // missing TenantId to Guid.Empty, which matched no report's TenantId at all.
+        var tenantId = currentUser.IsSuperAdmin ? (Guid?)null : currentUser.TenantId;
         var result = await mediator.Send(new GetComplianceReportsQuery(tenantId, page, pageSize), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
@@ -96,7 +100,9 @@ public class ComplianceReportsController(ISender mediator, ICurrentUser currentU
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> GenerateReport([FromBody] GenerateReportRequest request, CancellationToken ct)
     {
-        var tenantId = currentUser.TenantId ?? Guid.Empty;
+        // No coalescing to Guid.Empty: a genuine platform-level caller (no TenantId) generates a
+        // real global report (see ComplianceReport.TenantId), not a fake Guid.Empty-tenant one.
+        var tenantId = currentUser.TenantId;
         var command = new GenerateComplianceReportCommand(
             tenantId, request.ReportType, request.RegulationCode,
             request.PeriodStart, request.PeriodEnd);

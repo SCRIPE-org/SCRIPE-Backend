@@ -106,7 +106,7 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(50)")
                         .HasColumnName("ReportType");
 
-                    b.Property<Guid>("TenantId")
+                    b.Property<Guid?>("TenantId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("TenantId");
 
@@ -634,7 +634,7 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                         .HasColumnType("int")
                         .HasColumnName("SubjectType");
 
-                    b.Property<Guid>("TenantId")
+                    b.Property<Guid?>("TenantId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("TenantId");
 

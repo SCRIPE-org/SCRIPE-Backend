@@ -9,7 +9,18 @@ namespace Compliance.Domain.Entities;
 /// </summary>
 public class DataSubjectRequest : AuditableEntity<Guid>
 {
-    public Guid TenantId { get; set; }
+    /// <summary>
+    /// Null means a platform-level/global DSR, spanning every tenant the data subject has
+    /// interacted with (e.g. "export all my data across every tenant I've used") -- a genuine
+    /// GDPR Art. 15/17 scenario, not tenant-scoped like most entities. Visible to every tenant
+    /// via the tenant filter's null disjunct (see BaseDbContext.ApplyTenantFilters). Only
+    /// reachable as a real record via a genuine platform-level caller (see
+    /// SubmitDsrCommandHandler); the actual export/erasure execution (DsrExecutionJob) already
+    /// operates purely by SubjectId/SubjectType across all tenants regardless of this field --
+    /// TenantId here is a workflow/ownership attribute (which admin queue/quota this ticket
+    /// belongs to), not a data-scoping parameter for the DSR's own execution.
+    /// </summary>
+    public Guid? TenantId { get; set; }
 
     public SubjectType SubjectType { get; set; }
 

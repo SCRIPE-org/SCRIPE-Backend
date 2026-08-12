@@ -95,6 +95,13 @@ public record ReviewDsrRequest(
 /// <summary>
 /// Defines utility methods and parameters for the Dsr List Response component within the identity, billing, or system layers.
 /// </summary>
+/// <param name="TenantName">
+/// Resolved tenant display name, or null when this is a platform-level/global DSR (see
+/// <see cref="Compliance.Domain.Entities.DataSubjectRequest.TenantId"/>). Needed because the
+/// Compliance module's DSR list is cross-tenant by design (Super Admin sees every tenant's rows
+/// via a null tenant filter) -- without this, a cross-tenant list is unusable: there is no way
+/// to tell which tenant (or "platform-level, no tenant") a given row belongs to.
+/// </param>
 public record DsrListResponse(
     string Id,
     string SubjectEmail,
@@ -105,7 +112,8 @@ public record DsrListResponse(
     DateTime Deadline,
     int DaysRemaining,
     int SlaPercent,
-    DateTime CreatedAt
+    DateTime CreatedAt,
+    string? TenantName
 );
 
 /// <summary>
@@ -255,6 +263,13 @@ public record DataInventoryItemResponse(
 /// <summary>
 /// Defines utility methods and parameters for the Compliance Report Response component within the identity, billing, or system layers.
 /// </summary>
+/// <param name="TenantName">
+/// Resolved tenant display name, or null when this is a platform-level/global report (see
+/// <see cref="Compliance.Domain.Entities.ComplianceReport.TenantId"/>). Needed because the
+/// Compliance module's report list is cross-tenant by design -- without this, a cross-tenant
+/// list is unusable: there is no way to tell which tenant (or "platform-level, no tenant") a
+/// given row belongs to.
+/// </param>
 public record ComplianceReportResponse(
     string Id,
     string ReportType,
@@ -265,7 +280,8 @@ public record ComplianceReportResponse(
     string? FileUrl,
     long? FileSizeBytes,
     bool IsReady,
-    DateTime? GeneratedAt
+    DateTime? GeneratedAt,
+    string? TenantName
 );
 
 /// <summary>
