@@ -124,13 +124,26 @@ public sealed class SendManualEmailCommandHandler : IRequestHandler<SendManualEm
         if (!_currentUser.IsAuthenticated || _currentUser.Id == null)
             return Error.Forbidden(_l["email.mustBeAuthenticated"]);
 
+        // A platform-level caller with no tenant context (e.g. an unimpersonated Super Admin) has
+        // no per-day identity to rate-limit against, and SentEmailLog.TenantId carries no
+        // documented global/system-row design (just "Tenant scoping ID") the way e.g.
+        // CustomField.TenantId does -- so reject cleanly up front instead of silently coalescing
+        // to Guid.Empty for the quota check below. That coalesce previously made every no-tenant
+        // caller platform-wide share one fake Guid.Empty quota bucket checked against the default
+        // limit of 0, so it unconditionally rejected (0 >= 0 is always true) instead of signaling
+        // why. Must run before any entity construction.
+        var tenantId = _currentUser.TenantId;
+        if (!tenantId.HasValue)
+        {
+            return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
+        }
+
         // Quota check: daily manual email limit (Communication.ManualEmails.MaxPerDay). This was
         // previously only enforced by the dead Communication.Application.Commands.Send vertical,
         // never on this live send path — any tenant could send unlimited manual emails regardless
         // of their edition's configured cap.
-        var quotaTenantId = _currentUser.TenantId ?? Guid.Empty;
         var maxEmailsPerDay = await _featureChecker.GetLimitAsync(
-            quotaTenantId,
+            tenantId.Value,
             "Communication.ManualEmails.MaxPerDay",
             cancellationToken
         );
@@ -138,7 +151,7 @@ public sealed class SendManualEmailCommandHandler : IRequestHandler<SendManualEm
         {
             var startOfDay = DateTime.UtcNow.Date;
             var sentTodayCount = await _logRepo.CountAsync(
-                x => x.TenantId == quotaTenantId && x.CreatedAt >= startOfDay && !x.IsDeleted,
+                x => x.TenantId == tenantId.Value && x.CreatedAt >= startOfDay && !x.IsDeleted,
                 cancellationToken
             );
             if (sentTodayCount >= maxEmailsPerDay)

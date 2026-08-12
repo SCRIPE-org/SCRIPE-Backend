@@ -133,4 +133,24 @@ public sealed class SendManualEmailQuotaTests
         var otherTenantRow = new SentEmailLog { TenantId = Guid.NewGuid(), CreatedAt = DateTime.UtcNow, IsDeleted = false };
         return compiled(ownRow) && !compiled(otherTenantRow);
     }
+
+    /// <summary>
+    /// A no-tenant caller (e.g. an unimpersonated platform Super Admin) used to coalesce to
+    /// Guid.Empty for the quota check, which -- against the default MaxPerDay limit of 0 --
+    /// always rejected with a misleading "quota exceeded" message instead of signaling that a
+    /// tenant context is actually required. It must now be rejected cleanly and immediately,
+    /// before the quota is even checked and before any SentEmailLog is persisted.
+    /// </summary>
+    [Fact]
+    public async Task Handle_RejectsCleanly_WhenNoTenantContext_BeforeCheckingQuotaOrPersisting()
+    {
+        _currentUser.TenantId.Returns((Guid?)null);
+
+        var result = await CreateHandler().Handle(Command(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
+        await _featureChecker.DidNotReceiveWithAnyArgs().GetLimitAsync(default, default!, default);
+        await _logRepo.DidNotReceive().AddAsync(Arg.Any<SentEmailLog>(), Arg.Any<CancellationToken>());
+    }
 }

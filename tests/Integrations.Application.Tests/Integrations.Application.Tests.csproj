@@ -27,6 +27,10 @@
     <ProjectReference Include="..\..\src\Core\Core.Application\Core.Application.csproj" />
     <ProjectReference Include="..\..\src\Modules\Integrations\Integrations.Application\Integrations.Application.csproj" />
     <ProjectReference Include="..\TestCommon\TestCommon.csproj" />
+    <!-- Host/API reference exists solely to unit-test IntegrationsController's tenant-guard
+         helper in isolation (no DI/hosting, no Testcontainers), matching the same pattern used
+         by CustomFields.Application.Tests. See Controllers/IntegrationsControllerTenantGuardTests.cs. -->
+    <ProjectReference Include="..\..\src\Host\API\API.csproj" />
   </ItemGroup>
 
 </Project>

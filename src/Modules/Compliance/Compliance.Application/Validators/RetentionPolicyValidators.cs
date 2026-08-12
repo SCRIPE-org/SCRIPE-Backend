@@ -16,8 +16,13 @@ public class CreateRetentionPolicyCommandValidator : AbstractValidator<CreateRet
 {
     public CreateRetentionPolicyCommandValidator()
     {
-        RuleFor(x => x.TenantId)
-            .NotEmpty().WithMessage("Tenant ID is required.");
+        // TenantId is intentionally unvalidated here: null is a legitimate request for a
+        // global/system-level template (RetentionPolicy.TenantId), reachable only by a genuine
+        // platform-level caller since the feature-check pipeline behavior rejects any other
+        // no-tenant caller upstream. A NotEmpty() rule on this nullable field would reject that
+        // null before the handler's Pattern-B quota skip ever runs, re-breaking the fix. The
+        // field is never client-supplied (the controller derives it from the authenticated
+        // context), so there is no untrusted input to validate here.
 
         RuleFor(x => x.Name)
             .NotEmpty().WithMessage("Policy name is required.")

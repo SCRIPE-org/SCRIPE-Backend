@@ -4,6 +4,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Infrastructure.Architecture;
 using Integrations.Application.Commands;
 using Integrations.Application.DTOs;
@@ -33,6 +34,30 @@ public class IntegrationsController : ControllerBase
     {
         _mediator = mediator;
         _currentUser = currentUser;
+    }
+
+    /// <summary>
+    /// Resolves the current request's tenant for the ApiKey endpoints below, or produces the
+    /// error response to return immediately when there is none. <c>ApiKey.TenantId</c> is
+    /// non-nullable and this module has no global/system-row design for API keys, so a caller
+    /// with no tenant context (e.g. a platform Super Admin who hasn't drilled into/impersonated
+    /// a tenant) must be rejected cleanly instead of silently coalescing to <see cref="Guid.Empty"/>
+    /// -- which for Create would persist a data-integrity-junk row against a nonexistent tenant,
+    /// and for every other action would just silently return not-found/empty against a
+    /// nonexistent tenant with no signal to the caller about why.
+    /// </summary>
+    /// <param name="tenantId">The resolved tenant when this returns null.</param>
+    /// <returns>Null when a tenant context was resolved; otherwise the error <see cref="IActionResult"/> to return immediately.</returns>
+    private IActionResult? TryGetTenantId(out Guid tenantId)
+    {
+        if (_currentUser.TenantId is { } id)
+        {
+            tenantId = id;
+            return null;
+        }
+
+        tenantId = Guid.Empty;
+        return this.ErrorResult(Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required."));
     }
 
     /// <summary>
@@ -155,7 +180,11 @@ public class IntegrationsController : ControllerBase
     )
     {
         pageSize = Math.Min(pageSize, 100);
-        var tenantId = _currentUser.TenantId ?? Guid.Empty;
+        if (TryGetTenantId(out var tenantId) is { } error)
+        {
+            return error;
+        }
+
         var query = new GetApiKeysQuery(tenantId, page, pageSize);
         var result = await _mediator.Send(query, ct);
 
@@ -174,7 +203,11 @@ public class IntegrationsController : ControllerBase
         CancellationToken ct = default
     )
     {
-        var tenantId = _currentUser.TenantId ?? Guid.Empty;
+        if (TryGetTenantId(out var tenantId) is { } error)
+        {
+            return error;
+        }
+
         var command = new CreateApiKeyCommand(
             tenantId,
             request.Name,
@@ -202,7 +235,11 @@ public class IntegrationsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> RevokeApiKey(string id, CancellationToken ct = default)
     {
-        var tenantId = _currentUser.TenantId ?? Guid.Empty;
+        if (TryGetTenantId(out var tenantId) is { } error)
+        {
+            return error;
+        }
+
         var command = new RevokeApiKeyCommand(tenantId, id);
         var result = await _mediator.Send(command, ct);
 
@@ -221,7 +258,11 @@ public class IntegrationsController : ControllerBase
         CancellationToken ct = default
     )
     {
-        var tenantId = _currentUser.TenantId ?? Guid.Empty;
+        if (TryGetTenantId(out var tenantId) is { } error)
+        {
+            return error;
+        }
+
         var command = new DeleteApiKeyCommand(id, tenantId);
         var result = await _mediator.Send(command, ct);
 
@@ -237,7 +278,11 @@ public class IntegrationsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetApiKey(string id, CancellationToken ct = default)
     {
-        var tenantId = _currentUser.TenantId ?? Guid.Empty;
+        if (TryGetTenantId(out var tenantId) is { } error)
+        {
+            return error;
+        }
+
         var query = new GetApiKeyByIdQuery(id, tenantId);
         var result = await _mediator.Send(query, ct);
 
@@ -258,7 +303,11 @@ public class IntegrationsController : ControllerBase
         CancellationToken ct = default
     )
     {
-        var tenantId = _currentUser.TenantId ?? Guid.Empty;
+        if (TryGetTenantId(out var tenantId) is { } error)
+        {
+            return error;
+        }
+
         var userId = _currentUser.Id?.ToString() ?? string.Empty;
         var userName = _currentUser.Username ?? string.Empty;
 
@@ -293,7 +342,11 @@ public class IntegrationsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> RotateApiKey(string id, CancellationToken ct = default)
     {
-        var tenantId = _currentUser.TenantId ?? Guid.Empty;
+        if (TryGetTenantId(out var tenantId) is { } error)
+        {
+            return error;
+        }
+
         var command = new RotateApiKeyCommand(id, tenantId);
         var result = await _mediator.Send(command, ct);
 
@@ -309,7 +362,11 @@ public class IntegrationsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetApiKeyStats(string id, CancellationToken ct = default)
     {
-        var tenantId = _currentUser.TenantId ?? Guid.Empty;
+        if (TryGetTenantId(out var tenantId) is { } error)
+        {
+            return error;
+        }
+
         var query = new GetApiKeyStatsQuery(id, tenantId);
         var result = await _mediator.Send(query, ct);
 
@@ -338,7 +395,11 @@ public class IntegrationsController : ControllerBase
         var end = endDate ?? now;
         var gran = granularity == "daily" ? ChartGranularity.Daily : ChartGranularity.Hourly;
 
-        var tenantId = _currentUser.TenantId ?? Guid.Empty;
+        if (TryGetTenantId(out var tenantId) is { } error)
+        {
+            return error;
+        }
+
         var query = new GetApiKeyChartDataQuery(
             id,
             tenantId,
@@ -375,7 +436,11 @@ public class IntegrationsController : ControllerBase
     )
     {
         pageSize = Math.Min(pageSize, 100);
-        var tenantId = _currentUser.TenantId ?? Guid.Empty;
+        if (TryGetTenantId(out var tenantId) is { } error)
+        {
+            return error;
+        }
+
         var query = new GetApiKeyActivityQuery(
             id,
             tenantId,

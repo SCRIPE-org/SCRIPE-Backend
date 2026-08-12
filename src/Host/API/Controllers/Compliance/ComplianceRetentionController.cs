@@ -82,9 +82,11 @@ public class ComplianceRetentionController(ISender mediator, ICurrentUser curren
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> CreateRetentionPolicy([FromBody] CreateRetentionPolicyRequest request, CancellationToken ct)
     {
-        var tenantId = currentUser.TenantId ?? Guid.Empty;
+        // Not coalesced to Guid.Empty: null here is a legitimate global-template request from a
+        // platform-level caller (see CreateRetentionPolicyCommandHandler's Pattern-B quota skip).
+        // The feature-check pipeline behavior already rejects any other no-tenant caller upstream.
         var command = new global::Compliance.Application.Commands.Retention.CreateRetentionPolicyCommand(
-            tenantId, request.Category, request.Name, request.Description,
+            currentUser.TenantId, request.Category, request.Name, request.Description,
             request.RetentionDays, request.ExpiryAction, request.IsActive);
         var result = await mediator.Send(command, ct);
         return result.IsSuccess ? Ok(idEnc.Encrypt(result.Value)) : this.ErrorResult(result.Error);
