@@ -129,6 +129,25 @@ public sealed class CreateCustomFieldCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_ShouldReturnValidation_WhenTenantQuotaIsExceeded()
+    {
+        // No existing test exercises the actual "quota exceeded" branch for a real tenant --
+        // prior coverage only proves the check is skipped for no-tenant (global) callers.
+        var tenantId = Guid.NewGuid();
+        _entityTypes.IsRegistered("party.person").Returns(true);
+        _currentUser.TenantId.Returns(tenantId);
+        _featureChecker.GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(5);
+        _repository.CountAsync(Arg.Any<System.Linq.Expressions.Expression<Func<Entity, bool>>>(), Arg.Any<CancellationToken>())
+            .Returns(5);
+
+        var result = await _handler.Handle(ValidCommand(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task Handle_ShouldReturnConflict_WhenKeyAlreadyExists()
     {
         _entityTypes.IsRegistered("party.person").Returns(true);

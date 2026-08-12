@@ -79,4 +79,33 @@ public sealed class GetMyMenuQueryHandlerTests
         result.Value.WorkspaceGroups.Should().ContainSingle(g => g.WorkspaceKey == workspace.Key)
             .Which.IsLocked.Should().BeTrue();
     }
+
+    [Fact]
+    public async Task Handle_ReturnsEmpty_WhenJitFetchingModuleWorkspace_AndSuperAdminHasNoTenantContext()
+    {
+        // Regression test for JIT Check 1 (request.WorkspaceKey set): a platform SuperAdmin
+        // who hasn't drilled into a tenant must not be able to fetch a Module workspace's
+        // menu by requesting its key directly -- Module workspaces require tenant context
+        // regardless of role, with no SuperAdmin bypass on this gate.
+        var workspace = new Workspace
+        {
+            Id = Guid.NewGuid(),
+            Key = "hrms",
+            NameEn = "HRMS",
+            NameAr = "HRMS",
+            Type = WorkspaceType.Module,
+            ContextScope = WorkspaceContextScope.Both,
+            SortOrder = 0,
+        };
+        _workspaceRepository.GetByKeyAsync("hrms", Arg.Any<CancellationToken>())
+            .Returns(workspace);
+        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.TenantId.Returns((Guid?)null);
+
+        var result = await _handler.Handle(new GetMyMenuQuery(WorkspaceKey: "hrms"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.MenuItems.Should().BeEmpty();
+        result.Value.WorkspaceGroups.Should().BeEmpty();
+    }
 }

@@ -80,4 +80,47 @@ public sealed class GetMyRoutesQueryHandlerTests
         result.IsSuccess.Should().BeTrue();
         result.Value.Routes.Should().NotContain(route);
     }
+
+    [Fact]
+    public async Task Handle_ExcludesRoute_WhenSuperAdminHasNoTenantContext_AndItemRequiresTenantContext()
+    {
+        // Regression test: RequiresTenantContext/RequiresPlatformContext are now checked
+        // before the isSuperAdmin bypass in IsVisible, so a SuperAdmin with no tenant
+        // context must still lose a route whose MenuItem.RequiresTenantContext=true.
+        // Uses an Admin-type workspace (not Module) so the workspace-type filter can't
+        // account for the exclusion -- only the IsVisible ordering can.
+        const string route = "/catalog/items";
+        var workspace = new Workspace
+        {
+            Id = Guid.NewGuid(),
+            Key = "admin",
+            NameEn = "Admin",
+            NameAr = "Admin",
+            Type = WorkspaceType.Admin,
+            ContextScope = WorkspaceContextScope.Both,
+            SortOrder = 0,
+        };
+        var menuItem = new MenuItem
+        {
+            Id = Guid.NewGuid(),
+            Slug = "catalog-items",
+            NameEn = "Catalog Items",
+            NameAr = "عناصر الكتالوج",
+            Href = route,
+            Order = 0,
+            WorkspaceId = workspace.Id,
+            RequiresTenantContext = true,
+        };
+        _workspaceRepository.GetAllEnabledAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<Workspace> { workspace });
+        _menuItemRepository.GetAllActiveAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<MenuItem> { menuItem });
+        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.TenantId.Returns((Guid?)null);
+
+        var result = await _handler.Handle(new GetMyRoutesQuery(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Routes.Should().NotContain(route);
+    }
 }
