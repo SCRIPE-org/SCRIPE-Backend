@@ -273,6 +273,7 @@
             "insufficientPriority": "Cannot create a role with priority {priority}. Your minimum priority is {minPriority}",
             "insufficientPermissions": "Insufficient permissions to create global roles",
             "permissionEscalation": "Cannot assign permission '{permission}' that you do not have",
+            "platformOnlyPermissionOnTenantRole": "Cannot assign platform-only permission '{permission}' to a tenant-scoped role",
             "fallbackMustBeSameTenant": "Fallback role must be in the same tenant",
             "cannotDeleteWithAdmins": "Cannot delete role with {count} assigned admin(s). Provide a fallback role to transfer admins before deletion",
             "protectedRoleExclusive": "The SYSTEM_SUPER_ADMIN role can only be assigned to the protected system administrator"

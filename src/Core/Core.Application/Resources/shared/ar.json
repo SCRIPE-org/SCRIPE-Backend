@@ -273,6 +273,7 @@
             "insufficientPriority": "لا يمكن إنشاء دور بأولوية {priority}. أقل أولوية لديك هي {minPriority}",
             "insufficientPermissions": "صلاحيات غير كافية لإنشاء أدوار عامة",
             "permissionEscalation": "لا يمكن تعيين الصلاحية '{permission}' التي لا تملكها",
+            "platformOnlyPermissionOnTenantRole": "لا يمكن تعيين الصلاحية '{permission}' الخاصة بالمنصة فقط لدور مرتبط بمستأجر",
             "fallbackMustBeSameTenant": "الدور البديل يجب أن يكون في نفس المستأجر",
             "cannotDeleteWithAdmins": "لا يمكن حذف الدور مع وجود {count} مشرف(ين) مُعيَّن(ين). حدد دوراً بديلاً لنقل المشرفين قبل الحذف",
             "protectedRoleExclusive": "دور SYSTEM_SUPER_ADMIN يمكن تعيينه فقط لمدير النظام المحمي"

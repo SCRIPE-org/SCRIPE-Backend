@@ -502,7 +502,8 @@ public sealed class IdentityPermissionProvider : IModulePermissionProvider
                 "View System Dashboard",
                 "عرض لوحة التحكم الشاملة",
                 "Dashboard",
-                RequiredFeature: "Identity.Dashboard.ExportReports.Enabled"
+                RequiredFeature: "Identity.Dashboard.ExportReports.Enabled",
+                PlatformOnly: true
             ),
             // ═══ SECURITY MONITORING (2 permissions) ═══
             new PermissionDefinition(
@@ -565,7 +566,8 @@ public sealed class IdentityPermissionProvider : IModulePermissionProvider
                 "System Impersonation",
                 "انتحال صفة النظام",
                 "System Management",
-                RequiredFeature: "Identity.Impersonation.Enabled"
+                RequiredFeature: "Identity.Impersonation.Enabled",
+                PlatformOnly: true
             ),
             new PermissionDefinition(
                 "system",
@@ -575,7 +577,8 @@ public sealed class IdentityPermissionProvider : IModulePermissionProvider
                 "System Settings",
                 "إعدادات النظام",
                 "System Management",
-                RequiredFeature: "Tenancy.Settings.Enabled"
+                RequiredFeature: "Tenancy.Settings.Enabled",
+                PlatformOnly: true
             ),
             // ═══ TENANT SETTINGS (2 permissions) ═══
             new PermissionDefinition(
