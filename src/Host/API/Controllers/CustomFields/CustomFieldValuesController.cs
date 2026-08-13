@@ -67,6 +67,28 @@ public class CustomFieldValuesController : ControllerBase
     }
 
     /// <summary>
+    /// Active definitions (as column headers) plus every requested owner's
+    /// stored values, in one round trip -- backs a table's dynamic
+    /// custom-field columns for a page of rows. POST because the id list can
+    /// exceed a comfortable query-string length, not because this mutates
+    /// anything.
+    /// </summary>
+    [HttpPost("{entityTypeKey}/bulk")]
+    [ProducesResponseType(typeof(BulkEntityCustomFieldValuesResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> GetBulkValues(
+        string entityTypeKey,
+        [FromBody] BulkOwnerIdsRequest request,
+        CancellationToken ct = default)
+    {
+        var query = new GetBulkEntityCustomFieldValuesQuery(entityTypeKey, request.OwnerIds ?? []);
+        var result = await _mediator.Send(query, ct);
+
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
     /// Full-replace save of one owner record's custom-field values.
     /// </summary>
     [HttpPut("{entityTypeKey}/{ownerId}")]

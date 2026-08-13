@@ -21,6 +21,7 @@
       "forbiddenView": "لا تملك الإذن لعرض قيم الحقول المخصصة لهذا النوع من السجلات",
       "forbiddenUpdate": "لا تملك الإذن لتحديث قيم الحقول المخصصة لهذا النوع من السجلات",
       "invalidOwnerId": "معرّف السجل غير صالح",
+      "tooManyOwnerIds": "لا يمكن طلب القيم لأكثر من {max} سجل دفعة واحدة",
       "recordNotFound": "سجل {entityType} غير موجود",
       "required": "الحقل '{key}' مطلوب.",
       "selectInvalidOption": "'{value}' ليست ضمن الخيارات المسموح بها لـ '{key}'.",
