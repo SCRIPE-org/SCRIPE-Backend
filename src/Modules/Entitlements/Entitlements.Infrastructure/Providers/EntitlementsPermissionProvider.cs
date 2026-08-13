@@ -378,6 +378,19 @@ public sealed class EntitlementsPermissionProvider : IModulePermissionProvider
                 "إضافة أو تحديث بيانات اعتماد بوابة الدفع (Stripe, PayPal, Paymob) للمستأجر الخاص.",
                 "Configure Gateway", "تكوين بوابة الدفع",
                 "Tenant Payment Gateways", "Entitlements", "Entitlements.TenantGateways.Enabled"),
+            // NOTE: distinct from "configure" -- that action gates the real gateway
+            // credentials endpoint (ConfigureGateway, a full upsert). This one exists
+            // because Custom Fields' generic value-write gate hard-checks
+            // "{permissionResource}.update" for every registered entity type
+            // (SaveEntityCustomFieldValuesCommandHandler, design doc D5) -- without it,
+            // custom field values on a tenant's own payment gateway record could never
+            // be saved by anyone, since "update" was never a seeded action for this
+            // resource. Does not affect gateway credentials.
+            new("tenant_payment_gateways", "update",
+                "Update custom field values recorded against a tenant's own payment gateway (does not change gateway credentials -- use Configure for that).",
+                "تحديث قيم الحقول المخصصة المسجلة على بوابة دفع المستأجر الخاصة (لا يغيّر بيانات اعتماد البوابة، استخدم صلاحية التكوين لذلك).",
+                "Update Gateway Custom Fields", "تحديث الحقول المخصصة للبوابة",
+                "Tenant Payment Gateways", "Entitlements", "Entitlements.TenantGateways.Enabled"),
             new("tenant_payment_gateways", "verify",
                 "Test and verify payment gateway connection with live API calls.",
                 "اختبار والتحقق من اتصال بوابة الدفع عبر استدعاءات API المباشرة.",

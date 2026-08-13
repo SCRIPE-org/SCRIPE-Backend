@@ -1,15 +1,29 @@
+using Communication.Application;
+using Communication.Application.Services;
+using Compliance.Application;
+using Compliance.Application.Services;
 using Core.Application;
 using Core.Application.Abstractions;
 using Core.Application.Services;
+using Entitlements.Application;
+using Entitlements.Application.Services;
 using FacilityOperations.Application;
 using FacilityOperations.Application.Services;
 using FluentAssertions;
 using Hrms.Application.Services;
 using Identity.Application;
 using Identity.Application.Services;
+using Integrations.Application;
+using Integrations.Application.Services;
+using Marketplace.Application;
+using Marketplace.Application.Services;
+using Media.Application;
+using Media.Application.Services;
 using Microsoft.Extensions.DependencyInjection;
 using OrganizationCore.Application.Services;
 using PartyKernel.Application.Services;
+using Plugins.Application;
+using Plugins.Application.Services;
 using ResourceSchedulingBooking.Application;
 using ResourceSchedulingBooking.Application.Services;
 using WorkManagement.Application;
@@ -30,14 +44,15 @@ namespace API.IntegrationTests.Runtime;
 /// The type registry is built via the real Core.Application DI entry point plus each Phase
 /// 2B+ module's own Application-layer DI entry point -- CoreEntityTypeCatalog hard-codes the
 /// original 20 keys directly, but WorkManagement/FacilityOperations/ResourceSchedulingBooking/
-/// Identity each ship their own IEntityTypeCatalog and only self-register it via their own
-/// AddXApplication() (no database, no HTTP host, no Docker -- same lightweight pattern as
-/// <see cref="RuntimeArchitectureTests"/>; verified none of the 4 AddXApplication() calls below
-/// need IConfiguration or touch a DbContext -- that only happens one layer up, in each module's
-/// Infrastructure-layer AddXModule(), which this test deliberately never calls).
+/// Identity/Compliance/Integrations/Entitlements/Communication/Media/Marketplace/Plugins each
+/// ship their own IEntityTypeCatalog and only self-register it via their own AddXApplication()
+/// (no database, no HTTP host, no Docker -- same lightweight pattern as
+/// <see cref="RuntimeArchitectureTests"/>; verified none of the 11 AddXApplication() calls
+/// below need IConfiguration or touch a DbContext -- that only happens one layer up, in each
+/// module's Infrastructure-layer AddXModule(), which this test deliberately never calls).
 /// The checkers themselves are constructed directly with null repositories -- HandledKeys
 /// is populated from constructor-literal strings and never touches them, and DI-activating
-/// the real checkers here would require also standing up all 31 entities' Infrastructure-
+/// the real checkers here would require also standing up all 42 entities' Infrastructure-
 /// layer repositories (real DbContexts), which is exactly the live-database dependency this
 /// test is designed to avoid.
 /// </summary>
@@ -52,14 +67,21 @@ public sealed class EntityExistenceRegistryCompletenessTests
         // Each Phase 2B+ module ships its own IEntityTypeCatalog and self-registers it
         // via its own AddXApplication() -- without calling these too, registry.GetAll()
         // below could only ever return the original 20 keys, making
-        // EveryRegisteredEntityType_HasAnExistenceChecker vacuous for all 11 of this
-        // phase's new keys (a real typo in any of the 4 catalogs, e.g. "identity.admn",
+        // EveryRegisteredEntityType_HasAnExistenceChecker vacuous for all of this phase's
+        // new keys (a real typo in any of the catalogs, e.g. "identity.admn",
         // would silently pass). Application-layer only, deliberately not the
         // Infrastructure-layer AddXModule() -- no IConfiguration, no DbContext.
         services.AddWorkManagementApplication();
         services.AddFacilityOperationsApplication();
         services.AddResourceSchedulingBookingApplication();
         services.AddIdentityApplication();
+        services.AddComplianceApplication();
+        services.AddIntegrationsApplication();
+        services.AddEntitlementsApplication();
+        services.AddCommunicationApplication();
+        services.AddMediaApplication();
+        services.AddMarketplaceApplication();
+        services.AddPluginsApplication();
 
         using var provider = services.BuildServiceProvider();
         provider.InitializeEntityTypeCatalogs();
@@ -75,6 +97,13 @@ public sealed class EntityExistenceRegistryCompletenessTests
         new FacilityOperationsEntityExistenceChecker(null!, null!, null!),
         new ResourceSchedulingBookingEntityExistenceChecker(null!, null!, null!, null!),
         new IdentityEntityExistenceChecker(null!),
+        new ComplianceEntityExistenceChecker(null!, null!),
+        new IntegrationsEntityExistenceChecker(null!, null!),
+        new EntitlementsEntityExistenceChecker(null!, null!, null!, null!),
+        new CommunicationEntityExistenceChecker(null!),
+        new MediaEntityExistenceChecker(null!, null!),
+        new MarketplaceEntityExistenceChecker(null!),
+        new PluginsEntityExistenceChecker(null!),
     ];
 
     [Fact]

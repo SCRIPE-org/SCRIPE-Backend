@@ -1,5 +1,7 @@
 using System.Reflection;
 using AstraFlow.Mapper;
+using Core.Application.Abstractions;
+using Integrations.Application.Services;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Integrations.Application;
@@ -15,6 +17,10 @@ public static class DependencyInjection
     public static IServiceCollection AddIntegrationsApplication(
         this IServiceCollection services)
     {
+        // ── Entity-Type Registry (cross-module entity-type catalog) ────────────
+        services.AddSingleton<IEntityTypeCatalog, IntegrationsEntityTypeCatalog>();
+        services.AddScoped<IEntityExistenceChecker, IntegrationsEntityExistenceChecker>();
+
         return services;
     }
 

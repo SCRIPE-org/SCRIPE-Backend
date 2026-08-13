@@ -1,6 +1,7 @@
 using System.Reflection;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
+using Plugins.Application.Services;
 
 namespace Plugins.Application;
 
@@ -16,6 +17,11 @@ public static class DependencyInjection
     {
         services.AddSingleton<Core.Application.Abstractions.IWebhookEventCatalog, PluginsWebhookEventCatalog>();
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly);
+
+        // ── Entity-Type Registry (cross-module entity-type catalog) ────────────
+        services.AddSingleton<Core.Application.Abstractions.IEntityTypeCatalog, PluginsEntityTypeCatalog>();
+        services.AddScoped<Core.Application.Abstractions.IEntityExistenceChecker, PluginsEntityExistenceChecker>();
+
         return services;
     }
 

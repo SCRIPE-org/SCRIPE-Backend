@@ -1,5 +1,7 @@
 using System.Reflection;
 using AstraFlow.Mapper;
+using Core.Application.Abstractions;
+using Communication.Application.Services;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Communication.Application;
@@ -15,6 +17,9 @@ public static class DependencyInjection
     public static IServiceCollection AddCommunicationApplication(
         this IServiceCollection services)
     {
+        // ── Entity-Type Registry (cross-module entity-type catalog) ────────────
+        services.AddSingleton<IEntityTypeCatalog, CommunicationEntityTypeCatalog>();
+        services.AddScoped<IEntityExistenceChecker, CommunicationEntityExistenceChecker>();
 
         return services;
     }
