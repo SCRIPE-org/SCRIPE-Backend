@@ -17,13 +17,15 @@ namespace Compliance.Application.Services;
 /// </summary>
 public sealed class ComplianceEntityExistenceChecker(
     IDataSubjectRequestRepository dataSubjectRequests,
-    IRetentionPolicyRepository retentionPolicies
+    IRetentionPolicyRepository retentionPolicies,
+    IDataInventoryRepository dataInventoryItems
 ) : IEntityExistenceChecker
 {
     public IReadOnlyList<string> HandledKeys { get; } =
     [
         "compliance.dsr",
         "compliance.retention-policy",
+        "compliance.data-inventory",
     ];
 
     public async Task<bool> ExistsAsync(string entityTypeKey, Guid entityId, Guid? tenantId, CancellationToken ct)
@@ -32,6 +34,7 @@ public sealed class ComplianceEntityExistenceChecker(
         {
             "compliance.dsr" => await dataSubjectRequests.GetByIdAsync(entityId, ct) is not null,
             "compliance.retention-policy" => await retentionPolicies.GetByIdAsync(entityId, ct) is not null,
+            "compliance.data-inventory" => await dataInventoryItems.GetByIdAsync(entityId, ct) is not null,
             _ => false,
         };
     }

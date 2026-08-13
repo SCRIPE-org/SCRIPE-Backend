@@ -12,5 +12,6 @@ public sealed class PluginsEntityTypeCatalog : IEntityTypeCatalog
     public void Register(IEntityTypeRegistry registry)
     {
         registry.Register("plugins.installation", "Plugins", "Plugin Installation", "تثبيت الإضافة", "plugins_installed");
+        registry.Register("plugins.definition", "Plugins", "Plugin Definition", "تعريف الإضافة", "plugins_definition");
     }
 }

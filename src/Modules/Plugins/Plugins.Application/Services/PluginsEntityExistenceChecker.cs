@@ -10,18 +10,25 @@ namespace Plugins.Application.Services;
 /// already does the real enforcement. PluginInstallation.TenantId is non-nullable (simple
 /// case, no system-level/tenant-global rows to reason about). Same pattern as
 /// PartyKernelEntityExistenceChecker.
+/// PluginDefinition has no TenantId column at all -- it is a platform-level admin registry
+/// entity (view/create/update/delete gated purely by the plugins_definition permission, not
+/// tenant membership), so there is no ambient tenant filter to rely on and the tenantId
+/// parameter is simply unused for that key, same as IntegrationsEntityExistenceChecker's
+/// treatment of fully platform-scoped rows.
 /// </summary>
 public sealed class PluginsEntityExistenceChecker(
-    IPluginInstallationRepository installations
+    IPluginInstallationRepository installations,
+    IPluginDefinitionRepository definitions
 ) : IEntityExistenceChecker
 {
-    public IReadOnlyList<string> HandledKeys { get; } = ["plugins.installation"];
+    public IReadOnlyList<string> HandledKeys { get; } = ["plugins.installation", "plugins.definition"];
 
     public async Task<bool> ExistsAsync(string entityTypeKey, Guid entityId, Guid? tenantId, CancellationToken ct)
     {
         return entityTypeKey switch
         {
             "plugins.installation" => await installations.GetByIdAsync(entityId, ct) is not null,
+            "plugins.definition" => await definitions.GetByIdAsync(entityId, ct) is not null,
             _ => false,
         };
     }

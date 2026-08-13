@@ -3,12 +3,14 @@ using Core.Application.Abstractions;
 namespace Entitlements.Application;
 
 /// <summary>
-/// Registers Entitlements' 4 tenant-owned entity types (Tier 2 plan/subscription
-/// monetization data a tenant creates and manages for its own end-users -- not the
-/// platform-level Tier 1 Edition/Feature catalog, which is platform infrastructure,
-/// not tenant-owned business data, and stays unregistered by design). Ships its own
-/// catalog per the pattern CoreEntityTypeCatalog.cs documents for modules beyond the
-/// foundational three (OrganizationCore/PartyKernel/Hrms).
+/// Registers Entitlements' 7 entity types: the 4 tenant-owned Tier 2 plan/subscription
+/// monetization entities (data a tenant creates and manages for its own end-users), plus
+/// 3 platform-owned entities (leads CRM, onboarding questions, onboarding recommendation
+/// rules -- platform admin catalog data, not tenant business data). Not the platform-level
+/// Tier 1 Edition/Feature catalog, which is platform infrastructure, not custom-fields-
+/// eligible business data, and stays unregistered by design. Ships its own catalog per the
+/// pattern CoreEntityTypeCatalog.cs documents for modules beyond the foundational three
+/// (OrganizationCore/PartyKernel/Hrms).
 /// </summary>
 public sealed class EntitlementsEntityTypeCatalog : IEntityTypeCatalog
 {
@@ -18,5 +20,8 @@ public sealed class EntitlementsEntityTypeCatalog : IEntityTypeCatalog
         registry.Register("entitlements.tenant-feature-definition", "Entitlements", "Tenant Feature Definition", "تعريف ميزة المستأجر", "tenant_feature_definitions");
         registry.Register("entitlements.user-subscription", "Entitlements", "User Subscription", "اشتراك المستخدم", "user_subscriptions");
         registry.Register("entitlements.tenant-payment-gateway", "Entitlements", "Tenant Payment Gateway", "بوابة دفع المستأجر", "tenant_payment_gateways");
+        registry.Register("entitlements.lead", "Entitlements", "Lead", "عميل محتمل", "leads");
+        registry.Register("entitlements.onboarding-question", "Entitlements", "Onboarding Question", "سؤال الإعداد", "onboarding_questions");
+        registry.Register("entitlements.onboarding-rule", "Entitlements", "Onboarding Recommendation Rule", "قاعدة توصية الإعداد", "onboarding_rules");
     }
 }

@@ -44,9 +44,41 @@ public class IdentityEntityTypeCatalogTests
     }
 
     [Fact]
+    public void Register_AddsUserGroup_WithNonEmptyPermissionResource()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<IEntityTypeRegistry, Core.Application.Services.EntityTypeRegistry>();
+        var provider = services.BuildServiceProvider();
+        var registry = provider.GetRequiredService<IEntityTypeRegistry>();
+
+        new IdentityEntityTypeCatalog().Register(registry);
+
+        var item = registry.Get("identity.user-group");
+        Assert.NotNull(item);
+        Assert.Equal("Identity", item!.OwningModule);
+        Assert.Equal("user_groups", item.PermissionResource);
+    }
+
+    [Fact]
+    public void Register_AddsTheme_WithNonEmptyPermissionResource()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<IEntityTypeRegistry, Core.Application.Services.EntityTypeRegistry>();
+        var provider = services.BuildServiceProvider();
+        var registry = provider.GetRequiredService<IEntityTypeRegistry>();
+
+        new IdentityEntityTypeCatalog().Register(registry);
+
+        var item = registry.Get("identity.theme");
+        Assert.NotNull(item);
+        Assert.Equal("Identity", item!.OwningModule);
+        Assert.Equal("themes", item.PermissionResource);
+    }
+
+    [Fact]
     public void HandledKeys_MatchesCatalogRegistration()
     {
-        var checker = new IdentityEntityExistenceChecker(null!);
-        Assert.Equal(["identity.user"], checker.HandledKeys);
+        var checker = new IdentityEntityExistenceChecker(null!, null!, null!);
+        Assert.Equal(["identity.user", "identity.user-group", "identity.theme"], checker.HandledKeys);
     }
 }

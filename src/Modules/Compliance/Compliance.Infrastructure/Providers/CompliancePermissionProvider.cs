@@ -237,6 +237,24 @@ public sealed class CompliancePermissionProvider : IModulePermissionProvider
                 RequiredModule: "Compliance",
                 RequiredFeature: "Compliance.DataInventory.Enabled"
             ),
+            // Same Custom Fields value-write dependency as compliance_dsr.update /
+            // compliance_retention.update above -- "manage" already covers create/update/delete
+            // of the inventory item itself, but the generic value-write gate
+            // (SaveEntityCustomFieldValuesCommandHandler.cs:63, design doc D5) specifically
+            // hard-checks "{permissionResource}.update" for every registered entity type.
+            // Without it, custom field values on a data inventory item could never be saved.
+            // Does not grant any create/delete authority.
+            new(
+                Resource: "compliance_data_inventory",
+                Action: "update",
+                DescriptionEn: "Update custom field values recorded against a data inventory item (does not grant create/delete authority -- use Manage for that).",
+                DescriptionAr: "تحديث قيم الحقول المخصصة المسجلة على عنصر مخزون البيانات (لا يمنح صلاحية الإنشاء/الحذف، استخدم صلاحية الإدارة لذلك).",
+                NameEn: "Update Data Inventory Custom Fields",
+                NameAr: "تحديث الحقول المخصصة لمخزون البيانات",
+                Category: "Compliance",
+                RequiredModule: "Compliance",
+                RequiredFeature: "Compliance.DataInventory.Enabled"
+            ),
 
             // ── Compliance Reports ──
             new(
