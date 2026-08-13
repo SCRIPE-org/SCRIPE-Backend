@@ -1,33 +1,48 @@
 using Communication.Application;
 using Communication.Application.Services;
+using Communication.Infrastructure.Providers;
 using Compliance.Application;
 using Compliance.Application.Services;
+using Compliance.Infrastructure.Providers;
 using Core.Application;
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Seeding;
 using Core.Application.Services;
 using Entitlements.Application;
 using Entitlements.Application.Services;
+using Entitlements.Infrastructure.Providers;
 using FacilityOperations.Application;
 using FacilityOperations.Application.Services;
+using FacilityOperations.Infrastructure.Providers;
 using FluentAssertions;
 using Hrms.Application.Services;
+using Hrms.Infrastructure.Providers;
 using Identity.Application;
 using Identity.Application.Services;
+using Identity.Infrastructure.Persistence.Seeding;
 using Integrations.Application;
 using Integrations.Application.Services;
+using Integrations.Infrastructure.Providers;
 using Marketplace.Application;
 using Marketplace.Application.Services;
+using Marketplace.Infrastructure.Providers;
 using Media.Application;
 using Media.Application.Services;
+using Media.Infrastructure.Providers;
 using Microsoft.Extensions.DependencyInjection;
 using OrganizationCore.Application.Services;
+using OrganizationCore.Infrastructure.Providers;
 using PartyKernel.Application.Services;
+using PartyKernel.Infrastructure.Providers;
 using Plugins.Application;
 using Plugins.Application.Services;
+using Plugins.Infrastructure.Providers;
 using ResourceSchedulingBooking.Application;
 using ResourceSchedulingBooking.Application.Services;
+using ResourceSchedulingBooking.Infrastructure.Providers;
 using WorkManagement.Application;
 using WorkManagement.Application.Services;
+using WorkManagement.Infrastructure.Providers;
 
 namespace API.IntegrationTests.Runtime;
 
@@ -106,6 +121,28 @@ public sealed class EntityExistenceRegistryCompletenessTests
         new PluginsEntityExistenceChecker(null!),
     ];
 
+    // Every IModulePermissionProvider behind a key BuildPopulatedTypeRegistry() can produce
+    // (the 11 AddXApplication() modules above, plus OrganizationCore/PartyKernel/Hrms which own
+    // CoreEntityTypeCatalog's original 20 keys). All 14 are confirmed parameterless -- static
+    // definition lists, same as the checkers above needing null! for their real repo dependencies.
+    private static List<IModulePermissionProvider> AllPermissionProviders() =>
+    [
+        new OrganizationCorePermissionProvider(),
+        new PartyKernelPermissionProvider(),
+        new HrmsPermissionProvider(),
+        new WorkManagementPermissionProvider(),
+        new FacilityOperationsPermissionProvider(),
+        new ResourceSchedulingBookingPermissionProvider(),
+        new IdentityPermissionProvider(),
+        new CompliancePermissionProvider(),
+        new IntegrationsPermissionProvider(),
+        new EntitlementsPermissionProvider(),
+        new CommunicationPermissionProvider(),
+        new MediaPermissionProvider(),
+        new MarketplacePermissionProvider(),
+        new PluginsPermissionProvider(),
+    ];
+
     [Fact]
     [Trait("Category", "RuntimeArchitecture")]
     public void EveryRegisteredEntityType_HasAnExistenceChecker()
@@ -178,5 +215,43 @@ public sealed class EntityExistenceRegistryCompletenessTests
         withoutResource.Should().BeEmpty(
             "every registered entity type must supply a non-empty PermissionResource, or " +
             "custom-field value reads/writes for that type have no permission to authorize against");
+    }
+
+    [Fact]
+    [Trait("Category", "RuntimeArchitecture")]
+    public void EveryRegisteredEntityType_HasViewAndUpdatePermissionsSeeded()
+    {
+        // One level deeper than the non-empty check above: a PermissionResource can be
+        // non-empty and still resolve to nothing real. CustomFields' value endpoints hard-code
+        // "{resource}.view" (reads) and "{resource}.update" (writes) per entity type
+        // (SaveEntityCustomFieldValuesCommandHandler.cs / GetEntityCustomFieldValuesQueryHandler.cs,
+        // design doc SCRIPE_CustomFields_Platform_Capability_Design_2026-08-10.md §5.4/§5.5/D5).
+        // A resource whose ".update" action was never seeded by any IModulePermissionProvider
+        // isn't a startup failure -- HasPermission just always returns false for it, so the
+        // write endpoint 403s for every role, including SuperAdmin, permanently and silently.
+        // This is exactly how entitlements.tenant-payment-gateway broke: registered with
+        // permissionResource "tenant_payment_gateways", which only ever seeded
+        // view/configure/verify/remove -- "configure" is that resource's real write verb, but
+        // CustomFields doesn't know that; it only ever checks ".update".
+        var typeRegistry = BuildPopulatedTypeRegistry();
+        var seededKeys = AllPermissionProviders()
+            .SelectMany(p => p.GetPermissions())
+            .Select(d => $"{d.Resource}.{d.Action}")
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        seededKeys.Should().NotBeEmpty("all 14 listed providers together should seed a large permission catalog");
+
+        var missing = typeRegistry.GetAll()
+            .SelectMany(t => new[] { $"{t.PermissionResource}.view", $"{t.PermissionResource}.update" })
+            .Where(key => !seededKeys.Contains(key))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        missing.Should().BeEmpty(
+            "every registered entity type's PermissionResource must resolve to both a seeded " +
+            "\"{resource}.view\" and \"{resource}.update\" permission across every " +
+            "IModulePermissionProvider, or CustomFields value reads/writes for that entity type " +
+            "403 unconditionally for every role, including SuperAdmin. Missing: " +
+            string.Join(", ", missing));
     }
 }
