@@ -44,6 +44,15 @@ public sealed class PluginsPermissionProvider : IModulePermissionProvider
                 NameEn: "Configure Plugins", NameAr: "تهيئة الإضافات",
                 Category: "Plugins", RequiredModule: "Plugins", RequiredFeature: "Plugins.MarketplaceInstall"),
 
+            // Distinct from "configure" (plugin settings) -- Custom Fields' generic value-write
+            // gate hard-checks "{permissionResource}.update" for every registered entity type
+            // (SaveEntityCustomFieldValuesCommandHandler.cs:63, design doc D5). Without it,
+            // custom field values on an installed-plugin record could never be saved by anyone.
+            new(Resource: "plugins_installed", Action: "update",
+                DescriptionEn: "Update custom field values recorded against an installed plugin (does not change plugin settings -- use Configure for that)", DescriptionAr: "تحديث قيم الحقول المخصصة المسجلة على إضافة مثبتة (لا يغيّر إعدادات الإضافة، استخدم صلاحية التهيئة لذلك)",
+                NameEn: "Update Plugin Custom Fields", NameAr: "تحديث الحقول المخصصة للإضافة",
+                Category: "Plugins", RequiredModule: "Plugins", RequiredFeature: "Plugins.MarketplaceInstall"),
+
             new(Resource: "plugins_definition", Action: "view",
                 DescriptionEn: "View plugin definitions (admin registry)", DescriptionAr: "عرض تعريفات الإضافات",
                 NameEn: "View Plugin Definitions", NameAr: "عرض تعريفات الإضافات",
