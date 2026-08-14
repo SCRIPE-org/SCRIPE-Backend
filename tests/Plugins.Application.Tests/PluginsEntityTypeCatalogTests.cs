@@ -27,7 +27,7 @@ public class PluginsEntityTypeCatalogTests
     [Fact]
     public void HandledKeys_MatchesCatalogRegistration()
     {
-        var checker = new PluginsEntityExistenceChecker(null!);
-        Assert.Equal(["plugins.installation"], checker.HandledKeys);
+        var checker = new PluginsEntityExistenceChecker(null!, null!);
+        Assert.Equal(["plugins.installation", "plugins.definition"], checker.HandledKeys);
     }
 }

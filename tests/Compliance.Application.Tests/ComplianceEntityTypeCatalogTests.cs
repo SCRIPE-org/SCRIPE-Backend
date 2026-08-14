@@ -43,9 +43,9 @@ public class ComplianceEntityTypeCatalogTests
     [Fact]
     public void HandledKeys_MatchesCatalogRegistration()
     {
-        var checker = new ComplianceEntityExistenceChecker(null!, null!);
+        var checker = new ComplianceEntityExistenceChecker(null!, null!, null!);
         Assert.Equal(
-            ["compliance.dsr", "compliance.retention-policy"],
+            ["compliance.dsr", "compliance.retention-policy", "compliance.data-inventory"],
             checker.HandledKeys
         );
     }

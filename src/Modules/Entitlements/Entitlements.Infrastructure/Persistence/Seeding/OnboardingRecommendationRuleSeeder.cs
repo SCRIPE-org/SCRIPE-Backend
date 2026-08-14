@@ -18,7 +18,8 @@ namespace Entitlements.Infrastructure.Persistence.Seeding;
 /// <c>team_size</c> / <c>priorities</c> keys:
 ///   • scale_{vertical}      values: general(solo,2_10,11_50,51_200,200_plus),
 ///                                    erp(lt_100,100_1k,1k_5k,5k_plus),
-///                                    healthcare(clinic,beds_lt_50,beds_50_200,beds_200_plus,network)
+///                                    healthcare(clinic,beds_lt_50,beds_50_200,beds_200_plus,network),
+///                                    sports(single_venue,single_academy,multi_venue,multi_academy,league_federation)
 ///   • priorities_{vertical} values: the per-vertical priority slugs seeded in OnboardingQuestionSeeder
 ///
 /// Upsert strategy: rules are identified by stable Name slug + IsSystem; mutable fields are
@@ -127,6 +128,34 @@ public static class OnboardingRecommendationRuleSeeder
             reasonAr: "الشبكات متعددة المواقع تحتاج إلى خطة المؤسسات للتحكم المركزي واتفاقيات مستوى الخدمة المخصصة.",
             created, updated);
 
+        // ── Sports ───────────────────────────────────────────────────────────
+        // Free carries zero Venue/Academy/FootballIntelligence capability (see
+        // EditionSeeder's Free tier) — every sports scale answer points to a paid tier
+        // that actually turns the module on, unlike General's solo→Free rule.
+        (created, updated) = await UpsertRuleAsync(ruleRepo, unitOfWork,
+            name: "sports-single-venue-pro",
+            conditionJson: """{"scale_sports":["single_venue","single_academy"]}""",
+            recommendedTierLevel: 1, scoreBonus: 40, priority: 10,
+            reasonEn: "A single facility or academy runs comfortably on Pro — booking, athletes, and evaluations all included.",
+            reasonAr: "منشأة أو أكاديمية واحدة تعمل بسلاسة مع برو — الحجز والرياضيون والتقييمات مشمولة بالكامل.",
+            created, updated);
+
+        (created, updated) = await UpsertRuleAsync(ruleRepo, unitOfWork,
+            name: "sports-multi-venue-ultra",
+            conditionJson: """{"scale_sports":["multi_venue","multi_academy"]}""",
+            recommendedTierLevel: 2, scoreBonus: 55, priority: 10,
+            reasonEn: "Multiple venues or programs need Ultra's unlimited facilities, athletes, and evaluation templates.",
+            reasonAr: "المنشآت أو البرامج المتعددة تحتاج إلى منشآت ورياضيين وقوالب تقييم غير محدودة في الترا.",
+            created, updated);
+
+        (created, updated) = await UpsertRuleAsync(ruleRepo, unitOfWork,
+            name: "sports-federation-enterprise",
+            conditionJson: """{"scale_sports":"league_federation"}""",
+            recommendedTierLevel: 3, scoreBonus: 85, priority: 10,
+            reasonEn: "Leagues and federations spanning multiple clubs are best served by Enterprise.",
+            reasonAr: "الدوريات والاتحادات التي تضم أندية متعددة تُخدَم على أفضل وجه بخطة المؤسسات.",
+            created, updated);
+
         // ═══════════════════════════════════════════════════════════════════════
         //  Priority → tier rules (per vertical, using priorities_{vertical} keys)
         // ═══════════════════════════════════════════════════════════════════════
@@ -153,6 +182,14 @@ public static class OnboardingRecommendationRuleSeeder
             recommendedTierLevel: 2, scoreBonus: 60, priority: 8,
             reasonEn: "HIPAA compliance, audit logs, and interoperability are fully covered from Ultra upward.",
             reasonAr: "امتثال HIPAA وسجلات التدقيق وقابلية التشغيل البيني مغطّاة بالكامل من الترا فما فوق.",
+            created, updated);
+
+        (created, updated) = await UpsertRuleAsync(ruleRepo, unitOfWork,
+            name: "sports-intelligence-ultra",
+            conditionJson: """{"priorities_sports":["match_intelligence","multi_venue_ops","dedicated_support"]}""",
+            recommendedTierLevel: 2, scoreBonus: 50, priority: 8,
+            reasonEn: "Match intelligence, multi-venue operations, and dedicated support point to Ultra or above.",
+            reasonAr: "ذكاء المباريات وإدارة المنشآت المتعددة والدعم المخصّص تشير إلى الترا أو أعلى.",
             created, updated);
 
         // ═══════════════════════════════════════════════════════════════════════

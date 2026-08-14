@@ -10,7 +10,7 @@ using Microsoft.Extensions.Logging;
 namespace Entitlements.Infrastructure.Persistence.Seeding;
 
 /// <summary>
-/// Seeds the 12 system editions (4 tiers × 3 categories) on application startup.
+/// Seeds the 16 system editions (4 tiers × 4 categories) on application startup.
 /// Uses upsert-by-stable-Name-key — safe to run multiple times (idempotent).
 ///
 /// IMPORTANT — Internal Name key aligns with display name:
@@ -21,7 +21,7 @@ namespace Entitlements.Infrastructure.Persistence.Seeding;
 ///   {cat}-ultra           Ultra           2           Monthly + yearly + lifetime, no trial
 ///   {cat}-enterprise      Enterprise      3           Contact-sales only, no public price
 ///
-/// Categories: general | erp | healthcare
+/// Categories: general | erp | healthcare | sports
 ///
 /// Legacy editions (Name="Free", "Standard", "Enterprise") are soft-retired on first run.
 ///
@@ -78,6 +78,19 @@ public static class EditionSeeder
             "Clinical, compliance, and patient management.",
             descriptionAr: "إدارة عيادية ومتوافقة ورعاية المرضى.",
             sortOrder: 3
+        );
+        // Sports Operations OS — Venue (facility/booking), Academy (multi-sport athlete
+        // development), and Football Intelligence. sortOrder 0 (leads the tab strip): the
+        // flagship vertical per the current product blueprint, not an add-on to General.
+        var sportsCategory = await UpsertCategoryAsync(
+            categoryRepo,
+            "sports",
+            "Sports Operations",
+            "عمليات الأندية الرياضية",
+            iconKey: "trophy",
+            "Facility booking, multi-sport academy operations, and football intelligence.",
+            descriptionAr: "حجز المنشآت، وإدارة أكاديميات متعددة الرياضات، وذكاء كرة القدم.",
+            sortOrder: 0
         );
         await unitOfWork.SaveChangesAsync();
 
@@ -387,6 +400,108 @@ public static class EditionSeeder
         else
             updated++;
 
+        // ── Sports Category ──
+        // Reuses the General tier feature builders as-is: Venue/Academy/FootballIntelligence
+        // are already baked into GetStandardFeatureValues (Pro) and GetEnterpriseFeatureValues
+        // (Ultra/Enterprise) — see the "Sports Operations Packs" block those builders share.
+        // Sports gets its own category+editions so the buyer-facing plan picker, pricing, and
+        // copy are sports-native instead of hiding behind the generic "General" label.
+        var (sFree, c12) = await UpsertEditionAsync(
+            editionRepo,
+            unitOfWork,
+            name: "sports-free",
+            displayNameEn: "Free",
+            displayNameAr: "مجاني",
+            tagline: "Get your club online for free",
+            description: "Free plan with limited features. Perfect for evaluating a single facility or squad.",
+            tierLevel: 0,
+            category: sportsCategory,
+            allowMonthly: false,
+            allowYearly: false,
+            allowLifetime: false,
+            allowTrial: false,
+            isSelfService: true,
+            isContactSalesOnly: false,
+            recommendationLabels: null,
+            features: GetFreeFeatureValues(featureByName)
+        );
+        if (c12)
+            created++;
+        else
+            updated++;
+
+        var (sPro, c13) = await UpsertEditionAsync(
+            editionRepo,
+            unitOfWork,
+            name: "sports-pro",
+            displayNameEn: "Pro",
+            displayNameAr: "برو",
+            tagline: "Run the club like the pros",
+            description: "Facility booking, academy athlete management, and football intelligence with generous quotas.",
+            tierLevel: 1,
+            category: sportsCategory,
+            allowMonthly: true,
+            allowYearly: true,
+            allowLifetime: false,
+            allowTrial: true,
+            isSelfService: true,
+            isContactSalesOnly: false,
+            recommendationLabels: "[\"Most Popular\"]",
+            features: GetStandardFeatureValues(featureByName)
+        );
+        if (c13)
+            created++;
+        else
+            updated++;
+
+        var (sUltra, c14) = await UpsertEditionAsync(
+            editionRepo,
+            unitOfWork,
+            name: "sports-ultra",
+            displayNameEn: "Ultra",
+            displayNameAr: "الترا",
+            tagline: "Unlimited scale for multi-venue operators",
+            description: "Unlimited facilities, athletes, and evaluation templates across every venue and academy program.",
+            tierLevel: 2,
+            category: sportsCategory,
+            allowMonthly: true,
+            allowYearly: true,
+            allowLifetime: true,
+            allowTrial: false,
+            isSelfService: true,
+            isContactSalesOnly: false,
+            recommendationLabels: "[\"Best Value\"]",
+            features: GetEnterpriseFeatureValues(featureByName)
+        );
+        if (c14)
+            created++;
+        else
+            updated++;
+
+        var (sEnterprise, c15) = await UpsertEditionAsync(
+            editionRepo,
+            unitOfWork,
+            name: "sports-enterprise",
+            displayNameEn: "Enterprise",
+            displayNameAr: "المؤسسات المتميزة",
+            tagline: "Custom solutions for federations and multi-club groups",
+            description: "Fully customised — contact sales for a tailored package.",
+            tierLevel: 3,
+            category: sportsCategory,
+            allowMonthly: false,
+            allowYearly: false,
+            allowLifetime: false,
+            allowTrial: false,
+            isSelfService: false,
+            isContactSalesOnly: true,
+            recommendationLabels: null,
+            features: GetEnterpriseFeatureValues(featureByName)
+        );
+        if (c15)
+            created++;
+        else
+            updated++;
+
         // Batch SaveChangesAsync to save all 12 editions and 1300+ features in a single
         // roundtrip. This seeder is idempotent by design (upsert-by-stable-Name-key /
         // upsert-by-EditionId+FeatureId) and runs on every app boot (EntitlementsStartupSeeder
@@ -441,6 +556,9 @@ public static class EditionSeeder
         await SetFallbackAsync(editionRepo, unitOfWork, hPro, hFree);
         await SetFallbackAsync(editionRepo, unitOfWork, hUltra, hFree);
         await SetFallbackAsync(editionRepo, unitOfWork, hEnterprise, hFree);
+        await SetFallbackAsync(editionRepo, unitOfWork, sPro, sFree);
+        await SetFallbackAsync(editionRepo, unitOfWork, sUltra, sFree);
+        await SetFallbackAsync(editionRepo, unitOfWork, sEnterprise, sFree);
 
         // Batch SaveChangesAsync after setting all fallback IDs
         await unitOfWork.SaveChangesAsync();
@@ -545,6 +663,37 @@ public static class EditionSeeder
                 Yearly_EGP: 84900m,
                 Lifetime_EGP: 169900m
             ),
+            // Sports
+            (
+                Edition: sPro,
+                Monthly_USD: 59m,
+                Yearly_USD: 590m,
+                Lifetime_USD: (decimal?)null,
+                Monthly_EUR: 54m,
+                Yearly_EUR: 540m,
+                Lifetime_EUR: (decimal?)null,
+                Monthly_SAR: 219m,
+                Yearly_SAR: 2190m,
+                Lifetime_SAR: (decimal?)null,
+                Monthly_EGP: 2990m,
+                Yearly_EGP: 29900m,
+                Lifetime_EGP: (decimal?)null
+            ),
+            (
+                Edition: sUltra,
+                Monthly_USD: 119m,
+                Yearly_USD: 1190m,
+                Lifetime_USD: 2390m,
+                Monthly_EUR: 109m,
+                Yearly_EUR: 1090m,
+                Lifetime_EUR: 2190m,
+                Monthly_SAR: 446m,
+                Yearly_SAR: 4460m,
+                Lifetime_SAR: 8920m,
+                Monthly_EGP: 5990m,
+                Yearly_EGP: 59900m,
+                Lifetime_EGP: 119900m
+            ),
         };
 
         foreach (
@@ -610,8 +759,9 @@ public static class EditionSeeder
         await unitOfWork.SaveChangesAsync();
 
         logger.LogInformation(
-            "EditionSeeder: complete — {Created} created, {Updated} updated (12 editions across 3 categories). "
-                + "General: Free/Pro/Ultra/Enterprise; ERP: Free/Pro/Ultra/Enterprise; Healthcare: Free/Pro/Ultra/Enterprise. "
+            "EditionSeeder: complete — {Created} created, {Updated} updated (16 editions across 4 categories). "
+                + "General: Free/Pro/Ultra/Enterprise; ERP: Free/Pro/Ultra/Enterprise; Healthcare: Free/Pro/Ultra/Enterprise; "
+                + "Sports: Free/Pro/Ultra/Enterprise. "
                 + "Prices seeded: USD, EUR, SAR, EGP (strategic hand-set).",
             created,
             updated

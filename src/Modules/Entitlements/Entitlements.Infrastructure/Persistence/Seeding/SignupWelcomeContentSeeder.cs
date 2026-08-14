@@ -36,10 +36,10 @@ public static class SignupWelcomeContentSeeder
         var existingContent = await welcomeRepo.GetByKeyAsync("default");
         if (existingContent is not null)
         {
-            existingContent.HeadlineEn = "Build your SCRIPE workspace";
-            existingContent.HeadlineAr = "أنشئ مساحة عمل SCRIPE";
-            existingContent.SubcopyEn = "One platform for your whole operation — set up in minutes, scale without limits.";
-            existingContent.SubcopyAr = "منصة واحدة لإدارة عملك بالكامل — جاهزة خلال دقائق، وتتوسّع بلا حدود.";
+            existingContent.HeadlineEn = "Bring your club onto SCRIPE";
+            existingContent.HeadlineAr = "انقل ناديك إلى SCRIPE";
+            existingContent.SubcopyEn = "Sessions, squads, pitches and player development — set up your academy, club or venue in minutes.";
+            existingContent.SubcopyAr = "الحصص والفرق والملاعب وتطوير اللاعبين — جهّز أكاديميتك أو ناديك أو منشأتك خلال دقائق.";
             existingContent.CtaLabelEn = "Get started";
             existingContent.CtaLabelAr = "ابدأ الآن";
             existingContent.TrustedByCount = 0;
@@ -56,10 +56,10 @@ public static class SignupWelcomeContentSeeder
             {
                 Id = Guid.NewGuid(),
                 Key = "default",
-                HeadlineEn = "Build your SCRIPE workspace",
-                HeadlineAr = "أنشئ مساحة عمل SCRIPE",
-                SubcopyEn = "One platform for your whole operation — set up in minutes, scale without limits.",
-                SubcopyAr = "منصة واحدة لإدارة عملك بالكامل — جاهزة خلال دقائق، وتتوسّع بلا حدود.",
+                HeadlineEn = "Bring your club onto SCRIPE",
+                HeadlineAr = "انقل ناديك إلى SCRIPE",
+                SubcopyEn = "Sessions, squads, pitches and player development — set up your academy, club or venue in minutes.",
+                SubcopyAr = "الحصص والفرق والملاعب وتطوير اللاعبين — جهّز أكاديميتك أو ناديك أو منشأتك خلال دقائق.",
                 CtaLabelEn = "Get started",
                 CtaLabelAr = "ابدأ الآن",
                 TrustedByCount = 0,

@@ -75,13 +75,16 @@ public class EntitlementsEntityTypeCatalogTests
     [Fact]
     public void HandledKeys_MatchesCatalogRegistration()
     {
-        var checker = new EntitlementsEntityExistenceChecker(null!, null!, null!, null!);
+        var checker = new EntitlementsEntityExistenceChecker(null!, null!, null!, null!, null!, null!, null!);
         Assert.Equal(
             [
                 "entitlements.tenant-plan",
                 "entitlements.tenant-feature-definition",
                 "entitlements.user-subscription",
                 "entitlements.tenant-payment-gateway",
+                "entitlements.lead",
+                "entitlements.onboarding-question",
+                "entitlements.onboarding-rule",
             ],
             checker.HandledKeys
         );
