@@ -1,3 +1,6 @@
+using System.Net;
+using System.Text.RegularExpressions;
+
 namespace Core.Application.Emails;
 
 /// <summary>
@@ -13,123 +16,205 @@ public enum EmailTone
 }
 
 /// <summary>
-/// SCRIPE email design system — the single source of truth for all transactional
-/// email visuals. Extracted from the official brand identity:
-///   • Deep-space black canvas with glassy dark panels
-///   • Neon violet → indigo → electric-blue gradient (#A855F7 → #7C3AED → #4F46E5 → #3B82F6)
-///   • Silver wordmark, soft glow accents
+/// The canvas an email document is painted on.
+/// </summary>
+public enum EmailCanvas
+{
+    /// <summary>Void canvas. The default for every transactional message.</summary>
+    Dark,
+
+    /// <summary>
+    /// Light canvas, reserved for print-intended mail (invoices, receipts, statements).
+    /// Most clients print with backgrounds disabled, so a dark document prints as
+    /// near-invisible text on white paper.
+    /// </summary>
+    Light,
+}
+
+/// <summary>
+/// SCRIPE email design system — the single source of truth for all transactional email visuals.
+/// Implements the Relay vNext identity:
+///   • Signal Lime #C6FF00 as the brand signal, on a Void/Ink canvas
+///   • Ink #0D0D0E is the only legal foreground on a Lime fill — the tone tuple carries a
+///     Foreground slot so a call site cannot express any other pairing
+///   • Neutral Void → Ink → Carbon → Graphite structure, flat matte fills, hairline edges
+///   • No gradients, no colored glow, no side-stripe decoration, no uppercase eyebrows
 ///
-/// All components are bulletproof table-based HTML with fully inline CSS:
-///   • Gradients always declare a solid bgcolor fallback (Outlook desktop ignores
-///     background-image and falls back to the solid color)
-///   • Max width 600px, role="presentation" tables, no flexbox/grid
-///   • RTL-aware (Arabic) via the rtl flags
+/// Rendering contract:
+///   • One canvas, expressed 100% inline — there is no prefers-color-scheme block. Clients
+///     transform light mail toward dark but leave already-dark mail alone, and Gmail supports
+///     no color-scheme query on any platform, so a dark inline document is the only shape
+///     that renders the same everywhere.
+///   • Bulletproof table-based HTML: 600px max width, role="presentation", no flexbox/grid.
+///   • RTL-aware (Arabic): direction is emitted on every block-level table, never only on
+///     &lt;html&gt;, because Gmail discards &lt;html&gt;/&lt;head&gt; and rewrites the body to a div.
 /// </summary>
 public static class ScripeEmailTheme
 {
-    // ── Brand palette (Default: Light Mode fallback for email client compatibility) ──
-    public const string PageBg = "#F4F2F7"; // Soft lavender-tinted off-white
-    public const string PanelBg = "#FFFFFF"; // Pure white panel
-    public const string PanelBorder = "#E8E0F0"; // Subtle purple-tinted border
-    public const string CardBg = "#F9F7FC"; // Very light purple-tint card
-    public const string CardBorder = "#E2DAF0"; // Light purple border
-    public const string TextPrimary = "#1A1035"; // Deep purple-black
-    public const string TextBody = "#4A4260"; // Warm dark purple-gray
-    public const string TextMuted = "#8E86A5"; // Mid-tone muted
-    public const string TextFaint = "#B8B0CC"; // Light muted
-    public const string VioletSoft = "#6D28D9"; // Deep violet for contrast on light background
+    // ── Dark canvas (default; emitted inline on every element and bgcolor attribute) ──
+    public const string Canvas = "#050506"; // Void — body and outer table
+    public const string Surface = "#0D0D0E"; // Ink — the 600px panel
+    public const string Raised = "#151719"; // Carbon — cards, code box, callouts, metric tiles
+    public const string Subtle = "#1D2022"; // chips nested inside a raised surface
+    public const string Edge = "#2C3033"; // hairlines and row rules
+    public const string EdgeStrong = "#3F4347"; // Graphite — card borders, panel accent bar
 
-    // ── Dark Mode overrides (prefers-color-scheme: dark) ──
-    public const string DarkPageBg = "#05050C";
-    public const string DarkPanelBg = "#0E0E1C";
-    public const string DarkPanelBorder = "#232342";
-    public const string DarkCardBg = "#15152B";
-    public const string DarkCardBorder = "#2B2B4D";
-    public const string DarkTextPrimary = "#F2F2FB";
-    public const string DarkTextBody = "#C3C3DC";
-    public const string DarkTextMuted = "#7E7EA3";
-    public const string DarkTextFaint = "#55557A";
-    public const string DarkVioletSoft = "#C4B5FD";
+    // TextPrimary, TextBody and FontStack are referenced by name from consumer modules.
+    // Renaming them is a breaking change across the email producers; change values only.
+    public const string TextPrimary = "#F7F8F5";
+    public const string TextBody = "#B9BDB8";
+    public const string TextMuted = "#B9BDB8";
+    public const string TextFaint = "#8C918D";
 
-    // ── Shared brand accent colors ──
-    public const string Purple = "#A855F7";
-    public const string Violet = "#8B5CF6";
-    public const string VioletDeep = "#6D28D9";
-    public const string VioletSolid = "#7C3AED";
-    public const string Indigo = "#4F46E5";
-    public const string Blue = "#3B82F6";
+    public const string Accent = "#C6FF00"; // Signal Lime — fill anywhere, text on dark only
+    public const string OnAccent = "#0D0D0E"; // Ink — the only legal foreground on a Lime fill
 
+    // Flat blends of Signal Lime over Ink. Outlook ignores rgba() in bgcolor, so the alpha is
+    // resolved here into named values rather than concatenated at call sites.
+    public const string AccentWash = "#232A0C"; // Lime 12% over Ink
+    public const string AccentEdge = "#45560A"; // Lime 30% over Ink
+
+    // ── Light canvas (EmailCanvas.Light — print-intended mail only) ──
+    public const string LCanvas = "#F7F8F5";
+    public const string LSurface = "#F7F8F5";
+    public const string LRaised = "#EEF0EB";
+    public const string LEdge = "#D5D9D3";
+    public const string LEdgeStrong = "#AEB4AD";
+    public const string LTextPrimary = "#0D0D0E";
+    public const string LTextBody = "#4B504C";
+    public const string LTextFaint = "#6F756F";
+    public const string LAccentText = "#4C6200"; // Signal Lime is never text on a light surface
+    public const string LOnAccent = "#0D0D0E"; // a Lime fill still takes Ink on light
+
+    // 'Noto Sans Arabic' is required: Roboto and Helvetica Neue carry no Arabic, so Android and
+    // Linux clients otherwise fall through to an unstyled generic sans.
     public const string FontStack =
-        "'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,'Helvetica Neue',Arial,sans-serif";
+        "-apple-system,'Segoe UI',Roboto,'Noto Sans Arabic',Arial,sans-serif";
 
-    /// <summary>Brand gradient used for the accent bar and brand buttons.</summary>
-    public const string BrandGradient =
-        "linear-gradient(135deg,#A855F7 0%,#7C3AED 45%,#4F46E5 75%,#3B82F6 100%)";
+    // ── Palette resolution ──
 
-    private const string BarGradient =
-        "linear-gradient(90deg,#A855F7 0%,#7C3AED 35%,#4F46E5 70%,#3B82F6 100%)";
+    private readonly record struct Skin(
+        string Page,
+        string Panel,
+        string Card,
+        string Chip,
+        string Edge,
+        string EdgeStrong,
+        string Primary,
+        string Body,
+        string Muted,
+        string Faint,
+        string AccentText,
+        string AccentFill,
+        string OnAccentFill
+    );
 
-    // ── Tone class suffix helper ──
-    private static string ToneClass(EmailTone tone) =>
-        tone switch
-        {
-            EmailTone.Success => "success",
-            EmailTone.Warning => "warning",
-            EmailTone.Danger => "danger",
-            EmailTone.Info => "info",
-            _ => "brand"
-        };
+    private static Skin Of(EmailCanvas canvas) =>
+        canvas == EmailCanvas.Light
+            ? new Skin(
+                LCanvas,
+                LSurface,
+                LRaised,
+                LSurface,
+                LEdge,
+                LEdgeStrong,
+                LTextPrimary,
+                LTextBody,
+                LTextBody,
+                LTextFaint,
+                LAccentText,
+                Accent,
+                LOnAccent
+            )
+            : new Skin(
+                Canvas,
+                Surface,
+                Raised,
+                Subtle,
+                Edge,
+                EdgeStrong,
+                TextPrimary,
+                TextBody,
+                TextMuted,
+                TextFaint,
+                Accent,
+                Accent,
+                OnAccent
+            );
 
-    // ── Tone palettes: (solid, gradient, softText, softBg, softBorder) ──
-    private static (string Solid, string Gradient, string Text, string Bg, string Border) Tone(
-        EmailTone tone
+    // ── Semantic tones: (fill, foreground on that fill, text, tinted bg, border) ──
+    // Foreground exists so that white-on-Lime cannot be expressed. Every dark-canvas fill is a
+    // bright color, so its foreground is Ink; every light-canvas semantic fill is dark, so its
+    // foreground is the light canvas value.
+    private static (string Fill, string Foreground, string Text, string Bg, string Border) Tone(
+        EmailTone tone,
+        EmailCanvas canvas = EmailCanvas.Dark
     ) =>
+        canvas == EmailCanvas.Light
+            ? tone switch
+            {
+                EmailTone.Success => ("#16784A", LCanvas, "#16784A", LRaised, LEdge),
+                EmailTone.Warning => ("#765700", LCanvas, "#765700", LRaised, LEdge),
+                EmailTone.Danger => ("#B4232A", LCanvas, "#B4232A", LRaised, LEdge),
+                EmailTone.Info => ("#0B5D85", LCanvas, "#0B5D85", LRaised, LEdge),
+                _ => (Accent, LOnAccent, LAccentText, LRaised, LEdge),
+            }
+            : tone switch
+            {
+                EmailTone.Success => ("#61D49A", OnAccent, "#61D49A", "#1E2E28", "#2C5040"),
+                EmailTone.Warning => ("#F2C94C", OnAccent, "#F2C94C", "#302C1F", "#574C28"),
+                EmailTone.Danger => ("#FF6B6B", OnAccent, "#FF6B6B", "#312123", "#5B3032"),
+                EmailTone.Info => ("#7DD3FC", OnAccent, "#7DD3FC", "#222E34", "#344F5D"),
+                _ => (Accent, OnAccent, Accent, AccentWash, AccentEdge),
+            };
+
+    // §10: a callout must not signal its severity by color alone.
+    private static string ToneLabel(EmailTone tone, bool rtl) =>
         tone switch
         {
-            EmailTone.Success => (
-                "#10B981",
-                "linear-gradient(135deg,#34D399,#059669)",
-                "#065F46", // Dark green for contrast on light background
-                "#E6F4EA", // Light pastel green bg
-                "#A7F3D0"  // Pastel green border
-            ),
-            EmailTone.Warning => (
-                "#F59E0B",
-                "linear-gradient(135deg,#FBBF24,#D97706)",
-                "#92400E", // Dark amber for contrast on light background
-                "#FEF3C7", // Light pastel yellow bg
-                "#FDE68A"  // Pastel amber border
-            ),
-            EmailTone.Danger => (
-                "#EF4444",
-                "linear-gradient(135deg,#F87171,#DC2626)",
-                "#991B1B", // Dark red for contrast on light background
-                "#FEE2E2", // Light pastel red bg
-                "#FCA5A5"  // Pastel red border
-            ),
-            EmailTone.Info => (
-                "#3B82F6",
-                "linear-gradient(135deg,#60A5FA,#2563EB)",
-                "#1E40AF", // Dark blue for contrast on light background
-                "#EFF6FF", // Light pastel blue bg
-                "#BFDBFE"  // Pastel blue border
-            ),
-            _ => (
-                VioletSolid,
-                BrandGradient,
-                "#6D28D9", // Deep violet for contrast on light background
-                "#F5F3FF", // Light violet bg
-                "#DDD6FE"  // Pastel violet border
-            ),
+            EmailTone.Success => rtl ? "تم بنجاح" : "Confirmed",
+            EmailTone.Warning => rtl ? "إجراء مطلوب" : "Action needed",
+            EmailTone.Danger => rtl ? "تنبيه هام" : "Important",
+            EmailTone.Info => rtl ? "معلومة" : "Info",
+            _ => rtl ? "ملاحظة" : "Note",
         };
+
+    private static string Dir(bool rtl) => rtl ? "rtl" : "ltr";
+
+    private static string Start(bool rtl) => rtl ? "right" : "left";
+
+    private static string End(bool rtl) => rtl ? "left" : "right";
+
+    /// <summary>
+    /// HTML-encodes untrusted text for safe interpolation into an email body.
+    /// </summary>
+    public static string H(string? value) => WebUtility.HtmlEncode(value ?? string.Empty) ?? string.Empty;
+
+    // ── Render-time minification ──
+    //
+    // Both expressions are deliberately conservative:
+    //  • Conditional comments are load-bearing markup. Stripping any part of "<!--[if …]>",
+    //    "<!--<![endif]-->" or the downlevel-revealed pair "<!--[if !mso]><!-- -->" either
+    //    deletes the Outlook VML button or comments out the non-Outlook button that follows it.
+    //  • Whitespace is collapsed only where it spans a newline, i.e. source indentation. A run
+    //    of spaces between two tags on one line can be a meaningful word gap in caller content.
+    //  • Neither expression can place two braces next to each other, which matters because
+    //    component output is stored in Scriban templates where "{{" is executable syntax.
+    private static readonly Regex CommentRx =
+        new(@"(?<!\]>)<!--(?!\[if|<!\[endif)[\s\S]*?-->", RegexOptions.Compiled);
+
+    private static readonly Regex IndentRx = new(@">\s*\n\s*<", RegexOptions.Compiled);
+
+    private static string Minify(string html) =>
+        IndentRx.Replace(CommentRx.Replace(html, string.Empty), "><").Trim();
 
     // ════════════════════════════════════════════════════════════════════════
     //  PAGE SHELL
     // ════════════════════════════════════════════════════════════════════════
 
     /// <summary>
-    /// Wraps content in the full branded email document: adaptive light/dark canvas, logo header,
-    /// neon gradient accent bar, glassy panel, branded footer.
+    /// Wraps content in the full branded email document: single-canvas shell, logo header,
+    /// Graphite accent bar, panel, and branded footer.
     /// </summary>
     public static string Page(
         string title,
@@ -139,210 +224,103 @@ public static class ScripeEmailTheme
         bool rtl = false,
         string? footerNote = null,
         string? preheader = null,
-        string brandName = "SCRIPE"
+        string brandName = "SCRIPE",
+        EmailCanvas canvas = EmailCanvas.Dark
     )
     {
+        var skin = Of(canvas);
         var lang = rtl ? "ar" : "en";
-        var dir = rtl ? "rtl" : "ltr";
-        var align = rtl ? "right" : "left";
+        var dir = Dir(rtl);
+        var align = Start(rtl);
+        var scheme = canvas == EmailCanvas.Light ? "light dark" : "dark light";
         var year = DateTime.UtcNow.Year;
-        var note = footerNote
-            ?? (rtl
-                ? "هذه رسالة آلية — يرجى عدم الرد عليها مباشرة."
-                : "This is an automated message — please do not reply directly to this email.");
+        var note =
+            footerNote
+            ?? (
+                rtl
+                    ? "هذه رسالة آلية — يرجى عدم الرد عليها مباشرة."
+                    : "This is an automated message — please do not reply directly to this email."
+            );
         var rights = rtl ? "جميع الحقوق محفوظة." : "All rights reserved.";
 
+        var wordmarkPad = rtl ? "14px 6px 0 0" : "14px 0 0 6px";
+        var soloWordmarkPad = rtl ? "0 8px 0 0" : "0 0 0 8px";
+
+        // The alt text is styled because an unstyled alt renders in the client's default
+        // near-black and disappears on the Ink canvas when images are blocked.
         var logoBlock = !string.IsNullOrWhiteSpace(logoUrl)
             ? $"""
-              <img src="{logoUrl}" width="72" height="72" alt="{brandName}" class="scripe-logo" style="display:block;border:1px solid {PanelBorder};outline:none;border-radius:18px;background-color:{DarkPanelBg};box-shadow:0 4px 12px rgba(26,16,53,0.06);" />
-              <div class="scripe-logo-text" style="font-family:{FontStack};font-size:14px;font-weight:700;letter-spacing:6px;color:{TextPrimary};padding:14px 0 0 6px;">{brandName}</div>
+              <img src="{logoUrl}" width="72" height="72" alt="{brandName}" border="0" class="scripe-logo" style="display:block;border:0;outline:none;text-decoration:none;font-family:Arial,sans-serif;font-size:16px;font-weight:700;line-height:72px;text-align:center;color:{skin.AccentText};" />
+              <div class="scripe-wordmark" style="font-family:{FontStack};font-size:14px;font-weight:700;letter-spacing:6px;color:{skin.Primary};padding:{wordmarkPad};">{brandName}</div>
               """
-            : $"""
-              <div class="scripe-logo-text" style="font-family:{FontStack};font-size:26px;font-weight:800;letter-spacing:8px;color:{TextPrimary};padding-left:8px;">{brandName}</div>
-              <div style="font-family:{FontStack};font-size:11px;font-weight:600;letter-spacing:3px;color:{Violet};padding:6px 0 0 3px;">&#9670;</div>
-              """;
+            : $"""<div class="scripe-wordmark" style="font-family:{FontStack};font-size:26px;font-weight:800;letter-spacing:8px;color:{skin.Primary};padding:{soloWordmarkPad};">{brandName}</div>""";
 
         var preheaderBlock = string.IsNullOrWhiteSpace(preheader)
             ? ""
             : $"""<div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;">{preheader}</div>""";
 
-        return $$"""
+        var document = $$"""
             <!DOCTYPE html>
-            <html lang="{{lang}}" dir="{{dir}}">
+            <html lang="{{lang}}" dir="{{dir}}" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
             <head>
               <meta charset="utf-8" />
-              <meta name="viewport" content="width=device-width,initial-scale=1.0" />
-              <meta name="color-scheme" content="light dark" />
-              <meta name="supported-color-schemes" content="light dark" />
+              <meta name="viewport" content="width=device-width,initial-scale=1" />
+              <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+              <meta name="color-scheme" content="{{scheme}}" />
+              <meta name="supported-color-schemes" content="{{scheme}}" />
               <title>{{title}}</title>
+              <!--[if gte mso 9]>
+              <xml><o:OfficeDocumentSettings><o:AllowPNG/><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml>
+              <![endif]-->
               <style>
-                :root {
-                  color-scheme: light dark;
-                  supported-color-schemes: light dark;
-                }
-                @media (prefers-color-scheme: dark) {
-                  body, .scripe-page-bg {
-                    background-color: {{DarkPageBg}} !important;
-                  }
-                  .scripe-panel {
-                    background-color: {{DarkPanelBg}} !important;
-                    border: 1px solid {{DarkPanelBorder}} !important;
-                  }
-                  .scripe-card {
-                    background-color: {{DarkCardBg}} !important;
-                    border: 1px solid {{DarkCardBorder}} !important;
-                  }
-                  .scripe-text-primary {
-                    color: {{DarkTextPrimary}} !important;
-                  }
-                  .scripe-text-body {
-                    color: {{DarkTextBody}} !important;
-                  }
-                  .scripe-text-muted {
-                    color: {{DarkTextMuted}} !important;
-                  }
-                  .scripe-text-faint {
-                    color: {{DarkTextFaint}} !important;
-                  }
-                  .scripe-logo-text {
-                    color: #E8E8F8 !important;
-                  }
-                  .scripe-logo {
-                    border-color: {{DarkPanelBorder}} !important;
-                    box-shadow: none !important;
-                  }
-                  .scripe-row-td {
-                    border-bottom: 1px solid {{DarkPanelBorder}} !important;
-                  }
-                  .scripe-codebox {
-                    background-color: {{DarkCardBg}} !important;
-                    border-color: {{VioletDeep}} !important;
-                  }
-                  .scripe-codebox-text {
-                    color: {{DarkVioletSoft}} !important;
-                  }
-                  .scripe-em {
-                    color: {{DarkVioletSoft}} !important;
-                  }
-                  .scripe-strong {
-                    color: {{DarkTextPrimary}} !important;
-                  }
-                  
-                  /* Tone-specific dark mode overrides */
-                  .scripe-tone-success-bg {
-                    background-color: #0C2A20 !important;
-                    border: 1px solid #1C4D3A !important;
-                  }
-                  .scripe-tone-success-text {
-                    color: #34D399 !important;
-                  }
-                  
-                  .scripe-tone-warning-bg {
-                    background-color: #2B200C !important;
-                    border: 1px solid #57401A !important;
-                  }
-                  .scripe-tone-warning-text {
-                    color: #FBBF24 !important;
-                  }
-                  
-                  .scripe-tone-danger-bg {
-                    background-color: #2B1214 !important;
-                    border: 1px solid #5A2328 !important;
-                  }
-                  .scripe-tone-danger-text {
-                    color: #F87171 !important;
-                  }
-                  
-                  .scripe-tone-info-bg {
-                    background-color: #0E1B33 !important;
-                    border: 1px solid #1E3A66 !important;
-                  }
-                  .scripe-tone-info-text {
-                    color: #60A5FA !important;
-                  }
-                  
-                  .scripe-tone-brand-bg {
-                    background-color: #1B1535 !important;
-                    border: 1px solid #3D2E6B !important;
-                  }
-                  .scripe-tone-brand-text {
-                    color: #C4B5FD !important;
-                  }
-                }
-                
-                @media only screen and (max-width: 600px) {
-                  .scripe-page-td {
-                    padding: 20px 8px !important;
-                  }
-                  .scripe-panel-hero {
-                    padding: 24px 16px 4px !important;
-                  }
-                  .scripe-panel-content {
-                    padding: 16px 16px 24px !important;
-                  }
-                  .scripe-card {
-                    padding: 16px 14px !important;
-                  }
-                  .scripe-metric-cell {
-                    display: block !important;
-                    width: 100% !important;
-                    padding: 0 0 12px 0 !important;
-                  }
-                  .scripe-metric-cell-last {
-                    padding-bottom: 0 !important;
-                  }
-                  .scripe-logo {
-                    width: 56px !important;
-                    height: 56px !important;
-                    border-radius: 12px !important;
-                  }
-                  .scripe-logo-text {
-                    font-size: 12px !important;
-                    letter-spacing: 4px !important;
-                  }
-                  .scripe-step-num-td {
-                    padding-right: 8px !important;
-                    padding-left: 0 !important;
-                  }
-                  html[dir="rtl"] .scripe-step-num-td {
-                    padding-left: 8px !important;
-                    padding-right: 0 !important;
-                  }
+                :root { color-scheme: {{scheme}}; supported-color-schemes: {{scheme}}; }
+                table { border-collapse:collapse; mso-table-lspace:0pt; mso-table-rspace:0pt; }
+                img { border:0; outline:none; -ms-interpolation-mode:bicubic; display:block; }
+                body { margin:0; padding:0; width:100% !important; -webkit-text-size-adjust:100%; -ms-text-size-adjust:100%; }
+                a[x-apple-data-detectors] { color:inherit !important; text-decoration:none !important; font-size:inherit !important; font-family:inherit !important; font-weight:inherit !important; line-height:inherit !important; }
+                u + #body a, #MessageViewBody a { color:inherit; text-decoration:none; }
+                @media only screen and (max-width:600px) {
+                  .scripe-page-td { padding:20px 8px !important; }
+                  .scripe-panel-hero { padding:24px 16px 4px !important; }
+                  .scripe-panel-content { padding:20px 16px 24px !important; }
+                  .scripe-card { padding:16px 14px !important; }
+                  .scripe-metric-cell { display:block !important; width:100% !important; padding:0 0 12px 0 !important; }
+                  .scripe-metric-cell-last { padding-bottom:0 !important; }
+                  .scripe-metric-gap { display:none !important; }
+                  .scripe-logo { width:56px !important; height:56px !important; }
+                  .scripe-wordmark { font-size:12px !important; letter-spacing:4px !important; }
+                  .scripe-step-num-td { padding-right:8px !important; padding-left:0 !important; }
+                  .scripe-step-num-td-rtl { padding-left:8px !important; padding-right:0 !important; }
                 }
               </style>
             </head>
-            <body class="scripe-page-bg" style="margin:0;padding:0;background-color:{{PageBg}};-webkit-font-smoothing:antialiased;">
+            <body id="body" style="margin:0;padding:0;width:100%;background-color:{{skin.Page}};-webkit-font-smoothing:antialiased;">
               {{preheaderBlock}}
-              <table role="presentation" class="scripe-page-bg" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{{PageBg}}" style="background-color:{{PageBg}};">
+              <table role="presentation" dir="{{dir}}" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{{skin.Page}}" style="background-color:{{skin.Page}};">
                 <tr>
-                  <td class="scripe-page-td" align="center" style="padding:44px 12px;">
-                    <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:100%;">
+                  <td class="scripe-page-td" align="center" style="padding:40px 12px;background-color:{{skin.Page}};">
+                    <table role="presentation" dir="{{dir}}" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:100%;">
 
-                      <!-- ── Logo header ── -->
                       <tr>
-                        <td align="center" style="padding:0 0 26px;">
+                        <td align="center" style="padding:0 0 24px;">
                           {{logoBlock}}
                         </td>
                       </tr>
 
-                      <!-- ── Panel ── -->
                       <tr>
-                        <td class="scripe-panel" bgcolor="{{PanelBg}}" style="background-color:{{PanelBg}};border:1px solid {{PanelBorder}};border-radius:18px;">
+                        <td bgcolor="{{skin.Panel}}" style="background-color:{{skin.Panel}};border:1px solid {{skin.Edge}};border-radius:16px;">
                           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                            <!-- neon accent bar -->
                             <tr>
-                              <td height="4" bgcolor="{{VioletSolid}}" style="height:4px;line-height:4px;font-size:1px;background-color:{{VioletSolid}};background-image:{{BarGradient}};border-radius:18px 18px 0 0;">&nbsp;</td>
+                              <td height="4" bgcolor="{{skin.EdgeStrong}}" style="height:4px;line-height:4px;font-size:4px;mso-line-height-rule:exactly;background-color:{{skin.EdgeStrong}};border-radius:16px 16px 0 0;">&#8202;</td>
                             </tr>
-                            <!-- hero -->
                             <tr>
-                              <td class="scripe-panel-hero" align="center" style="padding:40px 40px 4px;">
-                                <h1 class="scripe-text-primary" style="margin:0 0 10px;font-family:{{FontStack}};font-size:25px;line-height:1.3;font-weight:700;color:{{TextPrimary}};letter-spacing:-0.3px;">{{title}}</h1>
-                                <p class="scripe-text-muted" style="margin:0;font-family:{{FontStack}};font-size:14px;line-height:1.6;color:{{TextMuted}};">{{tagline}}</p>
+                              <td class="scripe-panel-hero" align="center" style="padding:32px 32px 4px;">
+                                <h1 style="margin:0 0 10px;font-family:{{FontStack}};font-size:26px;line-height:32px;mso-line-height-rule:exactly;font-weight:700;letter-spacing:-0.3px;color:{{skin.Primary}};">{{title}}</h1>
+                                <p style="margin:0;font-family:{{FontStack}};font-size:14px;line-height:22px;mso-line-height-rule:exactly;color:{{skin.Muted}};">{{tagline}}</p>
                               </td>
                             </tr>
-                            <!-- content -->
                             <tr>
-                              <td class="scripe-panel-content scripe-text-body" style="padding:26px 40px 40px;font-family:{{FontStack}};font-size:15px;line-height:1.7;color:{{TextBody}};text-align:{{align}};">
+                              <td class="scripe-panel-content" dir="{{dir}}" style="padding:24px 32px 32px;font-family:{{FontStack}};font-size:15px;line-height:26px;mso-line-height-rule:exactly;color:{{skin.Body}};text-align:{{align}};">
                                 {{contentHtml}}
                               </td>
                             </tr>
@@ -350,11 +328,10 @@ public static class ScripeEmailTheme
                         </td>
                       </tr>
 
-                      <!-- ── Footer ── -->
                       <tr>
-                        <td align="center" style="padding:28px 24px 0;">
-                          <p class="scripe-text-muted" style="margin:0 0 8px;font-family:{{FontStack}};font-size:12px;line-height:1.6;color:{{TextMuted}};">{{note}}</p>
-                          <p class="scripe-text-faint" style="margin:0;font-family:{{FontStack}};font-size:11px;color:{{TextFaint}};">&copy; {{year}} {{brandName}}. {{rights}}</p>
+                        <td align="center" style="padding:24px 24px 0;">
+                          <p style="margin:0 0 8px;font-family:{{FontStack}};font-size:12px;line-height:18px;mso-line-height-rule:exactly;color:{{skin.Muted}};">{{note}}</p>
+                          <p style="margin:0;font-family:{{FontStack}};font-size:12px;line-height:18px;mso-line-height-rule:exactly;color:{{skin.Faint}};">&copy; {{year}} {{brandName}}. {{rights}}</p>
                         </td>
                       </tr>
 
@@ -365,6 +342,8 @@ public static class ScripeEmailTheme
             </body>
             </html>
             """;
+
+        return Minify(document);
     }
 
     // ════════════════════════════════════════════════════════════════════════
@@ -372,58 +351,94 @@ public static class ScripeEmailTheme
     // ════════════════════════════════════════════════════════════════════════
 
     /// <summary>Standard paragraph.</summary>
-    public static string P(string html) =>
-        $"""<p class="scripe-text-body" style="margin:0 0 16px;font-family:{FontStack};font-size:15px;line-height:1.7;color:{TextBody};">{html}</p>""";
+    public static string P(string html, bool rtl = false, EmailCanvas canvas = EmailCanvas.Dark) =>
+        $"""<p dir="{Dir(rtl)}" style="margin:0 0 16px;font-family:{FontStack};font-size:15px;line-height:26px;mso-line-height-rule:exactly;color:{Of(canvas).Body};text-align:{Start(rtl)};">{html}</p>""";
 
     /// <summary>Small muted footnote paragraph (centered).</summary>
-    public static string Muted(string html) =>
-        $"""<p class="scripe-text-muted" style="margin:16px 0 0;font-family:{FontStack};font-size:13px;line-height:1.6;color:{TextMuted};text-align:center;">{html}</p>""";
+    public static string Muted(string html, bool rtl = false, EmailCanvas canvas = EmailCanvas.Dark) =>
+        $"""<p dir="{Dir(rtl)}" style="margin:16px 0 0;font-family:{FontStack};font-size:13px;line-height:20px;mso-line-height-rule:exactly;color:{Of(canvas).Muted};text-align:center;">{html}</p>""";
 
-    /// <summary>Emphasized inline text in brand violet.</summary>
-    public static string Em(string text) =>
-        $"""<strong class="scripe-em" style="color:{VioletSoft};">{text}</strong>""";
+    /// <summary>Emphasized inline text carrying the brand accent.</summary>
+    public static string Em(string text, EmailCanvas canvas = EmailCanvas.Dark) =>
+        $"""<strong style="font-weight:700;color:{Of(canvas).AccentText};">{text}</strong>""";
 
-    /// <summary>Emphasized inline text in primary text color.</summary>
-    public static string Strong(string text) =>
-        $"""<strong class="scripe-strong" style="color:{TextPrimary};">{text}</strong>""";
+    /// <summary>Emphasized inline text in the primary text color.</summary>
+    public static string Strong(string text, EmailCanvas canvas = EmailCanvas.Dark) =>
+        $"""<strong style="font-weight:700;color:{Of(canvas).Primary};">{text}</strong>""";
 
-    /// <summary>Bulletproof CTA button with gradient + solid fallback.</summary>
-    public static string Button(string url, string label, EmailTone tone = EmailTone.Brand)
+    /// <summary>
+    /// Bulletproof CTA button. The Word engine drops padding on an inline-block anchor, so the
+    /// height comes from an exact line-height on a fixed width; the VML branch gives Outlook a
+    /// rounded fill it can actually render.
+    /// </summary>
+    public static string Button(
+        string url,
+        string label,
+        EmailTone tone = EmailTone.Brand,
+        bool rtl = false,
+        EmailCanvas canvas = EmailCanvas.Dark
+    )
     {
-        var (solid, gradient, _, _, _) = Tone(tone);
+        var (fill, fg, _, _, _) = Tone(tone, canvas);
+        var w = Math.Max(200, label.Length * 10 + 84); // VML cannot auto-size
+        const int arc = 25; // radius 12 / height 48 * 100
+
         return $"""
-            <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:26px auto;">
+            <table role="presentation" dir="{Dir(rtl)}" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:26px auto;border-collapse:collapse;mso-table-lspace:0pt;mso-table-rspace:0pt;">
+              <tr><td align="center">
+                <!--[if mso]>
+                <v:roundrect xmlns:v="urn:schemas-microsoft-com:vml"
+                             xmlns:w="urn:schemas-microsoft-com:office:word"
+                             href="{url}" arcsize="{arc}%"
+                             style="height:48px;v-text-anchor:middle;width:{w}px;"
+                             fillcolor="{fill}" strokecolor="{fill}">
+                  <w:anchorlock/>
+                  <center style="color:{fg};font-family:Arial,sans-serif;font-size:15px;font-weight:bold;">{label}</center>
+                </v:roundrect>
+                <![endif]-->
+                <!--[if !mso]><!-- -->
+                <a href="{url}" style="background-color:{fill};border-radius:12px;color:{fg};display:inline-block;font-family:{FontStack};font-size:15px;font-weight:700;line-height:48px;text-align:center;text-decoration:none;width:{w}px;-webkit-text-size-adjust:none;mso-hide:all;">{label}</a>
+                <!--<![endif]-->
+              </td></tr>
+            </table>
+            """;
+    }
+
+    /// <summary>
+    /// One-time code display (OTP / verification codes). The span is pinned to LTR because an
+    /// alphanumeric code inside an RTL document reorders under the bidi algorithm, and the
+    /// text-indent compensates the trailing letter-spacing so the digits stay optically centered.
+    /// </summary>
+    public static string CodeBox(string code, bool rtl = false, EmailCanvas canvas = EmailCanvas.Dark)
+    {
+        var skin = Of(canvas);
+        return $"""
+            <table role="presentation" dir="{Dir(rtl)}" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0;">
               <tr>
-                <td align="center" bgcolor="{solid}" style="background-color:{solid};background-image:{gradient};border-radius:12px;">
-                  <a href="{url}" style="display:inline-block;padding:14px 42px;font-family:{FontStack};font-size:15px;font-weight:700;color:#FFFFFF;text-decoration:none;letter-spacing:0.3px;">{label}</a>
+                <td align="center" bgcolor="{skin.Card}" style="background-color:{skin.Card};border:1px solid {skin.EdgeStrong};border-radius:12px;padding:24px 16px;">
+                  <span dir="ltr" style="font-family:'Courier New',Courier,monospace;font-size:34px;line-height:40px;mso-line-height-rule:exactly;font-weight:700;letter-spacing:12px;text-indent:12px;color:{skin.AccentText};">{code}</span>
                 </td>
               </tr>
             </table>
             """;
     }
 
-    /// <summary>Large glowing one-time code display (OTP / verification codes).</summary>
-    public static string CodeBox(string code) =>
-        $"""
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:26px 0;">
-          <tr>
-            <td class="scripe-codebox" align="center" bgcolor="{CardBg}" style="background-color:{CardBg};border:1px solid {VioletDeep};border-radius:14px;padding:26px 16px;">
-              <span class="scripe-codebox-text" style="font-family:'Courier New',Courier,monospace;font-size:36px;font-weight:700;letter-spacing:12px;color:{VioletSoft};">{code}</span>
-            </td>
-          </tr>
-        </table>
-        """;
-
-    /// <summary>Glassy card wrapping arbitrary inner HTML.</summary>
-    public static string Card(string innerHtml, string? heading = null, bool rtl = false)
+    /// <summary>Flat raised card wrapping arbitrary inner HTML.</summary>
+    public static string Card(
+        string innerHtml,
+        string? heading = null,
+        bool rtl = false,
+        EmailCanvas canvas = EmailCanvas.Dark
+    )
     {
+        var skin = Of(canvas);
         var headingHtml = string.IsNullOrWhiteSpace(heading)
             ? ""
-            : $"""<div style="font-family:{FontStack};font-size:12px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:{Violet};padding:0 0 14px;text-align:{(rtl ? "right" : "left")};">{heading}</div>""";
+            : $"""<div style="font-family:{FontStack};font-size:17px;line-height:24px;mso-line-height-rule:exactly;font-weight:600;color:{skin.Primary};padding:0 0 12px;text-align:{Start(rtl)};">{heading}</div>""";
         return $"""
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0;">
+            <table role="presentation" dir="{Dir(rtl)}" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0;">
               <tr>
-                <td class="scripe-card" bgcolor="{CardBg}" style="background-color:{CardBg};border:1px solid {CardBorder};border-radius:14px;padding:22px 24px;">
+                <td class="scripe-card" bgcolor="{skin.Card}" style="background-color:{skin.Card};border:1px solid {skin.EdgeStrong};border-radius:12px;padding:20px 24px;">
                   {headingHtml}{innerHtml}
                 </td>
               </tr>
@@ -435,82 +450,133 @@ public static class ScripeEmailTheme
     public static string Rows(params string[] rows) =>
         $"""<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">{string.Concat(rows)}</table>""";
 
-    /// <summary>Label/value detail row. Highlight renders the value in brand violet, larger.</summary>
-    public static string Row(string label, string value, bool highlight = false, bool rtl = false)
+    /// <summary>
+    /// Label/value detail row. Highlight renders the value larger in the brand accent. Pass
+    /// <paramref name="isLast"/> on the final row to drop its rule; :last-child is unreliable in email.
+    /// </summary>
+    public static string Row(
+        string label,
+        string value,
+        bool highlight = false,
+        bool rtl = false,
+        bool isLast = false,
+        EmailCanvas canvas = EmailCanvas.Dark
+    )
     {
-        var labelAlign = rtl ? "right" : "left";
-        var valueAlign = rtl ? "left" : "right";
+        var skin = Of(canvas);
+        var rule = isLast ? "" : $"border-bottom:1px solid {skin.Edge};";
         var valueStyle = highlight
-            ? $"font-family:{FontStack};font-size:18px;font-weight:700;color:{VioletSoft};"
-            : $"font-family:{FontStack};font-size:14px;font-weight:600;color:{TextPrimary};";
-        var valueClass = highlight ? "scripe-em" : "scripe-text-primary";
+            ? $"font-family:{FontStack};font-size:17px;line-height:24px;mso-line-height-rule:exactly;font-weight:700;color:{skin.AccentText};"
+            : $"font-family:{FontStack};font-size:14px;line-height:20px;mso-line-height-rule:exactly;font-weight:600;color:{skin.Primary};";
         return $"""
             <tr>
-              <td class="scripe-text-muted scripe-row-td" align="{labelAlign}" style="padding:9px 0;font-family:{FontStack};font-size:13px;color:{TextMuted};border-bottom:1px solid {PanelBorder};">{label}</td>
-              <td class="{valueClass} scripe-row-td" align="{valueAlign}" style="padding:9px 0;{valueStyle}border-bottom:1px solid {PanelBorder};">{value}</td>
+              <td align="{Start(rtl)}" style="padding:10px 0;font-family:{FontStack};font-size:13px;line-height:20px;mso-line-height-rule:exactly;color:{skin.Muted};{rule}">{label}</td>
+              <td align="{End(rtl)}" style="padding:10px 0;{valueStyle}{rule}">{value}</td>
             </tr>
             """;
     }
 
-    /// <summary>Toned callout strip (security notes, warnings, urgent notices).</summary>
-    public static string Callout(string html, EmailTone tone = EmailTone.Brand, bool rtl = false)
+    /// <summary>
+    /// Toned callout block (security notes, warnings, urgent notices). Carries a short text
+    /// label so severity is never conveyed by color alone.
+    /// </summary>
+    public static string Callout(
+        string html,
+        EmailTone tone = EmailTone.Brand,
+        bool rtl = false,
+        EmailCanvas canvas = EmailCanvas.Dark
+    )
     {
-        var (solid, _, text, bg, border) = Tone(tone);
-        var side = rtl ? "border-right" : "border-left";
-        var toneSuffix = ToneClass(tone);
+        var (_, _, text, bg, border) = Tone(tone, canvas);
+        var skin = Of(canvas);
+        var align = Start(rtl);
+        // The tone color lives on the label, not the message: Signal Lime is never body copy,
+        // and long runs of tinted text read worse than neutral text under a colored label.
         return $"""
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0;">
+            <table role="presentation" dir="{Dir(rtl)}" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0;">
               <tr>
-                <td class="scripe-tone-{toneSuffix}-bg scripe-tone-{toneSuffix}-text" bgcolor="{bg}" style="background-color:{bg};border:1px solid {border};{side}:4px solid {solid};border-radius:10px;padding:14px 18px;font-family:{FontStack};font-size:13px;line-height:1.6;color:{text};text-align:{(rtl ? "right" : "left")};">{html}</td>
+                <td bgcolor="{bg}" style="background-color:{bg};border:1px solid {border};border-radius:12px;padding:14px 18px;text-align:{align};">
+                  <div style="font-family:{FontStack};font-size:14px;line-height:20px;mso-line-height-rule:exactly;font-weight:700;color:{text};padding:0 0 4px;">{ToneLabel(tone, rtl)}</div>
+                  <div style="font-family:{FontStack};font-size:13px;line-height:20px;mso-line-height-rule:exactly;color:{skin.Body};">{html}</div>
+                </td>
               </tr>
             </table>
             """;
     }
 
-    /// <summary>Small status pill (e.g. PAID, EXPIRING).</summary>
-    public static string Badge(string text, EmailTone tone = EmailTone.Brand)
+    /// <summary>
+    /// Small status pill (e.g. PAID, EXPIRING). Sized at 14px because Signal Lime type below
+    /// that fringes under subpixel antialiasing.
+    /// </summary>
+    public static string Badge(
+        string text,
+        EmailTone tone = EmailTone.Brand,
+        bool rtl = false,
+        EmailCanvas canvas = EmailCanvas.Dark
+    )
     {
-        var (_, _, color, bg, border) = Tone(tone);
-        var toneSuffix = ToneClass(tone);
-        return $"""<span class="scripe-tone-{toneSuffix}-bg scripe-tone-{toneSuffix}-text" style="display:inline-block;background-color:{bg};border:1px solid {border};color:{color};padding:4px 14px;border-radius:20px;font-family:{FontStack};font-size:11px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;">{text}</span>""";
+        var (_, _, color, bg, border) = Tone(tone, canvas);
+        return $"""<span dir="{Dir(rtl)}" style="display:inline-block;background-color:{bg};border:1px solid {border};color:{color};padding:4px 12px;border-radius:22px;font-family:{FontStack};font-size:14px;line-height:20px;mso-line-height-rule:exactly;font-weight:700;letter-spacing:0.4px;">{text}</span>""";
     }
 
     /// <summary>"Button not working?" fallback link card.</summary>
-    public static string LinkFallback(string url, bool rtl = false)
+    public static string LinkFallback(string url, bool rtl = false, EmailCanvas canvas = EmailCanvas.Dark)
     {
+        var skin = Of(canvas);
         var hint = rtl
             ? "إذا لم يعمل الزر، انسخ هذا الرابط والصقه في متصفحك:"
             : "If the button doesn't work, copy and paste this link into your browser:";
         return Card(
+            // The URL is underlined rather than accent-colored: it wraps across several lines at
+            // 13px, and Signal Lime is only legible as type at 14px and above.
             $"""
-            <p class="scripe-text-muted" style="margin:0 0 6px;font-family:{FontStack};font-size:12px;color:{TextMuted};">{hint}</p>
-            <a href="{url}" style="font-family:{FontStack};font-size:12px;color:{Violet};text-decoration:none;word-break:break-all;">{url}</a>
+            <p style="margin:0 0 6px;font-family:{FontStack};font-size:12px;line-height:18px;mso-line-height-rule:exactly;color:{skin.Muted};">{hint}</p>
+            <a href="{url}" dir="ltr" style="font-family:{FontStack};font-size:13px;line-height:20px;mso-line-height-rule:exactly;color:{skin.Primary};text-decoration:underline;word-break:break-all;">{url}</a>
             """,
-            rtl: rtl
+            rtl: rtl,
+            canvas: canvas
         );
     }
 
-    /// <summary>Numbered onboarding/step list with gradient number chips.</summary>
-    public static string Steps(params (string Title, string Description)[] steps) => Steps(false, steps);
+    /// <summary>Numbered onboarding/step list.</summary>
+    public static string Steps(params (string Title, string Description)[] steps) =>
+        Steps(false, EmailCanvas.Dark, steps);
 
-    /// <summary>Numbered onboarding/step list with gradient number chips (supports optional RTL).</summary>
-    public static string Steps(bool rtl, params (string Title, string Description)[] steps)
+    /// <summary>Numbered onboarding/step list (supports optional RTL).</summary>
+    public static string Steps(bool rtl, params (string Title, string Description)[] steps) =>
+        Steps(rtl, EmailCanvas.Dark, steps);
+
+    /// <summary>
+    /// Numbered onboarding/step list. Only the first step carries the Lime chip — it is the
+    /// current step; the rest are neutral.
+    /// </summary>
+    public static string Steps(
+        bool rtl,
+        EmailCanvas canvas,
+        params (string Title, string Description)[] steps
+    )
     {
-        var numPadding = rtl ? "9px 0 9px 12px" : "9px 12px 9px 0";
+        var skin = Of(canvas);
+        var numPadding = rtl ? "10px 0 10px 12px" : "10px 12px 10px 0";
+        var numClass = rtl ? "scripe-step-num-td scripe-step-num-td-rtl" : "scripe-step-num-td";
         var rows = string.Concat(
             steps.Select(
                 (s, i) =>
                 {
+                    var isCurrent = i == 0;
+                    var chipBg = isCurrent ? skin.AccentFill : skin.Chip;
+                    var chipEdge = isCurrent ? skin.AccentFill : skin.Edge;
+                    var chipFg = isCurrent ? skin.OnAccentFill : skin.Muted;
                     var numTd = $"""
-                      <td class="scripe-step-num-td" valign="top" width="36" style="padding:{numPadding};">
+                      <td class="{numClass}" valign="top" width="36" style="padding:{numPadding};">
                         <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
-                          <td align="center" bgcolor="{VioletSolid}" width="26" height="26" style="background-color:{VioletSolid};background-image:{BrandGradient};border-radius:50%;font-family:{FontStack};font-size:12px;font-weight:700;color:#FFFFFF;line-height:26px;">{i + 1}</td>
+                          <td align="center" width="26" height="26" bgcolor="{chipBg}" style="width:26px;height:26px;background-color:{chipBg};border:1px solid {chipEdge};border-radius:12px;font-family:{FontStack};font-size:12px;line-height:24px;mso-line-height-rule:exactly;font-weight:700;color:{chipFg};">{i + 1}</td>
                         </tr></table>
                       </td>
                     """;
                     var textTd = $"""
-                      <td class="scripe-step-text-td scripe-text-body" valign="top" style="padding:9px 0;font-family:{FontStack};font-size:14px;line-height:1.6;color:{TextBody};text-align:{(rtl ? "right" : "left")};">
-                        <strong class="scripe-strong" style="color:{TextPrimary};">{s.Title}</strong> — {s.Description}
+                      <td valign="top" style="padding:10px 0;font-family:{FontStack};font-size:14px;line-height:22px;mso-line-height-rule:exactly;color:{skin.Body};text-align:{Start(rtl)};">
+                        <strong style="font-weight:700;color:{skin.Primary};">{s.Title}</strong> — {s.Description}
                       </td>
                     """;
 
@@ -523,38 +589,62 @@ public static class ScripeEmailTheme
             )
         );
         return Card(
-            $"""<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">{rows}</table>""",
-            rtl: rtl
+            $"""<table role="presentation" dir="{Dir(rtl)}" width="100%" cellpadding="0" cellspacing="0" border="0">{rows}</table>""",
+            rtl: rtl,
+            canvas: canvas
         );
     }
 
     /// <summary>Equal-width metric tiles (analytics / report emails). Max 3 per row.</summary>
-    public static string Metrics(params (string Value, string Label, EmailTone Tone)[] metrics)
+    public static string Metrics(params (string Value, string Label, EmailTone Tone)[] metrics) =>
+        Metrics(false, EmailCanvas.Dark, metrics);
+
+    /// <summary>
+    /// Equal-width metric tiles. Widths are fixed pixels, not percentages: Outlook miscomputes a
+    /// percentage td width combined with padding, and integer percentages never sum to 100.
+    /// </summary>
+    public static string Metrics(
+        bool rtl,
+        EmailCanvas canvas,
+        params (string Value, string Label, EmailTone Tone)[] metrics
+    )
     {
-        var width = 100 / Math.Max(metrics.Length, 1);
+        const int contentWidth = 536; // 600px panel minus 32px content padding each side
+        const int gap = 12;
+
+        var skin = Of(canvas);
+        var count = Math.Max(1, metrics.Length);
+        var tile = Math.Max(60, (contentWidth - (gap * (count - 1))) / count);
+
         var cells = string.Concat(
-            metrics.Select((m, idx) =>
-            {
-                var (_, _, color, bg, border) = Tone(m.Tone);
-                var toneSuffix = ToneClass(m.Tone);
-                var isLast = idx == metrics.Length - 1;
-                var cellClass = isLast ? "scripe-metric-cell scripe-metric-cell-last" : "scripe-metric-cell";
-                return $"""
-                    <td class="{cellClass}" width="{width}%" style="padding:0 6px;">
-                      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                        <tr>
-                          <td class="scripe-tone-{toneSuffix}-bg" align="center" bgcolor="{bg}" style="background-color:{bg};border:1px solid {border};border-radius:12px;padding:18px 8px;">
-                            <div class="scripe-tone-{toneSuffix}-text" style="font-family:{FontStack};font-size:24px;font-weight:700;color:{color};">{m.Value}</div>
-                            <div class="scripe-text-muted" style="font-family:{FontStack};font-size:11px;font-weight:600;letter-spacing:0.5px;text-transform:uppercase;color:{TextMuted};padding-top:6px;">{m.Label}</div>
-                          </td>
-                        </tr>
-                      </table>
-                    </td>
-                    """;
-            })
+            metrics.Select(
+                (m, idx) =>
+                {
+                    var (_, _, color, bg, border) = Tone(m.Tone, canvas);
+                    var isLast = idx == metrics.Length - 1;
+                    var cellClass = isLast
+                        ? "scripe-metric-cell scripe-metric-cell-last"
+                        : "scripe-metric-cell";
+                    var spacer = isLast
+                        ? ""
+                        : $"""<td class="scripe-metric-gap" width="{gap}" style="width:{gap}px;font-size:1px;line-height:1px;">&#8202;</td>""";
+                    return $"""
+                        <td class="{cellClass}" valign="top" width="{tile}" style="width:{tile}px;">
+                          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                            <tr>
+                              <td align="center" bgcolor="{bg}" style="background-color:{bg};border:1px solid {border};border-radius:12px;padding:18px 8px;">
+                                <div style="font-family:{FontStack};font-size:24px;line-height:30px;mso-line-height-rule:exactly;font-weight:700;color:{color};">{m.Value}</div>
+                                <div style="font-family:{FontStack};font-size:12px;line-height:18px;mso-line-height-rule:exactly;font-weight:600;color:{skin.Muted};padding-top:6px;">{m.Label}</div>
+                              </td>
+                            </tr>
+                          </table>
+                        </td>
+                        """ + spacer;
+                }
+            )
         );
         return $"""
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0;">
+            <table role="presentation" dir="{Dir(rtl)}" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0;">
               <tr>{cells}</tr>
             </table>
             """;
@@ -562,10 +652,13 @@ public static class ScripeEmailTheme
 
     /// <summary>
     /// Builds the absolute SCRIPE logo URL served by the frontend
-    /// (<c>{frontendBaseUrl}/app-logo.png</c>). Returns null when no base URL is available.
+    /// (<c>{frontendBaseUrl}/brand/app-logo-1024.png</c>). Returns null when the configured base
+    /// URL is missing or is not an absolute http(s) address — a relative or internal-scheme value
+    /// resolves to nothing in a mail client, so no image is better than a broken one.
     /// </summary>
     public static string? LogoUrl(string? frontendBaseUrl) =>
-        string.IsNullOrWhiteSpace(frontendBaseUrl)
-            ? null
-            : $"{frontendBaseUrl.TrimEnd('/')}/app-logo.png";
+        Uri.TryCreate(frontendBaseUrl, UriKind.Absolute, out var baseUri)
+        && (baseUri.Scheme == Uri.UriSchemeHttp || baseUri.Scheme == Uri.UriSchemeHttps)
+            ? $"{baseUri.GetLeftPart(UriPartial.Path).TrimEnd('/')}/brand/app-logo-1024.png?v=1"
+            : null;
 }
