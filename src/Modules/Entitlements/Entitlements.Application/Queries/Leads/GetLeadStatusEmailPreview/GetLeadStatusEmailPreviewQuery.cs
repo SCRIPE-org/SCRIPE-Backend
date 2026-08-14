@@ -1,3 +1,4 @@
+using System.Net;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -108,11 +109,11 @@ public sealed class GetLeadStatusEmailPreviewQueryHandler
     {
         var subject = $"We received your inquiry — {lead.CompanyName}";
         var contentHtml = $"""
-            <p style="margin:0 0 16px 0;">Hi {lead.ContactName},</p>
+            <p style="margin:0 0 16px 0;">Hi {Html(lead.ContactName)},</p>
             <p style="margin:0 0 16px 0;">
                 Thank you for your interest! One of our team members has reviewed your inquiry
                 and will be in touch shortly to discuss how we can best support
-                <strong>{lead.CompanyName}</strong>.
+                <strong>{Html(lead.CompanyName)}</strong>.
             </p>
             <p style="margin:0 0 16px 0;">
                 In the meantime, feel free to explore our documentation or reach out if you have
@@ -131,10 +132,10 @@ public sealed class GetLeadStatusEmailPreviewQueryHandler
     {
         var subject = $"Great news — your inquiry has been qualified";
         var contentHtml = $"""
-            <p style="margin:0 0 16px 0;">Hi {lead.ContactName},</p>
+            <p style="margin:0 0 16px 0;">Hi {Html(lead.ContactName)},</p>
             <p style="margin:0 0 16px 0;">
                 We've reviewed your requirements in detail and we're confident we have the right
-                solution for <strong>{lead.CompanyName}</strong>.
+                solution for <strong>{Html(lead.CompanyName)}</strong>.
             </p>
             <p style="margin:0 0 16px 0;">
                 Our team is preparing a tailored proposal for you. We'll be reaching out soon
@@ -153,9 +154,9 @@ public sealed class GetLeadStatusEmailPreviewQueryHandler
     {
         var subject = $"Welcome aboard, {lead.CompanyName}!";
         var contentHtml = $"""
-            <p style="margin:0 0 16px 0;">Hi {lead.ContactName},</p>
+            <p style="margin:0 0 16px 0;">Hi {Html(lead.ContactName)},</p>
             <p style="margin:0 0 16px 0;">
-                We're thrilled to officially welcome <strong>{lead.CompanyName}</strong> to our platform!
+                We're thrilled to officially welcome <strong>{Html(lead.CompanyName)}</strong> to our platform!
             </p>
             <p style="margin:0 0 16px 0;">
                 Your account has been set up and is ready to go. You should receive a separate
@@ -174,9 +175,9 @@ public sealed class GetLeadStatusEmailPreviewQueryHandler
     {
         var subject = $"Following up on your inquiry — {lead.CompanyName}";
         var contentHtml = $"""
-            <p style="margin:0 0 16px 0;">Hi {lead.ContactName},</p>
+            <p style="margin:0 0 16px 0;">Hi {Html(lead.ContactName)},</p>
             <p style="margin:0 0 16px 0;">
-                We wanted to follow up on your inquiry regarding <strong>{lead.CompanyName}</strong>.
+                We wanted to follow up on your inquiry regarding <strong>{Html(lead.CompanyName)}</strong>.
                 At this time, we've updated your inquiry status in our system.
             </p>
             <p style="margin:0 0 16px 0;">
@@ -196,10 +197,10 @@ public sealed class GetLeadStatusEmailPreviewQueryHandler
     {
         var subject = $"An update on your inquiry — {lead.CompanyName}";
         var contentHtml = $"""
-            <p style="margin:0 0 16px 0;">Hi {lead.ContactName},</p>
+            <p style="margin:0 0 16px 0;">Hi {Html(lead.ContactName)},</p>
             <p style="margin:0 0 16px 0;">
-                We wanted to provide an update regarding your inquiry from <strong>{lead.CompanyName}</strong>.
-                Your status has been updated to <strong>{statusName}</strong>.
+                We wanted to provide an update regarding your inquiry from <strong>{Html(lead.CompanyName)}</strong>.
+                Your status has been updated to <strong>{Html(statusName)}</strong>.
             </p>
             <p style="margin:0 0 16px 0;">
                 Our team will be in touch with more details shortly.
@@ -209,4 +210,7 @@ public sealed class GetLeadStatusEmailPreviewQueryHandler
 
         return (subject, contentHtml);
     }
+
+    private static string Html(string? value) =>
+        WebUtility.HtmlEncode(value ?? string.Empty) ?? string.Empty;
 }

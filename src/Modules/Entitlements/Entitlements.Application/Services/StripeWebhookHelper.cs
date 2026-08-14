@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
 using Core.Application.Abstractions;
@@ -466,10 +467,15 @@ public sealed class StripeWebhookHelper : IStripeWebhookHelper
         string adminName, string tenantName, string editionName,
         string failureReason, int graceDays, string billingUrl, string? logoUrl)
     {
+        var safeAdminName = Html(adminName);
+        var safeTenantName = Html(tenantName);
+        var safeEditionName = Html(editionName);
+        var safeFailureReason = Html(failureReason);
+
         var content =
-            P($"Hi {Strong(adminName)},")
-            + P($"We attempted to charge your payment method for the {Em(editionName)} subscription for {Strong(tenantName)}, but the payment was declined.")
-            + Callout($"<strong>Reason:</strong> {failureReason}", EmailTone.Warning)
+            P($"Hi {Strong(safeAdminName)},")
+            + P($"We attempted to charge your payment method for the {Em(safeEditionName)} subscription for {Strong(safeTenantName)}, but the payment was declined.")
+            + Callout($"<strong>Reason:</strong> {safeFailureReason}", EmailTone.Warning)
             + Card(
                 $"<ul style=\"margin:0;padding:0 0 0 20px;font-family:{FontStack};font-size:13px;line-height:2;color:{TextBody};\">"
                 + $"<li>Your account remains <strong style=\"color:{TextPrimary};\">fully active</strong> for the next <strong style=\"color:{TextPrimary};\">{graceDays} day(s)</strong></li>"
@@ -485,6 +491,9 @@ public sealed class StripeWebhookHelper : IStripeWebhookHelper
             "We couldn't process your subscription payment",
             content,
             logoUrl,
-            preheader: $"Your {editionName} payment was declined — {graceDays} day(s) to fix it.");
+            preheader: $"Your {safeEditionName} payment was declined — {graceDays} day(s) to fix it.");
     }
+
+    private static string Html(string? value) =>
+        WebUtility.HtmlEncode(value ?? string.Empty) ?? string.Empty;
 }

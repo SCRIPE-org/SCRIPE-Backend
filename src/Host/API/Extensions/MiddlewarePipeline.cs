@@ -19,7 +19,7 @@ namespace API.Extensions;
 ///   6. HTTPS Redirect (production only)
 ///   7. Response Compression
 ///   8. Localization
-///   9. Static Files (auth-gated: ad-hoc AuthenticateAsync check on /api/files, see below)
+///   9. Static Files (auth-gated, public asset classes only; see the /api/files branch below)
 ///  10. CORS
 ///  11. Background Jobs Dashboard
 ///  12. Rate Limiting
@@ -143,6 +143,27 @@ public static class MiddlewarePipeline
         // ad-hoc authentication check using the same default JWT bearer scheme the rest of the app
         // relies on. CORS preflight (OPTIONS) is exempt since it carries no file content and typically
         // carries no Authorization header either.
+        //
+        // Authentication alone is NOT authorization, though, and this branch has no ownership
+        // check of any kind: it serves whatever file sits at the requested path. Filenames are
+        // not secrets either -- an avatar is stored as "{admin.Username}.webp"
+        // (ImageService/UpdateAdminAvatarCommandHandler) -- so every tenant-owned scheme served
+        // here was readable by any authenticated caller of any tenant who guessed the path.
+        // Only asset classes that are public by design stay on this route. Avatars, documents,
+        // pdfs, videos, generic uploads and email attachments are reachable exclusively through
+        // GET /api/v1/downloads/{*filePath}, which resolves the path back to its MediaFile row
+        // through the tenant-filtered DbContext (CanAccessFileQuery) before streaming a byte.
+        // That is already the route the frontend uses for every one of them, via
+        // use-resolved-file-url.ts / media-session.service.ts -- a native <img>/<video> tag can
+        // never attach the Bearer header this branch requires, so nothing renders off it today.
+        // Anything outside this list gets the same bare 404 an unknown path gets, so the
+        // response never confirms whether a file is actually there.
+        string[] publiclyServableFilePrefixes =
+        [
+            "/api/files/tenant-logos", // login-page branding, already public by design
+            "/api/files/email-images", // embedded in outbound email bodies
+        ];
+
         app.UseWhen(
             context => context.Request.Path.StartsWithSegments("/api/files"),
             branch =>
@@ -152,6 +173,17 @@ public static class MiddlewarePipeline
                         if (HttpMethods.IsOptions(context.Request.Method))
                         {
                             await next();
+                            return;
+                        }
+
+                        var isPubliclyServable = Array.Exists(
+                            publiclyServableFilePrefixes,
+                            prefix => context.Request.Path.StartsWithSegments(prefix, StringComparison.OrdinalIgnoreCase)
+                        );
+
+                        if (!isPubliclyServable)
+                        {
+                            context.Response.StatusCode = StatusCodes.Status404NotFound;
                             return;
                         }
 
