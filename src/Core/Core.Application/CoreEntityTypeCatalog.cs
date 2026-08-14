@@ -20,12 +20,16 @@ internal sealed class CoreEntityTypeCatalog : IEntityTypeCatalog
     public void Register(IEntityTypeRegistry registry)
     {
         // ── Organization Core ──────────────────────────────────────────
-        registry.Register("organization.legal-entity", "OrganizationCore", "Legal Entity", "الكيان القانوني", "legal-entities");
-        registry.Register("organization.business-unit", "OrganizationCore", "Business Unit", "وحدة الأعمال", "business-units");
-        registry.Register("organization.branch", "OrganizationCore", "Branch", "الفرع", "branches");
-        registry.Register("organization.site", "OrganizationCore", "Site", "الموقع", "sites");
-        registry.Register("organization.department", "OrganizationCore", "Department", "القسم", "departments");
-        registry.Register("organization.team", "OrganizationCore", "Team", "الفريق", "teams");
+        // hasFrontendScreen: false — OrganizationCore has no frontend module at
+        // all yet, so none of these six can render a Custom Fields section.
+        // They are fully functional over the values API; flip each to the
+        // default the day its screen ships.
+        registry.Register("organization.legal-entity", "OrganizationCore", "Legal Entity", "الكيان القانوني", "legal-entities", hasFrontendScreen: false);
+        registry.Register("organization.business-unit", "OrganizationCore", "Business Unit", "وحدة الأعمال", "business-units", hasFrontendScreen: false);
+        registry.Register("organization.branch", "OrganizationCore", "Branch", "الفرع", "branches", hasFrontendScreen: false);
+        registry.Register("organization.site", "OrganizationCore", "Site", "الموقع", "sites", hasFrontendScreen: false);
+        registry.Register("organization.department", "OrganizationCore", "Department", "القسم", "departments", hasFrontendScreen: false);
+        registry.Register("organization.team", "OrganizationCore", "Team", "الفريق", "teams", hasFrontendScreen: false);
 
         // ── Party & Relationship Kernel ────────────────────────────────
         registry.Register("party.party", "PartyKernel", "Party", "الطرف", "parties");

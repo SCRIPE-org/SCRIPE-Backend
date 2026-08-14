@@ -25,9 +25,43 @@ public class MarketplaceEntityTypeCatalogTests
     }
 
     [Fact]
+    public void Register_AddsAppListing_WithNonEmptyPermissionResource()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<IEntityTypeRegistry, Core.Application.Services.EntityTypeRegistry>();
+        var provider = services.BuildServiceProvider();
+        var registry = provider.GetRequiredService<IEntityTypeRegistry>();
+
+        new MarketplaceEntityTypeCatalog().Register(registry);
+
+        var item = registry.Get("marketplace.applisting");
+        Assert.NotNull(item);
+        Assert.Equal("Marketplace", item!.OwningModule);
+        Assert.Equal("applistings", item.PermissionResource);
+    }
+
+    [Fact]
+    public void Register_AddsAppReview_WithNonEmptyPermissionResource()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<IEntityTypeRegistry, Core.Application.Services.EntityTypeRegistry>();
+        var provider = services.BuildServiceProvider();
+        var registry = provider.GetRequiredService<IEntityTypeRegistry>();
+
+        new MarketplaceEntityTypeCatalog().Register(registry);
+
+        var item = registry.Get("marketplace.app-review");
+        Assert.NotNull(item);
+        Assert.Equal("Marketplace", item!.OwningModule);
+        Assert.Equal("appreviews", item.PermissionResource);
+    }
+
+    [Fact]
     public void HandledKeys_MatchesCatalogRegistration()
     {
-        var checker = new MarketplaceEntityExistenceChecker(null!);
-        Assert.Equal(["marketplace.developer-profile"], checker.HandledKeys);
+        var checker = new MarketplaceEntityExistenceChecker(null!, null!, null!);
+        Assert.Equal(
+            ["marketplace.developer-profile", "marketplace.applisting", "marketplace.app-review"],
+            checker.HandledKeys);
     }
 }

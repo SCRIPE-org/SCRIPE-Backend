@@ -92,6 +92,16 @@ public sealed class ResourceSchedulingBookingPermissionProvider : IModulePermiss
                 RequiredModule: "ResourceSchedulingBooking"
             ),
             new(
+                Resource: "availability-calendars",
+                Action: "update",
+                DescriptionEn: "Modify an existing availability calendar's windows or effective range.",
+                DescriptionAr: "تعديل نوافذ تقويم التوفر أو نطاقه الفعّال.",
+                NameEn: "Update Availability Calendar",
+                NameAr: "تعديل تقويم التوفر",
+                Category: "ResourceSchedulingBooking Management",
+                RequiredModule: "ResourceSchedulingBooking"
+            ),
+            new(
                 Resource: "availability-exceptions",
                 Action: "create",
                 DescriptionEn: "Create a dated availability exception (opening or closure override) for a resource.",
@@ -108,6 +118,16 @@ public sealed class ResourceSchedulingBookingPermissionProvider : IModulePermiss
                 DescriptionAr: "عرض استثناءات التوفر المؤرخة (فتح أو إغلاق استثنائي) للموارد.",
                 NameEn: "View Availability Exceptions",
                 NameAr: "عرض استثناءات التوفر",
+                Category: "ResourceSchedulingBooking Management",
+                RequiredModule: "ResourceSchedulingBooking"
+            ),
+            new(
+                Resource: "availability-exceptions",
+                Action: "update",
+                DescriptionEn: "Modify an existing dated availability exception for a resource.",
+                DescriptionAr: "تعديل استثناء توفر مؤرخ حالي لمورد.",
+                NameEn: "Update Availability Exception",
+                NameAr: "تعديل استثناء التوفر",
                 Category: "ResourceSchedulingBooking Management",
                 RequiredModule: "ResourceSchedulingBooking"
             ),
@@ -132,6 +152,26 @@ public sealed class ResourceSchedulingBookingPermissionProvider : IModulePermiss
                 DescriptionAr: "عرض الحجوزات وتفاصيلها.",
                 NameEn: "View Reservations",
                 NameAr: "عرض الحجوزات",
+                Category: "ResourceSchedulingBooking Management",
+                RequiredModule: "ResourceSchedulingBooking"
+            ),
+            // Pre-existing gap, unrelated to today's work — found by
+            // EntityExistenceRegistryCompletenessTests.EveryRegisteredEntityType_HasViewAndUpdatePermissionsSeeded,
+            // which only started checking this specific invariant today.
+            // "reservations" has been registered as a custom-fields entity type
+            // (resourceschedulingbooking.reservation) since an earlier phase, but
+            // never had an .update permission at all — SaveEntityCustomFieldValuesCommandHandler
+            // requires "{resource}.update" unconditionally, so every custom-field
+            // value save against a reservation has 403'd for every role, including
+            // SuperAdmin, since the day that entity type was registered. Does not
+            // grant authority over the reservation's own booking fields.
+            new(
+                Resource: "reservations",
+                Action: "update",
+                DescriptionEn: "Update custom field values recorded against a reservation.",
+                DescriptionAr: "تحديث قيم الحقول المخصصة المسجلة على الحجز.",
+                NameEn: "Update Reservation Custom Fields",
+                NameAr: "تحديث الحقول المخصصة للحجز",
                 Category: "ResourceSchedulingBooking Management",
                 RequiredModule: "ResourceSchedulingBooking"
             ),

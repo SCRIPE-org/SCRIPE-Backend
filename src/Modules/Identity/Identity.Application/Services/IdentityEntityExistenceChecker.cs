@@ -6,10 +6,12 @@ namespace Identity.Application.Services;
 public sealed class IdentityEntityExistenceChecker(
     IUserRepository users,
     IUserGroupRepository userGroups,
-    ILoginThemeRepository themes
+    ILoginThemeRepository themes,
+    IAdminRepository admins
 ) : IEntityExistenceChecker
 {
-    public IReadOnlyList<string> HandledKeys { get; } = ["identity.user", "identity.user-group", "identity.theme"];
+    public IReadOnlyList<string> HandledKeys { get; } =
+        ["identity.user", "identity.user-group", "identity.theme", "identity.admin"];
 
     public async Task<bool> ExistsAsync(string entityTypeKey, Guid entityId, Guid? tenantId, CancellationToken ct)
     {
@@ -26,6 +28,10 @@ public sealed class IdentityEntityExistenceChecker(
             // no TenantId column/filter to apply, so tenantId is unused here for a different
             // reason than the two entities above (no ambient filter exists to defer to).
             "identity.theme" => await themes.GetByIdAsync(entityId, ct) is not null,
+            // Admin: same ambient tenant-scoping story as identity.user for tenant-bound
+            // admins. Super admins have a null TenantId and sit outside any tenant filter,
+            // same caveat as the Tenant-row exclusion note in IdentityEntityTypeCatalog.
+            "identity.admin" => await admins.GetByIdAsync(entityId, ct) is not null,
             _ => false,
         };
     }

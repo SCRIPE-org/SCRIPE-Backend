@@ -17,7 +17,7 @@ namespace Marketplace.Infrastructure.Providers;
 ///   applistings     → CRUD on app listings and categories
 ///   appsubmissions  → view / create / review submission workflow
 ///   developerprofiles → view / create / update / verify
-///   appreviews      → view / create / delete reviews
+///   appreviews      → view / create / delete reviews (+ update, custom-fields-only, see below)
 ///   apppurchases    → view / create purchase records
 ///   developerpayouts → view / process payout transfers
 /// </summary>
@@ -56,6 +56,15 @@ public sealed class MarketplacePermissionProvider : IModulePermissionProvider
             new("appreviews", "view",   "View Reviews",   "عرض التقييمات", "View Reviews",   "عرض التقييمات", "Marketplace", "Marketplace"),
             new("appreviews", "create", "Create Review",  "إضافة تقييم",   "Create Review",  "إضافة تقييم",   "Marketplace", "Marketplace"),
             new("appreviews", "delete", "Delete Review",  "حذف تقييم",     "Delete Review",  "حذف تقييم",     "Marketplace", "Marketplace"),
+            // NOTE: appreviews has no real "update" action -- a review's own Rating/Title/
+            // Content are immutable once posted (create/delete only, same shape as
+            // compliance.dsr). This permission exists purely because Custom Fields' generic
+            // value-write gate (SaveEntityCustomFieldValuesCommandHandler) hard-checks
+            // "{permissionResource}.update" for every registered entity type -- without it,
+            // custom field values on an app review could never be saved by anyone, since
+            // "update" was never a seeded action for this resource. Same fix shape as
+            // "tenant_payment_gateways.update". Does not grant edit rights over the review body.
+            new("appreviews", "update", "Update Review Custom Fields", "تحديث الحقول المخصصة للتقييم", "Update Review Custom Fields", "تحديث الحقول المخصصة للتقييم", "Marketplace", "Marketplace"),
 
             // ── Financials ────────────────────────────────────────────────────────────────
             new("apppurchases",    "view",    "View Purchases",    "عرض المشتريات",      "View Purchases",    "عرض المشتريات",      "Marketplace", "Marketplace"),

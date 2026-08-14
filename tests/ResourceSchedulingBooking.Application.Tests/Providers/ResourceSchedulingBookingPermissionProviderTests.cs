@@ -25,12 +25,20 @@ public class ResourceSchedulingBookingPermissionProviderTests
     }
 
     [Fact]
-    public void GetPermissions_ReturnsExactlyTwentyTwoDefinitions()
+    public void GetPermissions_ReturnsExactlyTwentyFiveDefinitions()
     {
-        // 4 (schedulable-resources) + 2 (availability-calendars) + 2 (availability-exceptions)
-        // + 2 (reservations) + 2 (booking-requests) + 2 (booking-holds) + 4 (blackouts)
-        // + 4 (maintenance-blocks) = 22.
-        _sut.GetPermissions().Should().HaveCount(22);
+        // 4 (schedulable-resources) + 3 (availability-calendars) + 3 (availability-exceptions)
+        // + 3 (reservations) + 2 (booking-requests) + 2 (booking-holds) + 4 (blackouts)
+        // + 4 (maintenance-blocks) = 25. availability-calendars/-exceptions gained their
+        // third action (.update) when both were registered as custom-fields entity types --
+        // SaveEntityCustomFieldValuesCommandHandler requires "{resource}.update"
+        // unconditionally for every registered entity type, same landmine as the earlier
+        // tenant_payment_gateways/compliance_dsr/plugins_installed fixes this session.
+        // reservations gained its own third action the same way, but as a pre-existing
+        // gap unrelated to today's work -- it's been registered as a custom-fields entity
+        // type since an earlier phase and never had .update at all, only caught once
+        // EntityExistenceRegistryCompletenessTests started checking this specific invariant.
+        _sut.GetPermissions().Should().HaveCount(25);
     }
 
     [Theory]

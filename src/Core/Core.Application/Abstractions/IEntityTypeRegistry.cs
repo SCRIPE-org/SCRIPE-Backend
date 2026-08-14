@@ -16,14 +16,28 @@ public sealed class EntityTypeItem
     public string DisplayNameAr { get; }
     public string PermissionResource { get; }
 
+    /// <summary>
+    /// False when no frontend screen renders this entity type's custom fields
+    /// yet. See <see cref="IEntityTypeRegistry.Register"/> for the full contract
+    /// — this exists so the Custom Fields admin can warn before an admin
+    /// defines a field that would render nowhere.
+    /// </summary>
+    public bool HasFrontendScreen { get; }
+
     public EntityTypeItem(
-        string key, string owningModule, string displayNameEn, string displayNameAr, string permissionResource)
+        string key,
+        string owningModule,
+        string displayNameEn,
+        string displayNameAr,
+        string permissionResource,
+        bool hasFrontendScreen = true)
     {
         Key = key;
         OwningModule = owningModule;
         DisplayNameEn = displayNameEn;
         DisplayNameAr = displayNameAr;
         PermissionResource = permissionResource;
+        HasFrontendScreen = hasFrontendScreen;
     }
 }
 
@@ -44,7 +58,28 @@ public interface IEntityTypeRegistry
     /// "party-people"). Required and validated non-empty — a registration that
     /// omits it fails startup rather than defaulting to a permissive resource.
     /// </param>
-    void Register(string key, string owningModule, string displayNameEn, string displayNameAr, string permissionResource);
+    /// <param name="hasFrontendScreen">
+    /// Whether a frontend screen actually renders this entity type's custom
+    /// fields today. Pass <c>false</c> for an entity that is registered and
+    /// fully functional over the values API but has no create/edit form wired
+    /// to it yet — the Custom Fields admin groups those separately and warns
+    /// before an admin defines a field that would render nowhere.
+    ///
+    /// Defaults to <c>true</c> because that is correct for the common path:
+    /// a module scaffolded by <c>scripe new-module</c>/<c>new-feature</c>
+    /// emits its registration and its ListView together, so a generated
+    /// entity always has a screen. Flip an existing entry to <c>true</c> the
+    /// day its screen ships — the entry is the single source of truth for
+    /// this, deliberately not a separate frontend list that would silently
+    /// go stale.
+    /// </param>
+    void Register(
+        string key,
+        string owningModule,
+        string displayNameEn,
+        string displayNameAr,
+        string permissionResource,
+        bool hasFrontendScreen = true);
 
     /// <summary>True when the key is a registered, valid entity type.</summary>
     bool IsRegistered(string key);

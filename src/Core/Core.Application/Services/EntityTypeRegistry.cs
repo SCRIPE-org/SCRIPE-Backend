@@ -13,7 +13,13 @@ public sealed class EntityTypeRegistry : IEntityTypeRegistry
 {
     private readonly ConcurrentDictionary<string, EntityTypeItem> _types = new(StringComparer.OrdinalIgnoreCase);
 
-    public void Register(string key, string owningModule, string displayNameEn, string displayNameAr, string permissionResource)
+    public void Register(
+        string key,
+        string owningModule,
+        string displayNameEn,
+        string displayNameAr,
+        string permissionResource,
+        bool hasFrontendScreen = true)
     {
         if (string.IsNullOrWhiteSpace(permissionResource))
         {
@@ -25,7 +31,9 @@ public sealed class EntityTypeRegistry : IEntityTypeRegistry
                 nameof(permissionResource));
         }
 
-        _types.TryAdd(key, new EntityTypeItem(key, owningModule, displayNameEn, displayNameAr, permissionResource));
+        _types.TryAdd(
+            key,
+            new EntityTypeItem(key, owningModule, displayNameEn, displayNameAr, permissionResource, hasFrontendScreen));
     }
 
     public bool IsRegistered(string key) => !string.IsNullOrWhiteSpace(key) && _types.ContainsKey(key);

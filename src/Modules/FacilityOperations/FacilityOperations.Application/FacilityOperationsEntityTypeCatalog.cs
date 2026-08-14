@@ -8,6 +8,9 @@ public sealed class FacilityOperationsEntityTypeCatalog : IEntityTypeCatalog
     {
         registry.Register("facilityoperations.venue-profile", "FacilityOperations", "Venue Profile", "الملف التشغيلي للمنشأة", "venue-profiles");
         registry.Register("facilityoperations.facility", "FacilityOperations", "Facility", "المرفق", "facilities");
-        registry.Register("facilityoperations.facility-resource-profile", "FacilityOperations", "Facility Resource Profile", "ملف مورد المرفق", "facility-resource-profiles");
+        // hasFrontendScreen: false — this module's frontend covers Facility and
+        // Venue Profile only; no resource-profile screen exists yet. Works over
+        // the values API today.
+        registry.Register("facilityoperations.facility-resource-profile", "FacilityOperations", "Facility Resource Profile", "ملف مورد المرفق", "facility-resource-profiles", hasFrontendScreen: false);
     }
 }

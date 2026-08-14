@@ -11,7 +11,10 @@ public sealed class PluginsEntityTypeCatalog : IEntityTypeCatalog
 {
     public void Register(IEntityTypeRegistry registry)
     {
-        registry.Register("plugins.installation", "Plugins", "Plugin Installation", "تثبيت الإضافة", "plugins_installed");
+        // hasFrontendScreen: false — the Plugins frontend has a Definitions
+        // screen (plugins.definition, wired) but no installed-plugins CRUD form.
+        // Works over the values API today.
+        registry.Register("plugins.installation", "Plugins", "Plugin Installation", "تثبيت الإضافة", "plugins_installed", hasFrontendScreen: false);
         registry.Register("plugins.definition", "Plugins", "Plugin Definition", "تعريف الإضافة", "plugins_definition");
     }
 }

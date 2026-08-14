@@ -369,7 +369,6 @@ public sealed class IdentityPermissionProvider : IModulePermissionProvider
                 "Tenant Management",
                 RequiredFeature: "Tenancy.Settings.Enabled"
             ),
-            /*
             // ═══ MENU MANAGEMENT (7 permissions) ═══
             new PermissionDefinition(
                 "menus",
@@ -441,7 +440,6 @@ public sealed class IdentityPermissionProvider : IModulePermissionProvider
                 "Menu Management",
                 RequiredFeature: "Identity.MenuCustomization.Enabled"
             ),
-            */
             // ═══ AUDIT MANAGEMENT (4 permissions) ═══
             new PermissionDefinition(
                 "audit",

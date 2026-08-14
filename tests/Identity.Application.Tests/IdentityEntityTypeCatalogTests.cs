@@ -26,7 +26,7 @@ public class IdentityEntityTypeCatalogTests
     }
 
     [Fact]
-    public void Register_DoesNotRegisterAdminOrTenant_PlatformInfraNotTenantBusinessData()
+    public void Register_AddsAdmin_WithNonEmptyPermissionResource()
     {
         var services = new ServiceCollection();
         services.AddSingleton<IEntityTypeRegistry, Core.Application.Services.EntityTypeRegistry>();
@@ -35,11 +35,32 @@ public class IdentityEntityTypeCatalogTests
 
         new IdentityEntityTypeCatalog().Register(registry);
 
-        // Admin/Tenant are platform/identity infrastructure, not tenant-owned business
-        // data -- registering them let a no-tenant platform admin pick them in the Custom
-        // Fields entity-type dropdown with no sane per-tenant quota to check against (the
-        // reported bug: 422 "Maximum custom fields limit reached (0)").
-        registry.Get("identity.admin").Should().BeNull();
+        // Reversed 2026-08-14: Admin is a real, distinct entity from User (its
+        // own table, same credential surface), with a full CRUD screen. The
+        // earlier exclusion rationale ("platform infrastructure") didn't hold
+        // once checked against User, which carries identical infrastructure
+        // and is registered -- see IdentityEntityTypeCatalog.cs's own comment.
+        var item = registry.Get("identity.admin");
+        Assert.NotNull(item);
+        Assert.Equal("Identity", item!.OwningModule);
+        Assert.Equal("admins", item.PermissionResource);
+    }
+
+    [Fact]
+    public void Register_DoesNotRegisterTenant_PlatformInfraNotTenantBusinessData()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<IEntityTypeRegistry, Core.Application.Services.EntityTypeRegistry>();
+        var provider = services.BuildServiceProvider();
+        var registry = provider.GetRequiredService<IEntityTypeRegistry>();
+
+        new IdentityEntityTypeCatalog().Register(registry);
+
+        // Tenant is platform/identity infrastructure (the container every
+        // tenant's data lives inside) -- exactly one row per tenant, not a
+        // collection a tenant creates many of. Fails D7 the same way
+        // Entitlements.Edition/Feature do. Unlike Admin, this exclusion was
+        // never reversed.
         registry.Get("identity.tenant").Should().BeNull();
     }
 
@@ -78,7 +99,7 @@ public class IdentityEntityTypeCatalogTests
     [Fact]
     public void HandledKeys_MatchesCatalogRegistration()
     {
-        var checker = new IdentityEntityExistenceChecker(null!, null!, null!);
-        Assert.Equal(["identity.user", "identity.user-group", "identity.theme"], checker.HandledKeys);
+        var checker = new IdentityEntityExistenceChecker(null!, null!, null!, null!);
+        Assert.Equal(["identity.user", "identity.user-group", "identity.theme", "identity.admin"], checker.HandledKeys);
     }
 }

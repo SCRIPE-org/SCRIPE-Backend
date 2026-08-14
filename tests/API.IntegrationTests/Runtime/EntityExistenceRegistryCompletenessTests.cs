@@ -67,7 +67,7 @@ namespace API.IntegrationTests.Runtime;
 /// module's Infrastructure-layer AddXModule(), which this test deliberately never calls).
 /// The checkers themselves are constructed directly with null repositories -- HandledKeys
 /// is populated from constructor-literal strings and never touches them, and DI-activating
-/// the real checkers here would require also standing up all 49 entities' Infrastructure-
+/// the real checkers here would require also standing up all 55 entities' Infrastructure-
 /// layer repositories (real DbContexts), which is exactly the live-database dependency this
 /// test is designed to avoid.
 /// </summary>
@@ -110,14 +110,14 @@ public sealed class EntityExistenceRegistryCompletenessTests
         new HrmsEntityExistenceChecker(null!, null!, null!, null!, null!, null!, null!),
         new WorkManagementEntityExistenceChecker(null!),
         new FacilityOperationsEntityExistenceChecker(null!, null!, null!),
-        new ResourceSchedulingBookingEntityExistenceChecker(null!, null!, null!, null!),
-        new IdentityEntityExistenceChecker(null!, null!, null!),
+        new ResourceSchedulingBookingEntityExistenceChecker(null!, null!, null!, null!, null!, null!),
+        new IdentityEntityExistenceChecker(null!, null!, null!, null!),
         new ComplianceEntityExistenceChecker(null!, null!, null!),
         new IntegrationsEntityExistenceChecker(null!, null!),
-        new EntitlementsEntityExistenceChecker(null!, null!, null!, null!, null!, null!, null!),
+        new EntitlementsEntityExistenceChecker(null!, null!, null!, null!, null!, null!, null!, null!),
         new CommunicationEntityExistenceChecker(null!),
         new MediaEntityExistenceChecker(null!, null!),
-        new MarketplaceEntityExistenceChecker(null!),
+        new MarketplaceEntityExistenceChecker(null!, null!, null!),
         new PluginsEntityExistenceChecker(null!, null!),
     ];
 

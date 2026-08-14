@@ -18,7 +18,12 @@ public sealed class MediaEntityTypeCatalog : IEntityTypeCatalog
 {
     public void Register(IEntityTypeRegistry registry)
     {
-        registry.Register("media.medias", "Media", "Media Asset", "أصل الوسائط", "medias");
-        registry.Register("media.file", "Media", "Media File", "ملف الوسائط", "medias");
+        // hasFrontendScreen: false on both — Media's frontend is a file-library
+        // UI, not a GenericCrudView screen, so there is no create/edit form for
+        // a Custom Fields section to attach to. Closing these needs its own
+        // integration shape, not an entityTypeKey line. Both work over the
+        // values API today.
+        registry.Register("media.medias", "Media", "Media Asset", "أصل الوسائط", "medias", hasFrontendScreen: false);
+        registry.Register("media.file", "Media", "Media File", "ملف الوسائط", "medias", hasFrontendScreen: false);
     }
 }

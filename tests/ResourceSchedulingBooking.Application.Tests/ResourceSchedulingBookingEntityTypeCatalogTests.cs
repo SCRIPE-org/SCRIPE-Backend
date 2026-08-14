@@ -75,9 +75,16 @@ public class ResourceSchedulingBookingEntityTypeCatalogTests
     [Fact]
     public void HandledKeys_MatchesCatalogRegistration()
     {
-        var checker = new ResourceSchedulingBookingEntityExistenceChecker(null!, null!, null!, null!);
+        var checker = new ResourceSchedulingBookingEntityExistenceChecker(null!, null!, null!, null!, null!, null!);
         Assert.Equal(
-            ["resourceschedulingbooking.schedulable-resource", "resourceschedulingbooking.reservation", "resourceschedulingbooking.blackout", "resourceschedulingbooking.maintenance-block"],
+            [
+                "resourceschedulingbooking.schedulable-resource",
+                "resourceschedulingbooking.reservation",
+                "resourceschedulingbooking.blackout",
+                "resourceschedulingbooking.maintenance-block",
+                "resourceschedulingbooking.availability-calendar",
+                "resourceschedulingbooking.availability-exception",
+            ],
             checker.HandledKeys
         );
     }
