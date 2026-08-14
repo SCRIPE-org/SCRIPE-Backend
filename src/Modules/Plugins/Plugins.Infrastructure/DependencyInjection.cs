@@ -94,17 +94,17 @@ public static class DependencyInjection
         services.AddScoped<IAutoRegisteredJob>(sp =>
             sp.GetRequiredService<PluginDataCleanupJob>());
 
-        // Module providers
-        services.AddSingleton<IModulePermissionProvider, PluginsPermissionProvider>();
-        services.AddSingleton<IModuleMenuProvider, PluginsMenuProvider>();
-        services.AddSingleton<IModuleFeatureProvider, PluginsFeatureProvider>();
+        // Module providers (Commented out — business-deferred module)
+        // services.AddSingleton<IModulePermissionProvider, PluginsPermissionProvider>();
+        // services.AddSingleton<IModuleMenuProvider, PluginsMenuProvider>();
+        // services.AddSingleton<IModuleFeatureProvider, PluginsFeatureProvider>();
 
-        services.AddSingleton<IModuleRegistration>(new PluginsModuleRegistration());
+        // services.AddSingleton<IModuleRegistration>(new PluginsModuleRegistration());
 
-        // Register startup seeder (applies migrations)
-        services.AddSingleton<PluginsStartupSeeder>();
-        services.AddSingleton<IModuleSeeder>(sp => sp.GetRequiredService<PluginsStartupSeeder>());
-        services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<PluginsStartupSeeder>());
+        // Register startup seeder (applies migrations) (Commented out — business-deferred module)
+        // services.AddSingleton<PluginsStartupSeeder>();
+        // services.AddSingleton<IModuleSeeder>(sp => sp.GetRequiredService<PluginsStartupSeeder>());
+        // services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<PluginsStartupSeeder>());
 
         return services;
     }
