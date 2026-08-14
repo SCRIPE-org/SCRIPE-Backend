@@ -19,7 +19,14 @@ public sealed record CreateCustomFieldCommand(
     CustomFieldValueType ValueType,
     bool IsRequired,
     string? Options,
-    int SortOrder
+    int SortOrder,
+    // Explicit override: force this definition to TenantId = null (inherited
+    // by every tenant) regardless of the caller's ambient tenant context.
+    // The handler independently re-checks IsSuperAdmin before honoring this —
+    // never trust it on its own, it arrives from the client. Defaults false
+    // so every pre-existing call site (tests included) keeps today's ambient
+    // "no tenant context => global" behavior unchanged.
+    bool IsGlobal = false
 ) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
     public string RequiredFeatureName => "CustomFields.Enabled";

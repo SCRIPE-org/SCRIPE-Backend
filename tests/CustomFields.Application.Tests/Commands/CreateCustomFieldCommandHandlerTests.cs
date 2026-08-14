@@ -35,8 +35,8 @@ public sealed class CreateCustomFieldCommandHandlerTests
     }
 
     private static CreateCustomFieldCommand ValidCommand(
-        CustomFieldValueType type = CustomFieldValueType.Text, string? options = null) =>
-        new("party.person", "shirt_size", "Shirt Size", "مقاس القميص", null, null, type, false, options, 0);
+        CustomFieldValueType type = CustomFieldValueType.Text, string? options = null, bool isGlobal = false) =>
+        new("party.person", "shirt_size", "Shirt Size", "مقاس القميص", null, null, type, false, options, 0, isGlobal);
 
     [Fact]
     public async Task Handle_ShouldReturnEncryptedId_WhenCreatedSuccessfully()
@@ -210,6 +210,72 @@ public sealed class CreateCustomFieldCommandHandlerTests
         var act = async () => await _handler.Handle(ValidCommand(), CancellationToken.None);
 
         await act.Should().ThrowAsync<DbUpdateException>();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnForbidden_WhenNonSuperAdminRequestsGlobal()
+    {
+        // IsGlobal is client-supplied; the frontend only ever renders the control for
+        // a Super Admin, but that's not a security boundary on its own -- a tenant
+        // principal sending it directly (stale UI or a deliberate cross-tenant-leak
+        // attempt) must be rejected, not silently downgraded to tenant-scoped.
+        _entityTypes.IsRegistered("party.person").Returns(true);
+        _currentUser.TenantId.Returns(Guid.NewGuid());
+        _currentUser.IsSuperAdmin.Returns(false);
+
+        var result = await _handler.Handle(ValidCommand(isGlobal: true), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldCreateGlobalDefinition_AndSkipQuota_WhenSuperAdminExplicitlyRequestsGlobal_DespiteAmbientTenant()
+    {
+        // A Super Admin who has drilled into a tenant (ambient TenantId set via
+        // X-Tenant-Context) can still force a definition to be Global -- the explicit
+        // request overrides the ambient context, and the resulting global row must not
+        // be charged against that tenant's own quota either.
+        var tenantId = Guid.NewGuid();
+        _entityTypes.IsRegistered("party.person").Returns(true);
+        _repository.KeyExistsAsync("party.person", "shirt_size", null, Arg.Any<CancellationToken>()).Returns(false);
+        _currentUser.TenantId.Returns(tenantId);
+        _currentUser.IsSuperAdmin.Returns(true);
+        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
+
+        Entity? captured = null;
+        await _repository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());
+
+        var result = await _handler.Handle(ValidCommand(isGlobal: true), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        captured.Should().NotBeNull();
+        captured!.TenantId.Should().BeNull();
+        await _featureChecker.DidNotReceive().GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldStayTenantScoped_WhenSuperAdminHasAmbientTenantAndDoesNotRequestGlobal()
+    {
+        // Regression guard: IsGlobal defaulting false must not change today's behavior
+        // for a Super Admin who is drilled into a tenant and leaves the override off --
+        // still stamped with the ambient tenant, exactly like a tenant admin's own create.
+        var tenantId = Guid.NewGuid();
+        _entityTypes.IsRegistered("party.person").Returns(true);
+        _repository.KeyExistsAsync("party.person", "shirt_size", null, Arg.Any<CancellationToken>()).Returns(false);
+        _currentUser.TenantId.Returns(tenantId);
+        _currentUser.IsSuperAdmin.Returns(true);
+        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
+
+        Entity? captured = null;
+        await _repository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());
+
+        var result = await _handler.Handle(ValidCommand(isGlobal: false), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        captured.Should().NotBeNull();
+        captured!.TenantId.Should().Be(tenantId);
     }
 
     [Fact]

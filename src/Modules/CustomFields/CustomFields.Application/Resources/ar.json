@@ -14,6 +14,7 @@
   },
   "customFields": {
     "unknownEntityType": "'{key}' ليس نوع كيان مُسجّل",
+    "globalRequiresSuperAdmin": "فقط مسؤول المنصة العام يمكنه إنشاء حقل مخصص عام",
     "optionsRequired": "الخيارات مطلوبة لحقول الاختيار",
     "optionsNotAllowed": "الخيارات مسموح بها فقط لحقول الاختيار",
     "unknownKey": "مفاتيح حقول مخصصة غير معروفة: {keys}.",

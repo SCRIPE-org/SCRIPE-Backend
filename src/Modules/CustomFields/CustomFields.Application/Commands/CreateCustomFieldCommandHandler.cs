@@ -56,12 +56,27 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
                 _l["customFields.unknownEntityType", new { key = request.EntityTypeKey }]);
         }
 
-        // Per-tenant quota only applies when there IS a tenant: a platform/system
-        // principal (no TenantId) is creating a GLOBAL definition, not consuming any
-        // one tenant's quota, so "CustomFields.Fields.MaxPerTenant" doesn't apply to it
-        // at all -- same unrestricted authority Update/Delete already grant system
-        // principals over global definitions (see the ownership-guard comments there).
-        if (_currentUser.TenantId is { } tenantId)
+        // IsGlobal is a client-supplied override -- re-check server-side authority
+        // before honoring it. Never trust the flag alone: a tenant-scoped caller
+        // sending IsGlobal=true is either a stale UI or a deliberate attempt to
+        // leak a definition into every other tenant, and the frontend's own gating
+        // (only ever rendering the control for a Super Admin) is not a security
+        // boundary on its own.
+        if (request.IsGlobal && !_currentUser.IsSuperAdmin)
+        {
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["customFields.globalRequiresSuperAdmin"]);
+        }
+
+        // Global definitions (TenantId == null) are inherited by every tenant and
+        // consume no single tenant's quota -- either because there's no ambient
+        // tenant to begin with (platform context, the pre-existing CF7 behavior),
+        // or because a Super Admin explicitly requested Global despite currently
+        // being inside a specific tenant's context (X-Tenant-Context). Resolved
+        // once here so the quota check below and the entity construction further
+        // down can't drift against each other.
+        var resolvedTenantId = request.IsGlobal ? null : _currentUser.TenantId;
+
+        if (resolvedTenantId is { } tenantId)
         {
             var maxFields = await _featureChecker.GetLimitAsync(tenantId, "CustomFields.Fields.MaxPerTenant", ct);
             if (maxFields >= 0)
@@ -90,7 +105,7 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
         var entity = new Entity
         {
             Id = Guid.NewGuid(),
-            TenantId = _currentUser.TenantId,
+            TenantId = resolvedTenantId,
             EntityTypeKey = request.EntityTypeKey,
             Key = request.Key,
             LabelEn = request.LabelEn,

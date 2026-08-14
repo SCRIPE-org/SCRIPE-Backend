@@ -16,5 +16,6 @@ public sealed record CreateCustomFieldRequest(
     CustomFieldValueType ValueType,
     bool IsRequired,
     [MaxLength(4000)] string? Options,
-    int SortOrder
+    int SortOrder,
+    bool IsGlobal = false
 );

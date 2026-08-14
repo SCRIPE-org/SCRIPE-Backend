@@ -106,7 +106,8 @@ public class CustomFieldsController : ControllerBase
         request.ValueType,
         request.IsRequired,
         request.Options,
-        request.SortOrder
+        request.SortOrder,
+        request.IsGlobal
         );
 
         var result = await _mediator.Send(command, ct);
