@@ -314,29 +314,6 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                         Resource: "profile"
                     ),
                     new(
-                        Slug: "my-sessions",
-                        NameEn: "Sessions",
-                        NameAr: "الجلسات",
-                        // ProfileSettingsView (the single view /profile renders) covers
-                        // sessions as an in-page section -- there is no separate
-                        // /profile/sessions route (F-24, Stage 2.8).
-                        Route: "/profile",
-                        Icon: "MonitorSmartphone",
-                        SortOrder: 2,
-                        Resource: "profile"
-                    ),
-                    new(
-                        Slug: "notifications",
-                        NameEn: "Notifications",
-                        NameAr: "الإشعارات",
-                        // Same as above -- ProfileSettingsView covers notifications
-                        // in-page, no separate /profile/notifications route (F-24).
-                        Route: "/profile",
-                        Icon: "Bell",
-                        SortOrder: 3,
-                        Resource: "notifications"
-                    ),
-                    new(
                         Slug: "my-subscription",
                         NameEn: "My Subscription",
                         NameAr: "اشتراكي",
