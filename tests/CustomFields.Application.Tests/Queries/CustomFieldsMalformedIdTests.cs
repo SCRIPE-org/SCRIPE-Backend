@@ -88,7 +88,7 @@ public sealed class CustomFieldsMalformedIdTests
 
         var handler = new UpdateCustomFieldCommandHandler(
             repository, _realIdEncryption, unitOfWork, currentUser, localizer);
-        var command = new UpdateCustomFieldCommand(MalformedId, "Label", null, false, null, 0, true);
+        var command = new UpdateCustomFieldCommand(MalformedId, "Label", null, null, null, false, null, 0, true);
 
         var act = async () => await handler.Handle(command, CancellationToken.None);
         await act.Should().NotThrowAsync();

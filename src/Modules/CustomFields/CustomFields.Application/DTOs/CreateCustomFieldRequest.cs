@@ -11,6 +11,8 @@ public sealed record CreateCustomFieldRequest(
     [Required][MaxLength(100)][RegularExpression("^[a-z][a-z0-9_]*$")] string Key,
     [Required][MaxLength(200)] string LabelEn,
     [MaxLength(200)] string? LabelAr,
+    [MaxLength(200)] string? PlaceholderEn,
+    [MaxLength(200)] string? PlaceholderAr,
     CustomFieldValueType ValueType,
     bool IsRequired,
     [MaxLength(4000)] string? Options,

@@ -43,6 +43,8 @@ public sealed class CustomFieldMappingRule : IDeclaredObjectMappingRule
                 entity.Key,
                 entity.LabelEn,
                 entity.LabelAr,
+                entity.PlaceholderEn,
+                entity.PlaceholderAr,
                 entity.ValueType,
                 entity.IsRequired,
                 entity.Options,

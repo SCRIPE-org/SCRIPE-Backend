@@ -11,6 +11,8 @@ public sealed record CustomFieldResponse(
     string Key,
     string LabelEn,
     string? LabelAr,
+    string? PlaceholderEn,
+    string? PlaceholderAr,
     CustomFieldValueType ValueType,
     bool IsRequired,
     string? Options,

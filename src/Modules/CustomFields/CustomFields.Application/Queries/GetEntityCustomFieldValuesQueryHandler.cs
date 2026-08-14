@@ -132,6 +132,8 @@ public sealed class GetEntityCustomFieldValuesQueryHandler
             definition.Key,
             definition.LabelEn,
             definition.LabelAr,
+            definition.PlaceholderEn,
+            definition.PlaceholderAr,
             definition.ValueType,
             definition.IsRequired,
             options,

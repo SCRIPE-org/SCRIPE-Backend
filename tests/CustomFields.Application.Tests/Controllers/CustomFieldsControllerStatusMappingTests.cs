@@ -55,7 +55,7 @@ public sealed class CustomFieldsControllerStatusMappingTests
             .Returns(Result.Failure<string>(ForbiddenError()));
 
         var request = new CreateCustomFieldRequest(
-            "party.person", "shirt_size", "Shirt Size", null, CustomFieldValueType.Text, false, null, 0);
+            "party.person", "shirt_size", "Shirt Size", null, null, null, CustomFieldValueType.Text, false, null, 0);
 
         var actionResult = await _controller.CreateCustomField(request, CancellationToken.None);
 
@@ -69,7 +69,7 @@ public sealed class CustomFieldsControllerStatusMappingTests
         _mediator.Send(Arg.Any<UpdateCustomFieldCommand>(), Arg.Any<CancellationToken>())
             .Returns(Result.Failure(ForbiddenError()));
 
-        var request = new UpdateCustomFieldRequest("Shirt Size", null, false, null, 0, true);
+        var request = new UpdateCustomFieldRequest("Shirt Size", null, null, null, false, null, 0, true);
 
         var actionResult = await _controller.UpdateCustomField("encrypted-id", request, CancellationToken.None);
 
@@ -137,7 +137,7 @@ public sealed class CustomFieldsControllerStatusMappingTests
             .Returns(Result.Failure<string>(ValidationError()));
 
         var request = new CreateCustomFieldRequest(
-            "party.person", "shirt_size", "Shirt Size", null, CustomFieldValueType.Text, false, null, 0);
+            "party.person", "shirt_size", "Shirt Size", null, null, null, CustomFieldValueType.Text, false, null, 0);
 
         var actionResult = await _controller.CreateCustomField(request, CancellationToken.None);
 
@@ -151,7 +151,7 @@ public sealed class CustomFieldsControllerStatusMappingTests
         _mediator.Send(Arg.Any<UpdateCustomFieldCommand>(), Arg.Any<CancellationToken>())
             .Returns(Result.Failure(ValidationError()));
 
-        var request = new UpdateCustomFieldRequest("Shirt Size", null, false, null, 0, true);
+        var request = new UpdateCustomFieldRequest("Shirt Size", null, null, null, false, null, 0, true);
 
         var actionResult = await _controller.UpdateCustomField("encrypted-id", request, CancellationToken.None);
 

@@ -35,7 +35,7 @@ public sealed class GetCustomFieldByIdQueryHandlerTests
         var decryptedGuid = Guid.NewGuid();
         var existingEntity = new Entity { Id = decryptedGuid };
         var expectedResponse = new CustomFieldResponse(
-            query.Id, "party.person", "shirt_size", "Shirt Size", null,
+            query.Id, "party.person", "shirt_size", "Shirt Size", null, null, null,
             CustomFieldValueType.Text, false, null, 0, true, DateTime.UtcNow, null);
 
         _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);

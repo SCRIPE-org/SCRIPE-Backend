@@ -14,6 +14,8 @@ public sealed record EntityCustomFieldValueResponse(
     string Key,
     string LabelEn,
     string? LabelAr,
+    string? PlaceholderEn,
+    string? PlaceholderAr,
     CustomFieldValueType ValueType,
     bool IsRequired,
     string[]? Options,

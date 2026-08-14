@@ -36,7 +36,7 @@ public sealed class CreateCustomFieldCommandHandlerTests
 
     private static CreateCustomFieldCommand ValidCommand(
         CustomFieldValueType type = CustomFieldValueType.Text, string? options = null) =>
-        new("party.person", "shirt_size", "Shirt Size", "مقاس القميص", type, false, options, 0);
+        new("party.person", "shirt_size", "Shirt Size", "مقاس القميص", null, null, type, false, options, 0);
 
     [Fact]
     public async Task Handle_ShouldReturnEncryptedId_WhenCreatedSuccessfully()

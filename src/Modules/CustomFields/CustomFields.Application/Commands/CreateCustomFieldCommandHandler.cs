@@ -95,6 +95,8 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
             Key = request.Key,
             LabelEn = request.LabelEn,
             LabelAr = request.LabelAr,
+            PlaceholderEn = request.PlaceholderEn,
+            PlaceholderAr = request.PlaceholderAr,
             ValueType = request.ValueType,
             IsRequired = request.IsRequired,
             Options = request.ValueType == CustomFieldValueType.Select ? request.Options : null,

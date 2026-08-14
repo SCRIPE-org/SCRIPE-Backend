@@ -169,6 +169,16 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(4000)")
                         .HasColumnName("OPTIONS");
 
+                    b.Property<string>("PlaceholderAr")
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("PLACEHOLDER_AR");
+
+                    b.Property<string>("PlaceholderEn")
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("PLACEHOLDER_EN");
+
                     b.Property<int>("SortOrder")
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("SORT_ORDER");

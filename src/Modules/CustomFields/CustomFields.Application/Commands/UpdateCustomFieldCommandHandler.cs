@@ -78,6 +78,8 @@ public sealed class UpdateCustomFieldCommandHandler : IRequestHandler<UpdateCust
 
         entity.LabelEn = request.LabelEn;
         entity.LabelAr = request.LabelAr;
+        entity.PlaceholderEn = request.PlaceholderEn;
+        entity.PlaceholderAr = request.PlaceholderAr;
         entity.IsRequired = request.IsRequired;
         entity.Options = entity.ValueType == CustomFieldValueType.Select ? request.Options : null;
         entity.SortOrder = request.SortOrder;
