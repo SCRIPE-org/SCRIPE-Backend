@@ -19,14 +19,19 @@ public sealed class EntityFieldValueConfiguration : IEntityTypeConfiguration<Ent
 
         builder.Property(v => v.ConcurrencyStamp).IsConcurrencyToken();
 
-        // Same module and DbContext, so real FKs are legal here -- same
-        // Cascade convention as CustomFieldValueConfiguration's FK to
-        // CustomField (a value row is retired when its defining schema is
-        // hard-deleted by the soft-delete cleanup job).
+        // Restrict, not Cascade: EntityFieldValues already has a cascade path to
+        // FieldDefinitions via FieldVersionId -> FieldVersions -> FieldDefinitionId
+        // (Task 4's FK). A second direct Cascade path here makes SQL Server reject
+        // the schema at DDL time ("may cause cycles or multiple cascade paths",
+        // error 1785) -- PostgreSql/Oracle don't enforce this, so it only surfaces
+        // against SqlServer. Real-world behavior is unchanged: deleting a
+        // FieldDefinition still transitively deletes its EntityFieldValues rows via
+        // the FieldVersion cascade; this FK just stops being the path SQL Server is
+        // asked to validate as a second, redundant cascade route.
         builder.HasOne(v => v.FieldDefinitionNavigation)
             .WithMany()
             .HasForeignKey(v => v.FieldDefinitionId)
-            .OnDelete(DeleteBehavior.Cascade)
+            .OnDelete(DeleteBehavior.Restrict)
             .IsRequired();
 
         builder.HasOne(v => v.FieldVersionNavigation)
