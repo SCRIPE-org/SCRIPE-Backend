@@ -182,6 +182,21 @@ public class MessageTemplatesController : ControllerBase
     }
 
     /// <summary>
+    /// Reset a template's design (colors, radius, font — not Subject/Body) to the current
+    /// platform default. For tenant-cloned templates whose design was copied at clone time and
+    /// never revisited since; global templates already self-heal on every deploy.
+    /// </summary>
+    [HttpPost("{id}/reset-design")]
+    [PermissionRequired("message-templates.update")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ResetDesign(string id)
+    {
+        var result = await _mediator.Send(new global::Core.Application.Features.MessageTemplates.Commands.ResetMessageTemplateDesignCommand(id));
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
     /// Preview a template rendered with sample data using Scriban engine.
     /// Delegates rendering to ITemplateRenderer.RenderRaw (single source of truth).
     /// </summary>
