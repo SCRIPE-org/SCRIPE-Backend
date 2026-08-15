@@ -53,14 +53,14 @@ public sealed class CustomFieldsMenuProvider : IModuleMenuProvider
                 Slug: "custom-fields-group",
                 NameEn: "CustomFields",
                 NameAr: "الحقول المخصصة",
-                Icon: "LayoutGrid",
+                Icon: "FormInput",
                 SortOrder: 9,
                 FeatureFlag: "CustomFields.Access",
                 Children: new List<MenuItemDefinition>
                 {
                     new(Slug: "custom-fields", NameEn: "CustomFields",
                         NameAr: "الحقول المخصصة",
-                        Route: "/custom-fields", Icon: "List", SortOrder: 1,
+                        Route: "/custom-fields", Icon: "FormInput", SortOrder: 1,
                         Resource: "custom-fields"),
                 }.AsReadOnly()
             ),
