@@ -19,19 +19,21 @@ public sealed class EntityFieldValueConfiguration : IEntityTypeConfiguration<Ent
 
         builder.Property(v => v.ConcurrencyStamp).IsConcurrencyToken();
 
-        // Restrict, not Cascade: EntityFieldValues already has a cascade path to
+        // NoAction, not Restrict: EntityFieldValues already has a cascade path to
         // FieldDefinitions via FieldVersionId -> FieldVersions -> FieldDefinitionId
-        // (Task 4's FK). A second direct Cascade path here makes SQL Server reject
-        // the schema at DDL time ("may cause cycles or multiple cascade paths",
-        // error 1785) -- PostgreSql/Oracle don't enforce this, so it only surfaces
-        // against SqlServer. Real-world behavior is unchanged: deleting a
-        // FieldDefinition still transitively deletes its EntityFieldValues rows via
-        // the FieldVersion cascade; this FK just stops being the path SQL Server is
-        // asked to validate as a second, redundant cascade route.
+        // (Task 4's FK). A second Cascade path here made SQL Server reject the
+        // schema at DDL time ("may cause cycles or multiple cascade paths", error
+        // 1785); Restrict (this FK's first fix) resolved that, but Restrict emits
+        // a real ON DELETE RESTRICT at the DB level, distinct from NO ACTION and
+        // not deferrable on PostgreSql -- switching to NoAction is the maximally
+        // passive, provider-uniform choice with no such edge case. Real-world
+        // behavior is unchanged: deleting a FieldDefinition still transitively
+        // deletes its EntityFieldValues rows via the FieldVersion cascade; this FK
+        // simply isn't the path any provider is asked to enforce anything on.
         builder.HasOne(v => v.FieldDefinitionNavigation)
             .WithMany()
             .HasForeignKey(v => v.FieldDefinitionId)
-            .OnDelete(DeleteBehavior.Restrict)
+            .OnDelete(DeleteBehavior.NoAction)
             .IsRequired();
 
         builder.HasOne(v => v.FieldVersionNavigation)
@@ -40,13 +42,24 @@ public sealed class EntityFieldValueConfiguration : IEntityTypeConfiguration<Ent
             .OnDelete(DeleteBehavior.Cascade)
             .IsRequired();
 
-        // A deleted option nulls out the reference on stored values rather
-        // than destroying value history -- matches design spec §4.4's
-        // "deactivate, don't delete, an option that's in use" philosophy.
+        // ClientSetNull, not SetNull: FieldVersion already has TWO cascading paths
+        // to EntityFieldValues -- direct (Cascade, above) and indirect via
+        // FieldVersion -> FieldOption (Cascade) -> this FK. SQL Server counts
+        // SET NULL as a cascading action for its multiple-cascade-paths check
+        // (error 1785), same as CASCADE, so this second path was equally invalid.
+        // ClientSetNull is EF Core's own documented default for optional
+        // relationships specifically to avoid this: it emits ON DELETE NO ACTION
+        // at the DB level (not counted by SQL Server's check) while still nulling
+        // ValueOptionId on any EntityFieldValue rows tracked in the SAME DbContext
+        // as the FieldOption's deletion -- the intent from the original comment
+        // ("a deleted option nulls out the reference rather than destroying value
+        // history") is preserved for every path this module's own handlers take
+        // (soft-delete, not raw SQL), just not for an out-of-band bulk delete
+        // bypassing EF's change tracker.
         builder.HasOne(v => v.ValueOptionNavigation)
             .WithMany()
             .HasForeignKey(v => v.ValueOptionId)
-            .OnDelete(DeleteBehavior.SetNull);
+            .OnDelete(DeleteBehavior.ClientSetNull);
 
         builder.HasIndex(v => v.TenantId);
         // Supports cascade-purge / is-this-definition-in-use checks, same
