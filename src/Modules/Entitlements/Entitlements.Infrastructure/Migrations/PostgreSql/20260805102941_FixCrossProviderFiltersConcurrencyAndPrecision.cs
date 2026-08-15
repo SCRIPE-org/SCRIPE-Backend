@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -85,14 +85,14 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                 table: "tenant_payment_gateways",
                 columns: new[] { "tenant_id", "gateway" },
                 unique: true,
-                filter: "\"IsDeleted\" = 0");
+                filter: "\"is_deleted\" = false");
 
             migrationBuilder.CreateIndex(
                 name: "IX_gateway_price_mappings_edition_price_id_gateway",
                 table: "gateway_price_mappings",
                 columns: new[] { "edition_price_id", "gateway" },
                 unique: true,
-                filter: "[IsActive] = 1");
+                filter: "\"is_active\" = true");
         }
     }
 }

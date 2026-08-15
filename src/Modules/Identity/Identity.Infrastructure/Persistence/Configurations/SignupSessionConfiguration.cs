@@ -35,8 +35,5 @@ public class SignupSessionConfiguration : IEntityTypeConfiguration<SignupSession
 
         // ── RowVersion — optimistic concurrency for CAS transitions (G9) ──
         builder.Property(s => s.RowVersion).IsRowVersion().IsConcurrencyToken();
-
-        // ── CreatedAt — default to UTC now ──
-        builder.Property(s => s.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
     }
 }
