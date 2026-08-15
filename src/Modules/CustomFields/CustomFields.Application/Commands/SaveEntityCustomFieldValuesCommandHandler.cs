@@ -138,7 +138,7 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
             // skip-check first would `continue` straight past this check for that
             // exact case, silently accepting an incomplete submission (D6, full
             // replace: omission of a required field is itself the violation).
-            if (definition.IsRequired && scalar is null)
+            if (definition.IsRequired && IsBlank(scalar))
             {
                 return Error.Validation(
                     ErrorCodes.Required,
@@ -204,7 +204,15 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
                 return null;
 
             case CustomFieldValueType.Select:
-                var text = scalar.ToString();
+                // Trimmed before comparison: stored options are already trimmed by
+                // CustomFieldOptionsParser.ParseOptions (TrimEntries), but the
+                // submitted value wasn't, so " Medium" failed against a stored
+                // "Medium" (design doc W0-4/GAP 2). Comparison stays ordinal
+                // (case-sensitive) deliberately: options are literal display
+                // strings the tenant controls, and two options differing only by
+                // case ("Medium"/"medium") are a legitimate distinct pair --
+                // silently folding case here would make them collide.
+                var text = scalar.ToString()?.Trim();
                 var allowed = CustomFieldOptionsParser.ParseOptions(definition.Options);
                 if (!allowed.Contains(text, StringComparer.Ordinal))
                 {
@@ -334,4 +342,13 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
             default: value = default; return false;
         }
     }
+
+    /// <summary>
+    /// True for null and for a string that is empty or all-whitespace. A required
+    /// Text/Select field submitted as "" or "   " is not a value -- without this,
+    /// scalar is null alone let an empty string satisfy a required field (see
+    /// design doc W0-4).
+    /// </summary>
+    private static bool IsBlank(object? scalar) =>
+        scalar is null || (scalar is string s && string.IsNullOrWhiteSpace(s));
 }

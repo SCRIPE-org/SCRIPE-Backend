@@ -319,4 +319,86 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
     }
+
+    [Fact]
+    public async Task Handle_ShouldReturnValidation_WhenRequiredTextFieldIsEmptyString()
+    {
+        _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .Returns(new List<Entity> { TextField(required: true) });
+        _values.GetByOwnerAsync("party.person", OwnerId, Arg.Any<CancellationToken>())
+            .Returns(new List<ValueEntity>());
+
+        var result = await _handler.Handle(
+            Command(new() { ["shirt_size"] = "" }), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.Required);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnValidation_WhenRequiredTextFieldIsWhitespaceOnly()
+    {
+        _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .Returns(new List<Entity> { TextField(required: true) });
+        _values.GetByOwnerAsync("party.person", OwnerId, Arg.Any<CancellationToken>())
+            .Returns(new List<ValueEntity>());
+
+        var result = await _handler.Handle(
+            Command(new() { ["shirt_size"] = "   " }), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.Required);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldAcceptEmptyString_WhenFieldIsNotRequired()
+    {
+        _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .Returns(new List<Entity> { TextField(required: false) });
+        _values.GetByOwnerAsync("party.person", OwnerId, Arg.Any<CancellationToken>())
+            .Returns(new List<ValueEntity>());
+
+        var result = await _handler.Handle(
+            Command(new() { ["shirt_size"] = "" }), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+    }
+
+    private Entity SelectField(bool required = false) => new()
+    {
+        Id = FieldId, EntityTypeKey = "party.person", Key = "size",
+        LabelEn = "Size", ValueType = CustomFieldValueType.Select, IsRequired = required, IsActive = true,
+        Options = "Small\nMedium\nLarge",
+    };
+
+    [Fact]
+    public async Task Handle_ShouldAcceptSelectValue_WithLeadingOrTrailingWhitespace()
+    {
+        _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .Returns(new List<Entity> { SelectField() });
+        _values.GetByOwnerAsync("party.person", OwnerId, Arg.Any<CancellationToken>())
+            .Returns(new List<ValueEntity>());
+
+        var result = await _handler.Handle(
+            Command(new() { ["size"] = " Medium " }), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        await _values.Received(1).AddAsync(
+            Arg.Is<ValueEntity>(v => v.ValueText == "Medium"), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldRejectSelectValue_WithDifferentCase()
+    {
+        _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .Returns(new List<Entity> { SelectField() });
+        _values.GetByOwnerAsync("party.person", OwnerId, Arg.Any<CancellationToken>())
+            .Returns(new List<ValueEntity>());
+
+        var result = await _handler.Handle(
+            Command(new() { ["size"] = "medium" }), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+    }
 }
