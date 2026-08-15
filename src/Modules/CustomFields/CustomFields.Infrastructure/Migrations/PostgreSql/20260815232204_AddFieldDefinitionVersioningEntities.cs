@@ -247,7 +247,7 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                         column: x => x.field_definition_id,
                         principalTable: "field_definitions",
                         principalColumn: "id",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "FK_entity_field_values_field_options_value_option_id",
                         column: x => x.value_option_id,

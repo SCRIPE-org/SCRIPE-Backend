@@ -247,7 +247,7 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                         column: x => x.FIELD_DEFINITION_ID,
                         principalTable: "FIELD_DEFINITIONS",
                         principalColumn: "ID",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "FK_ENTITY_FIELD_VALUES_FIELD_OPTIONS_VALUE_OPTION_ID",
                         column: x => x.VALUE_OPTION_ID,

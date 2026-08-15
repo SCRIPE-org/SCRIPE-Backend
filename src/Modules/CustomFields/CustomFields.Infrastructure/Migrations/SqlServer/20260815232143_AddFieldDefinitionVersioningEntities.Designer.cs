@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace CustomFields.Infrastructure.Migrations.SqlServer
 {
     [DbContext(typeof(SqlServerCustomFieldsDbContext))]
-    [Migration("20260815225251_AddFieldDefinitionVersioningEntities")]
+    [Migration("20260815232143_AddFieldDefinitionVersioningEntities")]
     partial class AddFieldDefinitionVersioningEntities
     {
         /// <inheritdoc />
@@ -1021,7 +1021,7 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
                     b.HasOne("CustomFields.Domain.Entities.FieldDefinition", "FieldDefinitionNavigation")
                         .WithMany()
                         .HasForeignKey("FieldDefinitionId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("CustomFields.Domain.Entities.FieldVersion", "FieldVersionNavigation")

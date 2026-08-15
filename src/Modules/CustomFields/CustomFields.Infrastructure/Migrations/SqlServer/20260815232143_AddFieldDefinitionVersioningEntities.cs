@@ -247,7 +247,7 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
                         column: x => x.FieldDefinitionId,
                         principalTable: "FieldDefinitions",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "FK_EntityFieldValues_FieldOptions_ValueOptionId",
                         column: x => x.ValueOptionId,

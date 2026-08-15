@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace CustomFields.Infrastructure.Migrations.PostgreSql
 {
     [DbContext(typeof(PostgreSqlCustomFieldsDbContext))]
-    [Migration("20260815225314_AddFieldDefinitionVersioningEntities")]
+    [Migration("20260815232204_AddFieldDefinitionVersioningEntities")]
     partial class AddFieldDefinitionVersioningEntities
     {
         /// <inheritdoc />
@@ -1017,7 +1017,7 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                     b.HasOne("CustomFields.Domain.Entities.FieldDefinition", "FieldDefinitionNavigation")
                         .WithMany()
                         .HasForeignKey("FieldDefinitionId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("CustomFields.Domain.Entities.FieldVersion", "FieldVersionNavigation")
