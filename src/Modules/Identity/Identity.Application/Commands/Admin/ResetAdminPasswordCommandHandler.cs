@@ -6,6 +6,7 @@ using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Commands.Admin;
 
@@ -23,6 +24,8 @@ public sealed class ResetAdminPasswordCommandHandler : IRequestHandler<ResetAdmi
     private readonly IAuditService _auditService;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IAccountRevocationCache _revocationCache;
+    private readonly IEmailSender _emailSender;
+    private readonly ILogger<ResetAdminPasswordCommandHandler> _logger;
     private readonly ILocalizer _l;
 
     public ResetAdminPasswordCommandHandler(
@@ -35,6 +38,8 @@ public sealed class ResetAdminPasswordCommandHandler : IRequestHandler<ResetAdmi
         IAuditService auditService,
         IRefreshTokenRepository refreshTokenRepository,
         IAccountRevocationCache revocationCache,
+        IEmailSender emailSender,
+        ILogger<ResetAdminPasswordCommandHandler> logger,
         ILocalizer localizer
     )
     {
@@ -47,6 +52,8 @@ public sealed class ResetAdminPasswordCommandHandler : IRequestHandler<ResetAdmi
         _auditService = auditService;
         _refreshTokenRepository = refreshTokenRepository;
         _revocationCache = revocationCache;
+        _emailSender = emailSender;
+        _logger = logger;
         _l = localizer;
     }
 
@@ -167,6 +174,27 @@ public sealed class ResetAdminPasswordCommandHandler : IRequestHandler<ResetAdmi
             ),
             ct
         );
+
+        // Notify the TARGET admin — this action lets another administrator set their password
+        // without them doing anything, so they must be told it happened. A failed notification
+        // must never fail the reset itself — same non-blocking try/catch used across this
+        // codebase's other password-change paths.
+        try
+        {
+            await _emailSender.ForRole(EmailSenderRole.Auth).SendTemplatedEmailAsync(
+                admin.Email,
+                "PasswordChanged",
+                new Dictionary<string, string>
+                {
+                    { "UserName", admin.FirstName ?? admin.Username }
+                },
+                ct
+            );
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to send admin password-reset notification email");
+        }
 
         return Result.Success();
     }

@@ -23,6 +23,7 @@ public sealed class ChangeAdminPasswordCommandHandlerTests
     private readonly IAuditService _auditService = Substitute.For<IAuditService>();
     private readonly IRefreshTokenRepository _refreshTokenRepository = Substitute.For<IRefreshTokenRepository>();
     private readonly IAccountRevocationCache _revocationCache = Substitute.For<IAccountRevocationCache>();
+    private readonly IEmailSender _emailSender = Substitute.For<IEmailSender>();
     private readonly ILogger<ChangeAdminPasswordCommandHandler> _logger =
         Substitute.For<ILogger<ChangeAdminPasswordCommandHandler>>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
@@ -47,6 +48,7 @@ public sealed class ChangeAdminPasswordCommandHandlerTests
             _auditService,
             _refreshTokenRepository,
             _revocationCache,
+            _emailSender,
             _logger,
             _localizer,
             _currentUser);

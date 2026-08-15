@@ -81,7 +81,8 @@ public sealed class IdentityPreAuthEncryptedIdTests
             Substitute.For<IRoleMenuItemRepository>(),
             Localizer(),
             Substitute.For<IMapper>(),
-            Substitute.For<ILogger<AdminLoginCommandHandler>>());
+            Substitute.For<ILogger<AdminLoginCommandHandler>>(),
+            Substitute.For<IEmailSender>());
 
         var command = new AdminLoginCommand("someone", "pw", badTenantId, "device", "127.0.0.1");
 
@@ -105,6 +106,7 @@ public sealed class IdentityPreAuthEncryptedIdTests
             Substitute.For<IAdminRepository>(),
             _realIdEncryption,
             Substitute.For<IConfiguration>(),
+            Substitute.For<IIdentityUnitOfWork>(),
             Substitute.For<ILogger<AdminRequestPasswordResetCommandHandler>>());
 
         var command = new AdminRequestPasswordResetCommand("someone@example.com", badTenantId);
@@ -148,6 +150,7 @@ public sealed class IdentityPreAuthEncryptedIdTests
             _realIdEncryption,
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<IAccountRevocationCache>(),
+            Substitute.For<IEmailSender>(),
             Substitute.For<ILogger<AdminResetPasswordWithOtpCommandHandler>>(),
             Localizer());
 
@@ -194,6 +197,7 @@ public sealed class IdentityPreAuthEncryptedIdTests
             _realIdEncryption,
             Substitute.For<IRefreshTokenRepository>(),
             revocationCache,
+            Substitute.For<IEmailSender>(),
             Substitute.For<ILogger<AdminResetPasswordWithOtpCommandHandler>>(),
             Localizer());
 

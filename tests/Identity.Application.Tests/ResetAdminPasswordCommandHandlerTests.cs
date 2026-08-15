@@ -6,6 +6,7 @@ using Identity.Application.Abstractions;
 using Identity.Application.Commands.Admin;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
 using NSubstitute;
 using Xunit;
 
@@ -22,6 +23,9 @@ public sealed class ResetAdminPasswordCommandHandlerTests
     private readonly IAuditService _auditService = Substitute.For<IAuditService>();
     private readonly IRefreshTokenRepository _refreshTokenRepository = Substitute.For<IRefreshTokenRepository>();
     private readonly IAccountRevocationCache _revocationCache = Substitute.For<IAccountRevocationCache>();
+    private readonly IEmailSender _emailSender = Substitute.For<IEmailSender>();
+    private readonly ILogger<ResetAdminPasswordCommandHandler> _logger =
+        Substitute.For<ILogger<ResetAdminPasswordCommandHandler>>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
 
     private readonly ResetAdminPasswordCommandHandler _handler;
@@ -45,6 +49,8 @@ public sealed class ResetAdminPasswordCommandHandlerTests
             _auditService,
             _refreshTokenRepository,
             _revocationCache,
+            _emailSender,
+            _logger,
             _localizer);
     }
 

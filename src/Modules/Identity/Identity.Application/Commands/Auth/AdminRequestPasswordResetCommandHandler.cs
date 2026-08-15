@@ -8,6 +8,8 @@ using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -31,7 +33,10 @@ public sealed class AdminRequestPasswordResetCommandHandler
     private readonly IAdminRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IConfiguration _configuration;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILogger<AdminRequestPasswordResetCommandHandler> _logger;
+
+    private static readonly TimeSpan MagicLinkTokenTtl = TimeSpan.FromMinutes(10);
 
     public AdminRequestPasswordResetCommandHandler(
         IOtpService otpService,
@@ -39,6 +44,7 @@ public sealed class AdminRequestPasswordResetCommandHandler
         IAdminRepository adminRepository,
         IIdEncryptionService idEncryption,
         IConfiguration configuration,
+        IIdentityUnitOfWork unitOfWork,
         ILogger<AdminRequestPasswordResetCommandHandler> logger
     )
     {
@@ -47,6 +53,7 @@ public sealed class AdminRequestPasswordResetCommandHandler
         _adminRepository = adminRepository;
         _idEncryption = idEncryption;
         _configuration = configuration;
+        _unitOfWork = unitOfWork;
         _logger = logger;
     }
 
@@ -83,21 +90,48 @@ public sealed class AdminRequestPasswordResetCommandHandler
 
         if (method == "magic-link")
         {
-            // Generate a single-use OTP as the "token" embedded in the magic link.
-            // The link format: /reset-password?otp=CODE&email=EMAIL
-            var code = await _otpService.GenerateOtpAsync(
-                null,      // userId — null because this is an Admin, not a User
-                admin.Id,  // adminId
-                request.Email,
-                null,
-                OtpPurpose.PasswordReset,
-                ct
-            );
+            // SF-OTP-URL: the "magic-link" method used to reuse the same 6-digit numeric
+            // OtpPurpose.PasswordReset code the "otp" method emails for manual entry, embedded
+            // straight in the URL. A 10^6 keyspace bearer credential in a URL leaks via browser
+            // history, Referer headers, and any proxy/CDN access log — weaker than an actual
+            // magic link. Mirror RequestMagicLinkLoginCommandHandler instead: a cryptographically
+            // random 32-byte token, stored only as its SHA256 hash, single-use, 10-minute TTL.
+            // This never touches the shared OtpCode table — other purposes (2FA, phone login)
+            // still get the short human-typeable code untouched.
+            var rawBytes = RandomNumberGenerator.GetBytes(32);
+            var rawToken = Convert.ToBase64String(rawBytes)
+                .TrimEnd('=')
+                .Replace('+', '-')
+                .Replace('/', '_');
 
-            // Build reset link
+            var tokenHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(rawToken)));
+
+            // This method makes no OtpCode row of its own, so CanSendOtpAsync's recentCount
+            // (which counts OtpCode rows) would never see magic-link sends and the per-email
+            // throttle above would silently stop applying to this delivery method — the only
+            // remaining backstop would be the per-IP rate limiter, which a distributed sender
+            // (multiple IPs) sails past. GenerateOtpAsync's own code is never emailed or checked
+            // here; it exists solely so this send counts toward the same window as the "otp"
+            // method, keeping one shared throttle across both delivery methods for this email.
+            _ = await _otpService.GenerateOtpAsync(
+                null, admin.Id, request.Email, null, OtpPurpose.PasswordReset, ct);
+
+            // GetByEmailForPasswordResetAsync returns a tracked entity (see its doc comment) —
+            // safe to mutate and persist directly via the unit of work, same as GetAllByEmailForPasswordResetAsync
+            // is used for tracked writes elsewhere in the sibling reset handlers.
+            admin.PasswordResetTokenHash = tokenHash;
+            admin.PasswordResetTokenExpiry = DateTime.UtcNow.Add(MagicLinkTokenTtl);
+            await _unitOfWork.SaveChangesAsync(ct);
+
+            // Build reset link. Query param renamed "otp" -> "token" so the raw magic-link
+            // token can never be confused with the shared, human-typeable OTP code. Verified
+            // against ResetPasswordView.tsx: it already reads "?token=" as a fallback param
+            // ("otp = searchParams.get('otp') || token"), so this needs no frontend change for
+            // the URL itself — see this handler's summary for the one gap that DOES remain
+            // (the intermediate peek-verify step still validates against the OTP table only).
             var baseUrl = _configuration["App:FrontendUrl"]?.TrimEnd('/') ?? "https://admin.scripe.org";
             var encodedEmail = Uri.EscapeDataString(request.Email);
-            var resetLink = $"{baseUrl}/reset-password?otp={code}&email={encodedEmail}";
+            var resetLink = $"{baseUrl}/reset-password?token={rawToken}&email={encodedEmail}";
 
             try
             {

@@ -24,6 +24,7 @@ public sealed class ChangeAdminPasswordCommandHandler : IRequestHandler<ChangeAd
     private readonly IAuditService _auditService;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IAccountRevocationCache _revocationCache;
+    private readonly IEmailSender _emailSender;
     private readonly ILogger<ChangeAdminPasswordCommandHandler> _logger;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
@@ -38,6 +39,7 @@ public sealed class ChangeAdminPasswordCommandHandler : IRequestHandler<ChangeAd
         IAuditService auditService,
         IRefreshTokenRepository refreshTokenRepository,
         IAccountRevocationCache revocationCache,
+        IEmailSender emailSender,
         ILogger<ChangeAdminPasswordCommandHandler> logger,
         ILocalizer localizer,
         ICurrentUser currentUser
@@ -52,6 +54,7 @@ public sealed class ChangeAdminPasswordCommandHandler : IRequestHandler<ChangeAd
         _auditService = auditService;
         _refreshTokenRepository = refreshTokenRepository;
         _revocationCache = revocationCache;
+        _emailSender = emailSender;
         _logger = logger;
         _l = localizer;
         _currentUser = currentUser;
@@ -190,6 +193,26 @@ public sealed class ChangeAdminPasswordCommandHandler : IRequestHandler<ChangeAd
             ),
             ct
         );
+
+        // Notify the admin their own password changed. A failed notification must never fail
+        // the password change itself — same non-blocking try/catch used across this codebase's
+        // other password-change paths.
+        try
+        {
+            await _emailSender.ForRole(EmailSenderRole.Auth).SendTemplatedEmailAsync(
+                admin.Email,
+                "PasswordChanged",
+                new Dictionary<string, string>
+                {
+                    { "UserName", admin.FirstName ?? admin.Username }
+                },
+                ct
+            );
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to send admin password-changed notification email");
+        }
 
         return Result.Success();
     }

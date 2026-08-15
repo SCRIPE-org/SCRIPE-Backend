@@ -483,6 +483,15 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("PASSWORD_LAST_CHANGED");
 
+                    b.Property<DateTime?>("PasswordResetTokenExpiry")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("PASSWORD_RESET_TOKEN_EXPIRY");
+
+                    b.Property<string>("PasswordResetTokenHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("VARCHAR2(64)")
+                        .HasColumnName("PASSWORD_RESET_TOKEN_HASH");
+
                     b.Property<string>("PhoneNumber")
                         .HasMaxLength(20)
                         .HasColumnType("VARCHAR2(20)")
@@ -523,6 +532,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.HasIndex("IsDeleted");
 
                     b.HasIndex("MagicLinkTokenHash");
+
+                    b.HasIndex("PasswordResetTokenHash");
 
                     b.HasIndex("TenantId");
 

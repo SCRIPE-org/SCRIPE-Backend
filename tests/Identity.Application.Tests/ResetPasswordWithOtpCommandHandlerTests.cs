@@ -6,6 +6,7 @@ using Identity.Application.Commands.Auth;
 using Identity.Domain.Entities;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
 using NSubstitute;
 using Xunit;
 
@@ -19,6 +20,9 @@ public sealed class ResetPasswordWithOtpCommandHandlerTests
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
     private readonly IRefreshTokenRepository _refreshTokenRepository = Substitute.For<IRefreshTokenRepository>();
     private readonly IAccountRevocationCache _revocationCache = Substitute.For<IAccountRevocationCache>();
+    private readonly IEmailSender _emailSender = Substitute.For<IEmailSender>();
+    private readonly ILogger<ResetPasswordWithOtpCommandHandler> _logger =
+        Substitute.For<ILogger<ResetPasswordWithOtpCommandHandler>>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
 
     private readonly ResetPasswordWithOtpCommandHandler _handler;
@@ -33,6 +37,8 @@ public sealed class ResetPasswordWithOtpCommandHandlerTests
             _unitOfWork,
             _refreshTokenRepository,
             _revocationCache,
+            _emailSender,
+            _logger,
             _localizer);
     }
 

@@ -483,6 +483,15 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("password_last_changed");
 
+                    b.Property<DateTime?>("PasswordResetTokenExpiry")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("password_reset_token_expiry");
+
+                    b.Property<string>("PasswordResetTokenHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("password_reset_token_hash");
+
                     b.Property<string>("PhoneNumber")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
@@ -523,6 +532,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("IsDeleted");
 
                     b.HasIndex("MagicLinkTokenHash");
+
+                    b.HasIndex("PasswordResetTokenHash");
 
                     b.HasIndex("TenantId");
 

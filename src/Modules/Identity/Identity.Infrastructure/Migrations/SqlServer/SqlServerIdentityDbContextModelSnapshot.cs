@@ -483,6 +483,15 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("datetime2")
                         .HasColumnName("PasswordLastChanged");
 
+                    b.Property<DateTime?>("PasswordResetTokenExpiry")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("PasswordResetTokenExpiry");
+
+                    b.Property<string>("PasswordResetTokenHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)")
+                        .HasColumnName("PasswordResetTokenHash");
+
                     b.Property<string>("PhoneNumber")
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)")
@@ -523,6 +532,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     b.HasIndex("IsDeleted");
 
                     b.HasIndex("MagicLinkTokenHash");
+
+                    b.HasIndex("PasswordResetTokenHash");
 
                     b.HasIndex("TenantId");
 

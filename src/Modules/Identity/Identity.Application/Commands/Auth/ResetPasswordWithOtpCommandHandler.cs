@@ -6,6 +6,7 @@ using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -21,6 +22,8 @@ public sealed class ResetPasswordWithOtpCommandHandler
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IAccountRevocationCache _revocationCache;
+    private readonly IEmailSender _emailSender;
+    private readonly ILogger<ResetPasswordWithOtpCommandHandler> _logger;
     private readonly ILocalizer _l;
 
     public ResetPasswordWithOtpCommandHandler(
@@ -30,6 +33,8 @@ public sealed class ResetPasswordWithOtpCommandHandler
         IIdentityUnitOfWork unitOfWork,
         IRefreshTokenRepository refreshTokenRepository,
         IAccountRevocationCache revocationCache,
+        IEmailSender emailSender,
+        ILogger<ResetPasswordWithOtpCommandHandler> logger,
         ILocalizer localizer
     )
     {
@@ -39,6 +44,8 @@ public sealed class ResetPasswordWithOtpCommandHandler
         _unitOfWork = unitOfWork;
         _refreshTokenRepository = refreshTokenRepository;
         _revocationCache = revocationCache;
+        _emailSender = emailSender;
+        _logger = logger;
         _l = localizer;
     }
 
@@ -93,6 +100,26 @@ public sealed class ResetPasswordWithOtpCommandHandler
         // lifetime. Mark the account so the next request with that token is rejected
         // outright, mirroring RevokeSessionCommandHandler's use of the same cache.
         _revocationCache.MarkRevoked(user.Id);
+
+        // Notify the account owner a password change happened. A failed notification must
+        // never fail the reset itself — same non-blocking try/catch used across this codebase's
+        // other password-change paths.
+        try
+        {
+            await _emailSender.ForRole(EmailSenderRole.Auth).SendTemplatedEmailAsync(
+                request.Email,
+                "PasswordChanged",
+                new Dictionary<string, string>
+                {
+                    { "UserName", user.FirstName ?? user.Username }
+                },
+                ct
+            );
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to send password-changed notification email");
+        }
 
         return Result.Success();
     }

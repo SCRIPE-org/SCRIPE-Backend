@@ -5,6 +5,7 @@ using Core.Application.Localization;
 using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
+using Core.Domain.Enums;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Options;
@@ -61,6 +62,7 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
     private readonly ILocalizer _l;
     private readonly IMapper _mapper;
     private readonly ILogger<AdminLoginCommandHandler> _logger;
+    private readonly IEmailSender _emailSender;
 
     public AdminLoginCommandHandler(
         IAdminRepository adminRepository,
@@ -80,7 +82,8 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
         IRoleMenuItemRepository roleMenuItemRepository,
         ILocalizer localizer,
         IMapper mapper,
-        ILogger<AdminLoginCommandHandler> logger
+        ILogger<AdminLoginCommandHandler> logger,
+        IEmailSender emailSender
     )
     {
         _adminRepository = adminRepository;
@@ -101,6 +104,7 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
         _l = localizer;
         _mapper = mapper;
         _logger = logger;
+        _emailSender = emailSender;
     }
 
     public async Task<Result<TokenResponse>> Handle(AdminLoginCommand request, CancellationToken ct)
@@ -216,6 +220,7 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
 
         var workspaceResults = new List<(AdminEntity Admin, bool PwdVerified, bool IsLocked, DateTime? LockedUntil)>();
         var anyChanges = false;
+        var freshlyLockedOut = new List<AdminEntity>();
 
         foreach (var candidate in allAdmins)
         {
@@ -237,14 +242,26 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
             else
             {
                 anyChanges = true;
+                // Reaching this branch already implies the candidate was not locked a moment
+                // ago (the guard above would have continue'd), so LockoutEnd transitioning to
+                // a future value here is always a FRESH lockout — never a repeat of one already
+                // in effect. Compared explicitly anyway so the alert trigger stays correct if
+                // that guard is ever restructured.
+                var wasLockedBefore = candidate.LockoutEnd.HasValue && candidate.LockoutEnd > DateTime.UtcNow;
                 candidate.RecordFailedAttempt(_securityOptions.MaxFailedAttempts, _securityOptions.LockoutMinutes);
-                if (candidate.LockoutEnd.HasValue && candidate.LockoutEnd > DateTime.UtcNow)
+                var isLockedAfter = candidate.LockoutEnd.HasValue && candidate.LockoutEnd > DateTime.UtcNow;
+                if (isLockedAfter)
                 {
                     await _auditService.LogSecurityEventAsync(
                         AuditEventTypes.AccountLocked,
                         $"Admin '{request.Identifier}' locked after {candidate.FailedLoginAttempts} failed attempts (tenant: {candidate.TenantId?.ToString() ?? "platform"})",
                         ct);
                     workspaceResults.Add((candidate, PwdVerified: false, IsLocked: true, candidate.LockoutEnd));
+
+                    if (!wasLockedBefore)
+                    {
+                        freshlyLockedOut.Add(candidate);
+                    }
                 }
                 else
                 {
@@ -257,6 +274,13 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
         if (anyChanges)
         {
             await _unitOfWork.SaveChangesAsync(ct);
+        }
+
+        // Alert AFTER the lockout is durable — one workspace can lock out independently of
+        // the others matched by this email, so each gets its own alert.
+        foreach (var admin in freshlyLockedOut)
+        {
+            await SendLockoutAlertAsync(admin, ct);
         }
 
         var passwordVerifiedAdmins = workspaceResults
@@ -410,6 +434,11 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
 
         if (!isPasswordValid)
         {
+            // Same before/after LockoutEnd comparison as the cross-tenant discovery loop:
+            // this call site is also only reached when the admin was not already locked
+            // (the check above returns early otherwise), so wasLockedBefore is always false
+            // in practice — kept explicit rather than assumed.
+            var wasLockedBefore = admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow;
             admin.RecordFailedAttempt(_securityOptions.MaxFailedAttempts, _securityOptions.LockoutMinutes);
             var wasLocked = admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow;
             if (wasLocked)
@@ -422,6 +451,11 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
             await _unitOfWork.SaveChangesAsync(ct);
             await _auditService.LogLoginAttemptAsync(request.Identifier, false, true,
                 wasLocked ? "Account locked" : "Invalid password", ct);
+
+            if (wasLocked && !wasLockedBefore)
+            {
+                await SendLockoutAlertAsync(admin, ct);
+            }
 
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
         }
@@ -591,5 +625,35 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
             UserProfile: userProfile,
             DefaultRedirectPath: defaultRedirectPath
         );
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // EmailSenderRole.Auth documents "account lockout alerts" as part of its role —
+    // this is that alert. Best-effort: a failed send must never fail the login
+    // response the caller is waiting on, so errors are caught and logged, not thrown.
+    // ─────────────────────────────────────────────────────────────────────────
+    private async Task SendLockoutAlertAsync(AdminEntity admin, CancellationToken ct)
+    {
+        try
+        {
+            await _emailSender.ForRole(EmailSenderRole.Auth).SendTemplatedEmailAsync(
+                admin.Email,
+                "SecurityAlert",
+                new Dictionary<string, string>
+                {
+                    { "UserName", admin.FirstName ?? admin.Username },
+                    {
+                        "AlertReason",
+                        $"Your account was temporarily locked after several failed sign-in attempts. " +
+                        $"It will unlock automatically in {_securityOptions.LockoutMinutes} minutes, at {admin.LockoutEnd:f} UTC."
+                    }
+                },
+                ct
+            );
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to send lockout security alert email for admin {AdminId}", admin.Id);
+        }
     }
 }
