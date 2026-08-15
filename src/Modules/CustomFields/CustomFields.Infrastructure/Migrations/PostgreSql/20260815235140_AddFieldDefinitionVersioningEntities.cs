@@ -246,14 +246,12 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                         name: "FK_entity_field_values_field_definitions_field_definition_id",
                         column: x => x.field_definition_id,
                         principalTable: "field_definitions",
-                        principalColumn: "id",
-                        onDelete: ReferentialAction.Restrict);
+                        principalColumn: "id");
                     table.ForeignKey(
                         name: "FK_entity_field_values_field_options_value_option_id",
                         column: x => x.value_option_id,
                         principalTable: "field_options",
-                        principalColumn: "id",
-                        onDelete: ReferentialAction.SetNull);
+                        principalColumn: "id");
                     table.ForeignKey(
                         name: "FK_entity_field_values_field_versions_field_version_id",
                         column: x => x.field_version_id,

@@ -12,7 +12,7 @@ using Oracle.EntityFrameworkCore.Metadata;
 namespace CustomFields.Infrastructure.Migrations.Oracle
 {
     [DbContext(typeof(OracleCustomFieldsDbContext))]
-    [Migration("20260815232154_AddFieldDefinitionVersioningEntities")]
+    [Migration("20260815235130_AddFieldDefinitionVersioningEntities")]
     partial class AddFieldDefinitionVersioningEntities
     {
         /// <inheritdoc />
@@ -1021,7 +1021,7 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                     b.HasOne("CustomFields.Domain.Entities.FieldDefinition", "FieldDefinitionNavigation")
                         .WithMany()
                         .HasForeignKey("FieldDefinitionId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
                     b.HasOne("CustomFields.Domain.Entities.FieldVersion", "FieldVersionNavigation")
@@ -1032,8 +1032,7 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
 
                     b.HasOne("CustomFields.Domain.Entities.FieldOption", "ValueOptionNavigation")
                         .WithMany()
-                        .HasForeignKey("ValueOptionId")
-                        .OnDelete(DeleteBehavior.SetNull);
+                        .HasForeignKey("ValueOptionId");
 
                     b.Navigation("FieldDefinitionNavigation");
 

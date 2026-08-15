@@ -246,14 +246,12 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
                         name: "FK_EntityFieldValues_FieldDefinitions_FieldDefinitionId",
                         column: x => x.FieldDefinitionId,
                         principalTable: "FieldDefinitions",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        principalColumn: "Id");
                     table.ForeignKey(
                         name: "FK_EntityFieldValues_FieldOptions_ValueOptionId",
                         column: x => x.ValueOptionId,
                         principalTable: "FieldOptions",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.SetNull);
+                        principalColumn: "Id");
                     table.ForeignKey(
                         name: "FK_EntityFieldValues_FieldVersions_FieldVersionId",
                         column: x => x.FieldVersionId,

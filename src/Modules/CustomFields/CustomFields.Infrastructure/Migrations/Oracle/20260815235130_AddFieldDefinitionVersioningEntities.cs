@@ -246,14 +246,12 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                         name: "FK_ENTITY_FIELD_VALUES_FIELD_DEFINITIONS_FIELD_DEFINITION_ID",
                         column: x => x.FIELD_DEFINITION_ID,
                         principalTable: "FIELD_DEFINITIONS",
-                        principalColumn: "ID",
-                        onDelete: ReferentialAction.Restrict);
+                        principalColumn: "ID");
                     table.ForeignKey(
                         name: "FK_ENTITY_FIELD_VALUES_FIELD_OPTIONS_VALUE_OPTION_ID",
                         column: x => x.VALUE_OPTION_ID,
                         principalTable: "FIELD_OPTIONS",
-                        principalColumn: "ID",
-                        onDelete: ReferentialAction.SetNull);
+                        principalColumn: "ID");
                     table.ForeignKey(
                         name: "FK_ENTITY_FIELD_VALUES_FIELD_VERSIONS_FIELD_VERSION_ID",
                         column: x => x.FIELD_VERSION_ID,

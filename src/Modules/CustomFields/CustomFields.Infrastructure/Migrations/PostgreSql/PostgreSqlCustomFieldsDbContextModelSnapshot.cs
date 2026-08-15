@@ -1014,7 +1014,7 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                     b.HasOne("CustomFields.Domain.Entities.FieldDefinition", "FieldDefinitionNavigation")
                         .WithMany()
                         .HasForeignKey("FieldDefinitionId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
                     b.HasOne("CustomFields.Domain.Entities.FieldVersion", "FieldVersionNavigation")
@@ -1025,8 +1025,7 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
 
                     b.HasOne("CustomFields.Domain.Entities.FieldOption", "ValueOptionNavigation")
                         .WithMany()
-                        .HasForeignKey("ValueOptionId")
-                        .OnDelete(DeleteBehavior.SetNull);
+                        .HasForeignKey("ValueOptionId");
 
                     b.Navigation("FieldDefinitionNavigation");
 
