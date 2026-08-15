@@ -14,7 +14,7 @@ namespace Compliance.Application.Validators;
 public class CreateDataInventoryCommandValidator : AbstractValidator<CreateDataInventoryCommand>
 {
     private static readonly string[] ValidDataCategories =
-        ["Personal", "Sensitive", "Financial", "Health", "Behavioral", "Technical", "Legal"];
+        ["Contact", "Profile", "Financial", "Security", "Organisation", "Content"];
 
     private static readonly string[] ValidLegalBases =
         ["Consent", "Contract", "LegalObligation", "VitalInterests", "PublicTask", "LegitimateInterests"];
@@ -55,7 +55,7 @@ public class CreateDataInventoryCommandValidator : AbstractValidator<CreateDataI
 public class UpdateDataInventoryCommandValidator : AbstractValidator<UpdateDataInventoryCommand>
 {
     private static readonly string[] ValidDataCategories =
-        ["Personal", "Sensitive", "Financial", "Health", "Behavioral", "Technical", "Legal"];
+        ["Contact", "Profile", "Financial", "Security", "Organisation", "Content"];
 
     private static readonly string[] ValidLegalBases =
         ["Consent", "Contract", "LegalObligation", "VitalInterests", "PublicTask", "LegitimateInterests"];

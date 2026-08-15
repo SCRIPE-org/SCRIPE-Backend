@@ -12,7 +12,6 @@ public class OnboardingAnswerOptionConditionConfiguration
 {
     public void Configure(EntityTypeBuilder<OnboardingAnswerOptionCondition> builder)
     {
-        builder.ToTable("OnboardingAnswerOptionConditions");
         builder.HasKey(c => c.Id);
 
         builder.Property(c => c.DependsOnQuestionKey).IsRequired().HasMaxLength(100);

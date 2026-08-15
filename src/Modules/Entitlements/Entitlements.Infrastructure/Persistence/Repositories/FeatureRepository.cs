@@ -49,8 +49,11 @@ public class FeatureRepository : Repository<Entity, Guid>, IFeatureRepository
         CancellationToken ct = default
     )
     {
+        // No !IsDeleted filter: the DB unique index on Name (FeatureConfiguration) has no
+        // filter either, so it applies to soft-deleted rows too — matching here avoids a
+        // DbUpdateException on insert when a name collides with a soft-deleted Feature.
         return await AsNoTracking()
-            .AnyAsync(e => e.Name == name && !e.IsDeleted && (!excludeId.HasValue || e.Id != excludeId.Value), ct);
+            .AnyAsync(e => e.Name == name && (!excludeId.HasValue || e.Id != excludeId.Value), ct);
     }
 
     public async Task<Entity?> GetByNameAsync(string name, CancellationToken ct = default)

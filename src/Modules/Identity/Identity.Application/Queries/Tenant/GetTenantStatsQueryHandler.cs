@@ -46,14 +46,15 @@ public sealed class GetTenantStatsQueryHandler
         CancellationToken ct
     )
     {
-        var tenantId = _idEncryption.Decrypt(request.TenantId);
-        if (tenantId == Guid.Empty)
+        var tenantIdDecrypted = _idEncryption.TryDecrypt(request.TenantId);
+        if (tenantIdDecrypted is null || tenantIdDecrypted == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("tenant") }]
             );
         }
+        var tenantId = tenantIdDecrypted.Value;
 
         // Verify tenant exists
         var tenant = await _tenantRepository.GetByIdAsync(tenantId, ct);

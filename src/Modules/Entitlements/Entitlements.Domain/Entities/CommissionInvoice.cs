@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using Core.Domain.Enums;
 
+// FENCE: Future Commission
 namespace Entitlements.Domain.Entities;
 
 /// <summary>
@@ -87,6 +88,16 @@ public class CommissionInvoice : AuditableEntity<Guid>
 
     /// <summary>Why this invoice was generated: Monthly (scheduled) or Threshold (unbilled exceeded limit).</summary>
     public CommissionInvoiceTrigger Trigger { get; set; } = CommissionInvoiceTrigger.Monthly;
+
+    // ── Concurrency ───────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Optimistic concurrency token. Guards against racing writers — e.g. the enforcement
+    /// job marking an invoice Overdue at the same moment a retry or manual waive updates it —
+    /// stepping on each other's change. Mirrors CommissionChargeAttempt.ConcurrencyStamp.
+    /// </summary>
+    [ConcurrencyCheck]
+    public Guid ConcurrencyStamp { get; set; } = Guid.NewGuid();
 
     // ── Admin Metadata ────────────────────────────────────────────────────────────
 

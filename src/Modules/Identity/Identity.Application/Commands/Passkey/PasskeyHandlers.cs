@@ -359,7 +359,9 @@ public sealed class BeginPasskeyAuthenticationHandler
 /// - Prevents discoverable credential challenge race conditions and session hijacking.
 /// - Integrates with Microsoft.Extensions.Options&lt;SecurityOptions&gt; for failed attempt rate limiting.
 /// - Increments failed login count on verification exceptions and triggers temporary account lockout.
-/// - Issues AAL2+ authentication status (skips subsequent 2FA steps due to biometric user verification).
+/// - Does NOT skip the account's TOTP 2FA gate: the assertion check only proves user presence
+///   (see VerifyAssertionAsync), not user verification, so it cannot stand in for a second
+///   factor on its own — see the IsTwoFactorEnabled check below (SF-2).
 /// </remarks>
 public sealed class VerifyPasskeyAuthenticationHandler
     : IRequestHandler<VerifyPasskeyAuthenticationCommand, Result<TokenResponse>>
@@ -536,8 +538,25 @@ public sealed class VerifyPasskeyAuthenticationHandler
         }
 
         // ═══════════════════════════════════════════════════════════════
-        // Passkey = AAL2+ (user verification) → skip TOTP 2FA
+        // SF-2: the assertion check above only verifies user PRESENCE (Fido2WebAuthnService.
+        // VerifyAssertionAsync checks flag 0x01; it never inspects the user-verification flag
+        // 0x04, and registration doesn't require UV either), so this ceremony does not
+        // reliably prove AAL2+. Passkey login previously skipped the 2FA gate entirely on the
+        // assumption that it did. Honor the account's own 2FA preference the same way
+        // password and phone-OTP login do, instead of silently downgrading it.
         // ═══════════════════════════════════════════════════════════════
+        if (admin.IsTwoFactorEnabled)
+        {
+            // Persist the signature-counter/challenge-consumed updates already applied above
+            // (clone/replay protection) even though we stop short of issuing a session.
+            await _unitOfWork.SaveChangesAsync(ct);
+            return new TokenResponse(
+                AccessToken: null!,
+                RefreshToken: null!,
+                ExpiresAt: DateTime.MinValue,
+                Requires2FA: true
+            );
+        }
 
         // Load full role/permission graph
         var adminWithRoles = await _adminRepository.GetWithRolesAsync(admin.Id, ct);

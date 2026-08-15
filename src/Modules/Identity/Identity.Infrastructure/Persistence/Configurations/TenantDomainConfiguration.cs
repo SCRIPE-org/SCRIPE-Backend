@@ -11,7 +11,6 @@ public class TenantDomainConfiguration : IEntityTypeConfiguration<TenantDomain>
 {
     public void Configure(EntityTypeBuilder<TenantDomain> builder)
     {
-        builder.ToTable("TenantDomains");
         builder.HasKey(d => d.Id);
 
         builder.Property(d => d.Domain).IsRequired().HasMaxLength(253);

@@ -40,9 +40,10 @@ public sealed class RemoveOverrideCostCommandHandler : IRequestHandler<RemoveOve
 
     public async Task<Result> Handle(RemoveOverrideCostCommand request, CancellationToken ct)
     {
-        var overrideId = _idEncryption.Decrypt(request.OverrideId);
-        if (overrideId == Guid.Empty)
+        var decryptedOverrideId = _idEncryption.TryDecrypt(request.OverrideId);
+        if (decryptedOverrideId is null || decryptedOverrideId == Guid.Empty)
             return Error.NotFound(ErrorCodes.InvalidId, "Invalid override ID.");
+        var overrideId = decryptedOverrideId.Value;
 
         // Need the feature override entity to find the TenantId BEFORE we delete the cost
         var overrideEntity = await _overrideRepo.GetByIdAsync(overrideId, ct);

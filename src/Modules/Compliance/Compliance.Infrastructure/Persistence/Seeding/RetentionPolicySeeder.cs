@@ -13,13 +13,20 @@ public static class RetentionPolicySeeder
     {
         var gdprId = Guid.Parse("11111111-1111-1111-1111-111111111111");
 
-        // Seed Default Retention Policies (Tenant = Guid.Empty to act as system templates)
-        if (!await context.RetentionPolicies.AnyAsync(r => r.TenantId == Guid.Empty, ct))
+        // Seed Default Retention Policies as system templates (TenantId = null, the
+        // codebase-wide convention for global/all-tenant visibility — see
+        // BaseDbContext.ApplyTenantFilters). IgnoreQueryFilters() so this guard finds
+        // already-seeded rows even when running with no ambient tenant context.
+        var alreadySeeded = await context.RetentionPolicies
+            .IgnoreQueryFilters()
+            .AnyAsync(r => r.TenantId == null, ct);
+
+        if (!alreadySeeded)
         {
             context.RetentionPolicies.AddRange(
-                new RetentionPolicy { TenantId = Guid.Empty, RegulationProfileId = gdprId, Category = Compliance.Domain.Enums.RetentionCategory.UserProfile, Name = "User Account Data", Description = "Retention for active user profiles.", RetentionDays = 365, ExpiryAction = "Delete" },
-                new RetentionPolicy { TenantId = Guid.Empty, RegulationProfileId = gdprId, Category = Compliance.Domain.Enums.RetentionCategory.AuditLogs, Name = "System Audit Logs", Description = "Security and mutation logs.", RetentionDays = 730, ExpiryAction = "Anonymize" },
-                new RetentionPolicy { TenantId = Guid.Empty, RegulationProfileId = gdprId, Category = Compliance.Domain.Enums.RetentionCategory.Invoices, Name = "Financial Records", Description = "Invoices and transaction history.", RetentionDays = 2555, ExpiryAction = "Anonymize" }
+                new RetentionPolicy { TenantId = null, RegulationProfileId = gdprId, Category = Compliance.Domain.Enums.RetentionCategory.UserProfile, Name = "User Account Data", Description = "Retention for active user profiles.", RetentionDays = 365, ExpiryAction = "Delete" },
+                new RetentionPolicy { TenantId = null, RegulationProfileId = gdprId, Category = Compliance.Domain.Enums.RetentionCategory.AuditLogs, Name = "System Audit Logs", Description = "Security and mutation logs.", RetentionDays = 730, ExpiryAction = "Anonymize" },
+                new RetentionPolicy { TenantId = null, RegulationProfileId = gdprId, Category = Compliance.Domain.Enums.RetentionCategory.Invoices, Name = "Financial Records", Description = "Invoices and transaction history.", RetentionDays = 2555, ExpiryAction = "Anonymize" }
             );
             logger.LogInformation("Seeded default retention policies.");
             await context.SaveChangesAsync(ct);

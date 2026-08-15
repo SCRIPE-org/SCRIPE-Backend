@@ -42,14 +42,14 @@ public sealed class GetWebhookDeliveryLogsQueryHandler
         var subId = _idEncryption.TryDecrypt(request.SubscriptionId);
         if (subId is null)
             return Result.Failure<WebhookDeliveryLogListResponse>(
-                new Error("Webhook.InvalidId", "Invalid webhook ID.")
+                Error.Validation("Webhook.InvalidId", "Invalid webhook ID.")
             );
 
         // Tenant isolation: verify the subscription belongs to the caller
         var sub = await _repo.GetByIdAsync(subId.Value, cancellationToken);
         if (sub is null || !Commands.CreateWebhookSubscriptionCommandHandler.HasTenantAccess(_currentUser, sub))
             return Result.Failure<WebhookDeliveryLogListResponse>(
-                new Error("Webhook.NotFound", _l.NotFound("webhook"))
+                Error.NotFound("Webhook.NotFound", _l.NotFound("webhook"))
             );
 
         var (items, total) = await _repo.GetDeliveryLogsAsync(

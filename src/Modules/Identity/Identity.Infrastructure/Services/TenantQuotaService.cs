@@ -32,6 +32,7 @@ public class TenantQuotaService : ITenantQuotaService
     private readonly IUserGroupRepository _userGroupRepository;
     private readonly IIdentityProviderRepository _identityProviderRepository;
     private readonly IOAuthApplicationRepository _oauthAppRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IFeatureChecker _featureChecker;
     private readonly IQuotaCounterService _quotaCounterService;
     private readonly IMemoryCache _cache;
@@ -46,6 +47,7 @@ public class TenantQuotaService : ITenantQuotaService
         IUserGroupRepository userGroupRepository,
         IIdentityProviderRepository identityProviderRepository,
         IOAuthApplicationRepository oauthAppRepository,
+        IUserRepository userRepository,
         IFeatureChecker featureChecker,
         IQuotaCounterService quotaCounterService,
         IMemoryCache cache,
@@ -58,6 +60,7 @@ public class TenantQuotaService : ITenantQuotaService
         _userGroupRepository = userGroupRepository;
         _identityProviderRepository = identityProviderRepository;
         _oauthAppRepository = oauthAppRepository;
+        _userRepository = userRepository;
         _featureChecker = featureChecker;
         _quotaCounterService = quotaCounterService;
         _cache = cache;
@@ -91,6 +94,41 @@ public class TenantQuotaService : ITenantQuotaService
                         resource = _l.Entity("admin"),
                         current = currentCount,
                         max = maxAdmins,
+                    }
+                ]
+            );
+        }
+
+        return Result.Success();
+    }
+
+    public async Task<Result> CanCreateUserAsync(Guid tenantId, CancellationToken ct = default)
+    {
+        // Acquire row-level lock to serialize concurrent creates for the same tenant
+        await _tenantRepository.LockTenantForQuotaAsync(tenantId, ct);
+
+        var maxUsers = await GetEffectiveLimitAsync(
+            tenantId,
+            "Identity.Users.MaxPerTenant",
+            s => -1,
+            ct
+        );
+
+        if (maxUsers == -1)
+            return Result.Success();
+
+        var currentCount = await _userRepository.CountAsync(u => u.TenantId == tenantId && !u.IsDeleted, ct);
+        if (currentCount >= maxUsers)
+        {
+            return Error.Validation(
+                ErrorCodes.QuotaExceeded,
+                _l[
+                    "quota.exceeded",
+                    new
+                    {
+                        resource = _l.Entity("user"),
+                        current = currentCount,
+                        max = maxUsers,
                     }
                 ]
             );

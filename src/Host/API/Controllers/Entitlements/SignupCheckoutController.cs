@@ -1,4 +1,6 @@
 using AstraFlow.Mediator;
+using API.Extensions;
+using API.Filters;
 using Asp.Versioning;
 using Core.Infrastructure.Architecture;
 using Entitlements.Application.Commands.Billing.CreateSignupCheckoutSession;
@@ -12,13 +14,19 @@ namespace API.Controllers;
 /// Public endpoint for initiating a Stripe Checkout session during the signup flow.
 ///
 /// Endpoints:
-///   POST /api/v1/auth/signup/checkout  → Create a Stripe Checkout session and return its URL
+///   POST /api/v1/auth/signup/checkout  -> Create a Stripe Checkout session and return its URL
+///
+/// Runtime ownership:
+///   The route belongs to the public Auth signup surface. Its handlers use Entitlements
+///   services, so it is only supported in monolith or composite Auth/Identity server roles
+///   that load both Identity and Entitlements services.
 /// </summary>
+[RequireSignupRuntime]
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/auth/signup")]
 [EnableRateLimiting("signup")]
-[BelongsToModule("Entitlements")]
+[BelongsToModule("Auth")]
 public class SignupCheckoutController : ControllerBase
 {
     private readonly ISender _sender;
@@ -45,7 +53,7 @@ public class SignupCheckoutController : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(result.Error);
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -62,7 +70,7 @@ public class SignupCheckoutController : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : NotFound(result.Error);
+            : this.ErrorResult(result.Error);
     }
 }
 

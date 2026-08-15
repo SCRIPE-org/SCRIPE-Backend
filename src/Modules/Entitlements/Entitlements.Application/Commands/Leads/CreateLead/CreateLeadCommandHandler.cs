@@ -74,7 +74,6 @@ public sealed class CreateLeadCommandHandler
             Status = LeadStatus.New,
             Source = LeadSource.Admin,
             RequestedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow,
             BusinessType = request.BusinessType?.Trim().ToLowerInvariant(),
             TeamSize = request.TeamSize?.Trim(),
             PrimaryPriority = request.PrimaryPriority?.Trim().ToLowerInvariant(),

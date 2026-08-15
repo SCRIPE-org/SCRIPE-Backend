@@ -30,8 +30,11 @@ public class TenantStripeAccountRepository : Repository<TenantStripeAccount, Gui
 
     public async Task<bool> ExistsByTenantIdAsync(Guid tenantId, CancellationToken ct = default)
     {
+        // No !IsDeleted filter: the DB unique index on TenantId (TenantStripeAccountConfiguration)
+        // has no filter either, so it applies to soft-deleted rows too — matching here avoids
+        // a DbUpdateException on insert when a tenant collides with its own soft-deleted account.
         return await AsNoTracking()
-            .AnyAsync(a => a.TenantId == tenantId && !a.IsDeleted, ct);
+            .AnyAsync(a => a.TenantId == tenantId, ct);
     }
 
     public async Task<(IReadOnlyList<TenantStripeAccount> Items, int TotalCount)> GetPagedAsync(

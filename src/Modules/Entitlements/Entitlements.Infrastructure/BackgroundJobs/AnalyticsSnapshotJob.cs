@@ -63,6 +63,7 @@ public sealed class AnalyticsSnapshotJob : IAutoRegisteredJob
         {
             // ── 1. Get all distinct tenant IDs with active/recent subscriptions ──
             var tenantIds = await db.TenantSubscriptions
+                .IgnoreQueryFilters()
                 .AsNoTracking()
                 .Where(s => !s.IsDeleted)
                 .Select(s => s.TenantId)
@@ -136,6 +137,7 @@ public sealed class AnalyticsSnapshotJob : IAutoRegisteredJob
 
         // Current tenant subscriptions
         var subs = await db.TenantSubscriptions
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(s => !s.IsDeleted && s.TenantId == tenantId)
             .ToListAsync(ct);
@@ -181,6 +183,7 @@ public sealed class AnalyticsSnapshotJob : IAutoRegisteredJob
 
         // Revenue from invoices
         var totalRevenue = await db.Invoices
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(i => !i.IsDeleted && i.TenantId == tenantId &&
                 i.PaidAt >= currentMonthStart && i.PaidAt < now &&

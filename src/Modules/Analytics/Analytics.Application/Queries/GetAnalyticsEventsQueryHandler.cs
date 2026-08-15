@@ -1,0 +1,32 @@
+using Core.Application.Common;
+using AstraFlow.Mapper;
+using AstraFlow.Mediator;
+using Analytics.Application.DTOs;
+using Analytics.Domain.Interfaces;
+
+namespace Analytics.Application.Queries;
+
+/// <summary>Handler for <see cref="GetAnalyticsEventsQuery"/>.</summary>
+public sealed class GetAnalyticsEventsQueryHandler
+    : IRequestHandler<GetAnalyticsEventsQuery, Result<PagedResult<AnalyticsEventResponse>>>
+{
+    private readonly IAnalyticsEventRepository _repository;
+    private readonly IMapper _mapper;
+
+    public GetAnalyticsEventsQueryHandler(IAnalyticsEventRepository repository, IMapper mapper)
+    {
+        _repository = repository;
+        _mapper = mapper;
+    }
+
+    public async Task<Result<PagedResult<AnalyticsEventResponse>>> Handle(
+        GetAnalyticsEventsQuery request,
+        CancellationToken ct)
+    {
+        var (items, totalCount) = await _repository.GetPagedAsync(
+            request.Page, request.PageSize, request.EventName, ct);
+
+        var dtos = _mapper.Map<List<AnalyticsEventResponse>>(items);
+        return new PagedResult<AnalyticsEventResponse>(dtos, totalCount, request.Page, request.PageSize);
+    }
+}

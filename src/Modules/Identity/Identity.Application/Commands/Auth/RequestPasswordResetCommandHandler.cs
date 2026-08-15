@@ -39,7 +39,7 @@ public sealed class RequestPasswordResetCommandHandler
     )
     {
         // Check if user exists (but don't reveal this to prevent enumeration)
-        var user = await _userRepository.GetByEmailAsync(request.Email, ct);
+        var user = await _userRepository.GetByEmailAsync(request.Email, ct: ct);
         if (user is null)
         {
             // Return success to prevent email enumeration attacks

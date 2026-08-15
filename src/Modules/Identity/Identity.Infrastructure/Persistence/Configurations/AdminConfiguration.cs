@@ -11,7 +11,6 @@ public class AdminConfiguration : IEntityTypeConfiguration<Admin>
 {
     public void Configure(EntityTypeBuilder<Admin> builder)
     {
-        builder.ToTable("Admins");
         builder.HasKey(a => a.Id);
 
         builder.Property(a => a.Username).IsRequired().HasMaxLength(100);
@@ -28,6 +27,11 @@ public class AdminConfiguration : IEntityTypeConfiguration<Admin>
         // Magic-link login token fields (passwordless, 10-min TTL, single-use)
         builder.Property(a => a.MagicLinkTokenHash).HasMaxLength(64);
         builder.Property(a => a.MagicLinkTokenExpiry).IsRequired(false);
+
+        // Magic-link password-reset token fields (same shape/lifetime as the login pair above,
+        // kept separate since they protect different operations)
+        builder.Property(a => a.PasswordResetTokenHash).HasMaxLength(64);
+        builder.Property(a => a.PasswordResetTokenExpiry).IsRequired(false);
 
         // 2FA Fields
         builder.Property(a => a.TwoFactorSecret).HasMaxLength(100);
@@ -49,6 +53,8 @@ public class AdminConfiguration : IEntityTypeConfiguration<Admin>
         builder.HasIndex(a => a.AccountSetupTokenHash);
         // Index for magic-link token lookup
         builder.HasIndex(a => a.MagicLinkTokenHash);
+        // Index for magic-link password-reset token lookup
+        builder.HasIndex(a => a.PasswordResetTokenHash);
 
         builder.Ignore(a => a.DomainEvents);
 

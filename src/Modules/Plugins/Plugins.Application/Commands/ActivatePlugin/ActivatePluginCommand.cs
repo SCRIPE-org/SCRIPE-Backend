@@ -8,5 +8,5 @@ namespace Plugins.Application.Commands.ActivatePlugin;
 /// </summary>
 public sealed record ActivatePluginCommand(Guid InstallationId, Guid TenantId) : ICommand, IRequireFeature
 {
-    public string RequiredFeatureName => "Plugins.MaxInstalled";
+    public string RequiredFeatureName => "Plugins.Enabled";
 }

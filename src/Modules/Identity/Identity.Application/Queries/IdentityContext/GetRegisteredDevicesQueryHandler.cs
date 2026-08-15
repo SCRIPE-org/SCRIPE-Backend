@@ -1,0 +1,49 @@
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Identity.Application.DTOs.IdentityContext;
+using Identity.Domain.Interfaces;
+
+namespace Identity.Application.Queries.IdentityContext;
+
+public sealed class GetRegisteredDevicesQueryHandler
+    : IRequestHandler<GetRegisteredDevicesQuery, Result<IReadOnlyList<DeviceRegistrationResponse>>>
+{
+    private readonly IDeviceRegistrationRepository _devices;
+    private readonly ICurrentUser _currentUser;
+    private readonly IIdEncryptionService _idEncryption;
+
+    public GetRegisteredDevicesQueryHandler(
+        IDeviceRegistrationRepository devices,
+        ICurrentUser currentUser,
+        IIdEncryptionService idEncryption)
+    {
+        _devices = devices;
+        _currentUser = currentUser;
+        _idEncryption = idEncryption;
+    }
+
+    public async Task<Result<IReadOnlyList<DeviceRegistrationResponse>>> Handle(
+        GetRegisteredDevicesQuery request, CancellationToken ct)
+    {
+        if (!_currentUser.Id.HasValue)
+        {
+            return Error.Unauthorized();
+        }
+
+        var items = _currentUser.IsAdmin
+            ? await _devices.GetActiveForAdminAsync(_currentUser.Id.Value, ct)
+            : await _devices.GetActiveForUserAsync(_currentUser.Id.Value, ct);
+
+        return items
+            .Select(d => new DeviceRegistrationResponse(
+                _idEncryption.Encrypt(d.Id),
+                d.DeviceIdentifier,
+                d.DeviceName,
+                d.Platform,
+                d.RegisteredAt,
+                d.LastSeenAt,
+                d.IsRevoked))
+            .ToList();
+    }
+}

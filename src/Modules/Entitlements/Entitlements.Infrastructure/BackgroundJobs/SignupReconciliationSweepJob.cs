@@ -55,8 +55,12 @@ public sealed class SignupReconciliationSweepJob : IAutoRegisteredJob
         var featureCache = scope.ServiceProvider.GetRequiredService<IFeatureCache>();
         var publisher = scope.ServiceProvider.GetRequiredService<IPublisher>();
 
+        // IgnoreQueryFilters: this job runs in its own DI scope (CreateScope, no HttpContext),
+        // so EntitlementsDbContext's tenant global filter would otherwise only match
+        // TenantId == null rows — silently skipping every real tenant's stale checkout sweep.
         var cutoff = DateTime.UtcNow.AddMinutes(-10);
         var stale = await db.Set<TenantSubscription>()
+            .IgnoreQueryFilters()
             .Where(s => !s.IsDeleted
                 && s.Status == SubscriptionStatus.PendingPayment
                 && s.GatewayCheckoutSessionId != null

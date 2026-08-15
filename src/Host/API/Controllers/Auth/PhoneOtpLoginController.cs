@@ -1,4 +1,5 @@
 
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
@@ -73,7 +74,7 @@ public class PhoneOtpLoginController : ControllerBase
             ct);
 
         if (!result.IsSuccess)
-            return Unauthorized(result.Error);
+            return this.ErrorResult(result.Error);
 
         return Ok(result.Value);
     }

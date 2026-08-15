@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <RootNamespace>CustomFields.Application</RootNamespace>
+    <AssemblyName>CustomFields.Application</AssemblyName>
+    <LangVersion>latest</LangVersion>
+    <AnalysisLevel>latest-Recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Needed for DbUpdateException, caught by CreateCustomFieldCommandHandler to
+         translate a concurrent unique-constraint race into a typed Conflict result.
+         Same pattern already used by Identity.Application.csproj. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.0" />
+    <ProjectReference Include="..\CustomFields.Domain\CustomFields.Domain.csproj" />
+    <ProjectReference Include="..\..\..\Core\Core.Application\Core.Application.csproj" />
+  </ItemGroup>
+
+</Project>

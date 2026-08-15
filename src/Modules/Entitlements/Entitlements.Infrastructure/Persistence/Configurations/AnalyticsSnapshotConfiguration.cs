@@ -12,7 +12,6 @@ public class AnalyticsSnapshotConfiguration : IEntityTypeConfiguration<Analytics
 {
     public void Configure(EntityTypeBuilder<AnalyticsSnapshot> builder)
     {
-        builder.ToTable("AnalyticsSnapshots");
         builder.HasKey(s => s.Id);
 
         // Composite unique index: one snapshot per tenant per month

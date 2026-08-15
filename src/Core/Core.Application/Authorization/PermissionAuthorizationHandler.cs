@@ -1,7 +1,6 @@
 using System.Security.Claims;
 using Core.Application.Abstractions;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Core.Application.Authorization;
 
@@ -12,14 +11,10 @@ namespace Core.Application.Authorization;
 public class PermissionAuthorizationHandler : AuthorizationHandler<PermissionRequiredAttribute>
 {
     private readonly IAdminPermissionCache _permissionCache;
-    private readonly IServiceProvider _serviceProvider;
 
-    public PermissionAuthorizationHandler(
-        IAdminPermissionCache permissionCache,
-        IServiceProvider serviceProvider)
+    public PermissionAuthorizationHandler(IAdminPermissionCache permissionCache)
     {
         _permissionCache = permissionCache;
-        _serviceProvider = serviceProvider;
     }
 
     protected override async Task HandleRequirementAsync(
@@ -38,24 +33,18 @@ public class PermissionAuthorizationHandler : AuthorizationHandler<PermissionReq
             return;
         }
 
-        // Bypass permission checks for billing & subscription assignments if tenant's payment is pending
-        if (requirement.Permission is "billing.manage" or "subscriptions.assign")
-        {
-            var tenantIdClaim = context.User.FindFirst("tenantId")?.Value;
-            if (Guid.TryParse(tenantIdClaim, out var tenantId))
-            {
-                var subscriptionStatusProvider = _serviceProvider.GetService<ISubscriptionStatusProvider>();
-                if (subscriptionStatusProvider != null)
-                {
-                    var subInfo = await subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(tenantId);
-                    if (subInfo != null && subInfo.Status == "PendingPayment")
-                    {
-                        context.Succeed(requirement);
-                        return;
-                    }
-                }
-            }
-        }
+        // A prior "PendingPayment" bypass used to grant billing.manage/subscriptions.assign
+        // unconditionally to any admin whose OWN tenant was in that (routine, trivially-
+        // reachable — every new signup starts there) status, regardless of their actual role
+        // permissions. Neither permission is wired to any default role's seed data, so this
+        // bypass was the sole path granting them at all — and it granted them for every
+        // {tenantId} an endpoint accepted, not just the caller's own: full cross-tenant
+        // subscription mutation plus the platform-wide billing dashboard. Removed outright
+        // rather than scoped in place — this authorization handler only sees the requirement
+        // and the caller's claims, not the target resource, so any in-place scoping here would
+        // still trust route data. Self-service "pay an overdue tenant's own bill" needs an
+        // explicit, resource-scoped mechanism, not a blanket permission grant.
+        // See SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-1.
 
         var adminIdClaim = context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         if (!Guid.TryParse(adminIdClaim, out var adminId))
@@ -65,10 +54,29 @@ public class PermissionAuthorizationHandler : AuthorizationHandler<PermissionReq
 
         var permissions = await _permissionCache.GetPermissionsAsync(adminId);
 
-        if (permissions.Contains(requirement.Permission))
+        if (!permissions.Contains(requirement.Permission))
         {
-            context.Succeed(requirement);
+            return;
         }
+
+        // Defense-in-depth: TenantPermissionManager already refuses to GRANT a PlatformOnly
+        // permission to a tenant-scoped role, but that is a grant-time filter only — it does
+        // nothing for a role that already carries a stale grant from before that filter existed
+        // (the exact scenario this codebase's own Master Ledger records as needing a manual
+        // per-tenant ResyncTenantPermissionsCommand run, not something enforced automatically).
+        // Re-checking here closes that gap categorically instead of depending on every tenant
+        // having already been resynced.
+        var platformOnlyCodes = await _permissionCache.GetPlatformOnlyPermissionCodesAsync();
+        if (platformOnlyCodes.Contains(requirement.Permission))
+        {
+            var tenantIdClaim = context.User.FindFirst("tenantId")?.Value;
+            if (!string.IsNullOrEmpty(tenantIdClaim))
+            {
+                return;
+            }
+        }
+
+        context.Succeed(requirement);
     }
 }
 

@@ -1,3 +1,4 @@
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
@@ -85,7 +86,7 @@ public class LeadsController : ControllerBase
             ), ct);
 
         if (!result.IsSuccess)
-            return BadRequest(result.Error);
+            return this.ErrorResult(result.Error);
 
         return Created($"api/v1/leads/{result.Value}", new { id = result.Value });
     }
@@ -118,7 +119,7 @@ public class LeadsController : ControllerBase
             new GetLeadsQuery(page, pageSize, statusFilter, search), ct);
 
         if (!result.IsSuccess)
-            return BadRequest(result.Error);
+            return this.ErrorResult(result.Error);
 
         return Ok(result.Value);
     }
@@ -136,11 +137,7 @@ public class LeadsController : ControllerBase
         var result = await _mediator.Send(new GetLeadByIdQuery(id), ct);
 
         if (!result.IsSuccess)
-        {
-            if (result.Error.Code == "lead_not_found")
-                return NotFound(result.Error);
-            return BadRequest(result.Error);
-        }
+            return this.ErrorResult(result.Error);
 
         return Ok(result.Value);
     }
@@ -183,11 +180,7 @@ public class LeadsController : ControllerBase
                 body.EmailBodyOverride), ct);
 
         if (!result.IsSuccess)
-        {
-            if (result.Error.Code == "lead_not_found")
-                return NotFound(result.Error);
-            return BadRequest(result.Error);
-        }
+            return this.ErrorResult(result.Error);
 
         return Ok(new { success = true });
     }
@@ -210,11 +203,7 @@ public class LeadsController : ControllerBase
             new AssignLeadCommand(id, body.AdminId, body.Note), ct);
 
         if (!result.IsSuccess)
-        {
-            if (result.Error?.Code == "lead_not_found")
-                return NotFound(result.Error);
-            return BadRequest(result.Error);
-        }
+            return this.ErrorResult(result.Error);
 
         return Ok(new { success = true });
     }
@@ -250,15 +239,7 @@ public class LeadsController : ControllerBase
             ), ct);
 
         if (!result.IsSuccess)
-        {
-            return result.Error?.Code switch
-            {
-                "lead_not_found" => NotFound(result.Error),
-                "lead_already_converted" => Conflict(result.Error),
-                "lead_is_closed" => Conflict(result.Error),
-                _ => BadRequest(result.Error),
-            };
-        }
+            return this.ErrorResult(result.Error);
 
         return Ok(result.Value);
     }
@@ -280,11 +261,7 @@ public class LeadsController : ControllerBase
         var result = await _mediator.Send(new AddLeadNoteCommand(id, body.Note), ct);
 
         if (!result.IsSuccess)
-        {
-            if (result.Error?.Code == "lead_not_found")
-                return NotFound(result.Error);
-            return BadRequest(result.Error);
-        }
+            return this.ErrorResult(result.Error);
 
         return Ok(new { success = true });
     }
@@ -295,8 +272,9 @@ public class LeadsController : ControllerBase
     [HttpPost("{id}/send-email")]
     [PermissionRequired("leads.send_email")]
     [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<IActionResult> SendLeadEmail(
         string id,
         [FromBody] SendLeadEmailRequest request,
@@ -306,11 +284,7 @@ public class LeadsController : ControllerBase
         var result = await _mediator.Send(command, ct);
 
         if (!result.IsSuccess)
-        {
-            return result.Error.Type == ErrorType.NotFound
-                ? NotFound(new { error = result.Error.Message })
-                : BadRequest(new { error = result.Error.Message });
-        }
+            return this.ErrorResult(result.Error);
 
         return Ok(new { logId = _idEncryption.Encrypt(result.Value) });
     }
@@ -321,7 +295,7 @@ public class LeadsController : ControllerBase
     [HttpGet("{id}/communications")]
     [PermissionRequired("leads.view")]
     [ProducesResponseType(typeof(IReadOnlyList<LeadCommunicationLogResponse>), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> GetLeadCommunications(
         string id,
         CancellationToken ct = default)
@@ -331,7 +305,7 @@ public class LeadsController : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     // ── Soft Delete ───────────────────────────────────────────────────────────
@@ -350,11 +324,7 @@ public class LeadsController : ControllerBase
             new UpdateLeadStatusByEncryptedIdCommand(id, LeadStatus.Closed, "Deleted by admin."), ct);
 
         if (!result.IsSuccess)
-        {
-            if (result.Error?.Code == "lead_not_found")
-                return NotFound(result.Error);
-            return BadRequest(result.Error);
-        }
+            return this.ErrorResult(result.Error);
 
         return Ok(new { success = true });
     }
@@ -384,7 +354,7 @@ public class LeadsController : ControllerBase
             new BulkUpdateLeadStatusCommand(body.LeadIds, newStatus, body.Notes), ct);
 
         if (!result.IsSuccess)
-            return BadRequest(result.Error);
+            return this.ErrorResult(result.Error);
 
         return Ok(result.Value);
     }
@@ -403,11 +373,7 @@ public class LeadsController : ControllerBase
         var result = await _mediator.Send(new GetLeadActivityQuery(id), ct);
 
         if (!result.IsSuccess)
-        {
-            if (result.Error?.Code == "lead_not_found")
-                return NotFound(result.Error);
-            return BadRequest(result.Error);
-        }
+            return this.ErrorResult(result.Error);
 
         return Ok(result.Value);
     }
@@ -425,7 +391,7 @@ public class LeadsController : ControllerBase
     public async Task<IActionResult> GetEditionsForConversion(CancellationToken ct = default)
     {
         var result = await _mediator.Send(new GetEditionsForConversionQuery(), ct);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     // ── Conversion Wizard: Edition Features ───────────────────────────────────
@@ -443,7 +409,7 @@ public class LeadsController : ControllerBase
         CancellationToken ct = default)
     {
         var result = await _mediator.Send(new GetEditionFeaturesForConversionQuery(editionId), ct);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     // ── Close Lead ────────────────────────────────────────────────────────────
@@ -466,11 +432,7 @@ public class LeadsController : ControllerBase
                 body?.Reason ?? "Closed by admin."), ct);
 
         if (!result.IsSuccess)
-        {
-            if (result.Error?.Code == "lead_not_found")
-                return NotFound(result.Error);
-            return BadRequest(result.Error);
-        }
+            return this.ErrorResult(result.Error);
 
         return Ok(new { success = true });
     }
@@ -493,7 +455,7 @@ public class LeadsController : ControllerBase
             return BadRequest(new { error = "invalid_status", message = $"Status '{targetStatus}' is not valid." });
 
         var result = await _mediator.Send(new GetLeadStatusEmailPreviewQuery(id, parsedStatus), ct);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }
 

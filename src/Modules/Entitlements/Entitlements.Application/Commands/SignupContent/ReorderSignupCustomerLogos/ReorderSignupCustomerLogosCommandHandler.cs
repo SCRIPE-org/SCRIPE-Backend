@@ -31,10 +31,10 @@ public sealed class ReorderSignupCustomerLogosCommandHandler
     {
         for (var i = 0; i < request.OrderedIds.Count; i++)
         {
-            var id = _idEncryption.Decrypt(request.OrderedIds[i]);
-            if (id == Guid.Empty) continue;
+            var id = _idEncryption.TryDecrypt(request.OrderedIds[i]);
+            if (id is null || id == Guid.Empty) continue;
 
-            var logo = await _repo.GetByIdAsync(id, ct);
+            var logo = await _repo.GetByIdAsync(id.Value, ct);
             if (logo is null) continue;
 
             logo.SortOrder = i;

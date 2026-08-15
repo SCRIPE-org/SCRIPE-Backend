@@ -36,6 +36,8 @@ public class RefreshToken : AuditableEntity<Guid>
     [MaxLength(50)]
     public string? IpAddress { get; set; }
 
+    public bool StaySignedIn { get; set; }
+
     public new bool IsActive => RevokedAt == null && ExpiresAt > DateTime.UtcNow;
 
     public void Revoke(string reason, string? ipAddress = null, string? replacedByToken = null)

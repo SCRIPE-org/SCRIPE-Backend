@@ -25,6 +25,10 @@ public static class DependencyInjection
         // Register webhook event catalog (auto-discovered post-build via IWebhookEventCatalog)
         services.AddSingleton<IWebhookEventCatalog, IdentityWebhookEventCatalog>();
 
+        // ── Entity-Type Registry (cross-module entity-type catalog) ────────────
+        services.AddSingleton<IEntityTypeCatalog, IdentityEntityTypeCatalog>();
+        services.AddScoped<IEntityExistenceChecker, IdentityEntityExistenceChecker>();
+
         // ── AstraFlow Projections ──────────────────────────────────────────────
         // Registered as scoped so they can be injected into query handlers.
         services.AddScoped<PermissionListProjection>();

@@ -12,7 +12,6 @@ public class AnalyticsReportPreferenceConfiguration : IEntityTypeConfiguration<A
 {
     public void Configure(EntityTypeBuilder<AnalyticsReportPreference> builder)
     {
-        builder.ToTable("AnalyticsReportPreferences");
         builder.HasKey(p => p.Id);
 
         // One preference per admin

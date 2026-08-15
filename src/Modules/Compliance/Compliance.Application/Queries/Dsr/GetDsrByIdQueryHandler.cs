@@ -18,7 +18,9 @@ public sealed class GetDsrByIdQueryHandler(
         GetDsrByIdQuery request, CancellationToken ct)
     {
         var dsr = await dsrRepo.GetWithHistoryAsync(request.DsrId, ct);
-        if (dsr is null)
+        // NotFound (not Forbidden) for a cross-tenant hit -- same as ConfirmErasureCommandHandler
+        // -- so a wrong-tenant caller can't distinguish "doesn't exist" from "exists, not yours".
+        if (dsr is null || (request.TenantId.HasValue && dsr.TenantId != request.TenantId.Value))
             return Result.Failure<DsrDetailResponse>(Error.NotFound("DSR not found"));
 
         var totalDays = (dsr.Deadline - dsr.CreatedAt).TotalDays;

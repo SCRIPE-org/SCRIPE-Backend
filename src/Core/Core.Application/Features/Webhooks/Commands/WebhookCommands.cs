@@ -18,7 +18,7 @@ public sealed record CreateWebhookSubscriptionCommand(
     int MaxConsecutiveFailures = 10
 ) : ICommand<WebhookSubscriptionResponse>, IRequireFeature, IInvalidatesCache
 {
-    public string RequiredFeatureName => "Communication.Webhooks.Enabled";
+    public string RequiredFeatureName => "Integrations.Webhooks.Enabled";
     public string[] CachePrefixesToInvalidate => ["WebhookSubscription:"];
 }
 
@@ -33,16 +33,18 @@ public sealed record UpdateWebhookSubscriptionCommand(
     string? Scope,
     int? MaxRetries,
     int? MaxConsecutiveFailures
-) : ICommand, IInvalidatesCache
+) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "Integrations.Webhooks.Enabled";
     public string[] CachePrefixesToInvalidate => ["WebhookSubscription:"];
 }
 
 /// <summary>
 /// Hard-delete a webhook subscription and all its delivery logs.
 /// </summary>
-public sealed record DeleteWebhookSubscriptionCommand(string Id) : ICommand, IInvalidatesCache
+public sealed record DeleteWebhookSubscriptionCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "Integrations.Webhooks.Enabled";
     public string[] CachePrefixesToInvalidate => ["WebhookSubscription:"];
 }
 
@@ -50,16 +52,18 @@ public sealed record DeleteWebhookSubscriptionCommand(string Id) : ICommand, IIn
 /// Toggle a webhook subscription active/inactive.
 /// Re-activating resets the consecutive failure counter.
 /// </summary>
-public sealed record ToggleWebhookSubscriptionCommand(string Id) : ICommand, IInvalidatesCache
+public sealed record ToggleWebhookSubscriptionCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "Integrations.Webhooks.Enabled";
     public string[] CachePrefixesToInvalidate => ["WebhookSubscription:"];
 }
 
 /// <summary>
 /// Rotate the HMAC signing secret. Moves current → PreviousSecret (24h grace).
 /// </summary>
-public sealed record RotateWebhookSecretCommand(string Id) : ICommand<WebhookSubscriptionResponse>, IInvalidatesCache
+public sealed record RotateWebhookSecretCommand(string Id) : ICommand<WebhookSubscriptionResponse>, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "Integrations.Webhooks.Enabled";
     public string[] CachePrefixesToInvalidate => ["WebhookSubscription:"];
 }
 
@@ -67,24 +71,34 @@ public sealed record RotateWebhookSecretCommand(string Id) : ICommand<WebhookSub
 /// Send a synchronous test ping to a specific subscription.
 /// </summary>
 public sealed record TestWebhookSubscriptionCommand(string Id)
-    : ICommand<Core.Application.Abstractions.WebhookTestResult>;
+    : ICommand<Core.Application.Abstractions.WebhookTestResult>, IRequireFeature
+{
+    public string RequiredFeatureName => "Integrations.Webhooks.Enabled";
+}
 
 /// <summary>
 /// Replay a single dead-lettered delivery log.
 /// Resets status to Pending and sets NextRetryAt to now.
 /// </summary>
-public sealed record ReplayDeadLetterCommand(string LogId) : ICommand;
+public sealed record ReplayDeadLetterCommand(string LogId) : ICommand, IRequireFeature
+{
+    public string RequiredFeatureName => "Integrations.Webhooks.Enabled";
+}
 
 /// <summary>
 /// Replay all dead-lettered delivery logs for a specific subscription.
 /// </summary>
-public sealed record ReplayAllDeadLettersCommand(string SubscriptionId) : ICommand;
+public sealed record ReplayAllDeadLettersCommand(string SubscriptionId) : ICommand, IRequireFeature
+{
+    public string RequiredFeatureName => "Integrations.Webhooks.Enabled";
+}
 
 /// <summary>
 /// Bulk toggle (pause/resume) all webhook subscriptions.
 /// Used for maintenance mode.
 /// </summary>
-public sealed record BulkToggleWebhooksCommand(bool IsActive) : ICommand, IInvalidatesCache
+public sealed record BulkToggleWebhooksCommand(bool IsActive) : ICommand, IInvalidatesCache, IRequireFeature
 {
+    public string RequiredFeatureName => "Integrations.Webhooks.Enabled";
     public string[] CachePrefixesToInvalidate => ["WebhookSubscription:"];
 }

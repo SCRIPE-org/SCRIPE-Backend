@@ -16,4 +16,7 @@ public sealed record AddConsentPurposeCommand(
     string LegalBasis,
     bool IsRequired,
     int SortOrder
-) : ICommand<Guid>;
+) : ICommand<Guid>, IRequireFeature
+{
+    public string RequiredFeatureName => "Compliance.Enabled";
+}

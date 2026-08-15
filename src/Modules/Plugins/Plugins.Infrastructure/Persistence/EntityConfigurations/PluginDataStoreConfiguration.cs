@@ -9,8 +9,6 @@ public class PluginDataStoreConfiguration : IEntityTypeConfiguration<PluginDataS
 {
     public void Configure(EntityTypeBuilder<PluginDataStore> builder)
     {
-        builder.ToTable("PluginDataStores");
-
         builder.Property(x => x.Namespace).HasMaxLength(100).IsRequired();
         builder.Property(x => x.Key).HasMaxLength(200).IsRequired();
         builder.Property(x => x.ValueJson).HasMaxLength(4000).IsRequired();

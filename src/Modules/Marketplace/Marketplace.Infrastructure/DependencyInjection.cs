@@ -59,6 +59,8 @@ public static class DependencyInjection
         services.AddScoped<IAppReviewRepository, AppReviewRepository>();
         services.AddScoped<IAppPurchaseRepository, AppPurchaseRepository>();
         services.AddScoped<IDeveloperPayoutRepository, DeveloperPayoutRepository>();
+        services.AddScoped<IMarketplaceCommissionSettingsRepository, MarketplaceCommissionSettingsRepository>();
+        services.AddScoped<Marketplace.Application.Services.MarketplaceCommissionRateResolver>();
         services.AddScoped<IAppCategoryRepository, AppCategoryRepository>();
         services.AddScoped<IAppPricingRepository, AppPricingRepository>();
         services.AddScoped<IAppReviewTaskRepository, AppReviewTaskRepository>();
@@ -85,13 +87,13 @@ public static class DependencyInjection
         services.AddScoped<IAutoRegisteredJob>(sp =>
             sp.GetRequiredService<StaleSubmissionReminderJob>());
 
-        // Register module in the Module Registry
-        services.AddSingleton<IModuleRegistration>(new MarketplaceModuleRegistration());
+        // Register module in the Module Registry (Commented out — business-deferred module)
+        // services.AddSingleton<IModuleRegistration>(new MarketplaceModuleRegistration());
 
-        // Register module seeder for CLI seed command (scripe db seed)
-        services.AddSingleton<IModuleSeeder, MarketplaceModuleSeeder>();
+        // Register module seeder for CLI seed command (scripe db seed) (Commented out — business-deferred module)
+        // services.AddSingleton<IModuleSeeder, MarketplaceModuleSeeder>();
 
-        // Register permission + menu providers (auto-discovered by DatabaseSeeder at startup)
+        // Register permission + menu providers (auto-discovered by DatabaseSeeder at startup) (Commented out — business-deferred module)
         // The DatabaseSeeder calls GetServices<IModulePermissionProvider>() and
         // GetServices<IModuleMenuProvider>() — no manual edits to PermissionSeeder.cs needed.
         // services.AddSingleton<IModulePermissionProvider, MarketplacePermissionProvider>();

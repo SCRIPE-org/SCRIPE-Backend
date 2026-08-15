@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Core.Domain.Primitives;
 
 namespace Entitlements.Domain.Entities;
 
@@ -16,7 +17,7 @@ namespace Entitlements.Domain.Entities;
 ///
 /// Admin panel: list + acknowledge/resolve, RecommendedAction shown inline (U17).
 /// </summary>
-public class OperationalAlert : Entity<Guid>
+public class OperationalAlert : AuditableEntity<Guid>
 {
     // ── Classification ──
 
@@ -59,9 +60,6 @@ public class OperationalAlert : Entity<Guid>
 
     /// <summary>Current status of this alert.</summary>
     public AlertStatus Status { get; set; } = AlertStatus.Open;
-
-    /// <summary>UTC timestamp when the alert was created.</summary>
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     /// <summary>UTC timestamp when the alert was resolved. Null = not yet resolved.</summary>
     public DateTime? ResolvedAt { get; set; }

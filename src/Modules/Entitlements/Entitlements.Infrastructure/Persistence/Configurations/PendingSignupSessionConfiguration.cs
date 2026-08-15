@@ -11,7 +11,6 @@ public class PendingSignupSessionConfiguration : IEntityTypeConfiguration<Pendin
 {
     public void Configure(EntityTypeBuilder<PendingSignupSession> builder)
     {
-        builder.ToTable("PendingSignupSessions");
         builder.HasKey(s => s.Id);
 
         builder.Property(s => s.SessionId).IsRequired().HasMaxLength(200);

@@ -18,18 +18,22 @@ public sealed class CreateTenantPlanPromotionCommandHandler
     : IRequestHandler<CreateTenantPlanPromotionCommand, Result<string>>
 {
     private readonly ITenantPlanPromotionRepository _promos;
+    private readonly ITenantPlanRepository _plans;
     private readonly IIdEncryptionService _enc;
     private readonly IEntitlementsUnitOfWork _uow;
     private readonly ILocalizer _l;
 
     public CreateTenantPlanPromotionCommandHandler(
-        ITenantPlanPromotionRepository promos, IIdEncryptionService enc,
+        ITenantPlanPromotionRepository promos, ITenantPlanRepository plans, IIdEncryptionService enc,
         IEntitlementsUnitOfWork uow, ILocalizer l)
-    { _promos = promos; _enc = enc; _uow = uow; _l = l; }
+    { _promos = promos; _plans = plans; _enc = enc; _uow = uow; _l = l; }
 
     public async Task<Result<string>> Handle(CreateTenantPlanPromotionCommand request, CancellationToken ct)
     {
-        var tenantId = _enc.Decrypt(request.TenantId);
+        var decryptedTenantId = _enc.TryDecrypt(request.TenantId);
+        if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
+            return Error.Validation(ErrorCodes.InvalidId, "Invalid tenant ID.");
+        var tenantId = decryptedTenantId.Value;
         var code = request.Code.Trim().ToUpperInvariant();
 
         if (await _promos.CodeExistsAsync(tenantId, code, null, ct))
@@ -40,11 +44,23 @@ public sealed class CreateTenantPlanPromotionCommandHandler
             return Error.Validation(ErrorCodes.ValidationFailed,
                 _l["validation.invalidValue", new { field = "DiscountType" }]);
 
+        Guid? tenantPlanId = null;
+        if (request.TenantPlanId != null)
+        {
+            var decryptedTenantPlanId = _enc.TryDecrypt(request.TenantPlanId);
+            if (decryptedTenantPlanId is null || decryptedTenantPlanId == Guid.Empty)
+                return Error.Validation(ErrorCodes.InvalidId, "Invalid tenant plan ID.");
+            var plan = await _plans.GetByIdAsync(decryptedTenantPlanId.Value, ct);
+            if (plan == null || plan.TenantId != tenantId)
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant plan"));
+            tenantPlanId = decryptedTenantPlanId.Value;
+        }
+
         var promo = new TenantPlanPromotion
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
-            TenantPlanId = request.TenantPlanId != null ? _enc.Decrypt(request.TenantPlanId) : null,
+            TenantPlanId = tenantPlanId,
             Code = code,
             Description = request.Description?.Trim(),
             DiscountType = discountType,

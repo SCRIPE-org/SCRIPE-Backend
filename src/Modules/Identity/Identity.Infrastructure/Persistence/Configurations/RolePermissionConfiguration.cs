@@ -11,7 +11,6 @@ public class RolePermissionConfiguration : IEntityTypeConfiguration<RolePermissi
 {
     public void Configure(EntityTypeBuilder<RolePermission> builder)
     {
-        builder.ToTable("RolePermissions");
         builder.HasKey(rp => rp.Id);
 
         builder.Property(rp => rp.ScopeOverride).HasMaxLength(50);

@@ -86,7 +86,7 @@ public sealed class GetLeadByIdQueryHandler
             Status: lead.Status.ToString(),
             Source: lead.Source.ToString(),
             RequestedAt: lead.RequestedAt,
-            UpdatedAt: lead.UpdatedAt,
+            ModifiedAt: lead.ModifiedAt,
             ConvertedAt: lead.ConvertedAt,
             ConvertedToTenantId: lead.ConvertedToTenantId,
             AssignedToAdminId: lead.AssignedToAdminId,

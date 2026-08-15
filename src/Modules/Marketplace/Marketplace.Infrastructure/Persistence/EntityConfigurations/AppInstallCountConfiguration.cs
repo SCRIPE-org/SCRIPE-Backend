@@ -13,7 +13,6 @@ public class AppInstallCountConfiguration : IEntityTypeConfiguration<AppInstallC
     /// <summary>Configures the AppInstallCount table schema and FK relationship.</summary>
     public void Configure(EntityTypeBuilder<AppInstallCount> builder)
     {
-        builder.ToTable("AppInstallCounts");
         builder.HasKey(x => x.Id);
 
         builder.HasOne(x => x.AppListing)

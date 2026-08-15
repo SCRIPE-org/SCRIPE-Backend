@@ -33,8 +33,10 @@ public sealed class SyncAdminRolesCommandHandlerTests
         var adminId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
         var currentAdminId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
         var roleId = Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc");
+        var callerRoleId = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
         IReadOnlyList<Guid>? requestedRoleIds = null;
         IReadOnlyList<AdminRole>? insertedRoles = null;
+        // Priority 10, no permissions — the role being synced onto the target admin.
         var role = new Role
         {
             Id = roleId,
@@ -42,6 +44,19 @@ public sealed class SyncAdminRolesCommandHandlerTests
             NameEn = "Tenant Admin",
             NameAr = "Tenant Admin",
             Priority = 10,
+        };
+        // Priority 5 (strictly higher privilege — lower number) — the caller's own role, so
+        // the privilege-escalation check (RoleAssignabilityGuard.ValidateAgainstCallerPrivilegeAsync,
+        // priority <= is rejected) actually permits this sync. Assigning your own
+        // equal-or-higher-priority role to someone else is deliberately rejected even when
+        // permissions would otherwise match — see SyncAdminRolesCommandHandler / F-Identity-3.
+        var callerRole = new Role
+        {
+            Id = callerRoleId,
+            Code = "SUPER_TENANT_ADMIN",
+            NameEn = "Super Tenant Admin",
+            NameAr = "Super Tenant Admin",
+            Priority = 5,
         };
 
         _idEncryption.TryDecrypt("admin-token").Returns(adminId);
@@ -63,8 +78,8 @@ public sealed class SyncAdminRolesCommandHandlerTests
                         {
                             Id = Guid.NewGuid(),
                             AdminId = currentAdminId,
-                            RoleId = roleId,
-                            Role = role,
+                            RoleId = callerRoleId,
+                            Role = callerRole,
                             IsActive = true,
                         },
                     ],
@@ -76,6 +91,8 @@ public sealed class SyncAdminRolesCommandHandlerTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(new[] { role });
+        _roleRepository.GetWithPermissionsAsync(roleId, Arg.Any<CancellationToken>())
+            .Returns(role);
         _adminRepository.RemoveRolesByScopeAsync(adminId, null, Arg.Any<CancellationToken>())
             .Returns(0);
         _adminRepository
@@ -120,9 +137,79 @@ public sealed class SyncAdminRolesCommandHandlerTests
         insertedRoles[0].RoleId.Should().Be(roleId);
         await _roleRepository.DidNotReceive()
             .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
-        await _roleRepository.DidNotReceive()
-            .GetWithPermissionsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        // The privilege-escalation check (RoleAssignabilityGuard.ValidateAgainstCallerPrivilegeAsync)
+        // fetches each assigned role's permissions to run the subset check — this is the fix
+        // for the bug this test used to (unintentionally) lock in, where the check was skipped
+        // entirely. See the class-level comment on `role`/`callerRole` above.
+        await _roleRepository.Received(1)
+            .GetWithPermissionsAsync(roleId, Arg.Any<CancellationToken>());
         _permissionCache.Received(1).InvalidateAdmin(adminId);
+    }
+
+    /// <summary>
+    /// F-Identity-3 regression: SyncAdminRolesCommandHandler used to run its own inline
+    /// priority-only check (strict `&lt;`, allowing equal-priority self-assignment, and no
+    /// permission-subset check at all) instead of the shared, vetted
+    /// RoleAssignabilityGuard.ValidateAgainstCallerPrivilegeAsync every other role-linking path
+    /// uses. A caller could sync themselves or another admin into a role of their own exact
+    /// priority tier that granted permissions they didn't already hold. Proves the fix: the
+    /// same-priority assignment from the happy-path test above now fails, not succeeds.
+    /// </summary>
+    [Fact]
+    public async Task Handle_ShouldReject_WhenAssignedRolePriorityEqualsCallersBestPriority()
+    {
+        var adminId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        var currentAdminId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+        var roleId = Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc");
+        var role = new Role
+        {
+            Id = roleId,
+            Code = "TENANT_ADMIN",
+            NameEn = "Tenant Admin",
+            NameAr = "Tenant Admin",
+            Priority = 10,
+        };
+
+        _idEncryption.TryDecrypt("admin-token").Returns(adminId);
+        _idEncryption.TryDecrypt("role-token").Returns(roleId);
+        _currentUser.Id.Returns(currentAdminId);
+        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _adminRepository.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns(new Admin { Id = adminId, Username = "target", Email = "target@example.test" });
+        // Caller's own best role is the IDENTICAL priority (10) as the role being assigned.
+        _adminRepository.GetWithRolesAsync(currentAdminId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Admin
+                {
+                    Id = currentAdminId,
+                    Username = "current",
+                    Email = "current@example.test",
+                    AdminRoles =
+                    [
+                        new AdminRole
+                        {
+                            Id = Guid.NewGuid(),
+                            AdminId = currentAdminId,
+                            RoleId = roleId,
+                            Role = role,
+                            IsActive = true,
+                        },
+                    ],
+                }
+            );
+        _roleRepository.GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new[] { role });
+
+        var handler = CreateHandler();
+
+        var result = await handler.Handle(
+            new SyncAdminRolesCommand("admin-token", [new RoleAssignmentDto("role-token")]),
+            CancellationToken.None
+        );
+
+        result.IsFailure.Should().BeTrue("assigning a role of the caller's own priority tier must be rejected, even before checking permissions");
+        await _adminRepository.DidNotReceive()
+            .RemoveRolesByScopeAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
     }
 
     private SyncAdminRolesCommandHandler CreateHandler()

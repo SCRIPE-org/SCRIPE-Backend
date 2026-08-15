@@ -29,41 +29,50 @@ public sealed class RestoreDeletedItemCommandHandler : IRequestHandler<RestoreDe
     private readonly IRecycleBinRepository _recycleBinRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IAdminPermissionCache _permissionCache;
+    private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
     public RestoreDeletedItemCommandHandler(
         IRecycleBinRepository recycleBinRepository,
         IIdEncryptionService idEncryption,
         IAdminPermissionCache permissionCache,
+        ICurrentUser currentUser,
         ILocalizer localizer
     )
     {
         _recycleBinRepository = recycleBinRepository;
         _idEncryption = idEncryption;
         _permissionCache = permissionCache;
+        _currentUser = currentUser;
         _l = localizer;
     }
 
     public async Task<Result> Handle(RestoreDeletedItemCommand request, CancellationToken ct)
     {
-        var id = _idEncryption.Decrypt(request.Id);
-        if (id == Guid.Empty)
+        var idDecrypted = _idEncryption.TryDecrypt(request.Id);
+        if (idDecrypted is null || idDecrypted == Guid.Empty)
         {
             return Error.Validation(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = "" }]
             );
         }
+        var id = idDecrypted.Value;
 
         var entityType = request.EntityType.ToLowerInvariant();
+        // Restore*Async is IgnoreQueryFilters-based — every branch below scopes to the
+        // caller's own tenant (null for a platform admin = unrestricted). Tenant restore has
+        // no tenant to scope by and is platform-admin only. See
+        // SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-9.
+        var callerTenantId = _currentUser.TenantId;
 
         return entityType switch
         {
-            "tenant" => await RestoreTenantAsync(id, ct),
-            "admin" => await RestoreAdminAsync(id, ct),
-            "user" => await RestoreUserAsync(id, ct),
-            "role" => await RestoreRoleAsync(id, ct),
-            "usergroup" => await RestoreUserGroupAsync(id, request.RestoreAdmins, ct),
+            "tenant" => await RestoreTenantAsync(id, callerTenantId, ct),
+            "admin" => await RestoreAdminAsync(id, callerTenantId, ct),
+            "user" => await RestoreUserAsync(id, callerTenantId, ct),
+            "role" => await RestoreRoleAsync(id, callerTenantId, ct),
+            "usergroup" => await RestoreUserGroupAsync(id, request.RestoreAdmins, callerTenantId, ct),
             _ => Error.Validation(
                 ErrorCodes.ValidationFailed,
                 _l["recycleBin.unknownEntityType", new { type = request.EntityType }]
@@ -71,8 +80,11 @@ public sealed class RestoreDeletedItemCommandHandler : IRequestHandler<RestoreDe
         };
     }
 
-    private async Task<Result> RestoreTenantAsync(Guid id, CancellationToken ct)
+    private async Task<Result> RestoreTenantAsync(Guid id, Guid? callerTenantId, CancellationToken ct)
     {
+        if (callerTenantId.HasValue)
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
+
         var entity = await _recycleBinRepository.RestoreTenantAsync(id, ct);
         if (entity == null)
             return Error.NotFound(
@@ -89,9 +101,9 @@ public sealed class RestoreDeletedItemCommandHandler : IRequestHandler<RestoreDe
         return Result.Success();
     }
 
-    private async Task<Result> RestoreAdminAsync(Guid id, CancellationToken ct)
+    private async Task<Result> RestoreAdminAsync(Guid id, Guid? callerTenantId, CancellationToken ct)
     {
-        var entity = await _recycleBinRepository.RestoreAdminAsync(id, ct);
+        var entity = await _recycleBinRepository.RestoreAdminAsync(id, callerTenantId, ct);
         if (entity == null)
             return Error.NotFound(
                 ErrorCodes.NotFound,
@@ -103,9 +115,9 @@ public sealed class RestoreDeletedItemCommandHandler : IRequestHandler<RestoreDe
         return Result.Success();
     }
 
-    private async Task<Result> RestoreUserAsync(Guid id, CancellationToken ct)
+    private async Task<Result> RestoreUserAsync(Guid id, Guid? callerTenantId, CancellationToken ct)
     {
-        var entity = await _recycleBinRepository.RestoreUserAsync(id, ct);
+        var entity = await _recycleBinRepository.RestoreUserAsync(id, callerTenantId, ct);
         return entity != null
             ? Result.Success()
             : Error.NotFound(
@@ -114,9 +126,9 @@ public sealed class RestoreDeletedItemCommandHandler : IRequestHandler<RestoreDe
             );
     }
 
-    private async Task<Result> RestoreRoleAsync(Guid id, CancellationToken ct)
+    private async Task<Result> RestoreRoleAsync(Guid id, Guid? callerTenantId, CancellationToken ct)
     {
-        var entity = await _recycleBinRepository.RestoreRoleAsync(id, ct);
+        var entity = await _recycleBinRepository.RestoreRoleAsync(id, callerTenantId, ct);
         if (entity == null)
             return Error.NotFound(
                 ErrorCodes.NotFound,
@@ -131,10 +143,11 @@ public sealed class RestoreDeletedItemCommandHandler : IRequestHandler<RestoreDe
     private async Task<Result> RestoreUserGroupAsync(
         Guid id,
         bool restoreAdmins,
+        Guid? callerTenantId,
         CancellationToken ct
     )
     {
-        var entity = await _recycleBinRepository.RestoreUserGroupAsync(id, restoreAdmins, ct);
+        var entity = await _recycleBinRepository.RestoreUserGroupAsync(id, restoreAdmins, callerTenantId, ct);
         if (entity == null)
             return Error.NotFound(
                 ErrorCodes.NotFound,

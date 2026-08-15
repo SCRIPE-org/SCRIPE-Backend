@@ -1,3 +1,4 @@
+// FENCE: Future Catalog.CustomerPlan — do NOT add new features. Migrate when Catalog (Phase 7) is ready.
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
@@ -12,6 +13,12 @@ namespace Entitlements.Domain.Entities;
 ///   - Promotional codes via TenantPlanPromotion
 ///   - Lifecycle states via PlanStatus (Draft → Published → Archived)
 /// </summary>
+/// <remarks>
+/// Boundary note: this Entitlements entity supports tenant plan/subscription
+/// monetization, but it is not the general tenant Finance Lite model. Future
+/// customer invoices, receipts, refunds, balances, and taxes should live in a
+/// dedicated Finance module.
+/// </remarks>
 public class TenantPlan : AuditableEntity<Guid>
 {
     // ── Identity ──

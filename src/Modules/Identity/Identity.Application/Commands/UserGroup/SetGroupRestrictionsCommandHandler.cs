@@ -37,12 +37,13 @@ public sealed class SetGroupRestrictionsCommandHandler
 
     public async Task<Result> Handle(SetGroupRestrictionsCommand request, CancellationToken ct)
     {
-        var groupId = _idEncryption.Decrypt(request.GroupId);
-        if (groupId == Guid.Empty)
+        var groupIdDecrypted = _idEncryption.TryDecrypt(request.GroupId);
+        if (groupIdDecrypted is null || groupIdDecrypted == Guid.Empty)
             return Error.Validation(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("userGroup") }]
             );
+        var groupId = groupIdDecrypted.Value;
 
         var group = await _repo.GetByIdAsync(groupId, ct);
         if (group == null)

@@ -25,26 +25,38 @@ public sealed class GetTenantDomainsQueryHandler
     private readonly ITenantDomainRepository _domainRepo;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
+    private readonly ICurrentUser _currentUser;
     private readonly Core.Application.Settings.TenancySettings _tenancySettings;
 
     public GetTenantDomainsQueryHandler(
         ITenantDomainRepository domainRepo,
         IIdEncryptionService idEncryption,
         ILocalizer l,
+        ICurrentUser currentUser,
         Microsoft.Extensions.Options.IOptions<Core.Application.Settings.TenancySettings> tenancySettings)
     {
         _domainRepo = domainRepo;
         _idEncryption = idEncryption;
         _l = l;
+        _currentUser = currentUser;
         _tenancySettings = tenancySettings.Value;
     }
 
     public async Task<Result<TenantDomainsListResponse>> Handle(
         GetTenantDomainsQuery request, CancellationToken ct)
     {
-        var tenantId = _idEncryption.Decrypt(request.TenantId);
-        if (tenantId == Guid.Empty)
+        var tenantIdDecrypted = _idEncryption.TryDecrypt(request.TenantId);
+        if (tenantIdDecrypted is null || tenantIdDecrypted == Guid.Empty)
             return Error.NotFound(ErrorCodes.InvalidId, _l.NotFound("tenant"));
+        var tenantId = tenantIdDecrypted.Value;
+
+        // The repository call below bypasses the ambient tenant filter (AsNoTrackingIgnoreFilters),
+        // filtered only by the requested tenantId — without this explicit check, any admin holding
+        // the ordinary tenants.view permission could read ANY OTHER tenant's domain list, including
+        // VerificationToken (the DNS-ownership-proof secret), by changing the route id. Same class
+        // as the already-fixed AddTenantDomainCommandHandler (NEW-P0-11).
+        if (_currentUser.TenantId.HasValue && tenantId != _currentUser.TenantId)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
 
         var domains = await _domainRepo.GetByTenantIdAsync(tenantId, ct);
 

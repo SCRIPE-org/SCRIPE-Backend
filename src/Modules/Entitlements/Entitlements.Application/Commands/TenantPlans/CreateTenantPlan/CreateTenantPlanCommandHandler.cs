@@ -19,18 +19,21 @@ namespace Entitlements.Application.Commands.TenantPlans.CreateTenantPlan;
 public sealed class CreateTenantPlanCommandHandler : IRequestHandler<CreateTenantPlanCommand, Result<string>>
 {
     private readonly ITenantPlanRepository _plans;
+    private readonly ITenantFeatureDefinitionRepository _featureDefs;
     private readonly IIdEncryptionService _enc;
     private readonly IEntitlementsUnitOfWork _uow;
     private readonly ILocalizer _l;
 
     public CreateTenantPlanCommandHandler(
         ITenantPlanRepository plans,
+        ITenantFeatureDefinitionRepository featureDefs,
         IIdEncryptionService enc,
         IEntitlementsUnitOfWork uow,
         ILocalizer localizer
     )
     {
         _plans = plans;
+        _featureDefs = featureDefs;
         _enc = enc;
         _uow = uow;
         _l = localizer;
@@ -38,11 +41,26 @@ public sealed class CreateTenantPlanCommandHandler : IRequestHandler<CreateTenan
 
     public async Task<Result<string>> Handle(CreateTenantPlanCommand request, CancellationToken ct)
     {
-        var tenantId = _enc.Decrypt(request.TenantId);
+        var decryptedTenantId = _enc.TryDecrypt(request.TenantId);
+        if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
+            return Error.Validation(ErrorCodes.InvalidId, "Invalid tenant ID.");
+        var tenantId = decryptedTenantId.Value;
 
         if (await _plans.NameExistsAsync(tenantId, request.Name, null, ct))
             return Error.Conflict(ErrorCodes.AlreadyExists,
                 _l["validation.unique", new { field = _l["fields.name"] }]);
+
+        Guid? fallbackPlanId = null;
+        if (request.FallbackPlanId != null)
+        {
+            var decryptedFallbackPlanId = _enc.TryDecrypt(request.FallbackPlanId);
+            if (decryptedFallbackPlanId is null || decryptedFallbackPlanId == Guid.Empty)
+                return Error.Validation(ErrorCodes.InvalidId, "Invalid fallback plan ID.");
+            var fallbackPlan = await _plans.GetByIdAsync(decryptedFallbackPlanId.Value, ct);
+            if (fallbackPlan == null || fallbackPlan.TenantId != tenantId)
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("fallback plan"));
+            fallbackPlanId = decryptedFallbackPlanId.Value;
+        }
 
         var plan = new TenantPlan
         {
@@ -69,7 +87,7 @@ public sealed class CreateTenantPlanCommandHandler : IRequestHandler<CreateTenan
             IsContactSalesOnly = request.IsContactSalesOnly,
             TrialDays = Math.Max(0, request.TrialDays),
             GracePeriodDays = Math.Max(0, request.GracePeriodDays),
-            FallbackPlanId = request.FallbackPlanId != null ? _enc.Decrypt(request.FallbackPlanId) : null,
+            FallbackPlanId = fallbackPlanId,
             TierLevel = request.TierLevel,
             SortOrder = request.SortOrder,
             CurrentVersion = 0, // No published version yet
@@ -81,12 +99,18 @@ public sealed class CreateTenantPlanCommandHandler : IRequestHandler<CreateTenan
         {
             foreach (var f in request.Features)
             {
-                var defId = _enc.Decrypt(f.FeatureDefinitionId);
+                var defId = _enc.TryDecrypt(f.FeatureDefinitionId);
+                if (defId is null || defId == Guid.Empty) continue;
+                // Reference-reassignment guard: defId must resolve to a real feature
+                // definition owned by THIS tenant, or a foreign/nonexistent id would be
+                // silently linked into this tenant's plan (F-25).
+                var def = await _featureDefs.GetByIdAsync(defId.Value, ct);
+                if (def == null || def.TenantId != tenantId) continue;
                 plan.Features.Add(new TenantPlanFeature
                 {
                     Id = Guid.NewGuid(),
                     TenantPlanId = plan.Id,
-                    TenantFeatureDefinitionId = defId,
+                    TenantFeatureDefinitionId = defId.Value,
                     Value = f.Value.Trim(),
                 });
             }

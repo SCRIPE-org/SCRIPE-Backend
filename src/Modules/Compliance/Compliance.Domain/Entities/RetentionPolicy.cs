@@ -10,7 +10,8 @@ namespace Compliance.Domain.Entities;
 /// </summary>
 public class RetentionPolicy : AuditableEntity<Guid>
 {
-    public Guid TenantId { get; set; }
+    /// <summary>Null means a global/system-level template, visible to every tenant via the tenant filter's null disjunct (see BaseDbContext.ApplyTenantFilters).</summary>
+    public Guid? TenantId { get; set; }
 
     public Guid RegulationProfileId { get; set; }
 

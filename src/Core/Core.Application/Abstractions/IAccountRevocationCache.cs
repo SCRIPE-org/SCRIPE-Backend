@@ -1,0 +1,29 @@
+namespace Core.Application.Abstractions;
+
+/// <summary>
+/// Tracks the most recent "sign everyone out" moment for an admin or user account, so an
+/// already-issued access token can be rejected before its natural expiry.
+///
+/// Access tokens carry no per-device/per-session identifier (they're intentionally lean — see
+/// <c>JwtService</c>), so revoking one device or one session can't invalidate that one token
+/// specifically. Instead, any revocation marks the WHOLE account: every token issued before the
+/// mark stops being accepted on its very next request, even though it hasn't naturally expired
+/// yet. Tokens issued AFTER the mark (i.e. from a fresh login) are unaffected.
+/// </summary>
+public interface IAccountRevocationCache
+{
+    /// <summary>
+    /// Record that everything issued to this account before now must be rejected.
+    /// Call this whenever a device, session, or refresh token is revoked out from under an
+    /// otherwise-still-valid access token.
+    /// </summary>
+    void MarkRevoked(Guid accountId);
+
+    /// <summary>
+    /// True if <paramref name="accountId"/> has been marked revoked at or after
+    /// <paramref name="tokenIssuedAtUtc"/> — i.e. the token predates the revocation and must be
+    /// rejected. False (including "never marked" and "cache entry expired") means proceed as
+    /// normal; this is a fast-reject optimization, not the source of truth for account state.
+    /// </summary>
+    bool IsTokenRevoked(Guid accountId, DateTime tokenIssuedAtUtc);
+}

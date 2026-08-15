@@ -1,4 +1,5 @@
 
+using API.Extensions;
 using Asp.Versioning;
 using Compliance.Application.Commands.Reports;
 using Compliance.Application.Queries.Reports;
@@ -36,22 +37,27 @@ public class ComplianceReportsController(ISender mediator, ICurrentUser currentU
         CancellationToken ct = default)
     {
         pageSize = Math.Min(pageSize, 100);
-        var tenantId = currentUser.TenantId ?? Guid.Empty;
+        // Cross-tenant by design: Super Admin passes null to see every tenant's reports (plus
+        // platform-level ones) -- same pattern as ComplianceDsrController.GetDsrList /
+        // ComplianceDashboardController.GetDashboard. Previously this coalesced a Super Admin's
+        // missing TenantId to Guid.Empty, which matched no report's TenantId at all.
+        var tenantId = currentUser.IsSuperAdmin ? (Guid?)null : currentUser.TenantId;
         var result = await mediator.Send(new GetComplianceReportsQuery(tenantId, page, pageSize), ct);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Get a single compliance report by ID.</summary>
     [HttpGet("{id}")]
     [PermissionRequired("compliance_reports.view")]
     [ProducesResponseType(typeof(ComplianceReportResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetReportById(string id, CancellationToken ct)
     {
         var reportId = idEnc.TryDecrypt(id) ?? Guid.Empty;
         if (reportId == Guid.Empty)
             return BadRequest(new { error = "Invalid report ID format." });
         var result = await mediator.Send(new GetComplianceReportByIdQuery(reportId), ct);
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -62,6 +68,8 @@ public class ComplianceReportsController(ISender mediator, ICurrentUser currentU
     /// </summary>
     [HttpGet("{id}/download")]
     [PermissionRequired("compliance_reports.view")]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> DownloadReport(
         string id,
         [FromQuery] string format = "csv",
@@ -73,18 +81,14 @@ public class ComplianceReportsController(ISender mediator, ICurrentUser currentU
 
         // If a real blob URL exists, redirect without building anything (Phase 2 / blob storage)
         var peek = await mediator.Send(new GetComplianceReportByIdQuery(reportId), ct);
-        if (!peek.IsSuccess) return NotFound(new { error = peek.Error.Message });
+        if (!peek.IsSuccess) return this.ErrorResult(peek.Error);
         if (!string.IsNullOrEmpty(peek.Value.FileUrl)) return Redirect(peek.Value.FileUrl);
 
         // All format logic lives in the handler — controller is a pure dispatcher
         var tenantIdEnc = idEnc.Encrypt(currentUser.TenantId ?? Guid.Empty);
         var query = new DownloadComplianceReportQuery(reportId, tenantIdEnc, format);
         var result = await mediator.Send(query, ct);
-
-        if (!result.IsSuccess)
-            return result.Error.Code == "Error.Validation"
-                ? Conflict(new { error = result.Error.Message, status = "Pending" })
-                : NotFound(new { error = result.Error.Message });
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
 
         return File(result.Value.Content, result.Value.ContentType, result.Value.FileName);
     }
@@ -93,9 +97,12 @@ public class ComplianceReportsController(ISender mediator, ICurrentUser currentU
     [HttpPost("generate")]
     [PermissionRequired("compliance_reports.generate")]
     [ProducesResponseType(typeof(object), StatusCodes.Status202Accepted)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> GenerateReport([FromBody] GenerateReportRequest request, CancellationToken ct)
     {
-        var tenantId = currentUser.TenantId ?? Guid.Empty;
+        // No coalescing to Guid.Empty: a genuine platform-level caller (no TenantId) generates a
+        // real global report (see ComplianceReport.TenantId), not a fake Guid.Empty-tenant one.
+        var tenantId = currentUser.TenantId;
         var command = new GenerateComplianceReportCommand(
             tenantId, request.ReportType, request.RegulationCode,
             request.PeriodStart, request.PeriodEnd);
@@ -103,6 +110,6 @@ public class ComplianceReportsController(ISender mediator, ICurrentUser currentU
         var result = await mediator.Send(command, ct);
         return result.IsSuccess
             ? Accepted(new { id = result.Value, message = "Report generation queued. Refresh in a few moments.", status = "Pending" })
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 }

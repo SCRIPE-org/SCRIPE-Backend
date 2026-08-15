@@ -49,9 +49,10 @@ public sealed class CreateConnectAccountCommandHandler
         CancellationToken ct
     )
     {
-        var tenantId = _idEncryption.Decrypt(request.TenantId);
-        if (tenantId == Guid.Empty)
+        var decryptedTenantId = _idEncryption.TryDecrypt(request.TenantId);
+        if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
             return Error.Validation(_localizer["stripeConnect.invalidTenantId"]);
+        var tenantId = decryptedTenantId.Value;
 
         // Idempotency: check if account already exists
         var existing = await _accountRepo.GetByTenantIdAsync(tenantId, ct);

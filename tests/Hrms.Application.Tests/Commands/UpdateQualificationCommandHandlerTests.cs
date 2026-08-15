@@ -1,0 +1,164 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using FluentAssertions;
+using NSubstitute;
+using Hrms.Application.Commands;
+using Hrms.Application.DTOs;
+using Hrms.Application.Abstractions;
+using Hrms.Domain.Entities;
+using Hrms.Domain.Interfaces;
+
+namespace Hrms.Application.Tests.Commands;
+
+using Entity = Hrms.Domain.Entities.Qualification;
+
+public sealed class UpdateQualificationCommandHandlerTests
+{
+    private readonly IQualificationRepository _repository = Substitute.For<IQualificationRepository>();
+    private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
+    private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
+    private readonly IStaffReader _staffReader = Substitute.For<IStaffReader>();
+    private readonly ILocalizer _l = Substitute.For<ILocalizer>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly UpdateQualificationCommandHandler _handler;
+
+    public UpdateQualificationCommandHandlerTests()
+    {
+        _handler = new UpdateQualificationCommandHandler(_repository, _idEncryption, _unitOfWork, _staffReader, _l, _currentUser);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnSuccess_WhenEntityIsUpdatedSuccessfully()
+    {
+        // Arrange -- no tenant context configured, so the StaffMemberId existence/tenant
+        // check is skipped; only the format (TryDecrypt) gate applies.
+        var id = Guid.NewGuid();
+        var existing = new Entity
+        {
+            Id = id,
+            StaffMemberId = "stf_1",
+            Title = "BSc Sports Science",
+            Institution = "Cairo University",
+            AwardedOn = new DateTime(2018, 6, 1),
+        };
+
+        _idEncryption.TryDecrypt("enc-id").Returns(id);
+        _idEncryption.TryDecrypt("stf_1").Returns(Guid.NewGuid());
+        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
+
+        var command = new UpdateQualificationCommand("enc-id", "stf_1", "MSc Sports Physiology", "Ain Shams University", new DateTime(2021, 9, 15));
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        existing.Title.Should().Be("MSc Sports Physiology");
+        existing.Institution.Should().Be("Ain Shams University");
+
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnInvalidId_WhenIdIsInvalid()
+    {
+        // Arrange
+        _idEncryption.TryDecrypt("bad").Returns(Guid.Empty);
+        var command = new UpdateQualificationCommand("bad", "stf_1", "BSc Sports Science", "Cairo University", new DateTime(2018, 6, 1));
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.InvalidId);
+
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnNotFound_WhenEntityDoesNotExist()
+    {
+        // Arrange
+        var id = Guid.NewGuid();
+        _idEncryption.TryDecrypt("enc-id").Returns(id);
+        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns((Entity?)null);
+        _l.NotFound(Arg.Any<string>()).Returns("nf");
+
+        var command = new UpdateQualificationCommand("enc-id", "stf_1", "BSc Sports Science", "Cairo University", new DateTime(2018, 6, 1));
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnInvalidId_WhenStaffMemberIdIsMalformed()
+    {
+        // Arrange -- the qualification itself is found, but the new StaffMemberId does not
+        // decrypt to anything, so the reassignment must fail closed before saving.
+        var id = Guid.NewGuid();
+        var existing = new Entity
+        {
+            Id = id,
+            StaffMemberId = "stf_1",
+            Title = "BSc Sports Science",
+        };
+        _idEncryption.TryDecrypt("enc-id").Returns(id);
+        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
+        _idEncryption.TryDecrypt("not-a-real-token").Returns((Guid?)null);
+
+        var command = new UpdateQualificationCommand("enc-id", "not-a-real-token", "MSc Sports Physiology", "Ain Shams University", null);
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.InvalidId);
+        existing.StaffMemberId.Should().Be("stf_1", "a failed validation must not mutate the entity");
+        await _staffReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnNotFound_WhenStaffMemberIsForeignTenantOrNonExistent()
+    {
+        // Arrange -- decrypts fine, but the reader can't resolve it in the caller's own
+        // tenant (either it doesn't exist at all, or it belongs to a different tenant --
+        // enumeration-safe: both produce the identical outcome).
+        var id = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var foreignStaffId = Guid.NewGuid();
+        var existing = new Entity
+        {
+            Id = id,
+            StaffMemberId = "stf_1",
+            Title = "BSc Sports Science",
+        };
+        _currentUser.TenantId.Returns(tenantId);
+        _idEncryption.TryDecrypt("enc-id").Returns(id);
+        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
+        _idEncryption.TryDecrypt("stf_foreign").Returns(foreignStaffId);
+        _staffReader.GetByIdAsync(tenantId, foreignStaffId, Arg.Any<CancellationToken>())
+            .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced staff member was not found."));
+        _l.NotFound(Arg.Any<string>()).Returns("Not found");
+
+        var command = new UpdateQualificationCommand("enc-id", "stf_foreign", "MSc Sports Physiology", "Ain Shams University", null);
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        existing.StaffMemberId.Should().Be("stf_1", "a failed validation must not mutate the entity");
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+}

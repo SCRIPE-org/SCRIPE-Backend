@@ -12,7 +12,6 @@ public class TenantPlanConfiguration : IEntityTypeConfiguration<TenantPlan>
 {
     public void Configure(EntityTypeBuilder<TenantPlan> builder)
     {
-        builder.ToTable("TenantPlans");
         builder.HasKey(p => p.Id);
 
         builder.Property(p => p.Name).IsRequired().HasMaxLength(200);

@@ -24,6 +24,16 @@ public class RetentionEnforcementJob(
 
         foreach (var policy in policies)
         {
+            // Defense in depth: GetDueForEvaluationAsync already excludes system templates
+            // (TenantId == null) since there's no concrete tenant to enforce against.
+            if (policy.TenantId is not { } policyTenantId)
+            {
+                logger.LogWarning(
+                    "[{JobId}] Skipping policy {PolicyId} — system template policies are not directly enforceable.",
+                    JobId, policy.Id);
+                continue;
+            }
+
             var execution = new Domain.Entities.RetentionExecution
             {
                 Id = Guid.NewGuid(),
@@ -41,7 +51,7 @@ public class RetentionEnforcementJob(
                     try
                     {
                         var processed = await anonymizer.EnforceRetentionPolicyAsync(
-                            policy.TenantId,
+                            policyTenantId,
                             policy.Category.ToString(),
                             policy.RetentionDays,
                             policy.ExpiryAction,
@@ -69,7 +79,7 @@ public class RetentionEnforcementJob(
 
                 logger.LogInformation(
                     "[{JobId}] Policy {PolicyId} processed for tenant {TenantId}. Records affected: {Count}",
-                    JobId, policy.Id, policy.TenantId, totalProcessed);
+                    JobId, policy.Id, policyTenantId, totalProcessed);
             }
             catch (Exception ex)
             {

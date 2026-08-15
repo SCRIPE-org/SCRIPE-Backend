@@ -11,11 +11,12 @@ public sealed class CommissionChargeAttemptConfiguration
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<CommissionChargeAttempt> builder)
     {
-        builder.ToTable("CommissionChargeAttempts");
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Gateway).HasConversion<string>().HasMaxLength(40);
         builder.Property(x => x.IdempotencyKey).IsRequired().HasMaxLength(200);
-        builder.Property(x => x.Amount).HasPrecision(18, 3);
+        // Matches CommissionInvoice.TotalCommission's (18,4) precision — a charge attempt
+        // against an invoice must not silently truncate the 4th decimal place.
+        builder.Property(x => x.Amount).HasPrecision(18, 4);
         builder.Property(x => x.Currency).HasConversion<string>().HasMaxLength(10);
         builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(30);
         builder.Property(x => x.GatewayOrderId).HasMaxLength(255);

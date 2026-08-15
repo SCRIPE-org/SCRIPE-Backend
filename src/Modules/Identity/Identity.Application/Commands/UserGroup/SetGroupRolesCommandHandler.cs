@@ -4,6 +4,7 @@ using Core.Application.Localization;
 using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
+using Identity.Application.Commands;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.UserGroup;
@@ -20,28 +21,38 @@ namespace Identity.Application.Commands.UserGroup;
 public sealed class SetGroupRolesCommandHandler : IRequestHandler<SetGroupRolesCommand, Result>
 {
     private readonly IUserGroupRepository _repo;
+    private readonly IRoleRepository _roleRepository;
+    private readonly IAdminRepository _adminRepository;
+    private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
 
     public SetGroupRolesCommandHandler(
         IUserGroupRepository repo,
+        IRoleRepository roleRepository,
+        IAdminRepository adminRepository,
+        ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         ILocalizer localizer
     )
     {
         _repo = repo;
+        _roleRepository = roleRepository;
+        _adminRepository = adminRepository;
+        _currentUser = currentUser;
         _idEncryption = idEncryption;
         _l = localizer;
     }
 
     public async Task<Result> Handle(SetGroupRolesCommand request, CancellationToken ct)
     {
-        var groupId = _idEncryption.Decrypt(request.GroupId);
-        if (groupId == Guid.Empty)
+        var groupIdDecrypted = _idEncryption.TryDecrypt(request.GroupId);
+        if (groupIdDecrypted is null || groupIdDecrypted == Guid.Empty)
             return Error.Validation(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("userGroup") }]
             );
+        var groupId = groupIdDecrypted.Value;
 
         var group = await _repo.GetByIdAsync(groupId, ct);
         if (group == null)
@@ -51,9 +62,15 @@ public sealed class SetGroupRolesCommandHandler : IRequestHandler<SetGroupRolesC
             );
 
         var roleIds = request
-            .RoleIds.Select(id => _idEncryption.Decrypt(id))
-            .Where(id => id != Guid.Empty)
+            .RoleIds.Select(id => _idEncryption.TryDecrypt(id))
+            .Where(id => id.HasValue && id.Value != Guid.Empty)
+            .Select(id => id!.Value)
             .ToList();
+
+        var roleValidation = await RoleAssignabilityGuard.ValidateRoleIdsAsync(
+            _roleRepository, _adminRepository, _currentUser, roleIds, group.TenantId, _l, ct);
+        if (roleValidation.IsFailure)
+            return roleValidation.Error;
 
         await _repo.SetRolesAsync(groupId, roleIds, ct);
 

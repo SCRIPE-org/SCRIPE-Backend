@@ -11,7 +11,6 @@ public class SignupContentSettingsConfiguration : IEntityTypeConfiguration<Signu
 {
     public void Configure(EntityTypeBuilder<SignupContentSettings> builder)
     {
-        builder.ToTable("SignupContentSettings");
         builder.HasKey(s => s.Id);
 
         builder.Property(s => s.Key).IsRequired().HasMaxLength(50);

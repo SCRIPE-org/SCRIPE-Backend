@@ -11,7 +11,6 @@ public class MenuItemConfiguration : IEntityTypeConfiguration<MenuItem>
 {
     public void Configure(EntityTypeBuilder<MenuItem> builder)
     {
-        builder.ToTable("MenuItems");
         builder.HasKey(m => m.Id);
 
         builder.Property(m => m.Slug).IsRequired().HasMaxLength(100);

@@ -12,7 +12,6 @@ public class PlatformCommissionConfiguration : IEntityTypeConfiguration<Platform
 {
     public void Configure(EntityTypeBuilder<PlatformCommission> builder)
     {
-        builder.ToTable("PlatformCommissions");
         builder.HasKey(c => c.Id);
 
         builder.Property(c => c.StripePaymentIntentId).HasMaxLength(255).IsRequired();
@@ -37,6 +36,7 @@ public class PlatformCommissionConfiguration : IEntityTypeConfiguration<Platform
             .HasOne(c => c.UserSubscription)
             .WithMany()
             .HasForeignKey(c => c.UserSubscriptionId)
+            .IsRequired(false)
             .OnDelete(DeleteBehavior.Restrict);
 
         builder

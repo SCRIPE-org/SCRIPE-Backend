@@ -6,6 +6,7 @@ using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Identity.Application.Validation;
 
 namespace Identity.Application.Queries.Tenant;
 
@@ -50,7 +51,12 @@ public sealed class UpdateSystemSettingsCommandHandler
         if (request.DefaultTermsOfServiceUrl is not null) settings.DefaultTermsOfServiceUrl = request.DefaultTermsOfServiceUrl;
         if (request.DefaultPrivacyPolicyUrl is not null) settings.DefaultPrivacyPolicyUrl = request.DefaultPrivacyPolicyUrl;
         if (request.DashboardThemeJson is not null) settings.DashboardThemeJson = request.DashboardThemeJson;
-        if (request.DraftDashboardThemeJson is not null) settings.DraftDashboardThemeJson = request.DraftDashboardThemeJson;
+        if (request.DraftDashboardThemeJson is not null)
+        {
+            // Sanitised on write — the draft reaches a CSS sink once published.
+            settings.DraftDashboardThemeJson = DashboardThemeJsonValidator.ValidateAndSanitize(
+                request.DraftDashboardThemeJson, out _);
+        }
 
         await _customizationRepo.UpsertSystemSettingsAsync(settings, ct);
         await _unitOfWork.SaveChangesAsync(ct);

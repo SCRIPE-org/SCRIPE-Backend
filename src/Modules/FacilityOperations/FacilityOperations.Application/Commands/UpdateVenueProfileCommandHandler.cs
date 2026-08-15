@@ -1,0 +1,69 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using AstraFlow.Mediator;
+using Core.Domain.Abstractions;
+using FacilityOperations.Application.Abstractions;
+using FacilityOperations.Domain.Interfaces;
+
+namespace FacilityOperations.Application.Commands;
+
+/// <summary>
+/// Handler for UpdateVenueProfileCommand
+/// </summary>
+public sealed class UpdateVenueProfileCommandHandler : IRequestHandler<UpdateVenueProfileCommand, Result>
+{
+    private readonly IVenueProfileRepository _repository;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly IFacilityOperationsUnitOfWork _unitOfWork;
+    private readonly ILocalizer _l;
+
+    public UpdateVenueProfileCommandHandler(
+        IVenueProfileRepository repository,
+        IIdEncryptionService idEncryption,
+        IFacilityOperationsUnitOfWork unitOfWork,
+        ILocalizer localizer)
+    {
+        _repository = repository;
+        _idEncryption = idEncryption;
+        _unitOfWork = unitOfWork;
+        _l = localizer;
+    }
+
+    public async Task<Result> Handle(UpdateVenueProfileCommand request, CancellationToken ct)
+    {
+        var decryptedId = _idEncryption.TryDecrypt(request.Id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
+        {
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("venueProfile") }]);
+        }
+        var id = decryptedId.Value;
+
+        var entity = await _repository.GetByIdAsync(id, ct);
+        if (entity == null || entity.IsDeleted)
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("venueProfile"));
+        }
+
+        if (await _repository.CodeExistsAsync(request.Code, id, ct))
+        {
+            return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("venueProfile"));
+        }
+
+        // Check name uniqueness (exclude current entity)
+        if (await _repository.NameExistsAsync(request.Name, id, ct))
+        {
+            return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("venueProfile"));
+        }
+
+        entity.Code = request.Code;
+        entity.Name = request.Name;
+        entity.Description = request.Description;
+        entity.IsActive = request.IsActive;
+
+        await _unitOfWork.SaveChangesAsync(ct);
+        return Result.Success();
+    }
+}

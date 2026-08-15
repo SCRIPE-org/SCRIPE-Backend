@@ -22,6 +22,8 @@ public class UploadsController : ControllerBase
 {
     private readonly IUploadService _uploadService;
     private readonly IFileService _fileService;
+    private readonly IMediaFileRegistrar _mediaFileRegistrar;
+    private readonly ICurrentUser _currentUser;
 
     private static readonly HashSet<string> AllowedImageExtensions = new(
         StringComparer.OrdinalIgnoreCase
@@ -49,10 +51,16 @@ public class UploadsController : ControllerBase
     private const long MaxImageSize = 2 * 1024 * 1024; // 2 MB
     private const long MaxVideoSize = 50 * 1024 * 1024; // 50 MB
 
-    public UploadsController(IUploadService uploadService, IFileService fileService)
+    public UploadsController(
+        IUploadService uploadService,
+        IFileService fileService,
+        IMediaFileRegistrar mediaFileRegistrar,
+        ICurrentUser currentUser)
     {
         _uploadService = uploadService;
         _fileService = fileService;
+        _mediaFileRegistrar = mediaFileRegistrar;
+        _currentUser = currentUser;
     }
 
     /// <summary>
@@ -66,7 +74,7 @@ public class UploadsController : ControllerBase
     [ProducesResponseType(typeof(MediaUploadResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [RequestSizeLimit(MaxImageSize)]
-    public async Task<IActionResult> UploadImage(IFormFile file)
+    public async Task<IActionResult> UploadImage(IFormFile file, CancellationToken ct)
     {
         if (file == null || file.Length == 0)
             return BadRequest(new { error = "No file provided." });
@@ -87,6 +95,21 @@ public class UploadsController : ControllerBase
         var uniqueFileName = _fileService.GenerateUniqueFileName(file.FileName);
         var url = await _fileService.SaveFileAsync(stream, file.FileName, "image", uniqueFileName);
 
+        // Makes the upload discoverable via CanAccessFileQuery/DownloadsController.
+        // No tenant context (a system/global admin with no drill-down) means this
+        // is genuinely tenant-global — e.g. a system-wide default logo — never a
+        // guess at a specific tenant's ownership.
+        await _mediaFileRegistrar.RegisterAsync(
+            new MediaFileRegistration(
+                Name: Path.GetFileNameWithoutExtension(file.FileName),
+                FileName: uniqueFileName,
+                ContentType: file.ContentType,
+                Size: file.Length,
+                StoragePath: url,
+                PublicUrl: url,
+                TenantId: _currentUser.EffectiveTenantId),
+            ct);
+
         return Ok(new MediaUploadResult(url));
     }
 
@@ -101,7 +124,7 @@ public class UploadsController : ControllerBase
     [ProducesResponseType(typeof(MediaUploadResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [RequestSizeLimit(MaxVideoSize)]
-    public async Task<IActionResult> UploadVideo(IFormFile file)
+    public async Task<IActionResult> UploadVideo(IFormFile file, CancellationToken ct)
     {
         if (file == null || file.Length == 0)
             return BadRequest(new { error = "No file provided." });
@@ -121,6 +144,18 @@ public class UploadsController : ControllerBase
         using var stream = file.OpenReadStream();
         var uniqueFileName = _fileService.GenerateUniqueFileName(file.FileName);
         var url = await _fileService.SaveFileAsync(stream, file.FileName, "video", uniqueFileName);
+
+        // See UploadImage — makes the upload discoverable via CanAccessFileQuery.
+        await _mediaFileRegistrar.RegisterAsync(
+            new MediaFileRegistration(
+                Name: Path.GetFileNameWithoutExtension(file.FileName),
+                FileName: uniqueFileName,
+                ContentType: file.ContentType,
+                Size: file.Length,
+                StoragePath: url,
+                PublicUrl: url,
+                TenantId: _currentUser.EffectiveTenantId),
+            ct);
 
         return Ok(new MediaUploadResult(url));
     }

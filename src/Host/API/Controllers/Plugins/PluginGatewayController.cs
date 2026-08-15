@@ -30,6 +30,7 @@ public class PluginGatewayController(
     IPluginGateway gateway,
     ICurrentUser currentUser,
     IIdEncryptionService idEncryption,
+    IFeatureChecker featureChecker,
     ILogger<PluginGatewayController> logger
 ) : ControllerBase
 {
@@ -61,7 +62,24 @@ public class PluginGatewayController(
             return Unauthorized(new { error = "Tenant context is required." });
         }
 
-        var decryptedInstallationId = idEncryption.Decrypt(installationId);
+        // This action calls IPluginGateway directly instead of going through the Mediator,
+        // so FeatureCheckBehavior (which enforces IRequireFeature on commands/queries) never
+        // runs here. Without this explicit check, a tenant whose edition doesn't include
+        // Plugins.Enabled (e.g. downgraded off a plan that used to include it) could still
+        // reach a Tier 2 plugin's remote server via any PluginInstallation row it retained.
+        var pluginsEnabled = await featureChecker.IsEnabledAsync(tenantId.Value, "Plugins.Enabled", ct);
+        if (!pluginsEnabled)
+        {
+            logger.LogWarning(
+                "PluginGateway: Request rejected — Plugins.Enabled is false for tenant {TenantId}.",
+                tenantId.Value);
+            return StatusCode(StatusCodes.Status403Forbidden, new { error = "Plugins feature is not available for your edition." });
+        }
+
+        var decryptedInstallationIdOrNull = idEncryption.TryDecrypt(installationId);
+        if (decryptedInstallationIdOrNull is null || decryptedInstallationIdOrNull == Guid.Empty)
+            return BadRequest(new { error = "Invalid installation ID." });
+        var decryptedInstallationId = decryptedInstallationIdOrNull.Value;
 
         // Read request body
         string? bodyJson = null;
@@ -71,7 +89,9 @@ public class PluginGatewayController(
             bodyJson = await reader.ReadToEndAsync(ct);
         }
 
-        // Forward headers (excluding hop-by-hop headers)
+        // Forward only safe request headers. User auth/cookie/CSRF headers are
+        // intentionally stripped so tenant session credentials are never leaked
+        // to external plugin services.
         var forwardHeaders = new Dictionary<string, string>();
         foreach (var h in Request.Headers)
         {
@@ -121,5 +141,9 @@ public class PluginGatewayController(
         headerName.Equals("Transfer-Encoding", StringComparison.OrdinalIgnoreCase) ||
         headerName.Equals("Keep-Alive", StringComparison.OrdinalIgnoreCase) ||
         headerName.Equals("Upgrade", StringComparison.OrdinalIgnoreCase) ||
-        headerName.Equals("Host", StringComparison.OrdinalIgnoreCase);
+        headerName.Equals("Host", StringComparison.OrdinalIgnoreCase) ||
+        headerName.Equals("Authorization", StringComparison.OrdinalIgnoreCase) ||
+        headerName.Equals("Cookie", StringComparison.OrdinalIgnoreCase) ||
+        headerName.Equals("Set-Cookie", StringComparison.OrdinalIgnoreCase) ||
+        headerName.Equals("X-CSRF-Token", StringComparison.OrdinalIgnoreCase);
 }

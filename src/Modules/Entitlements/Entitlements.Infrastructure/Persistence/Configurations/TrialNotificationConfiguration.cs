@@ -12,7 +12,6 @@ public class TrialNotificationConfiguration : IEntityTypeConfiguration<TrialNoti
 {
     public void Configure(EntityTypeBuilder<TrialNotification> builder)
     {
-        builder.ToTable("TrialNotifications");
         builder.HasKey(n => n.Id);
 
         builder.Property(n => n.Stage).IsRequired().HasMaxLength(50);

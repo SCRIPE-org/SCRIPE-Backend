@@ -7,6 +7,8 @@ using Identity.Application.Abstractions;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -30,6 +32,8 @@ public sealed class AdminResetPasswordWithOtpCommandHandler
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
+    private readonly IAccountRevocationCache _revocationCache;
+    private readonly IEmailSender _emailSender;
     private readonly ILogger<AdminResetPasswordWithOtpCommandHandler> _logger;
     private readonly ILocalizer _l;
 
@@ -40,6 +44,8 @@ public sealed class AdminResetPasswordWithOtpCommandHandler
         IIdentityUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption,
         IRefreshTokenRepository refreshTokenRepository,
+        IAccountRevocationCache revocationCache,
+        IEmailSender emailSender,
         ILogger<AdminResetPasswordWithOtpCommandHandler> logger,
         ILocalizer localizer
     )
@@ -50,29 +56,62 @@ public sealed class AdminResetPasswordWithOtpCommandHandler
         _unitOfWork = unitOfWork;
         _idEncryption = idEncryption;
         _refreshTokenRepository = refreshTokenRepository;
+        _revocationCache = revocationCache;
+        _emailSender = emailSender;
         _logger = logger;
         _l = localizer;
     }
 
     public async Task<Result> Handle(AdminResetPasswordWithOtpCommand request, CancellationToken ct)
     {
-        // Verify and consume OTP
-        var otpResult = await _otpService.VerifyOtpAsync(
-            request.Email,
-            request.Code,
-            OtpPurpose.PasswordReset,
-            ct
-        );
-
-        if (!otpResult.IsValid)
-        {
-            return Result.Failure(
-                Error.Validation(ErrorCodes.OtpInvalidOrExpired, _l["otp.invalidOrExpired"])
-            );
-        }
+        // AdminResetPasswordWithOtpCommand.Code carries either credential, depending on which
+        // delivery method AdminRequestPasswordResetCommandHandler used:
+        //   - "otp" method        → the shared 6-digit numeric OtpPurpose.PasswordReset code.
+        //   - "magic-link" method → a 43-char URL-safe base64 token (32 random bytes), whose
+        //     SHA256 hash is stored on Admin.PasswordResetTokenHash (see that handler).
+        // Adding a dedicated field to the command would mean editing AdminPasswordResetCommands.cs,
+        // a file owned by another package in this wave — so the two paths coexist on the same
+        // field, branching on shape (OTP codes are always short and all-digit; the token never is).
+        var looksLikeToken = request.Code.Length > 12 || !request.Code.All(char.IsDigit);
 
         // Load ALL admin records for this email across all tenants (tracked — bypasses tenant filter).
         var allAdmins = await _adminRepository.GetAllByEmailForPasswordResetAsync(request.Email, ct);
+
+        Domain.Entities.Admin? tokenAdmin = null;
+
+        if (looksLikeToken)
+        {
+            var tokenHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(request.Code)));
+            var now = DateTime.UtcNow;
+            tokenAdmin = allAdmins.FirstOrDefault(a =>
+                a.PasswordResetTokenHash == tokenHash
+                && a.PasswordResetTokenExpiry.HasValue
+                && a.PasswordResetTokenExpiry.Value > now);
+
+            if (tokenAdmin is null)
+            {
+                return Result.Failure(
+                    Error.Validation(ErrorCodes.OtpInvalidOrExpired, _l["otp.invalidOrExpired"])
+                );
+            }
+        }
+        else
+        {
+            // Manual-entry OTP path — unchanged behaviour.
+            var otpResult = await _otpService.VerifyOtpAsync(
+                request.Email,
+                request.Code,
+                OtpPurpose.PasswordReset,
+                ct
+            );
+
+            if (!otpResult.IsValid)
+            {
+                return Result.Failure(
+                    Error.Validation(ErrorCodes.OtpInvalidOrExpired, _l["otp.invalidOrExpired"])
+                );
+            }
+        }
 
         if (allAdmins.Count == 0)
         {
@@ -80,20 +119,37 @@ public sealed class AdminResetPasswordWithOtpCommandHandler
         }
 
         // Resolve which workspaces to reset:
+        //   - Token match found  → the magic-link token is bound to exactly one admin record
+        //     (AdminRequestPasswordResetCommandHandler resolves a single admin for that method);
+        //     never widen to sibling workspaces sharing the same email.
         //   - TenantIds null/empty → reset ALL workspaces (the "select all" case)
         //   - TenantIds populated  → reset only the selected workspaces (multi-select)
         IReadOnlyList<Domain.Entities.Admin> adminsToReset;
-        if (request.TenantIds != null && request.TenantIds.Length > 0)
+        if (tokenAdmin is not null)
         {
-            // Decrypt the encrypted tenantIds provided by the frontend
-            var selectedTenantIds = request.TenantIds
-                .Select(tid => _idEncryption.Decrypt(tid))
+            adminsToReset = [tokenAdmin];
+        }
+        else if (request.TenantIds != null && request.TenantIds.Length > 0)
+        {
+            // Decrypt the encrypted tenantIds provided by the frontend. A malformed/
+            // stale entry is excluded rather than crashing the whole reset request --
+            // it can only narrow which of the caller's own workspaces get reset, never
+            // widen it (see reports/system-recovery/SCRIPE_Encrypted_Id_Safe_Decode_Contract.md
+            // case D: this list only ever selects among the OTP-authenticated caller's
+            // own accounts, so silently dropping one bad entry is fail-safe, not
+            // fail-open).
+            var decryptedTenantIds = request.TenantIds
+                .Select(tid => _idEncryption.TryDecrypt(tid))
+                .Where(id => id.HasValue)
+                .Select(id => id!.Value)
+                .ToList();
+
+            var selectedTenantIds = decryptedTenantIds
                 .Where(id => id != Guid.Empty)
                 .ToHashSet();
 
             // Also allow Guid.Empty to represent platform admin (TenantId == null)
-            var includePlatformAdmin = request.TenantIds
-                .Select(tid => _idEncryption.Decrypt(tid))
+            var includePlatformAdmin = decryptedTenantIds
                 .Any(id => id == Guid.Empty);
 
             adminsToReset = allAdmins
@@ -122,7 +178,17 @@ public sealed class AdminResetPasswordWithOtpCommandHandler
             admin.LockoutEnd = null;
         }
 
-        // Invalidate all password reset OTPs for this email (once, after all resets)
+        if (tokenAdmin is not null)
+        {
+            // Single-use: clear the magic-link reset token now that it has been consumed —
+            // otherwise it stays valid (and replayable) for the rest of its 10-minute TTL.
+            tokenAdmin.PasswordResetTokenHash = null;
+            tokenAdmin.PasswordResetTokenExpiry = null;
+        }
+
+        // Invalidate all password reset OTPs for this email (once, after all resets). Harmless
+        // no-op on the token path — also covers the case where both delivery methods were
+        // requested, so using one invalidates the other.
         await _otpService.InvalidateAllOtpsAsync(request.Email, OtpPurpose.PasswordReset, ct);
 
         // OWASP ASVS V3.3.3: Invalidate ALL active sessions after password reset.
@@ -144,6 +210,35 @@ public sealed class AdminResetPasswordWithOtpCommandHandler
         );
 
         await _unitOfWork.SaveChangesAsync(ct);
+
+        // Revoking the refresh tokens alone doesn't touch any access token these admins'
+        // devices already hold \u2014 it would otherwise stay valid for its full remaining
+        // lifetime. Mark each account so the next request with that token is rejected
+        // outright, mirroring the User-side fix in ResetPasswordWithOtpCommandHandler.
+        foreach (var admin in adminsToReset)
+        {
+            _revocationCache.MarkRevoked(admin.Id);
+        }
+
+        // Notify the account owner a password change happened \u2014 one email regardless of how
+        // many workspaces were reset, since they all share this email address. A failed
+        // notification must never fail the reset itself (mirrors the send patterns above).
+        try
+        {
+            await _emailSender.ForRole(EmailSenderRole.Auth).SendTemplatedEmailAsync(
+                request.Email,
+                "PasswordChanged",
+                new Dictionary<string, string>
+                {
+                    { "UserName", adminsToReset[0].FirstName ?? adminsToReset[0].Username }
+                },
+                ct
+            );
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to send admin password-changed notification email");
+        }
 
         return Result.Success();
     }

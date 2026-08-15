@@ -42,13 +42,13 @@ public sealed class GetWebhookSubscriptionByIdQueryHandler
         var id = _idEncryption.TryDecrypt(request.Id);
         if (id is null)
             return Result.Failure<WebhookSubscriptionResponse>(
-                new Error("Webhook.InvalidId", "Invalid webhook ID.")
+                Error.Validation("Webhook.InvalidId", "Invalid webhook ID.")
             );
 
         var sub = await _repo.GetByIdAsync(id.Value, cancellationToken);
         if (sub is null || !Commands.CreateWebhookSubscriptionCommandHandler.HasTenantAccess(_currentUser, sub))
             return Result.Failure<WebhookSubscriptionResponse>(
-                new Error("Webhook.NotFound", _l.NotFound("webhook"))
+                Error.NotFound("Webhook.NotFound", _l.NotFound("webhook"))
             );
 
         return Result.Success(

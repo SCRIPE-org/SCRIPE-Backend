@@ -19,7 +19,6 @@ public sealed class ToggleWorkspacePinCommandHandler : IRequestHandler<ToggleWor
     private readonly IAdminWorkspacePinRepository _pinRepository;
     private readonly IMenuItemRepository _menuItemRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
-    private readonly IFeatureFlagService _featureFlagService;
     private readonly IFeatureChecker _featureChecker;
 
     public ToggleWorkspacePinCommandHandler(
@@ -28,7 +27,6 @@ public sealed class ToggleWorkspacePinCommandHandler : IRequestHandler<ToggleWor
         IAdminWorkspacePinRepository pinRepository,
         IMenuItemRepository menuItemRepository,
         IIdentityUnitOfWork unitOfWork,
-        IFeatureFlagService featureFlagService,
         IFeatureChecker featureChecker
     )
     {
@@ -37,7 +35,6 @@ public sealed class ToggleWorkspacePinCommandHandler : IRequestHandler<ToggleWor
         _pinRepository = pinRepository;
         _menuItemRepository = menuItemRepository;
         _unitOfWork = unitOfWork;
-        _featureFlagService = featureFlagService;
         _featureChecker = featureChecker;
     }
 
@@ -52,23 +49,27 @@ public sealed class ToggleWorkspacePinCommandHandler : IRequestHandler<ToggleWor
         if (workspace == null)
             return Error.NotFound("workspace.notFound", "Workspace not found.");
 
-        // 2. Access-control check: module workspaces with a FeatureFlag require the tenant to have
-        //    that feature licensed. Admins cannot pin workspaces they don't have access to.
-        if (workspace.Type == WorkspaceType.Module && !string.IsNullOrEmpty(workspace.FeatureFlag))
+        // 2. Access-control check: module workspaces require tenant context, and (if licensed
+        //    per-feature) require the tenant to have that feature licensed. Admins cannot pin
+        //    workspaces they don't have access to.
+        if (workspace.Type == WorkspaceType.Module)
         {
             var tenantId = _currentUser.TenantId;
 
-            // Without tenant context (platform admin before drill-down), all module workspaces are locked.
+            // Without tenant context (platform admin before drill-down), all module workspaces
+            // are locked — unconditional on FeatureFlag, matching Gate 3 in the other Menu
+            // handlers (GetMyMenuQueryHandler, BootstrapAdminPinsCommandHandler).
             if (!tenantId.HasValue)
                 return Error.Forbidden("workspace.locked", "You do not have access to this workspace.");
 
-            // Check config override first, then subscription licensing
-            var isUnlocked =
-                _featureFlagService.IsEnabledForTenant(workspace.FeatureFlag, tenantId)
-                || await _featureChecker.IsEnabledAsync(tenantId.Value, workspace.FeatureFlag, ct);
+            if (!string.IsNullOrEmpty(workspace.FeatureFlag))
+            {
+                var isUnlocked = _currentUser.IsSuperAdmin
+                    || await _featureChecker.IsEnabledAsync(tenantId.Value, workspace.FeatureFlag, ct);
 
-            if (!isUnlocked)
-                return Error.Forbidden("workspace.locked", "You do not have access to this workspace.");
+                if (!isUnlocked)
+                    return Error.Forbidden("workspace.locked", "You do not have access to this workspace.");
+            }
         }
 
         // 2b. Gate 4 + Gate 5 shared permissions (single allocation)

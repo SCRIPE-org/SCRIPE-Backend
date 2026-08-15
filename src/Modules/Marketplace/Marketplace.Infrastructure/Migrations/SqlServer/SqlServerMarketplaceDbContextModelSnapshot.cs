@@ -42,7 +42,7 @@ namespace Marketplace.Infrastructure.Migrations.SqlServer
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_InboxMessages_ProcessedOn");
 
-                    b.ToTable("InboxMessages", null, t =>
+                    b.ToTable("InboxMessages", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -87,7 +87,7 @@ namespace Marketplace.Infrastructure.Migrations.SqlServer
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("OutboxMessages", null, t =>
+                    b.ToTable("OutboxMessages", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -176,7 +176,7 @@ namespace Marketplace.Infrastructure.Migrations.SqlServer
                     b.HasIndex("Slug")
                         .IsUnique();
 
-                    b.ToTable("AppCategories", (string)null);
+                    b.ToTable("AppCategories");
                 });
 
             modelBuilder.Entity("Marketplace.Domain.Entities.AppCategoryMapping", b =>
@@ -238,7 +238,7 @@ namespace Marketplace.Infrastructure.Migrations.SqlServer
                     b.HasIndex("AppListingId", "AppCategoryId")
                         .IsUnique();
 
-                    b.ToTable("AppCategoryMappings", (string)null);
+                    b.ToTable("AppCategoryMappings");
                 });
 
             modelBuilder.Entity("Marketplace.Domain.Entities.AppInstallCount", b =>
@@ -305,7 +305,7 @@ namespace Marketplace.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("AppListingId");
 
-                    b.ToTable("AppInstallCounts", (string)null);
+                    b.ToTable("AppInstallCounts");
                 });
 
             modelBuilder.Entity("Marketplace.Domain.Entities.AppListing", b =>
@@ -426,7 +426,7 @@ namespace Marketplace.Infrastructure.Migrations.SqlServer
                     b.HasIndex("PluginId")
                         .IsUnique();
 
-                    b.ToTable("AppListings", (string)null);
+                    b.ToTable("AppListings");
                 });
 
             modelBuilder.Entity("Marketplace.Domain.Entities.AppPricing", b =>
@@ -503,7 +503,7 @@ namespace Marketplace.Infrastructure.Migrations.SqlServer
                     b.HasIndex("AppListingId")
                         .IsUnique();
 
-                    b.ToTable("AppPricings", (string)null);
+                    b.ToTable("AppPricings");
                 });
 
             modelBuilder.Entity("Marketplace.Domain.Entities.AppPurchase", b =>
@@ -587,7 +587,7 @@ namespace Marketplace.Infrastructure.Migrations.SqlServer
                         .IsUnique()
                         .HasDatabaseName("IX_AppPurchases_TenantId_AppListingId");
 
-                    b.ToTable("AppPurchases", (string)null);
+                    b.ToTable("AppPurchases");
                 });
 
             modelBuilder.Entity("Marketplace.Domain.Entities.AppReview", b =>
@@ -666,7 +666,7 @@ namespace Marketplace.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("AppListingId");
 
-                    b.ToTable("AppReviews", (string)null);
+                    b.ToTable("AppReviews");
                 });
 
             modelBuilder.Entity("Marketplace.Domain.Entities.AppReviewReply", b =>
@@ -728,7 +728,7 @@ namespace Marketplace.Infrastructure.Migrations.SqlServer
                     b.HasIndex("AppReviewId")
                         .IsUnique();
 
-                    b.ToTable("AppReviewReplies", (string)null);
+                    b.ToTable("AppReviewReplies");
                 });
 
             modelBuilder.Entity("Marketplace.Domain.Entities.AppReviewTask", b =>
@@ -800,7 +800,7 @@ namespace Marketplace.Infrastructure.Migrations.SqlServer
                     b.HasIndex("AppSubmissionId")
                         .IsUnique();
 
-                    b.ToTable("AppReviewTasks", (string)null);
+                    b.ToTable("AppReviewTasks");
                 });
 
             modelBuilder.Entity("Marketplace.Domain.Entities.AppScreenshot", b =>
@@ -871,7 +871,7 @@ namespace Marketplace.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("AppListingId");
 
-                    b.ToTable("AppScreenshots", (string)null);
+                    b.ToTable("AppScreenshots");
                 });
 
             modelBuilder.Entity("Marketplace.Domain.Entities.AppSubmission", b =>
@@ -944,7 +944,7 @@ namespace Marketplace.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("AppListingId");
 
-                    b.ToTable("AppSubmissions", (string)null);
+                    b.ToTable("AppSubmissions");
                 });
 
             modelBuilder.Entity("Marketplace.Domain.Entities.DeveloperPayout", b =>
@@ -958,6 +958,21 @@ namespace Marketplace.Infrastructure.Migrations.SqlServer
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)")
                         .HasColumnName("Amount");
+
+                    b.Property<decimal>("CommissionAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)")
+                        .HasColumnName("CommissionAmount");
+
+                    b.Property<decimal>("CommissionRate")
+                        .HasPrecision(5, 4)
+                        .HasColumnType("decimal(5,4)")
+                        .HasColumnName("CommissionRate");
+
+                    b.Property<Guid>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("ConcurrencyStamp");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2")
@@ -984,6 +999,11 @@ namespace Marketplace.Infrastructure.Migrations.SqlServer
                     b.Property<Guid>("DeveloperProfileId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("DeveloperProfileId");
+
+                    b.Property<decimal>("GrossAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)")
+                        .HasColumnName("GrossAmount");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit")
@@ -1030,7 +1050,7 @@ namespace Marketplace.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("DeveloperProfileId");
 
-                    b.ToTable("DeveloperPayouts", (string)null);
+                    b.ToTable("DeveloperPayouts");
                 });
 
             modelBuilder.Entity("Marketplace.Domain.Entities.DeveloperProfile", b =>
@@ -1045,6 +1065,11 @@ namespace Marketplace.Infrastructure.Migrations.SqlServer
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)")
                         .HasColumnName("Bio");
+
+                    b.Property<decimal?>("CommissionRateOverride")
+                        .HasPrecision(5, 4)
+                        .HasColumnType("decimal(5,4)")
+                        .HasColumnName("CommissionRateOverride");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2")
@@ -1120,7 +1145,61 @@ namespace Marketplace.Infrastructure.Migrations.SqlServer
                     b.HasIndex("TenantId")
                         .IsUnique();
 
-                    b.ToTable("DeveloperProfiles", (string)null);
+                    b.ToTable("DeveloperProfiles");
+                });
+
+            modelBuilder.Entity("Marketplace.Domain.Entities.MarketplaceCommissionSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("CreatedAt");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("CreatedBy");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("DeletedAt");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("DeletedBy");
+
+                    b.Property<decimal>("GlobalCommissionRate")
+                        .HasPrecision(5, 4)
+                        .HasColumnType("decimal(5,4)")
+                        .HasColumnName("GlobalCommissionRate");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsActive");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsDeleted");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("ModifiedAt");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("ModifiedBy");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("Notes");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("MarketplaceCommissionSettings");
                 });
 
             modelBuilder.Entity("Marketplace.Domain.Entities.AppCategoryMapping", b =>

@@ -12,7 +12,6 @@ public class OverrideCostAdjustmentConfiguration : IEntityTypeConfiguration<Over
 {
     public void Configure(EntityTypeBuilder<OverrideCostAdjustment> builder)
     {
-        builder.ToTable("OverrideCostAdjustments");
         builder.HasKey(a => a.Id);
 
         builder.Property(a => a.AmountUsd).HasPrecision(18, 2).HasColumnType("decimal(18,2)");

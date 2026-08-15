@@ -241,7 +241,8 @@ public sealed class DirectSignupCheckoutRecoveryService(
                 description: $"Recovered direct {gatewayType} checkout pending session {pendingSession.Id}",
                 negotiatedAmount: editionPrice.Amount,
                 negotiatedCurrency: currency.ToString(),
-                ct: ct);
+                ct: ct,
+                skipPayment: true);
         }
         catch (Exception ex)
         {

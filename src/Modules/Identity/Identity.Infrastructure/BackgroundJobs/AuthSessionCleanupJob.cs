@@ -9,6 +9,7 @@ namespace Identity.Infrastructure.BackgroundJobs;
 /// Cleans up expired QR login sessions and WebAuthn challenges.
 /// Runs every 15 minutes to keep ephemeral tables lean.
 /// </summary>
+[JobOwnership("Identity")]
 public class AuthSessionCleanupJob(
     IQrLoginSessionRepository qrSessionRepository,
     IWebAuthnChallengeRepository challengeRepository,

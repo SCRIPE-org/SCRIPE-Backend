@@ -1,0 +1,23 @@
+{
+  "validation": {
+    "required": "{field} مطلوب",
+    "maxLength": "{field} يجب ألا يتجاوز {max} حرف",
+    "minLength": "{field} يجب أن يكون على الأقل {min} حرف"
+  },
+  "entity": {
+    "notFound": "{entity} غير موجود",
+    "alreadyExists": "{entity} موجود بالفعل",
+    "invalidId": "معرّف {entity} غير صالح",
+    "createSuccess": "تم إنشاء {entity} بنجاح",
+    "updateSuccess": "تم تحديث {entity} بنجاح",
+    "deleteSuccess": "تم حذف {entity} بنجاح"
+  },
+  "entities": {
+    "workItem": "عنصر العمل",
+    "assignee": "المكلّف"
+  },
+  "workManagement": {
+    "unknownEntityType": "'{key}' ليس نوع كيان مُسجّل",
+    "ownerEntityNotFound": "لم يتم العثور على سجل من النوع '{key}' بهذا المعرّف"
+  }
+}

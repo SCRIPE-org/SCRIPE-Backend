@@ -5,7 +5,9 @@ using Entitlements.Application.Queries.Features.GetFeatureById;
 using Entitlements.Application.Queries.Features.GetFeatures;
 using Entitlements.Application.Queries.Features.GetGroupedFeatures;
 using Entitlements.Application.Queries.Features.GetTenantEffectiveFeatures;
+using API.Extensions;
 using Asp.Versioning;
+using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
@@ -32,10 +34,12 @@ namespace API.Controllers;
 public class FeaturesController : ControllerBase
 {
     private readonly ISender _mediator;
+    private readonly IFeatureChecker _featureChecker;
 
-    public FeaturesController(ISender mediator)
+    public FeaturesController(ISender mediator, IFeatureChecker featureChecker)
     {
         _mediator = mediator;
+        _featureChecker = featureChecker;
     }
 
     /// <summary>Get paginated list of features.</summary>
@@ -55,13 +59,15 @@ public class FeaturesController : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>Get effective features for a tenant (resolved edition values + overrides).</summary>
     [HttpGet("effective")]
     [PermissionRequired("features.view")]
     [ProducesResponseType(typeof(List<TenantEffectiveFeatureResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> GetEffectiveFeatures(
         [FromQuery] string? tenantId = null,
         CancellationToken ct = default
@@ -72,14 +78,7 @@ public class FeaturesController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return result.Error.Type switch
-            {
-                ErrorType.Forbidden => StatusCode(
-                    StatusCodes.Status403Forbidden,
-                    new { error = result.Error.Message }
-                ),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
         }
 
         return Ok(result.Value);
@@ -95,14 +94,14 @@ public class FeaturesController : ControllerBase
         var query = new GetFeatureByIdQuery(id);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Create a new feature.</summary>
     [HttpPost]
     [PermissionRequired("features.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CreateFeature(
         [FromBody] CreateFeatureRequest request,
@@ -127,11 +126,7 @@ public class FeaturesController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return result.Error.Type switch
-            {
-                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
         }
 
         return Created($"/api/v1/features/{result.Value}", new { id = result.Value });
@@ -142,6 +137,8 @@ public class FeaturesController : ControllerBase
     [PermissionRequired("features.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> UpdateFeature(
         string id,
         [FromBody] UpdateFeatureRequest request,
@@ -167,12 +164,7 @@ public class FeaturesController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return result.Error.Type switch
-            {
-                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
-                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
         }
 
         return NoContent();
@@ -188,7 +180,7 @@ public class FeaturesController : ControllerBase
         var command = new DeleteFeatureCommand(id);
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -209,7 +201,39 @@ public class FeaturesController : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
+    }
+
+    // ─── Internal Cross-Module Endpoints (Microservices) ──────
+
+    [HttpGet("internal/check-enabled")]
+    [AllowAnonymous]
+    [InternalServiceOnly]
+    [ApiExplorerSettings(IgnoreApi = true)]
+    public async Task<IActionResult> CheckEnabled([FromQuery] Guid tenantId, [FromQuery] string featureName, CancellationToken ct)
+    {
+        var enabled = await _featureChecker.IsEnabledAsync(tenantId, featureName, ct);
+        return Ok(enabled);
+    }
+
+    [HttpGet("internal/limit")]
+    [AllowAnonymous]
+    [InternalServiceOnly]
+    [ApiExplorerSettings(IgnoreApi = true)]
+    public async Task<IActionResult> GetLimit([FromQuery] Guid tenantId, [FromQuery] string featureName, CancellationToken ct)
+    {
+        var limit = await _featureChecker.GetLimitAsync(tenantId, featureName, ct);
+        return Ok(limit);
+    }
+
+    [HttpGet("internal/tier")]
+    [AllowAnonymous]
+    [InternalServiceOnly]
+    [ApiExplorerSettings(IgnoreApi = true)]
+    public async Task<IActionResult> GetTenantTier([FromQuery] Guid tenantId, CancellationToken ct)
+    {
+        var tier = await _featureChecker.GetTenantTierLevelAsync(tenantId, ct);
+        return Ok(tier);
     }
 }
 

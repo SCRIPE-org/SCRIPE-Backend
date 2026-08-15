@@ -45,8 +45,8 @@ public sealed record BeginPasskeyAuthenticationCommand(
 /// <summary>
 /// Verify passkey authentication — validates the assertion response,
 /// performs all standard login checks, and issues JWT tokens.
-/// Passkey authentication counts as AAL2+ (user verification),
-/// so TOTP 2FA is NOT additionally required.
+/// If the account has TOTP 2FA enabled, no session is issued yet — the response carries
+/// Requires2FA instead, same as password/phone-OTP login (SF-2).
 /// </summary>
 public sealed record VerifyPasskeyAuthenticationCommand(
     string CredentialIdBase64,

@@ -12,7 +12,6 @@ public class EditionPromotionConfiguration : IEntityTypeConfiguration<EditionPro
 {
     public void Configure(EntityTypeBuilder<EditionPromotion> builder)
     {
-        builder.ToTable("EditionPromotions");
         builder.HasKey(p => p.Id);
 
         builder.Property(p => p.Name).IsRequired().HasMaxLength(200);

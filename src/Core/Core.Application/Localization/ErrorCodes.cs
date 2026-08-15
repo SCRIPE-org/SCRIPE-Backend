@@ -59,6 +59,12 @@ public static class ErrorCodes
     /// <summary>Concurrency conflict during update</summary>
     public const string ConcurrencyConflict = "ENTITY_CONCURRENCY_CONFLICT";
 
+    /// <summary>Cannot delete or archive an entity while it still owns active child records</summary>
+    public const string HasDependentChildren = "ENTITY_HAS_DEPENDENT_CHILDREN";
+
+    /// <summary>Operation rejected because it conflicts with the entity's current state</summary>
+    public const string OperationConflict = "ENTITY_OPERATION_CONFLICT";
+
     // ──────────────────────────────────────────────
     //  Validation
     // ──────────────────────────────────────────────
@@ -86,6 +92,15 @@ public static class ErrorCodes
 
     /// <summary>Field value must be unique</summary>
     public const string Unique = "VALIDATION_UNIQUE";
+
+    /// <summary>Local wall-clock time does not exist in the given timezone (DST spring-forward gap)</summary>
+    public const string NonexistentLocalTime = "VALIDATION_NONEXISTENT_LOCAL_TIME";
+
+    /// <summary>Timezone id is not a recognized IANA identifier</summary>
+    public const string InvalidTimezone = "VALIDATION_INVALID_TIMEZONE";
+
+    /// <summary>Assigning this parent would create a composition cycle (a resource cannot be its own ancestor)</summary>
+    public const string CompositionCycle = "VALIDATION_COMPOSITION_CYCLE";
 
     // ──────────────────────────────────────────────
     //  Password
@@ -160,6 +175,9 @@ public static class ErrorCodes
 
     /// <summary>Service is temporarily unavailable</summary>
     public const string ServiceUnavailable = "SYSTEM_SERVICE_UNAVAILABLE";
+
+    /// <summary>A mandatory module dependency is not registered/deployed</summary>
+    public const string ModuleDependencyUnavailable = "SYSTEM_MODULE_DEPENDENCY_UNAVAILABLE";
 
     // ──────────────────────────────────────────────
     //  Two-Factor Authentication

@@ -24,12 +24,12 @@ using TestCommon.Builders;
 namespace Entitlements.Application.Tests;
 
 /// <summary>
-/// Tests for ProcessStripeWebhookCommandHandler — the single most critical handler
+/// Tests for ProcessStripeWebhookCommandHandler - the single most critical handler
 /// in the billing engine. Covers all 7 event types + edge cases.
 /// </summary>
 public class ProcessStripeWebhookCommandHandlerTests
 {
-    // ── Mocks ──
+    // -- Mocks --
     private readonly IPaymentGateway _paymentGateway = Substitute.For<IPaymentGateway>();
     private readonly IPaymentGatewayResolver _paymentGatewayResolver = Substitute.For<IPaymentGatewayResolver>();
     private readonly ISubscriptionRepository _subscriptionRepo = Substitute.For<ISubscriptionRepository>();
@@ -167,9 +167,9 @@ public class ProcessStripeWebhookCommandHandlerTests
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
-    // ═══════════════════════════════════════════════════════════════
+    // ---------------------------------------------------------------
     //  2. checkout.session.completed
-    // ═══════════════════════════════════════════════════════════════
+    // ---------------------------------------------------------------
 
     [Fact]
     public async Task Handle_CheckoutCompleted_ActivatesSubscription()
@@ -205,7 +205,7 @@ public class ProcessStripeWebhookCommandHandlerTests
     [Fact]
     public async Task Handle_CheckoutCompleted_ExistingTransaction_ReplaysCompletionEvents()
     {
-        // Arrange — transaction already exists, but prior publish may have failed after commit.
+        // Arrange - transaction already exists, but prior publish may have failed after commit.
         var subscription = new SubscriptionBuilder().Active().Build();
         var verification = CreateVerification("checkout.session.completed", new Dictionary<string, string>
         {
@@ -267,7 +267,7 @@ public class ProcessStripeWebhookCommandHandlerTests
     [Fact]
     public async Task Handle_CheckoutCompleted_MissingMetadata_ReturnsSuccessGracefully()
     {
-        // Arrange — no subscription ID in metadata (not our checkout)
+        // Arrange - no subscription ID in metadata (not our checkout)
         var verification = CreateVerification("checkout.session.completed", new Dictionary<string, string>());
         _paymentGateway.VerifyWebhookAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(verification);
@@ -275,7 +275,7 @@ public class ProcessStripeWebhookCommandHandlerTests
         // Act
         var result = await _sut.Handle(new ProcessStripeWebhookCommand(ValidPayload, ValidSignature), CancellationToken.None);
 
-        // Assert — still returns 200 to Stripe (no retry)
+        // Assert - still returns 200 to Stripe (no retry)
         result.IsSuccess.Should().BeTrue();
         await _unitOfWork.Received(2).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -297,7 +297,7 @@ public class ProcessStripeWebhookCommandHandlerTests
         // Act
         await _sut.Handle(new ProcessStripeWebhookCommand(ValidPayload, ValidSignature), CancellationToken.None);
 
-        // Assert — feature cache invalidated for permission grant
+        // Assert - feature cache invalidated for permission grant
         _featureCache.Received(1).InvalidateTenant(subscription.TenantId);
     }
 
@@ -377,7 +377,8 @@ public class ProcessStripeWebhookCommandHandlerTests
                 Arg.Any<string?>(),
                 49.99m,
                 "USD",
-                Arg.Any<CancellationToken>())
+                Arg.Any<CancellationToken>(),
+                true)
             .Returns(new TenantProvisionResult(
                 encryptedTenantId,
                 "enc_admin",
@@ -406,7 +407,8 @@ public class ProcessStripeWebhookCommandHandlerTests
             Arg.Is<string?>(s => s != null && s.StartsWith("Direct Stripe checkout pending session")),
             49.99m,
             "USD",
-            Arg.Any<CancellationToken>());
+            Arg.Any<CancellationToken>(),
+            true);
         await _transactionRepo.Received(1).AddAsync(
             Arg.Is<PaymentTransaction>(t =>
                 t.TenantId == tenantId &&
@@ -455,7 +457,8 @@ public class ProcessStripeWebhookCommandHandlerTests
             Arg.Any<string?>(),
             Arg.Any<decimal?>(),
             Arg.Any<string?>(),
-            Arg.Any<CancellationToken>());
+            Arg.Any<CancellationToken>(),
+            Arg.Any<bool>());
     }
 
     [Fact]
@@ -491,7 +494,8 @@ public class ProcessStripeWebhookCommandHandlerTests
             Arg.Any<string?>(),
             Arg.Any<decimal?>(),
             Arg.Any<string?>(),
-            Arg.Any<CancellationToken>());
+            Arg.Any<CancellationToken>(),
+            Arg.Any<bool>());
     }
 
     [Fact]
@@ -633,7 +637,8 @@ public class ProcessStripeWebhookCommandHandlerTests
                 Arg.Any<string?>(),
                 49.99m,
                 "USD",
-                Arg.Any<CancellationToken>())
+                Arg.Any<CancellationToken>(),
+                true)
             .Returns(new TenantProvisionResult(
                 encryptedTenantId,
                 "enc_admin",
@@ -659,7 +664,8 @@ public class ProcessStripeWebhookCommandHandlerTests
             Arg.Any<string?>(),
             49.99m,
             "USD",
-            Arg.Any<CancellationToken>());
+            Arg.Any<CancellationToken>(),
+            true);
     }
 
     [Fact]
@@ -735,7 +741,8 @@ public class ProcessStripeWebhookCommandHandlerTests
                 Arg.Any<string?>(),
                 49.99m,
                 "USD",
-                Arg.Any<CancellationToken>())
+                Arg.Any<CancellationToken>(),
+                true)
             .Returns(new TenantProvisionResult(
                 encryptedTenantId,
                 "enc_admin",
@@ -826,7 +833,8 @@ public class ProcessStripeWebhookCommandHandlerTests
                 Arg.Any<string?>(),
                 49.99m,
                 "USD",
-                Arg.Any<CancellationToken>())
+                Arg.Any<CancellationToken>(),
+                true)
             .Returns(new TenantProvisionResult(
                 encryptedTenantId,
                 string.Empty,
@@ -930,7 +938,8 @@ public class ProcessStripeWebhookCommandHandlerTests
             Arg.Any<string?>(),
             Arg.Any<decimal?>(),
             Arg.Any<string?>(),
-            Arg.Any<CancellationToken>());
+            Arg.Any<CancellationToken>(),
+            Arg.Any<bool>());
     }
 
     [Fact]
@@ -991,7 +1000,8 @@ public class ProcessStripeWebhookCommandHandlerTests
                 Arg.Any<string?>(),
                 49.99m,
                 "USD",
-                Arg.Any<CancellationToken>())
+                Arg.Any<CancellationToken>(),
+                true)
             .Returns(Task.FromException<TenantProvisionResult>(
                 new InvalidOperationException("Identity DB unavailable")));
         _stripeEventLogRepo
@@ -1067,7 +1077,8 @@ public class ProcessStripeWebhookCommandHandlerTests
                 Arg.Any<string?>(),
                 49.99m,
                 "USD",
-                Arg.Any<CancellationToken>())
+                Arg.Any<CancellationToken>(),
+                true)
             .Returns(new TenantProvisionResult(
                 encryptedTenantId,
                 string.Empty,
@@ -1139,12 +1150,13 @@ public class ProcessStripeWebhookCommandHandlerTests
             Arg.Any<string?>(),
             Arg.Any<decimal?>(),
             Arg.Any<string?>(),
-            Arg.Any<CancellationToken>());
+            Arg.Any<CancellationToken>(),
+            Arg.Any<bool>());
     }
 
-    // ═══════════════════════════════════════════════════════════════
+    // ---------------------------------------------------------------
     //  3. invoice.paid
-    // ═══════════════════════════════════════════════════════════════
+    // ---------------------------------------------------------------
 
     [Fact]
     public async Task Handle_InvoicePaid_CreatesInvoiceAndTransaction()
@@ -1182,7 +1194,7 @@ public class ProcessStripeWebhookCommandHandlerTests
     [Fact]
     public async Task Handle_InvoicePaid_DuplicateSkipped()
     {
-        // Arrange — invoice already processed
+        // Arrange - invoice already processed
         var verification = CreateVerification("invoice.paid", new Dictionary<string, string>
         {
             ["stripe_invoice_id"] = "in_dup",
@@ -1204,7 +1216,7 @@ public class ProcessStripeWebhookCommandHandlerTests
     [Fact]
     public async Task Handle_InvoicePaid_RestoresPastDueToActive()
     {
-        // Arrange — subscription was PastDue, payment succeeded
+        // Arrange - subscription was PastDue, payment succeeded
         var subscription = new SubscriptionBuilder()
             .PastDue()
             .WithGatewaySubscriptionId("sub_recovery")
@@ -1229,9 +1241,9 @@ public class ProcessStripeWebhookCommandHandlerTests
         _featureCache.Received(1).InvalidateTenant(subscription.TenantId);
     }
 
-    // ═══════════════════════════════════════════════════════════════
+    // ---------------------------------------------------------------
     //  4. invoice.payment_failed
-    // ═══════════════════════════════════════════════════════════════
+    // ---------------------------------------------------------------
 
     [Fact]
     public async Task Handle_PaymentFailed_TransitionsActiveToPastDue()
@@ -1293,7 +1305,7 @@ public class ProcessStripeWebhookCommandHandlerTests
         // Act
         await _sut.Handle(new ProcessStripeWebhookCommand(ValidPayload, ValidSignature), CancellationToken.None);
 
-        // Assert — dunning email sent
+        // Assert - dunning email sent
         await _emailSender.Received(1).SendEmailAsync(
             "admin@test.com",
             Arg.Is<string>(s => s.Contains("Payment Failed")),
@@ -1301,9 +1313,9 @@ public class ProcessStripeWebhookCommandHandlerTests
             Arg.Any<CancellationToken>());
     }
 
-    // ═══════════════════════════════════════════════════════════════
+    // ---------------------------------------------------------------
     //  5. customer.subscription.deleted
-    // ═══════════════════════════════════════════════════════════════
+    // ---------------------------------------------------------------
 
     [Fact]
     public async Task Handle_SubscriptionDeleted_CancelsAndRevokesPermissions()
@@ -1335,7 +1347,7 @@ public class ProcessStripeWebhookCommandHandlerTests
     [Fact]
     public async Task Handle_SubscriptionDeleted_AlreadyCanceled_NoOp()
     {
-        // Arrange — already canceled
+        // Arrange - already canceled
         var subscription = new SubscriptionBuilder()
             .Canceled()
             .WithGatewaySubscriptionId("sub_already_canceled")
@@ -1353,14 +1365,14 @@ public class ProcessStripeWebhookCommandHandlerTests
         // Act
         var result = await _sut.Handle(new ProcessStripeWebhookCommand(ValidPayload, ValidSignature), CancellationToken.None);
 
-        // Assert — no domain state change; only event-log registration/completion saves
+        // Assert - no domain state change; only event-log registration/completion saves
         result.IsSuccess.Should().BeTrue();
         await _unitOfWork.Received(2).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
-    // ═══════════════════════════════════════════════════════════════
+    // ---------------------------------------------------------------
     //  6. customer.subscription.updated
-    // ═══════════════════════════════════════════════════════════════
+    // ---------------------------------------------------------------
 
     [Fact]
     public async Task Handle_SubscriptionUpdated_PastDue_TransitionsCorrectly()
@@ -1416,9 +1428,9 @@ public class ProcessStripeWebhookCommandHandlerTests
         subscription.IsActive.Should().BeFalse();
     }
 
-    // ═══════════════════════════════════════════════════════════════
+    // ---------------------------------------------------------------
     //  7. Unknown event type
-    // ═══════════════════════════════════════════════════════════════
+    // ---------------------------------------------------------------
 
     [Fact]
     public async Task Handle_UnknownEventType_ReturnsSuccessWithoutProcessing()
@@ -1436,14 +1448,14 @@ public class ProcessStripeWebhookCommandHandlerTests
         await _unitOfWork.Received(2).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
-    // ═══════════════════════════════════════════════════════════════
+    // ---------------------------------------------------------------
     //  8. Exception resilience
-    // ═══════════════════════════════════════════════════════════════
+    // ---------------------------------------------------------------
 
     [Fact]
     public async Task Handle_HandlerException_ReturnsFailureSoStripeRetries()
     {
-        // Arrange — simulate unhandled exception in checkout handler
+        // Arrange - simulate unhandled exception in checkout handler
         var verification = CreateVerification("checkout.session.completed", new Dictionary<string, string>
         {
             ["scr_subscription_id"] = Guid.NewGuid().ToString(),
@@ -1456,14 +1468,14 @@ public class ProcessStripeWebhookCommandHandlerTests
         // Act
         var result = await _sut.Handle(new ProcessStripeWebhookCommand(ValidPayload, ValidSignature), CancellationToken.None);
 
-        // Assert — transient processing failures must be retried by Stripe.
+        // Assert - transient processing failures must be retried by Stripe.
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("Webhook.ProcessingFailed");
     }
 
-    // ═══════════════════════════════════════════════════════════════
+    // ---------------------------------------------------------------
     //  Helpers
-    // ═══════════════════════════════════════════════════════════════
+    // ---------------------------------------------------------------
 
     private static WebhookVerificationResult CreateVerification(
         string eventType,

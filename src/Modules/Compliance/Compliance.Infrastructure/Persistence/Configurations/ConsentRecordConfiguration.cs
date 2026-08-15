@@ -11,8 +11,6 @@ public class ConsentRecordConfiguration : IEntityTypeConfiguration<ConsentRecord
 {
     public void Configure(EntityTypeBuilder<ConsentRecord> builder)
     {
-        builder.ToTable("ConsentRecords");
-
         builder.Property(x => x.ConsentVersion).HasMaxLength(50).IsRequired();
         builder.Property(x => x.IpAddress).HasMaxLength(45);
         builder.Property(x => x.UserAgent).HasMaxLength(500);

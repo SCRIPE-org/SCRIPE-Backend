@@ -42,9 +42,10 @@ public class PermissionChecker : IPermissionChecker
         if (_isSystemProtectedAdmin)
             return true;
 
-        // No tenant assigned = global access (legacy behavior, but typically filtered by permissions)
+        // Platform-level admins (no tenant) who are System Protected Admin can access any tenant.
+        // Regular platform admins should only access via explicit ContextTenantId (drill-down).
         if (!_tenantId.HasValue)
-            return true;
+            return false;
 
         // Direct match
         if (_tenantId == tenantId)
@@ -65,9 +66,10 @@ public class PermissionChecker : IPermissionChecker
         if (_isSystemProtectedAdmin)
             return true;
 
-        // No tenant assigned = global access
+        // Platform-level admins (no tenant) who are System Protected Admin can access any tenant.
+        // Regular platform admins should only access via explicit ContextTenantId (drill-down).
         if (!_tenantId.HasValue)
-            return true;
+            return false;
 
         // Direct match
         if (_tenantId == tenantId)

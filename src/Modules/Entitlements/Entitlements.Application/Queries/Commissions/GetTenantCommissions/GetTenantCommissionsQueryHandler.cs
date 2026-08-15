@@ -36,9 +36,10 @@ public sealed class GetTenantCommissionsQueryHandler
         CancellationToken ct
     )
     {
-        var tenantId = _idEncryption.Decrypt(request.TenantId);
-        if (tenantId == Guid.Empty)
+        var decryptedTenantId = _idEncryption.TryDecrypt(request.TenantId);
+        if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
             return Error.Validation(_localizer["stripeConnect.invalidTenantId"]);
+        var tenantId = decryptedTenantId.Value;
 
         var pageSize = Math.Min(request.PageSize, 100);
 
@@ -61,7 +62,7 @@ public sealed class GetTenantCommissionsQueryHandler
     private CommissionResponse MapToResponse(PlatformCommission c) => new(
         Id: _idEncryption.Encrypt(c.Id),
         TenantId: _idEncryption.Encrypt(c.TenantId),
-        UserSubscriptionId: _idEncryption.Encrypt(c.UserSubscriptionId),
+        UserSubscriptionId: c.UserSubscriptionId.HasValue ? _idEncryption.Encrypt(c.UserSubscriptionId.Value) : null,
         StripePaymentIntentId: c.StripePaymentIntentId,
         GrossAmount: c.GrossAmount,
         CommissionAmount: c.CommissionAmount,

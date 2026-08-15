@@ -10,7 +10,7 @@ using Microsoft.Extensions.Logging;
 namespace Entitlements.Infrastructure.Persistence.Seeding;
 
 /// <summary>
-/// Seeds the 12 system editions (4 tiers × 3 categories) on application startup.
+/// Seeds the 16 system editions (4 tiers × 4 categories) on application startup.
 /// Uses upsert-by-stable-Name-key — safe to run multiple times (idempotent).
 ///
 /// IMPORTANT — Internal Name key aligns with display name:
@@ -21,7 +21,7 @@ namespace Entitlements.Infrastructure.Persistence.Seeding;
 ///   {cat}-ultra           Ultra           2           Monthly + yearly + lifetime, no trial
 ///   {cat}-enterprise      Enterprise      3           Contact-sales only, no public price
 ///
-/// Categories: general | erp | healthcare
+/// Categories: general | erp | healthcare | sports
 ///
 /// Legacy editions (Name="Free", "Standard", "Enterprise") are soft-retired on first run.
 ///
@@ -49,9 +49,49 @@ public static class EditionSeeder
         var logger = loggerFactory.CreateLogger("EditionSeeder");
 
         // ── 1. Upsert Categories ──────────────────────────────────────────────
-        var generalCategory = await UpsertCategoryAsync(categoryRepo, "general", "General", "عام", iconKey: "building-2", "General-purpose SaaS platform.", descriptionAr: "منصة SaaS متعددة الأغراض.", sortOrder: 1);
-        var erpCategory = await UpsertCategoryAsync(categoryRepo, "erp", "ERP Suite", "مجموعة تخطيط الموارد", iconKey: "factory", "End-to-end ERP with finance, HR, and inventory.", descriptionAr: "نظام ERP متكامل مع التمويل والموارد البشرية والمخزون.", sortOrder: 2);
-        var healthcareCategory = await UpsertCategoryAsync(categoryRepo, "healthcare", "Healthcare", "الرعاية الصحية", iconKey: "heart-pulse", "Clinical, compliance, and patient management.", descriptionAr: "إدارة عيادية ومتوافقة ورعاية المرضى.", sortOrder: 3);
+        var generalCategory = await UpsertCategoryAsync(
+            categoryRepo,
+            "general",
+            "General",
+            "عام",
+            iconKey: "building-2",
+            "General-purpose SaaS platform.",
+            descriptionAr: "منصة SaaS متعددة الأغراض.",
+            sortOrder: 1
+        );
+        var erpCategory = await UpsertCategoryAsync(
+            categoryRepo,
+            "erp",
+            "ERP Suite",
+            "مجموعة تخطيط الموارد",
+            iconKey: "factory",
+            "End-to-end ERP with finance, HR, and inventory.",
+            descriptionAr: "نظام ERP متكامل مع التمويل والموارد البشرية والمخزون.",
+            sortOrder: 2
+        );
+        var healthcareCategory = await UpsertCategoryAsync(
+            categoryRepo,
+            "healthcare",
+            "Healthcare",
+            "الرعاية الصحية",
+            iconKey: "heart-pulse",
+            "Clinical, compliance, and patient management.",
+            descriptionAr: "إدارة عيادية ومتوافقة ورعاية المرضى.",
+            sortOrder: 3
+        );
+        // Sports Operations OS — Venue (facility/booking), Academy (multi-sport athlete
+        // development), and Football Intelligence. sortOrder 0 (leads the tab strip): the
+        // flagship vertical per the current product blueprint, not an add-on to General.
+        var sportsCategory = await UpsertCategoryAsync(
+            categoryRepo,
+            "sports",
+            "Sports Operations",
+            "عمليات الأندية الرياضية",
+            iconKey: "trophy",
+            "Facility booking, multi-sport academy operations, and football intelligence.",
+            descriptionAr: "حجز المنشآت، وإدارة أكاديميات متعددة الرياضات، وذكاء كرة القدم.",
+            sortOrder: 0
+        );
         await unitOfWork.SaveChangesAsync();
 
         // ── 2. Retire legacy editions (Free / Standard / Enterprise) ─────────
@@ -62,142 +102,449 @@ public static class EditionSeeder
         var featureByName = allFeatures.Where(f => !f.IsDeleted).ToDictionary(f => f.Name, f => f);
 
         // ── 4. Upsert all 12 system editions ──────────────────────────────────
-        int created = 0, updated = 0;
+        int created = 0,
+            updated = 0;
 
         // ── General Category ──
-        var (gFree, c0) = await UpsertEditionAsync(editionRepo, unitOfWork,
-            name: "general-free", displayNameEn: "Free", displayNameAr: "مجاني",
+        var (gFree, c0) = await UpsertEditionAsync(
+            editionRepo,
+            unitOfWork,
+            name: "general-free",
+            displayNameEn: "Free",
+            displayNameAr: "مجاني",
             tagline: "Get started for free",
             description: "Free plan with limited features. Perfect for evaluation.",
-            tierLevel: 0, category: generalCategory,
-            allowMonthly: false, allowYearly: false, allowLifetime: false, allowTrial: false,
-            isSelfService: true, isContactSalesOnly: false,
+            tierLevel: 0,
+            category: generalCategory,
+            allowMonthly: false,
+            allowYearly: false,
+            allowLifetime: false,
+            allowTrial: false,
+            isSelfService: true,
+            isContactSalesOnly: false,
             recommendationLabels: null,
-            features: GetFreeFeatureValues(featureByName));
-        if (c0) created++; else updated++;
+            features: GetFreeFeatureValues(featureByName)
+        );
+        if (c0)
+            created++;
+        else
+            updated++;
 
-        var (gPro, c1) = await UpsertEditionAsync(editionRepo, unitOfWork,
-            name: "general-pro", displayNameEn: "Pro", displayNameAr: "برو",
+        var (gPro, c1) = await UpsertEditionAsync(
+            editionRepo,
+            unitOfWork,
+            name: "general-pro",
+            displayNameEn: "Pro",
+            displayNameAr: "برو",
             tagline: "Scale your business",
             description: "Pro plan with generous quotas and most features enabled.",
-            tierLevel: 1, category: generalCategory,
-            allowMonthly: true, allowYearly: true, allowLifetime: false, allowTrial: true,
-            isSelfService: true, isContactSalesOnly: false,
+            tierLevel: 1,
+            category: generalCategory,
+            allowMonthly: true,
+            allowYearly: true,
+            allowLifetime: false,
+            allowTrial: true,
+            isSelfService: true,
+            isContactSalesOnly: false,
             recommendationLabels: "[\"Most Popular\"]",
-            features: GetStandardFeatureValues(featureByName));
-        if (c1) created++; else updated++;
+            features: GetStandardFeatureValues(featureByName)
+        );
+        if (c1)
+            created++;
+        else
+            updated++;
 
-        var (gUltra, c2) = await UpsertEditionAsync(editionRepo, unitOfWork,
-            name: "general-ultra", displayNameEn: "Ultra", displayNameAr: "الترا",
+        var (gUltra, c2) = await UpsertEditionAsync(
+            editionRepo,
+            unitOfWork,
+            name: "general-ultra",
+            displayNameEn: "Ultra",
+            displayNameAr: "الترا",
             tagline: "Unlimited power for enterprises",
             description: "Full-featured business plan with unlimited quotas, all modules, all security, and multi-level tenancy.",
-            tierLevel: 2, category: generalCategory,
-            allowMonthly: true, allowYearly: true, allowLifetime: true, allowTrial: false,
-            isSelfService: true, isContactSalesOnly: false,
+            tierLevel: 2,
+            category: generalCategory,
+            allowMonthly: true,
+            allowYearly: true,
+            allowLifetime: true,
+            allowTrial: false,
+            isSelfService: true,
+            isContactSalesOnly: false,
             recommendationLabels: "[\"Best Value\"]",
-            features: GetEnterpriseFeatureValues(featureByName));
-        if (c2) created++; else updated++;
+            features: GetEnterpriseFeatureValues(featureByName)
+        );
+        if (c2)
+            created++;
+        else
+            updated++;
 
-        var (gEnterprise, c3) = await UpsertEditionAsync(editionRepo, unitOfWork,
-            name: "general-enterprise", displayNameEn: "Enterprise", displayNameAr: "المؤسسات المتميزة",
+        var (gEnterprise, c3) = await UpsertEditionAsync(
+            editionRepo,
+            unitOfWork,
+            name: "general-enterprise",
+            displayNameEn: "Enterprise",
+            displayNameAr: "المؤسسات المتميزة",
             tagline: "Custom solutions for large organisations",
             description: "Fully customised — contact sales for a tailored package.",
-            tierLevel: 3, category: generalCategory,
-            allowMonthly: false, allowYearly: false, allowLifetime: false, allowTrial: false,
-            isSelfService: false, isContactSalesOnly: true,
+            tierLevel: 3,
+            category: generalCategory,
+            allowMonthly: false,
+            allowYearly: false,
+            allowLifetime: false,
+            allowTrial: false,
+            isSelfService: false,
+            isContactSalesOnly: true,
             recommendationLabels: null,
-            features: GetEnterpriseFeatureValues(featureByName));
-        if (c3) created++; else updated++;
+            features: GetEnterpriseFeatureValues(featureByName)
+        );
+        if (c3)
+            created++;
+        else
+            updated++;
 
         // ── ERP Category ──
-        var (eFree, c4) = await UpsertEditionAsync(editionRepo, unitOfWork,
-            name: "erp-free", displayNameEn: "ERP Free", displayNameAr: "ERP مجاني",
+        var (eFree, c4) = await UpsertEditionAsync(
+            editionRepo,
+            unitOfWork,
+            name: "erp-free",
+            displayNameEn: "ERP Free",
+            displayNameAr: "ERP مجاني",
             tagline: "Start your ERP journey for free",
             description: "Free ERP plan with core inventory and HR. Ideal for evaluation.",
-            tierLevel: 0, category: erpCategory,
-            allowMonthly: false, allowYearly: false, allowLifetime: false, allowTrial: false,
-            isSelfService: true, isContactSalesOnly: false,
+            tierLevel: 0,
+            category: erpCategory,
+            allowMonthly: false,
+            allowYearly: false,
+            allowLifetime: false,
+            allowTrial: false,
+            isSelfService: true,
+            isContactSalesOnly: false,
             recommendationLabels: null,
-            features: GetErpFreeFeatureValues(featureByName));
-        if (c4) created++; else updated++;
+            features: GetErpFreeFeatureValues(featureByName)
+        );
+        if (c4)
+            created++;
+        else
+            updated++;
 
-        var (ePro, c5) = await UpsertEditionAsync(editionRepo, unitOfWork,
-            name: "erp-pro", displayNameEn: "ERP Pro", displayNameAr: "ERP برو",
+        var (ePro, c5) = await UpsertEditionAsync(
+            editionRepo,
+            unitOfWork,
+            name: "erp-pro",
+            displayNameEn: "ERP Pro",
+            displayNameAr: "ERP برو",
             tagline: "Full ERP for growing businesses",
             description: "ERP Pro plan with finance, HR, inventory, and payroll.",
-            tierLevel: 1, category: erpCategory,
-            allowMonthly: true, allowYearly: true, allowLifetime: false, allowTrial: true,
-            isSelfService: true, isContactSalesOnly: false,
+            tierLevel: 1,
+            category: erpCategory,
+            allowMonthly: true,
+            allowYearly: true,
+            allowLifetime: false,
+            allowTrial: true,
+            isSelfService: true,
+            isContactSalesOnly: false,
             recommendationLabels: "[\"Most Popular\"]",
-            features: GetErpStandardFeatureValues(featureByName));
-        if (c5) created++; else updated++;
+            features: GetErpStandardFeatureValues(featureByName)
+        );
+        if (c5)
+            created++;
+        else
+            updated++;
 
-        var (eUltra, c6) = await UpsertEditionAsync(editionRepo, unitOfWork,
-            name: "erp-ultra", displayNameEn: "ERP Ultra", displayNameAr: "ERP الترا",
+        var (eUltra, c6) = await UpsertEditionAsync(
+            editionRepo,
+            unitOfWork,
+            name: "erp-ultra",
+            displayNameEn: "ERP Ultra",
+            displayNameAr: "ERP الترا",
             tagline: "Business ERP with unlimited scale",
             description: "Full ERP suite — unlimited employees, unlimited payroll, advanced reporting.",
-            tierLevel: 2, category: erpCategory,
-            allowMonthly: true, allowYearly: true, allowLifetime: true, allowTrial: false,
-            isSelfService: true, isContactSalesOnly: false,
+            tierLevel: 2,
+            category: erpCategory,
+            allowMonthly: true,
+            allowYearly: true,
+            allowLifetime: true,
+            allowTrial: false,
+            isSelfService: true,
+            isContactSalesOnly: false,
             recommendationLabels: "[\"Best Value\"]",
-            features: GetEnterpriseFeatureValues(featureByName));
-        if (c6) created++; else updated++;
+            features: GetEnterpriseFeatureValues(featureByName)
+        );
+        if (c6)
+            created++;
+        else
+            updated++;
 
-        var (eEnterprise, c7) = await UpsertEditionAsync(editionRepo, unitOfWork,
-            name: "erp-enterprise", displayNameEn: "ERP Enterprise", displayNameAr: "ERP المؤسسات المتميزة",
+        var (eEnterprise, c7) = await UpsertEditionAsync(
+            editionRepo,
+            unitOfWork,
+            name: "erp-enterprise",
+            displayNameEn: "ERP Enterprise",
+            displayNameAr: "ERP المؤسسات المتميزة",
             tagline: "Custom ERP for enterprises",
             description: "Contact sales for a fully tailored ERP package.",
-            tierLevel: 3, category: erpCategory,
-            allowMonthly: false, allowYearly: false, allowLifetime: false, allowTrial: false,
-            isSelfService: false, isContactSalesOnly: true,
+            tierLevel: 3,
+            category: erpCategory,
+            allowMonthly: false,
+            allowYearly: false,
+            allowLifetime: false,
+            allowTrial: false,
+            isSelfService: false,
+            isContactSalesOnly: true,
             recommendationLabels: null,
-            features: GetEnterpriseFeatureValues(featureByName));
-        if (c7) created++; else updated++;
+            features: GetEnterpriseFeatureValues(featureByName)
+        );
+        if (c7)
+            created++;
+        else
+            updated++;
 
         // ── Healthcare Category ──
-        var (hFree, c8) = await UpsertEditionAsync(editionRepo, unitOfWork,
-            name: "healthcare-free", displayNameEn: "Healthcare Free", displayNameAr: "رعاية صحية مجانية",
+        var (hFree, c8) = await UpsertEditionAsync(
+            editionRepo,
+            unitOfWork,
+            name: "healthcare-free",
+            displayNameEn: "Healthcare Free (Legacy/Deferred)",
+            displayNameAr: "رعاية صحية مجانية (قديم/مؤجل)",
             tagline: "Start your healthcare journey for free",
-            description: "Free healthcare plan with patient management basics.",
-            tierLevel: 0, category: healthcareCategory,
-            allowMonthly: false, allowYearly: false, allowLifetime: false, allowTrial: false,
-            isSelfService: true, isContactSalesOnly: false,
+            description: "Legacy Healthcare plan - preserved for migration compatibility.",
+            tierLevel: 0,
+            category: healthcareCategory,
+            allowMonthly: false,
+            allowYearly: false,
+            allowLifetime: false,
+            allowTrial: false,
+            isSelfService: false,
+            isContactSalesOnly: false,
             recommendationLabels: null,
-            features: GetFreeFeatureValues(featureByName));
-        if (c8) created++; else updated++;
+            features: GetFreeFeatureValues(featureByName),
+            isRetired: true
+        );
+        if (c8)
+            created++;
+        else
+            updated++;
 
-        var (hPro, c9) = await UpsertEditionAsync(editionRepo, unitOfWork,
-            name: "healthcare-pro", displayNameEn: "Healthcare Pro", displayNameAr: "رعاية صحية برو",
+        var (hPro, c9) = await UpsertEditionAsync(
+            editionRepo,
+            unitOfWork,
+            name: "healthcare-pro",
+            displayNameEn: "Healthcare Pro (Legacy/Deferred)",
+            displayNameAr: "رعاية صحية برو (قديم/مؤجل)",
             tagline: "Full-featured healthcare platform",
-            description: "Healthcare Pro plan with clinical, compliance, and patient management modules.",
-            tierLevel: 1, category: healthcareCategory,
-            allowMonthly: true, allowYearly: true, allowLifetime: false, allowTrial: true,
-            isSelfService: true, isContactSalesOnly: false,
-            recommendationLabels: "[\"Most Popular\"]",
-            features: GetStandardFeatureValues(featureByName));
-        if (c9) created++; else updated++;
-
-        var (hUltra, c10) = await UpsertEditionAsync(editionRepo, unitOfWork,
-            name: "healthcare-ultra", displayNameEn: "Healthcare Ultra", displayNameAr: "رعاية صحية الترا",
-            tagline: "Business healthcare with unlimited scale",
-            description: "Unlimited scale healthcare — multi-clinic tenancy, full compliance, audit.",
-            tierLevel: 2, category: healthcareCategory,
-            allowMonthly: true, allowYearly: true, allowLifetime: true, allowTrial: false,
-            isSelfService: true, isContactSalesOnly: false,
-            recommendationLabels: "[\"Best Value\"]",
-            features: GetEnterpriseFeatureValues(featureByName));
-        if (c10) created++; else updated++;
-
-        var (hEnterprise, c11) = await UpsertEditionAsync(editionRepo, unitOfWork,
-            name: "healthcare-enterprise", displayNameEn: "Healthcare Enterprise", displayNameAr: "رعاية صحية للمؤسسات المتميزة",
-            tagline: "Custom healthcare solutions",
-            description: "Contact sales for a tailored healthcare package.",
-            tierLevel: 3, category: healthcareCategory,
-            allowMonthly: false, allowYearly: false, allowLifetime: false, allowTrial: false,
-            isSelfService: false, isContactSalesOnly: true,
+            description: "Legacy Healthcare plan - preserved for migration compatibility.",
+            tierLevel: 1,
+            category: healthcareCategory,
+            allowMonthly: true,
+            allowYearly: true,
+            allowLifetime: false,
+            allowTrial: true,
+            isSelfService: false,
+            isContactSalesOnly: false,
             recommendationLabels: null,
-            features: GetEnterpriseFeatureValues(featureByName));
-        if (c11) created++; else updated++;
+            features: GetStandardFeatureValues(featureByName),
+            isRetired: true
+        );
+        if (c9)
+            created++;
+        else
+            updated++;
+
+        var (hUltra, c10) = await UpsertEditionAsync(
+            editionRepo,
+            unitOfWork,
+            name: "healthcare-ultra",
+            displayNameEn: "Healthcare Ultra (Legacy/Deferred)",
+            displayNameAr: "رعاية صحية الترا (قديم/مؤجل)",
+            tagline: "Business healthcare with unlimited scale",
+            description: "Legacy Healthcare plan - preserved for migration compatibility.",
+            tierLevel: 2,
+            category: healthcareCategory,
+            allowMonthly: true,
+            allowYearly: true,
+            allowLifetime: true,
+            allowTrial: false,
+            isSelfService: false,
+            isContactSalesOnly: false,
+            recommendationLabels: null,
+            features: GetEnterpriseFeatureValues(featureByName),
+            isRetired: true
+        );
+        if (c10)
+            created++;
+        else
+            updated++;
+
+        var (hEnterprise, c11) = await UpsertEditionAsync(
+            editionRepo,
+            unitOfWork,
+            name: "healthcare-enterprise",
+            displayNameEn: "Healthcare Enterprise (Legacy/Deferred)",
+            displayNameAr: "رعاية صحية للمؤسسات المتميزة (قديم/مؤجل)",
+            tagline: "Custom healthcare solutions",
+            description: "Legacy Healthcare plan - preserved for migration compatibility.",
+            tierLevel: 3,
+            category: healthcareCategory,
+            allowMonthly: false,
+            allowYearly: false,
+            allowLifetime: false,
+            allowTrial: false,
+            isSelfService: false,
+            isContactSalesOnly: false,
+            recommendationLabels: null,
+            features: GetEnterpriseFeatureValues(featureByName),
+            isRetired: true
+        );
+        if (c11)
+            created++;
+        else
+            updated++;
+
+        // ── Sports Category ──
+        // Reuses the General tier feature builders as-is: Venue/Academy/FootballIntelligence
+        // are already baked into GetStandardFeatureValues (Pro) and GetEnterpriseFeatureValues
+        // (Ultra/Enterprise) — see the "Sports Operations Packs" block those builders share.
+        // Sports gets its own category+editions so the buyer-facing plan picker, pricing, and
+        // copy are sports-native instead of hiding behind the generic "General" label.
+        var (sFree, c12) = await UpsertEditionAsync(
+            editionRepo,
+            unitOfWork,
+            name: "sports-free",
+            displayNameEn: "Free",
+            displayNameAr: "مجاني",
+            tagline: "Get your club online for free",
+            description: "Free plan with limited features. Perfect for evaluating a single facility or squad.",
+            tierLevel: 0,
+            category: sportsCategory,
+            allowMonthly: false,
+            allowYearly: false,
+            allowLifetime: false,
+            allowTrial: false,
+            isSelfService: true,
+            isContactSalesOnly: false,
+            recommendationLabels: null,
+            features: GetFreeFeatureValues(featureByName)
+        );
+        if (c12)
+            created++;
+        else
+            updated++;
+
+        var (sPro, c13) = await UpsertEditionAsync(
+            editionRepo,
+            unitOfWork,
+            name: "sports-pro",
+            displayNameEn: "Pro",
+            displayNameAr: "برو",
+            tagline: "Run the club like the pros",
+            description: "Facility booking, academy athlete management, and football intelligence with generous quotas.",
+            tierLevel: 1,
+            category: sportsCategory,
+            allowMonthly: true,
+            allowYearly: true,
+            allowLifetime: false,
+            allowTrial: true,
+            isSelfService: true,
+            isContactSalesOnly: false,
+            recommendationLabels: "[\"Most Popular\"]",
+            features: GetStandardFeatureValues(featureByName)
+        );
+        if (c13)
+            created++;
+        else
+            updated++;
+
+        var (sUltra, c14) = await UpsertEditionAsync(
+            editionRepo,
+            unitOfWork,
+            name: "sports-ultra",
+            displayNameEn: "Ultra",
+            displayNameAr: "الترا",
+            tagline: "Unlimited scale for multi-venue operators",
+            description: "Unlimited facilities, athletes, and evaluation templates across every venue and academy program.",
+            tierLevel: 2,
+            category: sportsCategory,
+            allowMonthly: true,
+            allowYearly: true,
+            allowLifetime: true,
+            allowTrial: false,
+            isSelfService: true,
+            isContactSalesOnly: false,
+            recommendationLabels: "[\"Best Value\"]",
+            features: GetEnterpriseFeatureValues(featureByName)
+        );
+        if (c14)
+            created++;
+        else
+            updated++;
+
+        var (sEnterprise, c15) = await UpsertEditionAsync(
+            editionRepo,
+            unitOfWork,
+            name: "sports-enterprise",
+            displayNameEn: "Enterprise",
+            displayNameAr: "المؤسسات المتميزة",
+            tagline: "Custom solutions for federations and multi-club groups",
+            description: "Fully customised — contact sales for a tailored package.",
+            tierLevel: 3,
+            category: sportsCategory,
+            allowMonthly: false,
+            allowYearly: false,
+            allowLifetime: false,
+            allowTrial: false,
+            isSelfService: false,
+            isContactSalesOnly: true,
+            recommendationLabels: null,
+            features: GetEnterpriseFeatureValues(featureByName)
+        );
+        if (c15)
+            created++;
+        else
+            updated++;
+
+        // Batch SaveChangesAsync to save all 12 editions and 1300+ features in a single
+        // roundtrip. This seeder is idempotent by design (upsert-by-stable-Name-key /
+        // upsert-by-EditionId+FeatureId) and runs on every app boot (EntitlementsStartupSeeder
+        // is an IHostedService — every `dotnet watch` restart re-runs it automatically), so
+        // two instances starting at once -- two replicas, a redeploy overlapping the outgoing
+        // instance's own boot seed, or a local watch restart overlapping a manual CLI reseed
+        // -- legitimately race on the same rows. Both sides are converging on the identical
+        // target values (BuildFeatures is a pure function of the same hardcoded catalog), so
+        // on a concurrency conflict the correct move is reload-and-retry (EF's documented
+        // pattern), not fail: the "conflict" is never a real edit being clobbered, only two
+        // writers reaching the same answer at the same time.
+        //
+        // maxAttempts=3 was measured insufficient: a slower concurrent writer can still be
+        // mid-batch on its OWN 1944-row pass, so each of our retries can land on a *different*
+        // still-uncommitted row and burn through a low attempt budget without ever catching up.
+        // A short backoff plus more headroom lets our retry land after the other writer's single
+        // SaveChangesAsync call (it's one batch too, not a per-row race) has fully settled.
+        const int maxAttempts = 8;
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                await unitOfWork.SaveChangesAsync();
+                break;
+            }
+            catch (Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException ex) when (attempt < maxAttempts)
+            {
+                logger.LogWarning(
+                    "EditionSeeder hit a concurrent-seed conflict on {Count} row(s) (attempt {Attempt}/{Max}) -- reloading and retrying",
+                    ex.Entries.Count, attempt, maxAttempts);
+                foreach (var entry in ex.Entries)
+                {
+                    // The other writer already committed this row (or removed it).
+                    // Refresh from the database: if it still exists, EF resets this same
+                    // tracked entry to Unchanged with the fresh DB values in place (no
+                    // detach, so no risk of it being rediscovered as a new Add via the
+                    // parent Edition's Features navigation on the next SaveChanges); if
+                    // it's gone, EF detaches it and the retry simply omits that command.
+                    await entry.ReloadAsync();
+                }
+                await Task.Delay(50 * attempt);
+            }
+        }
 
         // ── 5. Set FallbackEditionId (Pro/Ultra/Enterprise → Free within each category) ──
         await SetFallbackAsync(editionRepo, unitOfWork, gPro, gFree);
@@ -209,6 +556,12 @@ public static class EditionSeeder
         await SetFallbackAsync(editionRepo, unitOfWork, hPro, hFree);
         await SetFallbackAsync(editionRepo, unitOfWork, hUltra, hFree);
         await SetFallbackAsync(editionRepo, unitOfWork, hEnterprise, hFree);
+        await SetFallbackAsync(editionRepo, unitOfWork, sPro, sFree);
+        await SetFallbackAsync(editionRepo, unitOfWork, sUltra, sFree);
+        await SetFallbackAsync(editionRepo, unitOfWork, sEnterprise, sFree);
+
+        // Batch SaveChangesAsync after setting all fallback IDs
+        await unitOfWork.SaveChangesAsync();
 
         // ── 6. Upsert prices (Standard + Enterprise × 3 currencies × Monthly + Yearly) ──
         // Prices: keyed on (EditionId, Currency, BillingCycle) — upserted, not duplicated.
@@ -218,47 +571,215 @@ public static class EditionSeeder
         var pricedEditions = new[]
         {
             // General
-            (Edition: gPro,        Monthly_USD: 49m,  Yearly_USD: 490m,  Lifetime_USD: (decimal?)null, Monthly_EUR: 45m,  Yearly_EUR: 450m,  Lifetime_EUR: (decimal?)null, Monthly_SAR: 184m,  Yearly_SAR: 1840m,  Lifetime_SAR: (decimal?)null,  Monthly_EGP: 2490m,  Yearly_EGP: 24900m,  Lifetime_EGP: (decimal?)null),
-            (Edition: gUltra,      Monthly_USD: 99m,  Yearly_USD: 990m,  Lifetime_USD: 1990m,           Monthly_EUR: 89m,  Yearly_EUR: 890m,  Lifetime_EUR: 1790m,          Monthly_SAR: 371m,  Yearly_SAR: 3710m,  Lifetime_SAR: 7460m,           Monthly_EGP: 4990m,  Yearly_EGP: 49900m,  Lifetime_EGP: 99900m),
+            (
+                Edition: gPro,
+                Monthly_USD: 49m,
+                Yearly_USD: 490m,
+                Lifetime_USD: (decimal?)null,
+                Monthly_EUR: 45m,
+                Yearly_EUR: 450m,
+                Lifetime_EUR: (decimal?)null,
+                Monthly_SAR: 184m,
+                Yearly_SAR: 1840m,
+                Lifetime_SAR: (decimal?)null,
+                Monthly_EGP: 2490m,
+                Yearly_EGP: 24900m,
+                Lifetime_EGP: (decimal?)null
+            ),
+            (
+                Edition: gUltra,
+                Monthly_USD: 99m,
+                Yearly_USD: 990m,
+                Lifetime_USD: 1990m,
+                Monthly_EUR: 89m,
+                Yearly_EUR: 890m,
+                Lifetime_EUR: 1790m,
+                Monthly_SAR: 371m,
+                Yearly_SAR: 3710m,
+                Lifetime_SAR: 7460m,
+                Monthly_EGP: 4990m,
+                Yearly_EGP: 49900m,
+                Lifetime_EGP: 99900m
+            ),
             // ERP
-            (Edition: ePro,        Monthly_USD: 79m,  Yearly_USD: 790m,  Lifetime_USD: (decimal?)null, Monthly_EUR: 72m,  Yearly_EUR: 720m,  Lifetime_EUR: (decimal?)null, Monthly_SAR: 296m,  Yearly_SAR: 2960m,  Lifetime_SAR: (decimal?)null,  Monthly_EGP: 3990m,  Yearly_EGP: 39900m,  Lifetime_EGP: (decimal?)null),
-            (Edition: eUltra,      Monthly_USD: 149m, Yearly_USD: 1490m, Lifetime_USD: 2990m,           Monthly_EUR: 135m, Yearly_EUR: 1350m, Lifetime_EUR: 2700m,          Monthly_SAR: 559m,  Yearly_SAR: 5590m,  Lifetime_SAR: 11200m,          Monthly_EGP: 7490m,  Yearly_EGP: 74900m,  Lifetime_EGP: 149900m),
+            (
+                Edition: ePro,
+                Monthly_USD: 79m,
+                Yearly_USD: 790m,
+                Lifetime_USD: (decimal?)null,
+                Monthly_EUR: 72m,
+                Yearly_EUR: 720m,
+                Lifetime_EUR: (decimal?)null,
+                Monthly_SAR: 296m,
+                Yearly_SAR: 2960m,
+                Lifetime_SAR: (decimal?)null,
+                Monthly_EGP: 3990m,
+                Yearly_EGP: 39900m,
+                Lifetime_EGP: (decimal?)null
+            ),
+            (
+                Edition: eUltra,
+                Monthly_USD: 149m,
+                Yearly_USD: 1490m,
+                Lifetime_USD: 2990m,
+                Monthly_EUR: 135m,
+                Yearly_EUR: 1350m,
+                Lifetime_EUR: 2700m,
+                Monthly_SAR: 559m,
+                Yearly_SAR: 5590m,
+                Lifetime_SAR: 11200m,
+                Monthly_EGP: 7490m,
+                Yearly_EGP: 74900m,
+                Lifetime_EGP: 149900m
+            ),
             // Healthcare
-            (Edition: hPro,        Monthly_USD: 89m,  Yearly_USD: 890m,  Lifetime_USD: (decimal?)null, Monthly_EUR: 81m,  Yearly_EUR: 810m,  Lifetime_EUR: (decimal?)null, Monthly_SAR: 334m,  Yearly_SAR: 3340m,  Lifetime_SAR: (decimal?)null,  Monthly_EGP: 4490m,  Yearly_EGP: 44900m,  Lifetime_EGP: (decimal?)null),
-            (Edition: hUltra,      Monthly_USD: 169m, Yearly_USD: 1690m, Lifetime_USD: 3390m,           Monthly_EUR: 154m, Yearly_EUR: 1540m, Lifetime_EUR: 3080m,          Monthly_SAR: 634m,  Yearly_SAR: 6340m,  Lifetime_SAR: 12700m,          Monthly_EGP: 8490m,  Yearly_EGP: 84900m,  Lifetime_EGP: 169900m),
+            (
+                Edition: hPro,
+                Monthly_USD: 89m,
+                Yearly_USD: 890m,
+                Lifetime_USD: (decimal?)null,
+                Monthly_EUR: 81m,
+                Yearly_EUR: 810m,
+                Lifetime_EUR: (decimal?)null,
+                Monthly_SAR: 334m,
+                Yearly_SAR: 3340m,
+                Lifetime_SAR: (decimal?)null,
+                Monthly_EGP: 4490m,
+                Yearly_EGP: 44900m,
+                Lifetime_EGP: (decimal?)null
+            ),
+            (
+                Edition: hUltra,
+                Monthly_USD: 169m,
+                Yearly_USD: 1690m,
+                Lifetime_USD: 3390m,
+                Monthly_EUR: 154m,
+                Yearly_EUR: 1540m,
+                Lifetime_EUR: 3080m,
+                Monthly_SAR: 634m,
+                Yearly_SAR: 6340m,
+                Lifetime_SAR: 12700m,
+                Monthly_EGP: 8490m,
+                Yearly_EGP: 84900m,
+                Lifetime_EGP: 169900m
+            ),
+            // Sports
+            (
+                Edition: sPro,
+                Monthly_USD: 59m,
+                Yearly_USD: 590m,
+                Lifetime_USD: (decimal?)null,
+                Monthly_EUR: 54m,
+                Yearly_EUR: 540m,
+                Lifetime_EUR: (decimal?)null,
+                Monthly_SAR: 219m,
+                Yearly_SAR: 2190m,
+                Lifetime_SAR: (decimal?)null,
+                Monthly_EGP: 2990m,
+                Yearly_EGP: 29900m,
+                Lifetime_EGP: (decimal?)null
+            ),
+            (
+                Edition: sUltra,
+                Monthly_USD: 119m,
+                Yearly_USD: 1190m,
+                Lifetime_USD: 2390m,
+                Monthly_EUR: 109m,
+                Yearly_EUR: 1090m,
+                Lifetime_EUR: 2190m,
+                Monthly_SAR: 446m,
+                Yearly_SAR: 4460m,
+                Lifetime_SAR: 8920m,
+                Monthly_EGP: 5990m,
+                Yearly_EGP: 59900m,
+                Lifetime_EGP: 119900m
+            ),
         };
 
-        foreach (var (edition, mUSD, yUSD, lUSD, mEUR, yEUR, lEUR, mSAR, ySAR, lSAR, mEGP, yEGP, lEGP) in pricedEditions)
+        foreach (
+            var (
+                edition,
+                mUSD,
+                yUSD,
+                lUSD,
+                mEUR,
+                yEUR,
+                lEUR,
+                mSAR,
+                ySAR,
+                lSAR,
+                mEGP,
+                yEGP,
+                lEGP
+            ) in pricedEditions
+        )
         {
-            await priceRepo.UpsertAsync(MakePrice(edition.Id, Currency.USD, BillingCycle.Monthly, mUSD));
-            await priceRepo.UpsertAsync(MakePrice(edition.Id, Currency.USD, BillingCycle.Yearly, yUSD));
-            await priceRepo.UpsertAsync(MakePrice(edition.Id, Currency.EUR, BillingCycle.Monthly, mEUR));
-            await priceRepo.UpsertAsync(MakePrice(edition.Id, Currency.EUR, BillingCycle.Yearly, yEUR));
-            await priceRepo.UpsertAsync(MakePrice(edition.Id, Currency.SAR, BillingCycle.Monthly, mSAR));
-            await priceRepo.UpsertAsync(MakePrice(edition.Id, Currency.SAR, BillingCycle.Yearly, ySAR));
-            await priceRepo.UpsertAsync(MakePrice(edition.Id, Currency.EGP, BillingCycle.Monthly, mEGP));
-            await priceRepo.UpsertAsync(MakePrice(edition.Id, Currency.EGP, BillingCycle.Yearly, yEGP));
-            if (lUSD.HasValue) await priceRepo.UpsertAsync(MakePrice(edition.Id, Currency.USD, BillingCycle.Lifetime, lUSD.Value));
-            if (lEUR.HasValue) await priceRepo.UpsertAsync(MakePrice(edition.Id, Currency.EUR, BillingCycle.Lifetime, lEUR.Value));
-            if (lSAR.HasValue) await priceRepo.UpsertAsync(MakePrice(edition.Id, Currency.SAR, BillingCycle.Lifetime, lSAR.Value));
-            if (lEGP.HasValue) await priceRepo.UpsertAsync(MakePrice(edition.Id, Currency.EGP, BillingCycle.Lifetime, lEGP.Value));
+            await priceRepo.UpsertAsync(
+                MakePrice(edition.Id, Currency.USD, BillingCycle.Monthly, mUSD)
+            );
+            await priceRepo.UpsertAsync(
+                MakePrice(edition.Id, Currency.USD, BillingCycle.Yearly, yUSD)
+            );
+            await priceRepo.UpsertAsync(
+                MakePrice(edition.Id, Currency.EUR, BillingCycle.Monthly, mEUR)
+            );
+            await priceRepo.UpsertAsync(
+                MakePrice(edition.Id, Currency.EUR, BillingCycle.Yearly, yEUR)
+            );
+            await priceRepo.UpsertAsync(
+                MakePrice(edition.Id, Currency.SAR, BillingCycle.Monthly, mSAR)
+            );
+            await priceRepo.UpsertAsync(
+                MakePrice(edition.Id, Currency.SAR, BillingCycle.Yearly, ySAR)
+            );
+            await priceRepo.UpsertAsync(
+                MakePrice(edition.Id, Currency.EGP, BillingCycle.Monthly, mEGP)
+            );
+            await priceRepo.UpsertAsync(
+                MakePrice(edition.Id, Currency.EGP, BillingCycle.Yearly, yEGP)
+            );
+            if (lUSD.HasValue)
+                await priceRepo.UpsertAsync(
+                    MakePrice(edition.Id, Currency.USD, BillingCycle.Lifetime, lUSD.Value)
+                );
+            if (lEUR.HasValue)
+                await priceRepo.UpsertAsync(
+                    MakePrice(edition.Id, Currency.EUR, BillingCycle.Lifetime, lEUR.Value)
+                );
+            if (lSAR.HasValue)
+                await priceRepo.UpsertAsync(
+                    MakePrice(edition.Id, Currency.SAR, BillingCycle.Lifetime, lSAR.Value)
+                );
+            if (lEGP.HasValue)
+                await priceRepo.UpsertAsync(
+                    MakePrice(edition.Id, Currency.EGP, BillingCycle.Lifetime, lEGP.Value)
+                );
         }
 
         await unitOfWork.SaveChangesAsync();
 
         logger.LogInformation(
-            "EditionSeeder: complete — {Created} created, {Updated} updated (12 editions across 3 categories). " +
-            "General: Free/Pro/Ultra/Enterprise; ERP: Free/Pro/Ultra/Enterprise; Healthcare: Free/Pro/Ultra/Enterprise. " +
-            "Prices seeded: USD, EUR, SAR, EGP (strategic hand-set).",
-            created, updated);
+            "EditionSeeder: complete — {Created} created, {Updated} updated (16 editions across 4 categories). "
+                + "General: Free/Pro/Ultra/Enterprise; ERP: Free/Pro/Ultra/Enterprise; Healthcare: Free/Pro/Ultra/Enterprise; "
+                + "Sports: Free/Pro/Ultra/Enterprise. "
+                + "Prices seeded: USD, EUR, SAR, EGP (strategic hand-set).",
+            created,
+            updated
+        );
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
     private static async Task<EditionCategory> UpsertCategoryAsync(
         IEditionCategoryRepository repo,
-        string name, string displayNameEn, string displayNameAr,
-        string iconKey, string description, string? descriptionAr, int sortOrder)
+        string name,
+        string displayNameEn,
+        string displayNameAr,
+        string iconKey,
+        string description,
+        string? descriptionAr,
+        int sortOrder
+    )
     {
         var existing = await repo.GetByNameAsync(name);
         if (existing is not null)
@@ -295,7 +816,8 @@ public static class EditionSeeder
     private static async Task RetireLegacyEditionsAsync(
         IEditionRepository repo,
         IEntitlementsUnitOfWork unitOfWork,
-        ILogger logger)
+        ILogger logger
+    )
     {
         // Legacy keys: pre-redesign editions with single-word names
         string[] legacyNames = ["Free", "Standard", "Enterprise"];
@@ -308,7 +830,11 @@ public static class EditionSeeder
                 edition.IsRetired = true;
                 edition.IsSelfServiceEnabled = false;
                 repo.Update(edition);
-                logger.LogInformation("EditionSeeder: Retired legacy edition '{Name}' (Id={Id})", name, edition.Id);
+                logger.LogInformation(
+                    "EditionSeeder: Retired legacy edition '{Name}' (Id={Id})",
+                    name,
+                    edition.Id
+                );
             }
         }
         await unitOfWork.SaveChangesAsync();
@@ -317,13 +843,23 @@ public static class EditionSeeder
     private static async Task<(Edition Edition, bool WasCreated)> UpsertEditionAsync(
         IEditionRepository repo,
         IEntitlementsUnitOfWork unitOfWork,
-        string name, string displayNameEn, string displayNameAr,
-        string tagline, string description,
-        int tierLevel, EditionCategory category,
-        bool allowMonthly, bool allowYearly, bool allowLifetime, bool allowTrial,
-        bool isSelfService, bool isContactSalesOnly,
+        string name,
+        string displayNameEn,
+        string displayNameAr,
+        string tagline,
+        string description,
+        int tierLevel,
+        EditionCategory category,
+        bool allowMonthly,
+        bool allowYearly,
+        bool allowLifetime,
+        bool allowTrial,
+        bool isSelfService,
+        bool isContactSalesOnly,
         string? recommendationLabels,
-        List<EditionFeature> features)
+        List<EditionFeature> features,
+        bool isRetired = false
+    )
     {
         // Use tracked FindAsync by exact name so EF Core tracks the returned instance,
         // preventing tracking conflict exceptions when navigation properties like FallbackEdition are updated.
@@ -345,16 +881,51 @@ public static class EditionSeeder
             existing.TrialDurationDays = allowTrial ? 14 : 0;
             existing.IsSelfServiceEnabled = isSelfService;
             existing.IsContactSalesOnly = isContactSalesOnly;
-            existing.IsRetired = false;   // Re-activate if it was accidentally retired
+            existing.IsRetired = isRetired; // Apply the retired state
             existing.RecommendationLabels = recommendationLabels;
             existing.EditionCategoryId = category.Id;
             repo.Update(existing);
+
+            // Sync Features: without this, an edition that already exists never receives
+            // Feature/quota keys registered after it was first seeded (e.g. a module whose
+            // IModuleFeatureProvider was only just wired into DI) -- the `features` list
+            // built by BuildFeatures(...) above was previously discarded entirely on this
+            // branch. Reload a tracked copy with Features eager-loaded: the plain
+            // FindAsync(...) used to obtain `existing` does not include the collection
+            // (no lazy-loading proxies are configured), so `existing.Features` cannot be
+            // trusted for this comparison. Only adds rows missing a FeatureId or refreshes
+            // values on rows that already exist -- never removes a row, so a manually
+            // removed admin override is never silently resurrected or destroyed by a
+            // routine reseed.
+            var tracked = await repo.GetWithFeaturesTrackedAsync(existing.Id) ?? existing;
+            var existingFeaturesByFeatureId = tracked.Features
+                .Where(ef => !ef.IsDeleted)
+                .ToDictionary(ef => ef.FeatureId);
+
+            foreach (var feature in features)
+            {
+                if (existingFeaturesByFeatureId.TryGetValue(feature.FeatureId, out var existingFeature))
+                {
+                    existingFeature.Value = feature.Value;
+                    existingFeature.DisplayLabelEn = feature.DisplayLabelEn;
+                    existingFeature.DisplayLabelAr = feature.DisplayLabelAr;
+                    existingFeature.IsHighlight = feature.IsHighlight;
+                    existingFeature.HighlightOrder = feature.HighlightOrder;
+                }
+                else
+                {
+                    feature.EditionId = tracked.Id;
+                    tracked.Features.Add(feature);
+                }
+            }
+
             return (existing, false);
         }
 
         // Create new edition
         var id = Guid.NewGuid();
-        foreach (var f in features) f.EditionId = id;
+        foreach (var f in features)
+            f.EditionId = id;
 
         var edition = new Edition
         {
@@ -373,7 +944,7 @@ public static class EditionSeeder
             TrialIsFree = true,
             TrialDiscountPercent = 100,
             IsSystem = true,
-            IsRetired = false,
+            IsRetired = isRetired,
             IsSelfServiceEnabled = isSelfService,
             IsContactSalesOnly = isContactSalesOnly,
             RecommendationLabels = recommendationLabels,
@@ -381,7 +952,7 @@ public static class EditionSeeder
             Features = features,
         };
         await repo.AddAsync(edition);
-        await unitOfWork.SaveChangesAsync();
+        // SaveChangesAsync is deferred to the batch level in SeedAsync to avoid sequential network roundtrips
         return (edition, true);
     }
 
@@ -389,15 +960,22 @@ public static class EditionSeeder
         IEditionRepository repo,
         IEntitlementsUnitOfWork unitOfWork,
         Edition edition,
-        Edition fallback)
+        Edition fallback
+    )
     {
-        if (edition.FallbackEditionId == fallback.Id) return;   // Already set
+        if (edition.FallbackEditionId == fallback.Id)
+            return; // Already set
         edition.FallbackEditionId = fallback.Id;
         repo.Update(edition);
-        await unitOfWork.SaveChangesAsync();
+        // SaveChangesAsync is deferred to the batch level in SeedAsync
     }
 
-    private static EditionPrice MakePrice(Guid editionId, Currency currency, BillingCycle cycle, decimal amount) =>
+    private static EditionPrice MakePrice(
+        Guid editionId,
+        Currency currency,
+        BillingCycle cycle,
+        decimal amount
+    ) =>
         new()
         {
             Id = Guid.NewGuid(),
@@ -412,13 +990,15 @@ public static class EditionSeeder
     // ERP editions currently reuse the General tier feature sets.
     // When real ERP modules are implemented, add module-specific overrides here.
 
-    private static List<EditionFeature> GetErpFreeFeatureValues(Dictionary<string, Feature> features)
+    public static List<EditionFeature> GetErpFreeFeatureValues(Dictionary<string, Feature> features)
     {
         var values = GetFreeFeatureOverrides();
         return BuildFeatures(features, values);
     }
 
-    private static List<EditionFeature> GetErpStandardFeatureValues(Dictionary<string, Feature> features)
+    public static List<EditionFeature> GetErpStandardFeatureValues(
+        Dictionary<string, Feature> features
+    )
     {
         var values = GetStandardFeatureOverrides();
         var labels = GetStandardDisplayLabels();
@@ -426,12 +1006,11 @@ public static class EditionSeeder
         return BuildFeatures(features, values, labels, highlights);
     }
 
-
     // ═══════════════════════════════════════════════════════════════════════
     //  FREE TIER  —  Limited modules, low quotas, no advanced security
     // ═══════════════════════════════════════════════════════════════════════
 
-    private static List<EditionFeature> GetFreeFeatureValues(Dictionary<string, Feature> features)
+    public static List<EditionFeature> GetFreeFeatureValues(Dictionary<string, Feature> features)
     {
         var values = new Dictionary<string, string>
         {
@@ -524,8 +1103,33 @@ public static class EditionSeeder
             ["Communication.ManualEmails.MaxPerDay"] = "0",
             ["Communication.BulkEmails.Enabled"] = "false",
             ["Communication.Notifications.Enabled"] = "false",
-            ["Communication.Webhooks.Enabled"] = "false",
-            ["Communication.Webhooks.MaxPerTenant"] = "0",
+            ["Integrations.Access"] = "false",
+            ["Integrations.Enabled"] = "false",
+            ["Integrations.Webhooks.Enabled"] = "false",
+            ["Integrations.Webhooks.MaxPerTenant"] = "0",
+            ["Integrations.ApiKeys.Enabled"] = "false",
+            ["Integrations.ApiKeys.MaxPerTenant"] = "0",
+            ["Hrms.Staff.MaxPerTenant"] = "0",
+            ["OrganizationCore.Branches.MaxPerTenant"] = "0",
+            ["OrganizationCore.Departments.MaxPerTenant"] = "0",
+            ["OrganizationCore.Teams.MaxPerTenant"] = "0",
+            ["PartyKernel.Parties.MaxPerTenant"] = "0",
+            ["CustomFields.Fields.MaxPerTenant"] = "0",
+            ["WorkManagement.Tasks.MaxPerTenant"] = "0",
+            ["Analytics.Dashboards.MaxPerTenant"] = "0",
+
+            // ── Sports Operations Packs (all off for free) ──
+            ["Venue.Enabled"] = "false",
+            ["Venue.MaxFacilities"] = "0",
+            ["Venue.MaxBookableResources"] = "0",
+            ["Venue.MaxReservationsPerMonth"] = "0",
+            ["Academy.Enabled"] = "false",
+            ["Academy.MaxAthletes"] = "0",
+            ["Academy.MaxPrograms"] = "0",
+            ["Academy.MaxTrainingGroups"] = "0",
+            ["FootballIntelligence.Enabled"] = "false",
+            ["FootballIntelligence.MaxEvaluationTemplates"] = "0",
+            ["FootballIntelligence.MaxActivePositionTrials"] = "0",
 
             // ── Media (off) ──
             ["Media.Enabled"] = "false",
@@ -553,7 +1157,6 @@ public static class EditionSeeder
             ["Entitlements.UserSubscriptions.Enabled"] = "false",
             ["Entitlements.UserSubscriptions.MaxPerTenant"] = "0",
 
-            /*
             // ── Plugins (all off for free) ──
             ["Plugins.Enabled"] = "false",
             ["Plugins.MaxInstalled"] = "0",
@@ -561,13 +1164,16 @@ public static class EditionSeeder
             ["Plugins.MarketplaceBrowse"] = "false",
             ["Plugins.MarketplaceInstall"] = "false",
             ["Plugins.CustomDevelop"] = "false",
+            // F-09: deferred quota keys — literal 0 (not a real limit) while Plugins.Enabled is false.
+            ["Plugins.MaxApiCallsPerMinute"] = "0",
+            ["Plugins.DataStoreSizeBytes"] = "0",
 
             // ── Marketplace (all off for free) ──
             ["Marketplace.Enabled"] = "false",
             ["Marketplace.SubmitApps"] = "false",
             ["Marketplace.Monetization"] = "false",
             ["Marketplace.MaxListings"] = "0",
-            */
+            ["Marketplace.CommissionRatePercent"] = "-1",
 
             // ── Compliance (Legally required — enabled for all tiers) ──
             ["Compliance.Enabled"] = "true",
@@ -583,6 +1189,25 @@ public static class EditionSeeder
             ["Compliance.AutoDsrExecution.Enabled"] = "true",
             ["Compliance.ConsentExpiry.Enabled"] = "true",
 
+            // Explicit disabled values prevent provider additions from silently inheriting defaults.
+            ["Hrms.Access"] = "false",
+            ["Hrms.Enabled"] = "false",
+            ["OrganizationCore.Access"] = "false",
+            ["OrganizationCore.Enabled"] = "false",
+            ["PartyKernel.Access"] = "false",
+            ["PartyKernel.Enabled"] = "false",
+            ["CustomFields.Access"] = "false",
+            ["CustomFields.Enabled"] = "false",
+            ["WorkManagement.Access"] = "false",
+            ["WorkManagement.Enabled"] = "false",
+            ["Analytics.Access"] = "false",
+            ["Analytics.Enabled"] = "false",
+            ["Compliance.AuditTrail.Enabled"] = "false",
+            ["Compliance.DataRetention.Enabled"] = "false",
+            ["Compliance.DataSubjectRequests.Enabled"] = "false",
+            ["Entitlements.Bundles.Enabled"] = "false",
+            ["Entitlements.OnboardingEngine.Enabled"] = "false",
+            ["Marketplace.Reviews"] = "false",
         };
 
         var labels = new Dictionary<string, (string En, string Ar)>
@@ -607,7 +1232,7 @@ public static class EditionSeeder
     //  STANDARD TIER  —  Most modules enabled, moderate quotas, core security
     // ═══════════════════════════════════════════════════════════════════════
 
-    private static List<EditionFeature> GetStandardFeatureValues(
+    public static List<EditionFeature> GetStandardFeatureValues(
         Dictionary<string, Feature> features
     )
     {
@@ -702,8 +1327,33 @@ public static class EditionSeeder
             ["Communication.ManualEmails.MaxPerDay"] = "100",
             ["Communication.BulkEmails.Enabled"] = "true",
             ["Communication.Notifications.Enabled"] = "true",
-            ["Communication.Webhooks.Enabled"] = "true",
-            ["Communication.Webhooks.MaxPerTenant"] = "10",
+            ["Integrations.Access"] = "true",
+            ["Integrations.Enabled"] = "true",
+            ["Integrations.Webhooks.Enabled"] = "true",
+            ["Integrations.Webhooks.MaxPerTenant"] = "10",
+            ["Integrations.ApiKeys.Enabled"] = "true",
+            ["Integrations.ApiKeys.MaxPerTenant"] = "10",
+            ["Hrms.Staff.MaxPerTenant"] = "50",
+            ["OrganizationCore.Branches.MaxPerTenant"] = "5",
+            ["OrganizationCore.Departments.MaxPerTenant"] = "10",
+            ["OrganizationCore.Teams.MaxPerTenant"] = "20",
+            ["PartyKernel.Parties.MaxPerTenant"] = "500",
+            ["CustomFields.Fields.MaxPerTenant"] = "10",
+            ["WorkManagement.Tasks.MaxPerTenant"] = "200",
+            ["Analytics.Dashboards.MaxPerTenant"] = "5",
+
+            // ── Sports Operations Packs (Standard tier) ──
+            ["Venue.Enabled"] = "true",
+            ["Venue.MaxFacilities"] = "2",
+            ["Venue.MaxBookableResources"] = "10",
+            ["Venue.MaxReservationsPerMonth"] = "500",
+            ["Academy.Enabled"] = "true",
+            ["Academy.MaxAthletes"] = "200",
+            ["Academy.MaxPrograms"] = "5",
+            ["Academy.MaxTrainingGroups"] = "10",
+            ["FootballIntelligence.Enabled"] = "true",
+            ["FootballIntelligence.MaxEvaluationTemplates"] = "5",
+            ["FootballIntelligence.MaxActivePositionTrials"] = "10",
 
             // ── Media ──
             ["Media.Enabled"] = "true",
@@ -731,7 +1381,6 @@ public static class EditionSeeder
             ["Entitlements.UserSubscriptions.Enabled"] = "true",
             ["Entitlements.UserSubscriptions.MaxPerTenant"] = "100",
 
-            /*
             // ── Plugins (browse + install enabled; custom develop locked to Enterprise) ──
             ["Plugins.Enabled"] = "true",
             ["Plugins.MaxInstalled"] = "5",
@@ -739,20 +1388,23 @@ public static class EditionSeeder
             ["Plugins.MarketplaceBrowse"] = "true",
             ["Plugins.MarketplaceInstall"] = "true",
             ["Plugins.CustomDevelop"] = "false",
+            // F-09: deferred quota keys — literal 0 (not a real limit); Plugins remains business-deferred.
+            ["Plugins.MaxApiCallsPerMinute"] = "0",
+            ["Plugins.DataStoreSizeBytes"] = "0",
 
             // ── Marketplace (off for Standard — vendors must be Enterprise) ──
             ["Marketplace.Enabled"] = "false",
             ["Marketplace.SubmitApps"] = "false",
             ["Marketplace.Monetization"] = "false",
             ["Marketplace.MaxListings"] = "0",
-            */
+            ["Marketplace.CommissionRatePercent"] = "-1",
 
             // ── Compliance (Legally required — enabled for all tiers) ──
             ["Compliance.Enabled"] = "true",
             ["Compliance.ConsentManagement.Enabled"] = "true",
             ["Compliance.Dsr.Enabled"] = "true",
             ["Compliance.Dsr.MaxActivePerTenant"] = "-1",
-            ["Compliance.Dsr.SlaHours"] = "168",  // 7-day SLA for Standard
+            ["Compliance.Dsr.SlaHours"] = "168", // 7-day SLA for Standard
             ["Compliance.Retention.Enabled"] = "true",
             ["Compliance.DataInventory.Enabled"] = "true",
             ["Compliance.Reports.Enabled"] = "true",
@@ -761,6 +1413,25 @@ public static class EditionSeeder
             ["Compliance.AutoDsrExecution.Enabled"] = "true",
             ["Compliance.ConsentExpiry.Enabled"] = "true",
 
+            // Explicit values for the horizontal foundation modules.
+            ["Hrms.Access"] = "true",
+            ["Hrms.Enabled"] = "true",
+            ["OrganizationCore.Access"] = "true",
+            ["OrganizationCore.Enabled"] = "true",
+            ["PartyKernel.Access"] = "true",
+            ["PartyKernel.Enabled"] = "true",
+            ["CustomFields.Access"] = "true",
+            ["CustomFields.Enabled"] = "true",
+            ["WorkManagement.Access"] = "true",
+            ["WorkManagement.Enabled"] = "true",
+            ["Analytics.Access"] = "true",
+            ["Analytics.Enabled"] = "true",
+            ["Compliance.AuditTrail.Enabled"] = "true",
+            ["Compliance.DataRetention.Enabled"] = "true",
+            ["Compliance.DataSubjectRequests.Enabled"] = "true",
+            ["Entitlements.Bundles.Enabled"] = "false",
+            ["Entitlements.OnboardingEngine.Enabled"] = "true",
+            ["Marketplace.Reviews"] = "false",
         };
 
         var labels = new Dictionary<string, (string En, string Ar)>
@@ -785,7 +1456,7 @@ public static class EditionSeeder
     //  ENTERPRISE TIER  —  Everything enabled, unlimited quotas, all security
     // ═══════════════════════════════════════════════════════════════════════
 
-    private static List<EditionFeature> GetEnterpriseFeatureValues(
+    public static List<EditionFeature> GetEnterpriseFeatureValues(
         Dictionary<string, Feature> features
     )
     {
@@ -880,8 +1551,8 @@ public static class EditionSeeder
             ["Communication.ManualEmails.MaxPerDay"] = "-1",
             ["Communication.BulkEmails.Enabled"] = "true",
             ["Communication.Notifications.Enabled"] = "true",
-            ["Communication.Webhooks.Enabled"] = "true",
-            ["Communication.Webhooks.MaxPerTenant"] = "-1",
+            ["Integrations.Webhooks.Enabled"] = "true",
+            ["Integrations.Webhooks.MaxPerTenant"] = "-1",
 
             // ── Media ──
             ["Media.Enabled"] = "true",
@@ -909,7 +1580,6 @@ public static class EditionSeeder
             ["Entitlements.UserSubscriptions.Enabled"] = "true",
             ["Entitlements.UserSubscriptions.MaxPerTenant"] = "-1",
 
-            /*
             // ── Plugins (everything enabled, unlimited installs) ──
             ["Plugins.Enabled"] = "true",
             ["Plugins.MaxInstalled"] = "-1",
@@ -917,20 +1587,65 @@ public static class EditionSeeder
             ["Plugins.MarketplaceBrowse"] = "true",
             ["Plugins.MarketplaceInstall"] = "true",
             ["Plugins.CustomDevelop"] = "true",
+            // F-09: deferred quota keys — literal 0 (not a real limit); Plugins/Marketplace remain business-deferred.
+            ["Plugins.MaxApiCallsPerMinute"] = "0",
+            ["Plugins.DataStoreSizeBytes"] = "0",
 
             // ── Marketplace (fully unlocked — Enterprise can be vendors) ──
             ["Marketplace.Enabled"] = "true",
             ["Marketplace.SubmitApps"] = "true",
             ["Marketplace.Monetization"] = "true",
             ["Marketplace.MaxListings"] = "-1",
-            */
+            // Enterprise is currently the only tier that can vendor on the marketplace at
+            // all (SubmitApps is false everywhere else) -- give the one tier that can
+            // actually sell the best rate, matching the "-1 unlimited" treatment everything
+            // else gets at this tier. 0 = platform takes no cut from Enterprise vendors.
+            ["Marketplace.CommissionRatePercent"] = "0",
+
+            ["Integrations.Access"] = "true",
+            ["Integrations.Enabled"] = "true",
+            ["Integrations.ApiKeys.Enabled"] = "true",
+            ["Integrations.ApiKeys.MaxPerTenant"] = "-1",
+            ["Hrms.Access"] = "true",
+            ["Hrms.Enabled"] = "true",
+            ["WorkManagement.Access"] = "true",
+            ["WorkManagement.Enabled"] = "true",
+            ["CustomFields.Access"] = "true",
+            ["CustomFields.Enabled"] = "true",
+            ["OrganizationCore.Access"] = "true",
+            ["OrganizationCore.Enabled"] = "true",
+            ["PartyKernel.Access"] = "true",
+            ["PartyKernel.Enabled"] = "true",
+            ["Analytics.Access"] = "true",
+            ["Analytics.Enabled"] = "true",
+            ["Hrms.Staff.MaxPerTenant"] = "-1",
+            ["OrganizationCore.Branches.MaxPerTenant"] = "-1",
+            ["OrganizationCore.Departments.MaxPerTenant"] = "-1",
+            ["OrganizationCore.Teams.MaxPerTenant"] = "-1",
+            ["PartyKernel.Parties.MaxPerTenant"] = "-1",
+            ["CustomFields.Fields.MaxPerTenant"] = "-1",
+            ["WorkManagement.Tasks.MaxPerTenant"] = "-1",
+            ["Analytics.Dashboards.MaxPerTenant"] = "-1",
+
+            // ── Sports Operations Packs (Enterprise tier) ──
+            ["Venue.Enabled"] = "true",
+            ["Venue.MaxFacilities"] = "-1",
+            ["Venue.MaxBookableResources"] = "-1",
+            ["Venue.MaxReservationsPerMonth"] = "-1",
+            ["Academy.Enabled"] = "true",
+            ["Academy.MaxAthletes"] = "-1",
+            ["Academy.MaxPrograms"] = "-1",
+            ["Academy.MaxTrainingGroups"] = "-1",
+            ["FootballIntelligence.Enabled"] = "true",
+            ["FootballIntelligence.MaxEvaluationTemplates"] = "-1",
+            ["FootballIntelligence.MaxActivePositionTrials"] = "-1",
 
             // ── Compliance (Legally required — enabled for all tiers) ──
             ["Compliance.Enabled"] = "true",
             ["Compliance.ConsentManagement.Enabled"] = "true",
             ["Compliance.Dsr.Enabled"] = "true",
             ["Compliance.Dsr.MaxActivePerTenant"] = "-1",
-            ["Compliance.Dsr.SlaHours"] = "72",  // 3-day SLA for Enterprise
+            ["Compliance.Dsr.SlaHours"] = "72", // 3-day SLA for Enterprise
             ["Compliance.Retention.Enabled"] = "true",
             ["Compliance.DataInventory.Enabled"] = "true",
             ["Compliance.Reports.Enabled"] = "true",
@@ -938,7 +1653,14 @@ public static class EditionSeeder
             ["Compliance.Regulations.MaxPerTenant"] = "-1",
             ["Compliance.AutoDsrExecution.Enabled"] = "true",
             ["Compliance.ConsentExpiry.Enabled"] = "true",
+            ["Compliance.AuditTrail.Enabled"] = "true",
+            ["Compliance.DataRetention.Enabled"] = "true",
+            ["Compliance.DataSubjectRequests.Enabled"] = "true",
 
+            // ── Entitlements & Marketplace Additions ──
+            ["Entitlements.Bundles.Enabled"] = "true",
+            ["Entitlements.OnboardingEngine.Enabled"] = "true",
+            ["Marketplace.Reviews"] = "true",
         };
 
         var labels = new Dictionary<string, (string En, string Ar)>
@@ -1037,8 +1759,8 @@ public static class EditionSeeder
             ["Communication.ManualEmails.MaxPerDay"] = "0",
             ["Communication.BulkEmails.Enabled"] = "false",
             ["Communication.Notifications.Enabled"] = "false",
-            ["Communication.Webhooks.Enabled"] = "false",
-            ["Communication.Webhooks.MaxPerTenant"] = "0",
+            ["Integrations.Webhooks.Enabled"] = "false",
+            ["Integrations.Webhooks.MaxPerTenant"] = "0",
             ["Media.Enabled"] = "false",
             ["Media.MaxStorageMB"] = "0",
             ["Media.MaxFileSizeMB"] = "0",
@@ -1060,18 +1782,44 @@ public static class EditionSeeder
             ["Entitlements.TenantPlans.MaxPerTenant"] = "0",
             ["Entitlements.UserSubscriptions.Enabled"] = "false",
             ["Entitlements.UserSubscriptions.MaxPerTenant"] = "0",
-            /*
             ["Plugins.Enabled"] = "false",
             ["Plugins.MaxInstalled"] = "0",
             ["Plugins.Tier1Access"] = "false",
             ["Plugins.MarketplaceBrowse"] = "false",
             ["Plugins.MarketplaceInstall"] = "false",
             ["Plugins.CustomDevelop"] = "false",
+            ["Plugins.MaxApiCallsPerMinute"] = "0",
+            ["Plugins.DataStoreSizeBytes"] = "0",
             ["Marketplace.Enabled"] = "false",
             ["Marketplace.SubmitApps"] = "false",
             ["Marketplace.Monetization"] = "false",
             ["Marketplace.MaxListings"] = "0",
-            */
+            ["Marketplace.CommissionRatePercent"] = "-1",
+            ["Integrations.Access"] = "false",
+            ["Integrations.Enabled"] = "false",
+            ["Hrms.Access"] = "false",
+            ["Hrms.Enabled"] = "false",
+            ["WorkManagement.Access"] = "false",
+            ["WorkManagement.Enabled"] = "false",
+            ["CustomFields.Access"] = "false",
+            ["CustomFields.Enabled"] = "false",
+            ["OrganizationCore.Access"] = "false",
+            ["OrganizationCore.Enabled"] = "false",
+            ["PartyKernel.Access"] = "false",
+            ["PartyKernel.Enabled"] = "false",
+            ["Analytics.Access"] = "false",
+            ["Analytics.Enabled"] = "false",
+            ["Integrations.ApiKeys.MaxPerTenant"] = "0",
+            ["Integrations.ApiKeys.Enabled"] = "false",
+            ["Hrms.Staff.MaxPerTenant"] = "0",
+            ["OrganizationCore.Branches.MaxPerTenant"] = "0",
+            ["OrganizationCore.Departments.MaxPerTenant"] = "0",
+            ["OrganizationCore.Teams.MaxPerTenant"] = "0",
+            ["PartyKernel.Parties.MaxPerTenant"] = "0",
+            ["CustomFields.Fields.MaxPerTenant"] = "0",
+            ["WorkManagement.Tasks.MaxPerTenant"] = "0",
+            ["Analytics.Dashboards.MaxPerTenant"] = "0",
+
             ["Compliance.Enabled"] = "true",
             ["Compliance.ConsentManagement.Enabled"] = "true",
             ["Compliance.Dsr.Enabled"] = "true",
@@ -1084,6 +1832,24 @@ public static class EditionSeeder
             ["Compliance.Regulations.MaxPerTenant"] = "-1",
             ["Compliance.AutoDsrExecution.Enabled"] = "true",
             ["Compliance.ConsentExpiry.Enabled"] = "true",
+            ["Compliance.AuditTrail.Enabled"] = "false",
+            ["Compliance.DataRetention.Enabled"] = "false",
+            ["Compliance.DataSubjectRequests.Enabled"] = "false",
+            ["Entitlements.Bundles.Enabled"] = "false",
+            ["Entitlements.OnboardingEngine.Enabled"] = "false",
+            ["Marketplace.Reviews"] = "false",
+            // Sports Operations packs are intentionally unavailable in the ERP category.
+            ["Venue.Enabled"] = "false",
+            ["Venue.MaxFacilities"] = "0",
+            ["Venue.MaxBookableResources"] = "0",
+            ["Venue.MaxReservationsPerMonth"] = "0",
+            ["Academy.Enabled"] = "false",
+            ["Academy.MaxAthletes"] = "0",
+            ["Academy.MaxPrograms"] = "0",
+            ["Academy.MaxTrainingGroups"] = "0",
+            ["FootballIntelligence.Enabled"] = "false",
+            ["FootballIntelligence.MaxEvaluationTemplates"] = "0",
+            ["FootballIntelligence.MaxActivePositionTrials"] = "0",
         };
     }
 
@@ -1165,8 +1931,8 @@ public static class EditionSeeder
             ["Communication.ManualEmails.MaxPerDay"] = "500",
             ["Communication.BulkEmails.Enabled"] = "true",
             ["Communication.Notifications.Enabled"] = "true",
-            ["Communication.Webhooks.Enabled"] = "true",
-            ["Communication.Webhooks.MaxPerTenant"] = "5",
+            ["Integrations.Webhooks.Enabled"] = "true",
+            ["Integrations.Webhooks.MaxPerTenant"] = "5",
             ["Media.Enabled"] = "true",
             ["Media.MaxStorageMB"] = "10240",
             ["Media.MaxFileSizeMB"] = "50",
@@ -1188,18 +1954,44 @@ public static class EditionSeeder
             ["Entitlements.TenantPlans.MaxPerTenant"] = "0",
             ["Entitlements.UserSubscriptions.Enabled"] = "false",
             ["Entitlements.UserSubscriptions.MaxPerTenant"] = "0",
-            /*
             ["Plugins.Enabled"] = "true",
             ["Plugins.MaxInstalled"] = "5",
             ["Plugins.Tier1Access"] = "true",
             ["Plugins.MarketplaceBrowse"] = "true",
             ["Plugins.MarketplaceInstall"] = "true",
             ["Plugins.CustomDevelop"] = "false",
+            ["Plugins.MaxApiCallsPerMinute"] = "0",
+            ["Plugins.DataStoreSizeBytes"] = "0",
             ["Marketplace.Enabled"] = "true",
             ["Marketplace.SubmitApps"] = "false",
             ["Marketplace.Monetization"] = "false",
             ["Marketplace.MaxListings"] = "0",
-            */
+            ["Marketplace.CommissionRatePercent"] = "-1",
+            ["Integrations.Access"] = "true",
+            ["Integrations.Enabled"] = "true",
+            ["Hrms.Access"] = "true",
+            ["Hrms.Enabled"] = "true",
+            ["WorkManagement.Access"] = "true",
+            ["WorkManagement.Enabled"] = "true",
+            ["CustomFields.Access"] = "true",
+            ["CustomFields.Enabled"] = "true",
+            ["OrganizationCore.Access"] = "true",
+            ["OrganizationCore.Enabled"] = "true",
+            ["PartyKernel.Access"] = "true",
+            ["PartyKernel.Enabled"] = "true",
+            ["Analytics.Access"] = "true",
+            ["Analytics.Enabled"] = "true",
+            ["Integrations.ApiKeys.MaxPerTenant"] = "5",
+            ["Integrations.ApiKeys.Enabled"] = "true",
+            ["Hrms.Staff.MaxPerTenant"] = "25",
+            ["OrganizationCore.Branches.MaxPerTenant"] = "3",
+            ["OrganizationCore.Departments.MaxPerTenant"] = "10",
+            ["OrganizationCore.Teams.MaxPerTenant"] = "10",
+            ["PartyKernel.Parties.MaxPerTenant"] = "100",
+            ["CustomFields.Fields.MaxPerTenant"] = "5",
+            ["WorkManagement.Tasks.MaxPerTenant"] = "100",
+            ["Analytics.Dashboards.MaxPerTenant"] = "5",
+
             ["Compliance.Enabled"] = "true",
             ["Compliance.ConsentManagement.Enabled"] = "true",
             ["Compliance.Dsr.Enabled"] = "true",
@@ -1212,6 +2004,24 @@ public static class EditionSeeder
             ["Compliance.Regulations.MaxPerTenant"] = "-1",
             ["Compliance.AutoDsrExecution.Enabled"] = "true",
             ["Compliance.ConsentExpiry.Enabled"] = "true",
+            ["Compliance.AuditTrail.Enabled"] = "true",
+            ["Compliance.DataRetention.Enabled"] = "true",
+            ["Compliance.DataSubjectRequests.Enabled"] = "true",
+            ["Entitlements.Bundles.Enabled"] = "false",
+            ["Entitlements.OnboardingEngine.Enabled"] = "true",
+            ["Marketplace.Reviews"] = "true",
+            // Sports Operations packs are intentionally unavailable in the ERP category.
+            ["Venue.Enabled"] = "false",
+            ["Venue.MaxFacilities"] = "0",
+            ["Venue.MaxBookableResources"] = "0",
+            ["Venue.MaxReservationsPerMonth"] = "0",
+            ["Academy.Enabled"] = "false",
+            ["Academy.MaxAthletes"] = "0",
+            ["Academy.MaxPrograms"] = "0",
+            ["Academy.MaxTrainingGroups"] = "0",
+            ["FootballIntelligence.Enabled"] = "false",
+            ["FootballIntelligence.MaxEvaluationTemplates"] = "0",
+            ["FootballIntelligence.MaxActivePositionTrials"] = "0",
         };
     }
 

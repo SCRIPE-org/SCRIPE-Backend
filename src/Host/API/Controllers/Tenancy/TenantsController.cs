@@ -1,3 +1,4 @@
+using API.Extensions;
 using Entitlements.Application.Commands.Subscriptions.AssignEdition;
 using Asp.Versioning;
 using Core.Application.Abstractions;
@@ -54,10 +55,11 @@ public class TenantsController : ControllerBase
     [HttpGet("{id}/domains")]
     [PermissionRequired("tenants.view")]
     [ProducesResponseType(typeof(TenantDomainsListResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetTenantDomains(string id)
     {
         var result = await _mediator.Send(new GetTenantDomainsQuery(id));
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -66,12 +68,16 @@ public class TenantsController : ControllerBase
     [HttpPost("{id}/domains")]
     [PermissionRequired("tenants.update")]
     [ProducesResponseType(typeof(TenantDomainResponse), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> AddTenantDomain(string id, [FromBody] AddTenantDomainRequest request)
     {
         var result = await _mediator.Send(new AddTenantDomainCommand(id, request.Domain));
         return result.IsSuccess
             ? CreatedAtAction(nameof(GetTenantDomains), new { id }, result.Value)
-            : BadRequest(ErrorResponse.FromError(result.Error));
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -80,10 +86,12 @@ public class TenantsController : ControllerBase
     [HttpDelete("{id}/domains/{domainId}")]
     [PermissionRequired("tenants.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> RemoveTenantDomain(string id, string domainId)
     {
         var result = await _mediator.Send(new RemoveTenantDomainCommand(id, domainId));
-        return result.IsSuccess ? NoContent() : BadRequest(ErrorResponse.FromError(result.Error));
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -92,10 +100,12 @@ public class TenantsController : ControllerBase
     [HttpPut("{id}/domains/{domainId}/primary")]
     [PermissionRequired("tenants.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> SetPrimaryDomain(string id, string domainId)
     {
         var result = await _mediator.Send(new SetPrimaryDomainCommand(id, domainId));
-        return result.IsSuccess ? NoContent() : BadRequest(ErrorResponse.FromError(result.Error));
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -104,10 +114,11 @@ public class TenantsController : ControllerBase
     [HttpPost("{id}/domains/{domainId}/verify")]
     [PermissionRequired("tenants.update")]
     [ProducesResponseType(typeof(TenantDomainResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> VerifyTenantDomain(string id, string domainId)
     {
         var result = await _mediator.Send(new VerifyTenantDomainCommand(id, domainId));
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(ErrorResponse.FromError(result.Error));
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -127,9 +138,7 @@ public class TenantsController : ControllerBase
         var query = new GetTenantsQuery(page, pageSize, search, parentTenantId);
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -143,9 +152,7 @@ public class TenantsController : ControllerBase
         var query = new GetTenantHierarchyQuery(rootTenantId);
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -166,9 +173,7 @@ public class TenantsController : ControllerBase
         var query = new GetMyChildrenQuery(page, pageSize, search);
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -184,9 +189,7 @@ public class TenantsController : ControllerBase
         var query = new GetMyTenantAndChildrenQuery(search);
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -208,7 +211,7 @@ public class TenantsController : ControllerBase
         );
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -226,7 +229,7 @@ public class TenantsController : ControllerBase
         var query = new GetTenantPermissionsQuery(TenantId: id, Search: search);
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -245,7 +248,7 @@ public class TenantsController : ControllerBase
         var query = new GetTenantPermissionsGroupedQuery(TenantId: id, Search: search);
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -261,7 +264,7 @@ public class TenantsController : ControllerBase
         var query = new GetTenantChildrenQuery(id, search);
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -276,7 +279,7 @@ public class TenantsController : ControllerBase
         var query = new GetTenantByIdQuery(id);
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -291,7 +294,7 @@ public class TenantsController : ControllerBase
         var query = new GetTenantStatsQuery(id);
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -306,7 +309,7 @@ public class TenantsController : ControllerBase
         var query = new GetTenantSettingsQuery(id);
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -360,7 +363,7 @@ public class TenantsController : ControllerBase
 
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -374,9 +377,7 @@ public class TenantsController : ControllerBase
     public async Task<IActionResult> GetDescendantCount(string id)
     {
         var result = await _mediator.Send(new GetTenantDescendantCountQuery(id));
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -397,7 +398,7 @@ public class TenantsController : ControllerBase
         var query = new GetTenantAdminsQuery(id, page, pageSize, search);
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -418,7 +419,7 @@ public class TenantsController : ControllerBase
         var query = new GetTenantRolesQuery(id, page, pageSize, search);
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -429,7 +430,8 @@ public class TenantsController : ControllerBase
     [HttpPost]
     [PermissionRequired("tenants.create")]
     [ProducesResponseType(typeof(CreateTenantResult), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CreateTenant([FromBody] CreateTenantRequest request)
     {
@@ -453,17 +455,17 @@ public class TenantsController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return result.Error.Type switch
-            {
-                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
-                ErrorType.Forbidden => StatusCode(403, new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
         }
 
         // ── Assign edition if provided (bridges Identity → Entitlements) ──
+        // GAP-EDITION-ROLLBACK FIX: a tenant with an EditionId that fails to assign
+        // must NOT be left behind. Without a subscription, no permissions/features/quotas
+        // ever resolve (FeatureChecker.IsEnabledAsync fails closed, but GetLimitAsync
+        // fails OPEN to -1/unlimited) — a silently-broken, quota-bypassing tenant.
+        // On any failure below, roll back everything CreateTenantCommand just created
+        // and return an error instead of 201.
         string? subscriptionId = null;
-        string? editionAssignmentError = null;
         if (!string.IsNullOrWhiteSpace(request.EditionId))
         {
             // Parse SubscriptionType — if null/empty, pass null so the handler
@@ -481,43 +483,51 @@ public class TenantsController : ControllerBase
             if (!typeParseOk)
             {
                 _logger.LogWarning(
-                    "Invalid SubscriptionType '{Type}' for tenant {TenantId}, skipping edition assignment",
+                    "Invalid SubscriptionType '{Type}' for tenant {TenantId}, rolling back tenant creation",
                     request.SubscriptionType, result.Value.TenantId);
-                editionAssignmentError = $"Invalid subscription type '{request.SubscriptionType}'. Edition was not assigned.";
+
+                await _mediator.Send(new RollbackTenantCreationCommand(result.Value.TenantId));
+
+                return this.ErrorResult(Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    $"Invalid subscription type '{request.SubscriptionType}'. Tenant was not created."));
+            }
+
+            var currency = Enum.TryParse<Core.Domain.Enums.Currency>(request.Currency, true, out var cur)
+                ? cur
+                : Core.Domain.Enums.Currency.USD;
+
+            var assignCmd = new AssignEditionCommand(
+                TenantId: result.Value.TenantId,
+                EditionId: request.EditionId,
+                Type: subType,
+                EndDate: null,
+                Currency: currency,
+                PromoCode: request.PromoCode,
+                PromotionId: request.PromotionId,
+                SkipPayment: request.SkipPayment
+            );
+
+            var assignResult = await _mediator.Send(assignCmd);
+            if (assignResult.IsSuccess)
+            {
+                subscriptionId = assignResult.Value;
             }
             else
             {
-                var currency = Enum.TryParse<Core.Domain.Enums.Currency>(request.Currency, true, out var cur)
-                    ? cur
-                    : Core.Domain.Enums.Currency.USD;
+                _logger.LogWarning(
+                    "Edition assignment failed for Tenant {TenantId}: {Error} — rolling back tenant creation",
+                    result.Value.TenantId, assignResult.Error.Message);
 
-                var assignCmd = new AssignEditionCommand(
-                    TenantId: result.Value.TenantId,
-                    EditionId: request.EditionId,
-                    Type: subType,
-                    EndDate: null,
-                    Currency: currency,
-                    PromoCode: request.PromoCode,
-                    PromotionId: request.PromotionId,
-                    SkipPayment: request.SkipPayment
-                );
+                await _mediator.Send(new RollbackTenantCreationCommand(result.Value.TenantId));
 
-                var assignResult = await _mediator.Send(assignCmd);
-                if (assignResult.IsSuccess)
-                {
-                    subscriptionId = assignResult.Value;
-                }
-                else
-                {
-                    _logger.LogWarning(
-                        "Edition assignment failed for Tenant {TenantId}: {Error}",
-                        result.Value.TenantId, assignResult.Error.Message);
-                    editionAssignmentError = assignResult.Error.Message;
-                }
+                return this.ErrorResult(assignResult.Error);
             }
         }
 
-        // Return result with subscription ID from edition assignment
+        // Return result with subscription ID from edition assignment.
+        // EditionAssignmentError is always null here now — any assignment failure
+        // above rolls back the tenant and returns an error response instead.
         var finalResult = new CreateTenantResult(
             result.Value.TenantId,
             result.Value.AdminId,
@@ -525,7 +535,7 @@ public class TenantsController : ControllerBase
             result.Value.AdminEmail,
             result.Value.AccountSetupUrl,
             subscriptionId,
-            editionAssignmentError
+            EditionAssignmentError: null
         );
 
         return Created($"/api/tenants/{finalResult.TenantId}", finalResult);
@@ -550,7 +560,7 @@ public class TenantsController : ControllerBase
 
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -561,7 +571,7 @@ public class TenantsController : ControllerBase
     [PermissionRequired("tenants.delete")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> DeleteTenant(
         string id,
@@ -573,12 +583,7 @@ public class TenantsController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return result.Error.Type switch
-            {
-                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                ErrorType.Forbidden => StatusCode(403, new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
         }
 
         return NoContent();
@@ -602,12 +607,7 @@ public class TenantsController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return result.Error.Type switch
-            {
-                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                ErrorType.Forbidden => StatusCode(403, new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
         }
 
         return NoContent();
@@ -621,9 +621,11 @@ public class TenantsController : ControllerBase
     [PermissionRequired("tenants.update")]
     [ProducesResponseType(typeof(string), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UploadLogo(string id, IFormFile file)
     {
+        // Raw parameter guard — no mediator call yet, result.Error not involved.
         if (file == null || file.Length == 0)
         {
             return BadRequest(new { error = "No file uploaded" });
@@ -636,7 +638,7 @@ public class TenantsController : ControllerBase
 
         return result.IsSuccess
             ? Ok(new { url = result.Value })
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
 }

@@ -1,0 +1,391 @@
+using System;
+using System.Collections.Generic;
+
+namespace Core.Application.Common;
+
+/// <summary>
+/// Defines the feature gate policy registry that classifies commands into packaged features,
+/// numeric limits, public/auth exclusions, internal webhooks, or platform administration.
+/// </summary>
+public static class FeatureGatePolicyRegistry
+{
+    // Category C: Public / Auth / Bootstrap (Prevent lockout on authentication and seeding)
+    public static readonly HashSet<string> PublicAuthBootstrapCommands = new()
+    {
+        "LoginCommand",
+        "AdminLoginCommand",
+        "RegisterUserCommand",
+        "VerifyEmailCommand",
+        "ResetPasswordCommand",
+        "ForgotPasswordCommand",
+        "SeedDatabaseCommand",
+        "SeedSystemPermissionsCommand",
+        "VerifyOtpCommand",
+        "ResendOtpCommand",
+        "ExchangePluginTokenCommand",
+        "AbandonSignupSessionCommand",
+        "ActivateAccountCommand",
+        "AdminRequestPasswordResetCommand",
+        "AdminResetPasswordWithOtpCommand",
+        "AdminVerifyResetOtpCommand",
+        "AuthenticateExternalSamlUserCommand",
+        "BeginPasskeyAuthenticationCommand",
+        "BeginPasskeyRegistrationCommand",
+        "BootstrapAdminPinsCommand",
+        "CancelPendingSignupCheckoutCommand",
+        "ChangeAdminPasswordCommand",
+        "CompleteOidcWorkspaceSelectionCommand",
+        "CompletePasskeyRegistrationCommand",
+        "CompleteSamlLoginCommand",
+        "Confirm2FACommand",
+        "ConfirmUser2FACommand",
+        "ConsumeSignupSessionCommand",
+        "CreateBillingPortalCommand",
+        "CreateCheckoutSessionCommand",
+        "CreateSignupCheckoutSessionCommand",
+        "Disable2FACommand",
+        "DisableUser2FACommand",
+        "EnableUser2FACommand",
+        "ExternalLoginCommand",
+        "InitiateOidcChallengeCommand",
+        "PrepareChangePlanCommand",
+        "ProcessOidcCallbackCommand",
+        "RefreshTokenCommand",
+        "RegenerateBackupCodesCommand",
+        "RegisterDeviceCommand",
+        "RegisterTenantSelfServiceCommand",
+        "RegisterUserCommand",
+        "RequestMagicLinkLoginCommand",
+        "RequestPasswordResetCommand",
+        "RequestPhoneOtpLoginCommand",
+        "ResetPasswordWithOtpCommand",
+        "RevokeAllSessionsCommand",
+        "RevokeDeviceCommand",
+        "RevokeRefreshTokenCommand",
+        "RevokeSessionCommand",
+        "SendEmailVerificationCommand",
+        "SendPhoneVerificationCommand",
+        "SendSignupOtpCommand",
+        "StopImpersonationCommand",
+        "SubmitContactSalesLeadCommand",
+        "SubmitOnboardingAnswerCommand",
+        "SwitchTenantContextCommand",
+        "SyncMyAccountCommand",
+        "UpdateDeveloperProfileCommand",
+        "UpdateMyProfileCommand",
+        "UserLoginCommand",
+        "ValidatePromoCodeCommand",
+        "ValidateSetupTokenQuery",
+        "ValidateTenantPromotionCodeCommand",
+        "Verify2FACommand",
+        "VerifyDeveloperCommand",
+        "VerifyEmailCommand",
+        "VerifyMagicLinkLoginCommand",
+        "VerifyPasskeyAuthenticationCommand",
+        "VerifyPhoneCommand",
+        "VerifyPhoneOtpLoginCommand",
+        "VerifySignupOtpCommand",
+        "VerifyUser2FACommand",
+        "AttachCheckoutToSignupSessionCommand",
+        "CreateQrSessionCommand",
+        "ApproveQrSessionCommand",
+        "RejectQrSessionCommand",
+        "RemovePasskeyCommand",
+        "RenamePasskeyCommand",
+        "ResendAccountSetupEmailCommand"
+    };
+
+    // Category D: Provider Webhook / Internal / Subcommands / Queries (Safe & Non-billable)
+    public static readonly HashSet<string> ProviderWebhookInternalCommands = new()
+    {
+        "ProcessStripeWebhookCommand",
+        "ReconcileTrialSubscriptionsCommand",
+        "MarkAsReadCommand",
+        "MarkAllAsReadCommand",
+        "DeleteNotificationCommand",
+        "UpdatePreferencesCommand",
+        "CancelEmailCommand",
+        "ResendEmailCommand",
+        "GetDeletedItemsQuery",
+        "CheckQrSessionStatusQuery",
+        "GetTenantDomainsQuery",
+        "GetDashboardPresetsQuery",
+        "ProcessChargeRefundedCommand",
+        "ProcessCheckoutAsyncPaymentFailedCommand",
+        "ProcessCheckoutExpiredCommand",
+        "ProcessConnectWebhookCommand",
+        "ProcessInvoicePaidCommand",
+        "ProcessPaymentFailedCommand",
+        "ProcessPaymentIntentSucceededCommand",
+        "ProcessPaymobWebhookCommand",
+        "ProcessPayPalWebhookCommand",
+        "ProcessStripeCheckoutCompletedCommand",
+        "ProcessSubscriptionDeletedCommand",
+        "ProcessSubscriptionUpdatedCommand",
+        "ProcessTrialWillEndCommand"
+    };
+
+    // Category E: Platform-Only Administration (System tenant lifecycle, edition, and extension registry commands)
+    public static readonly HashSet<string> PlatformAdministrationCommands = new()
+    {
+        // Tenant Lifecycle
+        "CreateTenantCommand",
+        "UpdateTenantCommand",
+        "DeleteTenantCommand",
+        "ManageTenantSubscriptionCommand",
+        "UpdateTenantSettingsCommand",
+        "UploadTenantLogoCommand",
+        "ConvertLeadToTenantCommand",
+        "ConfigureTenantGatewayCommand",
+        "VerifyTenantGatewayCommand",
+        "ResyncTenantPermissionsCommand",
+        "RemoveTenantGatewayCommand",
+        // Compensating action for a just-failed CreateTenantCommand, sent in-process only
+        // (never routed through a controller endpoint). Must always be allowed to run
+        // regardless of feature flags — gating it could leave a partially-created,
+        // subscription-less tenant unrecoverable if the flag were off.
+        "RollbackTenantCreationCommand",
+
+        // Lead Management (Internal CRM)
+        "AddLeadNoteCommand",
+        "AssignLeadCommand",
+        "CreateLeadCommand",
+        "SendLeadEmailCommand",
+        "UpdateLeadStatusCommand",
+        "UpdateLeadStatusByEncryptedIdCommand",
+        
+        // Edition & Billing Management
+        "UpsertEditionCommand",
+        "RetireEditionCommand",
+        "CreateEditionCategoryCommand",
+        "DeleteEditionCategoryCommand",
+        "UpdateEditionCategoryCommand",
+        "CreateEditionPromotionCommand",
+        "DeleteEditionPromotionCommand",
+        "UpdateEditionPromotionCommand",
+        "CreateEditionVersionCommand",
+        "PublishEditionVersionCommand",
+        "CancelEditionVersionCommand",
+        "UpdateEditionCommand",
+        "DeleteEditionCommand",
+        "ChangeEditionCommand",
+        "ChangeUserPlanCommand",
+        "ChangeCurrencyCommand",
+        "SetEditionPricesCommand",
+        "DirectApplyEditionFeaturesCommand",
+        
+        // Feature Definition Management
+        "CreateFeatureCommand",
+        "UpdateFeatureCommand",
+        "DeleteFeatureCommand",
+        "SetEditionFeatureCommand",
+        "RemoveEditionFeatureCommand",
+        "CreateTenantFeatureDefinitionCommand",
+        "UpdateTenantFeatureDefinitionCommand",
+        "DeleteTenantFeatureDefinitionCommand",
+        "RemoveFeatureOverrideCommand",
+        
+        // Plan & Promotion Management
+        "CreateTenantPlanPromotionCommand",
+        "UpdateTenantPlanPromotionCommand",
+        "DeleteTenantPlanPromotionCommand",
+        "CreateTenantPlanCommand",
+        "UpdateTenantPlanCommand",
+        "DeleteTenantPlanCommand",
+        "PublishTenantPlanCommand",
+        "ArchiveTenantPlanCommand",
+        
+        // Theme & Branding Management
+        "CreateThemeCommand",
+        "UpdateThemeCommand",
+        "DeleteThemeCommand",
+        "DeprecateThemeCommand",
+        "ApplyThemeCommand",
+        "ToggleThemeFavoriteCommand",
+        "DuplicateThemeCommand",
+        "ReorderThemesCommand",
+        
+        // Workspace Management
+        "CreateWorkspaceCommand",
+        "UpdateWorkspaceCommand",
+        "DeleteWorkspaceCommand",
+        "ReorderWorkspacesCommand",
+        "ToggleWorkspacePinCommand",
+        
+        // Onboarding Management
+        "CreateOnboardingQuestionCommand",
+        "UpdateOnboardingQuestionCommand",
+        "DeleteOnboardingQuestionCommand",
+        "RefreshOnboardingLinkCommand",
+        "CreateAnswerOptionCommand",
+        "UpdateAnswerOptionCommand",
+        "DeleteAnswerOptionCommand",
+        "ReorderAnswerOptionsCommand",
+        "UpdateAnswerOptionConditionsCommand",
+        
+        // App Listings (Marketplace)
+        "CreateAppCategoryCommand",
+        "UpdateAppCategoryCommand",
+        "DeleteAppCategoryCommand",
+        "CreateAppListingCommand",
+        "UpdateAppListingCommand",
+        "DeleteAppListingCommand",
+        "PublishAppListingCommand",
+        "UnpublishAppListingCommand",
+        "FeatureAppListingCommand",
+        "SetAppPricingCommand",
+        "DeleteAppReviewCommand",
+        
+        // Plugin Extension Management
+        "InstallPluginCommand",
+        "UninstallPluginCommand",
+        "EnablePluginCommand",
+        "DisablePluginCommand",
+        "UpdatePluginSettingsCommand",
+        
+        // Global Systems & Payouts (Platform Admin Only)
+        "ExecutePayoutCommand",
+        "RefreshExchangeRatesCommand",
+        "UpdateGlobalCommissionRateCommand",
+        "UpdateTenantCommissionRateCommand",
+        "UpdateMarketplaceCommissionRateCommand",
+        "RetryCommissionInvoiceChargeCommand",
+        "WaiveCommissionInvoiceCommand",
+        
+        // Identity / Role / Group administrative boundaries
+        "AssignRoleToAdminCommand",
+        "RemoveRoleFromAdminCommand",
+        "SyncAdminRolesCommand",
+        "DeleteAdminCommand",
+        "UpdateAdminCommand",
+        "UpdateAdminAvatarCommand",
+        "RemoveAdminAvatarCommand",
+        "CreateRoleCommand",
+        "UpdateRoleCommand",
+        "DeleteRoleCommand",
+        "AssignPermissionsToRoleCommand",
+        "RemovePermissionFromRoleCommand",
+        "BulkDeleteAllRolesCommand",
+        "BulkDeleteRolesCommand",
+        "CreateUserGroupCommand",
+        "UpdateUserGroupCommand",
+        "DeleteUserGroupCommand",
+        "AddMembersToGroupCommand",
+        "RemoveMemberFromGroupCommand",
+        "SetGroupRolesCommand",
+        "SetGroupRestrictionsCommand",
+        "BulkDeleteAllUserGroupsCommand",
+        "BulkDeleteUserGroupsCommand",
+        "BulkUpdateAllUserGroupsStatusCommand",
+        "BulkUpdateUserGroupsStatusCommand",
+        "CreateOAuthApplicationCommand",
+        "UpdateOAuthApplicationCommand",
+        "DeleteOAuthApplicationCommand",
+        "RegenerateOAuthSecretCommand",
+        "GrantScopedAccessCommand",
+        "RevokeScopedAccessCommand",
+        "TestIdentityProviderConnectionCommand",
+        "CreateIdentityProviderCommand",
+        "UpdateIdentityProviderCommand",
+        "DeleteIdentityProviderCommand",
+        "SetRoleMenuVisibilityCommand",
+        "CreateMenuItemCommand",
+        "UpdateMenuItemCommand",
+        "DeleteMenuItemCommand",
+        "ReorderMenuItemsCommand",
+        "AddTenantDomainCommand",
+        "RemoveTenantDomainCommand",
+        "SetPrimaryDomainCommand",
+        "VerifyTenantDomainCommand",
+        
+        // User & Workspace Management (Tenant Level Admin)
+        "UpdateUserCommand",
+        "DeleteUserCommand",
+        "SetUserActiveCommand",
+        "BulkDeleteUsersCommand",
+        "BulkUpdateUsersStatusCommand",
+        "SetAdminActiveCommand",
+        
+        // Subscription Billing lifecycle
+        "SelfServiceSubscribeCommand",
+        "RenewSubscriptionCommand",
+        "RenewUserSubscriptionCommand",
+        "ResumeSubscriptionCommand",
+        "SuspendSubscriptionCommand",
+        "CancelSubscriptionCommand",
+        "CancelStripeSubscriptionCommand",
+        "CancelUserSubscriptionCommand",
+        "RevokeSubscriptionCommand",
+        "RemoveOverrideCostCommand",
+        "SetOverrideCostCommand",
+        "TransferProtectionCommand",
+        
+        // Onboarding Welcome Content & Logos
+        "UpdateSignupWelcomeContentCommand",
+        "SetSignupContentModeCommand",
+        "CreateSignupCustomerLogoCommand",
+        "UpdateSignupCustomerLogoCommand",
+        "DeleteSignupCustomerLogoCommand",
+        "ReorderSignupCustomerLogosCommand",
+        "CreateSignupTrustMarkCommand",
+        "UpdateSignupTrustMarkCommand",
+        "DeleteSignupTrustMarkCommand",
+        "ReorderSignupTrustMarksCommand",
+        "ConvertTrialCommand",
+        "AssignEditionSelfServiceCommand",
+        "CreateRecommendationRuleCommand",
+        "UpdateRecommendationRuleCommand",
+        "DeleteRecommendationRuleCommand",
+        "BulkUpdateLeadStatusCommand",
+        "ApplyDashboardPresetCommand",
+        "DeleteDashboardPresetCommand"
+    };
+
+    // Category B: Handled at write boundary inside the handler (Numeric capacity features)
+    public static readonly HashSet<string> NumericQuotaEnforcementCommands = new()
+    {
+        "CreateStaffMemberCommand",
+        "CreateBranchCommand",
+        "CreateDepartmentCommand",
+        "CreateTeamCommand",
+        "CreatePartyCommand",
+        "CreateCustomFieldCommand",
+        "CreateWorkItemCommand",
+        "CreateApiKeyCommand",
+        "CreateWebhookCommand",
+        "SubmitDsrCommand",
+        "CreateDsrCommand",
+        "SendManualEmailCommand",
+        "CreateMessageTemplateCommand",
+        "StartUploadSessionCommand",
+        "UploadChunkCommand",
+        "CreateRetentionPolicyCommand",
+        "GenerateComplianceReportCommand",
+        "SaveDashboardPresetCommand",
+        "ApproveSubmissionCommand",
+        "RejectSubmissionCommand",
+        "RequestRevisionsCommand",
+        "SendInvoiceEmailCommand",
+        "CreatePaymentLinkCommand",
+        "SubmitOnboardingAnswerCommand"
+    };
+
+    // Consolidated Set of all Excluded Command Names
+    private static readonly HashSet<string> ExcludedCommandNames = new();
+
+    static FeatureGatePolicyRegistry()
+    {
+        ExcludedCommandNames.UnionWith(PublicAuthBootstrapCommands);
+        ExcludedCommandNames.UnionWith(ProviderWebhookInternalCommands);
+        ExcludedCommandNames.UnionWith(PlatformAdministrationCommands);
+        ExcludedCommandNames.UnionWith(NumericQuotaEnforcementCommands);
+    }
+
+    /// <summary>
+    /// Checks if a given command type is excluded from the packaged feature requirement (IRequireFeature).
+    /// </summary>
+    public static bool IsExcluded(Type type)
+    {
+        return ExcludedCommandNames.Contains(type.Name);
+    }
+}

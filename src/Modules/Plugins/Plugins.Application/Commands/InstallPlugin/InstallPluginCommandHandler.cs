@@ -1,4 +1,6 @@
+using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Events;
 using Plugins.Application.Abstractions;
 using Plugins.Domain.Events;
@@ -17,11 +19,29 @@ public sealed class InstallPluginCommandHandler(
     IPluginVersionRepository versionRepo,
     IPluginInstallationRepository installationRepo,
     IPluginsUnitOfWork uow,
-    IDomainEventPublisher eventPublisher
+    IDomainEventPublisher eventPublisher,
+    IFeatureChecker featureChecker
 ) : IRequestHandler<InstallPluginCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(InstallPluginCommand request, CancellationToken ct)
     {
+        var maxInstalled = await featureChecker.GetLimitAsync(
+            request.TenantId,
+            "Plugins.MaxInstalled",
+            ct
+        );
+        if (maxInstalled >= 0)
+        {
+            var activeCount = await installationRepo.CountActiveByTenantAsync(request.TenantId, ct);
+            if (activeCount >= maxInstalled)
+            {
+                return Error.Validation(
+                    ErrorCodes.QuotaExceeded,
+                    $"Maximum installed plugins limit reached ({maxInstalled})."
+                );
+            }
+        }
+
         var plugin = await pluginRepo.GetByIdAsync(request.PluginDefinitionId, ct);
         if (plugin is null)
             return Result.Failure<Guid>(Error.NotFound("Plugin not found"));

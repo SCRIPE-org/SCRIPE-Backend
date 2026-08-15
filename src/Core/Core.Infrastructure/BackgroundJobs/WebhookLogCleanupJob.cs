@@ -9,6 +9,7 @@ namespace Core.Infrastructure.BackgroundJobs;
 /// <summary>
 /// Background job that cleans up old webhook delivery logs.
 /// </summary>
+[JobOwnership("Identity")]
 public sealed partial class WebhookLogCleanupJob : RecurringJobBase
 {
     private readonly IServiceScopeFactory _scopeFactory;

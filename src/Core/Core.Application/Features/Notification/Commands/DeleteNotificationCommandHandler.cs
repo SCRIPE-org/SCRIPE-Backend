@@ -30,11 +30,11 @@ public sealed class DeleteNotificationCommandHandler : IRequestHandler<DeleteNot
     {
         var decryptedId = _idEncryption.TryDecrypt(request.NotificationId);
         if (decryptedId is null)
-            return Result.Failure(new Error("Notification.InvalidId", "Invalid notification ID."));
+            return Result.Failure(Error.Validation("Notification.InvalidId", "Invalid notification ID."));
 
         var deleted = await _repo.DeleteAsync(decryptedId.Value, request.UserId, cancellationToken);
         if (!deleted)
-            return Result.Failure(new Error("Notification.NotFound", _l.NotFound("notification")));
+            return Result.Failure(Error.NotFound("Notification.NotFound", _l.NotFound("notification")));
 
         return Result.Success();
     }

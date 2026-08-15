@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+using Core.Application.Common;
 
 namespace Plugins.Application.Commands.UpgradePlugin;
 
@@ -10,4 +10,7 @@ public sealed record RollbackPluginInstallationCommand(
     Guid InstallationId,
     Guid TenantId,
     Guid PreviousVersionId
-) : ICommand;
+) : ICommand, IRequireFeature
+{
+    public string RequiredFeatureName => "Plugins.Enabled";
+}

@@ -12,6 +12,7 @@ using Compliance.Infrastructure.Persistence;
 using Compliance.Infrastructure.Persistence.Repositories;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Compliance.Infrastructure.Providers;
 using Core.Application.Abstractions.Seeding;
 
@@ -94,8 +95,10 @@ public static class DependencyInjection
         // Register module in the Module Registry
         services.AddSingleton<IModuleRegistration>(new ComplianceModuleRegistration());
 
-        // Register startup seeder (applies migrations on startup)
-        services.AddHostedService<ComplianceStartupSeeder>();
+        // Register startup seeder (applies migrations and seeds metadata)
+        services.AddSingleton<ComplianceStartupSeeder>();
+        services.AddSingleton<IModuleSeeder>(sp => sp.GetRequiredService<ComplianceStartupSeeder>());
+        services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<ComplianceStartupSeeder>());
 
         return services;
     }

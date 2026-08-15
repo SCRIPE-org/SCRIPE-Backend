@@ -1,5 +1,5 @@
-using Core.Application.Abstractions;
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 
 namespace Compliance.Application.Commands.DataInventory;
@@ -18,5 +18,7 @@ public sealed record CreateDataInventoryCommand(
     bool IsErasable,
     bool IsExportable,
     string LegalBasis
-) : ICommand<Guid>;
-
+) : ICommand<Guid>, IRequireFeature
+{
+    public string RequiredFeatureName => "Compliance.Enabled";
+}

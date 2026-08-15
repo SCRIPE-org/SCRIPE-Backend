@@ -18,6 +18,12 @@ namespace Entitlements.Domain.Entities;
 /// and aligns with Stripe Connect billing semantics planned for Phase 10.
 /// The frontend therefore shows only View / Cancel / Renew actions — no Edit form.
 /// </remarks>
+/// <remarks>
+/// Boundary note: this Entitlements entity supports tenant plan/subscription
+/// monetization, but it is not the general tenant Finance Lite model. Future
+/// customer invoices, receipts, refunds, balances, and taxes should live in a
+/// dedicated Finance module.
+/// </remarks>
 public class UserSubscription : AuditableEntity<Guid>
 {
     /// <summary>

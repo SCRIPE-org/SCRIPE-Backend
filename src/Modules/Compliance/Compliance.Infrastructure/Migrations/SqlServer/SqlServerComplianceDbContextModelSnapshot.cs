@@ -106,7 +106,7 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(50)")
                         .HasColumnName("ReportType");
 
-                    b.Property<Guid>("TenantId")
+                    b.Property<Guid?>("TenantId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("TenantId");
 
@@ -121,7 +121,7 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("ComplianceReports", (string)null);
+                    b.ToTable("ComplianceReports");
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.ConsentPurpose", b =>
@@ -218,7 +218,7 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                     b.HasIndex("RegulationProfileId", "Key")
                         .IsUnique();
 
-                    b.ToTable("ConsentPurposes", (string)null);
+                    b.ToTable("ConsentPurposes");
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.ConsentRecord", b =>
@@ -323,7 +323,7 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId", "SubjectId");
 
-                    b.ToTable("ConsentRecords", (string)null);
+                    b.ToTable("ConsentRecords");
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.ConsentSnapshot", b =>
@@ -411,7 +411,7 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                     b.HasIndex("TenantId", "SubjectId", "PurposeId")
                         .IsUnique();
 
-                    b.ToTable("ConsentSnapshots", (string)null);
+                    b.ToTable("ConsentSnapshots");
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.DataInventoryItem", b =>
@@ -518,7 +518,7 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                         .IsUnique()
                         .HasFilter("[TenantId] IS NOT NULL");
 
-                    b.ToTable("DataInventoryItems", (string)null);
+                    b.ToTable("DataInventoryItems");
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.DataSubjectRequest", b =>
@@ -563,6 +563,10 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                     b.Property<DateTime?>("ErasureExecuteAfter")
                         .HasColumnType("datetime2")
                         .HasColumnName("ErasureExecuteAfter");
+
+                    b.Property<string>("ExportDataJson")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("ExportDataJson");
 
                     b.Property<string>("ExportFileUrl")
                         .HasMaxLength(500)
@@ -630,7 +634,7 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                         .HasColumnType("int")
                         .HasColumnName("SubjectType");
 
-                    b.Property<Guid>("TenantId")
+                    b.Property<Guid?>("TenantId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("TenantId");
 
@@ -642,7 +646,7 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("DataSubjectRequests", (string)null);
+                    b.ToTable("DataSubjectRequests");
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.DsrModuleExecution", b =>
@@ -729,7 +733,7 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                     b.HasIndex("DataSubjectRequestId", "ModuleName")
                         .IsUnique();
 
-                    b.ToTable("DsrModuleExecutions", (string)null);
+                    b.ToTable("DsrModuleExecutions");
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.DsrStatusHistory", b =>
@@ -800,7 +804,7 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("DataSubjectRequestId");
 
-                    b.ToTable("DsrStatusHistories", (string)null);
+                    b.ToTable("DsrStatusHistories");
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.RegulationProfile", b =>
@@ -888,7 +892,7 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                     b.HasIndex("Code")
                         .IsUnique();
 
-                    b.ToTable("RegulationProfiles", (string)null);
+                    b.ToTable("RegulationProfiles");
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.RetentionExecution", b =>
@@ -972,7 +976,7 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("RetentionPolicyId");
 
-                    b.ToTable("RetentionExecutions", (string)null);
+                    b.ToTable("RetentionExecutions");
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.RetentionPolicy", b =>
@@ -1060,7 +1064,7 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                         .HasColumnType("int")
                         .HasColumnName("RetentionDays");
 
-                    b.Property<Guid>("TenantId")
+                    b.Property<Guid?>("TenantId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("TenantId");
 
@@ -1070,7 +1074,7 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("RetentionPolicies", (string)null);
+                    b.ToTable("RetentionPolicies");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.InboxMessage", b =>
@@ -1093,7 +1097,7 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_InboxMessages_ProcessedOn");
 
-                    b.ToTable("InboxMessages", null, t =>
+                    b.ToTable("InboxMessages", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -1138,7 +1142,7 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("OutboxMessages", null, t =>
+                    b.ToTable("OutboxMessages", t =>
                         {
                             t.ExcludeFromMigrations();
                         });

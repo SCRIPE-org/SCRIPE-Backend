@@ -158,6 +158,23 @@ public sealed class CompliancePermissionProvider : IModulePermissionProvider
                 RequiredModule: "Compliance",
                 RequiredFeature: "Compliance.Dsr.Enabled"
             ),
+            // NOTE: distinct from "review"/"execute" -- those gate the DSR workflow's own
+            // status-transition endpoints. This one exists because Custom Fields' generic
+            // value-write gate hard-checks "{permissionResource}.update" for every registered
+            // entity type (SaveEntityCustomFieldValuesCommandHandler.cs:63, design doc D5) --
+            // without it, custom field values on a DSR record could never be saved by anyone.
+            // Does not grant any DSR workflow authority.
+            new(
+                Resource: "compliance_dsr",
+                Action: "update",
+                DescriptionEn: "Update custom field values recorded against a data subject request (does not grant review/execute/cancel authority).",
+                DescriptionAr: "تحديث قيم الحقول المخصصة المسجلة على طلب صاحب البيانات (لا يمنح صلاحية المراجعة/التنفيذ/الإلغاء).",
+                NameEn: "Update DSR Custom Fields",
+                NameAr: "تحديث الحقول المخصصة لطلب صاحب البيانات",
+                Category: "Compliance",
+                RequiredModule: "Compliance",
+                RequiredFeature: "Compliance.Dsr.Enabled"
+            ),
 
             // ── Retention Policies ──
             new(
@@ -182,6 +199,20 @@ public sealed class CompliancePermissionProvider : IModulePermissionProvider
                 RequiredModule: "Compliance",
                 RequiredFeature: "Compliance.Retention.Enabled"
             ),
+            // Same Custom Fields value-write dependency as compliance_dsr.update above --
+            // "manage" already covers create/update/delete of the policy itself, but the
+            // generic value-write gate specifically checks "{resource}.update".
+            new(
+                Resource: "compliance_retention",
+                Action: "update",
+                DescriptionEn: "Update custom field values recorded against a retention policy (does not grant policy create/delete authority -- use Manage for that).",
+                DescriptionAr: "تحديث قيم الحقول المخصصة المسجلة على سياسة الاحتفاظ (لا يمنح صلاحية إنشاء/حذف السياسة، استخدم صلاحية الإدارة لذلك).",
+                NameEn: "Update Retention Policy Custom Fields",
+                NameAr: "تحديث الحقول المخصصة لسياسة الاحتفاظ",
+                Category: "Compliance",
+                RequiredModule: "Compliance",
+                RequiredFeature: "Compliance.Retention.Enabled"
+            ),
 
             // ── Data Inventory ──
             new(
@@ -202,6 +233,24 @@ public sealed class CompliancePermissionProvider : IModulePermissionProvider
                 DescriptionAr: "إنشاء وإدارة فئات مخزون البيانات.",
                 NameEn: "Manage Data Inventory",
                 NameAr: "إدارة مخزون البيانات",
+                Category: "Compliance",
+                RequiredModule: "Compliance",
+                RequiredFeature: "Compliance.DataInventory.Enabled"
+            ),
+            // Same Custom Fields value-write dependency as compliance_dsr.update /
+            // compliance_retention.update above -- "manage" already covers create/update/delete
+            // of the inventory item itself, but the generic value-write gate
+            // (SaveEntityCustomFieldValuesCommandHandler.cs:63, design doc D5) specifically
+            // hard-checks "{permissionResource}.update" for every registered entity type.
+            // Without it, custom field values on a data inventory item could never be saved.
+            // Does not grant any create/delete authority.
+            new(
+                Resource: "compliance_data_inventory",
+                Action: "update",
+                DescriptionEn: "Update custom field values recorded against a data inventory item (does not grant create/delete authority -- use Manage for that).",
+                DescriptionAr: "تحديث قيم الحقول المخصصة المسجلة على عنصر مخزون البيانات (لا يمنح صلاحية الإنشاء/الحذف، استخدم صلاحية الإدارة لذلك).",
+                NameEn: "Update Data Inventory Custom Fields",
+                NameAr: "تحديث الحقول المخصصة لمخزون البيانات",
                 Category: "Compliance",
                 RequiredModule: "Compliance",
                 RequiredFeature: "Compliance.DataInventory.Enabled"

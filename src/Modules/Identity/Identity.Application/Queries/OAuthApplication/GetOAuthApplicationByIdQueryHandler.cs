@@ -33,11 +33,12 @@ public sealed class GetOAuthApplicationByIdQueryHandler
         CancellationToken ct
     )
     {
-        var id = _idEncryption.Decrypt(request.Id);
-        if (id == Guid.Empty)
+        var idDecrypted = _idEncryption.TryDecrypt(request.Id);
+        if (idDecrypted is null || idDecrypted == Guid.Empty)
             return Result.Failure<OAuthApplicationResponse>(
                 Error.NotFound("NotFound", _l.NotFound("oauthApplication"))
             );
+        var id = idDecrypted.Value;
 
         var app = await _repository.GetByIdAsync(id, ct);
         if (app == null)

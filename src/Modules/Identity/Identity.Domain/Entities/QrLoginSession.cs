@@ -14,7 +14,7 @@ namespace Identity.Domain.Entities;
 /// Sessions are short-lived (5 minutes) and single-use.
 /// Expired sessions are cleaned up by QrSessionCleanupJob.
 /// </summary>
-public class QrLoginSession : Entity<Guid>
+public class QrLoginSession : AuditableEntity<Guid>
 {
     /// <summary>
     /// Unique session token embedded in the QR code.
@@ -63,9 +63,6 @@ public class QrLoginSession : Entity<Guid>
 
     /// <summary>Optional: tenant scope for the login session</summary>
     public Guid? TenantId { get; set; }
-
-    /// <summary>When the session was created</summary>
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     // Navigation
     public virtual Admin? ApprovedByAdmin { get; set; }

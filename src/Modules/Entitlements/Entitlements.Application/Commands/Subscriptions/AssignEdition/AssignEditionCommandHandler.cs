@@ -4,6 +4,7 @@ using Entitlements.Application.Commands.Subscriptions.AssignEdition;
 using Entitlements.Application.Commands.Subscriptions.ChangeEdition;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Emails;
 using Core.Application.Events;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
@@ -14,6 +15,7 @@ using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
+using static Core.Application.Emails.ScripeEmailTheme;
 
 namespace Entitlements.Application.Commands.Subscriptions.AssignEdition;
 
@@ -36,8 +38,9 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
     private readonly ISubscriptionPricingService _pricingService;
     private readonly IEditionPromotionRepository _promoRepo;
     private readonly ICurrencyExchangeService _currencyExchange;
-    private readonly IEmailSender _emailSender;
+    private readonly IEmailQueue _emailQueue;
     private readonly ITenantAdminEmailResolver _contactResolver;
+    private readonly ITenantUrlResolver _urlResolver;
     private readonly ILogger<AssignEditionCommandHandler> _logger;
 
     public AssignEditionCommandHandler(
@@ -57,8 +60,9 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
         ISubscriptionPricingService pricingService,
         IEditionPromotionRepository promoRepo,
         ICurrencyExchangeService currencyExchange,
-        IEmailSender emailSender,
+        IEmailQueue emailQueue,
         ITenantAdminEmailResolver contactResolver,
+        ITenantUrlResolver urlResolver,
         ILogger<AssignEditionCommandHandler> logger
     )
     {
@@ -78,18 +82,22 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
         _pricingService = pricingService;
         _promoRepo = promoRepo;
         _currencyExchange = currencyExchange;
-        _emailSender = emailSender;
+        _emailQueue = emailQueue;
         _contactResolver = contactResolver;
+        _urlResolver = urlResolver;
         _logger = logger;
     }
 
     public async Task<Result<string>> Handle(AssignEditionCommand request, CancellationToken ct)
     {
-        var tenantId = _idEncryption.Decrypt(request.TenantId);
-        var editionId = _idEncryption.Decrypt(request.EditionId);
+        var decryptedTenantId = _idEncryption.TryDecrypt(request.TenantId);
+        var decryptedEditionId = _idEncryption.TryDecrypt(request.EditionId);
 
-        if (tenantId == Guid.Empty || editionId == Guid.Empty)
+        if (decryptedTenantId is null || decryptedTenantId == Guid.Empty ||
+            decryptedEditionId is null || decryptedEditionId == Guid.Empty)
             return Error.NotFound(ErrorCodes.InvalidId, "Invalid tenant or edition ID.");
+        var tenantId = decryptedTenantId.Value;
+        var editionId = decryptedEditionId.Value;
 
         // Validate edition exists and is not retired
         var edition = await _editionRepo.GetByIdAsync(editionId, ct);
@@ -108,6 +116,17 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
         SubscriptionType? resolvedType = request.Type;
         if (resolvedType == null)
         {
+            // Contact-Sales editions never auto-resolve: they carry no enabled billing
+            // type by design and require an admin-negotiated price. Callers MUST pass
+            // an explicit Type (and normally a NegotiatedAmount) — never leave this to
+            // auto-resolution. Fail with a specific message instead of falling through
+            // to the generic "no allowed subscription types" case below.
+            if (edition.IsContactSalesOnly)
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    "This edition requires Contact Sales: an explicit subscription type and negotiated price must be provided. It cannot be auto-assigned."
+                );
+
             if (edition.IsFree)
                 resolvedType = SubscriptionType.Free; // Free = permanent $0 subscription
             else if (edition.AllowTrial)
@@ -208,9 +227,9 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
         // Path 1: PromotionId provided (auto-applied from dropdown)
         if (!string.IsNullOrWhiteSpace(request.PromotionId))
         {
-            var promoIdGuid = _idEncryption.Decrypt(request.PromotionId);
-            if (promoIdGuid != Guid.Empty)
-                promo = await _promoRepo.GetByIdAsync(promoIdGuid, ct);
+            var decryptedPromoId = _idEncryption.TryDecrypt(request.PromotionId);
+            if (decryptedPromoId is not null && decryptedPromoId != Guid.Empty)
+                promo = await _promoRepo.GetByIdAsync(decryptedPromoId.Value, ct);
             if (promo == null || promo.IsDeleted || !promo.IsActive)
                 return Error.Validation("INVALID_PROMOTION", "Invalid or inactive promotion.");
 
@@ -380,7 +399,7 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
             // Paid + pricing = 0 (free edition) → Active
             Status =
                 finalType == SubscriptionType.Trial ? SubscriptionStatus.Trialing
-                : (finalTotalAmount > 0 && !request.SkipPayment && !hasNegotiatedPrice)
+                : (finalTotalAmount > 0 && !request.SkipPayment)
                     ? SubscriptionStatus.PendingPayment
                 : SubscriptionStatus.Active,
             StartDate = DateTime.UtcNow,
@@ -390,12 +409,11 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
                 calculatedEndDate.HasValue && edition.GracePeriodDays > 0
                     ? calculatedEndDate.Value.AddDays(edition.GracePeriodDays)
                     : null,
-            // Active when: trial, free, skip-payment, or negotiated custom price
+            // Active when: trial, free, skip-payment
             IsActive =
                 (finalType == SubscriptionType.Trial)
                 || (finalTotalAmount <= 0)
-                || request.SkipPayment
-                || hasNegotiatedPrice,
+                || request.SkipPayment,
             ExpiryBehavior = request.ExpiryBehavior,
             // ── Pricing fields ──
             Currency = finalCurrency,
@@ -474,13 +492,16 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
             // PendingPayment â€ permissions will be granted after webhook confirms payment
         }
 
-        // â”€â”€ IMMEDIATE TRIAL ACTIVATION EMAIL â”€â”€
+        // ── IMMEDIATE TRIAL ACTIVATION EMAIL ──
         // Send a rich "Trial Activated" email to the tenant's protected admin immediately,
         // so they don't wait up to 17 hours for the TrialNotificationJob background job.
         if (subscription.Type == SubscriptionType.Trial)
         {
-            // Fire-and-forget: email failure must NOT block the subscription flow
-            _ = SendTrialActivationEmailAsync(tenantId, edition, subscription);
+            // Queued rather than awaited-inline-to-SMTP: QueueEmailAsync only enqueues (fast),
+            // so this doesn't block the response, and — unlike a bare detached Task — the send
+            // itself survives past this request's DI scope: Hangfire persists the job to the
+            // database, and the in-process fallback runs it on a hosted worker.
+            await SendTrialActivationEmailAsync(tenantId, edition, subscription, ct);
         }
 
         return _idEncryption.Encrypt(subscription.Id);
@@ -509,17 +530,21 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
     }
 
     /// <summary>
-    /// Fire-and-forget: sends a trial activation email to the tenant's protected admin.
+    /// Sends a trial activation email to the tenant's protected admin. Queued via
+    /// <see cref="IEmailQueue"/> rather than sent inline: queueing is fast, so it doesn't
+    /// delay the command response, and (unlike a detached fire-and-forget Task) the actual
+    /// send is not tied to this request's lifetime.
     /// </summary>
     private async Task SendTrialActivationEmailAsync(
         Guid tenantId,
         Edition edition,
-        TenantSubscription subscription
+        TenantSubscription subscription,
+        CancellationToken ct
     )
     {
         try
         {
-            var contact = await _contactResolver.ResolveAsync(tenantId);
+            var contact = await _contactResolver.ResolveAsync(tenantId, ct);
             if (contact == null)
                 return;
 
@@ -529,19 +554,38 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
                 ? (int)(trialEndDate.Value - DateTime.UtcNow).TotalDays
                 : 14;
 
+            // Direction for the recipient's email is resolved from the acting request's
+            // locale — the same signal _l already uses for every other string in this
+            // handler — rather than the hardcoded lang="en"/no-dir the old builder shipped.
+            var rtl = string.Equals(_l.CurrentLanguage, "ar", StringComparison.OrdinalIgnoreCase);
+
+            var dashboardUrl = await _urlResolver.GetTenantUrlAsync(tenantId, contact.TenantCode, "dashboard", ct);
+            var logoUrl = ScripeEmailTheme.LogoUrl(_urlResolver.GetPlatformUrl(""));
+
             var subject = $"Your {daysRemaining}-Day Free Trial of {editionName} Has Started!";
             var body = BuildTrialActivationEmail(
                 contact.DisplayName,
                 contact.TenantName,
                 editionName,
                 daysRemaining,
-                trialEndDate?.ToString("MMMM d, yyyy") ?? "N/A"
+                trialEndDate?.ToString("MMMM d, yyyy") ?? "N/A",
+                dashboardUrl,
+                logoUrl,
+                rtl
             );
 
-            await _emailSender.ForRole(EmailSenderRole.Billing).SendEmailAsync(contact.Email, subject, body);
+            await _emailQueue.QueueEmailAsync(
+                new EmailMessage(
+                    To: contact.Email,
+                    Subject: subject,
+                    Body: body,
+                    SenderRole: EmailSenderRole.Billing
+                ),
+                ct
+            );
 
             _logger.LogInformation(
-                "Sent immediate trial activation email for tenant {TenantId} (Days: {Days})",
+                "Queued immediate trial activation email for tenant {TenantId} (Days: {Days})",
                 tenantId,
                 daysRemaining
             );
@@ -551,65 +595,70 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
             // Email failure must NOT break the subscription flow
             _logger.LogWarning(
                 ex,
-                "Failed to send trial activation email for tenant {TenantId}",
+                "Failed to queue trial activation email for tenant {TenantId}",
                 tenantId
             );
         }
     }
 
     /// <summary>
-    /// Builds a premium HTML email for trial activation.
+    /// Builds the trial activation email on the shared SCRIPE theme primitives.
     /// </summary>
     private static string BuildTrialActivationEmail(
         string adminName,
         string tenantName,
         string editionName,
         int daysRemaining,
-        string trialEndDate
+        string trialEndDate,
+        string dashboardUrl,
+        string? logoUrl,
+        bool rtl
     )
     {
-        return $"""
-            <!DOCTYPE html>
-            <html lang="en">
-            <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
-            <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; background: #0f172a; padding: 0; margin: 0;">
-              <div style="max-width: 600px; margin: 0 auto; padding: 40px 20px;">
-                <div style="background: linear-gradient(135deg, #10b981 0%, #059669 50%, #047857 100%); border-radius: 16px 16px 0 0; padding: 40px 32px; text-align: center;">
-                  <h1 style="color: #ffffff; font-size: 26px; font-weight: 700; margin: 0 0 8px;">Your Trial Has Started!</h1>
-                  <p style="color: rgba(255,255,255,0.9); font-size: 15px; margin: 0;">{daysRemaining} days of full access to {editionName}</p>
-                </div>
-                <div style="background: #ffffff; padding: 36px 32px; border-left: 1px solid #e5e7eb; border-right: 1px solid #e5e7eb;">
-                  <p style="color: #374151; font-size: 15px; line-height: 1.7; margin: 0 0 24px;">
-                    Hi <strong>{adminName}</strong>,<br/><br/>
-                    Great news! The <strong>{editionName}</strong> trial for
-                    <strong>{tenantName}</strong> is now active. You have full access to
-                    all premium features for the next <strong>{daysRemaining} days</strong>.
-                  </p>
-                  <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-left: 4px solid #10b981; border-radius: 8px; padding: 20px; margin: 0 0 24px;">
-                    <table style="width: 100%; border-collapse: collapse;">
-                      <tr><td style="color: #6b7280; font-size: 13px; padding: 4px 0;">Plan</td><td style="color: #111827; font-size: 13px; font-weight: 600; text-align: right;">{editionName}</td></tr>
-                      <tr><td style="color: #6b7280; font-size: 13px; padding: 4px 0;">Organization</td><td style="color: #111827; font-size: 13px; font-weight: 600; text-align: right;">{tenantName}</td></tr>
-                      <tr><td style="color: #6b7280; font-size: 13px; padding: 4px 0;">Trial Duration</td><td style="color: #111827; font-size: 13px; font-weight: 600; text-align: right;">{daysRemaining} days</td></tr>
-                      <tr><td style="color: #6b7280; font-size: 13px; padding: 4px 0;">Expires On</td><td style="color: #111827; font-size: 13px; font-weight: 600; text-align: right;">{trialEndDate}</td></tr>
-                    </table>
-                  </div>
-                  <h3 style="color: #111827; font-size: 16px; font-weight: 600; margin: 0 0 12px;">What's Included</h3>
-                  <ul style="color: #374151; font-size: 14px; line-height: 2; padding-left: 20px; margin: 0 0 24px;">
-                    <li>Full access to all <strong>{editionName}</strong> features</li>
-                    <li>No credit card required during trial</li>
-                    <li>Seamless upgrade to paid plan anytime</li>
-                    <li>Your data is preserved after trial ends</li>
-                  </ul>
-                  <p style="color: #6b7280; font-size: 13px; line-height: 1.6; margin: 0;">
-                    Questions? Reply to this email â€” our team is here to help.
-                  </p>
-                </div>
-                <div style="background: #f8fafc; border: 1px solid #e5e7eb; border-top: none; border-radius: 0 0 16px 16px; padding: 20px 32px; text-align: center;">
-                  <p style="color: #9ca3af; font-size: 12px; margin: 0;">SCRIPE Platform</p>
-                </div>
-              </div>
-            </body>
-            </html>
-            """;
+        var safeAdminName = H(adminName);
+        var safeTenantName = H(tenantName);
+        var safeEditionName = H(editionName);
+        var durationLabel = $"{daysRemaining} days";
+
+        var content = string.Concat(
+            P($"Hi {Strong(safeAdminName)},", rtl),
+            P(
+                $"Your {Strong(safeEditionName)} trial for {Strong(safeTenantName)} is now active. You have full access to all premium features for the next {Strong(durationLabel)}.",
+                rtl
+            ),
+            Callout(
+                $"🎉 Full access to every {Strong(safeEditionName)} feature is unlocked right now — no credit card required.",
+                EmailTone.Success,
+                rtl
+            ),
+            Card(
+                Rows(
+                    Row("Plan", safeEditionName, rtl: rtl),
+                    Row("Organization", safeTenantName, rtl: rtl),
+                    Row("Trial Duration", durationLabel, rtl: rtl),
+                    Row("Expires On", trialEndDate, rtl: rtl, isLast: true)
+                ),
+                "Trial details",
+                rtl
+            ),
+            Steps(
+                rtl,
+                ("Full access", $"Every {safeEditionName} feature is unlocked for the length of your trial."),
+                ("No credit card required", "Nothing is charged automatically when the trial ends."),
+                ("Seamless upgrade", "Move to a paid plan anytime without losing your setup."),
+                ("Data preserved", "Everything you configure during the trial stays intact after it ends.")
+            ),
+            Button(dashboardUrl, "Go to Dashboard", EmailTone.Success, rtl),
+            Muted("Questions? Reply to this email — our team is here to help.", rtl)
+        );
+
+        return Page(
+            "Your Trial Has Started!",
+            $"{durationLabel} of full access to {safeEditionName}",
+            content,
+            logoUrl,
+            rtl: rtl,
+            preheader: $"Your {safeEditionName} trial is active for {durationLabel}."
+        );
     }
 }

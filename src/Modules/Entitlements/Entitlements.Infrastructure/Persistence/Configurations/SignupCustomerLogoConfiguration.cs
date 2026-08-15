@@ -11,7 +11,6 @@ public class SignupCustomerLogoConfiguration : IEntityTypeConfiguration<SignupCu
 {
     public void Configure(EntityTypeBuilder<SignupCustomerLogo> builder)
     {
-        builder.ToTable("SignupCustomerLogos");
         builder.HasKey(l => l.Id);
 
         builder.Property(l => l.Key).IsRequired().HasMaxLength(100);

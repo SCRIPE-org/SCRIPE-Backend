@@ -35,12 +35,13 @@ public sealed class GetEditionByIdQueryHandler : IRequestHandler<GetEditionByIdQ
         CancellationToken ct
     )
     {
-        var id = _idEncryption.Decrypt(request.Id);
-        if (id == Guid.Empty)
+        var decryptedId = _idEncryption.TryDecrypt(request.Id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
             return Error.NotFound(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("edition") }]
             );
+        var id = decryptedId.Value;
 
         var edition = await _editionRepo.GetWithFeaturesAsync(id, ct);
         if (edition == null)

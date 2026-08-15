@@ -39,7 +39,10 @@ public sealed class GetMyUserSubscriptionQueryHandler
         CancellationToken ct
     )
     {
-        var tenantId = _enc.Decrypt(request.TenantId);
+        var decryptedTenantId = _enc.TryDecrypt(request.TenantId);
+        if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
+            return Error.Validation(ErrorCodes.InvalidId, "Invalid tenant ID.");
+        var tenantId = decryptedTenantId.Value;
         var userId = _currentUser.Id ?? Guid.Empty;
         if (userId == Guid.Empty)
             return Error.Unauthorized(ErrorCodes.Unauthorized, "Not authenticated.");

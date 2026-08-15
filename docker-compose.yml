@@ -54,6 +54,18 @@ services:
       - ServiceDiscovery__Services__Compliance=http://compliance:8080
       - ServiceDiscovery__Services__Marketplace=http://marketplace:8080
       - ServiceDiscovery__Services__Plugins=http://plugins:8080
+      - ServiceDiscovery__Services__Communication=http://communication:8080
+      - ServiceDiscovery__Services__Integrations=http://integrations:8080
+      - ServiceDiscovery__Services__Media=http://media:8080
+      - ServiceDiscovery__Services__OrganizationCore=http://organization-core:8080
+      - ServiceDiscovery__Services__PartyKernel=http://party-kernel:8080
+      - ServiceDiscovery__Services__Hrms=http://hrms:8080
+      - ServiceDiscovery__Services__CustomFields=http://custom-fields:8080
+      - ServiceDiscovery__Services__WorkManagement=http://work-management:8080
+      - ServiceDiscovery__Services__Analytics=http://analytics:8080
+      - ServiceDiscovery__Services__FacilityOperations=http://facility-operations:8080
+      - ServiceDiscovery__Services__ResourceSchedulingBooking=http://resource-scheduling-booking:8080
+      - ServiceDiscovery__Services__CatalogPricing=http://catalog-pricing:8080
       # Observability: send telemetry to Aspire Dashboard
       - Observability__OtlpEndpoint=http://aspire-dashboard:18889
     depends_on:
@@ -187,6 +199,270 @@ services:
         condition: service_healthy
       aspire-dashboard:
         condition: service_started
+    networks:
+      - scripe-network
+
+
+ # ── Communication Module -- Port 5008 (uses SQL Server) ──
+  communication:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "5008:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - MODULE_NAME=Communication
+      - Cache__RedisConnectionString=redis:6379
+      - EventBus__RabbitMqHost=rabbitmq
+      - Database__Modules__Communication__ConnectionString=Server=host.docker.internal\SEIF;Database=Communication;User Id=sa;Password=15987412;TrustServerCertificate=True;
+    depends_on:
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - scripe-network
+
+
+ # ── Integrations Module -- Port 5009 (uses SQL Server) ──
+  integrations:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "5009:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - MODULE_NAME=Integrations
+      - Cache__RedisConnectionString=redis:6379
+      - EventBus__RabbitMqHost=rabbitmq
+      - Database__Modules__Integrations__ConnectionString=Server=host.docker.internal\SEIF;Database=Integrations;User Id=sa;Password=15987412;TrustServerCertificate=True;
+    depends_on:
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - scripe-network
+
+
+ # ── Media Module -- Port 5010 (uses SQL Server) ──
+  media:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "5010:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - MODULE_NAME=Media
+      - Cache__RedisConnectionString=redis:6379
+      - EventBus__RabbitMqHost=rabbitmq
+      - Database__Modules__Media__ConnectionString=Server=host.docker.internal\SEIF;Database=Media;User Id=sa;Password=15987412;TrustServerCertificate=True;
+    depends_on:
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - scripe-network
+
+
+ # ── OrganizationCore Module -- Port 5011 (uses SQL Server) ──
+  organization-core:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "5011:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - MODULE_NAME=OrganizationCore
+      - Cache__RedisConnectionString=redis:6379
+      - EventBus__RabbitMqHost=rabbitmq
+      - Database__Modules__OrganizationCore__ConnectionString=Server=host.docker.internal\SEIF;Database=OrganizationCore;User Id=sa;Password=15987412;TrustServerCertificate=True;
+    depends_on:
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - scripe-network
+
+
+ # ── PartyKernel Module -- Port 5012 (uses SQL Server) ──
+  party-kernel:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "5012:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - MODULE_NAME=PartyKernel
+      - Cache__RedisConnectionString=redis:6379
+      - EventBus__RabbitMqHost=rabbitmq
+      - Database__Modules__PartyKernel__ConnectionString=Server=host.docker.internal\SEIF;Database=PartyKernel;User Id=sa;Password=15987412;TrustServerCertificate=True;
+    depends_on:
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - scripe-network
+
+
+ # ── Hrms Module -- Port 5013 (uses SQL Server) ──
+  hrms:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "5013:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - MODULE_NAME=Hrms
+      - Cache__RedisConnectionString=redis:6379
+      - EventBus__RabbitMqHost=rabbitmq
+      - Database__Modules__Hrms__ConnectionString=Server=host.docker.internal\SEIF;Database=Hrms;User Id=sa;Password=15987412;TrustServerCertificate=True;
+    depends_on:
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - scripe-network
+
+
+ # ── CustomFields Module -- Port 5014 (uses SQL Server) ──
+  custom-fields:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "5014:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - MODULE_NAME=CustomFields
+      - Cache__RedisConnectionString=redis:6379
+      - EventBus__RabbitMqHost=rabbitmq
+      - Database__Modules__CustomFields__ConnectionString=Server=host.docker.internal\SEIF;Database=CustomFields;User Id=sa;Password=15987412;TrustServerCertificate=True;
+    depends_on:
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - scripe-network
+
+
+ # ── WorkManagement Module -- Port 5015 (uses SQL Server) ──
+  work-management:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "5015:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - MODULE_NAME=WorkManagement
+      - Cache__RedisConnectionString=redis:6379
+      - EventBus__RabbitMqHost=rabbitmq
+      - Database__Modules__WorkManagement__ConnectionString=Server=host.docker.internal\SEIF;Database=WorkManagement;User Id=sa;Password=15987412;TrustServerCertificate=True;
+    depends_on:
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - scripe-network
+
+
+ # ── Analytics Module -- Port 5016 (uses SQL Server) ──
+  analytics:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "5016:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - MODULE_NAME=Analytics
+      - Cache__RedisConnectionString=redis:6379
+      - EventBus__RabbitMqHost=rabbitmq
+      - Database__Modules__Analytics__ConnectionString=Server=host.docker.internal\SEIF;Database=Analytics;User Id=sa;Password=15987412;TrustServerCertificate=True;
+    depends_on:
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - scripe-network
+
+
+ # ── FacilityOperations Module -- Port 5017 (uses SQL Server) ──
+  facility-operations:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "5017:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - MODULE_NAME=FacilityOperations
+      - Cache__RedisConnectionString=redis:6379
+      - EventBus__RabbitMqHost=rabbitmq
+      - Database__Modules__FacilityOperations__ConnectionString=Server=host.docker.internal\SEIF;Database=FacilityOperations;User Id=sa;Password=15987412;TrustServerCertificate=True;
+    depends_on:
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - scripe-network
+
+
+ # ── ResourceSchedulingBooking Module -- Port 5018 (uses SQL Server) ──
+  resource-scheduling-booking:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "5018:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - MODULE_NAME=ResourceSchedulingBooking
+      - Cache__RedisConnectionString=redis:6379
+      - EventBus__RabbitMqHost=rabbitmq
+      - Database__Modules__ResourceSchedulingBooking__ConnectionString=Server=host.docker.internal\SEIF;Database=ResourceSchedulingBooking;User Id=sa;Password=15987412;TrustServerCertificate=True;
+    depends_on:
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - scripe-network
+
+
+ # ── CatalogPricing Module -- Port 5019 (uses SQL Server) ──
+  catalog-pricing:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "5019:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - MODULE_NAME=CatalogPricing
+      - Cache__RedisConnectionString=redis:6379
+      - EventBus__RabbitMqHost=rabbitmq
+      - Database__Modules__CatalogPricing__ConnectionString=Server=host.docker.internal\SEIF;Database=CatalogPricing;User Id=sa;Password=15987412;TrustServerCertificate=True;
+    depends_on:
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
     networks:
       - scripe-network
 

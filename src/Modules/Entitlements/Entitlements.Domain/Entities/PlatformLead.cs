@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
+// FENCE: Future CRM/Leads
 namespace Entitlements.Domain.Entities;
 
 /// <summary>
@@ -12,8 +13,13 @@ namespace Entitlements.Domain.Entities;
 /// Outbox:        lead creation fires a LeadSubmittedEvent via the Entitlements outbox.
 ///
 /// Admin panel: list, detail, status transitions, convert deep-link (Phase 5).
+///
+/// Boundary note: this is a SCRIPE platform sales lead captured during signup/contact-sales.
+/// It is not tenant CRM data. Future tenant Accounts, Contacts, Leads, Deals,
+/// activities, and pipelines should live in a dedicated CRM module instead of
+/// reusing this platform-sales entity.
 /// </summary>
-public class PlatformLead : Entity<Guid>
+public class PlatformLead : AuditableEntity<Guid>
 {
     // ── Contact Info ──
 
@@ -57,9 +63,6 @@ public class PlatformLead : Entity<Guid>
 
     /// <summary>UTC timestamp when the lead was first submitted.</summary>
     public DateTime RequestedAt { get; set; } = DateTime.UtcNow;
-
-    /// <summary>UTC timestamp of the last status transition.</summary>
-    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
     // ── Conversion ──
 

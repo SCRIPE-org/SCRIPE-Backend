@@ -12,7 +12,6 @@ public class OnboardingAnswerOptionConfiguration : IEntityTypeConfiguration<Onbo
 {
     public void Configure(EntityTypeBuilder<OnboardingAnswerOption> builder)
     {
-        builder.ToTable("OnboardingAnswerOptions");
         builder.HasKey(o => o.Id);
 
         builder.Property(o => o.Value).IsRequired().HasMaxLength(200);

@@ -9,6 +9,7 @@ using Core.Domain.Enums;
 using Core.Application.Helpers;
 using Identity.Application.DTOs.Auth;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Identity.Application.Commands.Signup;
 
@@ -20,13 +21,19 @@ public sealed class GetPricingContextQueryHandler
     : IRequestHandler<GetPricingContextQuery, PricingContextResponse>
 {
     private readonly ICurrencyExchangeService _exchangeService;
+    private readonly IGeoLocationService _geoLocation;
+    private readonly GeoIpOptions _geoOptions;
     private readonly ILogger<GetPricingContextQueryHandler> _logger;
 
     public GetPricingContextQueryHandler(
         ICurrencyExchangeService exchangeService,
+        IGeoLocationService geoLocation,
+        IOptions<GeoIpOptions> geoOptions,
         ILogger<GetPricingContextQueryHandler> logger)
     {
         _exchangeService = exchangeService;
+        _geoLocation = geoLocation;
+        _geoOptions = geoOptions.Value;
         _logger = logger;
     }
 
@@ -34,7 +41,19 @@ public sealed class GetPricingContextQueryHandler
         GetPricingContextQuery request,
         CancellationToken ct)
     {
-        var countryCode = request.CountryCode;
+        var countryCode = GeoIpApplicationHelper.DetectCountry(
+            request.CfCountryHeader,
+            request.XCountryCodeHeader,
+            request.DebugCountryHeaderOrQuery,
+            _geoOptions,
+            request.IsCloudflareOriginVerified
+        );
+
+        if (string.IsNullOrWhiteSpace(countryCode))
+        {
+            countryCode = await _geoLocation.GetCountryFromIpAsync(request.IpAddress, ct);
+        }
+
         var detectedCurrency = CountryCurrencyMap.Resolve(countryCode);
 
         // Fetch real-time exchange rates from USD → all supported currencies (cached 24h)

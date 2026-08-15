@@ -1,6 +1,7 @@
 using Entitlements.Application.Queries.TenantFeatureDefinitions.GetActiveTenantFeatureDefinitionsGrouped;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Interfaces;
@@ -32,7 +33,10 @@ public sealed class GetActiveTenantFeatureDefinitionsGroupedQueryHandler
         GetActiveTenantFeatureDefinitionsGroupedQuery request,
         CancellationToken ct)
     {
-        var tenantId = _enc.Decrypt(request.TenantId);
+        var decryptedTenantId = _enc.TryDecrypt(request.TenantId);
+        if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
+            return Error.Validation(ErrorCodes.InvalidId, "Invalid tenant ID.");
+        var tenantId = decryptedTenantId.Value;
         var items = await _repo.GetAllActiveAsync(tenantId, ct);
 
         // Group by Category on the backend — eliminates client-side reduce

@@ -6,40 +6,57 @@ using Identity.Application;
 using Identity.Infrastructure;
 using Marketplace.Infrastructure;
 using Plugins.Infrastructure;
+using Integrations.Infrastructure;
+using Media.Infrastructure;
+using Microsoft.Extensions.Configuration;
+using System.Linq;
+using System.Collections.Generic;
+using Communication.Infrastructure;
+using OrganizationCore.Infrastructure;
+using PartyKernel.Infrastructure;
+using Hrms.Infrastructure;
+using CustomFields.Infrastructure;
+using WorkManagement.Infrastructure;
+using Analytics.Infrastructure;
+using FacilityOperations.Infrastructure;
+using ResourceSchedulingBooking.Infrastructure;
+using CatalogPricing.Infrastructure;
 
 namespace API.Extensions;
 
 /// <summary>
-/// Conditional module registration for monolith/microservice deployment modes.
+/// Conditional module registration for monolith and server-role deployment modes.
 ///
-/// MODULE_NAME env var controls which module loads:
-///   - Not set / empty → Monolith: all modules load
-///   - "Gateway"       → No modules (YARP proxy only)
-///   - "Identity"      → Identity module only
-///   - "Entitlements"  → Entitlements module only
-///   - "Compliance"    → Compliance module only
-///   - "Plugins"       → Plugins module only
-///   - "Marketplace"   → Marketplace module only
+/// MODULE_NAME env var controls which server role loads:
+///   - Not set / empty -> Monolith: all modules load
+///   - "Gateway"       -> Gateway server role: no business modules, YARP proxy only
+///   - "Identity"      -> Identity server role; may load Identity + Entitlements services by ServerRoles config
+///   - "Auth"          -> Auth server role; may load Identity + Entitlements services by ServerRoles config
+///   - "Entitlements"  -> Entitlements server role only
+///   - "Compliance"    -> Compliance server role only
+///   - "Plugins"       -> Plugins server role only
+///   - "Marketplace"   -> Marketplace server role only
 ///
 /// IMPORTANT: The scripe CLI (new-module / remove-module) auto-wires this file.
 /// The CLI pattern-matches on:
 ///   1. "using {Module}.Infrastructure;" imports at the top
-///   2. "if (isMonolith || moduleName.Equals(...)" conditional blocks
+///   2. "if (isMonolith || moduleName.Equals(..." conditional blocks
 ///   3. "builder.Services.AddCoreApplication(" as the insertion anchor
 /// Do NOT change these patterns without updating the CLI accordingly.
 /// </summary>
 public static class ModuleRegistration
 {
     /// <summary>
-    /// Registers active modules based on MODULE_NAME environment variable.
+    /// Registers active modules for the current MODULE_NAME server role.
     /// </summary>
     public static void RegisterModules(this WebApplicationBuilder builder)
     {
         // ═══════════════════════════════════════════════════════════
-        // Module Registration (conditional in microservice mode)
+        // Module Registration (conditional by server role)
         // ═══════════════════════════════════════════════════════════
-        var moduleName = Environment.GetEnvironmentVariable("MODULE_NAME") ?? "";
-        var isMonolith = string.IsNullOrEmpty(moduleName);
+        var rawModuleName = Environment.GetEnvironmentVariable("MODULE_NAME") ?? "";
+        var moduleName = new DynamicModuleName(rawModuleName, builder.Configuration);
+        var isMonolith = string.IsNullOrEmpty(rawModuleName);
 
         // Collect mediator assembly markers for active modules
         var mediatorAssemblies = new List<Type> { typeof(ModuleRegistration) };
@@ -76,7 +93,140 @@ public static class ModuleRegistration
             builder.Services.AddMarketplaceModule(builder.Configuration);
         }
 
+        if (isMonolith || moduleName.Equals("Communication", StringComparison.OrdinalIgnoreCase))
+        {
+            mediatorAssemblies.Add(typeof(Communication.Application.DependencyInjection));
+            builder.Services.AddCommunicationModule(builder.Configuration);
+        }
+
+        if (isMonolith || moduleName.Equals("Integrations", StringComparison.OrdinalIgnoreCase))
+        {
+            mediatorAssemblies.Add(typeof(Integrations.Application.DependencyInjection));
+            builder.Services.AddIntegrationsModule(builder.Configuration);
+        }
+
+        if (isMonolith || moduleName.Equals("Media", StringComparison.OrdinalIgnoreCase))
+        {
+            mediatorAssemblies.Add(typeof(Media.Application.DependencyInjection));
+            builder.Services.AddMediaModule(builder.Configuration);
+        }
+
+        if (isMonolith || moduleName.Equals("OrganizationCore", StringComparison.OrdinalIgnoreCase))
+        {
+            mediatorAssemblies.Add(typeof(OrganizationCore.Application.DependencyInjection));
+            builder.Services.AddOrganizationCoreModule(builder.Configuration);
+        }
+
+        if (isMonolith || moduleName.Equals("PartyKernel", StringComparison.OrdinalIgnoreCase))
+        {
+            mediatorAssemblies.Add(typeof(PartyKernel.Application.DependencyInjection));
+            builder.Services.AddPartyKernelModule(builder.Configuration);
+        }
+
+        if (isMonolith || moduleName.Equals("Hrms", StringComparison.OrdinalIgnoreCase))
+        {
+            mediatorAssemblies.Add(typeof(Hrms.Application.DependencyInjection));
+            builder.Services.AddHrmsModule(builder.Configuration);
+        }
+
+        if (isMonolith || moduleName.Equals("CustomFields", StringComparison.OrdinalIgnoreCase))
+        {
+            mediatorAssemblies.Add(typeof(CustomFields.Application.DependencyInjection));
+            builder.Services.AddCustomFieldsModule(builder.Configuration);
+        }
+
+        if (isMonolith || moduleName.Equals("WorkManagement", StringComparison.OrdinalIgnoreCase))
+        {
+            mediatorAssemblies.Add(typeof(WorkManagement.Application.DependencyInjection));
+            builder.Services.AddWorkManagementModule(builder.Configuration);
+        }
+
+        if (isMonolith || moduleName.Equals("Analytics", StringComparison.OrdinalIgnoreCase))
+        {
+            mediatorAssemblies.Add(typeof(Analytics.Application.DependencyInjection));
+            builder.Services.AddAnalyticsModule(builder.Configuration);
+        }
+
+        if (isMonolith || moduleName.Equals("FacilityOperations", StringComparison.OrdinalIgnoreCase))
+        {
+            mediatorAssemblies.Add(typeof(FacilityOperations.Application.DependencyInjection));
+            builder.Services.AddFacilityOperationsModule(builder.Configuration);
+        }
+
+        if (isMonolith || moduleName.Equals("ResourceSchedulingBooking", StringComparison.OrdinalIgnoreCase))
+        {
+            mediatorAssemblies.Add(typeof(ResourceSchedulingBooking.Application.DependencyInjection));
+            builder.Services.AddResourceSchedulingBookingModule(builder.Configuration);
+        }
+
+        if (isMonolith || moduleName.Equals("CatalogPricing", StringComparison.OrdinalIgnoreCase))
+        {
+            mediatorAssemblies.Add(typeof(CatalogPricing.Application.DependencyInjection));
+            builder.Services.AddCatalogPricingModule(builder.Configuration);
+        }
+
         // Register Core Application (mediator, behaviors, Domain Events, Caching)
         builder.Services.AddCoreApplication(builder.Configuration, mediatorAssemblies.ToArray());
     }
+}
+
+/// <summary>
+/// Helper class to resolve configured DI services for the current server role dynamically.
+/// </summary>
+public class DynamicModuleName
+{
+    private readonly string _rawName;
+    private readonly List<string> _activeServices = new();
+
+    public DynamicModuleName(string rawName, IConfiguration configuration)
+    {
+        _rawName = rawName;
+
+        if (string.IsNullOrEmpty(rawName))
+            return;
+
+        // Get configured list of active services under ServerRoles config
+        var servicesSection = configuration.GetSection($"Architecture:ServerRoles:{rawName}:Services");
+        if (servicesSection.Exists())
+        {
+            _activeServices.AddRange(servicesSection.GetChildren().Select(s => s.Value!));
+        }
+        else
+        {
+            // Fallback for default roles or missing config key
+            _activeServices.Add(rawName);
+            if (rawName.Equals("Identity", StringComparison.OrdinalIgnoreCase) ||
+                rawName.Equals("Auth", StringComparison.OrdinalIgnoreCase))
+            {
+                // Identity and Auth roles default to loading both Identity and Entitlements
+                _activeServices.Add("Identity");
+                _activeServices.Add("Entitlements");
+            }
+        }
+    }
+
+    public bool Equals(string? other, StringComparison comparisonType)
+    {
+        if (other == null) return false;
+
+        // Match if raw name matches (compatibility/exact match)
+        if (other.Equals(_rawName, comparisonType)) return true;
+
+        // Match if the target service module is active under this ServerRole
+        return _activeServices.Contains(other, StringComparer.OrdinalIgnoreCase);
+    }
+
+    public override bool Equals(object? obj)
+    {
+        if (obj is string str)
+            return Equals(str, StringComparison.OrdinalIgnoreCase);
+        return base.Equals(obj);
+    }
+
+    public override int GetHashCode()
+    {
+        return _rawName.GetHashCode();
+    }
+
+    public static implicit operator string(DynamicModuleName d) => d._rawName;
 }

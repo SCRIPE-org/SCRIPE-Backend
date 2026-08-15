@@ -13,6 +13,7 @@ using Identity.Application;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 using Identity.Infrastructure.BackgroundJobs;
+using Identity.Infrastructure.CrossModule;
 using Identity.Infrastructure.Persistence;
 using Identity.Infrastructure.Persistence.Repositories;
 using Identity.Infrastructure.Persistence.Seeding;
@@ -77,6 +78,10 @@ public static class DependencyInjection
         // Register repositories
         services.AddScoped<IAdminRepository, AdminRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
+
+        // Cross-module read contract (D-12/D-25): mandatory, no permissive no-op default.
+        services.AddScoped<IAdminReader, AdminReader>();
+        services.AddScoped<IUserReader, UserReader>();
         services.AddScoped<IRoleRepository, RoleRepository>();
         services.AddScoped<IPermissionRepository, PermissionRepository>();
         services.AddScoped<ITenantRepository, TenantRepository>();
@@ -103,15 +108,13 @@ public static class DependencyInjection
         // Self-Service Signup Sessions (Phase 3)
         services.AddScoped<ISignupSessionRepository, SignupSessionRepository>();
 
+        // Wave 2A-02: Identity Context Extensions
+        services.AddScoped<ITenantMembershipRepository, TenantMembershipRepository>();
+        services.AddScoped<IScopeGrantRepository, ScopeGrantRepository>();
+        services.AddScoped<IDeviceRegistrationRepository, DeviceRegistrationRepository>();
 
-        // Messaging & Communication Center (Phase 10)
-        services.AddScoped<IMessageTemplateRepository, MessageTemplateRepository>();
-        services.AddScoped<ISentEmailLogRepository, SentEmailLogRepository>();
-        services.AddScoped<ITemplateRenderer, TemplateRenderer>();
-        services.AddScoped<EmailJobProcessor>();
 
         // Webhook System (Phase 10.5 — Persistent Retry Architecture)
-        services.AddScoped<IWebhookRepository, WebhookRepository>();
         services.AddScoped<IWebhookDeliveryEngine, Core.Infrastructure.Services.WebhookDeliveryEngine>();
         services.AddScoped<IWebhookService, Core.Infrastructure.Services.WebhookService>();
         services.AddHttpClient(
@@ -201,8 +204,6 @@ public static class DependencyInjection
         services.Configure<VerificationSettings>(
             configuration.GetSection(VerificationSettings.SectionName)
         );
-        services.Configure<EmailSettings>(configuration.GetSection(EmailSettings.SectionName));
-        services.Configure<SmsSettings>(configuration.GetSection(SmsSettings.SectionName));
         services.Configure<ExternalAuthSettings>(
             configuration.GetSection(ExternalAuthSettings.SectionName)
         );
@@ -217,31 +218,9 @@ public static class DependencyInjection
         services.Configure<WebAuthnOptions>(configuration.GetSection(WebAuthnOptions.SectionName));
         services.AddScoped<IWebAuthnService, Fido2WebAuthnService>();
 
-        // Register Email service (Dev or Prod based on config)
-        var emailMode = configuration[$"{EmailSettings.SectionName}:Mode"] ?? "Dev";
-        if (emailMode.Equals("Prod", StringComparison.OrdinalIgnoreCase))
-        {
-            services.AddScoped<IEmailSender, SmtpEmailSender>();
-        }
-        else
-        {
-            services.AddScoped<IEmailSender, DevEmailSender>();
-        }
-
         // Register Tenant URL Resolver (subdomain-aware URL generation for emails)
         // Must be in Identity.Infrastructure because it depends on ITenantDomainRepository
         services.AddScoped<ITenantUrlResolver, TenantUrlResolver>();
-
-        // Register SMS service (Dev or Prod based on config)
-        var smsMode = configuration[$"{SmsSettings.SectionName}:Mode"] ?? "Dev";
-        if (smsMode.Equals("Prod", StringComparison.OrdinalIgnoreCase))
-        {
-            services.AddHttpClient<ISmsSender, TwilioSmsSender>();
-        }
-        else
-        {
-            services.AddScoped<ISmsSender, DevSmsSender>();
-        }
 
         // Register External Auth service
         services.AddHttpClient<IExternalAuthService, ExternalAuthService>();
@@ -259,6 +238,12 @@ public static class DependencyInjection
         services.AddScoped<
             Core.Application.Abstractions.ITenantHierarchyService,
             TenantHierarchyService
+        >();
+
+        // Wave 2A-02: resolves ad-hoc ScopeGrant overrides for DataScopeService (Core.Infrastructure)
+        services.AddScoped<
+            Core.Application.Abstractions.IScopeGrantResolver,
+            Identity.Infrastructure.Services.ScopeGrantResolver
         >();
 
         // Register tenant settings enforcement services
@@ -299,6 +284,9 @@ public static class DependencyInjection
         // IMemoryCache is registered by AddMemoryCache() in the host
         services.AddMemoryCache();
         services.AddSingleton<IAdminPermissionCache, AdminPermissionCache>();
+
+        // Account-wide token revocation cache (singleton — same lifetime rationale as above).
+        services.AddSingleton<IAccountRevocationCache, AccountRevocationCache>();
 
         // Register tenant guardian service for protection rules
         services.AddScoped<ITenantGuardianService, TenantGuardianService>();
@@ -342,111 +330,67 @@ public static class DependencyInjection
         services.AddScoped<Core.Application.Abstractions.Compliance.IUserDataRestrictor,
             Identity.Infrastructure.Compliance.IdentityUserDataRestrictor>();
 
-        // Configure JWT Authentication
-        var jwtSecret = configuration["Jwt:Secret"];
-        if (string.IsNullOrWhiteSpace(jwtSecret))
+        // Configure Identity-specific database validation for JWT (Workstream 2)
+        services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
         {
-            jwtSecret = "change-this-to-a-secure-secret-key-min-32-chars";
-        }
-        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret));
+            options.Events ??= new JwtBearerEvents();
 
-        services
-            .AddAuthentication(options =>
+            options.Events.OnTokenValidated = async context =>
             {
-                options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-                options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-            })
-            .AddJwtBearer(options =>
-            {
-                options.TokenValidationParameters = new TokenValidationParameters
+                try
                 {
-                    ValidateIssuer = true,
-                    ValidateAudience = true,
-                    ValidateLifetime = true,
-                    ValidateIssuerSigningKey = true,
-                    ValidIssuer = configuration["Jwt:Issuer"] ?? configuration["Branding:PlatformName"] ?? "SCRIPE",
-                    ValidAudience = configuration["Jwt:Audience"] ?? configuration["Branding:PlatformName"] ?? "SCRIPE",
-                    IssuerSigningKey = key,
-                    ClockSkew = TimeSpan.Zero,
-                };
+                    // Get the user/admin ID from the standard claim
+                    var idClaim = context
+                        .Principal?.FindFirst(ClaimTypes.NameIdentifier)
+                        ?.Value;
+                    var isAdmin = context.Principal?.FindFirst("admin")?.Value == "true";
 
-                // Validate that the user still exists in the database
-                // This prevents old JWT tokens from working after user is deleted or DB is reset
-                options.Events = new JwtBearerEvents
+                    if (
+                        string.IsNullOrEmpty(idClaim) || !Guid.TryParse(idClaim, out var id)
+                    )
+                    {
+                        context.Fail("Invalid token: missing or invalid ID claim");
+                        return;
+                    }
+
+                    using var scope = context.HttpContext.RequestServices.CreateScope();
+
+                    var dbContext = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
+
+                    if (isAdmin)
+                    {
+                        // Check if admin exists (bypassing global query filters because tenantId is not resolved in HttpContext yet)
+                        var admin = await dbContext.Admins
+                            .IgnoreQueryFilters()
+                            .FirstOrDefaultAsync(a => a.Id == id && !a.IsDeleted, context.HttpContext.RequestAborted);
+
+                        if (admin == null || !admin.IsActive)
+                        {
+                            context.Fail("Admin no longer exists or is inactive");
+                            return;
+                        }
+                    }
+                    else
+                    {
+                        // Check if user exists (bypassing global query filters)
+                        var user = await dbContext.Users
+                            .IgnoreQueryFilters()
+                            .FirstOrDefaultAsync(u => u.Id == id && !u.IsDeleted, context.HttpContext.RequestAborted);
+
+                        if (user == null || !user.IsActive)
+                        {
+                            context.Fail("User no longer exists or is inactive");
+                            return;
+                        }
+                    }
+                }
+                catch (OperationCanceledException)
                 {
-                    // SignalR JWT support: WebSockets cannot send HTTP headers,
-                    // so the token is passed via query string during negotiation.
-                    OnMessageReceived = context =>
-                    {
-                        var accessToken = context.Request.Query["access_token"];
-                        var path = context.HttpContext.Request.Path;
-
-                        // Only extract from query string for hub endpoints
-                        if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/hubs"))
-                        {
-                            context.Token = accessToken;
-                        }
-
-                        return Task.CompletedTask;
-                    },
-
-                    OnTokenValidated = async context =>
-                    {
-                        try
-                        {
-                            // Get the user/admin ID from the standard claim
-                            var idClaim = context
-                                .Principal?.FindFirst(ClaimTypes.NameIdentifier)
-                                ?.Value;
-                            var isAdmin = context.Principal?.FindFirst("admin")?.Value == "true";
-
-                            if (
-                                string.IsNullOrEmpty(idClaim) || !Guid.TryParse(idClaim, out var id)
-                            )
-                            {
-                                context.Fail("Invalid token: missing or invalid ID claim");
-                                return;
-                            }
-
-                            using var scope = context.HttpContext.RequestServices.CreateScope();
-
-                            var dbContext = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
-
-                            if (isAdmin)
-                            {
-                                // Check if admin exists (bypassing global query filters because tenantId is not resolved in HttpContext yet)
-                                var admin = await dbContext.Admins
-                                    .IgnoreQueryFilters()
-                                    .FirstOrDefaultAsync(a => a.Id == id && !a.IsDeleted, context.HttpContext.RequestAborted);
-
-                                if (admin == null || !admin.IsActive)
-                                {
-                                    context.Fail("Admin no longer exists or is inactive");
-                                    return;
-                                }
-                            }
-                            else
-                            {
-                                // Check if user exists (bypassing global query filters)
-                                var user = await dbContext.Users
-                                    .IgnoreQueryFilters()
-                                    .FirstOrDefaultAsync(u => u.Id == id && !u.IsDeleted, context.HttpContext.RequestAborted);
-
-                                if (user == null || !user.IsActive)
-                                {
-                                    context.Fail("User no longer exists or is inactive");
-                                    return;
-                                }
-                            }
-                        }
-                        catch (OperationCanceledException)
-                        {
-                            // Request was cancelled (user navigated away) - this is normal, just mark as failed silently
-                            context.Fail("Request cancelled");
-                        }
-                    },
-                };
-            });
+                    // Request was cancelled (user navigated away) - this is normal, just mark as failed silently
+                    context.Fail("Request cancelled");
+                }
+            };
+        });
 
         // ─── OIDC Session Cookie Authentication ───────────────────
         // Used exclusively by the /connect/authorize endpoint for OpenIddict
@@ -564,8 +508,9 @@ public static class DependencyInjection
         // Register Identity feature provider — owns Identity.* and Tenancy.* features
         services.AddSingleton<IModuleFeatureProvider, IdentityFeatureProvider>();
 
-        // Register Database Seeder (runs on startup)
-        services.AddHostedService<DatabaseSeeder>();
+        // Register Database Seeder (runs on startup or CLI seed command)
+        services.AddSingleton<DatabaseSeeder>();
+        services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<DatabaseSeeder>());
 
 
 

@@ -36,7 +36,8 @@ public interface ITenantProvisioner
         string? description = null,
         decimal? negotiatedAmount = null,
         string? negotiatedCurrency = null,
-        CancellationToken ct = default);
+        CancellationToken ct = default,
+        bool skipPayment = false);
 }
 
 /// <summary>Result of a successful tenant provisioning call.</summary>

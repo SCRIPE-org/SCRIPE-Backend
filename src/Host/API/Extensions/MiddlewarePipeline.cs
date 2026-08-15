@@ -2,6 +2,7 @@
 using System.Globalization;
 using API.Middleware;
 using Core.Infrastructure.Observability;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Localization;
 
 namespace API.Extensions;
@@ -18,7 +19,7 @@ namespace API.Extensions;
 ///   6. HTTPS Redirect (production only)
 ///   7. Response Compression
 ///   8. Localization
-///   9. Static Files
+///   9. Static Files (auth-gated, public asset classes only; see the /api/files branch below)
 ///  10. CORS
 ///  11. Background Jobs Dashboard
 ///  12. Rate Limiting
@@ -129,14 +130,82 @@ public static class MiddlewarePipeline
         contentTypeProvider.Mappings[".mov"] = "video/quicktime";
         contentTypeProvider.Mappings[".svg"] = "image/svg+xml";
 
-        app.UseStaticFiles(
-            new StaticFileOptions
-            {
-                FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(fileHostPath),
-                RequestPath = "/api/files",
-                ContentTypeProvider = contentTypeProvider,
-                // S0.13: Removed ServeUnknownFileTypes — only known MIME types served
-            }
+        // P0 fix: this middleware used to run unguarded here -- well before app.UseAuthentication()/
+        // UseAuthorization() further down this pipeline -- and ASP.NET Core's static-file middleware
+        // serves a matching file and short-circuits the request before those later middlewares (and
+        // before MVC/controllers) ever run. That meant every file under FileHost -- including
+        // "private/sensitive" local-disk-only schemes (pdf, document) and, in the default/dev
+        // BlobStorage:Provider=Local configuration, profile/admin avatar images -- was reachable by a
+        // fully unauthenticated caller with no [Authorize]/[PermissionRequired]/tenant check at all.
+        // Reordering the WHOLE pipeline to move Authentication ahead of CORS/Cloudflare-origin-
+        // verification/rate-limiting would be a much larger, riskier change (those have their own
+        // documented ordering dependencies above) -- instead, gate only this route with its own
+        // ad-hoc authentication check using the same default JWT bearer scheme the rest of the app
+        // relies on. CORS preflight (OPTIONS) is exempt since it carries no file content and typically
+        // carries no Authorization header either.
+        //
+        // Authentication alone is NOT authorization, though, and this branch has no ownership
+        // check of any kind: it serves whatever file sits at the requested path. Filenames are
+        // not secrets either -- an avatar is stored as "{admin.Username}.webp"
+        // (ImageService/UpdateAdminAvatarCommandHandler) -- so every tenant-owned scheme served
+        // here was readable by any authenticated caller of any tenant who guessed the path.
+        // Only asset classes that are public by design stay on this route. Avatars, documents,
+        // pdfs, videos, generic uploads and email attachments are reachable exclusively through
+        // GET /api/v1/downloads/{*filePath}, which resolves the path back to its MediaFile row
+        // through the tenant-filtered DbContext (CanAccessFileQuery) before streaming a byte.
+        // That is already the route the frontend uses for every one of them, via
+        // use-resolved-file-url.ts / media-session.service.ts -- a native <img>/<video> tag can
+        // never attach the Bearer header this branch requires, so nothing renders off it today.
+        // Anything outside this list gets the same bare 404 an unknown path gets, so the
+        // response never confirms whether a file is actually there.
+        string[] publiclyServableFilePrefixes =
+        [
+            "/api/files/tenant-logos", // login-page branding, already public by design
+            "/api/files/email-images", // embedded in outbound email bodies
+        ];
+
+        app.UseWhen(
+            context => context.Request.Path.StartsWithSegments("/api/files"),
+            branch =>
+                branch
+                    .Use(async (context, next) =>
+                    {
+                        if (HttpMethods.IsOptions(context.Request.Method))
+                        {
+                            await next();
+                            return;
+                        }
+
+                        var isPubliclyServable = Array.Exists(
+                            publiclyServableFilePrefixes,
+                            prefix => context.Request.Path.StartsWithSegments(prefix, StringComparison.OrdinalIgnoreCase)
+                        );
+
+                        if (!isPubliclyServable)
+                        {
+                            context.Response.StatusCode = StatusCodes.Status404NotFound;
+                            return;
+                        }
+
+                        var authResult = await context.AuthenticateAsync();
+                        if (!authResult.Succeeded)
+                        {
+                            await context.ChallengeAsync();
+                            return;
+                        }
+
+                        context.User = authResult.Principal;
+                        await next();
+                    })
+                    .UseStaticFiles(
+                        new StaticFileOptions
+                        {
+                            FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(fileHostPath),
+                            RequestPath = "/api/files",
+                            ContentTypeProvider = contentTypeProvider,
+                            // S0.13: Removed ServeUnknownFileTypes — only known MIME types served
+                        }
+                    )
         );
 
         // Use environment-aware CORS policy
@@ -165,6 +234,8 @@ public static class MiddlewarePipeline
 
         // P5.2: httpOnly cookie middleware — intercepts auth responses to set refresh token as httpOnly cookie
         app.UseCookieAuth();
+
+        app.UseMiddleware<ApiKeyUsageMiddleware>();
 
         app.UseAuthentication();
 

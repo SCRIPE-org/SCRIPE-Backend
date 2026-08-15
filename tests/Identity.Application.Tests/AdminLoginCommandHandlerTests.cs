@@ -53,6 +53,7 @@ public class AdminLoginCommandHandlerTests
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly IMapper _mapper = Substitute.For<IMapper>();
     private readonly ILogger<AdminLoginCommandHandler> _logger = Substitute.For<ILogger<AdminLoginCommandHandler>>();
+    private readonly IEmailSender _emailSender = Substitute.For<IEmailSender>();
 
     private readonly SecurityOptions _securityOptions = new()
     {
@@ -93,14 +94,16 @@ public class AdminLoginCommandHandlerTests
             _roleMenuItemRepository,
             _localizer,
             _mapper,
-            _logger
+            _logger,
+            _emailSender
         );
     }
 
     private AdminLoginCommand CreateCommand(
         string username = "testadmin",
-        string password = "Password@123"
-    ) => new(username, password, null, "TestDevice", "127.0.0.1", false);
+        string password = "Password@123",
+        bool staySignedIn = false
+    ) => new(username, password, null, "TestDevice", "127.0.0.1", false, staySignedIn);
 
     /// <summary>
     /// Creates a TokenGenerationModel with default values for testing.
@@ -386,6 +389,52 @@ public class AdminLoginCommandHandlerTests
                 Arg.Any<IReadOnlyDictionary<string, List<string>>?>(),
                 Arg.Any<IReadOnlyDictionary<string, string>?>(),
                 Arg.Any<bool>()
+            );
+    }
+
+    [Fact]
+    public async Task Handle_StaySignedInTrue_Sets7DaysExpiration()
+    {
+        var admin = new AdminBuilder().WithUsername("goodadmin").Build();
+        SetupSuccessfulLogin(admin);
+        var command = CreateCommand("goodadmin", "Password@123", true);
+
+        var result = await _sut.Handle(command, CancellationToken.None);
+
+        result.ShouldBeSuccess();
+        result.Value.StaySignedIn.Should().BeTrue();
+        await _refreshTokenRepo
+            .Received(1)
+            .AddAsync(
+                Arg.Is<RefreshToken>(rt =>
+                    rt.StaySignedIn &&
+                    rt.ExpiresAt > DateTime.UtcNow.AddDays(6).AddHours(23) &&
+                    rt.ExpiresAt < DateTime.UtcNow.AddDays(7).AddHours(1)
+                ),
+                Arg.Any<CancellationToken>()
+            );
+    }
+
+    [Fact]
+    public async Task Handle_StaySignedInFalse_Sets24HoursExpiration()
+    {
+        var admin = new AdminBuilder().WithUsername("goodadmin").Build();
+        SetupSuccessfulLogin(admin);
+        var command = CreateCommand("goodadmin", "Password@123", false);
+
+        var result = await _sut.Handle(command, CancellationToken.None);
+
+        result.ShouldBeSuccess();
+        result.Value.StaySignedIn.Should().BeFalse();
+        await _refreshTokenRepo
+            .Received(1)
+            .AddAsync(
+                Arg.Is<RefreshToken>(rt =>
+                    !rt.StaySignedIn &&
+                    rt.ExpiresAt > DateTime.UtcNow.AddHours(23) &&
+                    rt.ExpiresAt < DateTime.UtcNow.AddHours(25)
+                ),
+                Arg.Any<CancellationToken>()
             );
     }
 }

@@ -12,7 +12,6 @@ public class EditionCategoryConfiguration : IEntityTypeConfiguration<EditionCate
 {
     public void Configure(EntityTypeBuilder<EditionCategory> builder)
     {
-        builder.ToTable("EditionCategories");
         builder.HasKey(c => c.Id);
 
         builder.Property(c => c.Name).IsRequired().HasMaxLength(100);

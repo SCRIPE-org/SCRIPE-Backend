@@ -46,14 +46,15 @@ public sealed class GetTenantChildrenQueryHandler
     )
     {
         // Decrypt parent tenant ID
-        var parentId = _idEncryption.Decrypt(request.ParentTenantId);
-        if (parentId == Guid.Empty)
+        var parentIdDecrypted = _idEncryption.TryDecrypt(request.ParentTenantId);
+        if (parentIdDecrypted is null || parentIdDecrypted == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("tenant") }]
             );
         }
+        var parentId = parentIdDecrypted.Value;
 
         // Verify parent tenant exists
         var parentTenant = await _tenantRepository.GetByIdAsync(parentId, ct);

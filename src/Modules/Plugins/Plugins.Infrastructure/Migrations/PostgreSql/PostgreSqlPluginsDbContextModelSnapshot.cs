@@ -42,7 +42,7 @@ namespace Plugins.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_InboxMessages_ProcessedOn");
 
-                    b.ToTable("inbox_messages", null, t =>
+                    b.ToTable("inbox_messages", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -87,7 +87,7 @@ namespace Plugins.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("outbox_messages", null, t =>
+                    b.ToTable("outbox_messages", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -172,7 +172,7 @@ namespace Plugins.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("PluginInstallationId", "TenantId");
 
-                    b.ToTable("PluginApiKeys", (string)null);
+                    b.ToTable("plugin_api_keys");
                 });
 
             modelBuilder.Entity("Plugins.Domain.Entities.PluginDataStore", b =>
@@ -256,7 +256,7 @@ namespace Plugins.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("PluginInstallationId", "Namespace", "Key")
                         .IsUnique();
 
-                    b.ToTable("PluginDataStores", (string)null);
+                    b.ToTable("plugin_data_stores");
                 });
 
             modelBuilder.Entity("Plugins.Domain.Entities.PluginDefinition", b =>
@@ -413,7 +413,7 @@ namespace Plugins.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("Tier");
 
-                    b.ToTable("PluginDefinitions", (string)null);
+                    b.ToTable("plugin_definitions");
                 });
 
             modelBuilder.Entity("Plugins.Domain.Entities.PluginExecutionLog", b =>
@@ -507,7 +507,7 @@ namespace Plugins.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("PluginInstallationId", "ExecutedAt");
 
-                    b.ToTable("PluginExecutionLogs", (string)null);
+                    b.ToTable("plugin_execution_logs");
                 });
 
             modelBuilder.Entity("Plugins.Domain.Entities.PluginInstallation", b =>
@@ -607,7 +607,7 @@ namespace Plugins.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId", "PluginDefinitionId")
                         .IsUnique();
 
-                    b.ToTable("PluginInstallations", (string)null);
+                    b.ToTable("plugin_installations");
                 });
 
             modelBuilder.Entity("Plugins.Domain.Entities.PluginPermissionGrant", b =>
@@ -679,7 +679,7 @@ namespace Plugins.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("PluginInstallationId", "Permission")
                         .IsUnique();
 
-                    b.ToTable("PluginPermissionGrants", (string)null);
+                    b.ToTable("plugin_permission_grants");
                 });
 
             modelBuilder.Entity("Plugins.Domain.Entities.PluginVersion", b =>
@@ -767,7 +767,7 @@ namespace Plugins.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("PluginDefinitionId", "Version")
                         .IsUnique();
 
-                    b.ToTable("PluginVersions", (string)null);
+                    b.ToTable("plugin_versions");
                 });
 
             modelBuilder.Entity("Plugins.Domain.Entities.PluginWebhookSubscription", b =>
@@ -840,7 +840,7 @@ namespace Plugins.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("PluginInstallationId", "EventType");
 
-                    b.ToTable("PluginWebhookSubscriptions", (string)null);
+                    b.ToTable("plugin_webhook_subscriptions");
                 });
 
             modelBuilder.Entity("Plugins.Domain.Entities.PluginApiKey", b =>

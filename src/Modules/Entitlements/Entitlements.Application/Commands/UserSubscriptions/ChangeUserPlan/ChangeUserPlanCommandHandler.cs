@@ -48,9 +48,16 @@ public sealed class ChangeUserPlanCommandHandler
         CancellationToken ct
     )
     {
-        var tenantId = _enc.Decrypt(request.TenantId);
-        var currentSubId = _enc.Decrypt(request.CurrentSubscriptionId);
-        var newPlanId = _enc.Decrypt(request.NewTenantPlanId);
+        var decryptedTenantId = _enc.TryDecrypt(request.TenantId);
+        var decryptedCurrentSubId = _enc.TryDecrypt(request.CurrentSubscriptionId);
+        var decryptedNewPlanId = _enc.TryDecrypt(request.NewTenantPlanId);
+        if (decryptedTenantId is null || decryptedTenantId == Guid.Empty ||
+            decryptedCurrentSubId is null || decryptedCurrentSubId == Guid.Empty ||
+            decryptedNewPlanId is null || decryptedNewPlanId == Guid.Empty)
+            return Error.Validation(ErrorCodes.InvalidId, "Invalid tenant, subscription, or plan ID.");
+        var tenantId = decryptedTenantId.Value;
+        var currentSubId = decryptedCurrentSubId.Value;
+        var newPlanId = decryptedNewPlanId.Value;
 
         // ── Validate current subscription ──
         var currentSub = await _subs.GetByIdAsync(currentSubId, ct);
@@ -72,6 +79,18 @@ public sealed class ChangeUserPlanCommandHandler
         if (newPlanId == currentSub.TenantPlanId)
             return Error.Validation(ErrorCodes.ValidationFailed,
                 "User is already on this plan.");
+
+        // Enforce MaxUsers cap on the destination plan -- mirrors CreateUserSubscriptionCommandHandler.
+        // Without this, a plan change was the one write path onto a TenantPlan with zero seat
+        // enforcement at all (its siblings at least have a count-then-insert check).
+        var effectiveMax = newPlan.MaxSubscribers ?? newPlan.MaxUsers;
+        if (effectiveMax > 0)
+        {
+            var activeCount = await _subs.CountActiveByPlanAsync(newPlanId, ct);
+            if (activeCount >= effectiveMax)
+                return Error.Conflict(ErrorCodes.AlreadyExists,
+                    _l["quota.exceeded", new { resource = _l["entities.plan"], current = activeCount, max = effectiveMax }]);
+        }
 
         // ── Parse billing cycle ──
         if (!Enum.TryParse<PlanBillingCycle>(request.BillingCycle, true, out var billingCycle))

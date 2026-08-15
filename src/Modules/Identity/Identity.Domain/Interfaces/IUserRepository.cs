@@ -9,7 +9,14 @@ namespace Identity.Domain.Interfaces;
 public interface IUserRepository : IRepository<User, Guid>
 {
     Task<User?> GetByUsernameOrEmailAsync(string identifier, CancellationToken ct = default);
-    Task<User?> GetByEmailAsync(string email, CancellationToken ct = default);
+
+    /// <summary>
+    /// Get user by email. When tenantId is provided, filters to that tenant only.
+    /// When tenantId is null, searches across all tenants (bypasses the ambient tenant
+    /// filter — only safe to call unscoped from a context that has independently verified
+    /// the caller may search globally, e.g. a system-wide/platform-managed SSO provider).
+    /// </summary>
+    Task<User?> GetByEmailAsync(string email, Guid? tenantId = null, CancellationToken ct = default);
     Task<User?> GetByPhoneAsync(string phone, CancellationToken ct = default);
     Task<User?> GetByPhoneNumberAsync(string phoneNumber, CancellationToken ct = default);
     Task<bool> UsernameExistsAsync(

@@ -1,4 +1,4 @@
-﻿using Core.Domain.Entities;
+using Core.Domain.Entities;
 using Core.Infrastructure.BackgroundJobs;
 using Identity.Domain.Entities;
 using Identity.Infrastructure.Persistence;
@@ -18,6 +18,7 @@ namespace Identity.Infrastructure.BackgroundJobs;
 /// All configuration is shared via SoftDeleteCleanupOptions ("BackgroundJobs:SoftDeleteCleanup").
 /// Runs daily at 3:00 AM by default.
 /// </summary>
+[JobOwnership("Identity")]
 public class IdentitySoftDeleteCleanupJob : SoftDeleteCleanupJob<IdentityDbContext>
 {
     public IdentitySoftDeleteCleanupJob(
@@ -36,9 +37,15 @@ public class IdentitySoftDeleteCleanupJob : SoftDeleteCleanupJob<IdentityDbConte
     /// </summary>
     protected override async Task PreCleanupAsync(DateTime cutoffDate, CancellationToken ct)
     {
+        // IgnoreQueryFilters on both: Role and Admin have TenantId, and this job runs with no
+        // HttpContext, so the tenant global filter would otherwise only match TenantId == null
+        // rows — leaving every real tenant's soft-deleted roles/admins permanently locked
+        // (guardian flags never cleared) instead of unlocked for the subsequent hard-delete.
+
         // Unlock soft-deleted roles: clear IsPermissionLocked, IsDeletable, IsTenantSuperAdmin, IsDefaultRole
         var rolesUnlocked = await Context
-            .Roles.Where(r => r.IsDeleted && r.DeletedAt < cutoffDate)
+            .Roles.IgnoreQueryFilters()
+            .Where(r => r.IsDeleted && r.DeletedAt < cutoffDate)
             .Where(r =>
                 r.IsPermissionLocked || !r.IsDeletable || r.IsTenantSuperAdmin || r.IsDefaultRole
             )
@@ -54,7 +61,8 @@ public class IdentitySoftDeleteCleanupJob : SoftDeleteCleanupJob<IdentityDbConte
 
         // Unlock soft-deleted admins: clear IsProtected, IsLastSuperAdminInTenant
         var adminsUnlocked = await Context
-            .Admins.Where(a => a.IsDeleted && a.DeletedAt < cutoffDate)
+            .Admins.IgnoreQueryFilters()
+            .Where(a => a.IsDeleted && a.DeletedAt < cutoffDate)
             .Where(a => a.IsProtected || a.IsLastSuperAdminInTenant)
             .ExecuteUpdateAsync(
                 setters =>
@@ -132,7 +140,6 @@ public class IdentitySoftDeleteCleanupJob : SoftDeleteCleanupJob<IdentityDbConte
             typeof(TenantSettings), // FK → Tenant (one-to-one)
             typeof(RefreshToken), // FK → Admin/User
             typeof(OtpCode), // FK → Admin/User
-            typeof(SentEmailLog), // FK → Tenant
             typeof(WebhookSubscription), // FK → Tenant
             // 3. Main entities
             typeof(Admin), // FK → Tenant

@@ -1,17 +1,16 @@
-using Entitlements.Application.Commands.Billing.CancelStripeSubscription;
-using Entitlements.Application.Commands.Billing.CreateBillingPortal;
-using Entitlements.Application.Commands.Billing.CreateCheckoutSession;
-using Entitlements.Application.Commands.Billing.CreatePaymentLink;
-using Entitlements.Application.Queries.Billing.GetBillingDashboard;
+using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Domain.Enums;
 using Core.Infrastructure.Architecture;
-
+using Entitlements.Application.Commands.Billing.CancelStripeSubscription;
+using Entitlements.Application.Commands.Billing.CreateBillingPortal;
+using Entitlements.Application.Commands.Billing.CreateCheckoutSession;
+using Entitlements.Application.Commands.Billing.CreatePaymentLink;
 using Entitlements.Application.DTOs;
-
-using AstraFlow.Mediator;
+using Entitlements.Application.Queries.Billing.GetBillingDashboard;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -44,18 +43,25 @@ public class BillingController : ControllerBase
     [PermissionRequired("billing.manage")]
     [ProducesResponseType(typeof(CheckoutSessionResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> CreateCheckoutSession(
         string tenantId,
         [FromBody] CreateCheckoutRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         // Parse optional gateway override
         PaymentGatewayType? gatewayOverride = null;
         if (!string.IsNullOrWhiteSpace(request.GatewayOverride))
         {
             if (!Enum.TryParse<PaymentGatewayType>(request.GatewayOverride, true, out var parsed))
-                return BadRequest(new { error = $"Unknown gateway: {request.GatewayOverride}. Supported: Stripe, PayPal, Paymob" });
+                return BadRequest(
+                    new
+                    {
+                        error = $"Unknown gateway: {request.GatewayOverride}. Supported: Stripe, PayPal, Paymob",
+                    }
+                );
             gatewayOverride = parsed;
         }
 
@@ -70,16 +76,15 @@ public class BillingController : ControllerBase
             request.GenerateQrCode,
             request.SendToEmail,
             request.TenantName,
-            gatewayOverride);
+            gatewayOverride
+        );
 
         var result = await _mediator.Send(command, ct);
 
         if (result.IsSuccess)
             return Ok(result.Value);
 
-        return result.Error.Type == ErrorType.NotFound
-            ? NotFound(new { error = result.Error.Message })
-            : BadRequest(new { error = result.Error.Message });
+        return this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -89,12 +94,13 @@ public class BillingController : ControllerBase
     [HttpPost("tenants/{tenantId}/portal")]
     [PermissionRequired("billing.manage")]
     [ProducesResponseType(typeof(BillingPortalResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> CreateBillingPortal(
         string tenantId,
         [FromBody] CreateBillingPortalRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var command = new CreateBillingPortalCommand(tenantId, request.ReturnUrl);
         var result = await _mediator.Send(command, ct);
@@ -102,9 +108,7 @@ public class BillingController : ControllerBase
         if (result.IsSuccess)
             return Ok(result.Value);
 
-        return result.Error.Type == ErrorType.NotFound
-            ? NotFound(new { error = result.Error.Message })
-            : BadRequest(new { error = result.Error.Message });
+        return this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -115,12 +119,13 @@ public class BillingController : ControllerBase
     [HttpPost("tenants/{tenantId}/cancel-gateway")]
     [PermissionRequired("billing.manage")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> CancelGatewaySubscription(
         string tenantId,
         [FromBody] CancelGatewaySubscriptionRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var command = new CancelStripeSubscriptionCommand(tenantId, request.Immediately);
         var result = await _mediator.Send(command, ct);
@@ -128,9 +133,7 @@ public class BillingController : ControllerBase
         if (result.IsSuccess)
             return NoContent();
 
-        return result.Error.Type == ErrorType.NotFound
-            ? NotFound(new { error = result.Error.Message })
-            : BadRequest(new { error = result.Error.Message });
+        return this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -142,7 +145,8 @@ public class BillingController : ControllerBase
     public async Task<IActionResult> CancelStripeSubscription(
         string tenantId,
         [FromBody] CancelGatewaySubscriptionRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         return await CancelGatewaySubscription(tenantId, request, ct);
     }
@@ -154,27 +158,27 @@ public class BillingController : ControllerBase
     [HttpPost("tenants/{tenantId}/payment-link")]
     [PermissionRequired("billing.manage")]
     [ProducesResponseType(typeof(PaymentLinkResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> CreatePaymentLink(
         string tenantId,
         [FromBody] CreatePaymentLinkRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var command = new CreatePaymentLinkCommand(
             tenantId,
             request.EditionId,
             request.SubscriptionType,
-            request.Currency);
+            request.Currency
+        );
 
         var result = await _mediator.Send(command, ct);
 
         if (result.IsSuccess)
             return Ok(result.Value);
 
-        return result.Error.Type == ErrorType.NotFound
-            ? NotFound(new { error = result.Error.Message })
-            : BadRequest(new { error = result.Error.Message });
+        return this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -186,14 +190,13 @@ public class BillingController : ControllerBase
     [ProducesResponseType(typeof(BillingDashboardResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetDashboard(
         [FromQuery] string? currency = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(
-            new GetBillingDashboardQuery(currency), ct);
+        var result = await _mediator.Send(new GetBillingDashboardQuery(currency), ct);
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 }
-

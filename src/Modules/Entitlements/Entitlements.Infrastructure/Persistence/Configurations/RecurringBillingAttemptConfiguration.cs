@@ -12,7 +12,6 @@ public sealed class RecurringBillingAttemptConfiguration
 {
     public void Configure(EntityTypeBuilder<RecurringBillingAttempt> builder)
     {
-        builder.ToTable("RecurringBillingAttempts");
         builder.HasKey(x => x.Id);
         builder.Property(x => x.SubjectType).HasConversion<string>().HasMaxLength(40);
         builder.Property(x => x.Gateway).HasConversion<string>().HasMaxLength(40);

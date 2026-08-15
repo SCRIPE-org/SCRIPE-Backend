@@ -43,6 +43,13 @@ public class TenantPaymentGatewayRepository : ITenantPaymentGatewayRepository
             .FirstOrDefaultAsync(ct);
     }
 
+    public async Task<TenantPaymentGateway?> GetByIdAsync(Guid id, CancellationToken ct = default)
+    {
+        return await _dbContext.Set<TenantPaymentGateway>()
+            .AsNoTracking()
+            .FirstOrDefaultAsync(x => x.Id == id, ct);
+    }
+
     public async Task AddAsync(TenantPaymentGateway entity, CancellationToken ct = default)
     {
         await _dbContext.Set<TenantPaymentGateway>().AddAsync(entity, ct);

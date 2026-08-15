@@ -12,7 +12,6 @@ public class QuotaCounterConfiguration : IEntityTypeConfiguration<QuotaCounter>
 {
     public void Configure(EntityTypeBuilder<QuotaCounter> builder)
     {
-        builder.ToTable("QuotaCounters");
         builder.HasKey(q => q.Id);
 
         builder.Property(q => q.ResourceType).IsRequired().HasMaxLength(50);

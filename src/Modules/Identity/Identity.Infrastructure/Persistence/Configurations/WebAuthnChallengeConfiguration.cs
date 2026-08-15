@@ -11,7 +11,6 @@ public class WebAuthnChallengeConfiguration : IEntityTypeConfiguration<WebAuthnC
 {
     public void Configure(EntityTypeBuilder<WebAuthnChallenge> builder)
     {
-        builder.ToTable("WebAuthnChallenges");
         builder.HasKey(c => c.Id);
 
         builder.Property(c => c.Challenge).IsRequired().HasMaxLength(200);

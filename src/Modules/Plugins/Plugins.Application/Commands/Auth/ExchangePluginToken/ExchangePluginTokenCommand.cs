@@ -11,7 +11,10 @@ namespace Plugins.Application.Commands.Auth.ExchangePluginToken;
 public sealed record ExchangePluginTokenCommand(
     string ApiKey,
     Guid InstallationId
-) : ICommand<TokenExchangeResult>;
+) : ICommand<TokenExchangeResult>, IRequireFeature
+{
+    public string RequiredFeatureName => "Plugins.Enabled";
+}
 
 /// <summary>
 /// Defines utility methods and parameters for the Token Exchange Result component within the identity, billing, or system layers.

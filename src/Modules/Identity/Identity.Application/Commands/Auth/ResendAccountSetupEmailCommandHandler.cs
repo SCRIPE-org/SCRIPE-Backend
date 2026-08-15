@@ -51,16 +51,13 @@ public sealed class ResendAccountSetupEmailCommandHandler : IRequestHandler<Rese
                 Error.Validation(ErrorCodes.ValidationFailed, "Admin ID is required"));
         }
 
-        Guid adminId;
-        try
-        {
-            adminId = _idEncryption.Decrypt(request.AdminId);
-        }
-        catch
+        var decryptedAdminId = _idEncryption.TryDecrypt(request.AdminId);
+        if (decryptedAdminId is null)
         {
             return Result.Failure(
                 Error.Validation(ErrorCodes.ValidationFailed, "Invalid admin ID"));
         }
+        var adminId = decryptedAdminId.Value;
 
         // === LOAD ADMIN WITH TENANT ===
         var admin = await _adminRepository.GetByIdAsync(adminId, ct);

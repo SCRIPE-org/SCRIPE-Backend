@@ -1,0 +1,22 @@
+{
+  "validation": {
+    "required": "{field} is required",
+    "maxLength": "{field} must not exceed {max} characters",
+    "minLength": "{field} must be at least {min} characters"
+  },
+  "entity": {
+    "notFound": "{entity} not found",
+    "alreadyExists": "{entity} already exists",
+    "createSuccess": "{entity} created successfully",
+    "updateSuccess": "{entity} updated successfully",
+    "deleteSuccess": "{entity} deleted successfully"
+  },
+  "analytics": {
+    "eventNameRequired": "An analytics event name is required.",
+    "sourceModuleRequired": "The source module is required.",
+    "unknownEntityType": "'{key}' is not a registered entity type.",
+    "invalidDateRange": "The 'from' date must not be after the 'to' date.",
+    "dateRangeTooLarge": "The date range must not exceed 366 days.",
+    "tenantContextRequired": "A tenant context is required to record an analytics event."
+  }
+}

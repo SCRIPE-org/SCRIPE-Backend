@@ -11,7 +11,6 @@ public class AdminUserGroupConfiguration : IEntityTypeConfiguration<AdminUserGro
 {
     public void Configure(EntityTypeBuilder<AdminUserGroup> builder)
     {
-        builder.ToTable("AdminUserGroups");
         builder.HasKey(aug => aug.Id);
 
         builder.HasIndex(aug => new { aug.AdminId, aug.UserGroupId }).IsUnique();

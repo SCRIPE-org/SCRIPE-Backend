@@ -1,4 +1,7 @@
+using AstraFlow.Mediator;
+using Core.Application.Common;
 using Core.Application.Caching;
+
 namespace Compliance.Application.Commands.Retention;
 
 /// <summary>
@@ -11,9 +14,10 @@ public sealed record UpdateRetentionPolicyCommand(
     int RetentionDays,
     string ExpiryAction,
     bool IsActive
-) : ICommand, IInvalidatesCache
+) : ICommand, IInvalidatesCache, IRequireFeature
 {
     public byte[]? RowVersion { get; set; }
 
     public string[] CachePrefixesToInvalidate => ["RetentionPolicy:"];
+    public string RequiredFeatureName => "Compliance.Enabled";
 }

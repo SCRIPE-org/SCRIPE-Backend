@@ -7,6 +7,17 @@ using Hangfire.MemoryStorage;
 using Hangfire.SqlServer;
 using Quartz;
 using Marketplace.Infrastructure.BackgroundJobs;
+using Communication.Infrastructure.BackgroundJobs;
+using Integrations.Infrastructure.BackgroundJobs;
+using Media.Infrastructure.BackgroundJobs;
+using OrganizationCore.Infrastructure.BackgroundJobs;
+using PartyKernel.Infrastructure.BackgroundJobs;
+using Hrms.Infrastructure.BackgroundJobs;
+using CustomFields.Infrastructure.BackgroundJobs;
+using WorkManagement.Infrastructure.BackgroundJobs;
+using FacilityOperations.Infrastructure.BackgroundJobs;
+using ResourceSchedulingBooking.Infrastructure.BackgroundJobs;
+using CatalogPricing.Infrastructure.BackgroundJobs;
 
 namespace API.Extensions;
 
@@ -185,14 +196,46 @@ public static class BackgroundJobsConfiguration
         IServiceProvider serviceProvider,
         BackgroundJobsSettings settings)
     {
+        var rawModuleName = Environment.GetEnvironmentVariable("MODULE_NAME") ?? "";
+
+        // Gateway runs absolutely NO business or core background jobs
+        if (string.Equals(rawModuleName, "Gateway", StringComparison.OrdinalIgnoreCase))
+        {
+            return new List<JobRegistration>();
+        }
+
+        var configuration = serviceProvider.GetRequiredService<IConfiguration>();
+        var dynamicModule = new DynamicModuleName(rawModuleName, configuration);
+        var isMonolith = string.IsNullOrEmpty(rawModuleName);
+
         using var scope = serviceProvider.CreateScope();
 
         return scope.ServiceProvider
             .GetServices<IAutoRegisteredJob>()
             .GroupBy(job => job.JobId, StringComparer.OrdinalIgnoreCase)
-            .Select(group =>
+            .Select(group => group.First())
+            .Where(job =>
             {
-                var job = group.First();
+                var jobType = job.GetType();
+                var ownership = jobType.GetCustomAttribute<JobOwnershipAttribute>();
+
+                if (ownership == null)
+                {
+                    // Jobs without ownership attribute (like Outbox processing) run everywhere except Gateway
+                    return true;
+                }
+
+                if (isMonolith)
+                {
+                    // Monolith runs all jobs
+                    return true;
+                }
+
+                // Run only if the active server role loads any of the allowed modules for this job
+                return ownership.AllowedModules.Any(m => dynamicModule.Equals(m, StringComparison.OrdinalIgnoreCase));
+            })
+            .Select(job =>
+            {
                 var (enabled, cron) = ResolveJobSettings(settings, job);
                 return new JobRegistration(job.JobId, job.GetType(), enabled, cron);
             })

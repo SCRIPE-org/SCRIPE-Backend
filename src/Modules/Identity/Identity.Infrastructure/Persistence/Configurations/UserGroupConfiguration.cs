@@ -11,7 +11,6 @@ public class UserGroupConfiguration : IEntityTypeConfiguration<UserGroup>
 {
     public void Configure(EntityTypeBuilder<UserGroup> builder)
     {
-        builder.ToTable("UserGroups");
         builder.HasKey(g => g.Id);
 
         builder.Property(g => g.NameEn).IsRequired().HasMaxLength(100);

@@ -11,16 +11,19 @@ using Plugins.Infrastructure.Persistence.Repositories;
 
 namespace API.IntegrationTests.Persistence;
 
-public sealed class PluginRepositoryReadPathTests
+[Collection("DatabaseCollection")]
+public sealed class PluginRepositoryReadPathTests : BaseIntegrationTest
 {
+    public PluginRepositoryReadPathTests(TestWebApplicationFactory factory) : base(factory)
+    {
+    }
+
     [Fact]
     public async Task DefinitionReadOnlyMethods_ShouldNotTrackEntities()
     {
         var pluginId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
-        var databaseName = Guid.NewGuid().ToString();
-        var databaseRoot = new InMemoryDatabaseRoot();
 
-        await using (var context = CreateContext(databaseName, databaseRoot))
+        await using (var context = CreateContext())
         {
             context.PluginDefinitions.Add(
                 new PluginDefinition
@@ -39,7 +42,7 @@ public sealed class PluginRepositoryReadPathTests
             await context.SaveChangesAsync();
         }
 
-        await using (var context = CreateContext(databaseName, databaseRoot))
+        await using (var context = CreateContext())
         {
             var repository = new PluginDefinitionRepository(context);
 
@@ -60,10 +63,8 @@ public sealed class PluginRepositoryReadPathTests
         var pluginId = Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc");
         var versionId = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
         var installationId = Guid.Parse("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee");
-        var databaseName = Guid.NewGuid().ToString();
-        var databaseRoot = new InMemoryDatabaseRoot();
 
-        await using (var context = CreateContext(databaseName, databaseRoot, tenantId))
+        await using (var context = CreateContext(tenantId))
         {
             context.PluginDefinitions.Add(CreateDefinition(pluginId));
             context.PluginVersions.Add(CreateVersion(versionId, pluginId));
@@ -83,7 +84,7 @@ public sealed class PluginRepositoryReadPathTests
             await context.SaveChangesAsync();
         }
 
-        await using (var context = CreateContext(databaseName, databaseRoot, tenantId))
+        await using (var context = CreateContext(tenantId))
         {
             var repository = new PluginInstallationRepository(context);
 
@@ -99,29 +100,27 @@ public sealed class PluginRepositoryReadPathTests
         }
     }
 
-    private static SqlServerPluginsDbContext CreateContext(
-        string databaseName,
-        InMemoryDatabaseRoot databaseRoot,
+    private PostgreSqlPluginsDbContext CreateContext(
         Guid? tenantId = null
     )
     {
-        var options = new DbContextOptionsBuilder<SqlServerPluginsDbContext>()
-            .UseInMemoryDatabase(databaseName, databaseRoot)
+        var options = new DbContextOptionsBuilder<PostgreSqlPluginsDbContext>()
+            .UseNpgsql(Factory.ConnectionString)
             .Options;
 
-        return new SqlServerPluginsDbContext(
+        return new PostgreSqlPluginsDbContext(
             options,
             CreateDatabaseOptions(),
             new TestCurrentUser(tenantId)
         );
     }
 
-    private static DatabaseOptions CreateDatabaseOptions()
+    private DatabaseOptions CreateDatabaseOptions()
     {
         return new DatabaseOptions
         {
-            Provider = nameof(DatabaseProvider.SqlServer),
-            ConnectionString = "Data Source=:memory:",
+            Provider = "PostgreSql",
+            ConnectionString = Factory.ConnectionString,
         };
     }
 

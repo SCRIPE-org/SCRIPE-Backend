@@ -108,9 +108,12 @@ public class PluginInstallationRepository(PluginsDbContext context)
     /// G19: DB-level filter for health check job — returns ONLY Tier 2 Active installations
     /// that have a non-null BaseUrl. This avoids loading Tier 1, Disabled, or unconfigured
     /// installations into memory during the health check background job.
+    /// IgnoreQueryFilters: PluginHealthCheckJob runs with no HttpContext, so the tenant global
+    /// filter would otherwise only match TenantId == null installations, silently skipping
+    /// health checks for every real tenant's Tier 2 plugin installations.
     /// </remarks>
     public async Task<List<PluginInstallation>> GetActiveTier2ForHealthCheckAsync(CancellationToken cancellationToken = default)
-        => await AsNoTracking()
+        => await AsNoTrackingIgnoreFilters()
             .Include(x => x.PluginDefinition)
             .Where(x => x.Status == InstallationStatus.Active
                      && x.PluginDefinition != null
@@ -134,10 +137,12 @@ public class PluginDataStoreRepository(PluginsDbContext context)
             .FirstOrDefaultAsync(x => x.PluginInstallationId == installationId && x.Namespace == ns && x.Key == key, cancellationToken);
 
     /// <inheritdoc/>
-    public async Task<List<PluginDataStore>> GetByNamespaceAsync(Guid installationId, string ns, CancellationToken cancellationToken = default)
+    public async Task<List<PluginDataStore>> GetByNamespaceAsync(Guid installationId, string ns, int page, int pageSize, CancellationToken cancellationToken = default)
         => await AsNoTracking()
             .Where(x => x.PluginInstallationId == installationId && x.Namespace == ns)
             .OrderBy(x => x.Key)
+            .Skip((Math.Max(1, page) - 1) * pageSize)
+            .Take(pageSize)
             .ToListAsync(cancellationToken);
 
     /// <inheritdoc/>

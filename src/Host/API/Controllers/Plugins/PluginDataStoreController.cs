@@ -1,4 +1,5 @@
 
+using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -30,18 +31,31 @@ public class PluginDataStoreController(
     IIdEncryptionService idEncryption
 ) : ControllerBase
 {
-    /// <summary>Get all data entries in a namespace for the calling plugin. Tenant resolved from JWT.</summary>
+    /// <summary>
+    /// Get data entries in a namespace for the calling plugin. Tenant resolved from JWT.
+    /// Results are paginated (default 100/page) with a hard cap of 100 per page to
+    /// prevent unbounded responses for namespaces holding large key counts.
+    /// </summary>
     [HttpGet("{installationId}/{ns}")]
     [UserOnly]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<IActionResult> List(string installationId, string ns, CancellationToken ct)
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> List(
+        string installationId, string ns,
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 100,
+        CancellationToken ct = default)
     {
+        pageSize = Math.Min(pageSize, 100);
         if (currentUser.EffectiveTenantId is null)
             return BadRequest(new { error = "A tenant context is required. Please select a tenant first." });
+        if (currentUser.Id is null)
+            return Unauthorized(new { error = "Caller identity is required." });
         var tenantId = currentUser.EffectiveTenantId.Value;
-        var decryptedInstallationId = idEncryption.Decrypt(installationId);
-        var result = await mediator.Send(new GetPluginDataStoreQuery(decryptedInstallationId, tenantId, ns), ct);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        var decryptedInstallationId = idEncryption.TryDecrypt(installationId);
+        if (decryptedInstallationId is null || decryptedInstallationId == Guid.Empty)
+            return BadRequest(new { error = "Invalid installation ID." });
+        var result = await mediator.Send(new GetPluginDataStoreQuery(decryptedInstallationId.Value, tenantId, ns, page, pageSize, currentUser.Id.Value), ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Set (upsert) a data entry. Tenant resolved from JWT.</summary>
@@ -49,6 +63,8 @@ public class PluginDataStoreController(
     [UserOnly]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Set(
         string installationId, string ns, string key,
         [FromBody] SetPluginDataRequest request,
@@ -56,11 +72,15 @@ public class PluginDataStoreController(
     {
         if (currentUser.EffectiveTenantId is null)
             return BadRequest(new { error = "A tenant context is required. Please select a tenant first." });
+        if (currentUser.Id is null)
+            return Unauthorized(new { error = "Caller identity is required." });
         var tenantId = currentUser.EffectiveTenantId.Value;
-        var decryptedInstallationId = idEncryption.Decrypt(installationId);
+        var decryptedInstallationId = idEncryption.TryDecrypt(installationId);
+        if (decryptedInstallationId is null || decryptedInstallationId == Guid.Empty)
+            return BadRequest(new { error = "Invalid installation ID." });
         var result = await mediator.Send(
-            new SetPluginDataCommand(decryptedInstallationId, tenantId, ns, key, request.ValueJson), ct);
-        if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
+            new SetPluginDataCommand(decryptedInstallationId.Value, tenantId, ns, key, request.ValueJson, currentUser.Id.Value), ct);
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return Ok(new { message = "Data stored successfully." });
     }
 
@@ -69,14 +89,20 @@ public class PluginDataStoreController(
     [UserOnly]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Delete(string installationId, string ns, string key, CancellationToken ct)
     {
         if (currentUser.EffectiveTenantId is null)
             return BadRequest(new { error = "A tenant context is required. Please select a tenant first." });
+        if (currentUser.Id is null)
+            return Unauthorized(new { error = "Caller identity is required." });
         var tenantId = currentUser.EffectiveTenantId.Value;
-        var decryptedInstallationId = idEncryption.Decrypt(installationId);
-        var result = await mediator.Send(new DeletePluginDataCommand(decryptedInstallationId, tenantId, ns, key), ct);
-        if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
+        var decryptedInstallationId = idEncryption.TryDecrypt(installationId);
+        if (decryptedInstallationId is null || decryptedInstallationId == Guid.Empty)
+            return BadRequest(new { error = "Invalid installation ID." });
+        var result = await mediator.Send(new DeletePluginDataCommand(decryptedInstallationId.Value, tenantId, ns, key, currentUser.Id.Value), ct);
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return NoContent();
     }
 }

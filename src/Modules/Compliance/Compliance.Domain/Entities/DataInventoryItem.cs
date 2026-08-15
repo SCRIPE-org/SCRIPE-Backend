@@ -33,9 +33,9 @@ public class DataInventoryItem : AuditableEntity<Guid>
     [MaxLength(2000)]
     public string? Note { get; set; }
 
-    /// <summary>Data category: "Contact", "Identity", "Financial", "Behavioral", "Technical".</summary>
+    /// <summary>Data category: "Contact", "Profile", "Financial", "Security", "Organisation", "Content".</summary>
     [MaxLength(100)]
-    public string DataCategory { get; set; } = "Identity";
+    public string DataCategory { get; set; } = "Profile";
 
     /// <summary>Whether this field is anonymized during erasure.</summary>
     public bool IsAnonymizedOnErasure { get; set; } = true;
@@ -43,9 +43,9 @@ public class DataInventoryItem : AuditableEntity<Guid>
     /// <summary>Whether this field is included in data export.</summary>
     public bool IsIncludedInExport { get; set; } = true;
 
-    /// <summary>Legal basis for storing this field.</summary>
+    /// <summary>Legal basis for storing this field: "Consent", "Contract", "LegalObligation", "VitalInterests", "PublicTask", "LegitimateInterests".</summary>
     [MaxLength(100)]
-    public string LegalBasis { get; set; } = "contract";
+    public string LegalBasis { get; set; } = "Contract";
 
     public new bool IsActive { get; set; } = true;
 }

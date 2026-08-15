@@ -12,7 +12,6 @@ public class ConnectPlatformSettingsConfiguration : IEntityTypeConfiguration<Con
 {
     public void Configure(EntityTypeBuilder<ConnectPlatformSettings> builder)
     {
-        builder.ToTable("ConnectPlatformSettings");
         builder.HasKey(s => s.Id);
 
         builder.Property(s => s.GlobalCommissionRate).HasPrecision(5, 4).HasColumnType("decimal(5,4)");

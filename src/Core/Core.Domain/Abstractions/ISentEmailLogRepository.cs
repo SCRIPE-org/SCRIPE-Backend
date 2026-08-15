@@ -55,4 +55,18 @@ public interface ISentEmailLogRepository
     /// Keys: "Sent", "Failed", "Pending", "Cancelled", "SentToday", "SentThisWeek", "SentThisMonth"
     /// </summary>
     Task<Dictionary<string, int>> GetStatisticsAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Count matching email log entries.
+    /// </summary>
+    Task<int> CountAsync(System.Linq.Expressions.Expression<Func<SentEmailLog, bool>> predicate, CancellationToken ct = default);
+
+    /// <summary>
+    /// Persist pending changes to the store that owns <see cref="SentEmailLog"/>.
+    /// Callers outside the owning module cannot resolve that module's unit of work, and the
+    /// ambient <c>IUnitOfWork</c> is bound to a different DbContext — so a delivery-status
+    /// write made through this repository is only durable via this method. Without it the
+    /// row stays Pending and the recurring send job redelivers it every cycle.
+    /// </summary>
+    Task SaveChangesAsync(CancellationToken ct = default);
 }

@@ -1,0 +1,27 @@
+using Core.Application.Common;
+using Core.Application.Abstractions;
+using Core.Application.Caching;
+using AstraFlow.Mediator;
+using Hrms.Application.DTOs;
+
+namespace Hrms.Application.Queries;
+
+/// <summary>
+/// Get staffCompetencies with pagination
+/// </summary>
+public sealed record GetStaffCompetenciesQuery(
+int Page = 1,
+int PageSize = 20,
+string? Search = null,
+string? SortBy = null,
+string? SortDirection = null
+) : IQuery<Result<PagedResult<StaffCompetencyListResponse>>>;
+
+/// <summary>
+/// Get staffCompetency by ID — cached for 10 minutes
+/// </summary>
+public sealed record GetStaffCompetencyByIdQuery(string Id) : IQuery<Result<StaffCompetencyResponse>>, ICacheable
+{
+    public string CacheKey => $"StaffCompetencies:{Id}";
+    public TimeSpan? Expiration => TimeSpan.FromMinutes(10);
+}

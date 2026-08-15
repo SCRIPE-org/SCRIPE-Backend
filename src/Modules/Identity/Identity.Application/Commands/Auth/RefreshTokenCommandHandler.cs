@@ -88,7 +88,8 @@ public sealed class RefreshTokenCommandHandler : IRequestHandler<RefreshTokenCom
             ImpersonatorAdminId = token.ImpersonatorAdminId,
             Token = newRefreshTokenValue,
             CreatedAt = DateTime.UtcNow,
-            ExpiresAt = DateTime.UtcNow.AddDays(7),
+            ExpiresAt = token.StaySignedIn ? DateTime.UtcNow.AddDays(7) : DateTime.UtcNow.AddHours(24),
+            StaySignedIn = token.StaySignedIn,
             DeviceInfo = request.DeviceInfo,
             IpAddress = request.IpAddress,
         };
@@ -175,6 +176,15 @@ public sealed class RefreshTokenCommandHandler : IRequestHandler<RefreshTokenCom
             if (user == null)
                 return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("user"));
 
+            // SF-5: block deactivated or soft-deleted users from refreshing tokens — mirrors
+            // the Admin branch above. Without this, a deactivated/deleted user could keep
+            // refreshing their session indefinitely.
+            if (!user.IsActive || user.IsDeleted)
+                return Error.Unauthorized(
+                    ErrorCodes.AccountDeactivated,
+                    _l["auth.accountDeactivated"]
+                );
+
             accessToken = _jwtService.GenerateUserToken(user.Id, user.Username, user.TenantId);
         }
         else
@@ -189,6 +199,7 @@ public sealed class RefreshTokenCommandHandler : IRequestHandler<RefreshTokenCom
             AccessToken: accessToken,
             RefreshToken: newRefreshTokenValue,
             ExpiresAt: DateTime.UtcNow.AddHours(1),
+            StaySignedIn: token.StaySignedIn,
             MustChangePassword: mustChangePassword,
             SubscriptionStatus: subscriptionStatus,
             GracePhase: gracePhase,

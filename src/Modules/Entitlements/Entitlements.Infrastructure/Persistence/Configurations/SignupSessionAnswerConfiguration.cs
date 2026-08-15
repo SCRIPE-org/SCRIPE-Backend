@@ -12,7 +12,6 @@ public class SignupSessionAnswerConfiguration : IEntityTypeConfiguration<SignupS
 {
     public void Configure(EntityTypeBuilder<SignupSessionAnswer> builder)
     {
-        builder.ToTable("SignupSessionAnswers");
         builder.HasKey(a => a.Id);
 
         builder.Property(a => a.SignupSessionRef).IsRequired().HasMaxLength(256);

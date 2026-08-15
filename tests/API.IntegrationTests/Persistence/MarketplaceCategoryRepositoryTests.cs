@@ -11,18 +11,21 @@ using Microsoft.EntityFrameworkCore.Storage;
 
 namespace API.IntegrationTests.Persistence;
 
-public sealed class MarketplaceCategoryRepositoryTests
+[Collection("DatabaseCollection")]
+public sealed class MarketplaceCategoryRepositoryTests : BaseIntegrationTest
 {
+    public MarketplaceCategoryRepositoryTests(TestWebApplicationFactory factory) : base(factory)
+    {
+    }
+
     [Fact]
     public async Task GetBySlugAsync_ShouldNotEagerLoadCategoryMappings()
     {
         var categoryId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
         var listingId = Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc");
         var developerId = Guid.Parse("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee");
-        var databaseName = Guid.NewGuid().ToString();
-        var databaseRoot = new InMemoryDatabaseRoot();
 
-        await using (var context = CreateContext(databaseName, databaseRoot))
+        await using (var context = CreateContext())
         {
             context.DeveloperProfiles.Add(CreateDeveloper(developerId));
             context.AppListings.Add(CreateListing(listingId, developerId, "First app"));
@@ -34,7 +37,7 @@ public sealed class MarketplaceCategoryRepositoryTests
             await context.SaveChangesAsync();
         }
 
-        await using (var context = CreateContext(databaseName, databaseRoot))
+        await using (var context = CreateContext())
         {
             var repository = new AppCategoryRepository(context);
 
@@ -56,10 +59,8 @@ public sealed class MarketplaceCategoryRepositoryTests
         var categoryAId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
         var categoryBId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
         var deletedCategoryId = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
-        var databaseName = Guid.NewGuid().ToString();
-        var databaseRoot = new InMemoryDatabaseRoot();
 
-        await using (var context = CreateContext(databaseName, databaseRoot))
+        await using (var context = CreateContext())
         {
             var deletedCategory = CreateCategory(
                 deletedCategoryId,
@@ -78,7 +79,7 @@ public sealed class MarketplaceCategoryRepositoryTests
             await context.SaveChangesAsync();
         }
 
-        await using (var context = CreateContext(databaseName, databaseRoot))
+        await using (var context = CreateContext())
         {
             var repository = new AppCategoryRepository(context);
 
@@ -106,10 +107,8 @@ public sealed class MarketplaceCategoryRepositoryTests
         var deletedCategoryId = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
         var developerId = Guid.Parse("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee");
         var tenantId = Guid.Parse("11111111-1111-1111-1111-111111111111");
-        var databaseName = Guid.NewGuid().ToString();
-        var databaseRoot = new InMemoryDatabaseRoot();
 
-        await using (var context = CreateContext(databaseName, databaseRoot, tenantId))
+        await using (var context = CreateContext(tenantId))
         {
             var deletedCategory = CreateCategory(
                 deletedCategoryId,
@@ -129,12 +128,13 @@ public sealed class MarketplaceCategoryRepositoryTests
             await context.SaveChangesAsync();
         }
 
-        await using (var context = CreateContext(databaseName, databaseRoot, tenantId))
+        await using (var context = CreateContext(tenantId))
         {
             var handler = new CreateAppListingCommandHandler(
                 new AppListingRepository(context),
                 new DeveloperProfileRepository(context),
                 new AppCategoryRepository(context),
+                new TestCurrentUser(tenantId),
                 new MarketplaceUnitOfWork(context)
             );
 
@@ -178,10 +178,8 @@ public sealed class MarketplaceCategoryRepositoryTests
         var listingOneId = Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc");
         var listingTwoId = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
         var developerId = Guid.Parse("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee");
-        var databaseName = Guid.NewGuid().ToString();
-        var databaseRoot = new InMemoryDatabaseRoot();
 
-        await using (var context = CreateContext(databaseName, databaseRoot))
+        await using (var context = CreateContext())
         {
             context.DeveloperProfiles.Add(CreateDeveloper(developerId));
             context.AppListings.AddRange(
@@ -201,7 +199,7 @@ public sealed class MarketplaceCategoryRepositoryTests
             await context.SaveChangesAsync();
         }
 
-        await using (var context = CreateContext(databaseName, databaseRoot))
+        await using (var context = CreateContext())
         {
             var repository = new AppCategoryRepository(context);
 
@@ -223,10 +221,8 @@ public sealed class MarketplaceCategoryRepositoryTests
         var listingOneId = Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc");
         var listingTwoId = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
         var developerId = Guid.Parse("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee");
-        var databaseName = Guid.NewGuid().ToString();
-        var databaseRoot = new InMemoryDatabaseRoot();
 
-        await using (var context = CreateContext(databaseName, databaseRoot))
+        await using (var context = CreateContext())
         {
             context.DeveloperProfiles.Add(CreateDeveloper(developerId));
             context.AppListings.AddRange(
@@ -245,7 +241,7 @@ public sealed class MarketplaceCategoryRepositoryTests
             await context.SaveChangesAsync();
         }
 
-        await using (var context = CreateContext(databaseName, databaseRoot))
+        await using (var context = CreateContext())
         {
             var repository = new AppCategoryRepository(context);
 
@@ -263,29 +259,27 @@ public sealed class MarketplaceCategoryRepositoryTests
         }
     }
 
-    private static SqlServerMarketplaceDbContext CreateContext(
-        string databaseName,
-        InMemoryDatabaseRoot databaseRoot,
+    private PostgreSqlMarketplaceDbContext CreateContext(
         Guid? tenantId = null
     )
     {
-        var options = new DbContextOptionsBuilder<SqlServerMarketplaceDbContext>()
-            .UseInMemoryDatabase(databaseName, databaseRoot)
+        var options = new DbContextOptionsBuilder<PostgreSqlMarketplaceDbContext>()
+            .UseNpgsql(Factory.ConnectionString)
             .Options;
 
-        return new SqlServerMarketplaceDbContext(
+        return new PostgreSqlMarketplaceDbContext(
             options,
             CreateDatabaseOptions(),
             tenantId.HasValue ? new TestCurrentUser(tenantId.Value) : null
         );
     }
 
-    private static DatabaseOptions CreateDatabaseOptions()
+    private DatabaseOptions CreateDatabaseOptions()
     {
         return new DatabaseOptions
         {
-            Provider = nameof(DatabaseProvider.SqlServer),
-            ConnectionString = "Data Source=:memory:",
+            Provider = "PostgreSql",
+            ConnectionString = Factory.ConnectionString,
         };
     }
 

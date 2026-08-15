@@ -21,16 +21,19 @@ public sealed class GetDeletedItemsQueryHandler
 {
     private readonly IRecycleBinRepository _recycleBinRepository;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ICurrentUser _currentUser;
     private readonly int _retentionDays;
 
     public GetDeletedItemsQueryHandler(
         IRecycleBinRepository recycleBinRepository,
         IIdEncryptionService idEncryption,
+        ICurrentUser currentUser,
         IConfiguration configuration
     )
     {
         _recycleBinRepository = recycleBinRepository;
         _idEncryption = idEncryption;
+        _currentUser = currentUser;
         _retentionDays = configuration.GetValue(
             "BackgroundJobs:SoftDeleteCleanup:RetentionDays",
             30
@@ -42,12 +45,21 @@ public sealed class GetDeletedItemsQueryHandler
         CancellationToken ct
     )
     {
+        // Every Get*Async call below is IgnoreQueryFilters-based and otherwise returns every
+        // tenant's deleted rows. tenantId scopes Admins/Users/Roles/UserGroups to the caller's
+        // own tenant; a platform admin (TenantId == null) keeps seeing everything. Deleted
+        // Tenants themselves have no tenant to scope by and are platform-admin only.
+        // See SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-9.
+        var callerTenantId = _currentUser.TenantId;
+
         // Fetch all deleted items sequentially (DbContext is not thread-safe)
-        var deletedTenants = await _recycleBinRepository.GetDeletedTenantsAsync(ct);
-        var deletedAdmins = await _recycleBinRepository.GetDeletedAdminsAsync(ct);
-        var deletedUsers = await _recycleBinRepository.GetDeletedUsersAsync(ct);
-        var deletedRoles = await _recycleBinRepository.GetDeletedRolesAsync(ct);
-        var deletedUserGroups = await _recycleBinRepository.GetDeletedUserGroupsAsync(ct);
+        var deletedTenants = callerTenantId.HasValue
+            ? []
+            : await _recycleBinRepository.GetDeletedTenantsAsync(ct);
+        var deletedAdmins = await _recycleBinRepository.GetDeletedAdminsAsync(callerTenantId, ct);
+        var deletedUsers = await _recycleBinRepository.GetDeletedUsersAsync(callerTenantId, ct);
+        var deletedRoles = await _recycleBinRepository.GetDeletedRolesAsync(callerTenantId, ct);
+        var deletedUserGroups = await _recycleBinRepository.GetDeletedUserGroupsAsync(callerTenantId, ct);
 
         var now = DateTime.UtcNow;
 

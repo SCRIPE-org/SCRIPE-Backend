@@ -29,9 +29,10 @@ public sealed class GetEditionVersionsQueryHandler
         CancellationToken ct
     )
     {
-        var editionId = _idEncryption.Decrypt(request.EditionId);
-        if (editionId == Guid.Empty)
+        var decryptedEditionId = _idEncryption.TryDecrypt(request.EditionId);
+        if (decryptedEditionId is null || decryptedEditionId == Guid.Empty)
             return Error.NotFound("INVALID_ID", "Invalid edition ID.");
+        var editionId = decryptedEditionId.Value;
 
         var edition = await _editionRepo.GetWithFeaturesAsync(editionId, ct);
         if (edition == null || edition.IsDeleted)

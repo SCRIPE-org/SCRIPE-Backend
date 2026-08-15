@@ -1,3 +1,11 @@
+using API.Extensions;
+using Asp.Versioning;
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Authorization;
+using Core.Application.Common;
+using Core.Infrastructure.Architecture;
+using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries.Analytics.ExportAnalytics;
 using Entitlements.Application.Queries.Analytics.GenerateAnalyticsReport;
 using Entitlements.Application.Queries.Analytics.GetCohortAnalysis;
@@ -8,18 +16,9 @@ using Entitlements.Application.Queries.Analytics.GetRevenueAnalytics;
 using Entitlements.Application.Queries.Analytics.GetRevenueForecast;
 using Entitlements.Application.Queries.Analytics.GetTenantHealthById;
 using Entitlements.Application.Queries.Analytics.GetTenantHealthScores;
-using Asp.Versioning;
-using Core.Application.Authorization;
-using Core.Application.Common;
-using Core.Application.Abstractions;
-using Core.Infrastructure.Architecture;
-using Entitlements.Application.DTOs;
-
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using API.Extensions;
 
 namespace API.Controllers;
 
@@ -34,10 +33,8 @@ namespace API.Controllers;
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]
-public class AnalyticsController(
-    ISender mediator,
-    IIdEncryptionService idEncryption
-) : ControllerBase
+public class AnalyticsController(ISender mediator, IIdEncryptionService idEncryption)
+    : ControllerBase
 {
     // ── Overview ────────────────────────────────────────────────
 
@@ -48,18 +45,22 @@ public class AnalyticsController(
     [HttpGet("overview")]
     [PermissionRequired("revenue_analytics.view")]
     [ProducesResponseType(typeof(AnalyticsOverviewResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetOverview(
         [FromQuery] DateTime? from = null,
         [FromQuery] DateTime? to = null,
-        [FromQuery][ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? tenantId = null,
-        CancellationToken ct = default)
+        [FromQuery]
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]
+            Guid? tenantId = null,
+        CancellationToken ct = default
+    )
     {
-        var result = await mediator.Send(
-            new GetRevenueAnalyticsQuery(from, to, tenantId), ct);
+        var result = await mediator.Send(new GetRevenueAnalyticsQuery(from, to, tenantId), ct);
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     // ── MRR Movement ───────────────────────────────────────────
@@ -70,18 +71,22 @@ public class AnalyticsController(
     [HttpGet("mrr-movement")]
     [PermissionRequired("revenue_analytics.view")]
     [ProducesResponseType(typeof(MrrMovementResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetMrrMovement(
         [FromQuery] DateTime? from = null,
         [FromQuery] DateTime? to = null,
-        [FromQuery][ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? tenantId = null,
-        CancellationToken ct = default)
+        [FromQuery]
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]
+            Guid? tenantId = null,
+        CancellationToken ct = default
+    )
     {
-        var result = await mediator.Send(
-            new GetMrrMovementQuery(from, to, tenantId), ct);
+        var result = await mediator.Send(new GetMrrMovementQuery(from, to, tenantId), ct);
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     // ── Cohort Retention ───────────────────────────────────────
@@ -92,18 +97,24 @@ public class AnalyticsController(
     [HttpGet("cohort")]
     [PermissionRequired("revenue_analytics.view")]
     [ProducesResponseType(typeof(CohortAnalysisResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetCohortAnalysis(
         [FromQuery] DateTime? cohortStart = null,
         [FromQuery] DateTime? cohortEnd = null,
-        [FromQuery][ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? tenantId = null,
-        CancellationToken ct = default)
+        [FromQuery]
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]
+            Guid? tenantId = null,
+        CancellationToken ct = default
+    )
     {
         var result = await mediator.Send(
-            new GetCohortAnalysisQuery(cohortStart, cohortEnd, tenantId), ct);
+            new GetCohortAnalysisQuery(cohortStart, cohortEnd, tenantId),
+            ct
+        );
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     // ── LTV by Edition ─────────────────────────────────────────
@@ -115,15 +126,17 @@ public class AnalyticsController(
     [PermissionRequired("revenue_analytics.view")]
     [ProducesResponseType(typeof(LtvAnalysisResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetLtvByEdition(
-        [FromQuery][ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? tenantId = null,
-        CancellationToken ct = default)
+        [FromQuery]
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]
+            Guid? tenantId = null,
+        CancellationToken ct = default
+    )
     {
-        var result = await mediator.Send(
-            new GetLtvByEditionQuery(tenantId), ct);
+        var result = await mediator.Send(new GetLtvByEditionQuery(tenantId), ct);
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     // ── Revenue Forecast ───────────────────────────────────────
@@ -134,17 +147,21 @@ public class AnalyticsController(
     [HttpGet("forecast")]
     [PermissionRequired("revenue_analytics.view")]
     [ProducesResponseType(typeof(RevenueForecastResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetForecast(
         [FromQuery] int forecastMonths = 6,
-        [FromQuery][ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? tenantId = null,
-        CancellationToken ct = default)
+        [FromQuery]
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]
+            Guid? tenantId = null,
+        CancellationToken ct = default
+    )
     {
-        var result = await mediator.Send(
-            new GetRevenueForecastQuery(forecastMonths, tenantId), ct);
+        var result = await mediator.Send(new GetRevenueForecastQuery(forecastMonths, tenantId), ct);
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     // ── Tenant Health Scores ───────────────────────────────────
@@ -155,6 +172,7 @@ public class AnalyticsController(
     [HttpGet("health")]
     [PermissionRequired("revenue_analytics.view_health")]
     [ProducesResponseType(typeof(TenantHealthScoresPagedResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetHealthScores(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
@@ -162,15 +180,25 @@ public class AnalyticsController(
         [FromQuery] bool sortDesc = true,
         [FromQuery] decimal? minHealthScore = null,
         [FromQuery] decimal? maxHealthScore = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         pageSize = Math.Min(pageSize, 100);
         var result = await mediator.Send(
-            new GetTenantHealthScoresQuery(page, pageSize, sortBy, sortDesc, minHealthScore, maxHealthScore), ct);
+            new GetTenantHealthScoresQuery(
+                page,
+                pageSize,
+                sortBy,
+                sortDesc,
+                minHealthScore,
+                maxHealthScore
+            ),
+            ct
+        );
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -182,14 +210,12 @@ public class AnalyticsController(
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetHealthById(
         [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid tenantId,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await mediator.Send(
-            new GetTenantHealthByIdQuery(tenantId), ct);
+        var result = await mediator.Send(new GetTenantHealthByIdQuery(tenantId), ct);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     // ── Report Preferences ─────────────────────────────────────
@@ -200,14 +226,13 @@ public class AnalyticsController(
     [HttpGet("report-preference")]
     [PermissionRequired("revenue_analytics.manage_reports")]
     [ProducesResponseType(typeof(ReportPreferenceResponse), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetReportPreference(
-        CancellationToken ct = default)
+    public async Task<IActionResult> GetReportPreference(CancellationToken ct = default)
     {
         var result = await mediator.Send(new GetReportPreferenceQuery(), ct);
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -216,10 +241,11 @@ public class AnalyticsController(
     [HttpPut("report-preference")]
     [PermissionRequired("revenue_analytics.manage_reports")]
     [ProducesResponseType(typeof(ReportPreferenceResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> UpdateReportPreference(
         [FromBody] UpdateReportPreferenceRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await mediator.Send(
             new UpdateReportPreferenceCommand(
@@ -230,11 +256,13 @@ public class AnalyticsController(
                 request.IncludeHealthScores,
                 request.IncludeForecasting,
                 request.Currency
-            ), ct);
+            ),
+            ct
+        );
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     // ── Export ──────────────────────────────────────────────────────
@@ -246,14 +274,20 @@ public class AnalyticsController(
     [PermissionRequired("revenue_analytics.export")]
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Export(
         [FromBody] ExportAnalyticsRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         Guid? decryptedTenantId = null;
         if (!string.IsNullOrWhiteSpace(request.TenantId))
         {
-            decryptedTenantId = idEncryption.Decrypt(request.TenantId);
+            decryptedTenantId = idEncryption.TryDecrypt(request.TenantId);
+            if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
+                return BadRequest(new { error = "Invalid tenant ID." });
         }
 
         var result = await mediator.Send(
@@ -266,15 +300,20 @@ public class AnalyticsController(
                 request.IncludeCohort,
                 request.IncludeHealth,
                 request.IncludeForecast
-            ), ct);
+            ),
+            ct
+        );
 
         if (!result.IsSuccess)
-            return BadRequest(new { error = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         var format = (request.Format ?? "csv").ToLowerInvariant();
         var (contentType, ext) = format switch
         {
-            "excel" or "xlsx" => ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "xlsx"),
+            "excel" or "xlsx" => (
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "xlsx"
+            ),
             "pdf" => ("application/pdf", "pdf"),
             _ => ("text/csv", "csv"),
         };
@@ -290,14 +329,19 @@ public class AnalyticsController(
     [HttpPost("generate-report")]
     [PermissionRequired("revenue_analytics.manage_reports")]
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GenerateReport(
         [FromBody] GenerateAnalyticsReportRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         Guid? decryptedTenantId = null;
         if (!string.IsNullOrWhiteSpace(request.TenantId))
         {
-            decryptedTenantId = idEncryption.Decrypt(request.TenantId);
+            decryptedTenantId = idEncryption.TryDecrypt(request.TenantId);
+            if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
+                return BadRequest(new { error = "Invalid tenant ID." });
         }
 
         var result = await mediator.Send(
@@ -306,13 +350,14 @@ public class AnalyticsController(
                 request.To,
                 decryptedTenantId,
                 request.Currency
-            ), ct);
+            ),
+            ct
+        );
 
         if (!result.IsSuccess)
-            return BadRequest(new { error = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         var timestamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss");
         return File(result.Value, "application/pdf", $"analytics-report-{timestamp}.pdf");
     }
 }
-

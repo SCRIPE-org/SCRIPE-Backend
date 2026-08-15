@@ -39,7 +39,7 @@ public sealed class SendEmailVerificationCommandHandler
     )
     {
         // Check if user exists
-        var user = await _userRepository.GetByEmailAsync(request.Email, ct);
+        var user = await _userRepository.GetByEmailAsync(request.Email, ct: ct);
         if (user is null)
         {
             // Don't reveal whether email exists

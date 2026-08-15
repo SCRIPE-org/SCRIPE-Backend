@@ -1,0 +1,283 @@
+using System.Text.Json;
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using Core.Domain.Abstractions;
+using Media.Application.Abstractions;
+using Media.Application.DTOs;
+using Media.Domain.Entities;
+
+namespace Media.Application.Commands;
+
+/// <summary>
+/// Command to upload a single chunk of a file.
+/// </summary>
+public record UploadChunkCommand(Guid SessionId, int ChunkIndex, byte[] ChunkData)
+    : ICommand<UploadChunkResult>, IRequireFeature
+{
+    public string RequiredFeatureName => "Media.Enabled";
+}
+
+/// <summary>
+/// Result of uploading a file chunk.
+/// </summary>
+public record UploadChunkResult(bool IsComplete, Guid? FileId, MediaFileResponse? FileResponse);
+
+/// <summary>
+/// Handler for <see cref="UploadChunkCommand"/>.
+/// </summary>
+public sealed class UploadChunkCommandHandler(
+    IRepository<MediaFile, Guid> repository,
+    IMediaUnitOfWork unitOfWork,
+    IFeatureChecker featureChecker,
+    IMediaStorageUsageReader storageUsageReader,
+    ICurrentUser currentUser)
+    : IRequestHandler<UploadChunkCommand, Result<UploadChunkResult>>
+{
+    private const long BytesPerMegabyte = 1024L * 1024L;
+
+    public async Task<Result<UploadChunkResult>> Handle(
+        UploadChunkCommand request,
+        CancellationToken ct)
+    {
+        var tenantId = currentUser.EffectiveTenantId;
+        if (!tenantId.HasValue)
+        {
+            return Result.Failure<UploadChunkResult>(
+                Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required."));
+        }
+
+        var tempDir = Path.Combine(
+            Directory.GetCurrentDirectory(),
+            "wwwroot",
+            "temp",
+            request.SessionId.ToString());
+        var metadataPath = Path.Combine(tempDir, "metadata.json");
+
+        if (!Directory.Exists(tempDir) || !File.Exists(metadataPath))
+        {
+            return SessionNotFound();
+        }
+
+        string? finalFilePath = null;
+
+        try
+        {
+            var json = await File.ReadAllTextAsync(metadataPath, ct);
+            var metadata = JsonSerializer.Deserialize<UploadSessionMetadata>(json);
+
+            // Use the same response for absent and foreign sessions to avoid identifier enumeration.
+            if (metadata is null || metadata.TenantId != tenantId.Value)
+            {
+                return SessionNotFound();
+            }
+
+            if (request.ChunkIndex < 0 || request.ChunkIndex >= metadata.TotalChunks)
+            {
+                return Result.Failure<UploadChunkResult>(
+                    Error.Validation(ErrorCodes.Range, "The chunk index is outside the upload session range."));
+            }
+
+            if (request.ChunkData.Length == 0)
+            {
+                return Result.Failure<UploadChunkResult>(
+                    Error.Validation(ErrorCodes.Required, "Chunk data is required."));
+            }
+
+            long bytesInOtherChunks = 0;
+            for (var index = 0; index < metadata.TotalChunks; index++)
+            {
+                if (index == request.ChunkIndex)
+                {
+                    continue;
+                }
+
+                var existingChunkPath = Path.Combine(tempDir, $"chunk_{index}");
+                if (File.Exists(existingChunkPath))
+                {
+                    bytesInOtherChunks += new FileInfo(existingChunkPath).Length;
+                }
+            }
+
+            if (bytesInOtherChunks > metadata.Size - request.ChunkData.LongLength)
+            {
+                return Result.Failure<UploadChunkResult>(
+                    Error.Validation(
+                        ErrorCodes.FileTooLarge,
+                        "The uploaded chunks exceed the file size declared for this session."));
+            }
+
+            var chunkPath = Path.Combine(tempDir, $"chunk_{request.ChunkIndex}");
+            await File.WriteAllBytesAsync(chunkPath, request.ChunkData, ct);
+
+            long uploadedBytes = 0;
+            for (var index = 0; index < metadata.TotalChunks; index++)
+            {
+                var path = Path.Combine(tempDir, $"chunk_{index}");
+                if (!File.Exists(path))
+                {
+                    return Result<UploadChunkResult>.Success(new UploadChunkResult(false, null, null));
+                }
+
+                uploadedBytes += new FileInfo(path).Length;
+            }
+
+            if (uploadedBytes != metadata.Size)
+            {
+                return Result.Failure<UploadChunkResult>(
+                    Error.Validation(
+                        ErrorCodes.ValidationFailed,
+                        "The uploaded byte count does not match the file size declared for this session."));
+            }
+
+            var quotaError = await CheckCompletionQuotasAsync(metadata, ct);
+            if (quotaError is not null)
+            {
+                return Result.Failure<UploadChunkResult>(quotaError);
+            }
+
+            var fileId = Guid.NewGuid();
+            var uploadDir = Path.Combine(
+                Directory.GetCurrentDirectory(),
+                "wwwroot",
+                "uploads",
+                metadata.TenantId.ToString());
+            Directory.CreateDirectory(uploadDir);
+
+            var sanitizedName = string.Concat(metadata.Name.Split(Path.GetInvalidFileNameChars()));
+            var extension = Path.GetExtension(sanitizedName);
+            var finalFileName = $"{fileId}{extension}";
+            finalFilePath = Path.Combine(uploadDir, finalFileName);
+
+            await using (var outputStream = new FileStream(
+                finalFilePath,
+                FileMode.CreateNew,
+                FileAccess.Write,
+                FileShare.None,
+                4096,
+                useAsync: true))
+            {
+                for (var index = 0; index < metadata.TotalChunks; index++)
+                {
+                    var path = Path.Combine(tempDir, $"chunk_{index}");
+                    await using var inputStream = new FileStream(
+                        path,
+                        FileMode.Open,
+                        FileAccess.Read,
+                        FileShare.Read,
+                        4096,
+                        useAsync: true);
+                    await inputStream.CopyToAsync(outputStream, ct);
+                }
+            }
+
+            var mediaFile = new MediaFile
+            {
+                Id = fileId,
+                Name = metadata.Name,
+                FileName = finalFileName,
+                ContentType = metadata.ContentType,
+                Size = uploadedBytes,
+                StoragePath = finalFilePath,
+                PublicUrl = $"/uploads/{metadata.TenantId}/{finalFileName}",
+                FolderId = metadata.FolderId,
+                TenantId = metadata.TenantId,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            await repository.AddAsync(mediaFile, ct);
+            await unitOfWork.SaveChangesAsync(ct);
+            TryDeleteDirectory(tempDir);
+
+            var response = new MediaFileResponse(
+                mediaFile.Id,
+                mediaFile.Name,
+                mediaFile.FileName,
+                mediaFile.ContentType,
+                mediaFile.Size,
+                mediaFile.PublicUrl,
+                mediaFile.FolderId,
+                mediaFile.CreatedAt);
+
+            return Result<UploadChunkResult>.Success(new UploadChunkResult(true, fileId, response));
+        }
+        catch
+        {
+            TryDeleteFile(finalFilePath);
+            return Result.Failure<UploadChunkResult>(
+                Error.Problem(ErrorCodes.FileUploadFailed, "Unable to process the uploaded chunk."));
+        }
+    }
+
+    private async Task<Error?> CheckCompletionQuotasAsync(
+        UploadSessionMetadata metadata,
+        CancellationToken ct)
+    {
+        var maxFileSizeMb = await featureChecker.GetLimitAsync(
+            metadata.TenantId,
+            "Media.MaxFileSizeMB",
+            ct);
+
+        if (maxFileSizeMb >= 0 && metadata.Size > maxFileSizeMb * BytesPerMegabyte)
+        {
+            return Error.Validation(
+                ErrorCodes.FileTooLarge,
+                $"The file exceeds the edition limit of {maxFileSizeMb} MB.");
+        }
+
+        var maxStorageMb = await featureChecker.GetLimitAsync(
+            metadata.TenantId,
+            "Media.MaxStorageMB",
+            ct);
+
+        if (maxStorageMb < 0)
+        {
+            return null;
+        }
+
+        var usedBytes = await storageUsageReader.GetUsedStorageBytesAsync(metadata.TenantId, ct);
+        var maxStorageBytes = maxStorageMb * BytesPerMegabyte;
+        return usedBytes > maxStorageBytes - metadata.Size
+            ? Error.Validation(
+                ErrorCodes.QuotaExceeded,
+                $"The upload would exceed the edition storage limit of {maxStorageMb} MB.")
+            : null;
+    }
+
+    private static Result<UploadChunkResult> SessionNotFound()
+    {
+        return Result.Failure<UploadChunkResult>(
+            Error.NotFound(ErrorCodes.NotFound, "Upload session not found or expired."));
+    }
+
+    private static void TryDeleteFile(string? path)
+    {
+        try
+        {
+            if (!string.IsNullOrEmpty(path) && File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+        catch
+        {
+            // Best-effort cleanup; storage reconciliation can remove an orphan if necessary.
+        }
+    }
+
+    private static void TryDeleteDirectory(string path)
+    {
+        try
+        {
+            if (Directory.Exists(path))
+            {
+                Directory.Delete(path, recursive: true);
+            }
+        }
+        catch
+        {
+            // Best-effort cleanup; a scheduled cleanup process can remove abandoned sessions.
+        }
+    }
+}

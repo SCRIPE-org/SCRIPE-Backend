@@ -1,6 +1,7 @@
 using Entitlements.Application.Commands.Billing.SendInvoiceEmail;
 using Entitlements.Application.Queries.Billing.GetInvoicePdf;
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Emails;
 using Core.Application.Localization;
@@ -26,6 +27,7 @@ public sealed class SendInvoiceEmailCommandHandler : IRequestHandler<SendInvoice
     private readonly ISender _mediator;
     private readonly ITenantUrlResolver _urlResolver;
     private readonly ILogger<SendInvoiceEmailCommandHandler> _logger;
+    private readonly IPermissionChecker _permissionChecker;
 
     public SendInvoiceEmailCommandHandler(
         IInvoiceRepository invoiceRepo,
@@ -35,7 +37,8 @@ public sealed class SendInvoiceEmailCommandHandler : IRequestHandler<SendInvoice
         IIdEncryptionService idEncryption,
         ISender mediator,
         ITenantUrlResolver urlResolver,
-        ILogger<SendInvoiceEmailCommandHandler> logger)
+        ILogger<SendInvoiceEmailCommandHandler> logger,
+        IPermissionChecker permissionChecker)
     {
         _invoiceRepo = invoiceRepo;
         _tenantInfoResolver = tenantInfoResolver;
@@ -45,16 +48,25 @@ public sealed class SendInvoiceEmailCommandHandler : IRequestHandler<SendInvoice
         _mediator = mediator;
         _urlResolver = urlResolver;
         _logger = logger;
+        _permissionChecker = permissionChecker;
     }
 
     public async Task<Result> Handle(SendInvoiceEmailCommand request, CancellationToken ct)
     {
-        var invoiceId = _idEncryption.Decrypt(request.InvoiceId);
-        if (invoiceId == Guid.Empty)
+        var decryptedInvoiceId = _idEncryption.TryDecrypt(request.InvoiceId);
+        if (decryptedInvoiceId is null || decryptedInvoiceId == Guid.Empty)
             return Error.Validation(ErrorCodes.InvalidId, "Invalid invoice ID.");
+        var invoiceId = decryptedInvoiceId.Value;
 
         var invoice = await _invoiceRepo.GetByIdAsync(invoiceId, ct);
         if (invoice == null || invoice.IsDeleted)
+            return Error.NotFound(ErrorCodes.NotFound, "Invoice not found.");
+
+        // Ownership gate. This command is the most sensitive of the three
+        // invoice reads because it can deliver the document to an arbitrary
+        // address via OverrideEmail — without this check, a caller could mail
+        // another tenant's invoice to themselves.
+        if (!await _permissionChecker.CanAccessTenantAsync(invoice.TenantId, ct))
             return Error.NotFound(ErrorCodes.NotFound, "Invoice not found.");
 
         // ── Resolve recipient email ──

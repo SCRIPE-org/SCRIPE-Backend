@@ -39,10 +39,13 @@ public sealed class SetEditionFeatureCommandHandler : IRequestHandler<SetEdition
 
     public async Task<Result> Handle(SetEditionFeatureCommand request, CancellationToken ct)
     {
-        var editionId = _idEncryption.Decrypt(request.EditionId);
-        var featureId = _idEncryption.Decrypt(request.FeatureId);
-        if (editionId == Guid.Empty || featureId == Guid.Empty)
+        var decryptedEditionId = _idEncryption.TryDecrypt(request.EditionId);
+        var decryptedFeatureId = _idEncryption.TryDecrypt(request.FeatureId);
+        if (decryptedEditionId is null || decryptedEditionId == Guid.Empty ||
+            decryptedFeatureId is null || decryptedFeatureId == Guid.Empty)
             return Error.NotFound(ErrorCodes.InvalidId, "Invalid edition or feature ID.");
+        var editionId = decryptedEditionId.Value;
+        var featureId = decryptedFeatureId.Value;
 
         var editionExists = await _editionRepo.ExistsAsync(e => e.Id == editionId, ct);
         if (!editionExists)

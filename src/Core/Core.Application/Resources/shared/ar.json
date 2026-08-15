@@ -24,7 +24,8 @@
             "atLeastOneRoleOrGroup": "يجب تعيين كل مسؤول إلى دور واحد أو مجموعة مستخدمين واحدة على الأقل.",
             "positiveNumber": "{field} يجب أن يكون رقمًا موجبًا",
             "freePlanMustHaveZeroPrice": "الخطة المجانية يجب أن يكون سعرها صفرًا",
-            "invalidEnum": "قيمة غير صالحة لـ {field}"
+            "invalidEnum": "قيمة غير صالحة لـ {field}",
+            "futureDate": "{field} يجب أن يكون تاريخًا مستقبليًا"
       },
       "entity": {
             "notFound": "{entity} غير موجود",
@@ -210,7 +211,14 @@
             "currency": "العملة",
             "billingCycle": "دورة الفوترة",
             "maxUsers": "الحد الأقصى للمستخدمين",
-            "trialDays": "أيام الفترة التجريبية"
+            "trialDays": "أيام الفترة التجريبية",
+            "editionId": "معرّف الإصدار",
+            "subscriptionType": "نوع الاشتراك",
+            "expiryBehavior": "سلوك الانتهاء",
+            "promoCode": "رمز الخصم",
+            "endDate": "تاريخ الانتهاء",
+            "subscriptionId": "معرّف الاشتراك",
+            "reason": "السبب"
       },
       "plural": {
             "items": {
@@ -265,13 +273,15 @@
             "insufficientPriority": "لا يمكن إنشاء دور بأولوية {priority}. أقل أولوية لديك هي {minPriority}",
             "insufficientPermissions": "صلاحيات غير كافية لإنشاء أدوار عامة",
             "permissionEscalation": "لا يمكن تعيين الصلاحية '{permission}' التي لا تملكها",
+            "platformOnlyPermissionOnTenantRole": "لا يمكن تعيين الصلاحية '{permission}' الخاصة بالمنصة فقط لدور مرتبط بمستأجر",
             "fallbackMustBeSameTenant": "الدور البديل يجب أن يكون في نفس المستأجر",
             "cannotDeleteWithAdmins": "لا يمكن حذف الدور مع وجود {count} مشرف(ين) مُعيَّن(ين). حدد دوراً بديلاً لنقل المشرفين قبل الحذف",
             "protectedRoleExclusive": "دور SYSTEM_SUPER_ADMIN يمكن تعيينه فقط لمدير النظام المحمي"
       },
       "admin": {
             "cannotImpersonateInactive": "لا يمكن انتحال شخصية مشرف غير نشط",
-            "cannotDeactivateProtected": "لا يمكن تعطيل المشرف المحمي"
+            "cannotDeactivateProtected": "لا يمكن تعطيل المشرف المحمي",
+            "canOnlyChangeOwnPassword": "يمكنك تغيير كلمة المرور الخاصة بك فقط"
       },
       "userGroup": {
             "tenantRequired": "يجب أن تنتمي إلى مستأجر لتنفيذ هذه العملية"
@@ -281,7 +291,8 @@
             "authorityNotConfigured": "رابط السلطة غير مكوّن",
             "connectionSuccess": "الاتصال ناجح",
             "connectionFailed": "فشل الاتصال: HTTP {statusCode}",
-            "connectionError": "فشل الاتصال: {error}"
+            "connectionError": "فشل الاتصال: {error}",
+            "ssoNotEnabled": "موفرو هوية تسجيل الدخول الموحد غير مشمولين في خطتك الحالية"
       },
       "oauthApplication": {
             "publicClientNoSecret": "العملاء العامّون لا يملكون سر عميل",
@@ -353,5 +364,11 @@
             "commissionRateOutOfRange": "نسبة العمولة يجب أن تكون بين 0.00 و 1.00.",
             "globalCommissionRateOutOfRange": "نسبة العمولة يجب أن تكون بين 0% و 50%.",
             "invalidWebhookSignature": "توقيع Webhook غير صالح."
+      },
+      "identityContext": {
+            "noMembership": "ليس لديك عضوية نشطة لهذا المستأجر.",
+            "grantNotFound": "منح النطاق غير موجود.",
+            "alreadyRevoked": "تم إلغاء منح النطاق هذا مسبقًا.",
+            "deviceNotFound": "تسجيل الجهاز غير موجود."
       }
 }

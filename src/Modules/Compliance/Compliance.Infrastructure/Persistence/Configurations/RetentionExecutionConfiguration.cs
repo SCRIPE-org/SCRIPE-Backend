@@ -11,7 +11,7 @@ public class RetentionExecutionConfiguration : IEntityTypeConfiguration<Retentio
 {
     public void Configure(EntityTypeBuilder<RetentionExecution> builder)
     {
-        builder.ToTable("RetentionExecutions");
+        builder.HasKey(e => e.Id);
 
         builder.Property(x => x.ErrorMessage).HasMaxLength(1000);
 

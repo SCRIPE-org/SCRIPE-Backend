@@ -33,11 +33,11 @@ public sealed class MarkAsReadCommandHandler : IRequestHandler<MarkAsReadCommand
     {
         var decryptedId = _idEncryption.TryDecrypt(request.NotificationId);
         if (decryptedId is null)
-            return Result.Failure(new Error("Notification.InvalidId", "Invalid notification ID."));
+            return Result.Failure(Error.Validation("Notification.InvalidId", "Invalid notification ID."));
 
         var success = await _repo.MarkAsReadAsync(decryptedId.Value, request.UserId, cancellationToken);
         return success
             ? Result.Success()
-            : Result.Failure(new Error("Notification.NotFound", _l.NotFound("notification")));
+            : Result.Failure(Error.NotFound("Notification.NotFound", _l.NotFound("notification")));
     }
 }

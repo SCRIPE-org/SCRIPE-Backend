@@ -34,9 +34,10 @@ public sealed class UpdateIdentityProviderCommandHandler
 
     public async Task<Result> Handle(UpdateIdentityProviderCommand request, CancellationToken ct)
     {
-        var id = _idEncryption.Decrypt(request.Id);
-        if (id == Guid.Empty)
+        var idDecrypted = _idEncryption.TryDecrypt(request.Id);
+        if (idDecrypted is null || idDecrypted == Guid.Empty)
             return Result.Failure(Error.NotFound("NotFound", _l.NotFound("identityProvider")));
+        var id = idDecrypted.Value;
 
         var provider = await _repository.GetByIdAsync(id, ct);
         if (provider == null)

@@ -32,8 +32,13 @@ public sealed class GetTenantFeatureDefinitionByIdQueryHandler
     public async Task<Result<TenantFeatureDefinitionResponse>> Handle(
         GetTenantFeatureDefinitionByIdQuery request, CancellationToken ct)
     {
-        var id = _enc.Decrypt(request.Id);
-        var tenantId = _enc.Decrypt(request.TenantId);
+        var decryptedId = _enc.TryDecrypt(request.Id);
+        var decryptedTenantId = _enc.TryDecrypt(request.TenantId);
+        if (decryptedId is null || decryptedId == Guid.Empty ||
+            decryptedTenantId is null || decryptedTenantId == Guid.Empty)
+            return Error.NotFound(ErrorCodes.InvalidId, "Invalid feature definition or tenant ID.");
+        var id = decryptedId.Value;
+        var tenantId = decryptedTenantId.Value;
 
         var definition = await _repo.GetByIdAsync(id, ct);
         if (definition == null || definition.TenantId != tenantId)

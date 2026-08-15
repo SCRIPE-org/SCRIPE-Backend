@@ -11,7 +11,6 @@ public class OtpCodeConfiguration : IEntityTypeConfiguration<OtpCode>
 {
     public void Configure(EntityTypeBuilder<OtpCode> builder)
     {
-        builder.ToTable("OtpCodes");
         builder.HasKey(o => o.Id);
 
         builder.Property(o => o.Code).IsRequired().HasMaxLength(10);

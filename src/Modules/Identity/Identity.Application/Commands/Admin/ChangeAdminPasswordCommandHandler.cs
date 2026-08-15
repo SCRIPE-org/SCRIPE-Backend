@@ -23,8 +23,11 @@ public sealed class ChangeAdminPasswordCommandHandler : IRequestHandler<ChangeAd
     private readonly IDataScopeService _dataScopeService;
     private readonly IAuditService _auditService;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
+    private readonly IAccountRevocationCache _revocationCache;
+    private readonly IEmailSender _emailSender;
     private readonly ILogger<ChangeAdminPasswordCommandHandler> _logger;
     private readonly ILocalizer _l;
+    private readonly ICurrentUser _currentUser;
 
     public ChangeAdminPasswordCommandHandler(
         IAdminRepository adminRepository,
@@ -35,8 +38,11 @@ public sealed class ChangeAdminPasswordCommandHandler : IRequestHandler<ChangeAd
         IDataScopeService dataScopeService,
         IAuditService auditService,
         IRefreshTokenRepository refreshTokenRepository,
+        IAccountRevocationCache revocationCache,
+        IEmailSender emailSender,
         ILogger<ChangeAdminPasswordCommandHandler> logger,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ICurrentUser currentUser
     )
     {
         _adminRepository = adminRepository;
@@ -47,19 +53,36 @@ public sealed class ChangeAdminPasswordCommandHandler : IRequestHandler<ChangeAd
         _dataScopeService = dataScopeService;
         _auditService = auditService;
         _refreshTokenRepository = refreshTokenRepository;
+        _revocationCache = revocationCache;
+        _emailSender = emailSender;
         _logger = logger;
         _l = localizer;
+        _currentUser = currentUser;
     }
 
     public async Task<Result> Handle(ChangeAdminPasswordCommand request, CancellationToken ct)
     {
-        var id = _idEncryption.Decrypt(request.AdminId);
-        if (id == Guid.Empty)
+        var idDecrypted = _idEncryption.TryDecrypt(request.AdminId);
+        if (idDecrypted is null || idDecrypted == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("admin") }]
             );
+        }
+        var id = idDecrypted.Value;
+
+        // SECURITY: this endpoint is "change YOUR OWN password" (see the doc comment above and
+        // AdminsController's ChangePassword action) — a separate, permission-gated action
+        // (ResetPassword, admins.reset_password) exists for an admin resetting someone else's
+        // password. Without this check, the {id} route parameter was trusted outright: any
+        // authenticated admin could target another admin's id here. The CurrentPassword+2FA
+        // checks below narrow the practical blast radius (the caller still needs the target's
+        // real current password/2FA code), but the endpoint must never process a mismatched id
+        // at all — self-service password change has no reason to accept one.
+        if (id != _currentUser.Id)
+        {
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["admin.canOnlyChangeOwnPassword"]);
         }
 
         var admin = await _adminRepository.GetWithRolesAsync(id, ct);
@@ -145,7 +168,23 @@ public sealed class ChangeAdminPasswordCommandHandler : IRequestHandler<ChangeAd
             id
         );
 
+        // GetWithRolesAsync's projection is .AsNoTracking() — the mutations above are on a
+        // detached instance EF isn't watching. Without this, SaveChangesAsync silently no-ops.
+        //
+        // Tenant/AdminRoles were only needed for the scope/policy checks above — DbSet.Update()
+        // walks the full entity graph and tries to re-attach them, but they're already tracked
+        // elsewhere in this DbContext scope (confirmed live: caused ENTITY_OPERATION_CONFLICT
+        // on Tenant). Clear them first so only the Admin row itself gets attached.
+        admin.Tenant = null;
+        admin.AdminRoles = [];
+        _adminRepository.Update(admin);
         await _unitOfWork.SaveChangesAsync(ct);
+
+        // Revoking the refresh token alone doesn't touch any access token this admin's other
+        // devices already hold — it would otherwise stay valid for its full remaining lifetime.
+        // Mark the account so the next request with that token is rejected outright, mirroring
+        // AdminResetPasswordWithOtpCommandHandler / ResetPasswordWithOtpCommandHandler.
+        _revocationCache.MarkRevoked(admin.Id);
 
         await _auditService.LogSecurityEventAsync(
             AuditEventTypes.PasswordChanged,
@@ -154,6 +193,26 @@ public sealed class ChangeAdminPasswordCommandHandler : IRequestHandler<ChangeAd
             ),
             ct
         );
+
+        // Notify the admin their own password changed. A failed notification must never fail
+        // the password change itself — same non-blocking try/catch used across this codebase's
+        // other password-change paths.
+        try
+        {
+            await _emailSender.ForRole(EmailSenderRole.Auth).SendTemplatedEmailAsync(
+                admin.Email,
+                "PasswordChanged",
+                new Dictionary<string, string>
+                {
+                    { "UserName", admin.FirstName ?? admin.Username }
+                },
+                ct
+            );
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to send admin password-changed notification email");
+        }
 
         return Result.Success();
     }

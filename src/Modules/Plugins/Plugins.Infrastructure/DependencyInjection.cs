@@ -7,6 +7,7 @@ using Core.Infrastructure.Database;
 using Core.Infrastructure.Persistence;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Plugins.Application;
 using Plugins.Application.Abstractions;
 using Plugins.Domain.Interfaces;
@@ -93,14 +94,17 @@ public static class DependencyInjection
         services.AddScoped<IAutoRegisteredJob>(sp =>
             sp.GetRequiredService<PluginDataCleanupJob>());
 
-        // Module providers
+        // Module providers (Commented out — business-deferred module)
         // services.AddSingleton<IModulePermissionProvider, PluginsPermissionProvider>();
         // services.AddSingleton<IModuleMenuProvider, PluginsMenuProvider>();
         // services.AddSingleton<IModuleFeatureProvider, PluginsFeatureProvider>();
 
-        services.AddSingleton<IModuleRegistration>(new PluginsModuleRegistration());
+        // services.AddSingleton<IModuleRegistration>(new PluginsModuleRegistration());
 
-        services.AddHostedService<PluginsStartupSeeder>();
+        // Register startup seeder (applies migrations) (Commented out — business-deferred module)
+        // services.AddSingleton<PluginsStartupSeeder>();
+        // services.AddSingleton<IModuleSeeder>(sp => sp.GetRequiredService<PluginsStartupSeeder>());
+        // services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<PluginsStartupSeeder>());
 
         return services;
     }

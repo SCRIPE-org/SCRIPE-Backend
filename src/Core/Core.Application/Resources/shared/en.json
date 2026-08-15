@@ -24,7 +24,8 @@
             "atLeastOneRoleOrGroup": "Every administrator must be assigned at least one role or user group.",
             "positiveNumber": "{field} must be a positive number",
             "freePlanMustHaveZeroPrice": "Free plan must have a price of zero",
-            "invalidEnum": "Invalid value for {field}"
+            "invalidEnum": "Invalid value for {field}",
+            "futureDate": "{field} must be a future date"
       },
       "entity": {
             "notFound": "{entity} not found",
@@ -210,7 +211,14 @@
             "currency": "Currency",
             "billingCycle": "Billing Cycle",
             "maxUsers": "Max Users",
-            "trialDays": "Trial Days"
+            "trialDays": "Trial Days",
+            "editionId": "Edition ID",
+            "subscriptionType": "Subscription Type",
+            "expiryBehavior": "Expiry Behavior",
+            "promoCode": "Promo Code",
+            "endDate": "End Date",
+            "subscriptionId": "Subscription ID",
+            "reason": "Reason"
       },
       "plural": {
             "items": {
@@ -265,13 +273,15 @@
             "insufficientPriority": "Cannot create a role with priority {priority}. Your minimum priority is {minPriority}",
             "insufficientPermissions": "Insufficient permissions to create global roles",
             "permissionEscalation": "Cannot assign permission '{permission}' that you do not have",
+            "platformOnlyPermissionOnTenantRole": "Cannot assign platform-only permission '{permission}' to a tenant-scoped role",
             "fallbackMustBeSameTenant": "Fallback role must be in the same tenant",
             "cannotDeleteWithAdmins": "Cannot delete role with {count} assigned admin(s). Provide a fallback role to transfer admins before deletion",
             "protectedRoleExclusive": "The SYSTEM_SUPER_ADMIN role can only be assigned to the protected system administrator"
       },
       "admin": {
             "cannotImpersonateInactive": "Cannot impersonate an inactive admin",
-            "cannotDeactivateProtected": "Cannot deactivate a protected admin"
+            "cannotDeactivateProtected": "Cannot deactivate a protected admin",
+            "canOnlyChangeOwnPassword": "You can only change your own password"
       },
       "userGroup": {
             "tenantRequired": "You must belong to a tenant to perform this operation"
@@ -281,7 +291,8 @@
             "authorityNotConfigured": "Authority URL is not configured",
             "connectionSuccess": "Connection successful",
             "connectionFailed": "Failed to connect: HTTP {statusCode}",
-            "connectionError": "Connection failed: {error}"
+            "connectionError": "Connection failed: {error}",
+            "ssoNotEnabled": "Single sign-on identity providers are not included in your current plan"
       },
       "oauthApplication": {
             "publicClientNoSecret": "Public clients do not have a client secret",
@@ -353,5 +364,11 @@
             "commissionRateOutOfRange": "Commission rate must be between 0.00 and 1.00.",
             "globalCommissionRateOutOfRange": "Commission rate must be between 0% and 50%.",
             "invalidWebhookSignature": "Invalid webhook signature."
+      },
+      "identityContext": {
+            "noMembership": "You do not have an active membership for this tenant.",
+            "grantNotFound": "Scope grant not found.",
+            "alreadyRevoked": "This scope grant has already been revoked.",
+            "deviceNotFound": "Device registration not found."
       }
 }

@@ -1,12 +1,12 @@
-
+using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.Commands.OAuthApplication;
 using global::Identity.Application.DTOs.OAuthApplication;
 using global::Identity.Application.Queries.OAuthApplication;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;
@@ -49,9 +49,7 @@ public class OAuthApplicationsController : ControllerBase
         var query = new GetOAuthApplicationsQuery(page, pageSize, search);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -66,7 +64,7 @@ public class OAuthApplicationsController : ControllerBase
         var query = new GetOAuthApplicationByIdQuery(id);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -76,7 +74,7 @@ public class OAuthApplicationsController : ControllerBase
     [HttpPost]
     [PermissionRequired("oauth_apps.create")]
     [ProducesResponseType(typeof(CreateOAuthApplicationResult), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Create(
         [FromBody] CreateOAuthApplicationRequest request,
         CancellationToken ct = default
@@ -104,7 +102,7 @@ public class OAuthApplicationsController : ControllerBase
         var result = await _mediator.Send(command, ct);
 
         if (!result.IsSuccess)
-            return BadRequest(new { error = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         return CreatedAtAction(nameof(GetById), new { id = result.Value.Id }, result.Value);
     }
@@ -145,11 +143,7 @@ public class OAuthApplicationsController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return result.Error.Type switch
-            {
-                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
         }
 
         return NoContent();
@@ -167,7 +161,7 @@ public class OAuthApplicationsController : ControllerBase
         var command = new DeleteOAuthApplicationCommand(id);
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -177,7 +171,7 @@ public class OAuthApplicationsController : ControllerBase
     [HttpPost("{id}/regenerate-secret")]
     [PermissionRequired("oauth_apps.update")]
     [ProducesResponseType(typeof(RegenerateOAuthSecretResult), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> RegenerateSecret(string id, CancellationToken ct = default)
     {
@@ -186,11 +180,7 @@ public class OAuthApplicationsController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return result.Error.Type switch
-            {
-                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
         }
 
         return Ok(result.Value);

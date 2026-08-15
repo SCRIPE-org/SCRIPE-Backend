@@ -1,0 +1,35 @@
+{
+  "validation": {
+    "required": "{field} is required",
+    "maxLength": "{field} must not exceed {max} characters",
+    "minLength": "{field} must be at least {min} characters"
+  },
+  "entity": {
+    "notFound": "{entity} not found",
+    "alreadyExists": "{entity} already exists",
+    "invalidId": "Invalid {entity} identifier",
+    "createSuccess": "{entity} created successfully",
+    "updateSuccess": "{entity} updated successfully",
+    "deleteSuccess": "{entity} deleted successfully"
+  },
+  "customFields": {
+    "unknownEntityType": "'{key}' is not a registered entity type",
+    "globalRequiresSuperAdmin": "Only a platform Super Admin can create a global custom field",
+    "optionsRequired": "Options are required for Select fields",
+    "optionsNotAllowed": "Options are only allowed for Select fields",
+    "unknownKey": "Unknown custom field key(s): {keys}.",
+    "values": {
+      "forbiddenView": "You do not have permission to view custom field values for this record type",
+      "forbiddenUpdate": "You do not have permission to update custom field values for this record type",
+      "invalidOwnerId": "The record id is invalid",
+      "tooManyOwnerIds": "Cannot request values for more than {max} records at once",
+      "recordNotFound": "{entityType} record not found",
+      "required": "The '{key}' field is required.",
+      "selectInvalidOption": "'{value}' is not one of the allowed options for '{key}'.",
+      "numberExpected": "'{key}' expects a number.",
+      "booleanExpected": "'{key}' expects a boolean.",
+      "dateExpected": "'{key}' expects a date.",
+      "unsupportedType": "Unsupported value type for '{key}'."
+    }
+  }
+}

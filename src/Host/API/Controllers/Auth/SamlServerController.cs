@@ -1,10 +1,12 @@
 
 using System.Security.Claims;
+using Core.Application.Abstractions;
 using global::Identity.Application.Abstractions;
 using global::Identity.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Core.Application.Common;
+using Core.Infrastructure.Architecture;
 using AstraFlow.Mediator;
 
 namespace API.Controllers;
@@ -16,22 +18,25 @@ namespace API.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/v{version:apiVersion}/auth/saml")]
-[Core.Infrastructure.Architecture.BelongsToModule("Auth")]
+[BelongsToModule("Auth")]
 public class SamlServerController : ControllerBase
 {
     private readonly ISamlServerService _samlServerService;
     private readonly global::Identity.Application.Abstractions.IJwtService _jwtService;
     private readonly ISender _mediator;
+    private readonly ITenantUrlResolver _urlResolver;
 
     public SamlServerController(
         ISamlServerService samlServerService,
         global::Identity.Application.Abstractions.IJwtService jwtService,
-        ISender mediator
+        ISender mediator,
+        ITenantUrlResolver urlResolver
     )
     {
         _samlServerService = samlServerService;
         _jwtService = jwtService;
         _mediator = mediator;
+        _urlResolver = urlResolver;
     }
 
     /// <summary>
@@ -60,12 +65,17 @@ public class SamlServerController : ControllerBase
         // 2. Validate Authentication
         if (User.Identity?.IsAuthenticated != true)
         {
-            var frontendUrl =
-                Environment.GetEnvironmentVariable("FRONTEND_URL") ?? "http://localhost:3000";
+            // FRONTEND_URL was read directly from an env var defined nowhere in the
+            // codebase, so this always fell back to localhost:3000 -- including in
+            // production. Use the same config-driven resolver every other handler in
+            // this codebase uses to build a frontend URL (TenancySettings.FrontendBaseUrl).
+            // No tenant is known yet at this point in the SSO flow, so GetPlatformUrl is
+            // the correct call, not a tenant-specific one.
             var returnUrl = Uri.EscapeDataString(
                 $"{Request.Scheme}://{Request.Host}{Request.Path}{Request.QueryString}"
             );
-            return Redirect($"{frontendUrl}/login?redirect={returnUrl}");
+            var loginUrl = _urlResolver.GetPlatformUrl($"login?redirect={returnUrl}");
+            return Redirect(loginUrl);
         }
 
         // 3. Process the fully validated request and generate assertion

@@ -62,9 +62,10 @@ public sealed class ConvertLeadToTenantCommandHandler
         CancellationToken ct)
     {
         // ── 1. Resolve + Validate Lead ─────────────────────────────────────────
-        var leadId = _idEncryption.Decrypt(request.LeadId);
-        if (leadId == Guid.Empty)
+        var decryptedLeadId = _idEncryption.TryDecrypt(request.LeadId);
+        if (decryptedLeadId is null || decryptedLeadId == Guid.Empty)
             return Error.Validation("invalid_lead_id", "Invalid lead ID.");
+        var leadId = decryptedLeadId.Value;
 
         var lead = await _leadRepository.GetByIdAsync(leadId, ct);
         if (lead == null)
@@ -123,6 +124,7 @@ public sealed class ConvertLeadToTenantCommandHandler
                 description: $"Converted from lead — {lead.ContactName}",
                 negotiatedAmount: request.NegotiatedAmount,
                 negotiatedCurrency: request.NegotiatedCurrency ?? request.Currency,
+                skipPayment: request.SkipPayment,
                 ct: ct);
         }
         catch (Exception ex)
@@ -139,7 +141,6 @@ public sealed class ConvertLeadToTenantCommandHandler
         lead.Status = LeadStatus.Converted;
         lead.ConvertedAt = DateTime.UtcNow;
         lead.ConvertedToTenantId = provisionResult.TenantId; // Encrypted tenant ID
-        lead.UpdatedAt = DateTime.UtcNow;
 
         if (!string.IsNullOrWhiteSpace(request.ConversionNote))
         {
@@ -218,13 +219,14 @@ public sealed class ConvertLeadToTenantCommandHandler
         Dictionary<string, string> overrides,
         CancellationToken ct)
     {
-        var tenantId = _idEncryption.Decrypt(encryptedTenantId);
-        if (tenantId == Guid.Empty)
+        var decryptedTenantId = _idEncryption.TryDecrypt(encryptedTenantId);
+        if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
         {
             _logger.LogWarning("Feature overrides skipped: could not decrypt tenant ID {EncTenantId}",
                 encryptedTenantId);
             return "Feature overrides could not be applied (invalid tenant ID).";
         }
+        var tenantId = decryptedTenantId.Value;
 
         var applied = 0;
         var failed = 0;
@@ -236,13 +238,14 @@ public sealed class ConvertLeadToTenantCommandHandler
         {
             try
             {
-                var featureId = _idEncryption.Decrypt(encryptedFeatureId);
-                if (featureId == Guid.Empty)
+                var decryptedFeatureId = _idEncryption.TryDecrypt(encryptedFeatureId);
+                if (decryptedFeatureId is null || decryptedFeatureId == Guid.Empty)
                 {
                     _logger.LogWarning("Skipping override for unresolvable feature key: {Key}", encryptedFeatureId);
                     failed++;
                     continue;
                 }
+                var featureId = decryptedFeatureId.Value;
 
                 // Upsert: find existing (possibly soft-deleted) override or create new.
                 var existing = await _featureOverrideRepository

@@ -1,4 +1,5 @@
 
+using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Authorization;
@@ -40,7 +41,7 @@ public class AppSubmissionController(
     {
         var result = await mediator.Send(
             new GetAppSubmissionsQuery(page, Math.Min(pageSize, 100), status), ct);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Get a specific submission with review task details</summary>
@@ -50,9 +51,11 @@ public class AppSubmissionController(
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetById(string id, CancellationToken ct)
     {
-        var decryptedId = idEncryption.Decrypt(id);
-        var result = await mediator.Send(new GetAppSubmissionByIdQuery(decryptedId), ct);
-        if (!result.IsSuccess) return NotFound(new { error = result.Error.Message });
+        var decryptedId = idEncryption.TryDecrypt(id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
+            return NotFound(new { error = "Invalid submission ID." });
+        var result = await mediator.Send(new GetAppSubmissionByIdQuery(decryptedId.Value), ct);
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return Ok(result.Value);
     }
 
@@ -61,14 +64,20 @@ public class AppSubmissionController(
     [PermissionRequired("appsubmissions.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Submit([FromBody] CreateAppSubmissionRequest request, CancellationToken ct)
     {
-        var decryptedListingId = idEncryption.Decrypt(request.AppListingId);
-        var decryptedVersionId = idEncryption.Decrypt(request.PluginVersionId);
+        var decryptedListingId = idEncryption.TryDecrypt(request.AppListingId);
+        var decryptedVersionId = idEncryption.TryDecrypt(request.PluginVersionId);
+        if (decryptedListingId is null || decryptedListingId == Guid.Empty ||
+            decryptedVersionId is null || decryptedVersionId == Guid.Empty)
+            return BadRequest(new { error = "Invalid app listing or plugin version ID." });
 
-        var command = new SubmitAppForReviewCommand(decryptedListingId, decryptedVersionId, request.ManifestJson);
+        var command = new SubmitAppForReviewCommand(decryptedListingId.Value, decryptedVersionId.Value, request.ManifestJson);
         var result = await mediator.Send(command, ct);
-        if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
         var encryptedId = idEncryption.Encrypt(result.Value);
         return Created($"api/v1/marketplace/submissions/{encryptedId}", new { id = encryptedId });
     }
@@ -78,11 +87,15 @@ public class AppSubmissionController(
     [PermissionRequired("appsubmissions.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Approve(string id, [FromBody] ReviewSubmissionRequest request, CancellationToken ct)
     {
-        var decryptedId = idEncryption.Decrypt(id);
-        var result = await mediator.Send(new ApproveSubmissionCommand(decryptedId, request.Feedback), ct);
-        if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
+        var decryptedId = idEncryption.TryDecrypt(id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
+            return BadRequest(new { error = "Invalid submission ID." });
+        var result = await mediator.Send(new ApproveSubmissionCommand(decryptedId.Value, request.Feedback), ct);
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return NoContent();
     }
 
@@ -91,11 +104,15 @@ public class AppSubmissionController(
     [PermissionRequired("appsubmissions.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Reject(string id, [FromBody] ReviewSubmissionRequest request, CancellationToken ct)
     {
-        var decryptedId = idEncryption.Decrypt(id);
-        var result = await mediator.Send(new RejectSubmissionCommand(decryptedId, request.Feedback), ct);
-        if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
+        var decryptedId = idEncryption.TryDecrypt(id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
+            return BadRequest(new { error = "Invalid submission ID." });
+        var result = await mediator.Send(new RejectSubmissionCommand(decryptedId.Value, request.Feedback), ct);
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return NoContent();
     }
 
@@ -104,11 +121,15 @@ public class AppSubmissionController(
     [PermissionRequired("appsubmissions.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> RequestRevisions(string id, [FromBody] ReviewSubmissionRequest request, CancellationToken ct)
     {
-        var decryptedId = idEncryption.Decrypt(id);
-        var result = await mediator.Send(new RequestRevisionsCommand(decryptedId, request.Feedback), ct);
-        if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
+        var decryptedId = idEncryption.TryDecrypt(id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
+            return BadRequest(new { error = "Invalid submission ID." });
+        var result = await mediator.Send(new RequestRevisionsCommand(decryptedId.Value, request.Feedback), ct);
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return NoContent();
     }
 }

@@ -46,11 +46,11 @@ public sealed class ToggleWebhookSubscriptionCommandHandler
     {
         var id = _idEncryption.TryDecrypt(request.Id);
         if (id is null)
-            return Result.Failure(new Error("Webhook.InvalidId", "Invalid webhook ID."));
+            return Result.Failure(Error.Validation("Webhook.InvalidId", "Invalid webhook ID."));
 
         var sub = await _repo.GetByIdAsync(id.Value, cancellationToken);
         if (sub is null || !CreateWebhookSubscriptionCommandHandler.HasTenantAccess(_currentUser, sub))
-            return Result.Failure(new Error("Webhook.NotFound", _l.NotFound("webhook")));
+            return Result.Failure(Error.NotFound("Webhook.NotFound", _l.NotFound("webhook")));
 
         sub.IsActive = !sub.IsActive;
 

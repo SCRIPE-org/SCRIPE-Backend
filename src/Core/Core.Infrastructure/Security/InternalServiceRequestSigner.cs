@@ -1,0 +1,62 @@
+using System.Security.Cryptography;
+using System.Text;
+
+namespace Core.Infrastructure.Security;
+
+/// <summary>
+/// DelegatingHandler that automatically adds HMAC-SHA256 signed headers to every outgoing
+/// internal service-to-service HTTP request. Validated server-side by <see cref="InternalServiceOnlyFilter"/>.
+///
+/// The canonical string matches AWS Signature V4 principles:
+///   "METHOD\nPATH\nNONCE\nTIMESTAMP"
+///
+/// This ensures a signature issued for GET /internal/permissions cannot be replayed
+/// against POST /internal/features (cross-endpoint replay protection).
+///
+/// Registration in DI:
+/// <code>
+///   services.AddTransient(_ => new InternalServiceRequestSigner(internalKey));
+///   services.AddHttpClient&lt;IFeatureChecker, HttpFeatureChecker&gt;(client => { ... })
+///           .AddHttpMessageHandler&lt;InternalServiceRequestSigner&gt;()
+///           .AddStandardResilienceHandler();
+/// </code>
+/// </summary>
+public sealed class InternalServiceRequestSigner : DelegatingHandler
+{
+    private readonly string _sharedSecret;
+
+    public InternalServiceRequestSigner(string sharedSecret)
+    {
+        _sharedSecret = sharedSecret;
+    }
+
+    protected override Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request,
+        CancellationToken cancellationToken)
+    {
+        // Build a fresh nonce + timestamp for every request (prevents pre-computation and replay)
+        var nonce = Guid.NewGuid().ToString("N");
+        var timestamp = DateTimeOffset.UtcNow.ToString("O"); // ISO 8601 round-trip
+
+        // Canonical string: METHOD\nPATH\nNONCE\nTIMESTAMP  (same as InternalServiceOnlyFilter)
+        var method = (request.Method.Method ?? "GET").ToUpperInvariant();
+        var path = request.RequestUri?.AbsolutePath ?? "/";
+        var canonical = InternalServiceOnlyFilter.BuildCanonical(method, path, nonce, timestamp);
+
+        // Compute HMAC-SHA256 of the canonical string using the shared secret
+        var keyBytes = Encoding.UTF8.GetBytes(_sharedSecret);
+        var messageBytes = Encoding.UTF8.GetBytes(canonical);
+        var hmac = Convert.ToBase64String(HMACSHA256.HashData(keyBytes, messageBytes));
+
+        // Remove any stale copies and attach the fresh signed headers
+        request.Headers.Remove(InternalServiceOnlyFilter.HmacHeader);
+        request.Headers.Remove(InternalServiceOnlyFilter.TimestampHeader);
+        request.Headers.Remove(InternalServiceOnlyFilter.NonceHeader);
+
+        request.Headers.TryAddWithoutValidation(InternalServiceOnlyFilter.HmacHeader, hmac);
+        request.Headers.TryAddWithoutValidation(InternalServiceOnlyFilter.TimestampHeader, timestamp);
+        request.Headers.TryAddWithoutValidation(InternalServiceOnlyFilter.NonceHeader, nonce);
+
+        return base.SendAsync(request, cancellationToken);
+    }
+}

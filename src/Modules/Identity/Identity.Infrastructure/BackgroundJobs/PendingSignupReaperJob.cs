@@ -25,6 +25,7 @@ namespace Identity.Infrastructure.BackgroundJobs;
 /// Schedule: hourly.
 /// Config: Signup:PendingTtlHours (default 24), Signup:OrphanTtlHours (default 1).
 /// </summary>
+[JobOwnership("Identity")]
 public class PendingSignupReaperJob(
     ISignupSessionRepository sessions,
     ITenantRepository tenantRepository,

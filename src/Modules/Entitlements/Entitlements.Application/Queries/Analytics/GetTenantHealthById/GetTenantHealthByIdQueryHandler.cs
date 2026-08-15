@@ -1,5 +1,6 @@
 using Entitlements.Application.Queries.Analytics.GetTenantHealthById;
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
@@ -16,20 +17,27 @@ public sealed class GetTenantHealthByIdQueryHandler
     private readonly IAnalyticsSnapshotRepository _snapshotRepo;
     private readonly ITenantInfoResolver _tenantInfo;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IPermissionChecker _permissionChecker;
 
     public GetTenantHealthByIdQueryHandler(
         IAnalyticsSnapshotRepository snapshotRepo,
         ITenantInfoResolver tenantInfo,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption,
+        IPermissionChecker permissionChecker)
     {
         _snapshotRepo = snapshotRepo;
         _tenantInfo = tenantInfo;
         _idEncryption = idEncryption;
+        _permissionChecker = permissionChecker;
     }
 
     public async Task<Result<TenantHealthScoreResponse>> Handle(
         GetTenantHealthByIdQuery request, CancellationToken ct)
     {
+        // Ownership gate — see SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-2.
+        if (!await _permissionChecker.CanAccessTenantAsync(request.TenantId, ct))
+            return Result.Failure<TenantHealthScoreResponse>(Error.NotFound("Tenant not found."));
+
         var snapshot = await _snapshotRepo.GetLatestForTenantAsync(request.TenantId, ct);
         if (snapshot == null)
             return Result.Failure<TenantHealthScoreResponse>(Error.NotFound("No analytics data found for this tenant."));

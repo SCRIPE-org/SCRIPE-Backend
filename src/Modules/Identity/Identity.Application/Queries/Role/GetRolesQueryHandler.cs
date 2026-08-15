@@ -42,7 +42,7 @@ public sealed class GetRolesQueryHandler
         Guid? tenantId = null;
         if (!string.IsNullOrEmpty(request.TenantId))
         {
-            tenantId = _idEncryption.Decrypt(request.TenantId);
+            tenantId = _idEncryption.TryDecrypt(request.TenantId);
         }
 
         // Get accessible tenant IDs based on user's scope

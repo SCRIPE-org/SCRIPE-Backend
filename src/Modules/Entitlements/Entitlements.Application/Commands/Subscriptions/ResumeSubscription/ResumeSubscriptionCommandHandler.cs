@@ -56,11 +56,12 @@ public sealed class ResumeSubscriptionCommandHandler : IRequestHandler<ResumeSub
 
     public async Task<Result> Handle(ResumeSubscriptionCommand request, CancellationToken ct)
     {
-        var tenantId = _idEncryption.Decrypt(request.TenantId);
-        if (tenantId == Guid.Empty)
+        var decryptedTenantId = _idEncryption.TryDecrypt(request.TenantId);
+        if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
             return Error.NotFound(ErrorCodes.InvalidId, _l["error.invalidTenantId"]);
+        var tenantId = decryptedTenantId.Value;
 
-        // â”€â”€ PATH 1: RESTORE FROM DOWNGRADE â”€â”€
+        // ── PATH 1: RESTORE FROM DOWNGRADE ──
         // Check if the active subscription is a downgraded fallback (Active + DowngradedFromEditionId)
         var activeBase = await _subscriptionRepo.GetActiveBaseAsync(tenantId, ct);
         if (activeBase?.DowngradedFromEditionId != null)
@@ -68,7 +69,7 @@ public sealed class ResumeSubscriptionCommandHandler : IRequestHandler<ResumeSub
             return await RestoreFromDowngradeAsync(activeBase, tenantId, request.OverrideType, ct);
         }
 
-        // â”€â”€ PATH 2: RESUME FROM SUSPEND (existing behavior) â”€â”€
+        // ── PATH 2: RESUME FROM SUSPEND (existing behavior) ──
         var subscription = activeBase;
         if (subscription == null)
         {
@@ -199,14 +200,14 @@ public sealed class ResumeSubscriptionCommandHandler : IRequestHandler<ResumeSub
             trackedFallback.EndDate = DateTime.UtcNow;
         }
 
-        // â”€â”€ UNDELETE soft-deleted overrides before pricing â”€â”€
+        // ── UNDELETE soft-deleted overrides before pricing ──
         // These were soft-deleted during cancel/suspend fallback and need to be recovered
         await _overrideRepo.UndeleteByTenantAsync(tenantId, ct);
 
-        // â”€â”€ IMPORTANT: Flush undelete to DB so pricing query sees restored overrides â”€â”€
+        // ── IMPORTANT: Flush undelete to DB so pricing query sees restored overrides ──
         await _unitOfWork.SaveChangesAsync(ct);
 
-        // â”€â”€ Find the original subscription to revive it rather than creating a new one (prevents duplicate revenue KPIs) â”€â”€
+        // ── Find the original subscription to revive it rather than creating a new one (prevents duplicate revenue KPIs) ──
         var allSubs = await _subscriptionRepo.GetAllForTenantAsync(tenantId, ct);
         var originalSubInfo = allSubs
             .Where(s =>
@@ -223,7 +224,7 @@ public sealed class ResumeSubscriptionCommandHandler : IRequestHandler<ResumeSub
 
         if (originalSub != null)
         {
-            // â”€â”€ REVIVE EXISTING SUBSCRIPTION â”€â”€
+            // ── REVIVE EXISTING SUBSCRIPTION ──
             originalSub.Status = SubscriptionStatus.Active;
             originalSub.IsActive = true; // G2: re-activate on restore
             originalSub.Type = restoreType;
@@ -247,7 +248,7 @@ public sealed class ResumeSubscriptionCommandHandler : IRequestHandler<ResumeSub
         }
         else
         {
-            // â”€â”€ CALCULATE PRICING for the restored edition (fallback if original not found) â”€â”€
+            // ── CALCULATE PRICING for the restored edition (fallback if original not found) ──
             var restorePricing = await _pricingService.CalculateAsync(
                 originalEdition.Id,
                 fallbackSub.Currency,

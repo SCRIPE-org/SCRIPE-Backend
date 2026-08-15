@@ -9,9 +9,9 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.TenantPlans.ArchiveTenantPlan;
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-// ARCHIVE TENANT PLAN (Published â†’ Archived)
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ──────────────────────────────────────────────────────────────────
+// ARCHIVE TENANT PLAN (Published → Archived)
+// ──────────────────────────────────────────────────────────────────
 /// <summary>
 /// Executes the business operations for processing the <see cref="ArchiveTenantPlan"/> command.
 /// Integrates with atomic database tracking changes, and ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
@@ -37,8 +37,13 @@ public sealed class ArchiveTenantPlanCommandHandler : IRequestHandler<ArchiveTen
 
     public async Task<Result> Handle(ArchiveTenantPlanCommand request, CancellationToken ct)
     {
-        var id = _enc.Decrypt(request.Id);
-        var tenantId = _enc.Decrypt(request.TenantId);
+        var decryptedId = _enc.TryDecrypt(request.Id);
+        var decryptedTenantId = _enc.TryDecrypt(request.TenantId);
+        if (decryptedId is null || decryptedId == Guid.Empty ||
+            decryptedTenantId is null || decryptedTenantId == Guid.Empty)
+            return Error.NotFound(ErrorCodes.InvalidId, "Invalid plan or tenant ID.");
+        var id = decryptedId.Value;
+        var tenantId = decryptedTenantId.Value;
 
         var plan = await _plans.GetByIdAsync(id, ct);
         if (plan == null || plan.TenantId != tenantId)

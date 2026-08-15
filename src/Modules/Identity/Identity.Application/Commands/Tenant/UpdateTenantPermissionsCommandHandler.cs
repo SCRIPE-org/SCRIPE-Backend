@@ -64,7 +64,12 @@ public sealed class UpdateTenantPermissionsCommandHandler
     public async Task<Result> Handle(UpdateTenantPermissionsCommand request, CancellationToken ct)
     {
         // Decrypt tenant ID
-        var tenantId = _idEncryption.Decrypt(request.TenantId);
+        var tenantIdDecrypted = _idEncryption.TryDecrypt(request.TenantId);
+        if (tenantIdDecrypted is null)
+        {
+            return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("tenant") }]);
+        }
+        var tenantId = tenantIdDecrypted.Value;
         var tenant = await _tenantRepository.GetByIdAsync(tenantId, ct);
         if (tenant == null)
         {
@@ -90,10 +95,14 @@ public sealed class UpdateTenantPermissionsCommandHandler
         var seenPermissionIds = new HashSet<Guid>();
         foreach (var encryptedId in request.PermissionIds ?? new List<string>())
         {
-            var permId = _idEncryption.Decrypt(encryptedId);
-            if (seenPermissionIds.Add(permId))
+            // A malformed entry is excluded from the requested set rather than
+            // crashing the whole request -- it can only narrow what gets
+            // assigned, never assign something unintended.
+            var permIdDecrypted = _idEncryption.TryDecrypt(encryptedId);
+            if (permIdDecrypted is null) continue;
+            if (seenPermissionIds.Add(permIdDecrypted.Value))
             {
-                requestedPermissionIds.Add(permId);
+                requestedPermissionIds.Add(permIdDecrypted.Value);
             }
         }
 

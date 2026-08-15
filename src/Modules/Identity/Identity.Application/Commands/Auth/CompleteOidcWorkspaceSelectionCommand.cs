@@ -84,7 +84,7 @@ public sealed class CompleteOidcWorkspaceSelectionCommandHandler
             Guid? targetTenantId = null;
             if (!string.IsNullOrEmpty(request.TenantId))
             {
-                targetTenantId = _idEncryption.Decrypt(request.TenantId);
+                targetTenantId = _idEncryption.TryDecrypt(request.TenantId);
             }
 
             var allMatchingAdmins = await _adminRepository.FindByEmailAcrossTenantsAsync(loginData.Email, ct);

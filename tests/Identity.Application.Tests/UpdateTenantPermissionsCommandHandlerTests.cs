@@ -56,8 +56,8 @@ public sealed class UpdateTenantPermissionsCommandHandlerTests
             Action = "view",
         };
 
-        _idEncryption.Decrypt("tenant-token").Returns(tenantId);
-        _idEncryption.Decrypt("permission-token").Returns(requestedPermissionId);
+        _idEncryption.TryDecrypt("tenant-token").Returns(tenantId);
+        _idEncryption.TryDecrypt("permission-token").Returns(requestedPermissionId);
         _currentUser.Id.Returns(currentAdminId);
         _tenantRepository.GetByIdAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns(new Tenant { Id = tenantId, Name = "Acme", Code = "ACME" });

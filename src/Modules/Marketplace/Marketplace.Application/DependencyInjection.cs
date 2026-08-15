@@ -1,4 +1,5 @@
 using System.Reflection;
+using Marketplace.Application.Services;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Marketplace.Application;
@@ -16,6 +17,10 @@ public static class DependencyInjection
     {
         // M-13: Register webhook event catalog for Marketplace module events
         services.AddSingleton<Core.Application.Abstractions.IWebhookEventCatalog, MarketplaceWebhookEventCatalog>();
+
+        // ── Entity-Type Registry (cross-module entity-type catalog) ────────────
+        services.AddSingleton<Core.Application.Abstractions.IEntityTypeCatalog, MarketplaceEntityTypeCatalog>();
+        services.AddScoped<Core.Application.Abstractions.IEntityExistenceChecker, MarketplaceEntityExistenceChecker>();
 
         return services;
     }

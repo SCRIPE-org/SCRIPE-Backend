@@ -1,4 +1,5 @@
 // FILE-EXCEPTION: file length
+using Core.Application.Abstractions;
 using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Identity.Domain.Entities;
@@ -14,8 +15,13 @@ namespace Identity.Infrastructure.Persistence.Repositories;
 /// </summary>
 public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
 {
-    public AdminRepository(IdentityDbContext context)
-        : base(context) { }
+    private readonly ICurrentUser _currentUser;
+
+    public AdminRepository(IdentityDbContext context, ICurrentUser currentUser)
+        : base(context)
+    {
+        _currentUser = currentUser;
+    }
 
     public async Task<Admin?> GetByUsernameOrEmailAsync(string identifier, CancellationToken ct = default)
     {
@@ -566,8 +572,24 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
     )
     {
         var spec = new AdminStatusSpec(true).And(new AdminSearchSpec(query));
-        return await AsNoTracking()
-            .Where(spec)
+        var scoped = AsNoTracking().Where(spec);
+
+        // Explicit tenant predicate — the global filter is NOT sufficient here. It resolves to
+        // "TenantId == null || TenantId == CurrentTenantId", and its null branch is exactly the
+        // platform super-admin predicate, so relying on it alone lets any tenant admin enumerate
+        // platform accounts through the recipient / notification-target autocomplete.
+        if (_currentUser.TenantId.HasValue)
+        {
+            var tenantId = _currentUser.TenantId.Value;
+            scoped = scoped.Where(a => a.TenantId == tenantId);
+        }
+        else
+        {
+            // Platform scope (no tenant claim, no drill-down context): platform admins only.
+            scoped = scoped.Where(a => a.TenantId == null);
+        }
+
+        return await scoped
             .OrderBy(a => a.Username)
             .Take(maxResults)
             .ToListAsync(ct);

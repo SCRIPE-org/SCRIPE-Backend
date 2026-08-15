@@ -22,13 +22,15 @@ public sealed class UpdateAdminAvatarCommandHandler
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
+    private readonly IMediaFileRegistrar _mediaFileRegistrar;
 
     public UpdateAdminAvatarCommandHandler(
         IAdminRepository adminRepository,
         IImageService imageService,
         IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IMediaFileRegistrar mediaFileRegistrar
     )
     {
         _adminRepository = adminRepository;
@@ -36,6 +38,7 @@ public sealed class UpdateAdminAvatarCommandHandler
         _unitOfWork = unitOfWork;
         _auditService = auditService;
         _l = localizer;
+        _mediaFileRegistrar = mediaFileRegistrar;
     }
 
     public async Task<Result<string>> Handle(UpdateAdminAvatarCommand request, CancellationToken ct)
@@ -67,6 +70,24 @@ public sealed class UpdateAdminAvatarCommandHandler
 
             admin.ProfileImageUrl = imageUrl;
             await _unitOfWork.SaveChangesAsync(ct);
+
+            // Makes the avatar discoverable via CanAccessFileQuery/DownloadsController.
+            // PublicUrl is recorded verbatim (including the "?v=" cache-buster
+            // ProcessAndSaveAsync appends) since that is exactly what's stored on
+            // the admin record and what a caller will pass back as FilePath.
+            // admin.TenantId mirrors the admin's own scoping exactly (null only for a
+            // tenant-less global/system admin) — an avatar is never meant to be
+            // anonymously/cross-tenant visible, unlike a tenant branding logo.
+            await _mediaFileRegistrar.RegisterAsync(
+                new MediaFileRegistration(
+                    Name: admin.Username,
+                    FileName: Path.GetFileName(imageUrl.Split('?')[0]),
+                    ContentType: "image/webp",
+                    Size: request.ImageStream.Length,
+                    StoragePath: imageUrl,
+                    PublicUrl: imageUrl,
+                    TenantId: admin.TenantId),
+                ct);
 
             await _auditService.LogSecurityEventAsync(
                 AuditEventTypes.ProfileUpdated,

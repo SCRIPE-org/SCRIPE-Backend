@@ -68,7 +68,6 @@ public sealed class CreateQrSessionCommandHandler
             InitiatorUserAgent = request.UserAgent,
             ExpiresAt = DateTime.UtcNow.AddMinutes(5),
             TenantId = tenantId,
-            CreatedAt = DateTime.UtcNow,
         };
 
         await _sessionRepository.AddAsync(session, ct);
@@ -230,6 +229,9 @@ public sealed class CheckQrSessionStatusQueryHandler
 /// <summary>
 /// Approve a QR login session from an authenticated mobile device.
 /// Issues new JWT tokens for the initiating desktop device.
+/// Refuses to approve when the approving admin has 2FA enabled (SF-2) — see the
+/// IsTwoFactorEnabled check in Handle for why this can't simply return a Requires2FA
+/// challenge the way password/magic-link/passkey login do.
 /// </summary>
 public sealed class ApproveQrSessionCommandHandler
     : IRequestHandler<ApproveQrSessionCommand, Result<QrApprovalConfirmation>>
@@ -304,6 +306,26 @@ public sealed class ApproveQrSessionCommandHandler
         var adminWithRoles = await _adminRepository.GetWithRolesAsync(approverId.Value, ct);
         if (adminWithRoles is null)
             return Error.NotFound(ErrorCodes.NotFound, "Approver admin not found");
+
+        // SF-2: this mints a brand-new, independent access+refresh token pair for a SECOND
+        // device (the desktop) purely from the mobile's currently-valid JWT. That JWT proves
+        // the mobile session is authenticated, but not that a 2FA challenge was completed for
+        // THIS approval — so a 2FA-enabled account's already-open mobile session could hand a
+        // fresh, fully-privileged session to a brand-new, unverified device with no second
+        // factor at all. This command has no field to collect a fresh TOTP/backup code, and
+        // this handler returns approval metadata to the mobile device rather than a
+        // TokenResponse to the device being logged in, so there is no existing "Requires2FA"
+        // contract to hand off to here the way password/magic-link/passkey login do. Fail
+        // closed instead of guessing at a new step-up flow: block the approval and require the
+        // new device to complete login directly (password + 2FA, or one of the fixed
+        // magic-link/passkey/phone-OTP paths).
+        if (adminWithRoles.IsTwoFactorEnabled)
+        {
+            return Result.Failure<QrApprovalConfirmation>(
+                Error.Validation(
+                    ErrorCodes.TwoFactorCodeRequired,
+                    "Two-factor authentication is enabled on this account. QR sign-in approval isn't available for this account — please log in on the new device directly with your password and 2FA code."));
+        }
 
         var tokenData = _adminSecurityService.ExtractTokenData(adminWithRoles);
 

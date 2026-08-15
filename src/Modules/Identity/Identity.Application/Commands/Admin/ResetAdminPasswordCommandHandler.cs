@@ -6,6 +6,7 @@ using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Commands.Admin;
 
@@ -21,6 +22,10 @@ public sealed class ResetAdminPasswordCommandHandler : IRequestHandler<ResetAdmi
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
     private readonly IAuditService _auditService;
+    private readonly IRefreshTokenRepository _refreshTokenRepository;
+    private readonly IAccountRevocationCache _revocationCache;
+    private readonly IEmailSender _emailSender;
+    private readonly ILogger<ResetAdminPasswordCommandHandler> _logger;
     private readonly ILocalizer _l;
 
     public ResetAdminPasswordCommandHandler(
@@ -31,6 +36,10 @@ public sealed class ResetAdminPasswordCommandHandler : IRequestHandler<ResetAdmi
         IIdentityUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
         IAuditService auditService,
+        IRefreshTokenRepository refreshTokenRepository,
+        IAccountRevocationCache revocationCache,
+        IEmailSender emailSender,
+        ILogger<ResetAdminPasswordCommandHandler> logger,
         ILocalizer localizer
     )
     {
@@ -41,19 +50,24 @@ public sealed class ResetAdminPasswordCommandHandler : IRequestHandler<ResetAdmi
         _unitOfWork = unitOfWork;
         _dataScopeService = dataScopeService;
         _auditService = auditService;
+        _refreshTokenRepository = refreshTokenRepository;
+        _revocationCache = revocationCache;
+        _emailSender = emailSender;
+        _logger = logger;
         _l = localizer;
     }
 
     public async Task<Result> Handle(ResetAdminPasswordCommand request, CancellationToken ct)
     {
-        var id = _idEncryption.Decrypt(request.AdminId);
-        if (id == Guid.Empty)
+        var idDecrypted = _idEncryption.TryDecrypt(request.AdminId);
+        if (idDecrypted is null || idDecrypted == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("admin") }]
             );
         }
+        var id = idDecrypted.Value;
 
         var admin = await _adminRepository.GetWithRolesAsync(id, ct);
         if (admin == null)
@@ -124,7 +138,33 @@ public sealed class ResetAdminPasswordCommandHandler : IRequestHandler<ResetAdmi
         // Force password change on next login
         admin.MustChangePassword = true;
 
+        // OWASP ASVS V3.3.3: an admin-forced password reset is a remediation action — the target
+        // account may be compromised. Invalidate ALL of its active sessions, mirroring
+        // ChangeAdminPasswordCommandHandler / AdminResetPasswordWithOtpCommandHandler.
+        await _refreshTokenRepository.RevokeAllForAdminAsync(
+            admin.Id,
+            "Password reset by administrator — all sessions revoked (OWASP V3.3.3)",
+            ct
+        );
+
+        // GetWithRolesAsync's projection is .AsNoTracking() (single-query perf optimization) —
+        // the mutations above are on a detached instance EF isn't watching. Without this,
+        // SaveChangesAsync has nothing to persist and silently no-ops (confirmed live: a 204
+        // came back and the row never changed).
+        //
+        // Tenant/AdminRoles were only needed for the scope/policy checks above — DbSet.Update()
+        // walks the full entity graph and tries to re-attach them, but they're already tracked
+        // elsewhere in this DbContext scope (confirmed live: caused ENTITY_OPERATION_CONFLICT
+        // on Tenant). Clear them first so only the Admin row itself gets attached.
+        admin.Tenant = null;
+        admin.AdminRoles = [];
+        _adminRepository.Update(admin);
         await _unitOfWork.SaveChangesAsync(ct);
+
+        // Revoking the refresh token alone doesn't touch any access token this admin already
+        // holds — it would otherwise stay valid for its full remaining lifetime. Mark the account
+        // so the next request with that token is rejected outright.
+        _revocationCache.MarkRevoked(admin.Id);
 
         // Audit password reset event
         await _auditService.LogSecurityEventAsync(
@@ -134,6 +174,27 @@ public sealed class ResetAdminPasswordCommandHandler : IRequestHandler<ResetAdmi
             ),
             ct
         );
+
+        // Notify the TARGET admin — this action lets another administrator set their password
+        // without them doing anything, so they must be told it happened. A failed notification
+        // must never fail the reset itself — same non-blocking try/catch used across this
+        // codebase's other password-change paths.
+        try
+        {
+            await _emailSender.ForRole(EmailSenderRole.Auth).SendTemplatedEmailAsync(
+                admin.Email,
+                "PasswordChanged",
+                new Dictionary<string, string>
+                {
+                    { "UserName", admin.FirstName ?? admin.Username }
+                },
+                ct
+            );
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to send admin password-reset notification email");
+        }
 
         return Result.Success();
     }

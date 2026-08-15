@@ -2,11 +2,16 @@
 using Compliance.Domain.Entities;
 using Compliance.Infrastructure.Persistence;
 using Core.Application.Abstractions;
+using CustomFields.Domain.Entities;
+using CustomFields.Domain.Enums;
+using CustomFields.Infrastructure.Persistence;
 using Core.Domain.Enums;
 using Core.Infrastructure.Database;
 using Entitlements.Domain.Entities;
 using Entitlements.Infrastructure.Persistence;
 using FluentAssertions;
+using Hrms.Domain.Entities;
+using Hrms.Infrastructure.Persistence;
 using Marketplace.Domain.Entities;
 using Marketplace.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -14,20 +19,25 @@ using Microsoft.EntityFrameworkCore.Storage;
 using Plugins.Domain.Entities;
 using Plugins.Domain.Enums;
 using Plugins.Infrastructure.Persistence;
+using WorkManagement.Domain.Entities;
+using WorkManagement.Infrastructure.Persistence;
 
 namespace API.IntegrationTests.Persistence;
 
-public sealed class TenantQueryFilterTests
+[Collection("DatabaseCollection")]
+public sealed class TenantQueryFilterTests : BaseIntegrationTest
 {
+    public TenantQueryFilterTests(TestWebApplicationFactory factory) : base(factory)
+    {
+    }
+
     [Fact]
     public async Task TenantFilters_ShouldScopeRequiredTenantIdsAndPreserveExistingQueryFilters()
     {
         var tenantA = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
         var tenantB = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
-        var databaseRoot = new InMemoryDatabaseRoot();
-        var databaseName = Guid.NewGuid().ToString();
 
-        await using (var context = CreateEntitlementsContext(databaseName, databaseRoot, tenantA))
+        await using (var context = CreateEntitlementsContext(tenantA))
         {
             context.TenantPaymentGateways.AddRange(
                 CreateGateway(tenantA, PaymentGatewayType.PayPal, "tenant-a-live"),
@@ -39,8 +49,6 @@ public sealed class TenantQueryFilterTests
         }
 
         await using var tenantAContext = CreateEntitlementsContext(
-            databaseName,
-            databaseRoot,
             tenantA
         );
 
@@ -65,10 +73,8 @@ public sealed class TenantQueryFilterTests
     {
         var tenantA = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
         var tenantB = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
-        var databaseRoot = new InMemoryDatabaseRoot();
-        var databaseName = Guid.NewGuid().ToString();
 
-        await using (var context = CreateMarketplaceContext(databaseName, databaseRoot, tenantA))
+        await using (var context = CreateMarketplaceContext(tenantA))
         {
             context.DeveloperProfiles.AddRange(
                 CreateDeveloperProfile(tenantA, "tenant-a-developer"),
@@ -79,8 +85,6 @@ public sealed class TenantQueryFilterTests
         }
 
         await using var tenantAContext = CreateMarketplaceContext(
-            databaseName,
-            databaseRoot,
             tenantA
         );
 
@@ -91,7 +95,7 @@ public sealed class TenantQueryFilterTests
 
         developerNames.Should().Equal("tenant-a-developer");
 
-        await using var systemContext = CreateMarketplaceContext(databaseName, databaseRoot, null);
+        await using var systemContext = CreateMarketplaceContext(null);
 
         var systemVisibleCount = await systemContext.DeveloperProfiles.CountAsync();
 
@@ -104,10 +108,8 @@ public sealed class TenantQueryFilterTests
         var tenantA = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
         var tenantB = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
         var pluginDefinitionId = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
-        var databaseRoot = new InMemoryDatabaseRoot();
-        var databaseName = Guid.NewGuid().ToString();
 
-        await using (var context = CreatePluginsContext(databaseName, databaseRoot, tenantA))
+        await using (var context = CreatePluginsContext(tenantA))
         {
             context.PluginInstallations.AddRange(
                 CreatePluginInstallation(tenantA, pluginDefinitionId),
@@ -117,7 +119,7 @@ public sealed class TenantQueryFilterTests
             await context.SaveChangesAsync();
         }
 
-        await using var tenantAContext = CreatePluginsContext(databaseName, databaseRoot, tenantA);
+        await using var tenantAContext = CreatePluginsContext(tenantA);
 
         var visibleTenantIds = await tenantAContext
             .PluginInstallations
@@ -126,7 +128,7 @@ public sealed class TenantQueryFilterTests
 
         visibleTenantIds.Should().Equal(tenantA);
 
-        await using var systemContext = CreatePluginsContext(databaseName, databaseRoot, null);
+        await using var systemContext = CreatePluginsContext(null);
 
         var systemVisibleCount = await systemContext.PluginInstallations.CountAsync();
 
@@ -138,10 +140,8 @@ public sealed class TenantQueryFilterTests
     {
         var tenantA = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
         var tenantB = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
-        var databaseRoot = new InMemoryDatabaseRoot();
-        var databaseName = Guid.NewGuid().ToString();
 
-        await using (var context = CreateComplianceContext(databaseName, databaseRoot, tenantA))
+        await using (var context = CreateComplianceContext(tenantA))
         {
             context.DataInventoryItems.AddRange(
                 CreateInventoryItem(null, "global-email"),
@@ -153,8 +153,6 @@ public sealed class TenantQueryFilterTests
         }
 
         await using var tenantAContext = CreateComplianceContext(
-            databaseName,
-            databaseRoot,
             tenantA
         );
 
@@ -166,7 +164,7 @@ public sealed class TenantQueryFilterTests
 
         tenantAFields.Should().Equal("global-email", "tenant-a-email");
 
-        await using var systemContext = CreateComplianceContext(databaseName, databaseRoot, null);
+        await using var systemContext = CreateComplianceContext(null);
 
         var systemFields = await systemContext
             .DataInventoryItems
@@ -176,80 +174,230 @@ public sealed class TenantQueryFilterTests
         systemFields.Should().Equal("global-email");
     }
 
-    private static SqlServerEntitlementsDbContext CreateEntitlementsContext(
-        string databaseName,
-        InMemoryDatabaseRoot databaseRoot,
-        Guid? tenantId
-    )
+    [Fact]
+    public async Task TenantFilters_ShouldScopeHrmsTenantRows()
     {
-        var options = new DbContextOptionsBuilder<SqlServerEntitlementsDbContext>()
-            .UseInMemoryDatabase(databaseName, databaseRoot)
+        var tenantA = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        var tenantB = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+
+        await using (var context = CreateHrmsContext(tenantA))
+        {
+            context.StaffMembers.AddRange(
+                new StaffMember { Id = Guid.NewGuid(), TenantId = tenantA, FirstName = "TenantA", LastName = "User", IsActive = true },
+                new StaffMember { Id = Guid.NewGuid(), TenantId = tenantB, FirstName = "TenantB", LastName = "User", IsActive = true }
+            );
+
+            await context.SaveChangesAsync();
+        }
+
+        await using var tenantAContext = CreateHrmsContext(tenantA);
+
+        var staffNames = await tenantAContext
+            .StaffMembers
+            .Select(s => s.FirstName)
+            .ToListAsync();
+
+        staffNames.Should().Equal("TenantA");
+
+        await using var systemContext = CreateHrmsContext(null);
+
+        var systemVisibleCount = await systemContext.StaffMembers.CountAsync();
+
+        systemVisibleCount.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task TenantFilters_ShouldScopeWorkManagementTenantRows()
+    {
+        var tenantA = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        var tenantB = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+
+        await using (var context = CreateWorkManagementContext(tenantA))
+        {
+            context.WorkItems.AddRange(
+                new WorkItem { Id = Guid.NewGuid(), TenantId = tenantA, Title = "TenantA Task" },
+                new WorkItem { Id = Guid.NewGuid(), TenantId = tenantB, Title = "TenantB Task" }
+            );
+
+            await context.SaveChangesAsync();
+        }
+
+        await using var tenantAContext = CreateWorkManagementContext(tenantA);
+
+        var taskTitles = await tenantAContext
+            .WorkItems
+            .Select(w => w.Title)
+            .ToListAsync();
+
+        taskTitles.Should().Equal("TenantA Task");
+
+        await using var systemContext = CreateWorkManagementContext(null);
+
+        var systemVisibleCount = await systemContext.WorkItems.CountAsync();
+
+        systemVisibleCount.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task TenantFilters_ShouldScopeCustomFieldValueTenantRows()
+    {
+        var tenantA = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        var tenantB = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+        var fieldId = Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc");
+
+        await using (var context = CreateCustomFieldsContext(tenantA))
+        {
+            context.CustomFields.Add(new CustomField
+            {
+                Id = fieldId,
+                TenantId = tenantA,
+                EntityTypeKey = "party.person",
+                Key = "shirt_size",
+                LabelEn = "Shirt Size",
+                ValueType = CustomFieldValueType.Text,
+                IsActive = true,
+            });
+            await context.SaveChangesAsync();
+        }
+
+        await using (var context = CreateCustomFieldsContext(tenantA))
+        {
+            context.CustomFieldValues.AddRange(
+                new CustomFieldValue
+                {
+                    Id = Guid.NewGuid(), TenantId = tenantA, CustomFieldId = fieldId,
+                    EntityTypeKey = "party.person", OwnerEntityId = Guid.NewGuid(), ValueText = "tenant-a-value",
+                },
+                new CustomFieldValue
+                {
+                    Id = Guid.NewGuid(), TenantId = tenantB, CustomFieldId = fieldId,
+                    EntityTypeKey = "party.person", OwnerEntityId = Guid.NewGuid(), ValueText = "tenant-b-value",
+                }
+            );
+            await context.SaveChangesAsync();
+        }
+
+        await using var tenantAContext = CreateCustomFieldsContext(tenantA);
+
+        var visibleValues = await tenantAContext
+            .CustomFieldValues
+            .Select(v => v.ValueText)
+            .ToListAsync();
+
+        visibleValues.Should().Equal("tenant-a-value");
+
+        await using var systemContext = CreateCustomFieldsContext(null);
+
+        var systemVisibleCount = await systemContext.CustomFieldValues.CountAsync();
+
+        systemVisibleCount.Should().Be(0);
+    }
+
+    private PostgreSqlHrmsDbContext CreateHrmsContext(Guid? tenantId)
+    {
+        var options = new DbContextOptionsBuilder<PostgreSqlHrmsDbContext>()
+            .UseNpgsql(Factory.ConnectionString)
             .Options;
 
-        return new SqlServerEntitlementsDbContext(
+        return new PostgreSqlHrmsDbContext(
             options,
             CreateDatabaseOptions(),
             new TestCurrentUser(tenantId)
         );
     }
 
-    private static SqlServerMarketplaceDbContext CreateMarketplaceContext(
-        string databaseName,
-        InMemoryDatabaseRoot databaseRoot,
-        Guid? tenantId
-    )
+    private PostgreSqlWorkManagementDbContext CreateWorkManagementContext(Guid? tenantId)
     {
-        var options = new DbContextOptionsBuilder<SqlServerMarketplaceDbContext>()
-            .UseInMemoryDatabase(databaseName, databaseRoot)
+        var options = new DbContextOptionsBuilder<PostgreSqlWorkManagementDbContext>()
+            .UseNpgsql(Factory.ConnectionString)
             .Options;
 
-        return new SqlServerMarketplaceDbContext(
+        return new PostgreSqlWorkManagementDbContext(
             options,
             CreateDatabaseOptions(),
             new TestCurrentUser(tenantId)
         );
     }
 
-    private static SqlServerPluginsDbContext CreatePluginsContext(
-        string databaseName,
-        InMemoryDatabaseRoot databaseRoot,
+    private PostgreSqlEntitlementsDbContext CreateEntitlementsContext(
         Guid? tenantId
     )
     {
-        var options = new DbContextOptionsBuilder<SqlServerPluginsDbContext>()
-            .UseInMemoryDatabase(databaseName, databaseRoot)
+        var options = new DbContextOptionsBuilder<PostgreSqlEntitlementsDbContext>()
+            .UseNpgsql(Factory.ConnectionString)
             .Options;
 
-        return new SqlServerPluginsDbContext(
+        return new PostgreSqlEntitlementsDbContext(
             options,
             CreateDatabaseOptions(),
             new TestCurrentUser(tenantId)
         );
     }
 
-    private static SqlServerComplianceDbContext CreateComplianceContext(
-        string databaseName,
-        InMemoryDatabaseRoot databaseRoot,
+    private PostgreSqlMarketplaceDbContext CreateMarketplaceContext(
         Guid? tenantId
     )
     {
-        var options = new DbContextOptionsBuilder<SqlServerComplianceDbContext>()
-            .UseInMemoryDatabase(databaseName, databaseRoot)
+        var options = new DbContextOptionsBuilder<PostgreSqlMarketplaceDbContext>()
+            .UseNpgsql(Factory.ConnectionString)
             .Options;
 
-        return new SqlServerComplianceDbContext(
+        return new PostgreSqlMarketplaceDbContext(
             options,
             CreateDatabaseOptions(),
             new TestCurrentUser(tenantId)
         );
     }
 
-    private static DatabaseOptions CreateDatabaseOptions()
+    private PostgreSqlPluginsDbContext CreatePluginsContext(
+        Guid? tenantId
+    )
+    {
+        var options = new DbContextOptionsBuilder<PostgreSqlPluginsDbContext>()
+            .UseNpgsql(Factory.ConnectionString)
+            .Options;
+
+        return new PostgreSqlPluginsDbContext(
+            options,
+            CreateDatabaseOptions(),
+            new TestCurrentUser(tenantId)
+        );
+    }
+
+    private PostgreSqlComplianceDbContext CreateComplianceContext(
+        Guid? tenantId
+    )
+    {
+        var options = new DbContextOptionsBuilder<PostgreSqlComplianceDbContext>()
+            .UseNpgsql(Factory.ConnectionString)
+            .Options;
+
+        return new PostgreSqlComplianceDbContext(
+            options,
+            CreateDatabaseOptions(),
+            new TestCurrentUser(tenantId)
+        );
+    }
+
+    private PostgreSqlCustomFieldsDbContext CreateCustomFieldsContext(Guid? tenantId)
+    {
+        var options = new DbContextOptionsBuilder<PostgreSqlCustomFieldsDbContext>()
+            .UseNpgsql(Factory.ConnectionString)
+            .Options;
+
+        return new PostgreSqlCustomFieldsDbContext(
+            options,
+            CreateDatabaseOptions(),
+            new TestCurrentUser(tenantId)
+        );
+    }
+
+    private DatabaseOptions CreateDatabaseOptions()
     {
         return new DatabaseOptions
         {
-            Provider = nameof(DatabaseProvider.SqlServer),
-            ConnectionString = "Data Source=:memory:",
+            Provider = "PostgreSql",
+            ConnectionString = Factory.ConnectionString,
         };
     }
 

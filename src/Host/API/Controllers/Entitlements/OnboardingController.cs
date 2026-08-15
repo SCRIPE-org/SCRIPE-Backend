@@ -53,7 +53,7 @@ public class OnboardingController : ControllerBase
     /// </summary>
     [HttpGet("flow")]
     [ProducesResponseType(typeof(OnboardingFlowDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> GetFlow(
         [FromQuery][ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? categoryId,
         [FromQuery] bool full = true,
@@ -66,7 +66,7 @@ public class OnboardingController : ControllerBase
 
         var result = await _mediator.Send(
             new GetOnboardingFlowQuery(categoryId, lang, includeAllCategories), ct);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -100,7 +100,7 @@ public class OnboardingController : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : NotFound(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -113,7 +113,7 @@ public class OnboardingController : ControllerBase
     /// </summary>
     [HttpGet("recommendation")]
     [ProducesResponseType(typeof(OnboardingRecommendationDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> GetRecommendation(
         [FromQuery][ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? categoryId,
         [FromQuery] List<string>? answers,  // format: "questionKey:value1,value2"
@@ -143,7 +143,7 @@ public class OnboardingController : ControllerBase
         var result = await _mediator.Send(
             new GetOnboardingRecommendationQuery(categoryId, parsedAnswers, lang), ct);
 
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -156,7 +156,7 @@ public class OnboardingController : ControllerBase
     /// </summary>
     [HttpPost("answer")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> SubmitAnswer(
         [FromBody] SubmitAnswerRequest request,
         CancellationToken ct = default)
@@ -164,7 +164,7 @@ public class OnboardingController : ControllerBase
         var result = await _mediator.Send(
             new SubmitOnboardingAnswerCommand(request.SessionRef, request.QuestionKey, request.ValueJson), ct);
 
-        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     // ═══════════════════════════════════════════════════════════════

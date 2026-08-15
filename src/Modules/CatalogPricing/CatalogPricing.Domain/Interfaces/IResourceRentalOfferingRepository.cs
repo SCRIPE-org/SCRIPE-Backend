@@ -1,0 +1,18 @@
+using Core.Domain.Abstractions;
+using CatalogPricing.Domain.Entities;
+
+namespace CatalogPricing.Domain.Interfaces;
+
+using Entity = Entities.ResourceRentalOffering;
+
+/// <summary>ResourceRentalOffering repository interface.</summary>
+public interface IResourceRentalOfferingRepository : IRepository<Entity, Guid>
+{
+    /// <summary>The rental specialization row for a given offering (1:1), or null when the offering
+    /// is not a resource-rental offering.</summary>
+    Task<Entity?> GetByOfferingIdAsync(Guid offeringId, CancellationToken ct = default);
+
+    /// <summary>Rental offerings referencing a given cross-module
+    /// <c>ResourceSchedulingBooking.SchedulableResource</c> id.</summary>
+    Task<IReadOnlyList<Entity>> GetByResourceIdAsync(Guid resourceId, CancellationToken ct = default);
+}

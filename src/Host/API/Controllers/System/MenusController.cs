@@ -1,4 +1,5 @@
 
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
@@ -45,7 +46,7 @@ public class MenusController : ControllerBase
         var result = await _mediator.Send(new GetAllMenuItemsQuery());
 
         if (result.IsFailure)
-            return BadRequest(new { message = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         return Ok(
             new
@@ -72,7 +73,7 @@ public class MenusController : ControllerBase
         var result = await _mediator.Send(new GetMyMenuQuery(workspace));
 
         if (result.IsFailure)
-            return BadRequest(new { message = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         return Ok(
             new
@@ -106,7 +107,7 @@ public class MenusController : ControllerBase
         var result = await _mediator.Send(new GetMyWorkspacesQuery());
 
         if (result.IsFailure)
-            return BadRequest(new { message = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         return Ok(
             new
@@ -126,12 +127,14 @@ public class MenusController : ControllerBase
     [HttpPost("my/workspaces/{key}/pin")]
     [AdminOnly]
     [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> ToggleWorkspacePin(string key)
     {
         var result = await _mediator.Send(new ToggleWorkspacePinCommand(key));
 
         if (result.IsFailure)
-            return BadRequest(new { message = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         return Ok(
             new
@@ -169,7 +172,7 @@ public class MenusController : ControllerBase
         var result = await _mediator.Send(new GetMyRoutesQuery());
 
         if (result.IsFailure)
-            return BadRequest(new { message = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         return Ok(
             new
@@ -194,7 +197,7 @@ public class MenusController : ControllerBase
         var result = await _mediator.Send(new GetMyMenuOverridesQuery());
 
         if (result.IsFailure)
-            return BadRequest(new { message = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         return Ok(
             new
@@ -214,15 +217,25 @@ public class MenusController : ControllerBase
     [AdminOnly]
     [PermissionRequired("menus.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Create([FromBody] CreateMenuItemRequest request)
     {
-        Guid? parentId =
-            request.ParentMenuItemId != null
-                ? _idEncryption.Decrypt(request.ParentMenuItemId)
-                : null;
+        Guid? parentId = null;
+        if (request.ParentMenuItemId != null)
+        {
+            parentId = _idEncryption.TryDecrypt(request.ParentMenuItemId);
+            if (parentId is null || parentId == Guid.Empty)
+                return BadRequest(new { message = "Invalid parent menu item ID." });
+        }
 
-        Guid? workspaceId =
-            request.WorkspaceId != null ? _idEncryption.Decrypt(request.WorkspaceId) : null;
+        Guid? workspaceId = null;
+        if (request.WorkspaceId != null)
+        {
+            workspaceId = _idEncryption.TryDecrypt(request.WorkspaceId);
+            if (workspaceId is null || workspaceId == Guid.Empty)
+                return BadRequest(new { message = "Invalid workspace ID." });
+        }
 
         var command = new CreateMenuItemCommand(
             request.Slug,
@@ -242,7 +255,7 @@ public class MenusController : ControllerBase
         var result = await _mediator.Send(command);
 
         if (result.IsFailure)
-            return BadRequest(new { message = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         return CreatedAtAction(
             nameof(GetMyMenu),
@@ -264,16 +277,31 @@ public class MenusController : ControllerBase
     [AdminOnly]
     [PermissionRequired("menus.update")]
     [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Update(string id, [FromBody] UpdateMenuItemRequest request)
     {
-        var decryptedId = _idEncryption.Decrypt(id);
-        Guid? parentId =
-            request.ParentMenuItemId != null
-                ? _idEncryption.Decrypt(request.ParentMenuItemId)
-                : null;
+        var decryptedIdOrNull = _idEncryption.TryDecrypt(id);
+        if (decryptedIdOrNull is null || decryptedIdOrNull == Guid.Empty)
+            return BadRequest(new { message = "Invalid menu item ID." });
+        var decryptedId = decryptedIdOrNull.Value;
 
-        Guid? workspaceId =
-            request.WorkspaceId != null ? _idEncryption.Decrypt(request.WorkspaceId) : null;
+        Guid? parentId = null;
+        if (request.ParentMenuItemId != null)
+        {
+            parentId = _idEncryption.TryDecrypt(request.ParentMenuItemId);
+            if (parentId is null || parentId == Guid.Empty)
+                return BadRequest(new { message = "Invalid parent menu item ID." });
+        }
+
+        Guid? workspaceId = null;
+        if (request.WorkspaceId != null)
+        {
+            workspaceId = _idEncryption.TryDecrypt(request.WorkspaceId);
+            if (workspaceId is null || workspaceId == Guid.Empty)
+                return BadRequest(new { message = "Invalid workspace ID." });
+        }
 
         var command = new UpdateMenuItemCommand(
             decryptedId,
@@ -295,7 +323,7 @@ public class MenusController : ControllerBase
         var result = await _mediator.Send(command);
 
         if (result.IsFailure)
-            return BadRequest(new { message = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         return Ok(
             new
@@ -314,13 +342,17 @@ public class MenusController : ControllerBase
     [AdminOnly]
     [PermissionRequired("menus.delete")]
     [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(string id)
     {
-        var decryptedId = _idEncryption.Decrypt(id);
-        var result = await _mediator.Send(new DeleteMenuItemCommand(decryptedId));
+        var decryptedId = _idEncryption.TryDecrypt(id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
+            return BadRequest(new { message = "Invalid menu item ID." });
+        var result = await _mediator.Send(new DeleteMenuItemCommand(decryptedId.Value));
 
         if (result.IsFailure)
-            return BadRequest(new { message = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         return Ok(
             new
@@ -339,19 +371,31 @@ public class MenusController : ControllerBase
     [AdminOnly]
     [PermissionRequired("menus.update")]
     [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Reorder([FromBody] ReorderMenuItemsRequest request)
     {
-        var items = request
-            .Items.Select(i => new ReorderItem(
-                _idEncryption.Decrypt(i.Id),
-                i.Order,
-                i.ParentMenuItemId != null ? _idEncryption.Decrypt(i.ParentMenuItemId) : null
-            ))
-            .ToList();
+        var items = new List<ReorderItem>();
+        foreach (var i in request.Items)
+        {
+            var decryptedItemId = _idEncryption.TryDecrypt(i.Id);
+            if (decryptedItemId is null || decryptedItemId == Guid.Empty)
+                return BadRequest(new { message = "Invalid menu item ID in reorder list." });
+
+            Guid? decryptedParentId = null;
+            if (i.ParentMenuItemId != null)
+            {
+                decryptedParentId = _idEncryption.TryDecrypt(i.ParentMenuItemId);
+                if (decryptedParentId is null || decryptedParentId == Guid.Empty)
+                    return BadRequest(new { message = "Invalid parent menu item ID in reorder list." });
+            }
+
+            items.Add(new ReorderItem(decryptedItemId.Value, i.Order, decryptedParentId));
+        }
         var result = await _mediator.Send(new ReorderMenuItemsCommand(items));
 
         if (result.IsFailure)
-            return BadRequest(new { message = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         return Ok(
             new
@@ -370,23 +414,27 @@ public class MenusController : ControllerBase
     [AdminOnly]
     [PermissionRequired("menus.update")]
     [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> SetRoleMenuVisibility(
         [FromBody] SetRoleMenuVisibilityRequest request
     )
     {
-        var decryptedRoleId = _idEncryption.Decrypt(request.RoleId);
-        var decryptedMenuItemId = _idEncryption.Decrypt(request.MenuItemId);
+        var decryptedRoleId = _idEncryption.TryDecrypt(request.RoleId);
+        var decryptedMenuItemId = _idEncryption.TryDecrypt(request.MenuItemId);
+        if (decryptedRoleId is null || decryptedRoleId == Guid.Empty ||
+            decryptedMenuItemId is null || decryptedMenuItemId == Guid.Empty)
+            return BadRequest(new { message = "Invalid role or menu item ID." });
 
         var result = await _mediator.Send(
             new SetRoleMenuVisibilityCommand(
-                decryptedRoleId,
-                decryptedMenuItemId,
+                decryptedRoleId.Value,
+                decryptedMenuItemId.Value,
                 request.IsVisible
             )
         );
 
         if (result.IsFailure)
-            return BadRequest(new { message = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         return Ok(
             new
@@ -407,9 +455,16 @@ public class MenusController : ControllerBase
     [AdminOnly]
     [PermissionRequired("menus.customize")]
     [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> SaveOverride([FromBody] SaveMenuOverrideRequest request)
     {
-        var decryptedMenuItemId = _idEncryption.Decrypt(request.MenuItemId);
+        var decryptedMenuItemIdOrNull = _idEncryption.TryDecrypt(request.MenuItemId);
+        if (decryptedMenuItemIdOrNull is null || decryptedMenuItemIdOrNull == Guid.Empty)
+            return BadRequest(new { message = "Invalid menu item ID." });
+        var decryptedMenuItemId = decryptedMenuItemIdOrNull.Value;
 
         // Handle ParentMenuItemIdOverride:
         // - null/absent = don't override parent (keep base)
@@ -426,7 +481,10 @@ public class MenusController : ControllerBase
         }
         else
         {
-            decryptedParentId = _idEncryption.Decrypt(request.ParentMenuItemIdOverride);
+            var decryptedOverrideParentId = _idEncryption.TryDecrypt(request.ParentMenuItemIdOverride);
+            if (decryptedOverrideParentId is null || decryptedOverrideParentId == Guid.Empty)
+                return BadRequest(new { message = "Invalid parent menu item override ID." });
+            decryptedParentId = decryptedOverrideParentId.Value;
         }
 
         var result = await _mediator.Send(
@@ -442,12 +500,7 @@ public class MenusController : ControllerBase
         );
 
         if (result.IsFailure)
-            return result.Error.Type switch
-            {
-                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                ErrorType.Forbidden => StatusCode(403, new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
 
         return Ok(
             new
@@ -466,18 +519,18 @@ public class MenusController : ControllerBase
     [AdminOnly]
     [PermissionRequired("menus.customize")]
     [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> DeleteOverride(string id)
     {
-        var decryptedId = _idEncryption.Decrypt(id);
-        var result = await _mediator.Send(new DeleteMenuOverrideCommand(decryptedId));
+        var decryptedId = _idEncryption.TryDecrypt(id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
+            return BadRequest(new { message = "Invalid menu override ID." });
+        var result = await _mediator.Send(new DeleteMenuOverrideCommand(decryptedId.Value));
 
         if (result.IsFailure)
-            return result.Error.Type switch
-            {
-                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                ErrorType.Forbidden => StatusCode(403, new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
 
         return Ok(
             new

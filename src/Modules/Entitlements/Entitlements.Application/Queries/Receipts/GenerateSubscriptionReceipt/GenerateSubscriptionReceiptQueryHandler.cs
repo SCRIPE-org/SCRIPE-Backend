@@ -50,9 +50,10 @@ public sealed class GenerateSubscriptionReceiptQueryHandler
         CancellationToken ct
     )
     {
-        var tenantId = _idEncryption.Decrypt(request.TenantId);
-        if (tenantId == Guid.Empty)
+        var decryptedTenantId = _idEncryption.TryDecrypt(request.TenantId);
+        if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
             return Error.NotFound(ErrorCodes.InvalidId, "Invalid tenant ID.");
+        var tenantId = decryptedTenantId.Value;
 
         // ── 1. Fetch subscription (most recent, regardless of status) ──
         var allSubs = await _subscriptionRepo.GetAllForTenantAsync(tenantId, ct);

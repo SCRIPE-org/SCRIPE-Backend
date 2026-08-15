@@ -3,6 +3,7 @@ using Entitlements.Application.Commands.Promotions.DeleteEditionPromotion;
 using Entitlements.Application.Commands.Promotions.UpdateEditionPromotion;
 using Entitlements.Application.Commands.Promotions.ValidatePromoCode;
 using Entitlements.Application.Queries.Promotions.GetEditionPromotions;
+using API.Extensions;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
 
@@ -38,17 +39,21 @@ public class PromotionsController : ControllerBase
     [HttpGet]
     [PermissionRequired("editions.view")]
     [ProducesResponseType(typeof(List<EditionPromotionResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetPromotions(string editionId, CancellationToken ct = default)
     {
         var query = new GetEditionPromotionsQuery(editionId);
         var result = await _mediator.Send(query, ct);
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Create a new promotion.</summary>
     [HttpPost]
     [PermissionRequired("editions.update")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CreatePromotion(
         string editionId,
         [FromBody] CreatePromotionRequest request,
@@ -80,12 +85,13 @@ public class PromotionsController : ControllerBase
                 $"/api/v1/editions/{editionId}/promotions/{result.Value}",
                 new { id = result.Value }
             )
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>Update a promotion (partial).</summary>
     [HttpPut("{promotionId}")]
     [PermissionRequired("editions.update")]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UpdatePromotion(
         string editionId,
         string promotionId,
@@ -102,12 +108,13 @@ public class PromotionsController : ControllerBase
             MaxRedemptions: request.MaxRedemptions
         );
         var result = await _mediator.Send(command, ct);
-        return result.IsSuccess ? Ok() : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok() : this.ErrorResult(result.Error);
     }
 
     /// <summary>Delete a promotion.</summary>
     [HttpDelete("{promotionId}")]
     [PermissionRequired("editions.update")]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> DeletePromotion(
         string editionId,
         string promotionId,
@@ -116,13 +123,14 @@ public class PromotionsController : ControllerBase
     {
         var command = new DeleteEditionPromotionCommand(promotionId);
         var result = await _mediator.Send(command, ct);
-        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>Validate a promo code (before applying to subscription).</summary>
     [HttpPost("validate-code")]
     [PermissionRequired("editions.view")]
     [ProducesResponseType(typeof(PromoCodeValidationResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> ValidatePromoCode(
         string editionId,
         [FromBody] ValidatePromoCodeRequest request,
@@ -133,7 +141,7 @@ public class PromotionsController : ControllerBase
         var result = await _mediator.Send(command, ct);
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 }
 

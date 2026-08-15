@@ -1,4 +1,4 @@
-// FILE-EXCEPTION: file length
+﻿// FILE-EXCEPTION: file length
 using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -30,7 +30,6 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
     private readonly IAdminRepository _adminRepository;
     private readonly IWorkspaceRepository _workspaceRepository;
     private readonly ICurrentUser _currentUser;
-    private readonly IFeatureFlagService _featureFlagService;
     private readonly IFeatureChecker _featureChecker;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IAdminWorkspacePinRepository _pinRepository;
@@ -42,7 +41,6 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
         IAdminRepository adminRepository,
         IWorkspaceRepository workspaceRepository,
         ICurrentUser currentUser,
-        IFeatureFlagService featureFlagService,
         IFeatureChecker featureChecker,
         IIdEncryptionService idEncryption,
         IAdminWorkspacePinRepository pinRepository
@@ -54,7 +52,6 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
         _adminRepository = adminRepository;
         _workspaceRepository = workspaceRepository;
         _currentUser = currentUser;
-        _featureFlagService = featureFlagService;
         _featureChecker = featureChecker;
         _idEncryption = idEncryption;
         _pinRepository = pinRepository;
@@ -90,6 +87,18 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
             .ToHashSet();
         explicitlyHidden.ExceptWith(explicitlyVisible);
 
+        // Pre-compute enabled feature flags for menu items
+        var menuFeatureFlags = allMenuItems
+            .Where(m => !string.IsNullOrEmpty(m.FeatureFlag))
+            .Select(m => m.FeatureFlag)
+            .Distinct();
+
+        var enabledFeatureFlags = await ResolveEnabledFeatureFlagsAsync(
+            menuFeatureFlags,
+            adminTenantId,
+            isSuperAdmin,
+            ct);
+
         // 4. Filter by permissions, tenant scope, and role visibility
         var visibleItems = allMenuItems
             .Where(m =>
@@ -99,7 +108,8 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
                     adminTenantId,
                     isSuperAdmin,
                     explicitlyVisible,
-                    explicitlyHidden
+                    explicitlyHidden,
+                    enabledFeatureFlags
                 )
             )
             .ToList();
@@ -145,30 +155,17 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
             ).ToList();
 
             // ── Pre-compute module unlock status (async) ──────────────────────────────
-            // Uses the same hybrid logic as GetMyWorkspacesQueryHandler for consistency:
-            //   1. IFeatureFlagService (config override, highest priority)
-            //   2. IFeatureChecker (subscription-based, async)
             var moduleWorkspaces = contextFiltered
                 .Where(w => w.Type == Identity.Domain.Entities.WorkspaceType.Module
                             && !string.IsNullOrEmpty(w.FeatureFlag))
                 .ToList();
 
-            var unlockedFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            if (hasTenantContext)
-            {
-                foreach (var mw in moduleWorkspaces)
-                {
-                    var flag = mw.FeatureFlag!;
-                    if (_featureFlagService.IsEnabledForTenant(flag, adminTenantId))
-                    {
-                        unlockedFlags.Add(flag);
-                        continue;
-                    }
-                    var bySubscription = await _featureChecker.IsEnabledAsync(adminTenantId!.Value, flag, ct);
-                    if (bySubscription)
-                        unlockedFlags.Add(flag);
-                }
-            }
+            // Resolve module unlock status from Entitlements-owned feature definitions only.
+            var unlockedFlags = await ResolveEnabledFeatureFlagsAsync(
+                moduleWorkspaces.Select(w => w.FeatureFlag),
+                adminTenantId,
+                isSuperAdmin,
+                ct);
 
             // The default workspace is the first Admin-type workspace with no FeatureFlag.
             // Fall back to first workspace if none found.
@@ -306,7 +303,9 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
         }
 
         // Block JIT fetch for locked workspaces (defense in depth — frontend should not request these).
-        // Check 1: No tenant context → all Module workspaces are locked.
+        // Check 1: No tenant context → all Module workspaces are locked, no exceptions —
+        // a platform admin (SuperAdmin included) only gets a tenant's modules by actually
+        // drilling into that tenant.
         var hasTenantContextJit = _currentUser.TenantId.HasValue;
         var isModuleWsJit = targetWorkspace.Type == Identity.Domain.Entities.WorkspaceType.Module;
         if (isModuleWsJit && !hasTenantContextJit)
@@ -314,7 +313,7 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
             return new MyMenuResponse([], [], []);
         }
 
-        // Check 2: FeatureFlag — use hybrid check (IFeatureChecker subscription first, config override fallback).
+        // Check 2: FeatureFlag — use Entitlements feature resolution.
         if (!string.IsNullOrEmpty(targetWorkspace.FeatureFlag))
         {
             var isUnlocked = await IsModuleUnlockedAsync(targetWorkspace.FeatureFlag, _currentUser.TenantId, ct);
@@ -365,13 +364,47 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
         return new MyMenuResponse(singlePruned, singleRoutes, [singleGroup]);
     }
 
+    private async Task<HashSet<string>> ResolveEnabledFeatureFlagsAsync(
+        IEnumerable<string?> featureFlags,
+        Guid? tenantId,
+        bool isSuperAdmin,
+        CancellationToken ct)
+    {
+        var flags = featureFlags
+            .Where(flag => !string.IsNullOrWhiteSpace(flag))
+            .Select(flag => flag!)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var enabled = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (flags.Count == 0)
+            return enabled;
+
+        if (isSuperAdmin)
+        {
+            enabled.UnionWith(flags);
+            return enabled;
+        }
+
+        if (!tenantId.HasValue)
+            return enabled;
+
+        foreach (var flag in flags)
+        {
+            if (await _featureChecker.IsEnabledAsync(tenantId.Value, flag, ct))
+                enabled.Add(flag);
+        }
+
+        return enabled;
+    }
     private bool IsVisible(
         Identity.Domain.Entities.MenuItem item,
         HashSet<string> permissions,
         Guid? adminTenantId,
         bool isSuperAdmin,
         HashSet<Guid> explicitlyVisible,
-        HashSet<Guid> explicitlyHidden
+        HashSet<Guid> explicitlyHidden,
+        HashSet<string> enabledFeatureFlags
     )
     {
         if (item.RequiresTenantContext && !adminTenantId.HasValue)
@@ -389,11 +422,8 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
         if (explicitlyVisible.Contains(item.Id))
             return true;
 
-        if (!string.IsNullOrEmpty(item.FeatureFlag))
-        {
-            if (!_featureFlagService.IsEnabledForCurrentUser(item.FeatureFlag))
-                return false;
-        }
+        if (!string.IsNullOrEmpty(item.FeatureFlag) && !enabledFeatureFlags.Contains(item.FeatureFlag))
+            return false;
 
         if (!string.IsNullOrEmpty(item.Resource))
         {
@@ -521,17 +551,8 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
     }
 
     /// <summary>
-    /// Hybrid module-unlock check.
-    /// Priority (IMPORTANT — order matters because NoOpFeatureChecker always returns true):
-    ///   1. IFeatureFlagService (config) — checked FIRST as explicit admin intent.
-    ///      appsettings.json FeatureFlags section controls config-level overrides.
-    ///      Enabled: true  → always unlocked (config override)
-    ///      Enabled: false → always locked   (upgrade CTA)
-    ///   2. IFeatureChecker (subscription) — checked SECOND for real Entitlements licensing.
-    ///      When Entitlements module is NOT deployed, NoOpFeatureChecker returns true for ALL
-    ///      features — which is correct (no licensing enforcement without Entitlements).
-    ///      When Entitlements IS deployed, its IFeatureChecker replaces the NoOp and real
-    ///      per-tenant subscription checks happen here.
+    /// Resolves workspace unlocks from Entitlements-owned feature definitions only.
+    /// When Entitlements is absent, the registered NoOpFeatureChecker keeps module hosts usable.
     /// </summary>
     private async Task<bool> IsModuleUnlockedAsync(
         string featureFlag,
@@ -539,21 +560,19 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
         CancellationToken ct
     )
     {
-        // 1. Config override (explicit admin decision — highest priority).
-        //    IsEnabledForTenant checks per-tenant overrides first, then global flag.
-        if (_featureFlagService.IsEnabledForTenant(featureFlag, tenantId))
+        // Tenant-context check unconditional, before any SuperAdmin bypass -- matches
+        // the pattern established for every other tenant-context gate in this file.
+        // Inert today (the JIT caller's own "Check 1" already blocks no-tenant Module
+        // workspaces before this is reached), kept unconditional anyway as defense in
+        // depth against this private method being reused or that upstream check
+        // changing shape later.
+        if (!tenantId.HasValue)
+            return false;
+
+        if (_currentUser.IsSuperAdmin)
             return true;
 
-        // 2. Subscription-based check (real Entitlements licensing).
-        //    NoOpFeatureChecker returns true when Entitlements is not deployed.
-        if (tenantId.HasValue)
-        {
-            var subscriptionUnlocked = await _featureChecker.IsEnabledAsync(tenantId.Value, featureFlag, ct);
-            if (subscriptionUnlocked)
-                return true;
-        }
-
-        return false;
+        return await _featureChecker.IsEnabledAsync(tenantId.Value, featureFlag, ct);
     }
 
     private static List<Identity.Domain.Entities.MenuItem> ApplyOverrides(

@@ -1,5 +1,6 @@
 using Entitlements.Application.Queries.Analytics.ExportAnalytics;
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.DTOs;
 using AstraFlow.Mediator;
@@ -20,26 +21,41 @@ public sealed class ExportAnalyticsCommandHandler
     private readonly IAnalyticsExportService _exportService;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IPermissionChecker _permissionChecker;
 
     public ExportAnalyticsCommandHandler(
         IAnalyticsSnapshotRepository snapshotRepo,
         IAnalyticsExportService exportService,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption,
+        IPermissionChecker permissionChecker)
     {
         _snapshotRepo = snapshotRepo;
         _exportService = exportService;
         _currentUser = currentUser;
         _idEncryption = idEncryption;
+        _permissionChecker = permissionChecker;
     }
 
     public async Task<Result<byte[]>> Handle(
         ExportAnalyticsCommand request, CancellationToken ct)
     {
+        // Ownership gate — see SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-2.
+        if (request.TenantId.HasValue)
+        {
+            if (!await _permissionChecker.CanAccessTenantAsync(request.TenantId.Value, ct))
+                return Result.Failure<byte[]>(Error.NotFound("Tenant not found."));
+        }
+        else if (_permissionChecker.GetCurrentTenantId().HasValue)
+        {
+            return Result.Failure<byte[]>(
+                Error.Forbidden("Analytics.PlatformWideForbidden", "Platform-wide analytics require platform admin access."));
+        }
+
         var format = (request.Format ?? "csv").ToLowerInvariant();
         if (format is not ("csv" or "excel" or "xlsx" or "pdf"))
             return Result.Failure<byte[]>(
-                new Error("Export.InvalidFormat", "Format must be 'csv', 'excel', 'xlsx', or 'pdf'."));
+                Error.Validation("Export.InvalidFormat", "Format must be 'csv', 'excel', 'xlsx', or 'pdf'."));
 
         // Date range defaults (last 12 months)
         var to = request.To ?? DateTime.UtcNow;
@@ -90,9 +106,13 @@ public sealed class ExportAnalyticsCommandHandler
 
         if (request.IncludeHealth)
         {
-            // Build health summary from latest snapshot per tenant
-            var allSnapshots = await _snapshotRepo.GetPlatformAggregatesAsync(
-                to.AddMonths(-1), to, ct);
+            // Build health summary from latest snapshot per tenant. Previously always pulled
+            // every tenant's data regardless of request.TenantId, even for an export the
+            // ownership gate above already confirmed was scoped to one specific, access-
+            // confirmed tenant — see SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-2.
+            var allSnapshots = request.TenantId.HasValue
+                ? await _snapshotRepo.GetByTenantAsync(request.TenantId.Value, to.AddMonths(-1), to, ct)
+                : await _snapshotRepo.GetPlatformAggregatesAsync(to.AddMonths(-1), to, ct);
             exportData.HealthScores = allSnapshots
                 .Where(s => s.TenantId != Guid.Empty)
                 .Select(s => new TenantHealthScoreResponse

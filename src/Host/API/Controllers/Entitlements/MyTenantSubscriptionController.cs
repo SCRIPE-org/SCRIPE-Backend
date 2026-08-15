@@ -1,4 +1,5 @@
 using Entitlements.Application.Queries.Subscriptions.GetMyTenantSubscription;
+using API.Extensions;
 using Asp.Versioning;
 using Core.Infrastructure.Architecture;
 using Entitlements.Application.DTOs;
@@ -36,6 +37,7 @@ public class MyTenantSubscriptionController : ControllerBase
     [HttpGet("subscriptions/my-tenant")]
     [ProducesResponseType(typeof(SubscriptionResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> GetMyTenantSubscription(
         CancellationToken ct = default
     )
@@ -44,7 +46,7 @@ public class MyTenantSubscriptionController : ControllerBase
         var result = await _mediator.Send(query, ct);
 
         if (!result.IsSuccess)
-            return BadRequest(new { error = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         return result.Value is null ? NoContent() : Ok(result.Value);
     }

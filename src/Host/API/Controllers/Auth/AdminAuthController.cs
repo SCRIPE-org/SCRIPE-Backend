@@ -1,4 +1,5 @@
 
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Authorization;
 using Core.Application.Common;
@@ -55,7 +56,7 @@ public class AdminAuthController : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : Unauthorized(ErrorResponse.FromError(result.Error));
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -78,7 +79,7 @@ public class AdminAuthController : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : Unauthorized(ErrorResponse.FromError(result.Error));
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -140,7 +141,7 @@ public class AdminAuthController : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(ErrorResponse.FromError(result.Error));
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -149,6 +150,8 @@ public class AdminAuthController : ControllerBase
     [HttpDelete("sessions/{tokenId}")]
     [AdminOnly]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> RevokeSession(string tokenId)
     {
         var adminId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
@@ -158,7 +161,7 @@ public class AdminAuthController : ControllerBase
         var command = new RevokeSessionCommand(id, tokenId);
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess ? NoContent() : NotFound(ErrorResponse.FromError(result.Error));
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -178,7 +181,7 @@ public class AdminAuthController : ControllerBase
 
         return result.IsSuccess
             ? Ok(new { revokedCount = result.Value })
-            : BadRequest(ErrorResponse.FromError(result.Error));
+            : this.ErrorResult(result.Error);
     }
 
     #endregion
@@ -191,7 +194,8 @@ public class AdminAuthController : ControllerBase
     [HttpPost("2fa/enable")]
     [AdminOnly]
     [ProducesResponseType(typeof(Enable2FAResult), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Enable2FA()
     {
         var adminId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
@@ -203,7 +207,7 @@ public class AdminAuthController : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(ErrorResponse.FromError(result.Error));
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -212,7 +216,9 @@ public class AdminAuthController : ControllerBase
     [HttpPost("2fa/confirm")]
     [AdminOnly]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Confirm2FA([FromBody] Confirm2FARequest request)
     {
         var adminId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
@@ -224,7 +230,7 @@ public class AdminAuthController : ControllerBase
 
         return result.IsSuccess
             ? Ok(new { message = "2FA enabled successfully" })
-            : BadRequest(ErrorResponse.FromError(result.Error));
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -235,6 +241,7 @@ public class AdminAuthController : ControllerBase
     [EnableRateLimiting("Login")]
     [ProducesResponseType(typeof(Verify2FAResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Verify2FA([FromBody] Verify2FARequest request)
     {
         var command = new Verify2FACommand(request.Identifier, request.Password, request.Code, request.TenantId);
@@ -243,7 +250,7 @@ public class AdminAuthController : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : Unauthorized(ErrorResponse.FromError(result.Error));
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -252,7 +259,9 @@ public class AdminAuthController : ControllerBase
     [HttpPost("2fa/disable")]
     [AdminOnly]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Disable2FA([FromBody] Disable2FARequest request)
     {
         var adminId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
@@ -264,7 +273,7 @@ public class AdminAuthController : ControllerBase
 
         return result.IsSuccess
             ? Ok(new { message = "2FA disabled successfully" })
-            : BadRequest(ErrorResponse.FromError(result.Error));
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -273,7 +282,8 @@ public class AdminAuthController : ControllerBase
     [HttpPost("2fa/backup-codes/regenerate")]
     [AdminOnly]
     [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> RegenerateBackupCodes([FromBody] Verify2FARequest request)
     {
         var adminId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
@@ -285,7 +295,7 @@ public class AdminAuthController : ControllerBase
 
         return result.IsSuccess
             ? Ok(new { backupCodes = result.Value })
-            : BadRequest(ErrorResponse.FromError(result.Error));
+            : this.ErrorResult(result.Error);
     }
 
     #endregion
@@ -313,7 +323,7 @@ public class AdminAuthController : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(ErrorResponse.FromError(result.Error));
+            : this.ErrorResult(result.Error);
     }
 
     #endregion
@@ -330,8 +340,8 @@ public class AdminAuthController : ControllerBase
     [PermissionRequired("admins.impersonate")]
     [DisableRateLimiting]
     [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Impersonate(string id)
     {
         var command = new global::Identity.Application.Commands.Admin.ImpersonateAdminCommand(id);
@@ -339,7 +349,7 @@ public class AdminAuthController : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(ErrorResponse.FromError(result.Error));
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -351,8 +361,9 @@ public class AdminAuthController : ControllerBase
     [AdminOnly]
     [DisableRateLimiting]
     [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> StopImpersonation([FromBody] RefreshTokenRequest request)
     {
         var command = new global::Identity.Application.Commands.Admin.StopImpersonationCommand(
@@ -362,11 +373,7 @@ public class AdminAuthController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return result.Error.Type switch
-            {
-                Core.Application.Common.ErrorType.Unauthorized => Unauthorized(ErrorResponse.FromError(result.Error)),
-                _ => BadRequest(ErrorResponse.FromError(result.Error)),
-            };
+            return this.ErrorResult(result.Error);
         }
 
         return Ok(result.Value);
@@ -530,7 +537,7 @@ public class AdminAuthController : ControllerBase
         var result = await _mediator.Send(command);
 
         if (!result.IsSuccess)
-            return BadRequest(ErrorResponse.FromError(result.Error));
+            return this.ErrorResult(result.Error);
 
         var response = result.Value;
         if (!response.Sent)
@@ -558,7 +565,7 @@ public class AdminAuthController : ControllerBase
     [AllowAnonymous]
     [EnableRateLimiting("Login")]
     [ProducesResponseType(typeof(AdminVerifyOtpResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> VerifyResetOtp([FromBody] AdminVerifyResetOtpRequest request)
     {
         var command = new AdminVerifyResetOtpCommand(request.Email, request.Code);
@@ -566,7 +573,7 @@ public class AdminAuthController : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(ErrorResponse.FromError(result.Error));
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -577,7 +584,8 @@ public class AdminAuthController : ControllerBase
     [AllowAnonymous]
     [EnableRateLimiting("Login")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> ResetPassword([FromBody] AdminResetPasswordRequest request)
     {
         var code = !string.IsNullOrEmpty(request.Code) ? request.Code : request.Otp;
@@ -595,7 +603,7 @@ public class AdminAuthController : ControllerBase
         );
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess ? NoContent() : BadRequest(ErrorResponse.FromError(result.Error));
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     #endregion

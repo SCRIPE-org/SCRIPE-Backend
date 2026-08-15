@@ -47,9 +47,10 @@ public sealed class RenewSubscriptionCommandHandler : IRequestHandler<RenewSubsc
 
     public async Task<Result> Handle(RenewSubscriptionCommand request, CancellationToken ct)
     {
-        var tenantId = _idEncryption.Decrypt(request.TenantId);
-        if (tenantId == Guid.Empty)
+        var decryptedTenantId = _idEncryption.TryDecrypt(request.TenantId);
+        if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
             return Error.NotFound(ErrorCodes.InvalidId, _l["error.invalidTenantId"]);
+        var tenantId = decryptedTenantId.Value;
 
         var subscription = await _subscriptionRepo.GetActiveBaseAsync(tenantId, ct);
         if (subscription == null)
@@ -87,7 +88,7 @@ public sealed class RenewSubscriptionCommandHandler : IRequestHandler<RenewSubsc
             }
         }
 
-        // â”€â”€ B2: CREATE NEW ROW instead of in-place overwrite (Stripe pattern) â”€â”€
+        // ── B2: CREATE NEW ROW instead of in-place overwrite (Stripe pattern) ──
         // This preserves a complete revenue audit trail per billing cycle.
 
         // Get the tracked old entity to mark it Expired
@@ -99,7 +100,7 @@ public sealed class RenewSubscriptionCommandHandler : IRequestHandler<RenewSubsc
         oldTracked.Status = SubscriptionStatus.Expired;
         oldTracked.IsActive = false;
 
-        // â”€â”€ RECALCULATE PRICING at current edition rates â”€â”€
+        // ── RECALCULATE PRICING at current edition rates ──
         var pricing = await _pricingService.CalculateAsync(
             subscription.EditionId,
             subscription.Currency,

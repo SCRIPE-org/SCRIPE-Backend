@@ -49,9 +49,10 @@ public sealed class RevokeSubscriptionCommandHandler : IRequestHandler<RevokeSub
 
     public async Task<Result> Handle(RevokeSubscriptionCommand request, CancellationToken ct)
     {
-        var id = _idEncryption.Decrypt(request.SubscriptionId);
-        if (id == Guid.Empty)
+        var decryptedId = _idEncryption.TryDecrypt(request.SubscriptionId);
+        if (decryptedId is null || decryptedId == Guid.Empty)
             return Error.NotFound(ErrorCodes.InvalidId, "Invalid subscription ID.");
+        var id = decryptedId.Value;
 
         var subscription = await _subscriptionRepo.GetByIdAsync(id, ct);
         if (subscription == null || subscription.IsDeleted)
@@ -80,7 +81,7 @@ public sealed class RevokeSubscriptionCommandHandler : IRequestHandler<RevokeSub
         subscription.RefundReason = "Admin revocation";
         subscription.RefundAmount = subscription.TotalAmount;
 
-        // â”€â”€ Soft-delete all tenant overrides AND their cost adjustments â”€â”€
+        // ── Soft-delete all tenant overrides AND their cost adjustments ──
         await _overrideRepo.SoftDeleteByTenantAsync(subscription.TenantId, ct);
 
         await _unitOfWork.SaveChangesAsync(ct);

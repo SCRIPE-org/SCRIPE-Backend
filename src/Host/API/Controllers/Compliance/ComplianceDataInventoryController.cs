@@ -1,4 +1,5 @@
 
+using API.Extensions;
 using Asp.Versioning;
 using Compliance.Application.Commands.DataInventory;
 using Compliance.Application.Queries.DataInventory;
@@ -47,7 +48,7 @@ public class ComplianceDataInventoryController(
         pageSize = Math.Min(pageSize, 100);
         var tenantId = currentUser.TenantId;
         var result = await mediator.Send(new GetDataInventoryQuery(tenantId, page, pageSize, search), ct);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -56,45 +57,51 @@ public class ComplianceDataInventoryController(
     [HttpPost]
     [PermissionRequired("compliance_data_inventory.manage")]
     [ProducesResponseType(typeof(string), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> CreateDataInventoryItem([FromBody] CreateDataInventoryRequest request, CancellationToken ct)
     {
         var tenantId = currentUser.TenantId ?? Guid.Empty;
         var command = new CreateDataInventoryCommand(
             tenantId, request.ModuleName, request.EntityName, request.FieldName,
-            request.Category, request.Description,
+            request.DataCategory, request.Description,
             request.IsErasable, request.IsExportable, request.LegalBasis);
         var result = await mediator.Send(command, ct);
         return result.IsSuccess
             ? CreatedAtAction(nameof(GetDataInventory), null, idEnc.Encrypt(result.Value))
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>Update a data processing activity record by encrypted ID.</summary>
     [HttpPut("{id}")]
     [PermissionRequired("compliance_data_inventory.manage")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> UpdateDataInventoryItem(string id, [FromBody] UpdateDataInventoryRequest request, CancellationToken ct)
     {
         var itemId = idEnc.TryDecrypt(id) ?? Guid.Empty;
         if (itemId == Guid.Empty)
             return BadRequest(new { error = "Invalid item ID format." });
         var command = new UpdateDataInventoryCommand(
-            itemId, request.ModuleName, request.EntityName, request.FieldName, request.Category,
+            itemId, request.ModuleName, request.EntityName, request.FieldName, request.DataCategory,
             request.Description, request.IsErasable, request.IsExportable, request.LegalBasis);
         var result = await mediator.Send(command, ct);
-        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>Delete a data processing activity record by encrypted ID.</summary>
     [HttpDelete("{id}")]
     [PermissionRequired("compliance_data_inventory.manage")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> DeleteDataInventoryItem(string id, CancellationToken ct)
     {
         var itemId = idEnc.TryDecrypt(id) ?? Guid.Empty;
         if (itemId == Guid.Empty)
             return BadRequest(new { error = "Invalid item ID format." });
         var result = await mediator.Send(new DeleteDataInventoryCommand(itemId), ct);
-        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 }

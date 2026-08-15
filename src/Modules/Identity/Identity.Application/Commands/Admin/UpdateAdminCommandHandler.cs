@@ -36,14 +36,15 @@ public sealed class UpdateAdminCommandHandler : IRequestHandler<UpdateAdminComma
 
     public async Task<Result> Handle(UpdateAdminCommand request, CancellationToken ct)
     {
-        var id = _idEncryption.Decrypt(request.Id);
-        if (id == Guid.Empty)
+        var idDecrypted = _idEncryption.TryDecrypt(request.Id);
+        if (idDecrypted is null || idDecrypted == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("admin") }]
             );
         }
+        var id = idDecrypted.Value;
 
         var admin = await _adminRepository.GetWithRolesAsync(id, ct);
         if (admin == null)
@@ -103,6 +104,16 @@ public sealed class UpdateAdminCommandHandler : IRequestHandler<UpdateAdminComma
         if (request.IsActive.HasValue)
             admin.IsActive = request.IsActive.Value;
 
+        // GetWithRolesAsync's projection is .AsNoTracking() — the mutations above are on a
+        // detached instance EF isn't watching. Without this, SaveChangesAsync silently no-ops.
+        //
+        // Tenant/AdminRoles were only needed for the scope/policy checks above — DbSet.Update()
+        // walks the full entity graph and tries to re-attach them, but they're already tracked
+        // elsewhere in this DbContext scope (confirmed live: caused ENTITY_OPERATION_CONFLICT
+        // on Tenant). Clear them first so only the Admin row itself gets attached.
+        admin.Tenant = null;
+        admin.AdminRoles = [];
+        _adminRepository.Update(admin);
         await _unitOfWork.SaveChangesAsync(ct);
 
         return Result.Success();

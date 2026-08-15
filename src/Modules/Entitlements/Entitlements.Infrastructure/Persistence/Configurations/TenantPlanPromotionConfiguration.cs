@@ -12,7 +12,6 @@ public class TenantPlanPromotionConfiguration : IEntityTypeConfiguration<TenantP
 {
     public void Configure(EntityTypeBuilder<TenantPlanPromotion> builder)
     {
-        builder.ToTable("TenantPlanPromotions");
         builder.HasKey(p => p.Id);
 
         builder.Property(p => p.Code).IsRequired().HasMaxLength(50);

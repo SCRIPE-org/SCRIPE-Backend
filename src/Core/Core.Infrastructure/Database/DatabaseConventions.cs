@@ -25,13 +25,34 @@ public static class DatabaseConventions
             modelBuilder.HasDefaultSchema(schema);
         }
 
+        // Tracks conversion OUTPUTS produced so far in this pass. A table-split owned type
+        // (OwnsOne/OwnsMany sharing its owner's table with no separate .ToTable(...)) has no
+        // CLR BaseType, so the TPT/TPH guard below -- which compares against BaseType's table
+        // name -- doesn't recognize it as "already handled" the way it does for real
+        // inheritance. By the time the loop reaches it, GetTableName() already reflects the
+        // owner's just-converted name (SetTableName mutates the live, shared model), so
+        // without this check the (non-idempotent, on Oracle) conversion gets applied a second
+        // time to its own output -- see DatabaseConventions bug, FacilityResourceProfile's
+        // OperatingPolicy owned type. If a name was already produced as an output this pass,
+        // it's already in its final form; skip converting it again.
+        var alreadyConvertedTableNames = new HashSet<string>();
+
         foreach (var entityType in modelBuilder.Model.GetEntityTypes())
         {
-            // Apply table naming convention
+            // Apply table naming convention (processes root entities and TPT derived entities)
             var tableName = entityType.GetTableName();
             if (tableName != null)
             {
-                entityType.SetTableName(ConvertTableName(tableName, provider));
+                var baseTableName = entityType.BaseType?.GetTableName();
+                if (
+                    (baseTableName == null || baseTableName != tableName)
+                    && !alreadyConvertedTableNames.Contains(tableName)
+                )
+                {
+                    var convertedTableName = ConvertTableName(tableName, provider);
+                    alreadyConvertedTableNames.Add(convertedTableName);
+                    entityType.SetTableName(convertedTableName);
+                }
             }
 
             // Apply column conventions
@@ -77,9 +98,9 @@ public static class DatabaseConventions
     {
         return provider switch
         {
-            DatabaseProvider.Oracle => name.ToUpperInvariant(),
+            DatabaseProvider.Oracle => ToSnakeCase(name).ToUpperInvariant(),
             DatabaseProvider.PostgreSql => ToSnakeCase(name),
-            _ => name,
+            _ => ToPascalCase(name),
         };
     }
 
@@ -87,9 +108,9 @@ public static class DatabaseConventions
     {
         return provider switch
         {
-            DatabaseProvider.Oracle => name.ToUpperInvariant(),
+            DatabaseProvider.Oracle => ToSnakeCase(name).ToUpperInvariant(),
             DatabaseProvider.PostgreSql => ToSnakeCase(name),
-            _ => name,
+            _ => ToPascalCase(name),
         };
     }
 
@@ -148,11 +169,22 @@ public static class DatabaseConventions
 
     private static string ToSnakeCase(string name)
     {
+        if (string.IsNullOrEmpty(name)) return name;
+
         return string.Concat(
             name.Select(
                 (c, i) =>
                     i > 0 && char.IsUpper(c) ? "_" + char.ToLower(c) : char.ToLower(c).ToString()
             )
         );
+    }
+
+    private static string ToPascalCase(string name)
+    {
+        if (string.IsNullOrEmpty(name)) return name;
+        if (!name.Contains('_')) return name;
+
+        var parts = name.Split('_', StringSplitOptions.RemoveEmptyEntries);
+        return string.Concat(parts.Select(p => char.ToUpper(p[0]) + p[1..]));
     }
 }

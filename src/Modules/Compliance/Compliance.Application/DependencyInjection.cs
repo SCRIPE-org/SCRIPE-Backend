@@ -1,4 +1,6 @@
 using System.Reflection;
+using Compliance.Application.Services;
+using Core.Application.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Compliance.Application;
@@ -16,6 +18,10 @@ public static class DependencyInjection
     {
         // Register webhook events
         services.AddSingleton<Core.Application.Abstractions.IWebhookEventCatalog, ComplianceWebhookEventCatalog>();
+
+        // ── Entity-Type Registry (cross-module entity-type catalog) ────────────
+        services.AddSingleton<IEntityTypeCatalog, ComplianceEntityTypeCatalog>();
+        services.AddScoped<IEntityExistenceChecker, ComplianceEntityExistenceChecker>();
 
         return services;
     }

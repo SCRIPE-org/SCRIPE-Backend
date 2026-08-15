@@ -31,9 +31,10 @@ public sealed class UpdateSignupTrustMarkCommandHandler
 
     public async Task<Result> Handle(UpdateSignupTrustMarkCommand request, CancellationToken ct)
     {
-        var id = _idEncryption.Decrypt(request.Id);
-        if (id == Guid.Empty)
+        var decryptedId = _idEncryption.TryDecrypt(request.Id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
             return Error.Validation("invalid_id", "Invalid trust mark ID.");
+        var id = decryptedId.Value;
 
         var mark = await _repo.GetByIdAsync(id, ct);
         if (mark is null)

@@ -25,6 +25,7 @@ public class ComplianceUserDataProvider(
 
         var dsrs = await context.DataSubjectRequests
             .AsNoTracking()
+            .IgnoreQueryFilters()
             .Where(d => d.SubjectId == subjectId && d.SubjectType == domainSubjectType)
             .Select(d => new
             {
@@ -45,6 +46,7 @@ public class ComplianceUserDataProvider(
 
         var consentRecords = await context.ConsentRecords
             .AsNoTracking()
+            .IgnoreQueryFilters()
             .Include(c => c.Purpose)
             .Where(c => c.SubjectId == subjectId && c.SubjectType == domainSubjectType)
             .Select(c => new
@@ -68,6 +70,7 @@ public class ComplianceUserDataProvider(
 
         var consentSnapshots = await context.ConsentSnapshots
             .AsNoTracking()
+            .IgnoreQueryFilters()
             .Include(c => c.Purpose)
             .Where(c => c.SubjectId == subjectId && c.SubjectType == domainSubjectType)
             .Select(c => new

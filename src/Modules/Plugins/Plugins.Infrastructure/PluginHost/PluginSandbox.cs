@@ -5,8 +5,11 @@ using Plugins.Domain.Interfaces;
 namespace Plugins.Infrastructure.PluginHost;
 
 /// <summary>
-/// Rate limiter and metering for Tier 2 plugin API calls.
+/// Rate limiter and metering boundary for Tier 2 plugin API calls.
 /// Enforces per-tenant-per-plugin call quotas using Redis-backed distributed counters.
+/// This is not an execution sandbox: Tier 2 plugins run outside SCRIPE and are
+/// reached through Tier2PluginGateway. Keep process/network isolation claims out
+/// of product and security documentation unless a real isolation layer is added.
 /// 
 /// G9 Fix: Replaced static in-process Dictionary (incompatible with horizontal scaling)
 /// with <see cref="ICacheService"/> (Redis) so rate limits are shared across all app instances.
@@ -28,6 +31,12 @@ public sealed class PluginSandbox(
         // -1 means unlimited
         if (maxPerMinute < 0)
             return true;
+
+        // 0 means unavailable. The window-based check below only fires when a cache entry
+        // already exists, so without this the very first call in every fresh ~60s window
+        // would slip through unconditionally regardless of the configured limit.
+        if (maxPerMinute == 0)
+            return false;
 
         var cacheKey = $"plugin-ratelimit:{tenantId}:{installationId}";
         var now = DateTime.UtcNow;

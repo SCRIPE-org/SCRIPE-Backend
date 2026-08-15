@@ -152,7 +152,12 @@ public sealed class EditionPriceByEditionSpec : Specification<EditionPrice>
 
 /// <summary>
 /// Filters trial notifications by subscription ID and stage.
-/// Replaces: .Where(n => n.SubscriptionId == subId && n.Stage == stage && !n.IsDeleted)
+/// Used by TrialNotificationRepository.ExistsAsync as a dup-send guard before insert.
+/// No IsDeleted filter: the DB unique index on (SubscriptionId, Stage)
+/// (TrialNotificationConfiguration) has no filter either, so it applies to soft-deleted
+/// rows too — matching here avoids a DbUpdateException on insert when a
+/// (SubscriptionId, Stage) pair collides with a soft-deleted notification.
+/// Replaces: .Where(n => n.SubscriptionId == subId && n.Stage == stage)
 /// </summary>
 public sealed class TrialNotificationByStageSpec : Specification<TrialNotification>
 {
@@ -166,7 +171,7 @@ public sealed class TrialNotificationByStageSpec : Specification<TrialNotificati
     }
 
     public override Expression<Func<TrialNotification, bool>> ToExpression() =>
-        n => n.SubscriptionId == _subscriptionId && n.Stage == _stage && !n.IsDeleted;
+        n => n.SubscriptionId == _subscriptionId && n.Stage == _stage;
 }
 
 /// <summary>

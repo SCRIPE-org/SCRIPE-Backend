@@ -1,49 +1,125 @@
-
-using Identity.Infrastructure.Persistence;
+using Testcontainers.PostgreSql;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Core.Infrastructure.Database;
+using Identity.Infrastructure.Persistence;
+using Entitlements.Infrastructure.Persistence;
+using Compliance.Infrastructure.Persistence;
+using Marketplace.Infrastructure.Persistence;
+using Plugins.Infrastructure.Persistence;
 
 namespace API.IntegrationTests;
 
 /// <summary>
-/// Custom WebApplicationFactory that replaces the real database with InMemory
-/// for isolated integration testing.
+/// Custom WebApplicationFactory that runs PostgreSQL via Docker Testcontainers
+/// for real integration testing.
 /// </summary>
-public class TestWebApplicationFactory : WebApplicationFactory<Program>
+public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
+    private readonly PostgreSqlContainer _dbContainer = new PostgreSqlBuilder()
+        .WithDatabase("scripe_test")
+        .Build();
+
+    public string ConnectionString => _dbContainer.GetConnectionString();
+
+    public async Task InitializeAsync()
+    {
+        await _dbContainer.StartAsync();
+    }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.ConfigureServices(services =>
         {
-            // Remove the real DbContext registration
-            var descriptor = services.SingleOrDefault(d =>
-                d.ServiceType == typeof(DbContextOptions<IdentityDbContext>)
-            );
-            if (descriptor != null)
-                services.Remove(descriptor);
-
-            // Also remove any DbContextOptions if registered differently
-            var optionsDescriptor = services.SingleOrDefault(d =>
-                d.ServiceType == typeof(DbContextOptions)
-            );
-            if (optionsDescriptor != null)
-                services.Remove(optionsDescriptor);
-
-            // Add InMemory database
-            services.AddDbContext<IdentityDbContext>(options =>
+            var contextTypes = new[]
             {
-                options.UseInMemoryDatabase($"TestDb_{Guid.NewGuid()}");
-            });
+                typeof(IdentityDbContext), typeof(SqlServerIdentityDbContext), typeof(OracleIdentityDbContext), typeof(PostgreSqlIdentityDbContext),
+                typeof(EntitlementsDbContext), typeof(SqlServerEntitlementsDbContext), typeof(OracleEntitlementsDbContext), typeof(PostgreSqlEntitlementsDbContext),
+                typeof(ComplianceDbContext), typeof(SqlServerComplianceDbContext), typeof(OracleComplianceDbContext), typeof(PostgreSqlComplianceDbContext),
+                typeof(MarketplaceDbContext), typeof(SqlServerMarketplaceDbContext), typeof(OracleMarketplaceDbContext), typeof(PostgreSqlMarketplaceDbContext),
+                typeof(PluginsDbContext), typeof(SqlServerPluginsDbContext), typeof(OraclePluginsDbContext), typeof(PostgreSqlPluginsDbContext)
+            };
+
+            var toRemove = services.Where(d =>
+                contextTypes.Contains(d.ServiceType) ||
+                (d.ServiceType.IsGenericType && d.ServiceType.GetGenericTypeDefinition() == typeof(DbContextOptions<>)) ||
+                d.ServiceType == typeof(DbContextOptions)
+            ).ToList();
+
+            foreach (var descriptor in toRemove)
+            {
+                services.Remove(descriptor);
+            }
+
+            var connStr = _dbContainer.GetConnectionString();
+
+            // Override the DatabaseOptions registration (both keyed and non-keyed)
+            var optionsDescriptors = services.Where(d =>
+                d.ServiceType == typeof(DatabaseOptions)
+            ).ToList();
+
+            foreach (var desc in optionsDescriptors)
+            {
+                services.Remove(desc);
+            }
+
+            var testDbOptions = new DatabaseOptions
+            {
+                Mode = "Single",
+                Provider = "PostgreSql",
+                ConnectionString = connStr,
+                EnableRetryOnFailure = false
+            };
+            services.AddSingleton(testDbOptions);
+
+            var modules = new[] { "Identity", "Entitlements", "Compliance", "Marketplace", "Plugins" };
+            foreach (var module in modules)
+            {
+                services.AddKeyedSingleton<DatabaseOptions>(module, testDbOptions);
+            }
+
+            services.AddDbContext<PostgreSqlIdentityDbContext>(opt => opt.UseNpgsql(connStr));
+            services.AddScoped<IdentityDbContext>(sp => sp.GetRequiredService<PostgreSqlIdentityDbContext>());
+
+            services.AddDbContext<PostgreSqlEntitlementsDbContext>(opt => opt.UseNpgsql(connStr));
+            services.AddScoped<EntitlementsDbContext>(sp => sp.GetRequiredService<PostgreSqlEntitlementsDbContext>());
+
+            services.AddDbContext<PostgreSqlComplianceDbContext>(opt => opt.UseNpgsql(connStr));
+            services.AddScoped<ComplianceDbContext>(sp => sp.GetRequiredService<PostgreSqlComplianceDbContext>());
+
+            services.AddDbContext<PostgreSqlMarketplaceDbContext>(opt => opt.UseNpgsql(connStr));
+            services.AddScoped<MarketplaceDbContext>(sp => sp.GetRequiredService<PostgreSqlMarketplaceDbContext>());
+
+            services.AddDbContext<PostgreSqlPluginsDbContext>(opt => opt.UseNpgsql(connStr));
+            services.AddScoped<PluginsDbContext>(sp => sp.GetRequiredService<PostgreSqlPluginsDbContext>());
 
             // Ensure database is created and seeded
             var sp = services.BuildServiceProvider();
             using var scope = sp.CreateScope();
-            var db = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
-            db.Database.EnsureCreated();
+
+            var dbIdentity = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
+            dbIdentity.Database.Migrate();
+
+            var dbEntitlements = scope.ServiceProvider.GetRequiredService<EntitlementsDbContext>();
+            dbEntitlements.Database.Migrate();
+
+            var dbCompliance = scope.ServiceProvider.GetRequiredService<ComplianceDbContext>();
+            dbCompliance.Database.Migrate();
+
+            var dbMarketplace = scope.ServiceProvider.GetRequiredService<MarketplaceDbContext>();
+            dbMarketplace.Database.Migrate();
+
+            var dbPlugins = scope.ServiceProvider.GetRequiredService<PluginsDbContext>();
+            dbPlugins.Database.Migrate();
         });
 
         builder.UseEnvironment("Testing");
+    }
+
+    public new async Task DisposeAsync()
+    {
+        await _dbContainer.DisposeAsync().AsTask();
     }
 }

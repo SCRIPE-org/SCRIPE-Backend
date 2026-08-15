@@ -10,6 +10,8 @@ namespace API.Extensions;
 ///   • IdEncryption__Key  → overrides IdEncryption:Key
 ///   • Database__ConnectionString → overrides Database:ConnectionString
 ///   • Email__Pass        → overrides Email:Pass
+///   • Csrf__Secret        → overrides Csrf:Secret
+///   • SignupSecurity__HmacKey → overrides SignupSecurity:HmacKey
 ///
 /// In development: appsettings.json values are used directly.
 /// In production (Render): set env vars in Render dashboard → they auto-override.
@@ -32,6 +34,8 @@ public static class SecretValidationExtensions
     ///   Database__ConnectionString → Database:ConnectionString
     ///   Email__Pass               → Email:Pass
     ///   Email__User               → Email:User
+    ///   Csrf__Secret              → Csrf:Secret
+    ///   SignupSecurity__HmacKey   → SignupSecurity:HmacKey
     /// </summary>
     public static WebApplicationBuilder ValidateProductionSecrets(
         this WebApplicationBuilder builder
@@ -91,6 +95,46 @@ public static class SecretValidationExtensions
                 "Database:ConnectionString is not configured. "
                     + "Set the 'Database__ConnectionString' environment variable."
             );
+        }
+
+        // ─── CSRF Secret ─────────────────────────────────────────────
+        var csrfSecret = config["Csrf:Secret"];
+        if (string.IsNullOrEmpty(csrfSecret))
+        {
+            errors.Add(
+                "Csrf:Secret is not configured. Set the 'Csrf__Secret' environment variable."
+            );
+        }
+        else if (csrfSecret.StartsWith(PlaceholderPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            errors.Add(
+                "Csrf:Secret contains a placeholder value. "
+                    + "Set the 'Csrf__Secret' environment variable to a real secret (min 32 chars)."
+            );
+        }
+
+        // ─── Signup HMAC Key ─────────────────────────────────────────
+        var signupHmacKey = config["SignupSecurity:HmacKey"];
+        if (string.IsNullOrEmpty(signupHmacKey))
+        {
+            errors.Add(
+                "SignupSecurity:HmacKey is not configured. "
+                    + "Set the 'SignupSecurity__HmacKey' environment variable."
+            );
+        }
+
+        // ─── Email Password (only when email sending isn't stubbed out) ──
+        var emailMode = config["Email:Mode"];
+        if (!string.Equals(emailMode, "Dev", StringComparison.OrdinalIgnoreCase))
+        {
+            var emailPass = config["Email:Pass"];
+            if (string.IsNullOrEmpty(emailPass))
+            {
+                errors.Add(
+                    "Email:Pass is not configured (Email:Mode is not 'Dev'). "
+                        + "Set the 'Email__Pass' environment variable."
+                );
+            }
         }
 
         // ─── Throw if any issues ─────────────────────────────────────

@@ -29,9 +29,10 @@ public sealed class ReorderAnswerOptionsCommandHandler
 
     public async Task<Result> Handle(ReorderAnswerOptionsCommand request, CancellationToken ct)
     {
-        var questionId = _idEncryption.Decrypt(request.QuestionId);
-        if (questionId == Guid.Empty)
+        var decryptedQuestionId = _idEncryption.TryDecrypt(request.QuestionId);
+        if (decryptedQuestionId is null || decryptedQuestionId == Guid.Empty)
             return Error.Validation("invalid_question_id", "Invalid question ID.");
+        var questionId = decryptedQuestionId.Value;
 
         if (request.OrderedOptionIds.Count == 0)
             return Error.Validation("option_order_empty", "At least one option ID is required.");
@@ -41,9 +42,10 @@ public sealed class ReorderAnswerOptionsCommandHandler
 
         foreach (var encryptedId in request.OrderedOptionIds)
         {
-            var optionId = _idEncryption.Decrypt(encryptedId);
-            if (optionId == Guid.Empty)
+            var decryptedOptionId = _idEncryption.TryDecrypt(encryptedId);
+            if (decryptedOptionId is null || decryptedOptionId == Guid.Empty)
                 return Error.Validation("invalid_option_id", "One or more option IDs are invalid.");
+            var optionId = decryptedOptionId.Value;
 
             if (!seen.Add(optionId))
                 return Error.Validation("duplicate_option_id", "Option order contains duplicate IDs.");

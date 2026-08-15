@@ -1,6 +1,7 @@
 using Compliance.Domain.Enums;
 using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Abstractions;
 
 namespace Compliance.Application.Commands.Dsr;
 
@@ -8,12 +9,20 @@ namespace Compliance.Application.Commands.Dsr;
 /// Command payload record used to execute state changes for submit dsr command.
 /// Contains fields such as TenantId, SubjectId, SubjectEmail, RegulationCode.
 /// </summary>
+/// <param name="TenantId">
+/// Null submits a platform-level/global DSR (see <see cref="Compliance.Domain.Entities.DataSubjectRequest.TenantId"/>).
+/// Only reachable by a genuine platform-level caller, since the feature-check pipeline behavior
+/// rejects any other no-tenant caller before this handler runs. Otherwise the submitting tenant.
+/// </param>
 public sealed record SubmitDsrCommand(
-    Guid TenantId,
+    Guid? TenantId,
     SubjectType SubjectType,
     Guid SubjectId,
     string SubjectEmail,
     DsrRequestType RequestType,
     string RegulationCode,
     string? RequesterNotes
-) : ICommand<string>;  // Returns encrypted DSR ID
+) : ICommand<string>, IRequireFeature
+{
+    public string RequiredFeatureName => "Compliance.Enabled";
+}  // Returns encrypted DSR ID

@@ -12,7 +12,6 @@ public class TenantFeatureDefinitionConfiguration : IEntityTypeConfiguration<Ten
 {
     public void Configure(EntityTypeBuilder<TenantFeatureDefinition> builder)
     {
-        builder.ToTable("TenantFeatureDefinitions");
         builder.HasKey(f => f.Id);
 
         builder.Property(f => f.Key).IsRequired().HasMaxLength(200);

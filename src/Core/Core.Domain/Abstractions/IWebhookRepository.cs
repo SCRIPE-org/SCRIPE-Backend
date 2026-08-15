@@ -11,9 +11,17 @@ public interface IWebhookRepository
     // ─── Subscriptions ────────────────────────────────────────────────
 
     /// <summary>
-    /// Get a single subscription by ID.
+    /// Get a single subscription by ID, filtered to the ambient tenant context.
     /// </summary>
     Task<WebhookSubscription?> GetByIdAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>
+    /// Get a single subscription by ID, bypassing the ambient tenant filter. For background-job
+    /// callers only (e.g. the retry queue), which run with no HttpContext/CurrentTenantId — the
+    /// ordinary GetByIdAsync would silently collapse to "TenantId == null" and never find a
+    /// real tenant's subscription.
+    /// </summary>
+    Task<WebhookSubscription?> GetByIdIgnoreFiltersAsync(Guid id, CancellationToken ct = default);
 
     /// <summary>
     /// Get all active subscriptions that listen for a specific event type.

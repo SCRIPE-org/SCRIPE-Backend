@@ -14,20 +14,31 @@ namespace Marketplace.Application.Commands;
 /// </summary>
 public sealed class RegisterDeveloperProfileCommandHandler(
     IDeveloperProfileRepository repo,
+    ICurrentUser currentUser,
     IMarketplaceUnitOfWork uow
 ) : IRequestHandler<RegisterDeveloperProfileCommand, Result<Guid>>
 {
     /// <summary>Validates uniqueness then creates the developer profile.</summary>
     public async Task<Result<Guid>> Handle(RegisterDeveloperProfileCommand request, CancellationToken ct)
     {
-        var existing = await repo.GetByTenantIdAsync(request.TenantId, ct);
+        // Security: TenantId must never be trusted from the request body -- always derive it
+        // from the caller's authenticated session. A client-supplied TenantId would let any
+        // caller register/impersonate a developer profile under another tenant's identity, and
+        // could permanently block that victim tenant's own later registration (their genuine
+        // attempt would find the spoofed row and be rejected below as a duplicate).
+        if (!currentUser.TenantId.HasValue)
+            return Result.Failure<Guid>(Error.Forbidden("A tenant context is required to register a developer profile."));
+
+        var tenantId = currentUser.TenantId.Value;
+
+        var existing = await repo.GetByTenantIdAsync(tenantId, ct);
         if (existing is not null)
             return Result.Failure<Guid>(Error.Conflict("A developer profile already exists for this tenant"));
 
         var profile = new DeveloperProfile
         {
             Id = Guid.NewGuid(),
-            TenantId = request.TenantId,
+            TenantId = tenantId,
             DeveloperName = request.DeveloperName,
             Website = request.Website,
             SupportEmail = request.SupportEmail,
@@ -106,6 +117,7 @@ public sealed class CreateAppListingCommandHandler(
     IAppListingRepository listingRepo,
     IDeveloperProfileRepository devRepo,
     IAppCategoryRepository categoryRepo,
+    ICurrentUser currentUser,
     IMarketplaceUnitOfWork uow
 ) : IRequestHandler<CreateAppListingCommand, Result<Guid>>
 {
@@ -114,6 +126,15 @@ public sealed class CreateAppListingCommandHandler(
     {
         var developer = await devRepo.GetByIdAsync(request.DeveloperProfileId, ct);
         if (developer is null)
+            return Result.Failure<Guid>(Error.NotFound("Developer profile not found"));
+
+        // Security: a caller may only create listings under their OWN developer profile --
+        // never one belonging to another tenant's developer registration. Without this check,
+        // CreateAppListingCommand's client-supplied DeveloperProfileId was trusted verbatim as
+        // long as the id merely existed, letting any caller publish listings that another
+        // developer would appear to own. Treated as NotFound (rather than Forbidden) to avoid
+        // confirming a foreign DeveloperProfileId's existence to a caller who doesn't own it.
+        if (!currentUser.TenantId.HasValue || developer.TenantId != currentUser.TenantId)
             return Result.Failure<Guid>(Error.NotFound("Developer profile not found"));
 
         var listing = new AppListing
@@ -168,6 +189,8 @@ public sealed class CreateAppListingCommandHandler(
 /// </summary>
 public sealed class UpdateAppListingCommandHandler(
     IAppListingRepository repo,
+    IDeveloperProfileRepository devRepo,
+    ICurrentUser currentUser,
     IMarketplaceUnitOfWork uow
 ) : IRequestHandler<UpdateAppListingCommand, Result<bool>>
 {
@@ -177,6 +200,10 @@ public sealed class UpdateAppListingCommandHandler(
         var listing = await repo.GetByIdAsync(request.Id, ct);
         if (listing is null)
             return Result.Failure<bool>(Error.NotFound("App listing not found"));
+
+        var ownershipError = await AppListingOwnershipGuard.VerifyAsync(listing, currentUser, devRepo, ct);
+        if (ownershipError is not null)
+            return Result.Failure<bool>(ownershipError);
 
         listing.Name = request.Name;
         listing.Tagline = request.Tagline;
@@ -196,6 +223,8 @@ public sealed class UpdateAppListingCommandHandler(
 /// </summary>
 public sealed class PublishAppListingCommandHandler(
     IAppListingRepository repo,
+    IDeveloperProfileRepository devRepo,
+    ICurrentUser currentUser,
     IMarketplaceUnitOfWork uow,
     IDomainEventPublisher eventPublisher
 ) : IRequestHandler<PublishAppListingCommand, Result<bool>>
@@ -206,6 +235,10 @@ public sealed class PublishAppListingCommandHandler(
         var listing = await repo.GetByIdAsync(request.Id, ct);
         if (listing is null)
             return Result.Failure<bool>(Error.NotFound("App listing not found"));
+
+        var ownershipError = await AppListingOwnershipGuard.VerifyAsync(listing, currentUser, devRepo, ct);
+        if (ownershipError is not null)
+            return Result.Failure<bool>(ownershipError);
 
         if (listing.IsPublished)
             return Result.Failure<bool>(Error.Validation("Listing is already published"));
@@ -226,6 +259,8 @@ public sealed class PublishAppListingCommandHandler(
 /// </summary>
 public sealed class UnpublishAppListingCommandHandler(
     IAppListingRepository repo,
+    IDeveloperProfileRepository devRepo,
+    ICurrentUser currentUser,
     IMarketplaceUnitOfWork uow
 ) : IRequestHandler<UnpublishAppListingCommand, Result<bool>>
 {
@@ -235,6 +270,10 @@ public sealed class UnpublishAppListingCommandHandler(
         var listing = await repo.GetByIdAsync(request.Id, ct);
         if (listing is null)
             return Result.Failure<bool>(Error.NotFound("App listing not found"));
+
+        var ownershipError = await AppListingOwnershipGuard.VerifyAsync(listing, currentUser, devRepo, ct);
+        if (ownershipError is not null)
+            return Result.Failure<bool>(ownershipError);
 
         listing.IsPublished = false;
         repo.Update(listing);
@@ -249,6 +288,8 @@ public sealed class UnpublishAppListingCommandHandler(
 /// </summary>
 public sealed class FeatureAppListingCommandHandler(
     IAppListingRepository repo,
+    IDeveloperProfileRepository devRepo,
+    ICurrentUser currentUser,
     IMarketplaceUnitOfWork uow
 ) : IRequestHandler<FeatureAppListingCommand, Result<bool>>
 {
@@ -258,6 +299,10 @@ public sealed class FeatureAppListingCommandHandler(
         var listing = await repo.GetByIdAsync(request.Id, ct);
         if (listing is null)
             return Result.Failure<bool>(Error.NotFound("App listing not found"));
+
+        var ownershipError = await AppListingOwnershipGuard.VerifyAsync(listing, currentUser, devRepo, ct);
+        if (ownershipError is not null)
+            return Result.Failure<bool>(ownershipError);
 
         listing.IsFeatured = request.IsFeatured;
         repo.Update(listing);
@@ -272,6 +317,8 @@ public sealed class FeatureAppListingCommandHandler(
 /// </summary>
 public sealed class DeleteAppListingCommandHandler(
     IAppListingRepository repo,
+    IDeveloperProfileRepository devRepo,
+    ICurrentUser currentUser,
     IMarketplaceUnitOfWork uow
 ) : IRequestHandler<DeleteAppListingCommand, Result<bool>>
 {
@@ -281,6 +328,10 @@ public sealed class DeleteAppListingCommandHandler(
         var listing = await repo.GetByIdAsync(request.Id, ct);
         if (listing is null)
             return Result.Failure<bool>(Error.NotFound("App listing not found"));
+
+        var ownershipError = await AppListingOwnershipGuard.VerifyAsync(listing, currentUser, devRepo, ct);
+        if (ownershipError is not null)
+            return Result.Failure<bool>(ownershipError);
 
         repo.Delete(listing);
         await uow.SaveChangesAsync(ct);
@@ -300,6 +351,8 @@ public sealed class DeleteAppListingCommandHandler(
 public sealed class SetAppPricingCommandHandler(
     IAppListingRepository listingRepo,
     IAppPricingRepository pricingRepo,
+    IDeveloperProfileRepository devRepo,
+    ICurrentUser currentUser,
     IMarketplaceUnitOfWork uow
 ) : IRequestHandler<SetAppPricingCommand, Result<Guid>>
 {
@@ -309,6 +362,10 @@ public sealed class SetAppPricingCommandHandler(
         var listing = await listingRepo.GetByIdAsync(request.AppListingId, ct);
         if (listing is null)
             return Result.Failure<Guid>(Error.NotFound("App listing not found"));
+
+        var ownershipError = await AppListingOwnershipGuard.VerifyAsync(listing, currentUser, devRepo, ct);
+        if (ownershipError is not null)
+            return Result.Failure<Guid>(ownershipError);
 
         if (request.Price < 0)
             return Result.Failure<Guid>(Error.Validation("Price cannot be negative"));
@@ -640,6 +697,7 @@ public sealed class RequestRevisionsCommandHandler(
 public sealed class CreateAppReviewCommandHandler(
     IAppReviewRepository reviewRepo,
     IAppListingRepository listingRepo,
+    ICurrentUser currentUser,
     IMarketplaceUnitOfWork uow,
     IDomainEventPublisher eventPublisher
 ) : IRequestHandler<CreateAppReviewCommand, Result<Guid>>
@@ -647,11 +705,20 @@ public sealed class CreateAppReviewCommandHandler(
     /// <summary>Creates the review, persists it, then recalculates rating aggregates.</summary>
     public async Task<Result<Guid>> Handle(CreateAppReviewCommand request, CancellationToken ct)
     {
+        // Security: TenantId/UserId must never be trusted from the request body -- always
+        // derive them from the caller's authenticated session. Otherwise any caller could post
+        // a review attributed to any tenant/user id of their choosing.
+        if (!currentUser.TenantId.HasValue || !currentUser.Id.HasValue)
+            return Result.Failure<Guid>(Error.Forbidden("An authenticated tenant user is required to post a review."));
+
+        var tenantId = currentUser.TenantId.Value;
+        var userId = currentUser.Id.Value;
+
         var listing = await listingRepo.GetByIdAsync(request.AppListingId, ct);
         if (listing is null)
             return Result.Failure<Guid>(Error.NotFound("App listing not found"));
 
-        var existing = await reviewRepo.GetByUserAndListingAsync(request.UserId, request.AppListingId, ct);
+        var existing = await reviewRepo.GetByUserAndListingAsync(userId, request.AppListingId, ct);
         if (existing is not null)
             return Result.Failure<Guid>(Error.Conflict("You have already reviewed this app"));
 
@@ -662,8 +729,8 @@ public sealed class CreateAppReviewCommandHandler(
         {
             Id = Guid.NewGuid(),
             AppListingId = request.AppListingId,
-            TenantId = request.TenantId,
-            UserId = request.UserId,
+            TenantId = tenantId,
+            UserId = userId,
             Rating = request.Rating,
             Title = request.Title,
             Content = request.Content
@@ -739,6 +806,7 @@ public sealed class PurchaseAppCommandHandler(
     IAppPurchaseRepository purchaseRepo,
     IAppListingRepository listingRepo,
     IAppPricingRepository pricingRepo,
+    ICurrentUser currentUser,
     IMarketplaceUnitOfWork uow,
     IDomainEventPublisher eventPublisher
 ) : IRequestHandler<PurchaseAppCommand, Result<Guid>>
@@ -746,6 +814,15 @@ public sealed class PurchaseAppCommandHandler(
     /// <summary>Creates purchase record, resolves pricing, and increments install counters.</summary>
     public async Task<Result<Guid>> Handle(PurchaseAppCommand request, CancellationToken ct)
     {
+        // Security [FINANCIAL]: TenantId must never be trusted from the request body -- always
+        // derive it from the caller's authenticated session. AmountPaid is already
+        // server-derived from AppPricing below (safe); only purchase/install ATTRIBUTION --
+        // who gets credited for the purchase -- was at risk of being spoofed.
+        if (!currentUser.TenantId.HasValue)
+            return Result.Failure<Guid>(Error.Forbidden("A tenant context is required to purchase an app."));
+
+        var tenantId = currentUser.TenantId.Value;
+
         var listing = await listingRepo.GetByIdAsync(request.AppListingId, ct);
         if (listing is null)
             return Result.Failure<Guid>(Error.NotFound("App listing not found"));
@@ -753,7 +830,7 @@ public sealed class PurchaseAppCommandHandler(
         if (!listing.IsPublished)
             return Result.Failure<Guid>(Error.Validation("App listing is not published"));
 
-        var existing = await purchaseRepo.GetByTenantAndListingAsync(request.TenantId, request.AppListingId, ct);
+        var existing = await purchaseRepo.GetByTenantAndListingAsync(tenantId, request.AppListingId, ct);
         if (existing is not null)
             return Result.Failure<Guid>(Error.Conflict("This app has already been purchased by this tenant"));
 
@@ -763,7 +840,7 @@ public sealed class PurchaseAppCommandHandler(
         {
             Id = Guid.NewGuid(),
             AppListingId = request.AppListingId,
-            TenantId = request.TenantId,
+            TenantId = tenantId,
             PurchaseDate = DateTime.UtcNow,
             AmountPaid = pricing?.Price ?? 0,
             Currency = pricing?.Currency ?? "USD",

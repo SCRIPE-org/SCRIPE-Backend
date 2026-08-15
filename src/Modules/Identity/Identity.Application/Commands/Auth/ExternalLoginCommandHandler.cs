@@ -67,27 +67,21 @@ public sealed class ExternalLoginCommandHandler
         }
 
         // Try to find existing user by email
-        var user = await _userRepository.GetByEmailAsync(externalUser.Email, ct);
+        var user = await _userRepository.GetByEmailAsync(externalUser.Email, ct: ct);
 
         if (user is null)
         {
-            // Create new user
-            user = new Identity.Domain.Entities.User
-            {
-                Id = Guid.NewGuid(),
-                Username = GenerateUsername(externalUser),
-                Email = externalUser.Email,
-                FirstName = externalUser.FirstName,
-                LastName = externalUser.LastName,
-                ImagePath = externalUser.ImageUrl,
-                PasswordHash = string.Empty, // No password for external users
-                Providers = (int)externalUser.Provider,
-                IsEmailVerified = externalUser.EmailVerified,
-                IsActive = true,
-                CreatedAt = DateTime.UtcNow,
-            };
-
-            await _userRepository.AddAsync(user, ct);
+            // ExternalLoginCommand carries no tenant hint (no TenantCode/TenantId field) — unlike
+            // RegisterUserCommandHandler, which resolves a real Tenant from a required TenantCode
+            // before ever constructing a User, this handler had no way to set a real TenantId.
+            // User.TenantId is a non-nullable Guid, so the unset property silently defaulted to
+            // Guid.Empty — a live, reachable account with no real tenant affiliation. Rather than
+            // create a mistenanted "ghost" user, decline and route the caller through normal
+            // registration (same signal shape as the SAML/OIDC "no linked account" case).
+            // See SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-10.
+            return Result.Failure<TokenResponse>(
+                Error.Unauthorized("NO_LINKED_ACCOUNT", _l["sso.noLinkedAccount"])
+            );
         }
         else
         {
@@ -149,11 +143,5 @@ public sealed class ExternalLoginCommandHandler
             RefreshToken: refreshTokenValue,
             ExpiresAt: DateTime.UtcNow.AddHours(1)
         );
-    }
-
-    private static string GenerateUsername(ExternalUserInfo info)
-    {
-        var baseName = info.Email?.Split('@')[0] ?? "user";
-        return $"{baseName}_{Guid.NewGuid():N}"[..Math.Min(50, baseName.Length + 9)];
     }
 }

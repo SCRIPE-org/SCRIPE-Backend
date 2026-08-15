@@ -8,6 +8,25 @@ namespace Entitlements.Infrastructure.Persistence.Repositories;
 /// <summary>
 /// EF Core implementation of IInvoiceRepository.
 /// </summary>
+/// <remarks>
+/// <para>
+/// <b>Tenant isolation.</b> Every caller-facing read here relies on the global
+/// query filter installed by <c>BaseDbContext.ApplyTenantFilters</c>
+/// (<c>TenantId == null || TenantId == CurrentTenantId</c>). That filter is the
+/// tenant boundary, and it is deliberately absolute: as the base context states,
+/// there is no bypass for any admin — a system admin must drill down to reach a
+/// tenant's rows.
+/// </para>
+/// <para>
+/// <c>IgnoreQueryFilters()</c> therefore removes the boundary and must never
+/// appear on a path reachable from a user request. It survives on exactly three
+/// methods below — the Stripe-webhook lookup, the dunning job's overdue sweep,
+/// and the global invoice-number sequence — each of which runs in a system
+/// context with no authenticated tenant to filter by, and each annotated with why.
+/// Previously every read in this class bypassed the filter, which let
+/// <c>GET /api/v1/Invoices</c> return every tenant's invoices.
+/// </para>
+/// </remarks>
 public class InvoiceRepository : IInvoiceRepository
 {
     private readonly EntitlementsDbContext _db;
@@ -17,20 +36,23 @@ public class InvoiceRepository : IInvoiceRepository
         _db = db;
     }
 
+    /// <summary>
+    /// Loads an invoice with its line items and transactions, scoped to the
+    /// caller's tenant by the global query filter.
+    /// </summary>
     public async Task<Invoice?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
         return await _db.Invoices
-            .IgnoreQueryFilters()
             .Include(i => i.LineItems)
             .Include(i => i.Transactions)
             .FirstOrDefaultAsync(i => i.Id == id && !i.IsDeleted, ct);
     }
 
+    /// <summary>Invoices for a tenant, intersected with the caller's own tenant scope.</summary>
     public async Task<IReadOnlyList<Invoice>> GetByTenantAsync(
         Guid tenantId, CancellationToken ct = default)
     {
         return await _db.Invoices
-            .IgnoreQueryFilters()
             .AsNoTracking()
             .Include(i => i.LineItems)
             .Where(i => i.TenantId == tenantId && !i.IsDeleted)
@@ -38,11 +60,11 @@ public class InvoiceRepository : IInvoiceRepository
             .ToListAsync(ct);
     }
 
+    /// <summary>Invoices for a subscription, scoped to the caller's tenant.</summary>
     public async Task<IReadOnlyList<Invoice>> GetBySubscriptionAsync(
         Guid subscriptionId, CancellationToken ct = default)
     {
         return await _db.Invoices
-            .IgnoreQueryFilters()
             .AsNoTracking()
             .Include(i => i.LineItems)
             .Where(i => i.SubscriptionId == subscriptionId && !i.IsDeleted)
@@ -50,6 +72,16 @@ public class InvoiceRepository : IInvoiceRepository
             .ToListAsync(ct);
     }
 
+    /// <summary>
+    /// Looks an invoice up by its Stripe id.
+    /// <para>
+    /// SYSTEM PATH — filter bypass is intentional. Stripe webhooks arrive with no
+    /// authenticated principal, so <c>CurrentTenantId</c> is null and the global
+    /// filter would match nothing. The lookup key is Stripe's own identifier,
+    /// which the caller has already authenticated by HMAC signature, so no user
+    /// input reaches this query. Do not call it from a request-scoped handler.
+    /// </para>
+    /// </summary>
     public async Task<Invoice?> GetByStripeInvoiceIdAsync(
         string stripeInvoiceId, CancellationToken ct = default)
     {
@@ -58,14 +90,22 @@ public class InvoiceRepository : IInvoiceRepository
             .FirstOrDefaultAsync(i => i.StripeInvoiceId == stripeInvoiceId && !i.IsDeleted, ct);
     }
 
+    /// <summary>Looks an invoice up by its human-readable number, within the caller's tenant.</summary>
     public async Task<Invoice?> GetByInvoiceNumberAsync(
         string invoiceNumber, CancellationToken ct = default)
     {
         return await _db.Invoices
-            .IgnoreQueryFilters()
             .FirstOrDefaultAsync(i => i.InvoiceNumber == invoiceNumber && !i.IsDeleted, ct);
     }
 
+    /// <summary>
+    /// Overdue invoices across all tenants.
+    /// <para>
+    /// SYSTEM PATH — filter bypass is intentional. This feeds the dunning job,
+    /// which runs on a timer with no authenticated principal and must see every
+    /// tenant. It takes no caller input. Never expose it through a controller.
+    /// </para>
+    /// </summary>
     public async Task<IReadOnlyList<Invoice>> GetOverdueInvoicesAsync(
         DateTime asOfUtc, CancellationToken ct = default)
     {
@@ -87,6 +127,9 @@ public class InvoiceRepository : IInvoiceRepository
         // the database auto-increment on SequenceNumber (IDENTITY/SERIAL/SEQUENCE).
         // After SaveChangesAsync, the DB-assigned SequenceNumber is the authoritative value.
         // Using MAX (not COUNT) prevents gaps when invoices are soft-deleted.
+        // SYSTEM PATH — the invoice number sequence is global, and this projects
+        // a single integer rather than any tenant's data, so the bypass leaks
+        // nothing beyond the platform-wide invoice count.
         var maxSeq = await _db.Invoices
             .IgnoreQueryFilters()
             .Select(i => (int?)i.SequenceNumber)
@@ -98,8 +141,10 @@ public class InvoiceRepository : IInvoiceRepository
     public async Task<(IReadOnlyList<Invoice> Items, int TotalCount)> GetPagedByTenantAsync(
         Guid? tenantId, string? status, int page, int pageSize, CancellationToken ct = default)
     {
+        // The global tenant filter applies here. Without it, omitting tenantId
+        // left `!IsDeleted` as the only predicate and this returned every
+        // tenant's invoices to any caller holding `invoices.view`.
         var query = _db.Invoices
-            .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(i => !i.IsDeleted);
 

@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
@@ -5,6 +6,7 @@ using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -18,6 +20,10 @@ public sealed class ResetPasswordWithOtpCommandHandler
     private readonly IUserRepository _userRepository;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IIdentityUnitOfWork _unitOfWork;
+    private readonly IRefreshTokenRepository _refreshTokenRepository;
+    private readonly IAccountRevocationCache _revocationCache;
+    private readonly IEmailSender _emailSender;
+    private readonly ILogger<ResetPasswordWithOtpCommandHandler> _logger;
     private readonly ILocalizer _l;
 
     public ResetPasswordWithOtpCommandHandler(
@@ -25,6 +31,10 @@ public sealed class ResetPasswordWithOtpCommandHandler
         IUserRepository userRepository,
         IPasswordHasher passwordHasher,
         IIdentityUnitOfWork unitOfWork,
+        IRefreshTokenRepository refreshTokenRepository,
+        IAccountRevocationCache revocationCache,
+        IEmailSender emailSender,
+        ILogger<ResetPasswordWithOtpCommandHandler> logger,
         ILocalizer localizer
     )
     {
@@ -32,6 +42,10 @@ public sealed class ResetPasswordWithOtpCommandHandler
         _userRepository = userRepository;
         _passwordHasher = passwordHasher;
         _unitOfWork = unitOfWork;
+        _refreshTokenRepository = refreshTokenRepository;
+        _revocationCache = revocationCache;
+        _emailSender = emailSender;
+        _logger = logger;
         _l = localizer;
     }
 
@@ -53,7 +67,7 @@ public sealed class ResetPasswordWithOtpCommandHandler
         }
 
         // Find user by email
-        var user = await _userRepository.GetByEmailAsync(request.Email, ct);
+        var user = await _userRepository.GetByEmailAsync(request.Email, ct: ct);
         if (user is null)
         {
             return Result.Failure(Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user")));
@@ -69,7 +83,43 @@ public sealed class ResetPasswordWithOtpCommandHandler
         user.FailedLoginAttempts = 0;
         user.LockoutEnd = null;
 
+        // OWASP ASVS V3.3.3: invalidate ALL active sessions after a successful password
+        // reset — mirrors AdminResetPasswordWithOtpCommandHandler. Password reset is the
+        // strongest signal of suspected compromise; existing refresh tokens must not
+        // survive it (SF-4).
+        await _refreshTokenRepository.RevokeAllForUserAsync(
+            user.Id,
+            "Password reset via OTP — all sessions revoked (OWASP V3.3.3)",
+            ct
+        );
+
         await _unitOfWork.SaveChangesAsync(ct);
+
+        // Revoking the refresh tokens alone doesn't touch any access token this user's
+        // devices already hold — it would otherwise stay valid for its full remaining
+        // lifetime. Mark the account so the next request with that token is rejected
+        // outright, mirroring RevokeSessionCommandHandler's use of the same cache.
+        _revocationCache.MarkRevoked(user.Id);
+
+        // Notify the account owner a password change happened. A failed notification must
+        // never fail the reset itself — same non-blocking try/catch used across this codebase's
+        // other password-change paths.
+        try
+        {
+            await _emailSender.ForRole(EmailSenderRole.Auth).SendTemplatedEmailAsync(
+                request.Email,
+                "PasswordChanged",
+                new Dictionary<string, string>
+                {
+                    { "UserName", user.FirstName ?? user.Username }
+                },
+                ct
+            );
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to send password-changed notification email");
+        }
 
         return Result.Success();
     }

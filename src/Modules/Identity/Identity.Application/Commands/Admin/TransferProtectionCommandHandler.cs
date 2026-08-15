@@ -46,17 +46,26 @@ public sealed class TransferProtectionCommandHandler : IRequestHandler<TransferP
     public async Task<Result> Handle(TransferProtectionCommand request, CancellationToken ct)
     {
         // Decrypt ID
-        var toId = _idEncryption.Decrypt(request.ToAdminId);
+        var toIdDecrypted = _idEncryption.TryDecrypt(request.ToAdminId);
 
-        if (toId == Guid.Empty)
+        if (toIdDecrypted is null || toIdDecrypted == Guid.Empty)
             return Error.Validation(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("admin") }]
             );
+        var toId = toIdDecrypted.Value;
 
         // Load target admin
         var toAdmin = await _adminRepository.GetByIdIgnoreFiltersAsync(toId, ct);
         if (toAdmin == null)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+
+        // GetByIdIgnoreFiltersAsync bypasses the tenant filter — without this check, any admin
+        // holding the ordinary admins.update permission could make an arbitrary admin in an
+        // arbitrary OTHER tenant the new protected guardian of that tenant. Mirrors
+        // TransferAdminCommandHandler's "Security: Prevent accessing admins from other tenants"
+        // check. See SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-8.
+        if (_currentUser.TenantId.HasValue && toAdmin.TenantId != _currentUser.TenantId)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 
         // Load the currently protected admin for this tenant scope

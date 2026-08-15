@@ -9,8 +9,19 @@ using Plugins.Domain.Interfaces;
 namespace Plugins.Infrastructure.PluginHost;
 
 /// <summary>
-/// Manages Tier 1 (certified/internal) plugin lifecycle.
-/// Tier 1 plugins run in-process and register their services via IPluginStartup.
+/// Manages Tier 1 (certified/internal) plugin installation lifecycle records
+/// (install/uninstall/activate/deactivate/upgrade of the <see cref="PluginInstallation"/> row).
+///
+/// <para>
+/// <b>Not yet implemented:</b> Tier 1 plugins are documented elsewhere as running in-process
+/// and registering their services via <c>IPluginStartup</c>, but no such in-process execution
+/// exists today -- there is no <c>Assembly.Load</c>/<c>AssemblyLoadContext</c>-based loading or
+/// reflection-driven service registration anywhere in this codebase, and this class never reads
+/// <c>IPluginStartup</c>. This host currently only manages the lifecycle row; it does not load,
+/// start, or execute any plugin code. Registered in DI (<c>IPluginHost</c>) but never actually
+/// resolved/injected anywhere else -- every command handler that touches installations goes
+/// straight to <see cref="Plugins.Domain.Interfaces.IPluginInstallationRepository"/> instead.
+/// </para>
 /// </summary>
 public sealed class Tier1PluginHost(
     IPluginDefinitionRepository pluginRepo,

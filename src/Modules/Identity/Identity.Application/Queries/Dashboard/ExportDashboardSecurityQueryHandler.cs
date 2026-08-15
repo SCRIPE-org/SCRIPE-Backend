@@ -8,7 +8,7 @@ namespace Identity.Application.Queries.Dashboard;
 
 
 /// <summary>
-/// Handler for ExportDashboardSecurityQuery â€” focuses on security events, blocked IPs, and threats.
+/// Handler for ExportDashboardSecurityQuery — focuses on security events, blocked IPs, and threats.
 /// </summary>
 public sealed class ExportDashboardSecurityQueryHandler
     : IRequestHandler<ExportDashboardSecurityQuery, Result<ExportResult>>
@@ -55,7 +55,7 @@ public sealed class ExportDashboardSecurityQueryHandler
         var format = (request.Format ?? "csv").ToLowerInvariant();
         if (format is not ("csv" or "excel" or "pdf"))
             return Result.Failure<ExportResult>(
-                new Error("Export.InvalidFormat", "Format must be 'csv', 'excel', or 'pdf'.")
+                Error.Validation("Export.InvalidFormat", "Format must be 'csv', 'excel', or 'pdf'.")
             );
 
         var tenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("security.view", ct);

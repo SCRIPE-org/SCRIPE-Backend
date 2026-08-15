@@ -1,3 +1,4 @@
+using Core.Application.Common;
 using Plugins.Domain.Enums;
 using AstraFlow.Mediator;
 
@@ -26,4 +27,7 @@ public sealed record RegisterPluginDefinitionCommand(
     string? FrontendUrl,
     string? WebhookUrl,
     Guid? DeveloperTenantId
-) : ICommand<Guid>;
+) : ICommand<Guid>, IRequireFeature
+{
+    public string RequiredFeatureName => "Plugins.Enabled";
+}

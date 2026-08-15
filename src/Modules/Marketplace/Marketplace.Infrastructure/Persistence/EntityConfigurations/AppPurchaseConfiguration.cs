@@ -14,7 +14,6 @@ public class AppPurchaseConfiguration : IEntityTypeConfiguration<AppPurchase>
     /// <summary>Configures the AppPurchase table schema, constraints, and FK relationship.</summary>
     public void Configure(EntityTypeBuilder<AppPurchase> builder)
     {
-        builder.ToTable("AppPurchases");
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.AmountPaid).HasPrecision(18, 4);

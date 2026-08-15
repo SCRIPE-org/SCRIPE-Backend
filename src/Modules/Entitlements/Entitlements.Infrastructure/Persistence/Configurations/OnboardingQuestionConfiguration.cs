@@ -12,7 +12,6 @@ public class OnboardingQuestionConfiguration : IEntityTypeConfiguration<Onboardi
 {
     public void Configure(EntityTypeBuilder<OnboardingQuestion> builder)
     {
-        builder.ToTable("OnboardingQuestions");
         builder.HasKey(q => q.Id);
 
         builder.Property(q => q.Key).IsRequired().HasMaxLength(100);

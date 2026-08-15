@@ -104,6 +104,22 @@ public class Admin : AggregateRoot<Guid>
     /// </summary>
     public DateTime? MagicLinkTokenExpiry { get; set; }
 
+    /// <summary>
+    /// SHA256 hash of the one-time password-reset magic-link token (AdminRequestPasswordResetCommandHandler's
+    /// "magic-link" delivery method). Null = no pending reset link or already consumed.
+    /// 10-minute TTL; single-use; stored as hash only — the raw token is never persisted, mirroring
+    /// MagicLinkTokenHash. Deliberately separate from the shared OtpCode table used by the "otp"
+    /// delivery method: embedding that 6-digit, human-typeable code in a URL is the exact weakness
+    /// this field replaces for the magic-link path (leaks via browser history / Referer / proxy logs).
+    /// </summary>
+    [MaxLength(64)]
+    public string? PasswordResetTokenHash { get; set; }
+
+    /// <summary>
+    /// Expiry UTC for the password-reset magic-link token (10 min from generation).
+    /// </summary>
+    public DateTime? PasswordResetTokenExpiry { get; set; }
+
     public DateTime? LastLoginAt { get; set; }
 
     public int FailedLoginAttempts { get; set; }

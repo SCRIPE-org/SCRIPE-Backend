@@ -1,14 +1,13 @@
-using Entitlements.Application.Commands.Commissions.RetryCommissionInvoiceCharge;
-using Entitlements.Application.Commands.Commissions.WaiveCommissionInvoice;
-using Entitlements.Application.Queries.Commissions.GetCommissionInvoices;
+using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
-
+using Entitlements.Application.Commands.Commissions.RetryCommissionInvoiceCharge;
+using Entitlements.Application.Commands.Commissions.WaiveCommissionInvoice;
 using Entitlements.Application.DTOs;
-
-using AstraFlow.Mediator;
+using Entitlements.Application.Queries.Commissions.GetCommissionInvoices;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -48,7 +47,8 @@ public class CommissionInvoicesController : ControllerBase
         [FromQuery] string? status = null,
         [FromQuery] DateTime? fromDate = null,
         [FromQuery] DateTime? toDate = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         pageSize = Math.Min(pageSize, 100);
         page = Math.Max(page, 1);
@@ -57,9 +57,11 @@ public class CommissionInvoicesController : ControllerBase
             return BadRequest(new { error = "Date range must not exceed 1 year." });
 
         var result = await _mediator.Send(
-            new GetCommissionInvoicesQuery(tenantId, page, pageSize, status, fromDate, toDate), ct);
+            new GetCommissionInvoicesQuery(tenantId, page, pageSize, status, fromDate, toDate),
+            ct
+        );
 
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -70,15 +72,16 @@ public class CommissionInvoicesController : ControllerBase
     [AdminOnly]
     [PermissionRequired("commissions.manage")]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> RetryCharge(string id, CancellationToken ct = default)
     {
         var result = await _mediator.Send(new RetryCommissionInvoiceChargeCommand(id), ct);
 
         return result.IsSuccess
             ? Ok(new { message = "Invoice marked for retry." })
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -90,20 +93,25 @@ public class CommissionInvoicesController : ControllerBase
     [PermissionRequired("commissions.waive")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> WaiveInvoice(
         string id,
         [FromBody] WaiveInvoiceRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         if (request == null || string.IsNullOrWhiteSpace(request.Reason))
             return BadRequest(new { error = "Reason is required to waive an invoice." });
 
-        var result = await _mediator.Send(new WaiveCommissionInvoiceCommand(id, request.Reason), ct);
+        var result = await _mediator.Send(
+            new WaiveCommissionInvoiceCommand(id, request.Reason),
+            ct
+        );
 
         return result.IsSuccess
             ? Ok(new { message = "Invoice waived successfully." })
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 }
 

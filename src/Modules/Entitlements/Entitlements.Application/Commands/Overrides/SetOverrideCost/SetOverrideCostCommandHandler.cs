@@ -43,9 +43,10 @@ public sealed class SetOverrideCostCommandHandler : IRequestHandler<SetOverrideC
 
     public async Task<Result> Handle(SetOverrideCostCommand request, CancellationToken ct)
     {
-        var overrideId = _idEncryption.Decrypt(request.OverrideId);
-        if (overrideId == Guid.Empty)
+        var decryptedOverrideId = _idEncryption.TryDecrypt(request.OverrideId);
+        if (decryptedOverrideId is null || decryptedOverrideId == Guid.Empty)
             return Error.NotFound(ErrorCodes.InvalidId, "Invalid override ID.");
+        var overrideId = decryptedOverrideId.Value;
 
         var existing = await _costRepo.GetByOverrideIdAsync(overrideId, ct);
 

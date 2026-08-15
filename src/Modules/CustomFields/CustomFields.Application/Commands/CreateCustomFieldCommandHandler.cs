@@ -1,0 +1,164 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using AstraFlow.Mediator;
+using CustomFields.Application.Abstractions;
+using CustomFields.Domain.Enums;
+using CustomFields.Domain.Interfaces;
+using Microsoft.EntityFrameworkCore;
+
+namespace CustomFields.Application.Commands;
+
+using Entity = CustomFields.Domain.Entities.CustomField;
+
+/// <summary>
+/// Handler for <see cref="CreateCustomFieldCommand"/>. Validates the target
+/// entity-type key against the cross-module registry, enforces per-(tenant,
+/// entity-type,key) uniqueness, and stamps the current tenant.
+/// </summary>
+public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCustomFieldCommand, Result<string>>
+{
+    private readonly ICustomFieldRepository _repository;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly ICustomFieldsUnitOfWork _unitOfWork;
+    private readonly IEntityTypeRegistry _entityTypes;
+    private readonly ICurrentUser _currentUser;
+    private readonly ILocalizer _l;
+    private readonly IFeatureChecker _featureChecker;
+
+    public CreateCustomFieldCommandHandler(
+        ICustomFieldRepository repository,
+        IIdEncryptionService idEncryption,
+        ICustomFieldsUnitOfWork unitOfWork,
+        IEntityTypeRegistry entityTypes,
+        ICurrentUser currentUser,
+        ILocalizer localizer,
+        IFeatureChecker featureChecker)
+    {
+        _repository = repository;
+        _idEncryption = idEncryption;
+        _unitOfWork = unitOfWork;
+        _entityTypes = entityTypes;
+        _currentUser = currentUser;
+        _l = localizer;
+        _featureChecker = featureChecker;
+    }
+
+    public async Task<Result<string>> Handle(CreateCustomFieldCommand request, CancellationToken ct)
+    {
+        // The entity-type key must be a registered, valid cross-module key -- checked
+        // before the quota below so an unknown key fails with the right error instead
+        // of a quota message that has nothing to do with the actual problem.
+        if (!_entityTypes.IsRegistered(request.EntityTypeKey))
+        {
+            return Error.Validation(
+                ErrorCodes.InvalidFormat,
+                _l["customFields.unknownEntityType", new { key = request.EntityTypeKey }]);
+        }
+
+        // IsGlobal is a client-supplied override -- re-check server-side authority
+        // before honoring it. Never trust the flag alone: a tenant-scoped caller
+        // sending IsGlobal=true is either a stale UI or a deliberate attempt to
+        // leak a definition into every other tenant, and the frontend's own gating
+        // (only ever rendering the control for a Super Admin) is not a security
+        // boundary on its own.
+        if (request.IsGlobal && !_currentUser.IsSuperAdmin)
+        {
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["customFields.globalRequiresSuperAdmin"]);
+        }
+
+        // Global definitions (TenantId == null) are inherited by every tenant and
+        // consume no single tenant's quota -- either because there's no ambient
+        // tenant to begin with (platform context, the pre-existing CF7 behavior),
+        // or because a Super Admin explicitly requested Global despite currently
+        // being inside a specific tenant's context (X-Tenant-Context). Resolved
+        // once here so the quota check below and the entity construction further
+        // down can't drift against each other.
+        var resolvedTenantId = request.IsGlobal ? null : _currentUser.TenantId;
+
+        if (resolvedTenantId is { } tenantId)
+        {
+            var maxFields = await _featureChecker.GetLimitAsync(tenantId, "CustomFields.Fields.MaxPerTenant", ct);
+            if (maxFields >= 0)
+            {
+                var currentCount = await _repository.CountAsync(x => x.TenantId == tenantId && !x.IsDeleted, ct);
+                if (currentCount >= maxFields)
+                {
+                    return Error.Validation(ErrorCodes.ValidationFailed, $"Maximum custom fields limit reached ({maxFields}).");
+                }
+            }
+        }
+
+        // Select fields must ship their allowed options; non-Select fields must not.
+        var optionsError = ValidateOptions(request.ValueType, request.Options);
+        if (optionsError is not null)
+        {
+            return optionsError;
+        }
+
+        // Uniqueness is scoped per (tenant, entity-type, key) — tenant applied by the DbContext filter.
+        if (await _repository.KeyExistsAsync(request.EntityTypeKey, request.Key, null, ct))
+        {
+            return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("customField"));
+        }
+
+        var entity = new Entity
+        {
+            Id = Guid.NewGuid(),
+            TenantId = resolvedTenantId,
+            EntityTypeKey = request.EntityTypeKey,
+            Key = request.Key,
+            LabelEn = request.LabelEn,
+            LabelAr = request.LabelAr,
+            PlaceholderEn = request.PlaceholderEn,
+            PlaceholderAr = request.PlaceholderAr,
+            ValueType = request.ValueType,
+            IsRequired = request.IsRequired,
+            Options = request.ValueType == CustomFieldValueType.Select ? request.Options : null,
+            SortOrder = request.SortOrder,
+            IsActive = true,
+        };
+
+        await _repository.AddAsync(entity, ct);
+
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException dbEx)
+            when (dbEx.InnerException?.Message.Contains("UNIQUE", StringComparison.OrdinalIgnoreCase) == true
+               || dbEx.InnerException?.Message.Contains("duplicate", StringComparison.OrdinalIgnoreCase) == true
+               || dbEx.InnerException?.Message.Contains("unique constraint", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            // The KeyExistsAsync pre-check above is TOCTOU-vulnerable: two concurrent
+            // Creates for the same (tenant, entityType, key) can both pass it, then race
+            // on SaveChangesAsync. The loser hits the DB-level unique index
+            // (CustomFieldConfiguration.cs) instead of the pre-check, so it must be
+            // caught here too -- same pattern as CreateTenantCommandHandler.cs.
+            return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("customField"));
+        }
+
+        return _idEncryption.Encrypt(entity.Id);
+    }
+
+    private Result<string>? ValidateOptions(CustomFieldValueType valueType, string? options)
+    {
+        var hasOptions = !string.IsNullOrWhiteSpace(options);
+
+        if (valueType == CustomFieldValueType.Select && !hasOptions)
+        {
+            return Error.Validation(
+                ErrorCodes.Required,
+                _l["customFields.optionsRequired"]);
+        }
+
+        if (valueType != CustomFieldValueType.Select && hasOptions)
+        {
+            return Error.Validation(
+                ErrorCodes.InvalidFormat,
+                _l["customFields.optionsNotAllowed"]);
+        }
+
+        return null;
+    }
+}

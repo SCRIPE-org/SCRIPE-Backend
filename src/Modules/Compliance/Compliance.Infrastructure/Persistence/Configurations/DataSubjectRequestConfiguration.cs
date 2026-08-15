@@ -11,12 +11,11 @@ public class DataSubjectRequestConfiguration : IEntityTypeConfiguration<DataSubj
 {
     public void Configure(EntityTypeBuilder<DataSubjectRequest> builder)
     {
-        builder.ToTable("DataSubjectRequests");
-
         builder.Property(x => x.SubjectEmail).HasMaxLength(255).IsRequired();
         builder.Property(x => x.Resolution).HasMaxLength(1000);
         builder.Property(x => x.ExportFileUrl).HasMaxLength(500);
         builder.Property(x => x.RequesterNotes).HasMaxLength(1000);
+        builder.Property(x => x.ExportDataJson); // unbounded — provider-default large-text column
 
         builder.HasIndex(x => x.TenantId);
         builder.HasIndex(x => x.Status);

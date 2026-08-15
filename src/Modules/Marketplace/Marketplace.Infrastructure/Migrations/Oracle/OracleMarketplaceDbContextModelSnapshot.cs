@@ -26,23 +26,23 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
                 {
                     b.Property<Guid>("EventId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("EVENTID");
+                        .HasColumnName("EVENT_ID");
 
                     b.Property<string>("HandlerName")
                         .HasMaxLength(500)
                         .HasColumnType("VARCHAR2(500)")
-                        .HasColumnName("HANDLERNAME");
+                        .HasColumnName("HANDLER_NAME");
 
                     b.Property<DateTime>("ProcessedOn")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("PROCESSEDON");
+                        .HasColumnName("PROCESSED_ON");
 
                     b.HasKey("EventId", "HandlerName");
 
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_InboxMessages_ProcessedOn");
 
-                    b.ToTable("INBOXMESSAGES", null, t =>
+                    b.ToTable("INBOX_MESSAGES", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -66,15 +66,15 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime>("OccurredOn")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("OCCURREDON");
+                        .HasColumnName("OCCURRED_ON");
 
                     b.Property<DateTime?>("ProcessedOn")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("PROCESSEDON");
+                        .HasColumnName("PROCESSED_ON");
 
                     b.Property<int>("RetryCount")
                         .HasColumnType("NUMBER(10)")
-                        .HasColumnName("RETRYCOUNT");
+                        .HasColumnName("RETRY_COUNT");
 
                     b.Property<string>("Type")
                         .IsRequired()
@@ -87,7 +87,7 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("OUTBOXMESSAGES", null, t =>
+                    b.ToTable("OUTBOX_MESSAGES", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -102,19 +102,19 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("Description")
                         .IsRequired()
@@ -130,31 +130,31 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("NameAr")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("VARCHAR2(100)")
-                        .HasColumnName("NAMEAR");
+                        .HasColumnName("NAME_AR");
 
                     b.Property<string>("NameEn")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("VARCHAR2(100)")
-                        .HasColumnName("NAMEEN");
+                        .HasColumnName("NAME_EN");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -169,14 +169,14 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
 
                     b.Property<int>("SortOrder")
                         .HasColumnType("NUMBER(10)")
-                        .HasColumnName("SORTORDER");
+                        .HasColumnName("SORT_ORDER");
 
                     b.HasKey("Id");
 
                     b.HasIndex("Slug")
                         .IsUnique();
 
-                    b.ToTable("AppCategories", (string)null);
+                    b.ToTable("APP_CATEGORIES");
                 });
 
             modelBuilder.Entity("Marketplace.Domain.Entities.AppCategoryMapping", b =>
@@ -188,43 +188,43 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
 
                     b.Property<Guid>("AppCategoryId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("APPCATEGORYID");
+                        .HasColumnName("APP_CATEGORY_ID");
 
                     b.Property<Guid>("AppListingId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("APPLISTINGID");
+                        .HasColumnName("APP_LISTING_ID");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -238,7 +238,7 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
                     b.HasIndex("AppListingId", "AppCategoryId")
                         .IsUnique();
 
-                    b.ToTable("AppCategoryMappings", (string)null);
+                    b.ToTable("APP_CATEGORY_MAPPINGS");
                 });
 
             modelBuilder.Entity("Marketplace.Domain.Entities.AppInstallCount", b =>
@@ -250,15 +250,15 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
 
                     b.Property<Guid>("AppListingId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("APPLISTINGID");
+                        .HasColumnName("APP_LISTING_ID");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime>("Date")
                         .HasColumnType("TIMESTAMP")
@@ -266,31 +266,31 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<int>("NetInstalls")
                         .HasColumnType("NUMBER(10)")
-                        .HasColumnName("NETINSTALLS");
+                        .HasColumnName("NET_INSTALLS");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -299,13 +299,13 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
 
                     b.Property<int>("TotalActiveInstalls")
                         .HasColumnType("NUMBER(10)")
-                        .HasColumnName("TOTALACTIVEINSTALLS");
+                        .HasColumnName("TOTAL_ACTIVE_INSTALLS");
 
                     b.HasKey("Id");
 
                     b.HasIndex("AppListingId");
 
-                    b.ToTable("AppInstallCounts", (string)null);
+                    b.ToTable("APP_INSTALL_COUNTS");
                 });
 
             modelBuilder.Entity("Marketplace.Domain.Entities.AppListing", b =>
@@ -317,28 +317,28 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
 
                     b.Property<int>("ActiveInstalls")
                         .HasColumnType("NUMBER(10)")
-                        .HasColumnName("ACTIVEINSTALLS");
+                        .HasColumnName("ACTIVE_INSTALLS");
 
                     b.Property<decimal>("AverageRating")
                         .HasPrecision(3, 2)
                         .HasColumnType("DECIMAL(3,2)")
-                        .HasColumnName("AVERAGERATING");
+                        .HasColumnName("AVERAGE_RATING");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("Description")
                         .IsRequired()
@@ -348,37 +348,37 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
 
                     b.Property<Guid>("DeveloperProfileId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DEVELOPERPROFILEID");
+                        .HasColumnName("DEVELOPER_PROFILE_ID");
 
                     b.Property<string>("IconUrl")
                         .IsRequired()
                         .HasMaxLength(1000)
                         .HasColumnType("VARCHAR2(1000)")
-                        .HasColumnName("ICONURL");
+                        .HasColumnName("ICON_URL");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<bool>("IsFeatured")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISFEATURED");
+                        .HasColumnName("IS_FEATURED");
 
                     b.Property<bool>("IsPublished")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISPUBLISHED");
+                        .HasColumnName("IS_PUBLISHED");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -393,11 +393,11 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
 
                     b.Property<Guid>("PluginId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("PLUGINID");
+                        .HasColumnName("PLUGIN_ID");
 
                     b.Property<int>("ReviewCount")
                         .HasColumnType("NUMBER(10)")
-                        .HasColumnName("REVIEWCOUNT");
+                        .HasColumnName("REVIEW_COUNT");
 
                     b.Property<string>("Tagline")
                         .IsRequired()
@@ -407,7 +407,7 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
 
                     b.Property<int>("TotalInstalls")
                         .HasColumnType("NUMBER(10)")
-                        .HasColumnName("TOTALINSTALLS");
+                        .HasColumnName("TOTAL_INSTALLS");
 
                     b.Property<string>("Version")
                         .IsRequired()
@@ -417,7 +417,7 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("WithdrawalReason")
                         .HasColumnType("CLOB")
-                        .HasColumnName("WITHDRAWALREASON");
+                        .HasColumnName("WITHDRAWAL_REASON");
 
                     b.HasKey("Id");
 
@@ -426,7 +426,7 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
                     b.HasIndex("PluginId")
                         .IsUnique();
 
-                    b.ToTable("AppListings", (string)null);
+                    b.ToTable("APP_LISTINGS");
                 });
 
             modelBuilder.Entity("Marketplace.Domain.Entities.AppPricing", b =>
@@ -438,15 +438,15 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
 
                     b.Property<Guid>("AppListingId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("APPLISTINGID");
+                        .HasColumnName("APP_LISTING_ID");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<string>("Currency")
                         .IsRequired()
@@ -456,19 +456,19 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<string>("Model")
                         .IsRequired()
@@ -478,11 +478,11 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -496,14 +496,14 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
 
                     b.Property<int>("TrialDays")
                         .HasColumnType("NUMBER(10)")
-                        .HasColumnName("TRIALDAYS");
+                        .HasColumnName("TRIAL_DAYS");
 
                     b.HasKey("Id");
 
                     b.HasIndex("AppListingId")
                         .IsUnique();
 
-                    b.ToTable("AppPricings", (string)null);
+                    b.ToTable("APP_PRICINGS");
                 });
 
             modelBuilder.Entity("Marketplace.Domain.Entities.AppPurchase", b =>
@@ -516,19 +516,19 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
                     b.Property<decimal>("AmountPaid")
                         .HasPrecision(18, 4)
                         .HasColumnType("DECIMAL(18,4)")
-                        .HasColumnName("AMOUNTPAID");
+                        .HasColumnName("AMOUNT_PAID");
 
                     b.Property<Guid>("AppListingId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("APPLISTINGID");
+                        .HasColumnName("APP_LISTING_ID");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<string>("Currency")
                         .IsRequired()
@@ -538,27 +538,27 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -567,7 +567,7 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime>("PurchaseDate")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("PURCHASEDATE");
+                        .HasColumnName("PURCHASE_DATE");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -577,7 +577,7 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANTID");
+                        .HasColumnName("TENANT_ID");
 
                     b.HasKey("Id");
 
@@ -587,7 +587,7 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
                         .IsUnique()
                         .HasDatabaseName("IX_AppPurchases_TenantId_AppListingId");
 
-                    b.ToTable("AppPurchases", (string)null);
+                    b.ToTable("APP_PURCHASES");
                 });
 
             modelBuilder.Entity("Marketplace.Domain.Entities.AppReview", b =>
@@ -599,7 +599,7 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
 
                     b.Property<Guid>("AppListingId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("APPLISTINGID");
+                        .HasColumnName("APP_LISTING_ID");
 
                     b.Property<string>("Content")
                         .IsRequired()
@@ -609,35 +609,35 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -650,7 +650,7 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANTID");
+                        .HasColumnName("TENANT_ID");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -660,13 +660,13 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("USERID");
+                        .HasColumnName("USER_ID");
 
                     b.HasKey("Id");
 
                     b.HasIndex("AppListingId");
 
-                    b.ToTable("AppReviews", (string)null);
+                    b.ToTable("APP_REVIEWS");
                 });
 
             modelBuilder.Entity("Marketplace.Domain.Entities.AppReviewReply", b =>
@@ -678,7 +678,7 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
 
                     b.Property<Guid>("AppReviewId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("APPREVIEWID");
+                        .HasColumnName("APP_REVIEW_ID");
 
                     b.Property<string>("Content")
                         .IsRequired()
@@ -688,35 +688,35 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -728,7 +728,7 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
                     b.HasIndex("AppReviewId")
                         .IsUnique();
 
-                    b.ToTable("AppReviewReplies", (string)null);
+                    b.ToTable("APP_REVIEW_REPLIES");
                 });
 
             modelBuilder.Entity("Marketplace.Domain.Entities.AppReviewTask", b =>
@@ -740,27 +740,27 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
 
                     b.Property<Guid>("AppSubmissionId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("APPSUBMISSIONID");
+                        .HasColumnName("APP_SUBMISSION_ID");
 
                     b.Property<Guid?>("AssignedToUserId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("ASSIGNEDTOUSERID");
+                        .HasColumnName("ASSIGNED_TO_USER_ID");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("Feedback")
                         .IsRequired()
@@ -770,19 +770,19 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -800,7 +800,7 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
                     b.HasIndex("AppSubmissionId")
                         .IsUnique();
 
-                    b.ToTable("AppReviewTasks", (string)null);
+                    b.ToTable("APP_REVIEW_TASKS");
                 });
 
             modelBuilder.Entity("Marketplace.Domain.Entities.AppScreenshot", b =>
@@ -812,7 +812,7 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
 
                     b.Property<Guid>("AppListingId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("APPLISTINGID");
+                        .HasColumnName("APP_LISTING_ID");
 
                     b.Property<string>("Caption")
                         .IsRequired()
@@ -822,41 +822,41 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("ImageUrl")
                         .IsRequired()
                         .HasMaxLength(1000)
                         .HasColumnType("VARCHAR2(1000)")
-                        .HasColumnName("IMAGEURL");
+                        .HasColumnName("IMAGE_URL");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -865,13 +865,13 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
 
                     b.Property<int>("SortOrder")
                         .HasColumnType("NUMBER(10)")
-                        .HasColumnName("SORTORDER");
+                        .HasColumnName("SORT_ORDER");
 
                     b.HasKey("Id");
 
                     b.HasIndex("AppListingId");
 
-                    b.ToTable("AppScreenshots", (string)null);
+                    b.ToTable("APP_SCREENSHOTS");
                 });
 
             modelBuilder.Entity("Marketplace.Domain.Entities.AppSubmission", b =>
@@ -883,39 +883,39 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
 
                     b.Property<Guid>("AppListingId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("APPLISTINGID");
+                        .HasColumnName("APP_LISTING_ID");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(2000)
@@ -924,11 +924,11 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
 
                     b.Property<Guid>("PluginVersionId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("PLUGINVERSIONID");
+                        .HasColumnName("PLUGIN_VERSION_ID");
 
                     b.Property<DateTime?>("ReviewedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("REVIEWEDAT");
+                        .HasColumnName("REVIEWED_AT");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -938,13 +938,13 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime>("SubmittedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("SUBMITTEDAT");
+                        .HasColumnName("SUBMITTED_AT");
 
                     b.HasKey("Id");
 
                     b.HasIndex("AppListingId");
 
-                    b.ToTable("AppSubmissions", (string)null);
+                    b.ToTable("APP_SUBMISSIONS");
                 });
 
             modelBuilder.Entity("Marketplace.Domain.Entities.DeveloperPayout", b =>
@@ -959,13 +959,28 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
                         .HasColumnType("DECIMAL(18,4)")
                         .HasColumnName("AMOUNT");
 
+                    b.Property<decimal>("CommissionAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("DECIMAL(18,4)")
+                        .HasColumnName("COMMISSION_AMOUNT");
+
+                    b.Property<decimal>("CommissionRate")
+                        .HasPrecision(5, 4)
+                        .HasColumnType("DECIMAL(5,4)")
+                        .HasColumnName("COMMISSION_RATE");
+
+                    b.Property<Guid>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CONCURRENCY_STAMP");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<string>("Currency")
                         .IsRequired()
@@ -975,31 +990,36 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<Guid>("DeveloperProfileId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DEVELOPERPROFILEID");
+                        .HasColumnName("DEVELOPER_PROFILE_ID");
+
+                    b.Property<decimal>("GrossAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("DECIMAL(18,4)")
+                        .HasColumnName("GROSS_AMOUNT");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -1008,11 +1028,11 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime>("PeriodEnd")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("PERIODEND");
+                        .HasColumnName("PERIOD_END");
 
                     b.Property<DateTime>("PeriodStart")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("PERIODSTART");
+                        .HasColumnName("PERIOD_START");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -1024,13 +1044,13 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("VARCHAR2(100)")
-                        .HasColumnName("STRIPETRANSFERID");
+                        .HasColumnName("STRIPE_TRANSFER_ID");
 
                     b.HasKey("Id");
 
                     b.HasIndex("DeveloperProfileId");
 
-                    b.ToTable("DeveloperPayouts", (string)null);
+                    b.ToTable("DEVELOPER_PAYOUTS");
                 });
 
             modelBuilder.Entity("Marketplace.Domain.Entities.DeveloperProfile", b =>
@@ -1046,47 +1066,52 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(2000)")
                         .HasColumnName("BIO");
 
+                    b.Property<decimal?>("CommissionRateOverride")
+                        .HasPrecision(5, 4)
+                        .HasColumnType("DECIMAL(5,4)")
+                        .HasColumnName("COMMISSION_RATE_OVERRIDE");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("DeveloperName")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("VARCHAR2(200)")
-                        .HasColumnName("DEVELOPERNAME");
+                        .HasColumnName("DEVELOPER_NAME");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<bool>("IsVerified")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISVERIFIED");
+                        .HasColumnName("IS_VERIFIED");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -1097,17 +1122,17 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("VARCHAR2(100)")
-                        .HasColumnName("STRIPECONNECTACCOUNTID");
+                        .HasColumnName("STRIPE_CONNECT_ACCOUNT_ID");
 
                     b.Property<string>("SupportEmail")
                         .IsRequired()
                         .HasMaxLength(255)
                         .HasColumnType("VARCHAR2(255)")
-                        .HasColumnName("SUPPORTEMAIL");
+                        .HasColumnName("SUPPORT_EMAIL");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANTID");
+                        .HasColumnName("TENANT_ID");
 
                     b.Property<string>("Website")
                         .IsRequired()
@@ -1120,7 +1145,61 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
                     b.HasIndex("TenantId")
                         .IsUnique();
 
-                    b.ToTable("DeveloperProfiles", (string)null);
+                    b.ToTable("DEVELOPER_PROFILES");
+                });
+
+            modelBuilder.Entity("Marketplace.Domain.Entities.MarketplaceCommissionSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<decimal>("GlobalCommissionRate")
+                        .HasPrecision(5, 4)
+                        .HasColumnType("decimal(5,4)")
+                        .HasColumnName("GLOBAL_COMMISSION_RATE");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("MARKETPLACE_COMMISSION_SETTINGS");
                 });
 
             modelBuilder.Entity("Marketplace.Domain.Entities.AppCategoryMapping", b =>

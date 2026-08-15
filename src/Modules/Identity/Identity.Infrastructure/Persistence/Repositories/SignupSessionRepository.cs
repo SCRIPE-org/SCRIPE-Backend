@@ -38,10 +38,17 @@ public class SignupSessionRepository : ISignupSessionRepository
         => await _db.SignupSessions
             .FirstOrDefaultAsync(s => s.ActiveCheckoutSessionId == stripeCheckoutSessionId, ct);
 
+    // IgnoreQueryFilters: these three queries back hourly reaper/cleanup jobs that run in a
+    // background DI scope with no HttpContext. ICurrentUser.TenantId always resolves to null
+    // there, so IdentityDbContext's tenant global filter would otherwise silently restrict
+    // results to TenantId == null sessions only, missing every real tenant's stale/terminal
+    // signup sessions. These sweeps are intentionally system-wide across all tenants.
+
     public async Task<IReadOnlyList<SignupSession>> GetStaleAwaitingPaymentAsync(
         DateTime olderThan, CancellationToken ct = default)
     {
         return await _db.SignupSessions
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(s => s.Status == SignupSessionStatus.AwaitingPayment && s.CreatedAt < olderThan)
             .ToListAsync(ct);
@@ -51,6 +58,7 @@ public class SignupSessionRepository : ISignupSessionRepository
         SignupSessionStatus status, DateTime olderThan, CancellationToken ct = default)
     {
         return await _db.SignupSessions
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(s => s.Status == status && s.CreatedAt < olderThan)
             .ToListAsync(ct);
@@ -67,6 +75,7 @@ public class SignupSessionRepository : ISignupSessionRepository
         };
 
         return await _db.SignupSessions
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(s => terminalStatuses.Contains(s.Status) && s.CreatedAt < olderThan)
             .ToListAsync(ct);

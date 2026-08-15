@@ -45,7 +45,7 @@ public class OidcClientController : ControllerBase
     {
         var result = await _mediator.Send(new GetEnabledIdentityProvidersQuery(tenantId, IsAdminFlow: true, mode), ct);
         if (!result.IsSuccess)
-            return BadRequest(result.Error);
+            return this.ErrorResult(result.Error);
         return Ok(result.Value);
     }
 
@@ -63,7 +63,7 @@ public class OidcClientController : ControllerBase
     {
         var result = await _mediator.Send(new GetEnabledIdentityProvidersQuery(tenantId, IsAdminFlow: false, mode), ct);
         if (!result.IsSuccess)
-            return BadRequest(result.Error);
+            return this.ErrorResult(result.Error);
         return Ok(result.Value);
     }
 
@@ -74,7 +74,7 @@ public class OidcClientController : ControllerBase
     [HttpPost("challenge")]
     [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Challenge([FromBody] OidcChallengeRequest request, CancellationToken ct)
     {
         var callbackUrl = request.RedirectUri
@@ -82,7 +82,7 @@ public class OidcClientController : ControllerBase
 
         var result = await _mediator.Send(new InitiateOidcChallengeCommand(request.ProviderId, callbackUrl), ct);
         if (!result.IsSuccess)
-            return BadRequest(result.Error);
+            return this.ErrorResult(result.Error);
 
         return Ok(new
         {
@@ -99,7 +99,7 @@ public class OidcClientController : ControllerBase
     [HttpPost("callback")]
     [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Callback([FromBody] OidcCallbackRequest request, CancellationToken ct)
     {
@@ -117,7 +117,7 @@ public class OidcClientController : ControllerBase
         ), ct);
 
         if (!result.IsSuccess)
-            return BadRequest(result.Error);
+            return this.ErrorResult(result.Error);
 
         var authResult = result.Value;
         if (authResult.NoLinkedAccount)
@@ -169,7 +169,7 @@ public class OidcClientController : ControllerBase
     [HttpPost("complete-workspace-selection")]
     [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> CompleteWorkspaceSelection([FromBody] OidcWorkspaceSelectionRequest request, CancellationToken ct)
     {
         var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
@@ -181,7 +181,7 @@ public class OidcClientController : ControllerBase
         ), ct);
 
         if (!result.IsSuccess)
-            return BadRequest(result.Error);
+            return this.ErrorResult(result.Error);
 
         var authResult = result.Value;
         return Ok(new

@@ -163,58 +163,37 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                         Route: "/tenants",
                         Icon: "Building2",
                         SortOrder: 6,
-                        Resource: "tenants"
+                        Resource: "tenants",
+                        // The tenant list/management screen is platform-management by
+                        // nature -- GetTenantsQueryHandler filters by an explicit
+                        // ParentTenantId param and permission-scoped accessible-tenant-ids,
+                        // never by "current drilled-into tenant" the way tenant-scoped
+                        // screens do. A SuperAdmin drilled into Tenant A should not see the
+                        // global tenant list in that tenant's nav.
+                        RequiresPlatformContext: true
                     ),
                 }.AsReadOnly()
             ),
             // ═══════════════════════════════════════════════════
-            //  GROUP 5: Messaging
-            //  NOTE: SortOrder 5 — leaves 3 & 4 for Entitlements/Payments
+            //  GROUP 10: Media Library
             // ═══════════════════════════════════════════════════
             new(
-                Slug: "messaging-group",
-                NameEn: "Messaging",
-                NameAr: "الرسائل",
-                Icon: "Mail",
-                SortOrder: 5,
+                Slug: "media-group",
+                NameEn: "Media Library",
+                NameAr: "مكتبة الوسائط",
+                Icon: "FolderTree",
+                SortOrder: 10,
                 Children: new List<MenuItemDefinition>
                 {
                     new(
-                        Slug: "email-composer",
-                        NameEn: "Email Composer",
-                        NameAr: "محرر البريد الإلكتروني",
-                        Route: "/messaging/email-composer",
-                        Icon: "Mail",
+                        Slug: "media",
+                        NameEn: "Media Library",
+                        NameAr: "مكتبة الوسائط",
+                        Route: "/media",
+                        Icon: "FolderTree",
                         SortOrder: 1,
-                        Resource: "emails"
-                    ),
-                    new(
-                        Slug: "notifications-page",
-                        NameEn: "Notification Sender",
-                        NameAr: "مُرسل الإشعارات",
-                        Route: "/messaging/notifications",
-                        Icon: "Bell",
-                        SortOrder: 2,
-                        Resource: "notifications"
-                    ),
-                    new(
-                        Slug: "message-templates",
-                        NameEn: "Message Templates",
-                        NameAr: "قوالب الرسائل",
-                        Route: "/messaging/templates",
-                        Icon: "FileText",
-                        SortOrder: 3,
-                        Resource: "message_templates"
-                    ),
-                    new(
-                        Slug: "webhooks",
-                        NameEn: "Webhooks",
-                        NameAr: "الويب هوك",
-                        Route: "/messaging/webhooks",
-                        Icon: "Webhook",
-                        SortOrder: 4,
-                        Resource: "webhooks"
-                    ),
+                        Resource: "media"
+                    )
                 }.AsReadOnly()
             ),
             // ═══════════════════════════════════════════════════
@@ -313,7 +292,16 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                 NameAr: "حسابي",
                 Icon: "Wallet",
                 SortOrder: 8,
-                RequiresTenantContext: true,
+                // No RequiresTenantContext here (deliberately, not an oversight): every
+                // admin -- tenant or platform, no tenant context or drilled-in -- has their
+                // own profile/sessions/notifications to manage. The 9 genuinely tenant-only
+                // billing self-service children below (my-subscription, tenant-plans, etc.)
+                // are each individually flagged RequiresTenantContext, so removing it from
+                // this group header only changes visibility for profile/my-sessions/
+                // notifications, which had no flag of their own and relied entirely on the
+                // parent's (until now, this made them wrongly invisible to a SuperAdmin
+                // with no tenant context, AND created a menu-tree-vs-route-list divergence
+                // since the flat route handler doesn't cascade a parent's flag to children).
                 Children: new List<MenuItemDefinition>
                 {
                     new(
@@ -324,24 +312,6 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                         Icon: "User",
                         SortOrder: 1,
                         Resource: "profile"
-                    ),
-                    new(
-                        Slug: "my-sessions",
-                        NameEn: "Sessions",
-                        NameAr: "الجلسات",
-                        Route: "/profile/sessions",
-                        Icon: "MonitorSmartphone",
-                        SortOrder: 2,
-                        Resource: "profile"
-                    ),
-                    new(
-                        Slug: "notifications",
-                        NameEn: "Notifications",
-                        NameAr: "الإشعارات",
-                        Route: "/profile/notifications",
-                        Icon: "Bell",
-                        SortOrder: 3,
-                        Resource: "notifications"
                     ),
                     new(
                         Slug: "my-subscription",
@@ -420,6 +390,15 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                         Icon: "Building",
                         SortOrder: 11,
                         Resource: "tenant_settings",
+                        RequiresTenantContext: true
+                    ),
+                    new(
+                        Slug: "my-plan",
+                        NameEn: "My Plan",
+                        NameAr: "خطتي",
+                        Route: "/my-plan",
+                        Icon: "BadgeCheck",
+                        SortOrder: 12,
                         RequiresTenantContext: true
                     ),
                 }.AsReadOnly()

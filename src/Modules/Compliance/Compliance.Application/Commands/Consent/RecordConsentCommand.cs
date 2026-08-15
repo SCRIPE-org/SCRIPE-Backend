@@ -18,4 +18,7 @@ public sealed record RecordConsentCommand(
     string? IpAddress,
     string? UserAgent,
     string CollectionMethod
-) : ICommand;
+) : ICommand, IRequireFeature
+{
+    public string RequiredFeatureName => "Compliance.Enabled";
+}

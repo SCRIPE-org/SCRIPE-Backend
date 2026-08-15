@@ -84,10 +84,13 @@ public sealed class AssignEditionSelfServiceCommandHandler(
                 "This edition requires a sales conversation. Use POST /auth/signup/contact-sales.");
 
         // ── TRIAL / CHECKOUT: PendingPayment subscription + hosted checkout ──
-        var tenantId = idEncryption.Decrypt(request.TenantId);
-        var editionId = idEncryption.Decrypt(request.EditionId);
-        if (tenantId == Guid.Empty || editionId == Guid.Empty)
+        var decryptedTenantId = idEncryption.TryDecrypt(request.TenantId);
+        var decryptedEditionId = idEncryption.TryDecrypt(request.EditionId);
+        if (decryptedTenantId is null || decryptedTenantId == Guid.Empty ||
+            decryptedEditionId is null || decryptedEditionId == Guid.Empty)
             return Error.NotFound(ErrorCodes.InvalidId, "Invalid tenant or edition ID.");
+        var tenantId = decryptedTenantId.Value;
+        var editionId = decryptedEditionId.Value;
 
         var edition = await editionRepo.GetByIdAsync(editionId, ct);
         if (edition == null || edition.IsDeleted || edition.IsRetired)

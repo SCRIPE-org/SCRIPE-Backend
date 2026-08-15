@@ -7,7 +7,6 @@ namespace Core.Application.Abstractions;
 /// Default implementation (NoOpFeatureChecker) returns true/unlimited for all checks,
 /// so the system works identically when the Entitlements module is not deployed.
 ///
-/// NOTE: This is separate from IFeatureFlagService, which handles config-based feature flags
 /// (e.g., appsettings.json toggles for menu items). IFeatureChecker is for Edition-driven
 /// business feature gating evaluated at runtime via TenantSubscription → Edition → EditionFeature.
 /// </summary>

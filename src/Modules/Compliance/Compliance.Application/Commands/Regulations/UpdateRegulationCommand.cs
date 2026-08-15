@@ -18,9 +18,10 @@ public sealed record UpdateRegulationCommand(
     string? DefaultRetentionJson,
     string? ReferenceUrl,
     bool IsActive
-) : ICommand, IInvalidatesCache
+) : ICommand, IInvalidatesCache, IRequireFeature
 {
     public byte[]? RowVersion { get; set; }
 
     public string[] CachePrefixesToInvalidate => ["Regulation:"];
+    public string RequiredFeatureName => "Compliance.Enabled";
 }

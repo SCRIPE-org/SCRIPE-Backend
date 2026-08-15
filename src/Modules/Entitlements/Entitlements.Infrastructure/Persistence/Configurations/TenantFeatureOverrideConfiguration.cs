@@ -12,7 +12,6 @@ public class TenantFeatureOverrideConfiguration : IEntityTypeConfiguration<Tenan
 {
     public void Configure(EntityTypeBuilder<TenantFeatureOverride> builder)
     {
-        builder.ToTable("TenantFeatureOverrides");
         builder.HasKey(o => o.Id);
 
         builder.Property(o => o.Value).IsRequired().HasMaxLength(500);

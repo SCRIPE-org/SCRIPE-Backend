@@ -66,7 +66,7 @@ public sealed class RequestMagicLinkLoginCommandHandler
         Guid? tenantId = null;
         if (!string.IsNullOrWhiteSpace(request.TenantId))
         {
-            tenantId = _idEncryption.Decrypt(request.TenantId);
+            tenantId = _idEncryption.TryDecrypt(request.TenantId);
             if (tenantId == Guid.Empty) tenantId = null;
         }
 

@@ -9,8 +9,6 @@ public class PluginDefinitionConfiguration : IEntityTypeConfiguration<PluginDefi
 {
     public void Configure(EntityTypeBuilder<PluginDefinition> builder)
     {
-        builder.ToTable("PluginDefinitions");
-
         builder.Property(x => x.Key).HasMaxLength(200).IsRequired();
         builder.Property(x => x.Name).HasMaxLength(200).IsRequired();
         builder.Property(x => x.NameAr).HasMaxLength(200).IsRequired();

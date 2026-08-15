@@ -57,9 +57,19 @@ public sealed class GetAvailablePermissionsForTenantCreationQueryHandler
         if (!string.IsNullOrEmpty(request.ParentTenantId))
         {
             // Creating child of specific parent - use parent's permissions
-            var parentId = _idEncryption.Decrypt(request.ParentTenantId);
+            var parentIdDecrypted = _idEncryption.TryDecrypt(request.ParentTenantId);
+            if (parentIdDecrypted is null)
+            {
+                return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("tenant") }]);
+            }
+            var parentId = parentIdDecrypted.Value;
             var parent = await _tenantRepository.GetByIdAsync(parentId, cancellationToken);
             if (parent == null)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+            }
+
+            if (!_currentUser.CanAccessTenant(parentId))
             {
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
             }

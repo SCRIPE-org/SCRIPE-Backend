@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Emails;
 using Core.Application.Localization;
+using Core.Infrastructure.Services;
 using AstraFlow.Mediator;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Leads.SubmitContactSalesLead;
@@ -9,6 +10,7 @@ using Entitlements.Domain.Interfaces;
 using FluentAssertions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using NSubstitute;
 
 namespace Entitlements.Application.Tests;
@@ -257,6 +259,58 @@ public sealed class SubmitContactSalesLeadCommandHandlerTests
             l.ContactName == "Jane Smith" &&
             l.Email == "jane@janecorp.com" &&
             l.ParentLeadId == existingParentLeadId
+        ), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_EditionKeyIsPlainTextName_FallsBackToNameSearch_DoesNotThrow()
+    {
+        // EditionKey here is a plain-text edition name, not a valid encrypted ID.
+        // Regression: the handler used to call the throwing Decrypt() on it, which
+        // threw on every plain-text key instead of falling back to the name search.
+        // Uses the REAL IdEncryptionService so the throw would actually reproduce.
+        var realIdEncryption = new IdEncryptionService(Options.Create(new IdEncryptionOptions()));
+        var handler = new SubmitContactSalesLeadCommandHandler(
+            _leadRepository,
+            _editionRepository,
+            _activityRepository,
+            _unitOfWork,
+            realIdEncryption,
+            _emailSender,
+            _urlResolver,
+            _configuration,
+            _localizer,
+            _tenantInfoResolver,
+            _logger);
+
+        var command = new SubmitContactSalesLeadCommand(
+            ContactName: "John Doe",
+            CompanyName: "Acme Corp",
+            Email: "john@acme.com",
+            Phone: null,
+            EditionKey: "general-pro",
+            Message: null,
+            BusinessType: null,
+            TeamSize: null,
+            PrimaryPriority: null
+        );
+
+        _tenantInfoResolver.GetByCodeAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns((TenantBasicInfo)null!);
+        _tenantInfoResolver.SearchAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<TenantBasicInfo>());
+        _leadRepository.FindActiveLeadByCompanyAsync("Acme Corp", Arg.Any<CancellationToken>())
+            .Returns((PlatformLead)null!);
+        _editionRepository.GetPagedAsync(
+                Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<bool>(),
+                Arg.Any<Guid?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(((IReadOnlyList<Edition>)new List<Edition>(), 0));
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        await _leadRepository.Received(1).AddAsync(Arg.Is<PlatformLead>(l =>
+            l.EditionKey == "general-pro"
         ), Arg.Any<CancellationToken>());
     }
 }

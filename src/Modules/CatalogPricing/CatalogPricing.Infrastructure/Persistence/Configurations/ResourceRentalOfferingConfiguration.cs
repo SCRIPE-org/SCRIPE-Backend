@@ -1,0 +1,32 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using CatalogPricing.Domain.Entities;
+
+namespace CatalogPricing.Infrastructure.Persistence.Configurations;
+
+public class ResourceRentalOfferingConfiguration : IEntityTypeConfiguration<ResourceRentalOffering>
+{
+    public void Configure(EntityTypeBuilder<ResourceRentalOffering> builder)
+    {
+        builder.HasKey(e => e.Id);
+
+        builder.HasIndex(e => e.TenantId);
+
+        builder.Property(e => e.OfferingId).IsRequired();
+        builder.HasOne<Offering>()
+            .WithMany()
+            .HasForeignKey(e => e.OfferingId)
+            .OnDelete(DeleteBehavior.Restrict);
+        // 1:1 specialization of Offering.
+        builder.HasIndex(e => new { e.TenantId, e.OfferingId }).IsUnique();
+
+        // Cross-module id (ResourceSchedulingBooking.SchedulableResource) — indexed, never FK'd
+        // (AGENTS.md §6.1: no cross-module EF navigation/FK).
+        builder.Property(e => e.ResourceId).IsRequired();
+        builder.HasIndex(e => e.ResourceId);
+
+        builder.Property(e => e.MinDurationMinutes).IsRequired(false);
+        builder.Property(e => e.MaxDurationMinutes).IsRequired(false);
+        builder.Property(e => e.IncrementMinutes).IsRequired(false);
+    }
+}

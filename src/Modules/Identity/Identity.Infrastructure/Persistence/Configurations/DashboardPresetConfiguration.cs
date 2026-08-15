@@ -11,7 +11,6 @@ public class DashboardPresetConfiguration : IEntityTypeConfiguration<DashboardPr
 {
     public void Configure(EntityTypeBuilder<DashboardPreset> builder)
     {
-        builder.ToTable("DashboardPresets");
         builder.HasKey(p => p.Id);
 
         builder.Property(p => p.Name).IsRequired().HasMaxLength(200);

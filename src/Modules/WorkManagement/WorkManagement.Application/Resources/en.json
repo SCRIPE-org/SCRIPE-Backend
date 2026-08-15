@@ -1,0 +1,23 @@
+{
+  "validation": {
+    "required": "{field} is required",
+    "maxLength": "{field} must not exceed {max} characters",
+    "minLength": "{field} must be at least {min} characters"
+  },
+  "entity": {
+    "notFound": "{entity} not found",
+    "alreadyExists": "{entity} already exists",
+    "invalidId": "Invalid {entity} identifier",
+    "createSuccess": "{entity} created successfully",
+    "updateSuccess": "{entity} updated successfully",
+    "deleteSuccess": "{entity} deleted successfully"
+  },
+  "entities": {
+    "workItem": "Work Item",
+    "assignee": "Assignee"
+  },
+  "workManagement": {
+    "unknownEntityType": "'{key}' is not a registered entity type",
+    "ownerEntityNotFound": "No '{key}' record was found for the given id"
+  }
+}

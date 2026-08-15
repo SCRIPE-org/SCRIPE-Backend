@@ -1,6 +1,6 @@
+using AstraFlow.Mediator;
 using Core.Application.Common;
 using Plugins.Application.Abstractions;
-using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.UpdatePluginDefinition;
 
@@ -20,11 +20,16 @@ public sealed class UpdatePluginDefinitionCommandHandler(
     /// Loads the existing definition, updates all mutable fields, and persists the changes.
     /// Returns Failure if the definition does not exist.
     /// </summary>
-    public async Task<Result<bool>> Handle(UpdatePluginDefinitionCommand request, CancellationToken ct)
+    public async Task<Result<bool>> Handle(
+        UpdatePluginDefinitionCommand request,
+        CancellationToken ct
+    )
     {
         var definition = await pluginRepo.GetByIdAsync(request.Id, ct);
         if (definition is null)
-            return Result.Failure<bool>(Error.NotFound($"Plugin definition {request.Id} not found"));
+            return Result.Failure<bool>(
+                Error.NotFound($"Plugin definition {request.Id} not found")
+            );
 
         // Update all mutable metadata fields
         definition.Name = request.Name;
