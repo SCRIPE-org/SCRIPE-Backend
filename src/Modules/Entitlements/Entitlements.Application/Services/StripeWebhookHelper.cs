@@ -477,11 +477,9 @@ public sealed class StripeWebhookHelper : IStripeWebhookHelper
             + P($"We attempted to charge your payment method for the {Em(safeEditionName)} subscription for {Strong(safeTenantName)}, but the payment was declined.")
             + Callout($"<strong>Reason:</strong> {safeFailureReason}", EmailTone.Warning)
             + Card(
-                $"<ul style=\"margin:0;padding:0 0 0 20px;font-family:{FontStack};font-size:13px;line-height:2;color:{TextBody};\">"
-                + $"<li>Your account remains <strong style=\"color:{TextPrimary};\">fully active</strong> for the next <strong style=\"color:{TextPrimary};\">{graceDays} day(s)</strong></li>"
-                + "<li>We'll automatically retry the payment</li>"
-                + "<li>If payment fails after the grace period, your account may be downgraded</li>"
-                + "</ul>",
+                P($"Your account remains {Strong("fully active")} for the next {Strong($"{graceDays} day(s)")}")
+                + P("We'll automatically retry the payment")
+                + P("If payment fails after the grace period, your account may be downgraded"),
                 "What happens next?")
             + Button(billingUrl, "Update Payment Method →")
             + Muted("If you believe this is an error, please check with your bank or contact our support team.");

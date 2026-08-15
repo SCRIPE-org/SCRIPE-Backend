@@ -10,16 +10,23 @@ namespace Communication.Infrastructure.Persistence.Seeding;
 /// <summary>
 /// Provides SCRIPE-branded HTML email templates for database seeding.
 /// 10 templates × 2 languages (EN + AR) = 20 records.
-/// Seed-once strategy: only seeds if the MessageTemplates table is empty.
+/// Idempotent upsert — runs on every boot. For each (Key, Language) pair it diff-syncs
+/// Body/Subject/Description/PlaceholderSchema/DesignVariables against the existing global
+/// (TenantId == null) row, updating only the fields that changed and inserting rows that
+/// don't exist yet. Tenant-cloned overrides are never touched.
 ///
 /// Visual design comes from <see cref="Core.Application.Emails.ScripeEmailTheme"/> —
-/// the shared brand design system (deep-space dark canvas, neon violet→blue gradient,
-/// glassy panels, SCRIPE logo header). All placeholders ({{Name}}, {{ResetUrl}}, …)
-/// are unchanged from the previous template generation for full backward compatibility.
+/// the shared brand design system (Signal Lime on a Void/Ink canvas, flat matte panels,
+/// SCRIPE logo header). All placeholders ({{Name}}, {{ResetUrl}}, …) are unchanged from
+/// the previous template generation for full backward compatibility.
 /// </summary>
 public static class MessageTemplateSeeder
 {
-    public static async Task SeedIfEmptyAsync(
+    /// <summary>
+    /// Syncs the global (TenantId == null) message templates to the current definitions
+    /// in <see cref="GetAll"/>. Idempotent upsert, not seed-once: safe to call on every boot.
+    /// </summary>
+    public static async Task SyncAsync(
         CommunicationDbContext context,
         ILogger logger,
         CancellationToken ct,
@@ -94,10 +101,10 @@ public static class MessageTemplateSeeder
     }
 
     private const string DesignVarsEn =
-        @"{""primaryColor"":""#7C3AED"",""secondaryColor"":""#3B82F6"",""backgroundColor"":""#05050C"",""textColor"":""#F2F2FB"",""fontFamily"":""'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"",""headerFontSize"":""25"",""bodyFontSize"":""15"",""borderRadius"":""14"",""logoUrl"":"""",""footerText"":""© {{CurrentYear}} SCRIPE. All rights reserved.""}";
+        @"{""primaryColor"":""#C6FF00"",""primaryForeground"":""#0D0D0E"",""secondaryColor"":""#3F4347"",""backgroundColor"":""#050506"",""textColor"":""#F7F8F5"",""fontFamily"":""'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"",""headerFontSize"":""25"",""bodyFontSize"":""15"",""borderRadius"":""16"",""logoUrl"":"""",""footerText"":""© {{CurrentYear}} SCRIPE. All rights reserved.""}";
 
     private const string DesignVarsAr =
-        @"{""primaryColor"":""#7C3AED"",""secondaryColor"":""#3B82F6"",""backgroundColor"":""#05050C"",""textColor"":""#F2F2FB"",""fontFamily"":""'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"",""headerFontSize"":""25"",""bodyFontSize"":""15"",""borderRadius"":""14"",""logoUrl"":"""",""footerText"":""© {{CurrentYear}} سكرايب. جميع الحقوق محفوظة.""}";
+        @"{""primaryColor"":""#C6FF00"",""primaryForeground"":""#0D0D0E"",""secondaryColor"":""#3F4347"",""backgroundColor"":""#050506"",""textColor"":""#F7F8F5"",""fontFamily"":""'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"",""headerFontSize"":""25"",""bodyFontSize"":""15"",""borderRadius"":""16"",""logoUrl"":"""",""footerText"":""© {{CurrentYear}} سكرايب. جميع الحقوق محفوظة.""}";
 
     private static MessageTemplate T(
         DateTime now,
@@ -128,12 +135,14 @@ public static class MessageTemplateSeeder
     {
         var n = DateTime.UtcNow;
 
-        // Shared shells — footer text stays a {{FooterText}} placeholder (backward compatible)
+        // Shared shells — no sender ever supplies a {{FooterText}} value (verified repo-wide),
+        // so footerNote is left unset and Page() falls back to its own localized automated-
+        // message copy instead of shipping a guaranteed-empty paragraph.
         string En(string title, string tagline, string inner, string preheader) =>
-            Page(title, tagline, inner, logoUrl, rtl: false, footerNote: "{{FooterText}}", preheader: preheader);
+            Page(title, tagline, inner, logoUrl, rtl: false, preheader: preheader);
 
         string Ar(string title, string tagline, string inner, string preheader) =>
-            Page(title, tagline, inner, logoUrl, rtl: true, footerNote: "{{FooterText}}", preheader: preheader);
+            Page(title, tagline, inner, logoUrl, rtl: true, preheader: preheader);
 
         // ── 1. Welcome ──
         var welcomeEn = En(
@@ -180,7 +189,7 @@ public static class MessageTemplateSeeder
             P("مرحبًا " + Strong("{{Name}}") + "،")
                 + P("تلقينا طلبًا لإعادة تعيين كلمة المرور الخاصة بحسابك. اضغط على الزر أدناه لاختيار كلمة مرور جديدة:")
                 + Button("{{ResetUrl}}", "إعادة تعيين كلمة المرور")
-                + Callout("⏳ لحمايتك، تنتهي صلاحية هذا الرابط خلال <strong>{{ExpiryHours}} ساعة</strong> ويمكن استخدامه مرة واحدة فقط.", Tone.Brand, rtl: true)
+                + Callout("⏳ لحمايتك، تنتهي صلاحية هذا الرابط خلال <strong>{{ExpiryHours}} ساعة/ساعتين/ساعات</strong> ويمكن استخدامه مرة واحدة فقط.", Tone.Brand, rtl: true)
                 + Muted("لم تطلب ذلك؟ يمكنك تجاهل هذه الرسالة بأمان — لن يتم تغيير كلمة المرور الخاصة بك."),
             "إعادة تعيين كلمة المرور — تنتهي صلاحية الرابط قريبًا."
         );
@@ -266,7 +275,7 @@ public static class MessageTemplateSeeder
             "{{Title}}",
             "A notification from your platform",
             P("Hello " + Strong("{{Name}}") + ",")
-                + Card("<p style=\"margin:0;font-family:" + FontStack + ";font-size:14px;line-height:1.7;color:" + TextBody + ";\">{{Message}}</p>")
+                + Card(P("{{Message}}"))
                 + Button("{{ActionUrl}}", "{{ActionLabel}}"),
             "{{Title}}"
         );
@@ -274,7 +283,7 @@ public static class MessageTemplateSeeder
             "{{Title}}",
             "إشعار من منصتك",
             P("مرحبًا " + Strong("{{Name}}") + "،")
-                + Card("<p style=\"margin:0;font-family:" + FontStack + ";font-size:14px;line-height:1.7;color:" + TextBody + ";\">{{Message}}</p>", rtl: true)
+                + Card(P("{{Message}}", rtl: true), rtl: true)
                 + Button("{{ActionUrl}}", "{{ActionLabel}}"),
             "{{Title}}"
         );
@@ -296,7 +305,7 @@ public static class MessageTemplateSeeder
             P("مرحبًا " + Strong("{{Name}}") + "،")
                 + P("قام " + Strong("{{InviterName}}") + " بدعوتك للانضمام إلى " + Em("{{CompanyName}}") + ". اقبل الدعوة لإعداد حسابك وبدء التعاون:")
                 + Button("{{InviteUrl}}", "قبول الدعوة")
-                + Callout("⏳ تنتهي هذه الدعوة خلال <strong>{{ExpiryDays}} أيام</strong>. بعد ذلك ستحتاج إلى طلب دعوة جديدة.", Tone.Brand, rtl: true)
+                + Callout("⏳ تنتهي هذه الدعوة خلال <strong>{{ExpiryDays}} يوم/يومين/أيام</strong>. بعد ذلك ستحتاج إلى طلب دعوة جديدة.", Tone.Brand, rtl: true)
                 + Muted("لم تتوقع هذه الدعوة؟ يمكنك تجاهل هذه الرسالة بأمان."),
             "دعاك {{InviterName}} للانضمام إلى {{CompanyName}}."
         );
@@ -348,7 +357,7 @@ public static class MessageTemplateSeeder
             P("مرحبًا " + Strong("{{Name}}") + "،")
                 + P("استخدم الرمز أدناه لإكمال تسجيل دخولك:")
                 + CodeBox("{{OtpCode}}")
-                + Callout("⏳ تنتهي صلاحية هذا الرمز خلال <strong>{{ExpiryMinutes}} دقائق</strong> ويمكن استخدامه مرة واحدة فقط. لا تشاركه مع أي شخص.", Tone.Brand, rtl: true)
+                + Callout("⏳ تنتهي صلاحية هذا الرمز خلال <strong>{{ExpiryMinutes}} دقيقة/دقيقتين/دقائق</strong> ويمكن استخدامه مرة واحدة فقط. لا تشاركه مع أي شخص.", Tone.Brand, rtl: true)
                 + Muted("لم تطلب هذا الرمز؟ قد يحاول شخص ما الوصول إلى حسابك — قم بتأمينه فورًا."),
             "رمز التحقق لمرة واحدة بالداخل."
         );
@@ -381,7 +390,11 @@ public static class MessageTemplateSeeder
             "تقرير نشاطك لشهر {{MonthName}} {{Year}} جاهز."
         );
 
-        // ── Placeholder schemas (unchanged — backward compatible) ──
+        // ── Placeholder schemas (keys/types unchanged — backward compatible).
+        // Where the English sample is locale-specific (month names, currency, English
+        // sentences), a sibling *Ar schema carries an Arabic-appropriate sample instead.
+        // Values that are locale-neutral either way (proper names, URLs, codes, ISO dates)
+        // are shared verbatim between languages. ──
         const string schWelcome =
             @"[{""key"":""Name"",""type"":""text"",""required"":true,""sample"":""Ahmed Hassan""},{""key"":""Username"",""type"":""text"",""required"":true,""sample"":""ahmed.admin""},{""key"":""CompanyName"",""type"":""text"",""required"":true,""sample"":""SCRIPE""},{""key"":""LoginUrl"",""type"":""text"",""required"":false,""sample"":""https://admin.scripe.org/login""}]";
         const string schReset =
@@ -390,18 +403,28 @@ public static class MessageTemplateSeeder
             @"[{""key"":""Name"",""type"":""text"",""required"":true,""sample"":""Ahmed""},{""key"":""VerificationUrl"",""type"":""text"",""required"":true,""sample"":""https://admin.scripe.org/verify?token=xyz""}]";
         const string schInvoice =
             @"[{""key"":""Name"",""type"":""text"",""required"":true,""sample"":""Ahmed""},{""key"":""InvoiceNumber"",""type"":""text"",""required"":true,""sample"":""INV-2026-001""},{""key"":""Amount"",""type"":""text"",""required"":true,""sample"":""$299.00""},{""key"":""DueDate"",""type"":""date"",""required"":true,""sample"":""2026-03-01""},{""key"":""DownloadUrl"",""type"":""text"",""required"":false,""sample"":""https://admin.scripe.org/invoices/INV-2026-001.pdf""}]";
+        const string schInvoiceAr =
+            @"[{""key"":""Name"",""type"":""text"",""required"":true,""sample"":""Ahmed""},{""key"":""InvoiceNumber"",""type"":""text"",""required"":true,""sample"":""INV-2026-001""},{""key"":""Amount"",""type"":""text"",""required"":true,""sample"":""299.00 ج.م""},{""key"":""DueDate"",""type"":""date"",""required"":true,""sample"":""2026-03-01""},{""key"":""DownloadUrl"",""type"":""text"",""required"":false,""sample"":""https://admin.scripe.org/invoices/INV-2026-001.pdf""}]";
         const string schAccount =
             @"[{""key"":""Name"",""type"":""text"",""required"":true,""sample"":""Ahmed""},{""key"":""ChangeDescription"",""type"":""text"",""required"":true,""sample"":""Your email address was changed""},{""key"":""ChangedAt"",""type"":""text"",""required"":true,""sample"":""Feb 16, 2026 at 3:45 PM""}]";
+        const string schAccountAr =
+            @"[{""key"":""Name"",""type"":""text"",""required"":true,""sample"":""Ahmed""},{""key"":""ChangeDescription"",""type"":""text"",""required"":true,""sample"":""تم تغيير عنوان بريدك الإلكتروني""},{""key"":""ChangedAt"",""type"":""text"",""required"":true,""sample"":""16 فبراير 2026، الساعة 3:45 مساءً""}]";
         const string schSystem =
             @"[{""key"":""Name"",""type"":""text"",""required"":true,""sample"":""Ahmed""},{""key"":""Title"",""type"":""text"",""required"":true,""sample"":""Scheduled Maintenance""},{""key"":""Message"",""type"":""text"",""required"":true,""sample"":""The system will be under maintenance on Saturday.""},{""key"":""ActionUrl"",""type"":""text"",""required"":false,""sample"":""https://admin.scripe.org/status""},{""key"":""ActionLabel"",""type"":""text"",""required"":false,""sample"":""View Status""}]";
+        const string schSystemAr =
+            @"[{""key"":""Name"",""type"":""text"",""required"":true,""sample"":""Ahmed""},{""key"":""Title"",""type"":""text"",""required"":true,""sample"":""صيانة مجدولة""},{""key"":""Message"",""type"":""text"",""required"":true,""sample"":""سيكون النظام تحت الصيانة يوم السبت.""},{""key"":""ActionUrl"",""type"":""text"",""required"":false,""sample"":""https://admin.scripe.org/status""},{""key"":""ActionLabel"",""type"":""text"",""required"":false,""sample"":""عرض الحالة""}]";
         const string schInvite =
             @"[{""key"":""Name"",""type"":""text"",""required"":true,""sample"":""Ahmed""},{""key"":""InviterName"",""type"":""text"",""required"":true,""sample"":""Sara Ali""},{""key"":""CompanyName"",""type"":""text"",""required"":true,""sample"":""SCRIPE""},{""key"":""InviteUrl"",""type"":""text"",""required"":true,""sample"":""https://admin.scripe.org/invite?token=abc""},{""key"":""ExpiryDays"",""type"":""number"",""required"":false,""sample"":""7""}]";
         const string schSub =
             @"[{""key"":""Name"",""type"":""text"",""required"":true,""sample"":""Ahmed""},{""key"":""PlanName"",""type"":""text"",""required"":true,""sample"":""Professional""},{""key"":""RenewalDate"",""type"":""date"",""required"":true,""sample"":""2026-03-15""},{""key"":""Amount"",""type"":""text"",""required"":true,""sample"":""$49.99/mo""},{""key"":""RenewUrl"",""type"":""text"",""required"":false,""sample"":""https://admin.scripe.org/billing""}]";
+        const string schSubAr =
+            @"[{""key"":""Name"",""type"":""text"",""required"":true,""sample"":""Ahmed""},{""key"":""PlanName"",""type"":""text"",""required"":true,""sample"":""احترافي""},{""key"":""RenewalDate"",""type"":""date"",""required"":true,""sample"":""2026-03-15""},{""key"":""Amount"",""type"":""text"",""required"":true,""sample"":""49.99 ج.م/شهريًا""},{""key"":""RenewUrl"",""type"":""text"",""required"":false,""sample"":""https://admin.scripe.org/billing""}]";
         const string schOtp =
             @"[{""key"":""Name"",""type"":""text"",""required"":true,""sample"":""Ahmed""},{""key"":""OtpCode"",""type"":""text"",""required"":true,""sample"":""847291""},{""key"":""ExpiryMinutes"",""type"":""number"",""required"":true,""sample"":""10""}]";
         const string schReport =
             @"[{""key"":""Name"",""type"":""text"",""required"":true,""sample"":""Ahmed""},{""key"":""MonthName"",""type"":""text"",""required"":true,""sample"":""February""},{""key"":""Year"",""type"":""text"",""required"":true,""sample"":""2026""},{""key"":""TotalUsers"",""type"":""number"",""required"":false,""sample"":""1284""},{""key"":""NewUsers"",""type"":""number"",""required"":false,""sample"":""47""},{""key"":""TotalEmails"",""type"":""number"",""required"":false,""sample"":""312""},{""key"":""DashboardUrl"",""type"":""text"",""required"":false,""sample"":""https://admin.scripe.org/dashboard""}]";
+        const string schReportAr =
+            @"[{""key"":""Name"",""type"":""text"",""required"":true,""sample"":""Ahmed""},{""key"":""MonthName"",""type"":""text"",""required"":true,""sample"":""فبراير""},{""key"":""Year"",""type"":""text"",""required"":true,""sample"":""2026""},{""key"":""TotalUsers"",""type"":""number"",""required"":false,""sample"":""1284""},{""key"":""NewUsers"",""type"":""number"",""required"":false,""sample"":""47""},{""key"":""TotalEmails"",""type"":""number"",""required"":false,""sample"":""312""},{""key"":""DashboardUrl"",""type"":""text"",""required"":false,""sample"":""https://admin.scripe.org/dashboard""}]";
 
         return new List<MessageTemplate>
         {
@@ -482,7 +505,7 @@ public static class MessageTemplateSeeder
                 "فاتورة {{InvoiceNumber}} من {{CompanyName}}",
                 invoiceAr,
                 "إشعار فاتورة / إيصال دفع.",
-                schInvoice,
+                schInvoiceAr,
                 DesignVarsAr
             ),
             T(
@@ -502,7 +525,7 @@ public static class MessageTemplateSeeder
                 "تم تحديث حسابك",
                 accountAr,
                 "يُرسل عند تغيير إعدادات الحساب.",
-                schAccount,
+                schAccountAr,
                 DesignVarsAr
             ),
             T(
@@ -522,7 +545,7 @@ public static class MessageTemplateSeeder
                 "{{Title}}",
                 sysAr,
                 "إشعارات النظام العامة.",
-                schSystem,
+                schSystemAr,
                 DesignVarsAr
             ),
             T(
@@ -562,7 +585,7 @@ public static class MessageTemplateSeeder
                 "اشتراكك سيتجدد قريبًا",
                 subAr,
                 "يُرسل قبل تاريخ تجديد الاشتراك.",
-                schSub,
+                schSubAr,
                 DesignVarsAr
             ),
             T(
@@ -602,7 +625,7 @@ public static class MessageTemplateSeeder
                 "تقرير نشاطك الشهري — {{MonthName}} {{Year}}",
                 reportAr,
                 "ملخص النشاط الشهري.",
-                schReport,
+                schReportAr,
                 DesignVarsAr
             ),
         };

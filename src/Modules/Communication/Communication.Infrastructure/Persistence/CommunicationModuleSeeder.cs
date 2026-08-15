@@ -39,7 +39,7 @@ public class CommunicationModuleSeeder : IModuleSeeder, IHostedService
             // Seed message templates using Scripe brand theme settings
             var tenancySettings = scope.ServiceProvider.GetRequiredService<Microsoft.Extensions.Options.IOptions<Core.Application.Settings.TenancySettings>>().Value;
             var emailLogoUrl = Core.Application.Emails.ScripeEmailTheme.LogoUrl(tenancySettings.FrontendBaseUrl);
-            await Seeding.MessageTemplateSeeder.SeedIfEmptyAsync(context, logger, ct, emailLogoUrl);
+            await Seeding.MessageTemplateSeeder.SyncAsync(context, logger, ct, emailLogoUrl);
 
             logger.LogInformation("Communication seeding complete ✅");
         }

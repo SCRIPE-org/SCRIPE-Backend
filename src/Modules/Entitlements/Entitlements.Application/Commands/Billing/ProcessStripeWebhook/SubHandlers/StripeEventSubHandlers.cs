@@ -696,10 +696,10 @@ public sealed class ProcessTrialWillEndCommandHandler
                 P($"Hi {Strong(safeContactName)},")
                 + P($"Your free trial of {Em(safeEditionName)} for {Strong(safeTenantName)} ends in 3 days.")
                 + Card(
-                    $"<table style=\"width:100%;border-collapse:collapse;font-family:{FontStack};font-size:13px;\">"
-                    + $"<tr><td style=\"color:{TextBody};padding:4px 0;\">First charge</td><td style=\"color:{TextPrimary};font-weight:600;text-align:right;\">{price} / {cycleLabel}</td></tr>"
-                    + $"<tr><td style=\"color:{TextBody};padding:4px 0;\">Charge date</td><td style=\"color:{TextPrimary};font-weight:600;text-align:right;\">{chargeDate:MMMM d, yyyy}</td></tr>"
-                    + "</table>",
+                    Rows(
+                        Row("First charge", $"{price} / {cycleLabel}"),
+                        Row("Charge date", chargeDate.ToString("MMMM d, yyyy", CultureInfo.InvariantCulture), isLast: true)
+                    ),
                     "What happens next")
                 + P("If you keep your subscription, no action is needed — everything continues seamlessly.")
                 + Button(billingUrl, "Manage subscription →")

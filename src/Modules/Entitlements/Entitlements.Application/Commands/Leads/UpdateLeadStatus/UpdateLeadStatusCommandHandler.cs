@@ -1,10 +1,10 @@
-using System.Net;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Emails;
 using Core.Application.Features.Email;
 using AstraFlow.Mediator;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Emails;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -163,12 +163,14 @@ public sealed class UpdateLeadStatusCommandHandler
             // The override round-trips the lead-supplied preview through the admin UI, so it
             // is never trusted: the body goes through the sanitizer and the branded shell, and
             // the subject is encoded before it reaches the HTML title/preheader.
-            var safeSubject = Html(request.EmailSubjectOverride);
+            var safeSubject = H(request.EmailSubjectOverride);
             var sanitizedBody = EmailHtmlSanitizer.Sanitize(request.EmailBodyOverride);
 
+            // No resolved lead locale is available yet (see rtl note on the shared-builder call
+            // below); the override shell matches that same default until one is threaded through.
             var bodyHtml = Page(
                 title: safeSubject,
-                tagline: $"An update for {Html(lead.ContactName)} at {Html(lead.CompanyName)}",
+                tagline: $"An update for {H(lead.ContactName)} at {H(lead.CompanyName)}",
                 contentHtml: sanitizedBody,
                 logoUrl: logoUrl,
                 rtl: false,
@@ -177,129 +179,12 @@ public sealed class UpdateLeadStatusCommandHandler
             return (request.EmailSubjectOverride, bodyHtml);
         }
 
-        return request.NewStatus switch
-        {
-            LeadStatus.Contacted => BuildContactedEmail(lead, logoUrl),
-            LeadStatus.Qualified => BuildQualifiedEmail(lead, logoUrl),
-            LeadStatus.Converted => BuildConvertedEmail(lead, logoUrl),
-            LeadStatus.Closed => BuildClosedEmail(lead, logoUrl),
-            _ => BuildGenericEmail(lead, request.NewStatus.ToString(), logoUrl),
-        };
-    }
-
-    private static (string, string) BuildContactedEmail(PlatformLead lead, string? logoUrl)
-    {
-        var safeCompany = Html(lead.CompanyName);
-        var safeContact = Html(lead.ContactName);
-
-        // Returned raw for the SMTP subject header; encoded only where it enters HTML.
-        var subject = $"We've received your inquiry — {lead.CompanyName}";
-        var content = $"""
-            <p style="margin:0 0 16px 0;">Hi {safeContact},</p>
-            <p style="margin:0 0 16px 0;">
-                Thank you for reaching out to us about <strong>{safeCompany}</strong>.
-                We've received your inquiry and a member of our sales team will be in touch with you shortly.
-            </p>
-            <p style="margin:0 0 16px 0;">
-                In the meantime, feel free to reply to this email if you have any questions.
-            </p>
-            <p style="margin:0;">Best regards,<br/>The Sales Team</p>
-            """;
-        return (subject, Page(title: Html(subject), tagline: "We've got your message", contentHtml: content,
-            logoUrl: logoUrl, rtl: false, preheader: $"We received your inquiry from {safeCompany}."));
-    }
-
-    private static (string, string) BuildQualifiedEmail(PlatformLead lead, string? logoUrl)
-    {
-        var safeCompany = Html(lead.CompanyName);
-        var safeContact = Html(lead.ContactName);
-
-        var subject = $"Next steps for {lead.CompanyName}";
-        var content = $"""
-            <p style="margin:0 0 16px 0;">Hi {safeContact},</p>
-            <p style="margin:0 0 16px 0;">
-                Great news! We've reviewed your inquiry from <strong>{safeCompany}</strong>
-                and our team has qualified your account for the next phase of our onboarding process.
-            </p>
-            <p style="margin:0 0 16px 0;">
-                A dedicated account representative will contact you soon to discuss your requirements
-                in detail and walk you through the best solution for your needs.
-            </p>
-            <p style="margin:0;">Best regards,<br/>The Sales Team</p>
-            """;
-        return (subject, Page(title: Html(subject), tagline: "You've been qualified", contentHtml: content,
-            logoUrl: logoUrl, rtl: false, preheader: $"Great news for {safeCompany} — you've been qualified."));
-    }
-
-    private static (string, string) BuildConvertedEmail(PlatformLead lead, string? logoUrl)
-    {
-        var safeCompany = Html(lead.CompanyName);
-        var safeContact = Html(lead.ContactName);
-
-        var subject = $"Welcome aboard, {lead.CompanyName}!";
-        var content = $"""
-            <p style="margin:0 0 16px 0;">Hi {safeContact},</p>
-            <p style="margin:0 0 16px 0;">
-                We're thrilled to officially welcome <strong>{safeCompany}</strong> to our platform!
-            </p>
-            <p style="margin:0 0 16px 0;">
-                Your account has been set up and is ready to go. You should receive a separate
-                email with your account setup link to get started.
-            </p>
-            <p style="margin:0 0 16px 0;">
-                If you have any questions during onboarding, our support team is here to help.
-            </p>
-            <p style="margin:0;">Welcome to the team!<br/>The Sales Team</p>
-            """;
-        return (subject, Page(title: Html(subject), tagline: "Your account is ready — let's get started", contentHtml: content,
-            logoUrl: logoUrl, rtl: false, preheader: $"Welcome {safeContact}! Your {safeCompany} account is live and ready."));
-    }
-
-    private static (string, string) BuildClosedEmail(PlatformLead lead, string? logoUrl)
-    {
-        var safeCompany = Html(lead.CompanyName);
-        var safeContact = Html(lead.ContactName);
-
-        var subject = $"An update on your inquiry — {lead.CompanyName}";
-        var content = $"""
-            <p style="margin:0 0 16px 0;">Hi {safeContact},</p>
-            <p style="margin:0 0 16px 0;">
-                Thank you for your interest in our platform. After careful consideration,
-                we're closing the inquiry from <strong>{safeCompany}</strong> at this time.
-            </p>
-            <p style="margin:0 0 16px 0;">
-                We appreciate you taking the time to connect with us and would love to hear from
-                you again in the future if your needs change.
-            </p>
-            <p style="margin:0;">Best regards,<br/>The Sales Team</p>
-            """;
-        return (subject, Page(title: Html(subject), tagline: "An update from our team", contentHtml: content,
-            logoUrl: logoUrl, rtl: false, preheader: $"Update on your inquiry from {safeCompany}."));
-    }
-
-    private static (string, string) BuildGenericEmail(PlatformLead lead, string statusName, string? logoUrl)
-    {
-        var safeCompany = Html(lead.CompanyName);
-        var safeContact = Html(lead.ContactName);
-        var safeStatus = Html(statusName);
-
-        var subject = $"An update on your inquiry — {lead.CompanyName}";
-        var content = $"""
-            <p style="margin:0 0 16px 0;">Hi {safeContact},</p>
-            <p style="margin:0 0 16px 0;">
-                We wanted to provide an update regarding your inquiry from <strong>{safeCompany}</strong>.
-                Your status has been updated to <strong>{safeStatus}</strong>.
-            </p>
-            <p style="margin:0 0 16px 0;">Our team will be in touch with more details shortly.</p>
-            <p style="margin:0;">Best regards,<br/>The Sales Team</p>
-            """;
-        return (subject, Page(title: Html(subject), tagline: "An update from our team", contentHtml: content,
-            logoUrl: logoUrl, rtl: false, preheader: $"Status update for {safeCompany}: {safeStatus}."));
+        // TODO: PlatformLead carries no language/locale field today, so rtl is hardcoded false
+        // here rather than resolved per lead. Thread a real value through once one exists.
+        var (defaultSubject, _, defaultBodyHtml) = LeadStatusEmailTemplates.Build(lead, request.NewStatus, logoUrl, rtl: false);
+        return (defaultSubject, defaultBodyHtml);
     }
 
     private static string StripHtml(string html) =>
         System.Text.RegularExpressions.Regex.Replace(html, "<[^>]+>", string.Empty).Trim();
-
-    private static string Html(string? value) =>
-        WebUtility.HtmlEncode(value ?? string.Empty) ?? string.Empty;
 }
