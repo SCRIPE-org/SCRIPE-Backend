@@ -27,6 +27,12 @@ public sealed class IdentityEntityExistenceChecker(
             // LoginTheme is a shared marketplace catalog row, not tenant-scoped -- there is
             // no TenantId column/filter to apply, so tenantId is unused here for a different
             // reason than the two entities above (no ambient filter exists to defer to).
+            // By design, verified 2026-08-15 (CustomFields Wave 0 stabilization) -- NOT a
+            // live defect. Becomes load-bearing if a future entity-reference value type
+            // (design doc §4.5, Wave 4) ever considers "identity.theme" as a reference
+            // target: a reference picker must not be allowed to target an entity type with
+            // no tenant scoping, since existence here answers "does this row exist" but
+            // never "does it belong to the caller's tenant".
             "identity.theme" => await themes.GetByIdAsync(entityId, ct) is not null,
             // Admin: same ambient tenant-scoping story as identity.user for tenant-bound
             // admins. Super admins have a null TenantId and sit outside any tenant filter,

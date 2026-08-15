@@ -16,6 +16,11 @@ namespace Marketplace.Application.Services;
 /// indirectly via DeveloperProfileId -> DeveloperProfile.TenantId). This mirrors the
 /// deliberate decision recorded on the entity-type registration: custom-field values
 /// against an app listing get stamped with whoever is writing, not the listing's tenant.
+/// By design, verified 2026-08-15 (CustomFields Wave 0 stabilization) -- NOT a live
+/// defect. Becomes load-bearing if a future entity-reference value type (design doc
+/// §4.5, Wave 4) ever considers "marketplace.applisting" as a reference target: a
+/// reference picker must not be allowed to target an entity type with no tenant
+/// scoping.
 ///
 /// "marketplace.app-review" resolves AppReview the same direct-by-id way; AppReview does
 /// carry its own non-null TenantId so the ambient EF query filter enforces tenant scoping
