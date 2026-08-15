@@ -70,7 +70,11 @@ public sealed class GetTenantHierarchyQueryHandler
         Guid? rootId = null;
         if (!string.IsNullOrEmpty(request.RootTenantId))
         {
-            rootId = _idEncryption.Decrypt(request.RootTenantId);
+            rootId = _idEncryption.TryDecrypt(request.RootTenantId);
+            if (rootId is null)
+            {
+                return Error.Validation(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("tenant") }]);
+            }
 
             // Verify user has access to the requested root
             if (accessibleTenantIds != null && !accessibleTenantIds.Contains(rootId.Value))

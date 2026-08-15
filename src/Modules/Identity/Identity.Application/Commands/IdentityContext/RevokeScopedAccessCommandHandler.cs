@@ -41,11 +41,12 @@ public sealed class RevokeScopedAccessCommandHandler : IRequestHandler<RevokeSco
             return Error.Unauthorized();
         }
 
-        var grantId = _idEncryption.Decrypt(request.GrantId);
-        if (grantId == Guid.Empty)
+        var grantIdDecrypted = _idEncryption.TryDecrypt(request.GrantId);
+        if (grantIdDecrypted is null || grantIdDecrypted == Guid.Empty)
         {
             return Error.Validation(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("scopeGrant") }]);
         }
+        var grantId = grantIdDecrypted.Value;
 
         var grant = await _scopeGrants.GetByIdAsync(grantId, ct);
         if (grant is null)

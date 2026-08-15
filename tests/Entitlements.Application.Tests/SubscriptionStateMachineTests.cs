@@ -68,7 +68,7 @@ public class SubscriptionStateMachineTests
         var subscription = new SubscriptionBuilder().Active().WithTenant(tenantId).Build();
         var handler = CreateSuspendHandler();
 
-        _enc.Decrypt(encId).Returns(tenantId);
+        _enc.TryDecrypt(encId).Returns(tenantId);
         _subscriptionRepo.GetActiveBaseAsync(tenantId, Arg.Any<CancellationToken>()).Returns(subscription);
         _subscriptionRepo.GetByIdAsync(subscription.Id, Arg.Any<CancellationToken>()).Returns(subscription);
 
@@ -91,7 +91,7 @@ public class SubscriptionStateMachineTests
         var subscription = new SubscriptionBuilder().PastDue().WithTenant(tenantId).Build();
         var handler = CreateSuspendHandler();
 
-        _enc.Decrypt(encId).Returns(tenantId);
+        _enc.TryDecrypt(encId).Returns(tenantId);
         _subscriptionRepo.GetActiveBaseAsync(tenantId, Arg.Any<CancellationToken>()).Returns(subscription);
         _subscriptionRepo.GetByIdAsync(subscription.Id, Arg.Any<CancellationToken>()).Returns(subscription);
 
@@ -112,7 +112,7 @@ public class SubscriptionStateMachineTests
         var subscription = new SubscriptionBuilder().Suspended().WithTenant(tenantId).Build();
         var handler = CreateSuspendHandler();
 
-        _enc.Decrypt(encId).Returns(tenantId);
+        _enc.TryDecrypt(encId).Returns(tenantId);
         _subscriptionRepo.GetActiveBaseAsync(tenantId, Arg.Any<CancellationToken>()).Returns(subscription);
 
         // Act
@@ -131,7 +131,7 @@ public class SubscriptionStateMachineTests
         var subscription = new SubscriptionBuilder().Canceled().WithTenant(tenantId).Build();
         var handler = CreateSuspendHandler();
 
-        _enc.Decrypt(encId).Returns(tenantId);
+        _enc.TryDecrypt(encId).Returns(tenantId);
         _subscriptionRepo.GetActiveBaseAsync(tenantId, Arg.Any<CancellationToken>()).Returns(subscription);
 
         // Act
@@ -154,7 +154,7 @@ public class SubscriptionStateMachineTests
         var subscription = new SubscriptionBuilder().Active().WithTenant(tenantId).Build();
         var handler = CreateCancelHandler();
 
-        _enc.Decrypt(encId).Returns(tenantId);
+        _enc.TryDecrypt(encId).Returns(tenantId);
         _subscriptionRepo.GetActiveBaseAsync(tenantId, Arg.Any<CancellationToken>()).Returns(subscription);
         _subscriptionRepo.GetByIdAsync(subscription.Id, Arg.Any<CancellationToken>()).Returns(subscription);
 
@@ -176,7 +176,7 @@ public class SubscriptionStateMachineTests
         var subscription = new SubscriptionBuilder().Canceled().WithTenant(tenantId).Build();
         var handler = CreateCancelHandler();
 
-        _enc.Decrypt(encId).Returns(tenantId);
+        _enc.TryDecrypt(encId).Returns(tenantId);
         _subscriptionRepo.GetActiveBaseAsync(tenantId, Arg.Any<CancellationToken>()).Returns(subscription);
 
         // Act
@@ -195,7 +195,7 @@ public class SubscriptionStateMachineTests
     public async Task Suspend_InvalidTenantId_ReturnsFailure()
     {
         var handler = CreateSuspendHandler();
-        _enc.Decrypt("invalid").Returns(Guid.Empty);
+        _enc.TryDecrypt("invalid").Returns(Guid.Empty);
 
         // Act
         var result = await handler.Handle(
@@ -216,7 +216,7 @@ public class SubscriptionStateMachineTests
         var encId = "enc_" + tenantId;
         var handler = CreateSuspendHandler();
 
-        _enc.Decrypt(encId).Returns(tenantId);
+        _enc.TryDecrypt(encId).Returns(tenantId);
         _subscriptionRepo.GetActiveBaseAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns((TenantSubscription?)null);
 
@@ -239,7 +239,7 @@ public class SubscriptionStateMachineTests
         var encSubId = "enc_sub_" + subscription.Id;
         var handler = CreateRevokeHandler();
 
-        _enc.Decrypt(encSubId).Returns(subscription.Id);
+        _enc.TryDecrypt(encSubId).Returns(subscription.Id);
         _subscriptionRepo.GetByIdAsync(subscription.Id, Arg.Any<CancellationToken>()).Returns(subscription);
 
         // Act
@@ -264,7 +264,7 @@ public class SubscriptionStateMachineTests
         var subscription = new SubscriptionBuilder().Trialing().WithTenant(tenantId).Build();
         var handler = CreateConvertTrialHandler();
 
-        _enc.Decrypt(encId).Returns(tenantId);
+        _enc.TryDecrypt(encId).Returns(tenantId);
         _subscriptionRepo.GetActiveBaseAsync(tenantId, Arg.Any<CancellationToken>()).Returns(subscription);
         _subscriptionRepo.GetByIdAsync(subscription.Id, Arg.Any<CancellationToken>()).Returns(subscription);
 
@@ -285,7 +285,7 @@ public class SubscriptionStateMachineTests
         var subscription = new SubscriptionBuilder().Active().WithTenant(tenantId).Build();
         var handler = CreateConvertTrialHandler();
 
-        _enc.Decrypt(encId).Returns(tenantId);
+        _enc.TryDecrypt(encId).Returns(tenantId);
         _subscriptionRepo.GetActiveBaseAsync(tenantId, Arg.Any<CancellationToken>()).Returns(subscription);
 
         // Act
@@ -308,7 +308,7 @@ public class SubscriptionStateMachineTests
         var subscription = new SubscriptionBuilder().Suspended().WithTenant(tenantId).Build();
         var handler = CreateResumeHandler();
 
-        _enc.Decrypt(encId).Returns(tenantId);
+        _enc.TryDecrypt(encId).Returns(tenantId);
         _subscriptionRepo.GetActiveBaseAsync(tenantId, Arg.Any<CancellationToken>()).Returns(subscription);
         _subscriptionRepo.GetByIdAsync(subscription.Id, Arg.Any<CancellationToken>()).Returns(subscription);
 
@@ -331,7 +331,7 @@ public class SubscriptionStateMachineTests
         var subscription = new SubscriptionBuilder().Active().WithTenant(tenantId).Build();
         var handler = CreateResumeHandler();
 
-        _enc.Decrypt(encId).Returns(tenantId);
+        _enc.TryDecrypt(encId).Returns(tenantId);
         _subscriptionRepo.GetActiveBaseAsync(tenantId, Arg.Any<CancellationToken>()).Returns(subscription);
 
         // Act

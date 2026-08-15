@@ -10,7 +10,7 @@ using Microsoft.Extensions.Logging;
 namespace Entitlements.Infrastructure.Persistence.Seeding;
 
 /// <summary>
-/// Seeds the 12 system editions (4 tiers × 3 categories) on application startup.
+/// Seeds the 16 system editions (4 tiers × 4 categories) on application startup.
 /// Uses upsert-by-stable-Name-key — safe to run multiple times (idempotent).
 ///
 /// IMPORTANT — Internal Name key aligns with display name:
@@ -21,7 +21,7 @@ namespace Entitlements.Infrastructure.Persistence.Seeding;
 ///   {cat}-ultra           Ultra           2           Monthly + yearly + lifetime, no trial
 ///   {cat}-enterprise      Enterprise      3           Contact-sales only, no public price
 ///
-/// Categories: general | erp | healthcare
+/// Categories: general | erp | healthcare | sports
 ///
 /// Legacy editions (Name="Free", "Standard", "Enterprise") are soft-retired on first run.
 ///
@@ -78,6 +78,19 @@ public static class EditionSeeder
             "Clinical, compliance, and patient management.",
             descriptionAr: "إدارة عيادية ومتوافقة ورعاية المرضى.",
             sortOrder: 3
+        );
+        // Sports Operations OS — Venue (facility/booking), Academy (multi-sport athlete
+        // development), and Football Intelligence. sortOrder 0 (leads the tab strip): the
+        // flagship vertical per the current product blueprint, not an add-on to General.
+        var sportsCategory = await UpsertCategoryAsync(
+            categoryRepo,
+            "sports",
+            "Sports Operations",
+            "عمليات الأندية الرياضية",
+            iconKey: "trophy",
+            "Facility booking, multi-sport academy operations, and football intelligence.",
+            descriptionAr: "حجز المنشآت، وإدارة أكاديميات متعددة الرياضات، وذكاء كرة القدم.",
+            sortOrder: 0
         );
         await unitOfWork.SaveChangesAsync();
 
@@ -387,8 +400,151 @@ public static class EditionSeeder
         else
             updated++;
 
-        // Batch SaveChangesAsync to save all 12 editions and 1300+ features in a single roundtrip
-        await unitOfWork.SaveChangesAsync();
+        // ── Sports Category ──
+        // Reuses the General tier feature builders as-is: Venue/Academy/FootballIntelligence
+        // are already baked into GetStandardFeatureValues (Pro) and GetEnterpriseFeatureValues
+        // (Ultra/Enterprise) — see the "Sports Operations Packs" block those builders share.
+        // Sports gets its own category+editions so the buyer-facing plan picker, pricing, and
+        // copy are sports-native instead of hiding behind the generic "General" label.
+        var (sFree, c12) = await UpsertEditionAsync(
+            editionRepo,
+            unitOfWork,
+            name: "sports-free",
+            displayNameEn: "Free",
+            displayNameAr: "مجاني",
+            tagline: "Get your club online for free",
+            description: "Free plan with limited features. Perfect for evaluating a single facility or squad.",
+            tierLevel: 0,
+            category: sportsCategory,
+            allowMonthly: false,
+            allowYearly: false,
+            allowLifetime: false,
+            allowTrial: false,
+            isSelfService: true,
+            isContactSalesOnly: false,
+            recommendationLabels: null,
+            features: GetFreeFeatureValues(featureByName)
+        );
+        if (c12)
+            created++;
+        else
+            updated++;
+
+        var (sPro, c13) = await UpsertEditionAsync(
+            editionRepo,
+            unitOfWork,
+            name: "sports-pro",
+            displayNameEn: "Pro",
+            displayNameAr: "برو",
+            tagline: "Run the club like the pros",
+            description: "Facility booking, academy athlete management, and football intelligence with generous quotas.",
+            tierLevel: 1,
+            category: sportsCategory,
+            allowMonthly: true,
+            allowYearly: true,
+            allowLifetime: false,
+            allowTrial: true,
+            isSelfService: true,
+            isContactSalesOnly: false,
+            recommendationLabels: "[\"Most Popular\"]",
+            features: GetStandardFeatureValues(featureByName)
+        );
+        if (c13)
+            created++;
+        else
+            updated++;
+
+        var (sUltra, c14) = await UpsertEditionAsync(
+            editionRepo,
+            unitOfWork,
+            name: "sports-ultra",
+            displayNameEn: "Ultra",
+            displayNameAr: "الترا",
+            tagline: "Unlimited scale for multi-venue operators",
+            description: "Unlimited facilities, athletes, and evaluation templates across every venue and academy program.",
+            tierLevel: 2,
+            category: sportsCategory,
+            allowMonthly: true,
+            allowYearly: true,
+            allowLifetime: true,
+            allowTrial: false,
+            isSelfService: true,
+            isContactSalesOnly: false,
+            recommendationLabels: "[\"Best Value\"]",
+            features: GetEnterpriseFeatureValues(featureByName)
+        );
+        if (c14)
+            created++;
+        else
+            updated++;
+
+        var (sEnterprise, c15) = await UpsertEditionAsync(
+            editionRepo,
+            unitOfWork,
+            name: "sports-enterprise",
+            displayNameEn: "Enterprise",
+            displayNameAr: "المؤسسات المتميزة",
+            tagline: "Custom solutions for federations and multi-club groups",
+            description: "Fully customised — contact sales for a tailored package.",
+            tierLevel: 3,
+            category: sportsCategory,
+            allowMonthly: false,
+            allowYearly: false,
+            allowLifetime: false,
+            allowTrial: false,
+            isSelfService: false,
+            isContactSalesOnly: true,
+            recommendationLabels: null,
+            features: GetEnterpriseFeatureValues(featureByName)
+        );
+        if (c15)
+            created++;
+        else
+            updated++;
+
+        // Batch SaveChangesAsync to save all 12 editions and 1300+ features in a single
+        // roundtrip. This seeder is idempotent by design (upsert-by-stable-Name-key /
+        // upsert-by-EditionId+FeatureId) and runs on every app boot (EntitlementsStartupSeeder
+        // is an IHostedService — every `dotnet watch` restart re-runs it automatically), so
+        // two instances starting at once -- two replicas, a redeploy overlapping the outgoing
+        // instance's own boot seed, or a local watch restart overlapping a manual CLI reseed
+        // -- legitimately race on the same rows. Both sides are converging on the identical
+        // target values (BuildFeatures is a pure function of the same hardcoded catalog), so
+        // on a concurrency conflict the correct move is reload-and-retry (EF's documented
+        // pattern), not fail: the "conflict" is never a real edit being clobbered, only two
+        // writers reaching the same answer at the same time.
+        //
+        // maxAttempts=3 was measured insufficient: a slower concurrent writer can still be
+        // mid-batch on its OWN 1944-row pass, so each of our retries can land on a *different*
+        // still-uncommitted row and burn through a low attempt budget without ever catching up.
+        // A short backoff plus more headroom lets our retry land after the other writer's single
+        // SaveChangesAsync call (it's one batch too, not a per-row race) has fully settled.
+        const int maxAttempts = 8;
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                await unitOfWork.SaveChangesAsync();
+                break;
+            }
+            catch (Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException ex) when (attempt < maxAttempts)
+            {
+                logger.LogWarning(
+                    "EditionSeeder hit a concurrent-seed conflict on {Count} row(s) (attempt {Attempt}/{Max}) -- reloading and retrying",
+                    ex.Entries.Count, attempt, maxAttempts);
+                foreach (var entry in ex.Entries)
+                {
+                    // The other writer already committed this row (or removed it).
+                    // Refresh from the database: if it still exists, EF resets this same
+                    // tracked entry to Unchanged with the fresh DB values in place (no
+                    // detach, so no risk of it being rediscovered as a new Add via the
+                    // parent Edition's Features navigation on the next SaveChanges); if
+                    // it's gone, EF detaches it and the retry simply omits that command.
+                    await entry.ReloadAsync();
+                }
+                await Task.Delay(50 * attempt);
+            }
+        }
 
         // ── 5. Set FallbackEditionId (Pro/Ultra/Enterprise → Free within each category) ──
         await SetFallbackAsync(editionRepo, unitOfWork, gPro, gFree);
@@ -400,6 +556,9 @@ public static class EditionSeeder
         await SetFallbackAsync(editionRepo, unitOfWork, hPro, hFree);
         await SetFallbackAsync(editionRepo, unitOfWork, hUltra, hFree);
         await SetFallbackAsync(editionRepo, unitOfWork, hEnterprise, hFree);
+        await SetFallbackAsync(editionRepo, unitOfWork, sPro, sFree);
+        await SetFallbackAsync(editionRepo, unitOfWork, sUltra, sFree);
+        await SetFallbackAsync(editionRepo, unitOfWork, sEnterprise, sFree);
 
         // Batch SaveChangesAsync after setting all fallback IDs
         await unitOfWork.SaveChangesAsync();
@@ -504,6 +663,37 @@ public static class EditionSeeder
                 Yearly_EGP: 84900m,
                 Lifetime_EGP: 169900m
             ),
+            // Sports
+            (
+                Edition: sPro,
+                Monthly_USD: 59m,
+                Yearly_USD: 590m,
+                Lifetime_USD: (decimal?)null,
+                Monthly_EUR: 54m,
+                Yearly_EUR: 540m,
+                Lifetime_EUR: (decimal?)null,
+                Monthly_SAR: 219m,
+                Yearly_SAR: 2190m,
+                Lifetime_SAR: (decimal?)null,
+                Monthly_EGP: 2990m,
+                Yearly_EGP: 29900m,
+                Lifetime_EGP: (decimal?)null
+            ),
+            (
+                Edition: sUltra,
+                Monthly_USD: 119m,
+                Yearly_USD: 1190m,
+                Lifetime_USD: 2390m,
+                Monthly_EUR: 109m,
+                Yearly_EUR: 1090m,
+                Lifetime_EUR: 2190m,
+                Monthly_SAR: 446m,
+                Yearly_SAR: 4460m,
+                Lifetime_SAR: 8920m,
+                Monthly_EGP: 5990m,
+                Yearly_EGP: 59900m,
+                Lifetime_EGP: 119900m
+            ),
         };
 
         foreach (
@@ -569,8 +759,9 @@ public static class EditionSeeder
         await unitOfWork.SaveChangesAsync();
 
         logger.LogInformation(
-            "EditionSeeder: complete — {Created} created, {Updated} updated (12 editions across 3 categories). "
-                + "General: Free/Pro/Ultra/Enterprise; ERP: Free/Pro/Ultra/Enterprise; Healthcare: Free/Pro/Ultra/Enterprise. "
+            "EditionSeeder: complete — {Created} created, {Updated} updated (16 editions across 4 categories). "
+                + "General: Free/Pro/Ultra/Enterprise; ERP: Free/Pro/Ultra/Enterprise; Healthcare: Free/Pro/Ultra/Enterprise; "
+                + "Sports: Free/Pro/Ultra/Enterprise. "
                 + "Prices seeded: USD, EUR, SAR, EGP (strategic hand-set).",
             created,
             updated
@@ -694,6 +885,40 @@ public static class EditionSeeder
             existing.RecommendationLabels = recommendationLabels;
             existing.EditionCategoryId = category.Id;
             repo.Update(existing);
+
+            // Sync Features: without this, an edition that already exists never receives
+            // Feature/quota keys registered after it was first seeded (e.g. a module whose
+            // IModuleFeatureProvider was only just wired into DI) -- the `features` list
+            // built by BuildFeatures(...) above was previously discarded entirely on this
+            // branch. Reload a tracked copy with Features eager-loaded: the plain
+            // FindAsync(...) used to obtain `existing` does not include the collection
+            // (no lazy-loading proxies are configured), so `existing.Features` cannot be
+            // trusted for this comparison. Only adds rows missing a FeatureId or refreshes
+            // values on rows that already exist -- never removes a row, so a manually
+            // removed admin override is never silently resurrected or destroyed by a
+            // routine reseed.
+            var tracked = await repo.GetWithFeaturesTrackedAsync(existing.Id) ?? existing;
+            var existingFeaturesByFeatureId = tracked.Features
+                .Where(ef => !ef.IsDeleted)
+                .ToDictionary(ef => ef.FeatureId);
+
+            foreach (var feature in features)
+            {
+                if (existingFeaturesByFeatureId.TryGetValue(feature.FeatureId, out var existingFeature))
+                {
+                    existingFeature.Value = feature.Value;
+                    existingFeature.DisplayLabelEn = feature.DisplayLabelEn;
+                    existingFeature.DisplayLabelAr = feature.DisplayLabelAr;
+                    existingFeature.IsHighlight = feature.IsHighlight;
+                    existingFeature.HighlightOrder = feature.HighlightOrder;
+                }
+                else
+                {
+                    feature.EditionId = tracked.Id;
+                    tracked.Features.Add(feature);
+                }
+            }
+
             return (existing, false);
         }
 
@@ -948,6 +1173,7 @@ public static class EditionSeeder
             ["Marketplace.SubmitApps"] = "false",
             ["Marketplace.Monetization"] = "false",
             ["Marketplace.MaxListings"] = "0",
+            ["Marketplace.CommissionRatePercent"] = "-1",
 
             // ── Compliance (Legally required — enabled for all tiers) ──
             ["Compliance.Enabled"] = "true",
@@ -1171,6 +1397,7 @@ public static class EditionSeeder
             ["Marketplace.SubmitApps"] = "false",
             ["Marketplace.Monetization"] = "false",
             ["Marketplace.MaxListings"] = "0",
+            ["Marketplace.CommissionRatePercent"] = "-1",
 
             // ── Compliance (Legally required — enabled for all tiers) ──
             ["Compliance.Enabled"] = "true",
@@ -1369,6 +1596,11 @@ public static class EditionSeeder
             ["Marketplace.SubmitApps"] = "true",
             ["Marketplace.Monetization"] = "true",
             ["Marketplace.MaxListings"] = "-1",
+            // Enterprise is currently the only tier that can vendor on the marketplace at
+            // all (SubmitApps is false everywhere else) -- give the one tier that can
+            // actually sell the best rate, matching the "-1 unlimited" treatment everything
+            // else gets at this tier. 0 = platform takes no cut from Enterprise vendors.
+            ["Marketplace.CommissionRatePercent"] = "0",
 
             ["Integrations.Access"] = "true",
             ["Integrations.Enabled"] = "true",
@@ -1562,6 +1794,7 @@ public static class EditionSeeder
             ["Marketplace.SubmitApps"] = "false",
             ["Marketplace.Monetization"] = "false",
             ["Marketplace.MaxListings"] = "0",
+            ["Marketplace.CommissionRatePercent"] = "-1",
             ["Integrations.Access"] = "false",
             ["Integrations.Enabled"] = "false",
             ["Hrms.Access"] = "false",
@@ -1733,6 +1966,7 @@ public static class EditionSeeder
             ["Marketplace.SubmitApps"] = "false",
             ["Marketplace.Monetization"] = "false",
             ["Marketplace.MaxListings"] = "0",
+            ["Marketplace.CommissionRatePercent"] = "-1",
             ["Integrations.Access"] = "true",
             ["Integrations.Enabled"] = "true",
             ["Hrms.Access"] = "true",

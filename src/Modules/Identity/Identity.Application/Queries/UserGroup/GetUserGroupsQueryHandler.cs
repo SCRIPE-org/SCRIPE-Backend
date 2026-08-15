@@ -42,8 +42,8 @@ public sealed class GetUserGroupsQueryHandler
         Guid? tenantId = null;
         if (!string.IsNullOrEmpty(request.TenantId))
         {
-            tenantId = _idEncryption.Decrypt(request.TenantId);
-            if (tenantId == Guid.Empty)
+            tenantId = _idEncryption.TryDecrypt(request.TenantId);
+            if (tenantId is null || tenantId == Guid.Empty)
                 return Error.Validation(ErrorCodes.InvalidId, "Invalid tenant ID");
         }
 
@@ -51,6 +51,15 @@ public sealed class GetUserGroupsQueryHandler
             "user_groups.view",
             ct
         );
+
+        if (
+            tenantId.HasValue
+            && accessibleTenantIds != null
+            && !accessibleTenantIds.Contains(tenantId.Value)
+        )
+        {
+            return Error.NotFound(ErrorCodes.NotFound, "Tenant not found");
+        }
 
         var result = await _repo.GetPagedAsync(
             request.Page,

@@ -41,7 +41,7 @@ public class TenantGuardianService : ITenantGuardianService
             .FirstOrDefaultAsync(a => a.Id == adminId && !a.IsDeleted, ct);
 
         if (admin == null)
-            return new Error("GUARDIAN_ADMIN_NOT_FOUND", "Admin not found");
+            return Error.NotFound("GUARDIAN_ADMIN_NOT_FOUND", "Admin not found");
 
         // Rule A-001: Protected admin cannot be deleted
         if (admin.IsProtected)
@@ -94,7 +94,7 @@ public class TenantGuardianService : ITenantGuardianService
             .FirstOrDefaultAsync(a => a.Id == adminId && !a.IsDeleted, ct);
 
         if (admin == null)
-            return new Error("GUARDIAN_ADMIN_NOT_FOUND", "Admin not found");
+            return Error.NotFound("GUARDIAN_ADMIN_NOT_FOUND", "Admin not found");
 
         // Rule A-001: Protected admin cannot be transferred
         if (admin.IsProtected)
@@ -149,14 +149,14 @@ public class TenantGuardianService : ITenantGuardianService
             .FirstOrDefaultAsync(a => a.Id == adminId && !a.IsDeleted, ct);
 
         if (admin == null)
-            return new Error("GUARDIAN_ADMIN_NOT_FOUND", "Admin not found");
+            return Error.NotFound("GUARDIAN_ADMIN_NOT_FOUND", "Admin not found");
 
         var role = await _db
             .Roles.AsNoTracking()
             .FirstOrDefaultAsync(r => r.Id == roleId && !r.IsDeleted, ct);
 
         if (role == null)
-            return new Error("GUARDIAN_ROLE_NOT_FOUND", "Role not found");
+            return Error.NotFound("GUARDIAN_ROLE_NOT_FOUND", "Role not found");
 
         // Check if this role is the tenant super admin role
         if (!role.IsTenantSuperAdmin)
@@ -188,7 +188,7 @@ public class TenantGuardianService : ITenantGuardianService
             .FirstOrDefaultAsync(a => a.Id == adminId && !a.IsDeleted, ct);
 
         if (admin == null)
-            return new Error("GUARDIAN_ADMIN_NOT_FOUND", "Admin not found");
+            return Error.NotFound("GUARDIAN_ADMIN_NOT_FOUND", "Admin not found");
 
         // Rule A-005: Last active super admin cannot be deactivated
         if (admin.IsLastSuperAdminInTenant)
@@ -219,7 +219,7 @@ public class TenantGuardianService : ITenantGuardianService
             .FirstOrDefaultAsync(r => r.Id == roleId && !r.IsDeleted, ct);
 
         if (role == null)
-            return new Error("GUARDIAN_ROLE_NOT_FOUND", "Role not found");
+            return Error.NotFound("GUARDIAN_ROLE_NOT_FOUND", "Role not found");
 
         // Rule R-005: Non-deletable roles cannot be deleted
         if (!role.IsDeletable)
@@ -289,7 +289,7 @@ public class TenantGuardianService : ITenantGuardianService
             .FirstOrDefaultAsync(r => r.Id == roleId && !r.IsDeleted, ct);
 
         if (role == null)
-            return new Error("GUARDIAN_ROLE_NOT_FOUND", "Role not found");
+            return Error.NotFound("GUARDIAN_ROLE_NOT_FOUND", "Role not found");
 
         // Rule R-002: Permission-locked roles cannot be modified
         if (role.IsPermissionLocked)

@@ -43,7 +43,7 @@ public sealed class GetContactPointByIdQueryHandlerTests
         };
         var expectedResponse = new ContactPointResponse(query.Id, partyId, "Email", "layla.haddad@sahara-sports.eg", true, DateTime.UtcNow, null);
 
-        _idEncryption.Decrypt(query.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _mapper.Map<ContactPointResponse>(existingEntity).Returns(expectedResponse);
 
@@ -57,7 +57,7 @@ public sealed class GetContactPointByIdQueryHandlerTests
     public async Task Handle_ShouldReturnInvalidId_WhenIdIsInvalid()
     {
         var query = new GetContactPointByIdQuery("invalid-id");
-        _idEncryption.Decrypt(query.Id).Returns(Guid.Empty);
+        _idEncryption.TryDecrypt(query.Id).Returns(Guid.Empty);
 
         var result = await _handler.Handle(query, CancellationToken.None);
 
@@ -71,7 +71,7 @@ public sealed class GetContactPointByIdQueryHandlerTests
         var query = new GetContactPointByIdQuery("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
 
-        _idEncryption.Decrypt(query.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 

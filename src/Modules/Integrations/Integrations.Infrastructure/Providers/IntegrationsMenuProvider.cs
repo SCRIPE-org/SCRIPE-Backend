@@ -64,7 +64,10 @@ public sealed class IntegrationsMenuProvider : IModuleMenuProvider
                         Route: "/integrations/apikeys",
                         Icon: "Key",
                         SortOrder: 2,
-                        Resource: "apikeys"
+                        Resource: "apikeys",
+                        // ApiKey.TenantId is non-nullable and CreateApiKeyCommand requires a
+                        // tenant -- there is no platform-level API key concept in this model.
+                        RequiresTenantContext: true
                     ),
                 }.AsReadOnly()
             ),

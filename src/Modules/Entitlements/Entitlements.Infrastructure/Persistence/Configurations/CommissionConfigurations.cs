@@ -74,6 +74,7 @@ public sealed class CommissionInvoiceConfiguration : IEntityTypeConfiguration<Co
 
         builder.Property(i => i.ChargeGatewayTxId).HasMaxLength(200);
         builder.Property(i => i.LastChargeFailureReason).HasMaxLength(200);
+        builder.Property(i => i.ConcurrencyStamp).IsConcurrencyToken();
 
         // One-to-many: CommissionInvoice → CommissionLedgerEntries
         builder.HasMany(i => i.LedgerEntries)
@@ -104,9 +105,14 @@ public sealed class GatewayPriceMappingConfiguration : IEntityTypeConfiguration<
         builder.Property(m => m.Gateway)
             .HasConversion<string>().HasMaxLength(30).IsRequired();
 
-        // Unique active mapping per edition price + gateway
+        // Unique active mapping per edition price + gateway.
+        // No HasFilter here: a hand-written filter string is copied verbatim into every
+        // provider's migration (EF Core does not translate it per-dialect), so a single
+        // string can't be both valid SQL Server bracket-free syntax and a valid PostgreSQL
+        // boolean-literal comparison against the post-DatabaseConventions column name.
+        // The real provider-specific filter is layered on in
+        // EntitlementsDbContext.ApplyProviderSpecificIndexFilters.
         builder.HasIndex(m => new { m.EditionPriceId, m.Gateway })
-            .HasFilter("[IsActive] = 1")
             .IsUnique();
 
         builder.HasIndex(m => m.GatewayProductId);

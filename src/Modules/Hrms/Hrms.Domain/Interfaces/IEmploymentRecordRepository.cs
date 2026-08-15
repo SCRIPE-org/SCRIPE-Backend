@@ -15,5 +15,7 @@ public interface IEmploymentRecordRepository : IRepository<EmploymentRecord, Gui
           int page,
           int pageSize,
           string? search = null,
+          string? sortBy = null,
+          string? sortDirection = null,
           CancellationToken ct = default);
 }

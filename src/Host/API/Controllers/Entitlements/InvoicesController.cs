@@ -3,6 +3,7 @@ using Entitlements.Application.Queries.Billing.GetInvoiceById;
 using Entitlements.Application.Queries.Billing.GetInvoicePdf;
 using Entitlements.Application.Queries.Billing.GetInvoices;
 using Entitlements.Application.Queries.Commissions.GetTransactionsByTenant;
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Authorization;
 using Core.Application.Common;
@@ -56,7 +57,7 @@ public class InvoicesController : ControllerBase
         var result = await _mediator.Send(
             new GetInvoicesQuery(tenantId, page, pageSize, status), ct);
 
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -70,9 +71,7 @@ public class InvoicesController : ControllerBase
     {
         var result = await _mediator.Send(new GetInvoiceByIdQuery(id), ct);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -92,7 +91,7 @@ public class InvoicesController : ControllerBase
         var result = await _mediator.Send(
             new GetTransactionsByTenantQuery(tenantId, page, pageSize), ct);
 
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -107,7 +106,7 @@ public class InvoicesController : ControllerBase
         var result = await _mediator.Send(new GetInvoicePdfQuery(id), ct);
 
         if (!result.IsSuccess)
-            return NotFound(new { error = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         return File(result.Value, "application/pdf", $"invoice-{id}.pdf");
     }
@@ -130,7 +129,7 @@ public class InvoicesController : ControllerBase
 
         return result.IsSuccess
             ? Ok(new { message = "Invoice email sent successfully." })
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 }
 

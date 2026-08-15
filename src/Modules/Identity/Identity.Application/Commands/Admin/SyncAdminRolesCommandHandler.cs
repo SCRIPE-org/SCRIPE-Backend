@@ -71,6 +71,14 @@ public sealed class SyncAdminRolesCommandHandler : IRequestHandler<SyncAdminRole
         if (admin == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 
+        // GetWithRolesAsync uses IgnoreQueryFilters — without this check, any admin holding the
+        // ordinary admins.assign_roles permission could nuke-and-pave another tenant's admin's
+        // roles (including wiping them entirely via an empty assignment list). Mirrors
+        // TransferAdminCommandHandler's "Security: Prevent accessing admins from other tenants"
+        // check. See SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-7.
+        if (_currentUser.TenantId.HasValue && admin.TenantId != _currentUser.TenantId)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+
         // 3. Decrypt and validate all incoming RoleIds
         var requestedAssignments =
             new List<(Guid RoleId, Guid? TenantId, bool InheritToChildren)>();
@@ -138,44 +146,28 @@ public sealed class SyncAdminRolesCommandHandler : IRequestHandler<SyncAdminRole
             }
         }
 
-        // ... (Privilege Check ignored for brevity in this snippet as it remains same) ...
-
-        // 4. Privilege Escalation Check (skip for System Protected Admin)
-        if (!_currentUser.IsSystemProtectedAdmin)
-        {
-            var currentAdminWithRoles = await _adminRepository.GetWithRolesAsync(
-                _currentUser.Id!.Value,
-                ct
-            );
-            var assignerBestPriority =
-                currentAdminWithRoles
-                    ?.AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted)
-                    .Where(ar => !ar.ExpiresAt.HasValue || ar.ExpiresAt > DateTime.UtcNow)
-                    .Select(ar => ar.Role.Priority)
-                    .DefaultIfEmpty(int.MaxValue)
-                    .Min() ?? int.MaxValue;
-
-            foreach (var (roleId, _, _) in decryptedAssignments)
-            {
-                var roleToCheck = rolesById[roleId];
-                // Allow assigning roles with EQUAL priority (e.g., System Admin assigning System Admin)
-                // Only block if role priority is strictly BETTER (lower number) than assigner's best
-                if (roleToCheck.Priority < assignerBestPriority)
-                {
-                    return Error.Forbidden(
-                        ErrorCodes.RoleInsufficientPriority,
-                        _l[
-                            "role.insufficientPriority",
-                            new
-                            {
-                                priority = roleToCheck.Priority,
-                                minPriority = assignerBestPriority,
-                            }
-                        ]
-                    );
-                }
-            }
-        }
+        // 4. Privilege Escalation Check — delegates to the same vetted priority +
+        // permission-subset check AssignRoleToAdminCommandHandler/RoleAssignabilityGuard use
+        // everywhere else a role gets linked to an admin. This used to be its own inline
+        // priority-only copy here (weaker comparison, and no permission-subset check at all —
+        // a caller could sync themselves/another admin into a same-priority role granting
+        // permissions they didn't already hold). SYSTEM_SUPER_ADMIN exclusivity and
+        // role-tenant compatibility are already fully checked above (step 3), so this only
+        // needs the roles being assigned.
+        var rolesBeingAssigned = decryptedAssignments
+            .Select(a => rolesById[a.RoleId])
+            .DistinctBy(role => role.Id)
+            .ToList();
+        var privilegeCheck = await RoleAssignabilityGuard.ValidateAgainstCallerPrivilegeAsync(
+            _roleRepository,
+            _adminRepository,
+            _currentUser,
+            rolesBeingAssigned,
+            _l,
+            ct
+        );
+        if (privilegeCheck.IsFailure)
+            return Result.Failure<bool>(privilegeCheck.Error);
 
         // 5. Calculate Diff for Audit (Filter current roles by scope first!)
         var currentScopeRoles = admin

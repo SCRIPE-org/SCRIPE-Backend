@@ -39,11 +39,14 @@ public sealed class StaffMemberMappingRule : IDeclaredObjectMappingRule
         {
             return new StaffMemberListResponse(
                 _ids.Encrypt(entity.Id),
-                entity.IdentityUserId,
+                entity.IdentityUserId.HasValue ? _ids.Encrypt(entity.IdentityUserId.Value) : null,
                 entity.FirstName,
                 entity.LastName,
                 entity.Email,
-                entity.JobTitle
+                entity.JobTitle,
+                entity.IsActive,
+                entity.CreatedAt,
+                entity.ModifiedAt
             );
         }
 
@@ -51,7 +54,7 @@ public sealed class StaffMemberMappingRule : IDeclaredObjectMappingRule
         {
             return new StaffMemberResponse(
                 _ids.Encrypt(entity.Id),
-                entity.IdentityUserId,
+                entity.IdentityUserId.HasValue ? _ids.Encrypt(entity.IdentityUserId.Value) : null,
                 entity.FirstName,
                 entity.LastName,
                 entity.Email,

@@ -10,5 +10,9 @@
     "createSuccess": "تم إنشاء {entity} بنجاح",
     "updateSuccess": "تم تحديث {entity} بنجاح",
     "deleteSuccess": "تم حذف {entity} بنجاح"
+  },
+  "entities": {
+    "staffMember": "الموظف",
+    "organizationUnit": "الوحدة التنظيمية"
   }
 }

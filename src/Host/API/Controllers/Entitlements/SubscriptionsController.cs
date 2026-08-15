@@ -16,6 +16,7 @@ using Entitlements.Application.Queries.Subscriptions.GetAllSubscriptions;
 using Entitlements.Application.Queries.Subscriptions.GetDowngradeImpact;
 using Entitlements.Application.Queries.Subscriptions.GetSubscriptionById;
 using Entitlements.Application.Queries.Subscriptions.GetTenantSubscriptions;
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Authorization;
 using Core.Application.Localization;
@@ -62,7 +63,8 @@ public class SubscriptionsController : ControllerBase
     [HttpPost("tenants/{tenantId}/subscription")]
     [PermissionRequired("subscriptions.assign")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> AssignEdition(
         string tenantId,
@@ -84,18 +86,7 @@ public class SubscriptionsController : ControllerBase
         var result = await _mediator.Send(command, ct);
 
         if (!result.IsSuccess)
-        {
-            return result.Error.Type switch
-            {
-                Core.Application.Common.ErrorType.Conflict => Conflict(
-                    new { error = result.Error.Message }
-                ),
-                Core.Application.Common.ErrorType.NotFound => NotFound(
-                    new { error = result.Error.Message }
-                ),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
-        }
+            return this.ErrorResult(result.Error);
 
         return Created($"/api/v1/subscriptions/{result.Value}", new { id = result.Value });
     }
@@ -108,6 +99,7 @@ public class SubscriptionsController : ControllerBase
     [HttpPut("tenants/{tenantId}/subscription")]
     [PermissionRequired("subscriptions.assign")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> ChangeEdition(
         string tenantId,
@@ -128,18 +120,7 @@ public class SubscriptionsController : ControllerBase
         var result = await _mediator.Send(command, ct);
 
         if (!result.IsSuccess)
-        {
-            return result.Error.Type switch
-            {
-                Core.Application.Common.ErrorType.Conflict => Conflict(
-                    new { error = result.Error.Message }
-                ),
-                Core.Application.Common.ErrorType.NotFound => NotFound(
-                    new { error = result.Error.Message }
-                ),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
-        }
+            return this.ErrorResult(result.Error);
 
         return NoContent();
     }
@@ -153,7 +134,7 @@ public class SubscriptionsController : ControllerBase
     [PermissionRequired("subscriptions.assign")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> RenewSubscription(
         string tenantId,
         [FromBody] RenewSubscriptionRequest request,
@@ -163,10 +144,9 @@ public class SubscriptionsController : ControllerBase
         var command = new RenewSubscriptionCommand(tenantId, request.Type);
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess ? Ok(new { message = _localizer["subscription.renewSuccess"] })
-            : result.Error.Type == Core.Application.Common.ErrorType.NotFound
-                ? NotFound(new { error = result.Error.Message })
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess
+            ? Ok(new { message = _localizer["subscription.renewSuccess"] })
+            : this.ErrorResult(result.Error);
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -178,7 +158,7 @@ public class SubscriptionsController : ControllerBase
     [PermissionRequired("subscriptions.assign")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> ConvertTrial(
         string tenantId,
         [FromBody] ConvertTrialRequest request,
@@ -188,10 +168,9 @@ public class SubscriptionsController : ControllerBase
         var command = new ConvertTrialCommand(tenantId, request.Type);
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess ? Ok(new { message = _localizer["subscription.convertSuccess"] })
-            : result.Error.Type == Core.Application.Common.ErrorType.NotFound
-                ? NotFound(new { error = result.Error.Message })
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess
+            ? Ok(new { message = _localizer["subscription.convertSuccess"] })
+            : this.ErrorResult(result.Error);
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -203,7 +182,7 @@ public class SubscriptionsController : ControllerBase
     [PermissionRequired("subscriptions.assign")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> SuspendSubscription(
         string tenantId,
         [FromBody] SuspendSubscriptionRequest request,
@@ -219,10 +198,9 @@ public class SubscriptionsController : ControllerBase
         );
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess ? Ok(new { message = _localizer["subscription.suspendSuccess"] })
-            : result.Error.Type == Core.Application.Common.ErrorType.NotFound
-                ? NotFound(new { error = result.Error.Message })
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess
+            ? Ok(new { message = _localizer["subscription.suspendSuccess"] })
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>Resume a suspended subscription or restore from a downgraded fallback plan.</summary>
@@ -230,7 +208,7 @@ public class SubscriptionsController : ControllerBase
     [PermissionRequired("subscriptions.assign")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> ResumeSubscription(
         string tenantId,
         [FromBody] ResumeSubscriptionRequest? request = null,
@@ -240,10 +218,9 @@ public class SubscriptionsController : ControllerBase
         var command = new ResumeSubscriptionCommand(tenantId, request?.Type);
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess ? Ok(new { message = _localizer["subscription.resumeSuccess"] })
-            : result.Error.Type == Core.Application.Common.ErrorType.NotFound
-                ? NotFound(new { error = result.Error.Message })
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess
+            ? Ok(new { message = _localizer["subscription.resumeSuccess"] })
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>Cancel a subscription permanently.</summary>
@@ -251,7 +228,7 @@ public class SubscriptionsController : ControllerBase
     [PermissionRequired("subscriptions.assign")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> CancelSubscription(
         string tenantId,
         [FromBody] CancelSubscriptionRequest request,
@@ -267,10 +244,9 @@ public class SubscriptionsController : ControllerBase
         );
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess ? Ok(new { message = _localizer["subscription.cancelSuccess"] })
-            : result.Error.Type == Core.Application.Common.ErrorType.NotFound
-                ? NotFound(new { error = result.Error.Message })
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess
+            ? Ok(new { message = _localizer["subscription.cancelSuccess"] })
+            : this.ErrorResult(result.Error);
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -282,7 +258,6 @@ public class SubscriptionsController : ControllerBase
     [PermissionRequired("subscriptions.assign")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> ResyncPermissions(
         string tenantId,
         CancellationToken ct = default
@@ -291,10 +266,7 @@ public class SubscriptionsController : ControllerBase
         var command = new ResyncTenantPermissionsCommand(tenantId);
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess ? NoContent()
-            : result.Error.Type == Core.Application.Common.ErrorType.NotFound
-                ? NotFound(new { error = result.Error.Message })
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -305,13 +277,15 @@ public class SubscriptionsController : ControllerBase
     [HttpDelete("subscriptions/{id}")]
     [PermissionRequired("subscriptions.assign")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> RevokeSubscription(string id, CancellationToken ct = default)
     {
         var command = new RevokeSubscriptionCommand(id);
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -332,7 +306,7 @@ public class SubscriptionsController : ControllerBase
         var query = new GetDowngradeImpactQuery(tenantId, targetEditionId);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -343,6 +317,7 @@ public class SubscriptionsController : ControllerBase
     [HttpGet("tenants/{tenantId}/subscriptions")]
     [PermissionRequired("subscriptions.view")]
     [ProducesResponseType(typeof(List<SubscriptionListResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetTenantSubscriptions(
         string tenantId,
         CancellationToken ct = default
@@ -351,7 +326,7 @@ public class SubscriptionsController : ControllerBase
         var query = new GetTenantSubscriptionsQuery(tenantId);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Get a specific subscription by ID.</summary>
@@ -364,7 +339,7 @@ public class SubscriptionsController : ControllerBase
         var query = new GetSubscriptionByIdQuery(id);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Get all active subscriptions across all tenants (for subscriptions overview).</summary>
@@ -378,13 +353,14 @@ public class SubscriptionsController : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>Export subscriptions as Excel/CSV/PDF with comprehensive filters.</summary>
     [HttpGet("subscriptions/export")]
     [PermissionRequired("subscriptions.view")]
     [ProducesResponseType(typeof(FileResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> ExportSubscriptions(
         [FromQuery] string format = "excel",
         [FromQuery] string? status = null,
@@ -410,7 +386,7 @@ public class SubscriptionsController : ControllerBase
         var result = await _mediator.Send(query, ct);
 
         if (!result.IsSuccess)
-            return BadRequest(new { error = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         return File(result.Value.Data, result.Value.ContentType, result.Value.FileName);
     }
@@ -424,6 +400,7 @@ public class SubscriptionsController : ControllerBase
     [PermissionRequired("subscriptions.assign")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> ChangeCurrency(
         string tenantId,
         [FromBody] ChangeCurrencyRequest request,
@@ -433,17 +410,14 @@ public class SubscriptionsController : ControllerBase
         var command = new ChangeCurrencyCommand(tenantId, request.Currency);
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess ? NoContent()
-            : result.Error.Type == Core.Application.Common.ErrorType.NotFound
-                ? NotFound(new { error = result.Error.Message })
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>Set a cost adjustment on a tenant feature override.</summary>
     [HttpPut("overrides/{overrideId}/cost")]
     [PermissionRequired("subscriptions.assign")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> SetOverrideCost(
         string overrideId,
         [FromBody] SetOverrideCostRequest request,
@@ -453,13 +427,14 @@ public class SubscriptionsController : ControllerBase
         var command = new SetOverrideCostCommand(overrideId, request.AmountUsd, request.Reason);
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>Remove the cost adjustment from a tenant feature override.</summary>
     [HttpDelete("overrides/{overrideId}/cost")]
     [PermissionRequired("subscriptions.assign")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> RemoveOverrideCost(
         string overrideId,
         CancellationToken ct = default
@@ -468,7 +443,7 @@ public class SubscriptionsController : ControllerBase
         var command = new RemoveOverrideCostCommand(overrideId);
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>Download a professional subscription receipt/invoice PDF for a tenant.</summary>
@@ -485,7 +460,7 @@ public class SubscriptionsController : ControllerBase
         var result = await _mediator.Send(query, ct);
 
         if (result.IsFailure)
-            return NotFound(new { error = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         return File(result.Value.Data, result.Value.ContentType, result.Value.FileName);
     }

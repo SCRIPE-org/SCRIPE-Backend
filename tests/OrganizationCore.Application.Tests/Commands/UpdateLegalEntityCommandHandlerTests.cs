@@ -18,11 +18,12 @@ public sealed class UpdateLegalEntityCommandHandlerTests
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IOrganizationCoreUnitOfWork _unitOfWork = Substitute.For<IOrganizationCoreUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly UpdateLegalEntityCommandHandler _handler;
 
     public UpdateLegalEntityCommandHandlerTests()
     {
-        _handler = new UpdateLegalEntityCommandHandler(_repository, _idEncryption, _unitOfWork, _l);
+        _handler = new UpdateLegalEntityCommandHandler(_repository, _idEncryption, _unitOfWork, _l, _currentUser);
     }
 
     [Fact]
@@ -33,7 +34,7 @@ public sealed class UpdateLegalEntityCommandHandlerTests
         var decryptedGuid = Guid.NewGuid();
         var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name", Country = "US" };
 
-        _idEncryption.Decrypt(command.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
 
         // Act
@@ -54,7 +55,7 @@ public sealed class UpdateLegalEntityCommandHandlerTests
     {
         // Arrange
         var command = new UpdateLegalEntityCommand("invalid-id", "Updated Name", "REG-456", "CA", "America/Toronto");
-        _idEncryption.Decrypt(command.Id).Returns(Guid.Empty);
+        _idEncryption.TryDecrypt(command.Id).Returns(Guid.Empty);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -73,7 +74,7 @@ public sealed class UpdateLegalEntityCommandHandlerTests
         var command = new UpdateLegalEntityCommand("encrypted-id", "Updated Name", "REG-456", "CA", "America/Toronto");
         var decryptedGuid = Guid.NewGuid();
 
-        _idEncryption.Decrypt(command.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
@@ -95,7 +96,7 @@ public sealed class UpdateLegalEntityCommandHandlerTests
         var decryptedGuid = Guid.NewGuid();
         var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name", IsDeleted = true };
 
-        _idEncryption.Decrypt(command.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
@@ -105,6 +106,35 @@ public sealed class UpdateLegalEntityCommandHandlerTests
         // Assert
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
+
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnForbidden_WhenEntityBelongsToDifferentTenant()
+    {
+        // Arrange -- recovery: same shape as fixed Compliance F-35. The ambient tenant filter
+        // lets a null-tenant row through for every tenant, and it never protects against a
+        // foreign-tenant row surviving a stale/incorrect ambient-filter evaluation, so the
+        // handler must re-check ownership explicitly after the fetch.
+        var callerTenantId = Guid.NewGuid();
+        var entityTenantId = Guid.NewGuid();
+        _currentUser.TenantId.Returns(callerTenantId);
+
+        var command = new UpdateLegalEntityCommand("encrypted-id", "Updated Name", "REG-456", "CA", "America/Toronto");
+        var decryptedGuid = Guid.NewGuid();
+        var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name", TenantId = entityTenantId };
+
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
+        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.TenantAccessDenied);
+        existingEntity.Name.Should().Be("Old Name");
 
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }

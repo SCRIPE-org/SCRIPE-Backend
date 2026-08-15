@@ -19,7 +19,14 @@ public class VenueProfileConfiguration : IEntityTypeConfiguration<VenueProfile>
         builder.Property(e => e.Code).IsRequired().HasMaxLength(50);
         builder.HasIndex(e => new { e.TenantId, e.Code }).IsUnique();
 
+        // Application layer already enforces Name uniqueness per tenant (NameExistsAsync, checked
+        // on both Create and Update) — this backs that intent with a real DB constraint so a
+        // concurrent-create race can no longer produce two active VenueProfiles with the same
+        // Name for the same tenant silently (no error to either caller, nothing to ever catch it
+        // after the fact). Scoped the same way as Code's existing unique index.
         builder.Property(e => e.Name).IsRequired().HasMaxLength(200);
+        builder.HasIndex(e => new { e.TenantId, e.Name }).IsUnique();
+
         builder.Property(e => e.Description).HasMaxLength(1000);
     }
 }

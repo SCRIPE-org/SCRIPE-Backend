@@ -34,7 +34,7 @@ public sealed class GetPartyPersonByIdQueryHandlerTests
         var existingEntity = new Entity { Id = decryptedGuid };
         var expectedResponse = new PartyPersonResponse(query.Id, Guid.NewGuid(), "Yusuf", "Karim", new DateTime(2010, 4, 3), true, DateTime.UtcNow, null);
 
-        _idEncryption.Decrypt(query.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _mapper.Map<PartyPersonResponse>(existingEntity).Returns(expectedResponse);
 
@@ -48,7 +48,7 @@ public sealed class GetPartyPersonByIdQueryHandlerTests
     public async Task Handle_ShouldReturnInvalidId_WhenIdIsInvalid()
     {
         var query = new GetPartyPersonByIdQuery("invalid-id");
-        _idEncryption.Decrypt(query.Id).Returns(Guid.Empty);
+        _idEncryption.TryDecrypt(query.Id).Returns(Guid.Empty);
 
         var result = await _handler.Handle(query, CancellationToken.None);
 
@@ -62,7 +62,7 @@ public sealed class GetPartyPersonByIdQueryHandlerTests
         var query = new GetPartyPersonByIdQuery("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
 
-        _idEncryption.Decrypt(query.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 

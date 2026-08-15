@@ -1,4 +1,5 @@
 using Entitlements.Application.Queries.Analytics.GetRevenueAnalytics;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
@@ -15,31 +16,51 @@ public sealed class GetRevenueAnalyticsQueryHandler
 {
     private readonly IAnalyticsSnapshotRepository _snapshotRepo;
     private readonly ISubscriptionRepository _subscriptionRepo;
+    private readonly IPermissionChecker _permissionChecker;
 
     public GetRevenueAnalyticsQueryHandler(
         IAnalyticsSnapshotRepository snapshotRepo,
-        ISubscriptionRepository subscriptionRepo)
+        ISubscriptionRepository subscriptionRepo,
+        IPermissionChecker permissionChecker)
     {
         _snapshotRepo = snapshotRepo;
         _subscriptionRepo = subscriptionRepo;
+        _permissionChecker = permissionChecker;
     }
 
     public async Task<Result<AnalyticsOverviewResponse>> Handle(
         GetRevenueAnalyticsQuery request, CancellationToken ct)
     {
+        // Ownership gate. request.TenantId null means "platform-wide" — only a platform admin
+        // (no tenant of their own) may request that; a specific tenantId must be one the
+        // caller can access. See SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-2.
+        if (request.TenantId.HasValue)
+        {
+            if (!await _permissionChecker.CanAccessTenantAsync(request.TenantId.Value, ct))
+                return Result.Failure<AnalyticsOverviewResponse>(Error.NotFound("Tenant not found."));
+        }
+        else if (_permissionChecker.GetCurrentTenantId().HasValue)
+        {
+            return Result.Failure<AnalyticsOverviewResponse>(
+                Error.Forbidden("Analytics.PlatformWideForbidden", "Platform-wide analytics require platform admin access."));
+        }
+
         var now = DateTime.UtcNow;
         var from = request.From ?? now.AddMonths(-12);
         var to = request.To ?? now;
-        var tenantId = request.TenantId ?? Guid.Empty; // Guid.Empty = platform aggregate
+        var tenantId = request.TenantId ?? Guid.Empty; // Guid.Empty = platform aggregate (snapshot repo's own convention)
 
         // ── 1. Get historical snapshots ──
         var snapshots = await _snapshotRepo.GetByTenantAsync(tenantId, from, to, ct);
 
-        // ── 2. Get current real-time data for today's delta ──
-        var currentMrr = await _subscriptionRepo.ComputeMrrAsync(ct);
-        var activeCount = await _subscriptionRepo.CountActiveAsync(ct);
-        var trialCount = await _subscriptionRepo.CountTrialingAsync(ct);
-        var cancelledLast30 = await _subscriptionRepo.CountCancelledSinceAsync(now.AddDays(-30), ct);
+        // ── 2. Get current real-time data for today's delta — scoped to the same tenant as
+        // the snapshots above (request.TenantId; null = platform-wide, only reachable by a
+        // platform admin per the gate above). Previously always platform-wide regardless of
+        // what was requested — see NEW-P0-2 defect (a). ──
+        var currentMrr = await _subscriptionRepo.ComputeMrrAsync(request.TenantId, ct);
+        var activeCount = await _subscriptionRepo.CountActiveAsync(request.TenantId, ct);
+        var trialCount = await _subscriptionRepo.CountTrialingAsync(request.TenantId, ct);
+        var cancelledLast30 = await _subscriptionRepo.CountCancelledSinceAsync(now.AddDays(-30), request.TenantId, ct);
 
         // ── 3. Compute KPIs ──
         var latestSnapshot = snapshots.Count > 0 ? snapshots[^1] : null;

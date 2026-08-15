@@ -27,7 +27,8 @@ public sealed class GetEntityTypesQueryHandler
                 t.Key,
                 t.OwningModule,
                 t.DisplayNameEn,
-                t.DisplayNameAr))
+                t.DisplayNameAr,
+                t.HasFrontendScreen))
             .ToList();
 
         return Task.FromResult(Result<IReadOnlyList<EntityTypeResponse>>.Success(items));

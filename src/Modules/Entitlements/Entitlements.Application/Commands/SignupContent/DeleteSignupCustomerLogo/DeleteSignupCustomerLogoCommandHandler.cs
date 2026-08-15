@@ -29,9 +29,10 @@ public sealed class DeleteSignupCustomerLogoCommandHandler
 
     public async Task<Result> Handle(DeleteSignupCustomerLogoCommand request, CancellationToken ct)
     {
-        var id = _idEncryption.Decrypt(request.Id);
-        if (id == Guid.Empty)
+        var decryptedId = _idEncryption.TryDecrypt(request.Id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
             return Error.Validation("invalid_id", "Invalid logo ID.");
+        var id = decryptedId.Value;
 
         var logo = await _repo.GetByIdAsync(id, ct);
         if (logo is null)

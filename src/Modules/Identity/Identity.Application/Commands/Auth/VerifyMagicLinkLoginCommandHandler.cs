@@ -83,7 +83,7 @@ public sealed class VerifyMagicLinkLoginCommandHandler
         Guid? tenantId = null;
         if (!string.IsNullOrWhiteSpace(request.TenantId))
         {
-            tenantId = _idEncryption.Decrypt(request.TenantId);
+            tenantId = _idEncryption.TryDecrypt(request.TenantId);
             if (tenantId == Guid.Empty) tenantId = null;
         }
 
@@ -210,6 +210,23 @@ public sealed class VerifyMagicLinkLoginCommandHandler
         {
             a.MagicLinkTokenHash = null;
             a.MagicLinkTokenExpiry = null;
+        }
+
+        // SF-2: magic-link login previously skipped the 2FA gate entirely, letting a
+        // 2FA-enabled admin reach a full session with nothing but access to their inbox.
+        // Mirror AdminLoginCommandHandler / VerifyPhoneOtpLoginCommandHandler: the link is
+        // still consumed above (single-use, so it can't be replayed either way), but we stop
+        // short of issuing a session — the frontend routes through the existing 2FA-completion
+        // step, same as password login.
+        if (admin.IsTwoFactorEnabled)
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+            return new TokenResponse(
+                AccessToken: null!,
+                RefreshToken: null!,
+                ExpiresAt: DateTime.MinValue,
+                Requires2FA: true
+            );
         }
 
         admin.LastLoginAt = DateTime.UtcNow;

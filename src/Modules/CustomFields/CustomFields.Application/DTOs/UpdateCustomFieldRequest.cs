@@ -9,6 +9,8 @@ namespace CustomFields.Application.DTOs;
 public sealed record UpdateCustomFieldRequest(
     [Required][MaxLength(200)] string LabelEn,
     [MaxLength(200)] string? LabelAr,
+    [MaxLength(200)] string? PlaceholderEn,
+    [MaxLength(200)] string? PlaceholderAr,
     bool IsRequired,
     [MaxLength(4000)] string? Options,
     int SortOrder,

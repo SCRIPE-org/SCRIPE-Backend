@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Core.Application.Abstractions;
+using Core.Application.Features.Webhooks;
 using Core.Application.Settings;
 using Core.Domain.Entities;
 using Core.Domain.Enums;
@@ -219,21 +220,20 @@ public sealed class WebhookDeliveryEngine : IWebhookDeliveryEngine
 
     /// <summary>
     /// SSRF protection — blocks private/internal URLs.
-    /// Uses async DNS resolution (BUG-07 fix) + cloud metadata hostname blocklist.
+    /// Scheme + always-blocked-host check delegates to <see cref="WebhookUrlPolicy"/> — the
+    /// same structural rule the creation/update validators enforce — so this, the strictest
+    /// and most-authoritative check (it decides whether delivery actually happens), stays the
+    /// single source of truth those two agree with, instead of three independently-drifting
+    /// copies of "what's a valid webhook URL."
+    /// Uses async DNS resolution (BUG-07 fix) + cloud metadata hostname blocklist for the
+    /// additional, delivery-time-only private-IP check that requires I/O.
     /// </summary>
     private static async Task<bool> IsAllowedWebhookUrlAsync(string url)
     {
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
-            return false;
-
-        if (uri.Scheme != "https")
+        if (!WebhookUrlPolicy.TryValidate(url, out var uri) || uri is null)
             return false;
 
         var host = uri.Host.ToLowerInvariant();
-
-        // Block localhost and known dangerous hosts
-        if (host is "localhost" or "127.0.0.1" or "::1" or "0.0.0.0")
-            return false;
 
         // Block cloud metadata endpoints by hostname
         if (BlockedHosts.Contains(host))

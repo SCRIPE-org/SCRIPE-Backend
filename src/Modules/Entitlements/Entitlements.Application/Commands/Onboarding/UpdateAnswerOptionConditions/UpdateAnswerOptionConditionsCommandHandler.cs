@@ -31,9 +31,10 @@ public sealed class UpdateAnswerOptionConditionsCommandHandler
 
     public async Task<Result> Handle(UpdateAnswerOptionConditionsCommand request, CancellationToken ct)
     {
-        var optionId = _idEncryption.Decrypt(request.OptionId);
-        if (optionId == Guid.Empty)
+        var decryptedOptionId = _idEncryption.TryDecrypt(request.OptionId);
+        if (decryptedOptionId is null || decryptedOptionId == Guid.Empty)
             return Error.Validation("invalid_option_id", "Invalid option ID.");
+        var optionId = decryptedOptionId.Value;
 
         var option = await _optionRepo.GetWithConditionsAsync(optionId, ct);
         if (option is null)

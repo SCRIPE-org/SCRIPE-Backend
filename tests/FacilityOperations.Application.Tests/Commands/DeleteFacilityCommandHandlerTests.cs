@@ -33,7 +33,7 @@ public sealed class DeleteFacilityCommandHandlerTests
         var decryptedGuid = Guid.NewGuid();
         var existingEntity = new Entity { Id = decryptedGuid };
 
-        _idEncryption.Decrypt(command.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _repository.HasResourceProfilesAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(false);
 
@@ -54,7 +54,7 @@ public sealed class DeleteFacilityCommandHandlerTests
         var decryptedGuid = Guid.NewGuid();
         var existingEntity = new Entity { Id = decryptedGuid };
 
-        _idEncryption.Decrypt(command.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _repository.HasResourceProfilesAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(true);
 
@@ -71,7 +71,7 @@ public sealed class DeleteFacilityCommandHandlerTests
     {
         // Arrange
         var command = new DeleteFacilityCommand("invalid-id");
-        _idEncryption.Decrypt(command.Id).Returns(Guid.Empty);
+        _idEncryption.TryDecrypt(command.Id).Returns(Guid.Empty);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -91,7 +91,7 @@ public sealed class DeleteFacilityCommandHandlerTests
         var command = new DeleteFacilityCommand("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
 
-        _idEncryption.Decrypt(command.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 

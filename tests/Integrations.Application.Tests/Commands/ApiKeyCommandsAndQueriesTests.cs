@@ -30,10 +30,10 @@ public sealed class ApiKeyCommandsAndQueriesTests
     {
         _featureChecker.GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(-1);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(x => x.Arg<Guid>().ToString());
-        _idEncryption.Decrypt(Arg.Any<string>()).Returns(x =>
+        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(x =>
         {
             var s = x.Arg<string>();
-            return Guid.TryParse(s, out var g) ? g : Guid.Empty;
+            return Guid.TryParse(s, out var g) ? g : (Guid?)null;
         });
     }
 
@@ -244,6 +244,86 @@ public sealed class ApiKeyCommandsAndQueriesTests
         result.Value.CurrentMonthHits.Should().Be(1500);
         result.Value.MonthlyQuotaUsedPercent.Should().Be(15.0); // (1500 / 10000) * 100
         result.Value.CurrentMinuteHits.Should().Be(1500);
+    }
+
+    // ApiKey.IsCurrentlyActive (formerly a `new`-shadowed `IsActive`) is a computed
+    // revoked/expired status, deliberately distinct from the inherited, plain-stored
+    // Entity<TId>.IsActive column (which defaults true and is never toggled for ApiKey).
+    // These two tests pin the DTO-level `IsActive` field to the COMPUTED value for both
+    // handlers that expose it, so a future re-introduction of the `new` shadow (or a
+    // regression back to reading the wrong member) would fail loudly here instead of only
+    // being reachable via the latent foot-gun the shadow created.
+
+    [Fact]
+    public async Task Handle_GetApiKeys_ShouldExposeComputedActiveStatus_NotRawStoredFlag()
+    {
+        // Arrange — neither key touches the inherited Entity<TId>.IsActive column (it stays
+        // at its default `true`); only RevokedAt distinguishes them.
+        var tenantId = Guid.NewGuid();
+        var revokedKey = new ApiKey
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Name = "Revoked Key",
+            Scopes = "apikeys.view",
+            Prefix = "revoked_",
+            KeyHash = "hash-revoked",
+            RevokedAt = DateTime.UtcNow.AddDays(-1),
+        };
+        var liveKey = new ApiKey
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Name = "Live Key",
+            Scopes = "apikeys.view",
+            Prefix = "live_",
+            KeyHash = "hash-live",
+        };
+
+        _apiKeyRepo.AsQueryable().Returns(new TestAsyncEnumerable<ApiKey>(new[] { revokedKey, liveKey }));
+
+        var handler = new GetApiKeysQueryHandler(_apiKeyRepo, _idEncryption);
+        var query = new GetApiKeysQuery(tenantId, 1, 20);
+
+        // Act
+        var result = await handler.Handle(query, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Items.Single(i => i.Name == "Revoked Key").IsActive.Should().BeFalse();
+        result.Value.Items.Single(i => i.Name == "Live Key").IsActive.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Handle_GetApiKeyById_ShouldExposeComputedActiveStatus_ReflectingExpiry()
+    {
+        // Arrange — expired (not revoked) key: the raw Entity<TId>.IsActive column stays
+        // `true` (default, never set here); only ExpiresAt makes it computed-inactive.
+        var keyId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var expiredKey = new ApiKey
+        {
+            Id = keyId,
+            TenantId = tenantId,
+            Name = "Expired Key",
+            Scopes = "apikeys.view",
+            Prefix = "expired_",
+            KeyHash = "hash-expired",
+            ExpiresAt = DateTime.UtcNow.AddDays(-1),
+            ScopeChangeLogs = new List<ApiKeyScopeChangeLog>(),
+        };
+
+        _apiKeyRepo.AsQueryable().Returns(new TestAsyncEnumerable<ApiKey>(new[] { expiredKey }));
+
+        var handler = new GetApiKeyByIdQueryHandler(_apiKeyRepo, _idEncryption);
+        var query = new GetApiKeyByIdQuery(keyId.ToString(), tenantId);
+
+        // Act
+        var result = await handler.Handle(query, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.IsActive.Should().BeFalse();
     }
 }
 

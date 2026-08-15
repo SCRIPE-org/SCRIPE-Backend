@@ -1,4 +1,5 @@
 
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Authorization;
 using Core.Application.Common;
@@ -63,7 +64,7 @@ public class ThemesController : ControllerBase
             compatibleLayout, sortBy);
 
         var result = await _mediator.Send(query);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(ErrorResponse.FromError(result.Error));
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -75,7 +76,7 @@ public class ThemesController : ControllerBase
     public async Task<IActionResult> GetFeaturedThemes([FromQuery] int limit = 6)
     {
         var result = await _mediator.Send(new GetFeaturedThemesQuery(limit));
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(ErrorResponse.FromError(result.Error));
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -88,7 +89,7 @@ public class ThemesController : ControllerBase
     public async Task<IActionResult> GetThemeBySlug(string slug)
     {
         var result = await _mediator.Send(new GetThemeDetailQuery(slug));
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -102,7 +103,7 @@ public class ThemesController : ControllerBase
     {
         pageSize = Math.Min(pageSize, 100);
         var result = await _mediator.Send(new GetMyFavoriteThemesQuery(page, pageSize));
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(ErrorResponse.FromError(result.Error));
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -117,7 +118,7 @@ public class ThemesController : ControllerBase
     [HttpPost("{slug}/apply")]
     [PermissionRequired("tenant_settings.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> ApplyTheme(
@@ -127,17 +128,7 @@ public class ThemesController : ControllerBase
         var command = new ApplyThemeCommand(slug, request?.MergeWithCurrent ?? false);
         var result = await _mediator.Send(command);
 
-        if (!result.IsSuccess)
-        {
-            return result.Error.Type switch
-            {
-                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                ErrorType.Forbidden => StatusCode(403, new { error = result.Error.Message }),
-                _ => BadRequest(ErrorResponse.FromError(result.Error)),
-            };
-        }
-
-        return NoContent();
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -150,7 +141,7 @@ public class ThemesController : ControllerBase
     public async Task<IActionResult> ToggleFavorite(string slug)
     {
         var result = await _mediator.Send(new ToggleThemeFavoriteCommand(slug));
-        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -164,7 +155,7 @@ public class ThemesController : ControllerBase
     [HttpPost]
     [PermissionRequired("themes.create")]
     [ProducesResponseType(typeof(ThemeDetailDto), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CreateTheme([FromBody] UpsertThemeRequest request)
     {
@@ -183,16 +174,9 @@ public class ThemesController : ControllerBase
 
         var result = await _mediator.Send(command);
 
-        if (!result.IsSuccess)
-        {
-            return result.Error.Type switch
-            {
-                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
-                _ => BadRequest(ErrorResponse.FromError(result.Error)),
-            };
-        }
-
-        return CreatedAtAction(nameof(GetThemeBySlug), new { slug = result.Value.Slug }, result.Value);
+        return result.IsSuccess
+            ? CreatedAtAction(nameof(GetThemeBySlug), new { slug = result.Value.Slug }, result.Value)
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -203,6 +187,7 @@ public class ThemesController : ControllerBase
     [PermissionRequired("themes.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> UpdateTheme(string slug, [FromBody] UpsertThemeRequest request)
     {
         var command = new UpdateThemeCommand(
@@ -219,7 +204,7 @@ public class ThemesController : ControllerBase
             request.IsSystem);
 
         var result = await _mediator.Send(command);
-        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -236,17 +221,7 @@ public class ThemesController : ControllerBase
     {
         var result = await _mediator.Send(new DeleteThemeCommand(slug));
 
-        if (!result.IsSuccess)
-        {
-            return result.Error.Type switch
-            {
-                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                ErrorType.Forbidden => StatusCode(403, new { error = result.Error.Message }),
-                _ => BadRequest(ErrorResponse.FromError(result.Error)),
-            };
-        }
-
-        return NoContent();
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -258,13 +233,14 @@ public class ThemesController : ControllerBase
     [PermissionRequired("themes.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> DeprecateTheme(
         string slug,
         [FromBody] DeprecateThemeRequest request)
     {
         var command = new DeprecateThemeCommand(slug, request.DeprecationNotice, request.ReplacedBySlug);
         var result = await _mediator.Send(command);
-        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -274,7 +250,6 @@ public class ThemesController : ControllerBase
     [HttpPost("{slug}/duplicate")]
     [PermissionRequired("themes.create")]
     [ProducesResponseType(typeof(ThemeDetailDto), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> DuplicateTheme(
@@ -284,17 +259,9 @@ public class ThemesController : ControllerBase
         var command = new DuplicateThemeCommand(slug, request.NewSlug, request.NewName);
         var result = await _mediator.Send(command);
 
-        if (!result.IsSuccess)
-        {
-            return result.Error.Type switch
-            {
-                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
-                _ => BadRequest(ErrorResponse.FromError(result.Error)),
-            };
-        }
-
-        return CreatedAtAction(nameof(GetThemeBySlug), new { slug = result.Value.Slug }, result.Value);
+        return result.IsSuccess
+            ? CreatedAtAction(nameof(GetThemeBySlug), new { slug = result.Value.Slug }, result.Value)
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -309,7 +276,7 @@ public class ThemesController : ControllerBase
     {
         var command = new ReorderThemesCommand(request.SlugToDisplayOrder);
         var result = await _mediator.Send(command);
-        return result.IsSuccess ? NoContent() : BadRequest(ErrorResponse.FromError(result.Error));
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 }
 

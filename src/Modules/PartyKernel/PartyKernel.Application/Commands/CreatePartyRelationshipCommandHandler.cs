@@ -15,6 +15,7 @@ namespace PartyKernel.Application.Commands;
 public sealed class CreatePartyRelationshipCommandHandler : IRequestHandler<CreatePartyRelationshipCommand, Result<string>>
 {
     private readonly IPartyRelationshipRepository _repository;
+    private readonly IPartyRepository _partyRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IPartyKernelUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
@@ -22,12 +23,14 @@ public sealed class CreatePartyRelationshipCommandHandler : IRequestHandler<Crea
 
     public CreatePartyRelationshipCommandHandler(
         IPartyRelationshipRepository repository,
+        IPartyRepository partyRepository,
         IIdEncryptionService idEncryption,
         IPartyKernelUnitOfWork unitOfWork,
         ILocalizer localizer,
         ICurrentUser currentUser)
     {
         _repository = repository;
+        _partyRepository = partyRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
@@ -36,9 +39,40 @@ public sealed class CreatePartyRelationshipCommandHandler : IRequestHandler<Crea
 
     public async Task<Result<string>> Handle(CreatePartyRelationshipCommand request, CancellationToken ct)
     {
+        // Guard against a null tenant context (e.g. a platform Super Admin who hasn't drilled
+        // into/impersonated a tenant): BaseDbContext's global tenant query filter treats a NULL
+        // TenantId row as visible to every tenant, so skipping this turns a missing guard into
+        // a live cross-tenant leak. Must run before any entity construction (and before any
+        // other logic in this method).
+        var tenantId = _currentUser.TenantId;
+        if (!tenantId.HasValue)
+        {
+            return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
+        }
+
+        // Self-reference guard: a party can never have a relationship with itself.
+        if (request.SourcePartyId == request.TargetPartyId)
+        {
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "A party cannot have a relationship with itself.");
+        }
+
+        var sourceParty = await _partyRepository.GetByIdAsync(request.SourcePartyId, ct);
+        if (sourceParty == null || sourceParty.IsDeleted)
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("party"));
+        }
+
+        var targetParty = await _partyRepository.GetByIdAsync(request.TargetPartyId, ct);
+        if (targetParty == null || targetParty.IsDeleted)
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("party"));
+        }
+
         var entity = new PartyRelationship
         {
-            TenantId = _currentUser.TenantId,
+            TenantId = tenantId,
             SourcePartyId = request.SourcePartyId,
             TargetPartyId = request.TargetPartyId,
             RelationshipType = request.RelationshipType,

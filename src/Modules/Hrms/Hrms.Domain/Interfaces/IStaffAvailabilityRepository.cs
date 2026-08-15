@@ -15,5 +15,7 @@ public interface IStaffAvailabilityRepository : IRepository<StaffAvailability, G
           int page,
           int pageSize,
           string? search = null,
+          string? sortBy = null,
+          string? sortDirection = null,
           CancellationToken ct = default);
 }

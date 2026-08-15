@@ -48,7 +48,7 @@ public sealed class CreateEditionCommandHandler : IRequestHandler<CreateEditionC
 
     public async Task<Result<string>> Handle(CreateEditionCommand request, CancellationToken ct)
     {
-        // â”€â”€ Retail Edition Gate â”€â”€
+        // ── Retail Edition Gate ──
         // When a tenant admin (non-system) creates an edition, it's a "retail" edition.
         // Check if their subscription includes the Tenancy.RetailerEditions feature.
         if (_currentUser.ClaimTenantId.HasValue)
@@ -66,7 +66,7 @@ public sealed class CreateEditionCommandHandler : IRequestHandler<CreateEditionC
                 );
             }
 
-            // â”€â”€ MaxRetailEditions Quota â”€â”€
+            // ── MaxRetailEditions Quota ──
             // Check if the tenant has reached the maximum number of retail editions allowed.
             var maxRetailEditions = await _featureChecker.GetLimitAsync(
                 _currentUser.ClaimTenantId.Value,
@@ -101,8 +101,8 @@ public sealed class CreateEditionCommandHandler : IRequestHandler<CreateEditionC
         Guid? resolvedCategoryId = null;
         if (!string.IsNullOrEmpty(request.EditionCategoryId))
         {
-            var resolvedCatId = _idEncryption.Decrypt(request.EditionCategoryId);
-            if (resolvedCatId != Guid.Empty) resolvedCategoryId = resolvedCatId;
+            var resolvedCatId = _idEncryption.TryDecrypt(request.EditionCategoryId);
+            if (resolvedCatId.HasValue && resolvedCatId != Guid.Empty) resolvedCategoryId = resolvedCatId;
         }
 
         // Detect whether the new edition is free (all billing off).
@@ -134,9 +134,9 @@ public sealed class CreateEditionCommandHandler : IRequestHandler<CreateEditionC
             RecommendationLabels = request.RecommendationLabels,
             IsSystem = false,
             IsActive = true,
-            // Tenant admin creates retail edition â†’ scope to their tenant
+            // Tenant admin creates retail edition → scope to their tenant
             CreatedByTenantId = _currentUser.ClaimTenantId,
-            // â”€â”€ Billing Controls â”€â”€
+            // ── Billing Controls ──
             AllowMonthly = request.AllowMonthly,
             AllowYearly = request.AllowYearly,
             AllowLifetime = request.AllowLifetime,
@@ -150,8 +150,8 @@ public sealed class CreateEditionCommandHandler : IRequestHandler<CreateEditionC
             // ── Self-Service Controls ──
             IsSelfServiceEnabled = request.IsSelfServiceEnabled,
             IsContactSalesOnly = request.IsContactSalesOnly,
-            // ── Category ──
-            EditionCategoryId = !string.IsNullOrEmpty(request.EditionCategoryId) && _idEncryption.Decrypt(request.EditionCategoryId) is var catId && catId != Guid.Empty ? catId : null,
+            // ── Category ── (reuse resolvedCategoryId computed above -- avoid decrypting twice)
+            EditionCategoryId = resolvedCategoryId,
             // ── Downgrade Policy ──
             OverflowPolicy = request.OverflowPolicy != null && Enum.TryParse<OverflowPolicy>(request.OverflowPolicy, true, out var parsedPolicy)
                 ? parsedPolicy
@@ -163,10 +163,10 @@ public sealed class CreateEditionCommandHandler : IRequestHandler<CreateEditionC
         // Set fallback edition if provided
         if (!string.IsNullOrEmpty(request.FallbackEditionId))
         {
-            var fallbackId = _idEncryption.Decrypt(request.FallbackEditionId);
-            if (fallbackId != Guid.Empty)
+            var fallbackId = _idEncryption.TryDecrypt(request.FallbackEditionId);
+            if (fallbackId.HasValue && fallbackId != Guid.Empty)
             {
-                var fallback = await _editionRepo.GetByIdAsync(fallbackId, ct);
+                var fallback = await _editionRepo.GetByIdAsync(fallbackId.Value, ct);
                 if (fallback != null && !fallback.IsDeleted && !fallback.IsRetired)
                     edition.FallbackEditionId = fallbackId;
             }
@@ -182,9 +182,9 @@ public sealed class CreateEditionCommandHandler : IRequestHandler<CreateEditionC
         {
             foreach (var featureReq in request.Features)
             {
-                var featureId = _idEncryption.Decrypt(featureReq.FeatureId);
-                if (featureId != Guid.Empty)
-                    overrides[featureId] = (featureReq.Value, featureReq.DisplayLabelEn, featureReq.DisplayLabelAr);
+                var featureId = _idEncryption.TryDecrypt(featureReq.FeatureId);
+                if (featureId.HasValue && featureId != Guid.Empty)
+                    overrides[featureId.Value] = (featureReq.Value, featureReq.DisplayLabelEn, featureReq.DisplayLabelAr);
             }
         }
 
@@ -226,7 +226,7 @@ public sealed class CreateEditionCommandHandler : IRequestHandler<CreateEditionC
 
         await _editionRepo.AddAsync(edition, ct);
 
-        // â”€â”€ Iron Law Validation (Child â‰¤ Parent) â”€â”€
+        // ── Iron Law Validation (Child â‰¤ Parent) ──
         // For retail editions, validate that the features don't exceed the creator's own subscription.
         // We validate AFTER building the features but BEFORE saving, so we have full feature data.
         if (_currentUser.ClaimTenantId.HasValue)

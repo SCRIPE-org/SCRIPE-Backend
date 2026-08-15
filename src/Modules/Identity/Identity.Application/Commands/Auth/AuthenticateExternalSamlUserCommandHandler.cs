@@ -79,8 +79,16 @@ public sealed class AuthenticateExternalSamlUserCommandHandler
         // 2. Auto-Linking Engine
         if (externalLogin == null)
         {
-            var existingAdmin = await _adminRepository.GetByEmailAsync(request.Email);
-            var existingUser = await _userRepository.GetByEmailAsync(request.Email);
+            // Scope the auto-link search to the tenant that registered this Identity
+            // Provider. provider.TenantId is null only for system-wide providers, which
+            // are creatable only by an already-trusted platform admin
+            // (CreateIdentityProviderCommandHandler stamps TenantId from the caller's own
+            // ICurrentUser.TenantId, never client-supplied) — so the broader search that
+            // GetByEmailAsync falls back to when tenantId is null is safe in that case. A
+            // tenant-registered custom IdP must never resolve to an account outside its
+            // own tenant. See SCRIPE_System_Recovery_Master_Ledger.md SF-1.
+            var existingAdmin = await _adminRepository.GetByEmailAsync(request.Email, provider.TenantId);
+            var existingUser = await _userRepository.GetByEmailAsync(request.Email, provider.TenantId);
 
             if (existingAdmin != null || existingUser != null)
             {

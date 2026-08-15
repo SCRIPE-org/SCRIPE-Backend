@@ -49,6 +49,7 @@ public abstract class MarketplaceDbContext : BaseDbContext
     // ─── Financial ───────────────────────────────────────────────
     public DbSet<AppPurchase> AppPurchases => Set<AppPurchase>();
     public DbSet<DeveloperPayout> DeveloperPayouts => Set<DeveloperPayout>();
+    public DbSet<MarketplaceCommissionSettings> MarketplaceCommissionSettings => Set<MarketplaceCommissionSettings>();
 
     // ─── Analytics ───────────────────────────────────────────────
     public DbSet<AppInstallCount> AppInstallCounts => Set<AppInstallCount>();

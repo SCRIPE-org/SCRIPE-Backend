@@ -90,11 +90,13 @@ public class EditionRepository : Repository<Edition, Guid>, IEditionRepository
         CancellationToken ct = default
     )
     {
+        // No !IsDeleted filter: the DB unique index on Name (EditionConfiguration) has no
+        // filter either, so it applies to soft-deleted rows too — matching here avoids a
+        // DbUpdateException on insert when a name collides with a soft-deleted Edition.
         return await AsNoTracking()
             .AnyAsync(
                 e =>
                     e.Name == name
-                    && !e.IsDeleted
                     && (!excludeId.HasValue || e.Id != excludeId.Value),
                 ct
             );

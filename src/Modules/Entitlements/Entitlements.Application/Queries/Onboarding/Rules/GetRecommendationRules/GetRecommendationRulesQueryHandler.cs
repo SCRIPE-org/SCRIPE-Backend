@@ -32,9 +32,10 @@ public sealed class GetRecommendationRulesQueryHandler
         Guid? categoryId = null;
         if (!string.IsNullOrEmpty(request.CategoryId))
         {
-            var g = _idEncryption.Decrypt(request.CategoryId);
-            if (g == Guid.Empty)
+            var decryptedG = _idEncryption.TryDecrypt(request.CategoryId);
+            if (decryptedG is null || decryptedG == Guid.Empty)
                 return Error.Validation(ErrorCodes.InvalidId, "Invalid category ID.");
+            var g = decryptedG.Value;
             categoryId = g;
         }
 

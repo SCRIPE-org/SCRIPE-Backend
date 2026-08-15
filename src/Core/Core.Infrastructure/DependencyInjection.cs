@@ -16,6 +16,8 @@ using Core.Infrastructure.Services;
 using Core.Infrastructure.Services.Export;
 using Core.Infrastructure.Security;
 using Core.Infrastructure.Settings;
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
@@ -491,6 +493,32 @@ public static class DependencyInjection
                         if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/hubs"))
                         {
                             context.Token = accessToken;
+                        }
+
+                        return Task.CompletedTask;
+                    },
+                    // The token is otherwise still cryptographically valid for its full
+                    // remaining lifetime after a device/session revocation — see
+                    // IAccountRevocationCache. Resolved from RequestServices (not constructor
+                    // DI) because this options block is built once at startup, before any
+                    // request/DI scope exists; Core.Infrastructure only knows the interface,
+                    // the concrete cache lives in Identity.Infrastructure's own registration.
+                    OnTokenValidated = context =>
+                    {
+                        var accountIdClaim = context.Principal?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+                        var iatClaim = context.Principal?.FindFirst(JwtRegisteredClaimNames.Iat)?.Value;
+
+                        if (Guid.TryParse(accountIdClaim, out var accountId)
+                            && long.TryParse(iatClaim, out var iatUnixSeconds))
+                        {
+                            var issuedAtUtc = DateTimeOffset.FromUnixTimeSeconds(iatUnixSeconds).UtcDateTime;
+                            var revocationCache = context.HttpContext.RequestServices
+                                .GetRequiredService<IAccountRevocationCache>();
+
+                            if (revocationCache.IsTokenRevoked(accountId, issuedAtUtc))
+                            {
+                                context.Fail("Token has been revoked.");
+                            }
                         }
 
                         return Task.CompletedTask;

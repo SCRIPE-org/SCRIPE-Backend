@@ -1,0 +1,49 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using CatalogPricing.Domain.Entities;
+
+namespace CatalogPricing.Infrastructure.Persistence.Configurations;
+
+public class PriceQuoteConfiguration : IEntityTypeConfiguration<PriceQuote>
+{
+    public void Configure(EntityTypeBuilder<PriceQuote> builder)
+    {
+        builder.HasKey(e => e.Id);
+
+        builder.HasIndex(e => e.TenantId);
+
+        builder.Property(e => e.QuoteNumber).IsRequired().HasMaxLength(50);
+        // Architecture Map §13.1 / Test-Security-Migration Matrix §5.4: PriceQuote unique
+        // (TenantId, QuoteNumber).
+        builder.HasIndex(e => new { e.TenantId, e.QuoteNumber }).IsUnique();
+
+        builder.Property(e => e.OfferingId).IsRequired();
+        builder.HasOne<Offering>()
+            .WithMany()
+            .HasForeignKey(e => e.OfferingId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // Cross-module id (PartyKernel PartyId) — indexed, never FK'd (AGENTS.md §6.1).
+        builder.Property(e => e.PartyId).IsRequired();
+        builder.HasIndex(e => new { e.TenantId, e.PartyId });
+
+        builder.Property(e => e.Quantity).IsRequired();
+
+        builder.Property(e => e.RequestedStartUtc).IsRequired();
+        builder.Property(e => e.RequestedEndUtc).IsRequired();
+
+        builder.Property(e => e.CurrencyCode).IsRequired().HasMaxLength(3).IsFixedLength();
+
+        builder.Property(e => e.SubtotalAmount).IsRequired().HasPrecision(18, 4);
+        builder.Property(e => e.DiscountAmount).IsRequired().HasPrecision(18, 4);
+        builder.Property(e => e.TaxAmount).IsRequired().HasPrecision(18, 4);
+        builder.Property(e => e.RoundingAdjustment).IsRequired().HasPrecision(18, 4);
+        builder.Property(e => e.GrandTotal).IsRequired().HasPrecision(18, 4);
+
+        builder.Property(e => e.Status).IsRequired();
+
+        builder.Property(e => e.ExpiresAtUtc).IsRequired();
+        // Architecture Map §13.1: PriceQuote index (ExpiresAtUtc, Status) — the quote-expiry sweep.
+        builder.HasIndex(e => new { e.ExpiresAtUtc, e.Status });
+    }
+}

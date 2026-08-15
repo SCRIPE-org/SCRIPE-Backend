@@ -26,6 +26,11 @@ public sealed class SentEmailLogRepository : ISentEmailLogRepository
         CancellationToken ct = default
     )
     {
+        // Tenant global filter is deliberately left ON here: this feeds the admin-facing
+        // GetSentEmailsQueryHandler, where rows carry recipient addresses and full HTML bodies.
+        // Bypassing it would expose every tenant's email to any admin with emails.view.
+        // Background callers that legitimately need a cross-tenant sweep must not reuse this
+        // method — they need their own filter-bypassing query (see GetPendingEmailsDueAsync).
         var query = _db.SentEmailLogs.AsNoTracking().Where(new NotDeletedSpec<SentEmailLog>());
 
         if (!string.IsNullOrWhiteSpace(search))
@@ -65,6 +70,8 @@ public sealed class SentEmailLogRepository : ISentEmailLogRepository
         return Task.CompletedTask;
     }
 
+    public Task SaveChangesAsync(CancellationToken ct = default) => _db.SaveChangesAsync(ct);
+
     public async Task<SentEmailLog?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
         await _db.SentEmailLogs.FirstOrDefaultAsync(l => l.Id == id && !l.IsDeleted, ct);
 
@@ -81,8 +88,15 @@ public sealed class SentEmailLogRepository : ISentEmailLogRepository
         CancellationToken ct = default
     )
     {
+        // IgnoreQueryFilters: the sole caller (EmailJobProcessor) runs in a background DI scope
+        // with no HttpContext, so ICurrentUser.TenantId — and therefore BaseDbContext's tenant
+        // global filter — always resolves to null. Without bypassing the filter this returns only
+        // rows where TenantId IS NULL, leaving every tenant-queued email Pending forever.
+        // Draining the scheduled-send queue is a system-level sweep across all tenants by design;
+        // each row carries its own TenantId and must be sent from its own values, never ambient ones.
         return await _db
-            .SentEmailLogs.Where(l =>
+            .SentEmailLogs.IgnoreQueryFilters()
+            .Where(l =>
                 !l.IsDeleted && l.Status == EmailDeliveryStatus.Pending && l.ScheduledAt <= now
             )
             .OrderBy(l => l.ScheduledAt)

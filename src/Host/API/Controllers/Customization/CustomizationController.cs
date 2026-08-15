@@ -1,4 +1,5 @@
 
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
@@ -28,14 +29,20 @@ public class CustomizationController : ControllerBase
 {
     private readonly ISender _mediator;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IDownloadService _downloadService;
+    private readonly ILogger<CustomizationController> _logger;
 
     public CustomizationController(
         ISender mediator,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        IDownloadService downloadService,
+        ILogger<CustomizationController> logger
     )
     {
         _mediator = mediator;
         _idEncryption = idEncryption;
+        _downloadService = downloadService;
+        _logger = logger;
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -54,7 +61,8 @@ public class CustomizationController : ControllerBase
     public async Task<IActionResult> ResolveTenantByDomain(
         [FromQuery] string? domain = null,
         [FromQuery] string? code = null,
-        [FromQuery] string? page = null
+        [FromQuery] string? page = null,
+        CancellationToken ct = default
     )
     {
         if (string.IsNullOrWhiteSpace(domain) && string.IsNullOrWhiteSpace(code))
@@ -67,7 +75,51 @@ public class CustomizationController : ControllerBase
         var query = new ResolveTenantByDomainQuery(domain, code, page);
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        if (!result.IsSuccess)
+        {
+            return this.ErrorResult(result.Error);
+        }
+
+        var branding = await ResolveDownloadableBrandingAsync(result.Value, ct);
+        return Ok(branding);
+    }
+
+    private static readonly TimeSpan BrandingSessionExpiration = TimeSpan.FromHours(24);
+
+    /// <summary>
+    /// The caller here has no Authorization header by definition (this action is
+    /// [AllowAnonymous], reached by a pre-login visitor) so a raw LogoUrl/FaviconUrl
+    /// path would 404 against /api/files/* (JWT-gated) and against
+    /// DownloadsController.CreateSession (requires [Authorize] + medias.view).
+    /// Delegates to <see cref="DownloadSessionUrlResolver"/> (shared with the
+    /// SSO provider-icon path in GetEnabledIdentityProvidersQueryHandler) to mint a
+    /// download session for each branding image server-side and hand back the
+    /// session URL — this endpoint is trusted to expose exactly these
+    /// already-public-by-design assets (they render on the same unauthenticated
+    /// login page today as raw &lt;img&gt; src values). It does not widen who can
+    /// mint a session for an arbitrary path: CreateSession's own auth requirement is
+    /// untouched, and the resolver goes straight to IDownloadService (the same
+    /// internal service CreateSession/CreateDownloadSessionCommand delegate to)
+    /// rather than through the command pipeline, because AstraFlow's
+    /// FeatureCheckBehavior rejects any IRequireFeature command from a tenant-less
+    /// caller — which every anonymous pre-login visitor is by definition — before
+    /// it would ever reach CreateDownloadSessionCommand's handler.
+    /// </summary>
+    private async Task<PublicTenantBrandingDto> ResolveDownloadableBrandingAsync(
+        PublicTenantBrandingDto branding,
+        CancellationToken ct)
+    {
+        var logoUrl = await DownloadSessionUrlResolver.ToSessionUrlAsync(
+            _downloadService, branding.LogoUrl, BrandingSessionExpiration, _logger, ct);
+        var faviconUrl = await DownloadSessionUrlResolver.ToSessionUrlAsync(
+            _downloadService, branding.FaviconUrl, BrandingSessionExpiration, _logger, ct);
+
+        if (logoUrl == branding.LogoUrl && faviconUrl == branding.FaviconUrl)
+        {
+            return branding;
+        }
+
+        return branding with { LogoUrl = logoUrl, FaviconUrl = faviconUrl };
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -99,7 +151,7 @@ public class CustomizationController : ControllerBase
     [HttpGet("settings")]
     [PermissionRequired("tenant_settings.view")]
     [ProducesResponseType(typeof(TenantSettingsResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetMyTenantSettings()
     {
         var query = new GetMyTenantSettingsQuery();
@@ -107,7 +159,7 @@ public class CustomizationController : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -117,7 +169,7 @@ public class CustomizationController : ControllerBase
     [HttpPut("settings")]
     [PermissionRequired("tenant_settings.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UpdateMyTenantSettings(
         [FromBody] UpdateTenantSettingsRequest request
     )
@@ -162,7 +214,7 @@ public class CustomizationController : ControllerBase
 
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -176,6 +228,8 @@ public class CustomizationController : ControllerBase
     [HttpPost("settings/publish")]
     [PermissionRequired("tenant_settings.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> PublishTenantBranding(
         [FromBody] PublishBrandingRequest request
@@ -184,10 +238,7 @@ public class CustomizationController : ControllerBase
         var command = new PublishTenantBrandingCommand(request.ExpectedVersion);
         var result = await _mediator.Send(command);
 
-        if (!result.IsSuccess && result.Error.Code == "SETTINGS_VERSION_CONFLICT")
-            return Conflict(new { error = result.Error.Message });
-
-        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -199,7 +250,7 @@ public class CustomizationController : ControllerBase
     public async Task<IActionResult> DiscardDraftBranding()
     {
         var result = await _mediator.Send(new DiscardDraftBrandingCommand());
-        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -216,7 +267,7 @@ public class CustomizationController : ControllerBase
     {
         var command = new ToggleSafeModeCommand(id, request.Enable);
         var result = await _mediator.Send(command);
-        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -229,7 +280,7 @@ public class CustomizationController : ControllerBase
     public async Task<IActionResult> RollbackTenantSettings(int targetVersion)
     {
         var result = await _mediator.Send(new RollbackTenantSettingsCommand(targetVersion));
-        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -239,7 +290,8 @@ public class CustomizationController : ControllerBase
     [HttpPost("settings/reset")]
     [PermissionRequired("tenant_settings.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> ResetBranding([FromBody] ResetBrandingRequest request)
     {
         if (!Enum.TryParse<ResetType>(request.Type, true, out var resetType))
@@ -251,7 +303,7 @@ public class CustomizationController : ControllerBase
             );
 
         var result = await _mediator.Send(new ResetBrandingToDefaultCommand(resetType));
-        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -273,7 +325,7 @@ public class CustomizationController : ControllerBase
         var result = await _mediator.Send(new GetSettingsAuditLogQuery(page, pageSize));
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -292,7 +344,7 @@ public class CustomizationController : ControllerBase
         var result = await _mediator.Send(new GetSystemSettingsQuery());
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -307,7 +359,7 @@ public class CustomizationController : ControllerBase
     )
     {
         var result = await _mediator.Send(request);
-        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -324,7 +376,7 @@ public class CustomizationController : ControllerBase
         var result = await _mediator.Send(new GetMyAdminSettingsQuery());
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -337,7 +389,7 @@ public class CustomizationController : ControllerBase
     )
     {
         var result = await _mediator.Send(request);
-        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -357,7 +409,7 @@ public class CustomizationController : ControllerBase
         var result = await _mediator.Send(query);
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -366,7 +418,8 @@ public class CustomizationController : ControllerBase
     [HttpPost("dashboard-presets/save")]
     [PermissionRequired("tenants.update")]
     [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> SaveDashboardPreset(
         [FromBody] SaveDashboardPresetRequest request
     )
@@ -383,7 +436,7 @@ public class CustomizationController : ControllerBase
         var result = await _mediator.Send(command);
         return result.IsSuccess
             ? Ok(new { id = result.Value })
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -392,7 +445,8 @@ public class CustomizationController : ControllerBase
     [HttpPost("dashboard-presets/apply")]
     [PermissionRequired("tenants.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> ApplyDashboardPreset(
         [FromBody] ApplyDashboardPresetRequest request
@@ -406,17 +460,7 @@ public class CustomizationController : ControllerBase
         var result = await _mediator.Send(command);
         if (!result.IsSuccess)
         {
-            return result.Error.Code switch
-            {
-                ErrorCodes.NotFound or ErrorCodes.InvalidId => NotFound(
-                    new { error = result.Error.Message }
-                ),
-                ErrorCodes.Forbidden => StatusCode(
-                    StatusCodes.Status403Forbidden,
-                    new { error = result.Error.Message }
-                ),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
         }
         return NoContent();
     }
@@ -427,7 +471,8 @@ public class CustomizationController : ControllerBase
     [HttpDelete("dashboard-presets/{presetId}")]
     [PermissionRequired("tenants.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> DeleteDashboardPreset(string presetId)
     {
@@ -439,17 +484,7 @@ public class CustomizationController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return result.Error.Code switch
-            {
-                ErrorCodes.NotFound or ErrorCodes.InvalidId => NotFound(
-                    new { error = result.Error.Message }
-                ),
-                ErrorCodes.Forbidden => StatusCode(
-                    StatusCodes.Status403Forbidden,
-                    new { error = result.Error.Message }
-                ),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
         }
         return NoContent();
     }

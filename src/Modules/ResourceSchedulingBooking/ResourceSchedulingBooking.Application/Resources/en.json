@@ -13,6 +13,7 @@
   },
   "schedulableResource": {
     "quotaExceeded": "The tenant's maximum number of bookable resources has been reached.",
+    "quotaCheckBusy": "Another resource is being created for this tenant right now. Please try again in a moment.",
     "compositionCycle": "This parent assignment would make the resource its own ancestor.",
     "hasChildren": "This resource still has child resources registered under it and cannot be deleted.",
     "notReady": "This resource does not meet the publication checklist yet."
@@ -24,5 +25,28 @@
     "profileMissingUsageTypes": "The linked facility resource profile has no usage types configured.",
     "compositeMissingChildren": "A composite resource needs at least one active child resource.",
     "capacityPolicyInvalid": "A valid capacity policy (at least one unit, at least one concurrent usage) is required."
+  },
+  "availability": {
+    "effectiveRangeInvalid": "The effective-to date must be after the effective-from date.",
+    "windowsRequired": "At least one weekly availability window is required.",
+    "windowInvalid": "A window's start time must be before its end time.",
+    "windowOverlap": "Two submitted windows overlap on the same day.",
+    "calendarOverlap": "An active availability calendar already covers part of this effective date range for this resource.",
+    "exceptionIntervalInvalid": "The exception's start time must be before its end time.",
+    "hardBlockPresent": "This resource has a hard safety closure during the requested period ({reason}) that requires a privileged override."
+  },
+  "booking": {
+    "permissionDenied": "Your permission to perform this booking action has changed. Any hold you already created remains valid until it expires.",
+    "quantityInvalid": "Quantity must be at least 1.",
+    "intervalInvalid": "The requested end time must be after the requested start time.",
+    "notInDraft": "This reservation is no longer in draft and cannot be requested again.",
+    "notEligibleForHold": "This reservation is not in a state that can be held.",
+    "compositeNotBookable": "Composite resources cannot be booked directly in this release.",
+    "crossMidnightNotSupported": "A booking whose local start and end fall on different calendar days is not supported yet.",
+    "availabilityNotOpen": "This resource is not open for booking during the requested period.",
+    "resourceUnavailable": "This resource is not available for the requested period.",
+    "capacityPolicyMissing": "This resource has no capacity policy configured and cannot be booked.",
+    "quotaExceeded": "The tenant's maximum number of reservations for this period has been reached.",
+    "capacityRetryExhausted": "This resource is under heavy contention right now. Please try again."
   }
 }

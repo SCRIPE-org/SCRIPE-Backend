@@ -9,7 +9,7 @@ namespace OrganizationCore.Application.Commands;
 /// </summary>
 public sealed record CreateBranchCommand(
 string Name,
-Guid BusinessUnitId,
+string BusinessUnitId,
 string? TimeZone
 ) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
@@ -23,7 +23,7 @@ string? TimeZone
 public sealed record UpdateBranchCommand(
     string Id,
     string Name,
-    Guid BusinessUnitId,
+    string BusinessUnitId,
     string? TimeZone
 ) : ICommand, IInvalidatesCache, IRequireFeature
 {

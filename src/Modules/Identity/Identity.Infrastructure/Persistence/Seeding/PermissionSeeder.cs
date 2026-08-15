@@ -6,19 +6,19 @@ using Microsoft.Extensions.Logging;
 namespace Identity.Infrastructure.Persistence.Seeding;
 
 /// <summary>
-/// Smart permission seeder â€” syncs permission definitions on every startup.
+/// Smart permission seeder — syncs permission definitions on every startup.
 ///
 /// NEW (provider-based): Collects definitions from all IModulePermissionProvider
 /// registrations discovered via DI. Each module owns its own permissions.
-/// â€¢ New permissions â†’ inserted + assigned to SYSTEM_SUPER_ADMIN
-/// â€¢ Changed metadata â†’ updated (descriptions, names, category)
-/// â€¢ Natural key: Resource + Action (globally unique pair)
+/// • New permissions → inserted + assigned to SYSTEM_SUPER_ADMIN
+/// • Changed metadata → updated (descriptions, names, category)
+/// • Natural key: Resource + Action (globally unique pair)
 ///
 /// </summary>
 public static class PermissionSeeder
 {
     /// <summary>
-    /// NEW: Provider-aware sync â€” aggregates definitions from all registered
+    /// NEW: Provider-aware sync — aggregates definitions from all registered
     /// IModulePermissionProvider instances (auto-discovered from DI).
     /// This is the recommended path for all new modules.
     /// </summary>
@@ -30,7 +30,7 @@ public static class PermissionSeeder
     )
     {
         // Flatten all provider definitions into a unified list.
-        // Duplicate resource+action keys are rejected â€” each module must own unique resources.
+        // Duplicate resource+action keys are rejected — each module must own unique resources.
         var definitions = providers
             .SelectMany(p =>
                 p.GetPermissions()
@@ -43,7 +43,8 @@ public static class PermissionSeeder
                         d.NameAr,
                         d.Category ?? string.Empty,
                         d.RequiredModule ?? p.ModuleName,
-                        d.RequiredFeature
+                        d.RequiredFeature,
+                        d.PlatformOnly
                     ))
             )
             .ToList();
@@ -57,7 +58,7 @@ public static class PermissionSeeder
         return await SyncDefinitionsAsync(context, definitions, logger, ct);
     }
 
-    // â”€â”€ Shared sync engine â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ── Shared sync engine ──────────────────────────────────────
     private static async Task<List<Permission>> SyncDefinitionsAsync(
         IdentityDbContext context,
         List<PermissionDefinition> definitions,
@@ -83,7 +84,7 @@ public static class PermissionSeeder
 
             if (existingByKey.TryGetValue(key, out var existing))
             {
-                // â”€â”€ EXISTS â€” update metadata if changed â”€â”€
+                // ── EXISTS — update metadata if changed ──
                 var changed = false;
 
                 if (existing.DescriptionEn != def.DescriptionEn)
@@ -121,6 +122,11 @@ public static class PermissionSeeder
                     existing.RequiredFeature = def.RequiredFeature;
                     changed = true;
                 }
+                if (existing.PlatformOnly != def.PlatformOnly)
+                {
+                    existing.PlatformOnly = def.PlatformOnly;
+                    changed = true;
+                }
 
                 if (changed)
                     updated++;
@@ -128,7 +134,7 @@ public static class PermissionSeeder
             }
             else
             {
-                // â”€â”€ MISSING â€” insert new permission â”€â”€
+                // ── MISSING — insert new permission ──
                 var perm = new Permission
                 {
                     Id = Guid.NewGuid(),
@@ -141,6 +147,7 @@ public static class PermissionSeeder
                     Category = def.Category,
                     RequiredModule = def.RequiredModule,
                     RequiredFeature = def.RequiredFeature,
+                    PlatformOnly = def.PlatformOnly,
                     DefaultScope = "own_tenant",
                     IsSystem = true,
                     IsActive = true,

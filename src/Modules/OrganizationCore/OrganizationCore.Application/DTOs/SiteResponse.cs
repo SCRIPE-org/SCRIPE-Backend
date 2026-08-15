@@ -6,7 +6,7 @@ namespace OrganizationCore.Application.DTOs;
 public sealed record SiteResponse(
 string Id,
 string Name,
-Guid BranchId,
+string BranchId,
 string? Address,
 string? TimeZone,
 DateTime CreatedAt,

@@ -205,15 +205,18 @@ public class RetentionPolicyRepository(ComplianceDbContext context)
     // IgnoreQueryFilters: backs RetentionEnforcementJob, which runs with no HttpContext.
     // ComplianceDbContext's tenant global filter would otherwise only match TenantId == null
     // policies — silently skipping retention enforcement for every real tenant.
+    // TenantId != null: system templates have no concrete tenant to enforce against, so
+    // they're excluded from enforcement even though they're visible/queryable as templates.
     public async Task<List<RetentionPolicy>> GetDueForEvaluationAsync(int batchSize, CancellationToken ct = default)
         => await AsNoTrackingIgnoreFilters()
-            .Where(p => p.IsActive && !p.IsDeleted && p.NextEvaluationAt <= DateTime.UtcNow)
+            .Where(p => p.TenantId != null && p.IsActive && !p.IsDeleted && p.NextEvaluationAt <= DateTime.UtcNow)
             .OrderBy(p => p.NextEvaluationAt)
             .Take(batchSize)
             .ToListAsync(ct);
+    // Includes global system templates (TenantId == null) alongside the tenant's own policies.
     public async Task<List<RetentionPolicy>> GetByTenantAsync(Guid tenantId, CancellationToken ct = default)
         => await AsNoTracking()
-            .Where(p => p.TenantId == tenantId && !p.IsDeleted)
+            .Where(p => (p.TenantId == null || p.TenantId == tenantId) && !p.IsDeleted)
             .OrderBy(p => p.Category)
             .ToListAsync(ct);
 }

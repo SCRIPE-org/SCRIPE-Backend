@@ -53,11 +53,12 @@ public sealed class GrantScopedAccessCommandHandler
             return Error.Validation(ErrorCodes.ValidationFailed, _l["validation.invalidValue", new { field = "Scope" }]);
         }
 
-        var adminId = _idEncryption.Decrypt(request.AdminId);
-        if (adminId == Guid.Empty)
+        var adminIdDecrypted = _idEncryption.TryDecrypt(request.AdminId);
+        if (adminIdDecrypted is null || adminIdDecrypted == Guid.Empty)
         {
             return Error.Validation(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("admin") }]);
         }
+        var adminId = adminIdDecrypted.Value;
 
         var permission = await _permissions.GetByCodeAsync(request.PermissionResource, request.PermissionAction, ct);
         if (permission is null)

@@ -57,18 +57,7 @@ public class AdminsController : ControllerBase
         var query = new GetCurrentAdminQuery();
         var result = await _mediator.Send(query);
 
-        if (!result.IsSuccess)
-        {
-            return result.Error.Type switch
-            {
-                Core.Application.Common.ErrorType.Unauthorized => Unauthorized(
-                    ErrorResponse.FromError(result.Error)
-                ),
-                _ => NotFound(ErrorResponse.FromError(result.Error)),
-            };
-        }
-
-        return Ok(result.Value);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -76,7 +65,7 @@ public class AdminsController : ControllerBase
     /// </summary>
     [HttpPut("me")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> UpdateMyProfile([FromBody] UpdateMyProfileRequest request)
     {
         var adminId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
@@ -92,7 +81,7 @@ public class AdminsController : ControllerBase
 
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess ? NoContent() : BadRequest(ErrorResponse.FromError(result.Error));
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -102,6 +91,7 @@ public class AdminsController : ControllerBase
     [Consumes("multipart/form-data")]
     [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [RequestSizeLimit(3 * 1024 * 1024)] // 3MB max request
     public async Task<IActionResult> UploadAvatar(IFormFile image)
     {
@@ -118,7 +108,7 @@ public class AdminsController : ControllerBase
 
         return result.IsSuccess
             ? Ok(new { imageUrl = result.Value })
-            : BadRequest(ErrorResponse.FromError(result.Error));
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -135,7 +125,7 @@ public class AdminsController : ControllerBase
         var command = new RemoveAdminAvatarCommand(id);
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess ? NoContent() : BadRequest(ErrorResponse.FromError(result.Error));
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -155,9 +145,7 @@ public class AdminsController : ControllerBase
         var query = new GetAdminsQuery(page, pageSize, search, isActive);
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -179,13 +167,7 @@ public class AdminsController : ControllerBase
         var query = new GetAdminsByTenantIdQuery(tenantId, page, pageSize, search, isActive);
         var result = await _mediator.Send(query);
 
-        if (!result.IsSuccess)
-        {
-            if (result.Error.Code == "Forbidden")
-                return Forbid();
-            return BadRequest(new { error = result.Error.Message });
-        }
-        return Ok(result.Value);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -195,7 +177,7 @@ public class AdminsController : ControllerBase
     [HttpGet("myTenantAdmins")]
     [PermissionRequired("admins.view")]
     [ProducesResponseType(typeof(PagedResult<AdminListResponse>), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> GetMyTenantAdmins(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
@@ -207,9 +189,7 @@ public class AdminsController : ControllerBase
         var query = new GetMyTenantAdminsQuery(page, pageSize, search, isActive);
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -224,7 +204,7 @@ public class AdminsController : ControllerBase
         var query = new GetAdminByIdQuery(id);
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -239,7 +219,7 @@ public class AdminsController : ControllerBase
         var query = new GetAdminRolesQuery(id);
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -248,7 +228,7 @@ public class AdminsController : ControllerBase
     [HttpPost]
     [PermissionRequired("admins.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CreateAdmin([FromBody] CreateAdminRequest request)
     {
@@ -256,8 +236,8 @@ public class AdminsController : ControllerBase
         Guid? tenantId = null;
         if (!string.IsNullOrEmpty(request.TenantId))
         {
-            tenantId = _idEncryption.Decrypt(request.TenantId);
-            if (tenantId == Guid.Empty)
+            tenantId = _idEncryption.TryDecrypt(request.TenantId);
+            if (tenantId is null || tenantId == Guid.Empty)
                 return BadRequest(new { error = "Invalid tenant ID" });
         }
 
@@ -280,11 +260,7 @@ public class AdminsController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return result.Error.Type switch
-            {
-                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
         }
 
         return CreatedAtAction(
@@ -301,7 +277,7 @@ public class AdminsController : ControllerBase
     [HttpPost("createForMyTenant")]
     [PermissionRequired("admins.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CreateForMyTenant([FromBody] CreateAdminRequest request)
     {
@@ -327,11 +303,7 @@ public class AdminsController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return result.Error.Type switch
-            {
-                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
         }
 
         return CreatedAtAction(
@@ -362,7 +334,7 @@ public class AdminsController : ControllerBase
 
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -377,16 +349,7 @@ public class AdminsController : ControllerBase
         var command = new DeleteAdminCommand(id);
         var result = await _mediator.Send(command);
 
-        if (result.IsSuccess)
-            return NoContent();
-        return result.Error.Type switch
-        {
-            Core.Application.Common.ErrorType.Forbidden => StatusCode(
-                StatusCodes.Status403Forbidden,
-                new { error = result.Error.Message }
-            ),
-            _ => NotFound(new { error = result.Error.Message }),
-        };
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -402,16 +365,7 @@ public class AdminsController : ControllerBase
         var command = new SetAdminActiveCommand(id, isActive);
         var result = await _mediator.Send(command);
 
-        if (result.IsSuccess)
-            return NoContent();
-        return result.Error.Type switch
-        {
-            Core.Application.Common.ErrorType.Forbidden => StatusCode(
-                StatusCodes.Status403Forbidden,
-                new { error = result.Error.Message }
-            ),
-            _ => NotFound(new { error = result.Error.Message }),
-        };
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -419,7 +373,7 @@ public class AdminsController : ControllerBase
     /// </summary>
     [HttpPost("{id}/change-password")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> ChangePassword(
         string id,
@@ -436,11 +390,7 @@ public class AdminsController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return result.Error.Type switch
-            {
-                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
         }
 
         return NoContent();
@@ -461,7 +411,33 @@ public class AdminsController : ControllerBase
         var command = new ResetAdminPasswordCommand(id, request.NewPassword);
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
+    /// Manually complete account setup for an email-invited admin who hasn't activated yet
+    /// (by super admin) — sets the password directly and chooses whether the admin must
+    /// change it on next login, as an alternative to resending the setup email.
+    /// </summary>
+    [HttpPost("{id}/manual-setup")]
+    [PermissionRequired("admins.reset_password")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> ManualSetup(
+        string id,
+        [FromBody] ManualSetupRequest request
+    )
+    {
+        var command = new ManualSetupAdminCommand(
+            id,
+            request.NewPassword,
+            request.ConfirmPassword,
+            request.MustChangePassword
+        );
+        var result = await _mediator.Send(command);
+
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -486,12 +462,7 @@ public class AdminsController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return result.Error.Type switch
-            {
-                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
-                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
         }
 
         return NoContent();
@@ -513,7 +484,7 @@ public class AdminsController : ControllerBase
         var command = new RemoveRoleFromAdminCommand(id, roleId, tenantId);
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -524,7 +495,8 @@ public class AdminsController : ControllerBase
     [PermissionRequired("admins.assign_roles")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> SyncRoles(string id, [FromBody] SyncRolesRequest request)
     {
         var assignments = new List<RoleAssignmentDto>();
@@ -539,15 +511,7 @@ public class AdminsController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return result.Error.Type switch
-            {
-                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                ErrorType.Forbidden => StatusCode(
-                    StatusCodes.Status403Forbidden,
-                    new { error = result.Error.Message }
-                ),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
         }
 
         return NoContent();
@@ -563,9 +527,7 @@ public class AdminsController : ControllerBase
     {
         var command = new BulkUpdateAdminsStatusCommand(ids, true);
         var result = await _mediator.Send(command);
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -578,9 +540,7 @@ public class AdminsController : ControllerBase
     {
         var command = new BulkUpdateAdminsStatusCommand(ids, false);
         var result = await _mediator.Send(command);
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -593,9 +553,7 @@ public class AdminsController : ControllerBase
     {
         var command = new BulkDeleteAdminsCommand(Ids: ids);
         var result = await _mediator.Send(command);
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -608,9 +566,7 @@ public class AdminsController : ControllerBase
     {
         var command = new BulkUpdateAdminsStatusCommand(null, true, filter.Search, filter.IsActive);
         var result = await _mediator.Send(command);
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -628,9 +584,7 @@ public class AdminsController : ControllerBase
             filter.IsActive
         );
         var result = await _mediator.Send(command);
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -639,7 +593,7 @@ public class AdminsController : ControllerBase
     [HttpPost("bulk/delete-all")]
     [PermissionRequired("admins.delete")]
     [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
-    public async Task<ActionResult<int>> BulkDeleteAll([FromBody] BulkAdminsFilterRequest request)
+    public async Task<IActionResult> BulkDeleteAll([FromBody] BulkAdminsFilterRequest request)
     {
         var command = new BulkDeleteAdminsCommand(
             request.TenantId,
@@ -648,9 +602,7 @@ public class AdminsController : ControllerBase
         );
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -661,14 +613,13 @@ public class AdminsController : ControllerBase
     [HttpPost("{id}/impersonate")]
     [PermissionRequired("admins.impersonate")]
     [Obsolete("Use AdminAuthController.Impersonate which supports cookie-based auth")]
-    public async Task<ActionResult<TokenResponse>> Impersonate(string id)
+    [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> Impersonate(string id)
     {
         var command = new ImpersonateAdminCommand(id);
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -676,12 +627,12 @@ public class AdminsController : ControllerBase
     /// </summary>
     [HttpPost("{id}/transfer")]
     [PermissionRequired("admins.transfer")]
-    public async Task<ActionResult> Transfer(string id, [FromBody] TransferAdminRequest request)
+    public async Task<IActionResult> Transfer(string id, [FromBody] TransferAdminRequest request)
     {
         var command = new TransferAdminCommand(id, request.TargetTenantId, request.TargetRoleId);
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess ? Ok() : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -690,7 +641,7 @@ public class AdminsController : ControllerBase
     [HttpPost("transfer-protection")]
     [PermissionRequired("admins.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> TransferProtection(
         [FromBody] TransferProtectionRequest request
@@ -701,11 +652,7 @@ public class AdminsController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return result.Error.Type switch
-            {
-                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
         }
 
         return NoContent();

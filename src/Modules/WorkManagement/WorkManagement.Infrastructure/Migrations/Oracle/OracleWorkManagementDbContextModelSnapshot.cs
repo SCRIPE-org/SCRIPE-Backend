@@ -26,23 +26,23 @@ namespace WorkManagement.Infrastructure.Migrations.Oracle
                 {
                     b.Property<Guid>("EventId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("EVENTID");
+                        .HasColumnName("EVENT_ID");
 
                     b.Property<string>("HandlerName")
                         .HasMaxLength(500)
                         .HasColumnType("VARCHAR2(500)")
-                        .HasColumnName("HANDLERNAME");
+                        .HasColumnName("HANDLER_NAME");
 
                     b.Property<DateTime>("ProcessedOn")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("PROCESSEDON");
+                        .HasColumnName("PROCESSED_ON");
 
                     b.HasKey("EventId", "HandlerName");
 
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_InboxMessages_ProcessedOn");
 
-                    b.ToTable("INBOXMESSAGES", null, t =>
+                    b.ToTable("INBOX_MESSAGES", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -66,15 +66,15 @@ namespace WorkManagement.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime>("OccurredOn")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("OCCURREDON");
+                        .HasColumnName("OCCURRED_ON");
 
                     b.Property<DateTime?>("ProcessedOn")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("PROCESSEDON");
+                        .HasColumnName("PROCESSED_ON");
 
                     b.Property<int>("RetryCount")
                         .HasColumnType("NUMBER(10)")
-                        .HasColumnName("RETRYCOUNT");
+                        .HasColumnName("RETRY_COUNT");
 
                     b.Property<string>("Type")
                         .IsRequired()
@@ -87,7 +87,7 @@ namespace WorkManagement.Infrastructure.Migrations.Oracle
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("OUTBOXMESSAGES", null, t =>
+                    b.ToTable("OUTBOX_MESSAGES", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -102,27 +102,27 @@ namespace WorkManagement.Infrastructure.Migrations.Oracle
 
                     b.Property<Guid?>("AssignedToId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("ASSIGNEDTOID");
+                        .HasColumnName("ASSIGNED_TO_ID");
 
                     b.Property<DateTime?>("CompletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("COMPLETEDAT");
+                        .HasColumnName("COMPLETED_AT");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("Description")
                         .HasMaxLength(2000)
@@ -131,23 +131,23 @@ namespace WorkManagement.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime?>("DueAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DUEAT");
+                        .HasColumnName("DUE_AT");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -156,12 +156,12 @@ namespace WorkManagement.Infrastructure.Migrations.Oracle
 
                     b.Property<Guid?>("OwnerEntityId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("OWNERENTITYID");
+                        .HasColumnName("OWNER_ENTITY_ID");
 
                     b.Property<string>("OwnerEntityTypeKey")
                         .HasMaxLength(100)
                         .HasColumnType("VARCHAR2(100)")
-                        .HasColumnName("OWNERENTITYTYPEKEY");
+                        .HasColumnName("OWNER_ENTITY_TYPE_KEY");
 
                     b.Property<int>("Priority")
                         .HasColumnType("NUMBER(10)")
@@ -173,7 +173,7 @@ namespace WorkManagement.Infrastructure.Migrations.Oracle
 
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANTID");
+                        .HasColumnName("TENANT_ID");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -187,7 +187,7 @@ namespace WorkManagement.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("OwnerEntityTypeKey", "OwnerEntityId");
 
-                    b.ToTable("WorkItems", (string)null);
+                    b.ToTable("WORK_ITEMS");
                 });
 #pragma warning restore 612, 618
         }

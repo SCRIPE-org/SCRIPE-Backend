@@ -6,8 +6,8 @@ namespace OrganizationCore.Application.DTOs;
 public sealed record DepartmentResponse(
 string Id,
 string Name,
-Guid BranchId,
-Guid? ParentDepartmentId,
+string BranchId,
+string? ParentDepartmentId,
 DateTime CreatedAt,
 DateTime? ModifiedAt
 );

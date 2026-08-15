@@ -58,9 +58,7 @@ public class RolesController : ControllerBase
         var query = new GetRolesQuery(page, pageSize, search, tenantId, strict);
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     // NOTE: byTenantId/{tenantId} endpoint removed - use GET /api/Tenants/{id}/roles instead
@@ -73,7 +71,7 @@ public class RolesController : ControllerBase
     [HttpGet("myTenantRoles")]
     [PermissionRequired("roles.view")]
     [ProducesResponseType(typeof(PagedResult<RoleListItemResponse>), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> GetMyTenantRoles(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
@@ -84,9 +82,7 @@ public class RolesController : ControllerBase
         var query = new GetMyTenantRolesQuery(page, pageSize, search);
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -104,9 +100,7 @@ public class RolesController : ControllerBase
         var query = new GetMyTenantAvailablePermissionsQuery(category);
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -126,9 +120,7 @@ public class RolesController : ControllerBase
         var query = new GetMyTenantAvailablePermissionsGroupedQuery(search);
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -143,7 +135,7 @@ public class RolesController : ControllerBase
         var query = new GetRoleByIdQuery(id);
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -157,7 +149,7 @@ public class RolesController : ControllerBase
     public async Task<IActionResult> GetAdminCount(string id)
     {
         var result = await _mediator.Send(new GetRoleAdminCountQuery(id));
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -172,7 +164,7 @@ public class RolesController : ControllerBase
         var query = new GetRolePermissionsQuery(id);
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -181,7 +173,7 @@ public class RolesController : ControllerBase
     [HttpPost]
     [PermissionRequired("roles.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CreateRole([FromBody] CreateRoleRequest request)
     {
@@ -199,11 +191,7 @@ public class RolesController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return result.Error.Type switch
-            {
-                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
         }
 
         return Created($"/api/roles/{result.Value}", new { id = result.Value });
@@ -216,7 +204,7 @@ public class RolesController : ControllerBase
     [HttpPost("createForMyTenant")]
     [PermissionRequired("roles.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CreateRoleForMyTenant(
         [FromBody] CreateRoleForMyTenantRequest request
@@ -240,11 +228,7 @@ public class RolesController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return result.Error.Type switch
-            {
-                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
         }
 
         return Created($"/api/roles/{result.Value}", new { id = result.Value });
@@ -257,7 +241,7 @@ public class RolesController : ControllerBase
     [PermissionRequired("roles.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> UpdateRole(string id, [FromBody] UpdateRoleRequest request)
     {
         var command = new UpdateRoleCommand(
@@ -272,11 +256,7 @@ public class RolesController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return result.Error.Type switch
-            {
-                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
         }
 
         return NoContent();
@@ -289,7 +269,7 @@ public class RolesController : ControllerBase
     [PermissionRequired("roles.delete")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> DeleteRole(string id)
     {
         var command = new DeleteRoleCommand(id);
@@ -297,11 +277,7 @@ public class RolesController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return result.Error.Type switch
-            {
-                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
         }
 
         return NoContent();
@@ -322,7 +298,7 @@ public class RolesController : ControllerBase
         var command = new AssignPermissionsToRoleCommand(id, request.Permissions);
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -337,7 +313,7 @@ public class RolesController : ControllerBase
         var command = new RemovePermissionFromRoleCommand(id, permissionId);
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -348,7 +324,7 @@ public class RolesController : ControllerBase
     [PermissionRequired("roles.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> CloneRole(
         [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
         [FromBody] CloneRoleRequest request
@@ -366,16 +342,13 @@ public class RolesController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return result.Error.Type switch
-            {
-                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
         }
 
+        var encryptedId = _idEncryption.Encrypt(result.Value);
         return Created(
-            $"/api/roles/{result.Value}",
-            new { id = _idEncryption.Encrypt(result.Value) }
+            $"/api/roles/{encryptedId}",
+            new { id = encryptedId }
         );
     }
 }

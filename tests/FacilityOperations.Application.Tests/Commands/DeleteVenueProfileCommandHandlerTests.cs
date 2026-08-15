@@ -33,7 +33,7 @@ public sealed class DeleteVenueProfileCommandHandlerTests
         var decryptedGuid = Guid.NewGuid();
         var existingEntity = new Entity { Id = decryptedGuid };
 
-        _idEncryption.Decrypt(command.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _repository.HasFacilitiesAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(false);
 
@@ -56,7 +56,7 @@ public sealed class DeleteVenueProfileCommandHandlerTests
         var decryptedGuid = Guid.NewGuid();
         var existingEntity = new Entity { Id = decryptedGuid };
 
-        _idEncryption.Decrypt(command.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _repository.HasFacilitiesAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(true);
 
@@ -73,7 +73,7 @@ public sealed class DeleteVenueProfileCommandHandlerTests
     {
         // Arrange
         var command = new DeleteVenueProfileCommand("invalid-id");
-        _idEncryption.Decrypt(command.Id).Returns(Guid.Empty);
+        _idEncryption.TryDecrypt(command.Id).Returns(Guid.Empty);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -93,7 +93,7 @@ public sealed class DeleteVenueProfileCommandHandlerTests
         var command = new DeleteVenueProfileCommand("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
 
-        _idEncryption.Decrypt(command.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 

@@ -52,11 +52,15 @@ public sealed class CreatePaymentLinkCommandHandler
     public async Task<Result<PaymentLinkResponse>> Handle(
         CreatePaymentLinkCommand request, CancellationToken ct)
     {
-        var tenantId = _idEncryption.Decrypt(request.TenantId);
-        var editionId = _idEncryption.Decrypt(request.EditionId);
+        var decryptedTenantId = _idEncryption.TryDecrypt(request.TenantId);
+        var decryptedEditionId = _idEncryption.TryDecrypt(request.EditionId);
 
-        if (tenantId == Guid.Empty || editionId == Guid.Empty)
+        if (decryptedTenantId is null || decryptedTenantId == Guid.Empty ||
+            decryptedEditionId is null || decryptedEditionId == Guid.Empty)
             return Error.NotFound(ErrorCodes.InvalidId, "Invalid tenant or edition ID.");
+
+        var tenantId = decryptedTenantId.Value;
+        var editionId = decryptedEditionId.Value;
 
         // ── Validate edition ──
         var edition = await _editionRepo.GetByIdAsync(editionId, ct);

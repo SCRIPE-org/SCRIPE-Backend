@@ -40,9 +40,10 @@ public sealed class GetCommissionTrendsQueryHandler
         Guid? tenantId = null;
         if (!string.IsNullOrEmpty(request.TenantId))
         {
-            tenantId = _idEncryption.Decrypt(request.TenantId);
-            if (tenantId == Guid.Empty)
+            var decryptedTenantId = _idEncryption.TryDecrypt(request.TenantId);
+            if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
                 return Error.Validation(_localizer["stripeConnect.invalidTenantId"]);
+            tenantId = decryptedTenantId;
         }
 
         var trends = await _commissionRepo.GetDailyTrendsAsync(request.Days, tenantId, ct);

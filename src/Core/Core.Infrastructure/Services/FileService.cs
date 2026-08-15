@@ -1,3 +1,5 @@
+using System.Text;
+using System.Xml;
 using System.Xml.Linq;
 using Core.Application.Abstractions;
 using Core.Infrastructure.Settings;
@@ -205,6 +207,14 @@ public sealed class FileService : IFileService
             stream.Position = originalPos;
         }
 
+        // S0.11: SVG is the one accepted upload whose content executes in a browser, and being a
+        // text format it has no magic-byte signature ValidateMagicBytes could check. Sanitize
+        // before the bytes reach storage — once written, the file is served as image/svg+xml and
+        // nothing downstream inspects it again.
+        var contentStream = extension == "svg"
+            ? await CreateSanitizedSvgStreamAsync(stream, cancellationToken)
+            : stream;
+
         // Generate filename
         // If preferredFileName is provided, use it. Otherwise generate unique ID.
         var uniqueFileName = !string.IsNullOrEmpty(preferredFileName)
@@ -218,7 +228,7 @@ public sealed class FileService : IFileService
             {
                 _logger.LogInformation("Uploading public file {FileName} to Cloud storage ({Provider}) under scheme '{Scheme}'", fileName, _blobStorageSettings.Provider, scheme);
                 var contentType = GetContentType("." + extension);
-                return await _blobStorage.UploadAsync(scheme, uniqueFileName, stream, contentType, cancellationToken);
+                return await _blobStorage.UploadAsync(scheme, uniqueFileName, contentStream, contentType, cancellationToken);
             }
             else
             {
@@ -237,7 +247,7 @@ public sealed class FileService : IFileService
 
         // Save file
         await using var fileStream = new FileStream(absolutePath, FileMode.Create);
-        await stream.CopyToAsync(fileStream, cancellationToken);
+        await contentStream.CopyToAsync(fileStream, cancellationToken);
 
         _logger.LogInformation("Saved file {FileName} to {Path}", fileName, relativePath);
 
@@ -356,19 +366,30 @@ public sealed class FileService : IFileService
                 relativePath = Uri.UnescapeDataString(uri.AbsolutePath.TrimStart('/'));
             }
 
-            // Strip the "files/" URL prefix since it maps to FileHost/ on disk
+            // Legacy shape: "files/{dir}/{name}" is already relative to FileHost on disk.
             if (relativePath.StartsWith("files/", StringComparison.OrdinalIgnoreCase))
             {
-                relativePath = relativePath.Substring("files/".Length);
+                relativePath = "FileHost/" + relativePath["files/".Length..];
             }
 
-            // Resolve to absolute path
+            // GetAbsolutePath owns the one correct RequestPath -> StoragePath mapping — the same
+            // one SaveFileAsync hands back URLs for, and the one DeleteFileAsync/FileExistsAsync
+            // already resolve through. Re-deriving it here by hand is what made
+            // "/api/files/email-attachments/x.pdf" resolve to "FileHost/api/files/..." and never
+            // be found, silently dropping every legitimate email attachment. Its scheme matching
+            // only recognizes a RequestPath in the exact configured leading-slash shape, so
+            // normalize before the lookup — the same normalization DownloadService.GetFullPath
+            // applies for the same reason.
+            var lookupPath = relativePath.StartsWith('/') ? relativePath : "/" + relativePath;
+
             var fileHostRoot = Path.GetFullPath(
                 Path.Combine(_environment.ContentRootPath, "FileHost")
             );
-            var filePath = Path.GetFullPath(
-                Path.Combine(fileHostRoot, relativePath.Replace('/', Path.DirectorySeparatorChar))
-            );
+
+            // GetAbsolutePath builds its result with Path.Combine, which neither resolves ".."
+            // segments nor keeps the base path when handed a drive-qualified or rooted value, so
+            // the guard below must run against the canonicalized path.
+            var filePath = Path.GetFullPath(GetAbsolutePath(lookupPath));
 
             // S0.2: Prevent path traversal — ensure resolved path stays within FileHost
             if (
@@ -485,6 +506,49 @@ public sealed class FileService : IFileService
     // ═══════════════════════════════════════════════════════════════
     // S0.11: SVG Sanitization
     // ═══════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Reads an SVG upload, runs it through <see cref="SanitizeSvgContent"/>, and returns a
+    /// stream over the sanitized bytes for the caller to store in place of the original.
+    /// </summary>
+    /// <remarks>
+    /// Content that does not parse as XML is rejected rather than stored unsanitized. That
+    /// includes SVGs carrying a DOCTYPE: <see cref="XDocument.Parse(string)"/> prohibits DTD
+    /// processing (the XXE defense), so a legacy declaration-bearing export is refused here.
+    /// </remarks>
+    private static async Task<Stream> CreateSanitizedSvgStreamAsync(
+        Stream stream,
+        CancellationToken cancellationToken
+    )
+    {
+        if (stream.CanSeek)
+        {
+            stream.Position = 0;
+        }
+
+        using var reader = new StreamReader(
+            stream,
+            Encoding.UTF8,
+            detectEncodingFromByteOrderMarks: true,
+            leaveOpen: true
+        );
+        var rawSvg = await reader.ReadToEndAsync(cancellationToken);
+
+        string sanitized;
+        try
+        {
+            sanitized = SanitizeSvgContent(rawSvg);
+        }
+        catch (XmlException ex)
+        {
+            throw new InvalidOperationException(
+                "SVG content could not be parsed as XML and was rejected.",
+                ex
+            );
+        }
+
+        return new MemoryStream(Encoding.UTF8.GetBytes(sanitized));
+    }
 
     /// <summary>
     /// Strips dangerous elements and event-handler attributes from SVG content.

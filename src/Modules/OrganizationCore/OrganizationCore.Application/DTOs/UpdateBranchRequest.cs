@@ -15,7 +15,7 @@ public sealed class UpdateBranchRequest
 
     [Required]
 
-    public Guid BusinessUnitId { get; set; }
+    public string BusinessUnitId { get; set; } = null!;
 
 
     [MaxLength(64)]

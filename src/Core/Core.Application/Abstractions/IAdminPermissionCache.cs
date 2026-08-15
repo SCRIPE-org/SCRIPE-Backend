@@ -39,6 +39,15 @@ public interface IAdminPermissionCache
     Task<bool> GetIsSystemProtectedAdminAsync(Guid adminId, CancellationToken ct = default);
 
     /// <summary>
+    /// Get the set of permission codes ("resource.action") flagged PlatformOnly in the catalog.
+    /// Process-wide, not per-admin. Used as a defense-in-depth check at authorization time:
+    /// even if a tenant-scoped admin's cached permission set somehow contains one of these
+    /// (stale pre-fix grant, direct DB edit, a future regression in the grant path), the
+    /// authorization handler still denies it unless the caller is platform-scoped.
+    /// </summary>
+    Task<HashSet<string>> GetPlatformOnlyPermissionCodesAsync(CancellationToken ct = default);
+
+    /// <summary>
     /// Prime the cache with pre-extracted token data (called on login, refresh, impersonate).
     /// </summary>
     void PrimeCache(

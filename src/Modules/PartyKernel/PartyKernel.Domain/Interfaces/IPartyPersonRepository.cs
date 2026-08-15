@@ -16,4 +16,12 @@ public interface IPartyPersonRepository : IRepository<PartyPerson, Guid>
           int pageSize,
           string? search = null,
           CancellationToken ct = default);
+
+    /// <summary>
+    /// Whether a PartyPerson already exists for this PartyId, optionally excluding one row
+    /// (for Update). Matches the DB's own unfiltered unique index on PartyId exactly
+    /// (PartyPersonConfiguration.cs) -- deliberately not scoped to non-deleted rows only, see
+    /// the implementation for why.
+    /// </summary>
+    Task<bool> PartyIdExistsAsync(Guid partyId, Guid? excludeId = null, CancellationToken ct = default);
 }

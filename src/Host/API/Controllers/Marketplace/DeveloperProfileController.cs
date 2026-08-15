@@ -1,4 +1,5 @@
 
+using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Authorization;
@@ -39,7 +40,7 @@ public class DeveloperProfileController(
     {
         var result = await mediator.Send(
             new GetDeveloperProfilesQuery(page, Math.Min(pageSize, 100), search), ct);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Get a developer profile by ID</summary>
@@ -49,9 +50,11 @@ public class DeveloperProfileController(
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetById(string id, CancellationToken ct)
     {
-        var decryptedId = idEncryption.Decrypt(id);
-        var result = await mediator.Send(new GetDeveloperProfileByIdQuery(decryptedId), ct);
-        if (!result.IsSuccess) return NotFound(new { error = result.Error.Message });
+        var decryptedId = idEncryption.TryDecrypt(id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
+            return NotFound(new { error = "Invalid developer profile ID." });
+        var result = await mediator.Send(new GetDeveloperProfileByIdQuery(decryptedId.Value), ct);
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return Ok(result.Value);
     }
 
@@ -62,9 +65,11 @@ public class DeveloperProfileController(
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetByTenant(string tenantId, CancellationToken ct)
     {
-        var decryptedTenantId = idEncryption.Decrypt(tenantId);
-        var result = await mediator.Send(new GetDeveloperProfileByTenantQuery(decryptedTenantId), ct);
-        if (!result.IsSuccess) return NotFound(new { error = result.Error.Message });
+        var decryptedTenantId = idEncryption.TryDecrypt(tenantId);
+        if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
+            return NotFound(new { error = "Invalid tenant ID." });
+        var result = await mediator.Send(new GetDeveloperProfileByTenantQuery(decryptedTenantId.Value), ct);
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return Ok(result.Value);
     }
 
@@ -73,15 +78,20 @@ public class DeveloperProfileController(
     [PermissionRequired("developerprofiles.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Register([FromBody] CreateDeveloperProfileRequest request, CancellationToken ct)
     {
-        var decryptedTenantId = idEncryption.Decrypt(request.TenantId);
+        var decryptedTenantId = idEncryption.TryDecrypt(request.TenantId);
+        if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
+            return BadRequest(new { error = "Invalid tenant ID." });
         var command = new RegisterDeveloperProfileCommand(
-            decryptedTenantId, request.DeveloperName,
+            decryptedTenantId.Value, request.DeveloperName,
             request.Website, request.SupportEmail, request.Bio);
 
         var result = await mediator.Send(command, ct);
-        if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
         var encryptedId = idEncryption.Encrypt(result.Value);
         return Created($"api/v1/marketplace/developers/{encryptedId}", new { id = encryptedId });
     }
@@ -91,15 +101,19 @@ public class DeveloperProfileController(
     [PermissionRequired("developerprofiles.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Update(string id, [FromBody] UpdateDeveloperProfileRequest request, CancellationToken ct)
     {
-        var decryptedId = idEncryption.Decrypt(id);
+        var decryptedId = idEncryption.TryDecrypt(id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
+            return BadRequest(new { error = "Invalid developer profile ID." });
         var command = new UpdateDeveloperProfileCommand(
-            decryptedId, request.DeveloperName, request.Website,
+            decryptedId.Value, request.DeveloperName, request.Website,
             request.SupportEmail, request.Bio);
 
         var result = await mediator.Send(command, ct);
-        if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return NoContent();
     }
 
@@ -108,11 +122,15 @@ public class DeveloperProfileController(
     [PermissionRequired("developerprofiles.verify")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Verify(string id, CancellationToken ct)
     {
-        var decryptedId = idEncryption.Decrypt(id);
-        var result = await mediator.Send(new VerifyDeveloperCommand(decryptedId), ct);
-        if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
+        var decryptedId = idEncryption.TryDecrypt(id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
+            return BadRequest(new { error = "Invalid developer profile ID." });
+        var result = await mediator.Send(new VerifyDeveloperCommand(decryptedId.Value), ct);
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return NoContent();
     }
 }

@@ -61,9 +61,10 @@ public sealed class AssignLeadCommandHandler
         CancellationToken ct)
     {
         // ── 1. Resolve lead ────────────────────────────────────────────────────
-        var leadId = _idEncryption.Decrypt(request.LeadId);
-        if (leadId == Guid.Empty)
+        var decryptedLeadId = _idEncryption.TryDecrypt(request.LeadId);
+        if (decryptedLeadId is null || decryptedLeadId == Guid.Empty)
             return Error.Validation("invalid_lead_id", "Invalid lead ID.");
+        var leadId = decryptedLeadId.Value;
 
         var lead = await _leadRepository.GetByIdAsync(leadId, ct);
         if (lead == null)
@@ -74,8 +75,8 @@ public sealed class AssignLeadCommandHandler
         AdminBasicInfo? assignee = null;
         if (!string.IsNullOrWhiteSpace(request.AdminId))
         {
-            adminId = _idEncryption.Decrypt(request.AdminId);
-            if (adminId == Guid.Empty)
+            adminId = _idEncryption.TryDecrypt(request.AdminId);
+            if (adminId is null || adminId == Guid.Empty)
                 return Error.Validation("invalid_admin_id", "Invalid admin ID.");
 
             assignee = await _adminInfoResolver.GetAccessibleActiveAdminAsync(

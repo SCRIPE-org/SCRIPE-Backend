@@ -56,7 +56,19 @@ public class ApiKey : AuditableEntity<Guid>
     // --- Computed ---
     public bool IsExpired => ExpiresAt.HasValue && ExpiresAt.Value < DateTime.UtcNow;
     public bool IsRevoked => RevokedAt.HasValue;
-    public new bool IsActive => !IsRevoked && !IsExpired;
+
+    /// <summary>
+    /// Computed usability status: not revoked and not expired. This is intentionally a
+    /// distinct member from the inherited <see cref="Entity{TId}.IsActive"/> stored column
+    /// (a generic, settable, default-true flag) rather than a <c>new</c> shadow of it — the
+    /// two have genuinely different semantics (computed revoke/expiry status vs. a plain
+    /// persisted flag), and shadowing via `new` previously meant any caller holding an
+    /// `Entity&lt;Guid&gt;`/`ISoftDeletable`-typed reference would see the wrong (always-true)
+    /// value while `ApiKey`-typed callers saw this computed one. Renamed instead of removing
+    /// the shadow, per the Integrations module audit's explicit guidance, since the distinct
+    /// semantics ARE the genuine reason to keep them separate.
+    /// </summary>
+    public bool IsCurrentlyActive => !IsRevoked && !IsExpired;
 
     // --- Navigation ---
     public virtual ICollection<ApiKeyUsageLog> UsageLogs { get; set; } = new List<ApiKeyUsageLog>();

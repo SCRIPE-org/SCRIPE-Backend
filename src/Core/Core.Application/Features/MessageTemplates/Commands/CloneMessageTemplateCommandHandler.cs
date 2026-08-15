@@ -14,16 +14,19 @@ public sealed class CloneMessageTemplateCommandHandler
     private readonly IMessageTemplateRepository _repo;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ICurrentUser _currentUser;
 
     public CloneMessageTemplateCommandHandler(
         IMessageTemplateRepository repo,
         IUnitOfWork unitOfWork,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        ICurrentUser currentUser
     )
     {
         _repo = repo;
         _unitOfWork = unitOfWork;
         _idEncryption = idEncryption;
+        _currentUser = currentUser;
     }
 
     public async Task<Result<string>> Handle(
@@ -53,7 +56,12 @@ public sealed class CloneMessageTemplateCommandHandler
             Body = source.Body,
             Language = source.Language,
             IsActive = false, // Clones start inactive
-            TenantId = source.TenantId,
+            // Always scope the clone to the caller's own tenant — never silently inherit the
+            // source's TenantId. Reading a global (or own-tenant) source to clone from is fine
+            // (globals are visible to everyone by design), but without this, any tenant-scoped
+            // admin cloning a global template would silently mint ANOTHER global template,
+            // bypassing CreateMessageTemplateCommandHandler's ownership derivation entirely.
+            TenantId = _currentUser.TenantId,
             Description = $"Clone of {source.Key}: {source.Description}",
             PlaceholderSchema = source.PlaceholderSchema,
             DesignVariables = source.DesignVariables,

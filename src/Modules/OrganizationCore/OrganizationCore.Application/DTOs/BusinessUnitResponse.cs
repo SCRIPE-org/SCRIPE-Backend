@@ -6,8 +6,8 @@ namespace OrganizationCore.Application.DTOs;
 public sealed record BusinessUnitResponse(
 string Id,
 string Name,
-Guid LegalEntityId,
-Guid? ParentBusinessUnitId,
+string LegalEntityId,
+string? ParentBusinessUnitId,
 DateTime CreatedAt,
 DateTime? ModifiedAt
 );

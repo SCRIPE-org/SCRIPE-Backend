@@ -1,7 +1,7 @@
+using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Authorization;
-using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Hrms.Application.Commands;
 using Hrms.Application.DTOs;
@@ -39,18 +39,18 @@ public class StaffMembersController : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null,
         CancellationToken ct = default
     )
     {
         // P5.3: Cap pageSize to prevent abuse
         pageSize = Math.Min(pageSize, 100);
 
-        var query = new GetStaffMembersQuery(page, pageSize, search);
+        var query = new GetStaffMembersQuery(page, pageSize, search, sortBy, sortDirection);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -63,7 +63,7 @@ public class StaffMembersController : ControllerBase
         var query = new GetStaffMemberByIdQuery(id);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -88,14 +88,10 @@ public class StaffMembersController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return result.Error.Type switch
-            {
-                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
         }
 
-        return CreatedAtAction(nameof(GetById), new { id = result.Value }, result.Value);
+        return CreatedAtAction(nameof(GetById), new { id = result.Value }, new { id = result.Value });
     }
 
     /// <summary>
@@ -122,12 +118,7 @@ public class StaffMembersController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return result.Error.Type switch
-            {
-                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
         }
 
         return NoContent();
@@ -143,6 +134,6 @@ public class StaffMembersController : ControllerBase
         var command = new DeleteStaffMemberCommand(id);
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 }

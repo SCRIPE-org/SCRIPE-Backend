@@ -33,12 +33,13 @@ public sealed class DeleteRecommendationRuleCommandHandler
     public async Task<Result> Handle(DeleteRecommendationRuleCommand request, CancellationToken ct)
     {
         // 1. Decrypt ID
-        var id = _idEncryption.Decrypt(request.Id);
-        if (id == Guid.Empty)
+        var decryptedId = _idEncryption.TryDecrypt(request.Id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
         {
             return Error.NotFound(ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("recommendation rule") }]);
         }
+        var id = decryptedId.Value;
 
         // 2. Load entity
         var entity = await _rulesRepo.GetByIdAsync(id, ct);

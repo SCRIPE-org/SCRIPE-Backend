@@ -36,11 +36,11 @@ public sealed class GetTeamByIdQueryHandlerTests
         var expectedResponse = new TeamResponse(
             query.Id,
             "Test Team",
-            Guid.NewGuid(),
+            "encrypted-department-id",
             DateTime.UtcNow,
             null);
 
-        _idEncryption.Decrypt(query.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _mapper.Map<TeamResponse>(existingEntity).Returns(expectedResponse);
 
@@ -57,7 +57,7 @@ public sealed class GetTeamByIdQueryHandlerTests
     {
         // Arrange
         var query = new GetTeamByIdQuery("invalid-id");
-        _idEncryption.Decrypt(query.Id).Returns(Guid.Empty);
+        _idEncryption.TryDecrypt(query.Id).Returns(Guid.Empty);
 
         // Act
         var result = await _handler.Handle(query, CancellationToken.None);
@@ -74,7 +74,7 @@ public sealed class GetTeamByIdQueryHandlerTests
         var query = new GetTeamByIdQuery("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
 
-        _idEncryption.Decrypt(query.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 

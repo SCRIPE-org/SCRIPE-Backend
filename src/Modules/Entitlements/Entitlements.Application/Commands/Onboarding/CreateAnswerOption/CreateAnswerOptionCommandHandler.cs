@@ -33,9 +33,10 @@ public sealed class CreateAnswerOptionCommandHandler
 
     public async Task<Result<string>> Handle(CreateAnswerOptionCommand request, CancellationToken ct)
     {
-        var questionId = _idEncryption.Decrypt(request.QuestionId);
-        if (questionId == Guid.Empty)
+        var decryptedQuestionId = _idEncryption.TryDecrypt(request.QuestionId);
+        if (decryptedQuestionId is null || decryptedQuestionId == Guid.Empty)
             return Error.Validation("invalid_question_id", "Invalid question ID.");
+        var questionId = decryptedQuestionId.Value;
 
         var question = await _questionRepo.GetByIdAsync(questionId, ct);
         if (question is null)

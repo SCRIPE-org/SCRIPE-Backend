@@ -32,7 +32,17 @@ public class MediaFile : AuditableEntity<Guid>
 
     public Guid? FolderId { get; set; }
 
-    public Guid TenantId { get; set; }
+    /// <summary>
+    /// Owning tenant. Null represents a genuinely tenant-global asset (e.g. a
+    /// tenant branding logo/favicon, which is displayed on that tenant's public,
+    /// unauthenticated login page by design, or a system-wide default asset
+    /// uploaded with no tenant context). <c>BaseDbContext</c>'s tenant query
+    /// filter treats a null TenantId as visible to every caller — including
+    /// anonymous ones — which is exactly the intended behavior for those two
+    /// cases and only those two cases. Do not default to null for anything
+    /// that isn't meant to be publicly visible.
+    /// </summary>
+    public Guid? TenantId { get; set; }
 
     // Navigation
     public virtual MediaFolder? Folder { get; set; }

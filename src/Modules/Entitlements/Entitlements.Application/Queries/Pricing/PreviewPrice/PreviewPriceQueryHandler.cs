@@ -31,9 +31,10 @@ public sealed class PreviewPriceQueryHandler : IRequestHandler<PreviewPriceQuery
 
     public async Task<Result<decimal>> Handle(PreviewPriceQuery request, CancellationToken ct)
     {
-        var editionId = _idEncryption.Decrypt(request.EditionId);
-        if (editionId == Guid.Empty)
+        var decryptedEditionId = _idEncryption.TryDecrypt(request.EditionId);
+        if (decryptedEditionId is null || decryptedEditionId == Guid.Empty)
             return Error.NotFound(ErrorCodes.InvalidId, "Invalid edition ID.");
+        var editionId = decryptedEditionId.Value;
 
         var amount = await _pricingService.PreviewInCurrencyAsync(
             editionId,

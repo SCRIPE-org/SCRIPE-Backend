@@ -15,5 +15,7 @@ public interface ICertificationRepository : IRepository<Certification, Guid>
           int page,
           int pageSize,
           string? search = null,
+          string? sortBy = null,
+          string? sortDirection = null,
           CancellationToken ct = default);
 }

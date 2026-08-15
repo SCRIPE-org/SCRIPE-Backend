@@ -1,0 +1,20 @@
+using Core.Infrastructure.Persistence;
+using CatalogPricing.Domain.Interfaces;
+using Microsoft.EntityFrameworkCore;
+
+namespace CatalogPricing.Infrastructure.Persistence.Repositories;
+
+using Entity = CatalogPricing.Domain.Entities.ResourceRentalOffering;
+
+/// <summary>ResourceRentalOffering repository implementation.</summary>
+public class ResourceRentalOfferingRepository : Repository<Entity, Guid>, IResourceRentalOfferingRepository
+{
+    public ResourceRentalOfferingRepository(CatalogPricingDbContext context)
+        : base(context) { }
+
+    public async Task<Entity?> GetByOfferingIdAsync(Guid offeringId, CancellationToken ct = default) =>
+        await AsNoTracking().FirstOrDefaultAsync(e => e.OfferingId == offeringId, ct);
+
+    public async Task<IReadOnlyList<Entity>> GetByResourceIdAsync(Guid resourceId, CancellationToken ct = default) =>
+        await AsNoTracking().Where(e => e.ResourceId == resourceId).ToListAsync(ct);
+}

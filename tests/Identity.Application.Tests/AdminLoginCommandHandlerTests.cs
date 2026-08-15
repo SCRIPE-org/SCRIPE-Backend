@@ -53,6 +53,7 @@ public class AdminLoginCommandHandlerTests
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly IMapper _mapper = Substitute.For<IMapper>();
     private readonly ILogger<AdminLoginCommandHandler> _logger = Substitute.For<ILogger<AdminLoginCommandHandler>>();
+    private readonly IEmailSender _emailSender = Substitute.For<IEmailSender>();
 
     private readonly SecurityOptions _securityOptions = new()
     {
@@ -93,7 +94,8 @@ public class AdminLoginCommandHandlerTests
             _roleMenuItemRepository,
             _localizer,
             _mapper,
-            _logger
+            _logger,
+            _emailSender
         );
     }
 

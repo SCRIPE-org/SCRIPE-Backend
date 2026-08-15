@@ -1,3 +1,4 @@
+using API.Extensions;
 using Entitlements.Application.Queries.Subscriptions.GetSubscriptionDashboard;
 using Asp.Versioning;
 using Core.Application.Abstractions;
@@ -41,7 +42,7 @@ public class DashboardController : ControllerBase
         var result = await _mediator.Send(new GetDashboardSummaryQuery(), ct);
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -64,7 +65,7 @@ public class DashboardController : ControllerBase
         var result = await _mediator.Send(new GetLoginActivityQuery(days), ct);
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -82,7 +83,7 @@ public class DashboardController : ControllerBase
         var result = await _mediator.Send(new GetRecentChangesQuery(limit), ct);
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -105,7 +106,7 @@ public class DashboardController : ControllerBase
         var result = await _mediator.Send(new GetEventTypeDistributionQuery(days), ct);
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -128,7 +129,7 @@ public class DashboardController : ControllerBase
         var result = await _mediator.Send(new GetSecurityEventsQuery(days), ct);
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -153,7 +154,7 @@ public class DashboardController : ControllerBase
         var result = await _mediator.Send(new GetTopBlockedIPsQuery(days, limit), ct);
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     // ──────────────────────────────────────────────────────────
@@ -166,6 +167,7 @@ public class DashboardController : ControllerBase
     [HttpGet("export/overview")]
     [PermissionRequired("dashboard.view")]
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> ExportOverview(
         [FromQuery] string format = "csv",
         [FromQuery] DateTime? dateFrom = null,
@@ -178,7 +180,7 @@ public class DashboardController : ControllerBase
             ct
         );
         if (!result.IsSuccess)
-            return BadRequest(new { error = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         return File(result.Value.Data, result.Value.ContentType, result.Value.FileName);
     }
@@ -189,6 +191,7 @@ public class DashboardController : ControllerBase
     [HttpGet("export/analytics")]
     [PermissionRequired("dashboard.view")]
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> ExportAnalytics(
         [FromQuery] string format = "csv",
         [FromQuery] DateTime? dateFrom = null,
@@ -201,7 +204,7 @@ public class DashboardController : ControllerBase
             ct
         );
         if (!result.IsSuccess)
-            return BadRequest(new { error = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         return File(result.Value.Data, result.Value.ContentType, result.Value.FileName);
     }
@@ -212,6 +215,7 @@ public class DashboardController : ControllerBase
     [HttpGet("export/security")]
     [PermissionRequired("security.view")]
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> ExportSecurity(
         [FromQuery] string format = "csv",
         [FromQuery] DateTime? dateFrom = null,
@@ -224,7 +228,7 @@ public class DashboardController : ControllerBase
             ct
         );
         if (!result.IsSuccess)
-            return BadRequest(new { error = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         return File(result.Value.Data, result.Value.ContentType, result.Value.FileName);
     }
@@ -251,6 +255,6 @@ public class DashboardController : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 }

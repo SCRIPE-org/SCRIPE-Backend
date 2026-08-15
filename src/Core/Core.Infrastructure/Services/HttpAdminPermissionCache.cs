@@ -96,6 +96,24 @@ public class HttpAdminPermissionCache : IAdminPermissionCache
         }
     }
 
+    public async Task<HashSet<string>> GetPlatformOnlyPermissionCodesAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            var response = await _httpClient.GetFromJsonAsync<HashSet<string>>(
+                "api/v1/Permissions/internal/platform-only-codes",
+                ct);
+            return response ?? new HashSet<string>();
+        }
+        catch
+        {
+            // Fail closed is not possible here without knowing the caller's intent;
+            // an empty set simply means the defense-in-depth check is skipped this
+            // request — the primary grant-time PlatformOnly filter is unaffected.
+            return new HashSet<string>();
+        }
+    }
+
     // Mutations are no-ops in non-Identity services (Identity manages the local cache itself)
     public void PrimeCache(Guid adminId, IReadOnlyList<string> roles, IReadOnlyList<string> permissions, IReadOnlyDictionary<string, List<string>>? restrictedFields = null, IReadOnlyDictionary<string, string>? permissionScopes = null, bool isSystemProtectedAdmin = false) { }
     public void InvalidateAdmin(Guid adminId) { }

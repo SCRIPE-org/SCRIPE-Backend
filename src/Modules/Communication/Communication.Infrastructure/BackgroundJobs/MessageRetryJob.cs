@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Core.Infrastructure.BackgroundJobs;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
@@ -36,6 +38,23 @@ public class MessageRetryJob : IAutoRegisteredJob
     public string CronExpression => "*/5 * * * *"; // Every 5 minutes
     public bool Enabled => true;
 
+    /// <summary>
+    /// Template keys whose body carries a single-use credential (reset link, OTP, magic link,
+    /// verification link). Re-sending one is unsafe: the token may already have been consumed or
+    /// rotated, so the retry either delivers a dead link or re-circulates a live credential that
+    /// the original delivery failure was supposed to contain. These are never retried — a failed
+    /// token email must be re-triggered by the user asking for a fresh token.
+    /// </summary>
+    private static readonly HashSet<string> OneTimeTokenTemplateKeys = new(
+        StringComparer.OrdinalIgnoreCase
+    )
+    {
+        "password-reset",
+        "email-verification",
+        "two-factor-code",
+        "magic-link",
+    };
+
     public async Task ExecuteAsync(CancellationToken ct = default)
     {
         _logger.LogInformation("Starting MessageRetryJob...");
@@ -43,8 +62,17 @@ public class MessageRetryJob : IAutoRegisteredJob
         // Fetch failed logs
         var (failedLogs, _) = await _logRepository.GetAllAsync(1, 50, null, "Failed", null, null, ct);
 
-        // Filter those with less than 3 retries
-        var retriableLogs = failedLogs.Where(l => l.RetryCount < 3).ToList();
+        // Filter those with less than 3 retries.
+        // Rows carrying attachments are excluded: re-sending them here would deliver a message
+        // stripped of its attachments, because this job has no validated attachment loader.
+        // They stay Failed for an operator to resend deliberately.
+        var retriableLogs = failedLogs
+            .Where(l =>
+                l.RetryCount < 3
+                && !IsOneTimeTokenEmail(l)
+                && string.IsNullOrWhiteSpace(l.Attachments)
+            )
+            .ToList();
 
         if (retriableLogs.Count == 0)
         {
@@ -57,8 +85,8 @@ public class MessageRetryJob : IAutoRegisteredJob
         foreach (var log in retriableLogs)
         {
             log.RetryCount++;
-            _logger.LogInformation("Retrying message {LogId} to {Recipient} (Attempt {AttemptNumber})",
-                log.Id, log.To, log.RetryCount);
+            _logger.LogInformation("Retrying message {LogId} to {RecipientHash} (Attempt {AttemptNumber})",
+                log.Id, HashRecipient(log.To), log.RetryCount);
 
             var attempt = new DeliveryAttempt
             {
@@ -71,7 +99,15 @@ public class MessageRetryJob : IAutoRegisteredJob
             try
             {
                 var sender = _emailSender.ForRole(log.SenderRole);
-                await sender.SendEmailAsync(log.To, log.Subject, log.Body, ct);
+                await sender.SendEmailAsync(
+                    log.To,
+                    log.Subject,
+                    log.Body,
+                    SplitAddresses(log.Cc),
+                    SplitAddresses(log.Bcc),
+                    null,
+                    ct
+                );
 
                 log.Status = EmailDeliveryStatus.Sent;
                 log.SentAt = DateTime.UtcNow;
@@ -82,7 +118,8 @@ public class MessageRetryJob : IAutoRegisteredJob
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Failed to send email to {Recipient} during retry", log.To);
+                _logger.LogError(ex, "Failed to send email {LogId} to {RecipientHash} during retry",
+                    log.Id, HashRecipient(log.To));
                 log.Status = EmailDeliveryStatus.Failed;
                 log.ErrorMessage = ex.Message;
                 attempt.IsSuccessful = false;
@@ -96,5 +133,32 @@ public class MessageRetryJob : IAutoRegisteredJob
 
         await _unitOfWork.SaveChangesAsync(ct);
         _logger.LogInformation("MessageRetryJob completed.");
+    }
+
+    private static bool IsOneTimeTokenEmail(SentEmailLog log) =>
+        !string.IsNullOrWhiteSpace(log.TemplateKey)
+        && OneTimeTokenTemplateKeys.Contains(log.TemplateKey);
+
+    private static string[]? SplitAddresses(string? addresses) =>
+        string.IsNullOrWhiteSpace(addresses)
+            ? null
+            : addresses.Split(
+                ',',
+                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+            );
+
+    /// <summary>
+    /// Recipient addresses are PII and must not reach the logs in clear text. This emits a stable
+    /// truncated digest so retries of the same message can still be correlated across log lines.
+    /// </summary>
+    private static string HashRecipient(string? recipient)
+    {
+        if (string.IsNullOrWhiteSpace(recipient))
+            return "(none)";
+
+        var digest = SHA256.HashData(
+            Encoding.UTF8.GetBytes(recipient.Trim().ToLowerInvariant())
+        );
+        return Convert.ToHexString(digest, 0, 6);
     }
 }

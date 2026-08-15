@@ -28,6 +28,7 @@ public abstract class CustomFieldsDbContext : BaseDbContext
 
     // ── DbSets ──────────────────────────────────────────────
     public DbSet<CustomField> CustomFields => Set<CustomField>();
+    public DbSet<CustomFieldValue> CustomFieldValues => Set<CustomFieldValue>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -28,7 +28,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
     }
 
     private static UpdateCustomFieldCommand Command(string? options = null) =>
-        new("encrypted-id", "Updated Label", "تسمية محدثة", true, options, 5, true);
+        new("encrypted-id", "Updated Label", "تسمية محدثة", null, null, true, options, 5, true);
 
     [Fact]
     public async Task Handle_ShouldUpdateMetadata_WhenSuccessful()

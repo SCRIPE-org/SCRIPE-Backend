@@ -54,7 +54,12 @@ public sealed class TransferAdminCommandHandler : IRequestHandler<TransferAdminC
     public async Task<Result> Handle(TransferAdminCommand request, CancellationToken ct)
     {
         // 1. Validate Admin
-        var decryptedAdminId = _idEncryption.Decrypt(request.AdminId);
+        var decryptedAdminIdOrNull = _idEncryption.TryDecrypt(request.AdminId);
+        if (decryptedAdminIdOrNull is null)
+        {
+            return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("admin") }]);
+        }
+        var decryptedAdminId = decryptedAdminIdOrNull.Value;
 
         // Use GetByIdIgnoreFiltersAsync to avoid loading roles (cleaner for delete)
         // AND to ignore global query filters (CRITICAL for Super Admin updates)
@@ -82,7 +87,12 @@ public sealed class TransferAdminCommandHandler : IRequestHandler<TransferAdminC
         Identity.Domain.Entities.Tenant? targetTenant = null;
         if (!string.IsNullOrEmpty(request.TargetTenantId))
         {
-            var decryptedTenantId = _idEncryption.Decrypt(request.TargetTenantId);
+            var decryptedTenantIdOrNull = _idEncryption.TryDecrypt(request.TargetTenantId);
+            if (decryptedTenantIdOrNull is null)
+            {
+                return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("tenant") }]);
+            }
+            var decryptedTenantId = decryptedTenantIdOrNull.Value;
             targetTenant = await _tenantRepository.GetByIdAsync(decryptedTenantId, ct);
 
             if (targetTenant == null)
@@ -108,7 +118,12 @@ public sealed class TransferAdminCommandHandler : IRequestHandler<TransferAdminC
         }
 
         // 3. Validate Target Role
-        var decryptedRoleId = _idEncryption.Decrypt(request.TargetRoleId);
+        var decryptedRoleIdOrNull = _idEncryption.TryDecrypt(request.TargetRoleId);
+        if (decryptedRoleIdOrNull is null)
+        {
+            return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("role") }]);
+        }
+        var decryptedRoleId = decryptedRoleIdOrNull.Value;
         var targetRole = await _roleRepository.GetByIdAsync(decryptedRoleId, ct);
 
         if (targetRole == null)

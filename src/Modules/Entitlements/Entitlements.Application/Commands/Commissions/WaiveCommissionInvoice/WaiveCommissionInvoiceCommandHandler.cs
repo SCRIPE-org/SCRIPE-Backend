@@ -1,4 +1,5 @@
 using Entitlements.Application.Commands.Commissions.WaiveCommissionInvoice;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
 using Entitlements.Application.Abstractions;
@@ -16,21 +17,26 @@ public sealed class WaiveCommissionInvoiceCommandHandler : IRequestHandler<Waive
     private readonly ICommissionInvoiceRepository _repository;
     private readonly ICommissionLedgerRepository _ledgerRepo;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
+    private readonly IIdEncryptionService _idEncryption;
 
     public WaiveCommissionInvoiceCommandHandler(
         ICommissionInvoiceRepository repository,
         ICommissionLedgerRepository ledgerRepo,
-        IEntitlementsUnitOfWork unitOfWork)
+        IEntitlementsUnitOfWork unitOfWork,
+        IIdEncryptionService idEncryption)
     {
         _repository = repository;
         _ledgerRepo = ledgerRepo;
         _unitOfWork = unitOfWork;
+        _idEncryption = idEncryption;
     }
 
     public async Task<Result> Handle(WaiveCommissionInvoiceCommand request, CancellationToken ct)
     {
-        if (!Guid.TryParse(request.InvoiceId, out var parsedId))
+        var decryptedId = _idEncryption.TryDecrypt(request.InvoiceId);
+        if (decryptedId is null)
             return Result.Failure(Error.Validation("Invoice.InvalidId", "Invalid invoice ID."));
+        var parsedId = decryptedId.Value;
 
         if (string.IsNullOrWhiteSpace(request.Reason))
             return Result.Failure(Error.Validation("Invoice.InvalidReason", "Reason is required to waive an invoice."));

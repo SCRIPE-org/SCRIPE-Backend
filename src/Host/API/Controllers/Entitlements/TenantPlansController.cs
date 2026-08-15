@@ -5,6 +5,7 @@ using Entitlements.Application.Commands.TenantPlans.PublishTenantPlan;
 using Entitlements.Application.Commands.TenantPlans.UpdateTenantPlan;
 using Entitlements.Application.Queries.TenantPlans.GetTenantPlanById;
 using Entitlements.Application.Queries.TenantPlans.GetTenantPlans;
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
@@ -69,6 +70,7 @@ public class TenantPlansController : ControllerBase
     [HttpGet]
     [PermissionRequired("tenant_plans.view")]
     [ProducesResponseType(typeof(PagedResult<TenantPlanListResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> GetAll(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
@@ -80,7 +82,7 @@ public class TenantPlansController : ControllerBase
         pageSize = Math.Min(pageSize, 100);
         var query = new GetTenantPlansQuery(GetEncryptedTenantId(), page, pageSize, search, isActive);
         var result = await _mediator.Send(query, ct);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -99,7 +101,7 @@ public class TenantPlansController : ControllerBase
     {
         var query = new GetTenantPlanByIdQuery(id, GetEncryptedTenantId());
         var result = await _mediator.Send(query, ct);
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -110,7 +112,8 @@ public class TenantPlansController : ControllerBase
     [HttpPost]
     [PermissionRequired("tenant_plans.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Create(
         [FromBody] CreateTenantPlanRequest request,
@@ -148,13 +151,7 @@ public class TenantPlansController : ControllerBase
         var result = await _mediator.Send(command, ct);
 
         if (!result.IsSuccess)
-        {
-            return result.Error.Type switch
-            {
-                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
-        }
+            return this.ErrorResult(result.Error);
 
         return Created($"/api/v1/tenant-plans/{result.Value}", new { id = result.Value });
     }
@@ -167,8 +164,9 @@ public class TenantPlansController : ControllerBase
     [HttpPut("{id}")]
     [PermissionRequired("tenant_plans.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Update(
         string id,
         [FromBody] UpdateTenantPlanRequest request,
@@ -207,14 +205,7 @@ public class TenantPlansController : ControllerBase
         var result = await _mediator.Send(command, ct);
 
         if (!result.IsSuccess)
-        {
-            return result.Error.Type switch
-            {
-                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
-        }
+            return this.ErrorResult(result.Error);
 
         return NoContent();
     }
@@ -238,14 +229,7 @@ public class TenantPlansController : ControllerBase
         var result = await _mediator.Send(command, ct);
 
         if (!result.IsSuccess)
-        {
-            return result.Error.Type switch
-            {
-                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
-        }
+            return this.ErrorResult(result.Error);
 
         return NoContent();
     }
@@ -270,14 +254,7 @@ public class TenantPlansController : ControllerBase
         var result = await _mediator.Send(command, ct);
 
         if (!result.IsSuccess)
-        {
-            return result.Error.Type switch
-            {
-                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
-        }
+            return this.ErrorResult(result.Error);
 
         return NoContent();
     }
@@ -301,14 +278,7 @@ public class TenantPlansController : ControllerBase
         var result = await _mediator.Send(command, ct);
 
         if (!result.IsSuccess)
-        {
-            return result.Error.Type switch
-            {
-                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
-        }
+            return this.ErrorResult(result.Error);
 
         return NoContent();
     }

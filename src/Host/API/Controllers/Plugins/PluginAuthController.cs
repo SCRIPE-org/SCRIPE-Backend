@@ -1,4 +1,5 @@
 
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Infrastructure.Architecture;
@@ -46,7 +47,7 @@ public class PluginAuthController(
 
         if (!result.IsSuccess)
         {
-            return Unauthorized(new { error = result.Error.Message });
+            return this.ErrorResult(result.Error);
         }
 
         var exchangeResult = result.Value;

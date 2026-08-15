@@ -26,23 +26,23 @@ namespace Media.Infrastructure.Migrations.Oracle
                 {
                     b.Property<Guid>("EventId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("EVENTID");
+                        .HasColumnName("EVENT_ID");
 
                     b.Property<string>("HandlerName")
                         .HasMaxLength(500)
                         .HasColumnType("VARCHAR2(500)")
-                        .HasColumnName("HANDLERNAME");
+                        .HasColumnName("HANDLER_NAME");
 
                     b.Property<DateTime>("ProcessedOn")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("PROCESSEDON");
+                        .HasColumnName("PROCESSED_ON");
 
                     b.HasKey("EventId", "HandlerName");
 
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_InboxMessages_ProcessedOn");
 
-                    b.ToTable("INBOXMESSAGES", null, t =>
+                    b.ToTable("INBOX_MESSAGES", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -66,15 +66,15 @@ namespace Media.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime>("OccurredOn")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("OCCURREDON");
+                        .HasColumnName("OCCURRED_ON");
 
                     b.Property<DateTime?>("ProcessedOn")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("PROCESSEDON");
+                        .HasColumnName("PROCESSED_ON");
 
                     b.Property<int>("RetryCount")
                         .HasColumnType("NUMBER(10)")
-                        .HasColumnName("RETRYCOUNT");
+                        .HasColumnName("RETRY_COUNT");
 
                     b.Property<string>("Type")
                         .IsRequired()
@@ -87,7 +87,7 @@ namespace Media.Infrastructure.Migrations.Oracle
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("OUTBOXMESSAGES", null, t =>
+                    b.ToTable("OUTBOX_MESSAGES", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -102,47 +102,47 @@ namespace Media.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<DateTime?>("ExpiresAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("EXPIRESAT");
+                        .HasColumnName("EXPIRES_AT");
 
                     b.Property<Guid>("GrantedToUserId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("GRANTEDTOUSERID");
+                        .HasColumnName("GRANTED_TO_USER_ID");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<Guid>("MediaFileId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MEDIAFILEID");
+                        .HasColumnName("MEDIA_FILE_ID");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -151,7 +151,7 @@ namespace Media.Infrastructure.Migrations.Oracle
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANTID");
+                        .HasColumnName("TENANT_ID");
 
                     b.HasKey("Id");
 
@@ -161,7 +161,7 @@ namespace Media.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("GrantedToUserId", "MediaFileId");
 
-                    b.ToTable("MediaAccessGrants", (string)null);
+                    b.ToTable("MEDIA_ACCESS_GRANTS");
                 });
 
             modelBuilder.Entity("Media.Domain.Entities.MediaFile", b =>
@@ -175,49 +175,49 @@ namespace Media.Infrastructure.Migrations.Oracle
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("VARCHAR2(100)")
-                        .HasColumnName("CONTENTTYPE");
+                        .HasColumnName("CONTENT_TYPE");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("FileName")
                         .IsRequired()
                         .HasMaxLength(255)
                         .HasColumnType("VARCHAR2(255)")
-                        .HasColumnName("FILENAME");
+                        .HasColumnName("FILE_NAME");
 
                     b.Property<Guid?>("FolderId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("FOLDERID");
+                        .HasColumnName("FOLDER_ID");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -234,7 +234,7 @@ namespace Media.Infrastructure.Migrations.Oracle
                         .IsRequired()
                         .HasMaxLength(2048)
                         .HasColumnType("VARCHAR2(2048)")
-                        .HasColumnName("PUBLICURL");
+                        .HasColumnName("PUBLIC_URL");
 
                     b.Property<long>("Size")
                         .HasColumnType("NUMBER(19)")
@@ -244,11 +244,11 @@ namespace Media.Infrastructure.Migrations.Oracle
                         .IsRequired()
                         .HasMaxLength(1024)
                         .HasColumnType("VARCHAR2(1024)")
-                        .HasColumnName("STORAGEPATH");
+                        .HasColumnName("STORAGE_PATH");
 
-                    b.Property<Guid>("TenantId")
+                    b.Property<Guid?>("TenantId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANTID");
+                        .HasColumnName("TENANT_ID");
 
                     b.HasKey("Id");
 
@@ -256,7 +256,7 @@ namespace Media.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("MediaFiles", (string)null);
+                    b.ToTable("MEDIA_FILES");
                 });
 
             modelBuilder.Entity("Media.Domain.Entities.MediaFolder", b =>
@@ -268,35 +268,35 @@ namespace Media.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -311,11 +311,11 @@ namespace Media.Infrastructure.Migrations.Oracle
 
                     b.Property<Guid?>("ParentFolderId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("PARENTFOLDERID");
+                        .HasColumnName("PARENT_FOLDER_ID");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANTID");
+                        .HasColumnName("TENANT_ID");
 
                     b.HasKey("Id");
 
@@ -323,7 +323,7 @@ namespace Media.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("MediaFolders", (string)null);
+                    b.ToTable("MEDIA_FOLDERS");
                 });
 
             modelBuilder.Entity("Media.Domain.Entities.Medias", b =>
@@ -335,19 +335,19 @@ namespace Media.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("Description")
                         .HasMaxLength(500)
@@ -356,19 +356,19 @@ namespace Media.Infrastructure.Migrations.Oracle
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -381,9 +381,15 @@ namespace Media.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("NOTES");
 
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
                     b.HasKey("Id");
 
-                    b.ToTable("Medias", (string)null);
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("MEDIAS");
                 });
 
             modelBuilder.Entity("Media.Domain.Entities.MediaAccessGrant", b =>

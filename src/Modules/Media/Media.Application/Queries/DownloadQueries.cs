@@ -4,6 +4,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Domain.Abstractions;
+using Media.Application.Abstractions;
 using Media.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -44,6 +45,14 @@ public record ValidateSessionQuery(string SessionId) : IQuery<string?>;
 /// <c>MediaFile</c> row through the tenant-filtered DbContext: if the row
 /// belongs to another tenant the global query filter hides it and the answer is
 /// false, which the controller surfaces as 404.
+///
+/// A <c>MediaFile</c> row with a null <c>TenantId</c> is the one deliberate
+/// exception: <c>BaseDbContext</c>'s tenant filter treats null as visible to
+/// every caller, including a fully anonymous one. This is used on purpose for
+/// tenant branding logos/favicons (already public by design on the
+/// unauthenticated login page) and system-wide default branding assets — see
+/// <c>IMediaFileRegistrar</c>. Every other file keeps a concrete owning
+/// <c>TenantId</c> and stays tenant-isolated as described above.
 /// </remarks>
 public record CanAccessFileQuery(string FilePath) : IQuery<bool>;
 
@@ -78,8 +87,11 @@ public sealed class DownloadQueryHandler :
             return false;
 
         // Normalise separators so a Windows-style path and a URL-style path
-        // resolve to the same stored value.
-        var needle = request.FilePath.Replace('\\', '/').TrimStart('/');
+        // resolve to the same stored value. MediaFilePathNormalizer is the
+        // single source of truth for this shape — anything that writes
+        // StoragePath/PublicUrl (e.g. IMediaFileRegistrar) must use the exact
+        // same transform, since only this side of the comparison is normalized.
+        var needle = MediaFilePathNormalizer.Normalize(request.FilePath);
 
         // AsNoTracking() — NOT AsNoTrackingIgnoreFilters(): the global tenant
         // filter is the authorization check here.

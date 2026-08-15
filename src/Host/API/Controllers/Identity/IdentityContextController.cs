@@ -1,3 +1,4 @@
+using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Authorization;
@@ -35,9 +36,7 @@ public class IdentityContextController : ControllerBase
     public async Task<IActionResult> GetActorContext()
     {
         var result = await _mediator.Send(new GetActorContextQuery());
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     [HttpPost("switch")]
@@ -47,7 +46,7 @@ public class IdentityContextController : ControllerBase
     )
     {
         var result = await _mediator.Send(new SwitchTenantContextCommand(request.TargetTenantId));
-        return result.IsSuccess ? Ok() : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok() : this.ErrorResult(result.Error);
     }
 
     [HttpGet("memberships")]
@@ -55,9 +54,7 @@ public class IdentityContextController : ControllerBase
     public async Task<IActionResult> GetTenantMemberships()
     {
         var result = await _mediator.Send(new GetTenantMembershipsQuery());
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -69,9 +66,7 @@ public class IdentityContextController : ControllerBase
     public async Task<IActionResult> GetEffectiveScopes([FromQuery] string[] permissionCodes)
     {
         var result = await _mediator.Send(new GetEffectiveScopesQuery(permissionCodes));
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     [HttpGet("scope-grants")]
@@ -79,9 +74,7 @@ public class IdentityContextController : ControllerBase
     public async Task<IActionResult> GetScopeGrants()
     {
         var result = await _mediator.Send(new GetScopeGrantsQuery());
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     [HttpPost("scope-grants")]
@@ -92,7 +85,7 @@ public class IdentityContextController : ControllerBase
         var result = await _mediator.Send(command);
         return result.IsSuccess
             ? Created(string.Empty, new { id = result.Value })
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     [HttpDelete("scope-grants/{grantId}")]
@@ -100,7 +93,7 @@ public class IdentityContextController : ControllerBase
     public async Task<IActionResult> RevokeScopedAccess(string grantId)
     {
         var result = await _mediator.Send(new RevokeScopedAccessCommand(grantId));
-        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -112,9 +105,7 @@ public class IdentityContextController : ControllerBase
     public async Task<IActionResult> GetRegisteredDevices()
     {
         var result = await _mediator.Send(new GetRegisteredDevicesQuery());
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     [HttpPost("devices")]
@@ -125,7 +116,7 @@ public class IdentityContextController : ControllerBase
         var result = await _mediator.Send(command);
         return result.IsSuccess
             ? Created(string.Empty, new { id = result.Value })
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     [HttpDelete("devices/{deviceRegistrationId}")]
@@ -133,7 +124,7 @@ public class IdentityContextController : ControllerBase
     public async Task<IActionResult> RevokeDevice(string deviceRegistrationId)
     {
         var result = await _mediator.Send(new RevokeDeviceCommand(deviceRegistrationId));
-        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 }
 

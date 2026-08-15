@@ -18,21 +18,20 @@ public class EmailJobProcessor
 {
     private readonly IEmailSender _emailSender;
     private readonly ISentEmailLogRepository _logRepo;
-    private readonly IUnitOfWork _unitOfWork;
     private readonly IFileService _fileService;
     private readonly ILogger<EmailJobProcessor> _logger;
 
+    // No IUnitOfWork here by design: the ambient one is bound to Identity's DbContext, and
+    // SentEmailLog belongs to Communication's. Delivery-status writes save through _logRepo.
     public EmailJobProcessor(
         IEmailSender emailSender,
         ISentEmailLogRepository logRepo,
-        IUnitOfWork unitOfWork,
         IFileService fileService,
         ILogger<EmailJobProcessor> logger
     )
     {
         _emailSender = emailSender;
         _logRepo = logRepo;
-        _unitOfWork = unitOfWork;
         _fileService = fileService;
         _logger = logger;
     }
@@ -124,7 +123,10 @@ public class EmailJobProcessor
             await _logRepo.UpdateAsync(email, ct);
         }
 
-        await _unitOfWork.SaveChangesAsync(ct);
+        // Must be the log repository's own save: SentEmailLog lives on the Communication
+        // DbContext, while the injected IUnitOfWork is bound to Identity's. Flushing the
+        // wrong context leaves every row Pending and the recurring job resends it forever.
+        await _logRepo.SaveChangesAsync(ct);
     }
 
     /// <summary>

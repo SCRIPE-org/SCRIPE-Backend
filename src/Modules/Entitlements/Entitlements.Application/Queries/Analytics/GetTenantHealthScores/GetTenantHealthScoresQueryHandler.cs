@@ -1,5 +1,6 @@
 using Entitlements.Application.Queries.Analytics.GetTenantHealthScores;
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
@@ -16,20 +17,32 @@ public sealed class GetTenantHealthScoresQueryHandler
     private readonly IAnalyticsSnapshotRepository _snapshotRepo;
     private readonly ITenantInfoResolver _tenantInfo;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IPermissionChecker _permissionChecker;
 
     public GetTenantHealthScoresQueryHandler(
         IAnalyticsSnapshotRepository snapshotRepo,
         ITenantInfoResolver tenantInfo,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption,
+        IPermissionChecker permissionChecker)
     {
         _snapshotRepo = snapshotRepo;
         _tenantInfo = tenantInfo;
         _idEncryption = idEncryption;
+        _permissionChecker = permissionChecker;
     }
 
     public async Task<Result<TenantHealthScoresPagedResponse>> Handle(
         GetTenantHealthScoresQuery request, CancellationToken ct)
     {
+        // This query has no tenant-scoping option at all — a ranked list across every tenant
+        // is inherently platform-wide. Platform-admin only. See
+        // SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-2.
+        if (_permissionChecker.GetCurrentTenantId().HasValue)
+        {
+            return Result.Failure<TenantHealthScoresPagedResponse>(
+                Error.Forbidden("Analytics.PlatformWideForbidden", "Platform-wide analytics require platform admin access."));
+        }
+
         var pageSize = Math.Min(request.PageSize, 100);
 
         var (items, totalCount) = await _snapshotRepo.GetLatestSnapshotsPagedAsync(
@@ -42,7 +55,7 @@ public sealed class GetTenantHealthScoresQueryHandler
             {
                 Items = Array.Empty<TenantHealthScoreResponse>(),
                 TotalCount = 0,
-                Page = request.Page,
+                PageNumber = request.Page,
                 PageSize = pageSize,
             });
         }
@@ -83,7 +96,7 @@ public sealed class GetTenantHealthScoresQueryHandler
         {
             Items = responses,
             TotalCount = totalCount,
-            Page = request.Page,
+            PageNumber = request.Page,
             PageSize = pageSize,
             AtRiskCount = atRisk,
             ModerateCount = moderate,

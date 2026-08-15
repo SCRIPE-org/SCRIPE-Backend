@@ -19,18 +19,21 @@ public sealed class CreateMessageTemplateCommandHandler
     private readonly IUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IFeatureChecker _featureChecker;
+    private readonly ICurrentUser _currentUser;
 
     public CreateMessageTemplateCommandHandler(
         IMessageTemplateRepository repo,
         IUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption,
-        IFeatureChecker featureChecker
+        IFeatureChecker featureChecker,
+        ICurrentUser currentUser
     )
     {
         _repo = repo;
         _unitOfWork = unitOfWork;
         _idEncryption = idEncryption;
         _featureChecker = featureChecker;
+        _currentUser = currentUser;
     }
 
     public async Task<Result<string>> Handle(
@@ -41,10 +44,13 @@ public sealed class CreateMessageTemplateCommandHandler
         if (!Enum.TryParse<MessageChannel>(request.Channel, true, out var channel))
             return Error.Validation("Invalid channel. Must be 'Email', 'SMS', or 'Push'.");
 
-        // Validate unique key (key + language + tenantId)
-        Guid? tenantId = null;
-        if (!string.IsNullOrEmpty(request.TenantId) && Guid.TryParse(request.TenantId, out var tid))
-            tenantId = tid;
+        // Tenant scoping is derived server-side from the caller's own session, never from a
+        // client-supplied value — a tenant-scoped admin can only ever create a template owned by
+        // their own tenant; only a platform-level caller (no TenantId) can create a global
+        // (TenantId = null) template. Previously this command trusted a raw client-supplied
+        // `TenantId` string with zero ownership check, letting any caller stamp an arbitrary
+        // tenant's GUID (or null/global) onto a new template.
+        var tenantId = _currentUser.TenantId;
 
         if (tenantId.HasValue)
         {

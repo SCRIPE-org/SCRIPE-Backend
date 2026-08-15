@@ -49,7 +49,7 @@ public sealed class PublishSchedulableResourceCommandHandlerTests
         var entity = ReadyLeafResource(id, profileId);
         var command = new PublishSchedulableResourceCommand("encrypted-id");
 
-        _idEncryption.Decrypt(command.Id).Returns(id);
+        _idEncryption.TryDecrypt(command.Id).Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(entity);
         _profileReader.GetByIdAsync(_tenantId, profileId, Arg.Any<CancellationToken>())
             .Returns(Result.Success(new FacilityResourceProfileSummary(profileId, _tenantId, "Pitch 1", true, true, 1)));
@@ -71,7 +71,7 @@ public sealed class PublishSchedulableResourceCommandHandlerTests
         entity.PublicationStatus = PublicationStatus.Published;
         var command = new PublishSchedulableResourceCommand("encrypted-id");
 
-        _idEncryption.Decrypt(command.Id).Returns(id);
+        _idEncryption.TryDecrypt(command.Id).Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(entity);
 
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -88,7 +88,7 @@ public sealed class PublishSchedulableResourceCommandHandlerTests
         var entity = ReadyLeafResource(id, profileId);
         var command = new PublishSchedulableResourceCommand("encrypted-id");
 
-        _idEncryption.Decrypt(command.Id).Returns(id);
+        _idEncryption.TryDecrypt(command.Id).Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(entity);
         _profileReader.GetByIdAsync(_tenantId, profileId, Arg.Any<CancellationToken>())
             .Returns(Result.Success(new FacilityResourceProfileSummary(profileId, _tenantId, "Pitch 1", false, true, 1)));
@@ -114,7 +114,7 @@ public sealed class PublishSchedulableResourceCommandHandlerTests
         };
         var command = new PublishSchedulableResourceCommand("encrypted-id");
 
-        _idEncryption.Decrypt(command.Id).Returns(id);
+        _idEncryption.TryDecrypt(command.Id).Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(entity);
         _repository.HasChildrenAsync(id, Arg.Any<CancellationToken>()).Returns(false);
         _profileReader.GetByIdAsync(_tenantId, profileId, Arg.Any<CancellationToken>())
@@ -140,7 +140,7 @@ public sealed class PublishSchedulableResourceCommandHandlerTests
         };
         var command = new PublishSchedulableResourceCommand("encrypted-id");
 
-        _idEncryption.Decrypt(command.Id).Returns(id);
+        _idEncryption.TryDecrypt(command.Id).Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(entity);
         _repository.HasChildrenAsync(id, Arg.Any<CancellationToken>()).Returns(true);
         _profileReader.GetByIdAsync(_tenantId, profileId, Arg.Any<CancellationToken>())

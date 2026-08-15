@@ -36,13 +36,13 @@ public sealed class GetSiteByIdQueryHandlerTests
         var expectedResponse = new SiteResponse(
             query.Id,
             "Test Site",
-            Guid.NewGuid(),
+            "encrypted-branch-id",
             "123 Main St",
             "America/New_York",
             DateTime.UtcNow,
             null);
 
-        _idEncryption.Decrypt(query.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _mapper.Map<SiteResponse>(existingEntity).Returns(expectedResponse);
 
@@ -59,7 +59,7 @@ public sealed class GetSiteByIdQueryHandlerTests
     {
         // Arrange
         var query = new GetSiteByIdQuery("invalid-id");
-        _idEncryption.Decrypt(query.Id).Returns(Guid.Empty);
+        _idEncryption.TryDecrypt(query.Id).Returns(Guid.Empty);
 
         // Act
         var result = await _handler.Handle(query, CancellationToken.None);
@@ -76,7 +76,7 @@ public sealed class GetSiteByIdQueryHandlerTests
         var query = new GetSiteByIdQuery("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
 
-        _idEncryption.Decrypt(query.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 

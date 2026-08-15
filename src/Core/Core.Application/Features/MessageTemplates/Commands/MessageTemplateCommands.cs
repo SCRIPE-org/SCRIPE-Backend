@@ -15,7 +15,6 @@ public record CreateMessageTemplateCommand(
     string Body,
     string Language,
     bool IsActive,
-    string? TenantId,
     string? Description,
     string? PlaceholderSchema,
     string? DesignVariables,
@@ -57,6 +56,18 @@ public record PublishMessageTemplateCommand(string Id) : ICommand, IRequireFeatu
 }
 
 public record ArchiveMessageTemplateCommand(string Id) : ICommand, IRequireFeature
+{
+    public string RequiredFeatureName => "Communication.EmailTemplates.Enabled";
+}
+
+/// <summary>
+/// Resets one template's DesignVariables JSON to the current platform default. Never touches
+/// Subject/Body — those may be genuinely customized and must survive. Global templates already
+/// self-heal to the platform default on every deploy (MessageTemplateSeeder), so this exists for
+/// the templates that don't: tenant-scoped clones, whose DesignVariables were copied at
+/// clone-time and never revisited by anything since.
+/// </summary>
+public record ResetMessageTemplateDesignCommand(string Id) : ICommand, IRequireFeature
 {
     public string RequiredFeatureName => "Communication.EmailTemplates.Enabled";
 }

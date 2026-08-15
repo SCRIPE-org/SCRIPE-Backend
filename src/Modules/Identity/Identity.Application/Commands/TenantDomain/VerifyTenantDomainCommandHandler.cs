@@ -43,16 +43,19 @@ public sealed class VerifyTenantDomainCommandHandler
     public async Task<Result<TenantDomainResponse>> Handle(
         VerifyTenantDomainCommand request, CancellationToken ct)
     {
-        var tenantId = _idEncryption.Decrypt(request.TenantId);
-        var domainId = _idEncryption.Decrypt(request.DomainId);
-        if (tenantId == Guid.Empty || domainId == Guid.Empty)
+        var tenantIdDecrypted = _idEncryption.TryDecrypt(request.TenantId);
+        var domainIdDecrypted = _idEncryption.TryDecrypt(request.DomainId);
+        if (tenantIdDecrypted is null || tenantIdDecrypted == Guid.Empty
+            || domainIdDecrypted is null || domainIdDecrypted == Guid.Empty)
             return Error.NotFound(ErrorCodes.InvalidId, _l.NotFound("domain"));
+        var tenantId = tenantIdDecrypted.Value;
+        var domainId = domainIdDecrypted.Value;
 
         var domain = await _domainRepo.GetByIdAsync(domainId, ct: ct);
         if (domain == null || domain.TenantId != tenantId)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("domain"));
 
-        // Already verified â€” return current state (idempotent)
+        // Already verified — return current state (idempotent)
         if (!domain.IsVerified)
         {
             // NOTE: For MVP, we mark as verified when the verify endpoint is called.

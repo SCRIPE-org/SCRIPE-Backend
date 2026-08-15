@@ -46,10 +46,19 @@ public sealed class TenantPermissionManager : ITenantPermissionManager
         // 1. Get all permissions for enabled modules WITH their RequiredFeature tag
         var permsWithFeatures = await _permissionRepo.GetByModulesWithFeaturesAsync(moduleList, ct);
 
-        // 2. Filter by RequiredFeature — only grant if feature is enabled or RequiredFeature is null
+        // 2. Filter by RequiredFeature — only grant if feature is enabled or RequiredFeature is null.
+        // PlatformOnly permissions are NEVER granted here regardless of feature/module match — they
+        // manage data across ALL tenants (billing dashboard, cross-tenant subscription management,
+        // the platform's own CRM, etc.) and must stay reachable only via an explicit platform-admin
+        // role assignment, never through a tenant's own edition/feature flags.
         var targetPermissionIds = new HashSet<Guid>();
-        foreach (var (permId, requiredFeature) in permsWithFeatures)
+        foreach (var (permId, requiredFeature, platformOnly) in permsWithFeatures)
         {
+            if (platformOnly)
+            {
+                continue;
+            }
+
             if (requiredFeature is null)
             {
                 // No feature gate — grant if module is enabled (backward compat)
@@ -167,6 +176,17 @@ public sealed class TenantPermissionManager : ITenantPermissionManager
 
         // 2. Deny trumps grant — any permission in both sets is treated as denied
         grantIds.ExceptWith(denyIds);
+
+        // 2b. Never grant a PlatformOnly permission through a bundle either — same invariant as
+        // SyncPermissionsForModulesAsync above. A bundle is platform-admin-authored, but its grant
+        // codes are free-text and could reference a platform-only permission by mistake; this is
+        // the single choke point that must hold regardless of how a tenant's role pool is populated.
+        if (grantIds.Count > 0)
+        {
+            var grantPermissions = await _permissionRepo.GetByIdsAsync(grantIds, ct);
+            var platformOnlyIds = grantPermissions.Where(p => p.PlatformOnly).Select(p => p.Id);
+            grantIds.ExceptWith(platformOnlyIds);
+        }
 
         // 3. Get currently assigned permission IDs for the tenant
         var currentPermIds = await _tenantPermRepo.GetPermissionIdsForTenantAsync(tenantId, ct);

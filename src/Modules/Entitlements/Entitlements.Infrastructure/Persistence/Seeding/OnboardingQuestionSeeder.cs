@@ -26,7 +26,7 @@ namespace Entitlements.Infrastructure.Persistence.Seeding;
 ///     deactivated (IsActive=false) so removing a condition in code takes effect.
 ///   - All seeded rows are IsSystem=true, IsActive=true.
 ///
-/// Q1 answer-option Values equal the EditionCategory Name slugs (general | erp | healthcare)
+/// Q1 answer-option Values equal the EditionCategory Name slugs (general | erp | healthcare | sports)
 /// so the plan picker can pre-filter by vertical. Per-vertical questions also carry the
 /// matching EditionCategoryId for data hygiene.
 ///
@@ -48,10 +48,11 @@ public static class OnboardingQuestionSeeder
         int created = 0,
             updated = 0;
 
-        // ── Resolve EditionCategory ids (slugs: general | erp | healthcare) ─────
+        // ── Resolve EditionCategory ids (slugs: general | erp | healthcare | sports) ─────
         var generalCat = await categoryRepo.GetByNameAsync("general");
         var erpCat = await categoryRepo.GetByNameAsync("erp");
         var healthcareCat = await categoryRepo.GetByNameAsync("healthcare");
+        var sportsCat = await categoryRepo.GetByNameAsync("sports");
 
         // ═══════════════════════════════════════════════════════════════════════
         //  Q1 — business_type (global / industry router)
@@ -75,6 +76,18 @@ public static class OnboardingQuestionSeeder
             iconKey: "layers",
             options: new[]
             {
+                // Sorted first — sports is the flagship vertical (Venue, Academy, Football
+                // Intelligence), not an add-on behind a generic-business question.
+                new OptionDef(
+                    "sports",
+                    "Sports — academy, club, or venue",
+                    "رياضة — أكاديمية أو نادٍ أو منشأة",
+                    null,
+                    null,
+                    "trophy",
+                    5,
+                    0
+                ),
                 new OptionDef(
                     "general",
                     "General business",
@@ -301,6 +314,82 @@ public static class OnboardingQuestionSeeder
                 ),
             },
             isActive: false,
+            created,
+            updated
+        );
+
+        // Q2 sports — operation size
+        (created, updated) = await UpsertQuestionAsync(
+            questionRepo,
+            unitOfWork,
+            key: "scale_sports",
+            editionCategoryId: sportsCat?.Id,
+            questionType: QuestionType.SingleSelect,
+            minSelections: 1,
+            maxSelections: 1,
+            isRequired: true,
+            sortOrder: 20,
+            dependsOnQuestionKey: "business_type",
+            dependsOnAnswerValue: "sports",
+            labelEn: "How big is your operation?",
+            labelAr: "ما حجم عملياتك؟",
+            hintEn: null,
+            hintAr: null,
+            iconKey: "trophy",
+            options: new[]
+            {
+                new OptionDef(
+                    "single_venue",
+                    "Single facility",
+                    "منشأة واحدة",
+                    "One court, pitch, or venue",
+                    "ملعب أو منشأة واحدة",
+                    "map-pin",
+                    10,
+                    10
+                ),
+                new OptionDef(
+                    "single_academy",
+                    "Single academy or club",
+                    "أكاديمية أو نادٍ واحد",
+                    "One squad or program",
+                    "فريق أو برنامج واحد",
+                    "users",
+                    20,
+                    15
+                ),
+                new OptionDef(
+                    "multi_venue",
+                    "Multiple venues",
+                    "منشآت متعددة",
+                    "A handful of facilities",
+                    "عدد من المنشآت",
+                    "building-2",
+                    30,
+                    30
+                ),
+                new OptionDef(
+                    "multi_academy",
+                    "Multi-program academy",
+                    "أكاديمية متعددة البرامج",
+                    "Several sports, several squads",
+                    "عدة رياضات وعدة فرق",
+                    "layers",
+                    40,
+                    35
+                ),
+                new OptionDef(
+                    "league_federation",
+                    "League or federation",
+                    "دوري أو اتحاد",
+                    "Multiple clubs or member organizations",
+                    "أندية أو مؤسسات أعضاء متعددة",
+                    "landmark",
+                    50,
+                    55
+                ),
+            },
+            isActive: true,
             created,
             updated
         );
@@ -679,6 +768,136 @@ public static class OnboardingQuestionSeeder
                 ),
             },
             isActive: false,
+            created,
+            updated
+        );
+
+        // Q3 sports — spans Venue (facility booking), Academy (multi-sport athlete
+        // development), and Football Intelligence (match/position evaluation).
+        (created, updated) = await UpsertQuestionAsync(
+            questionRepo,
+            unitOfWork,
+            key: "priorities_sports",
+            editionCategoryId: sportsCat?.Id,
+            questionType: QuestionType.MultiSelect,
+            minSelections: 3,
+            maxSelections: 0,
+            isRequired: true,
+            sortOrder: 30,
+            dependsOnQuestionKey: "business_type",
+            dependsOnAnswerValue: "sports",
+            labelEn: "What matters most right now?",
+            labelAr: "ما الأهم بالنسبة لك الآن؟",
+            hintEn: prioritiesHintEn,
+            hintAr: prioritiesHintAr,
+            iconKey: "target",
+            options: new[]
+            {
+                new OptionDef(
+                    "booking",
+                    "Facility booking & scheduling",
+                    "حجز المنشآت والجدولة",
+                    null,
+                    null,
+                    "calendar",
+                    10,
+                    15
+                ),
+                new OptionDef(
+                    "utilization",
+                    "Reduce no-shows, boost utilization",
+                    "تقليل التغيّب وزيادة الاستغلال",
+                    null,
+                    null,
+                    "trending-up",
+                    20,
+                    15
+                ),
+                new OptionDef(
+                    "athlete_dev",
+                    "Athlete & player development tracking",
+                    "تتبّع تطوّر اللاعبين",
+                    null,
+                    null,
+                    "trophy",
+                    30,
+                    20
+                ),
+                new OptionDef(
+                    "programs",
+                    "Multi-sport program management",
+                    "إدارة برامج متعددة الرياضات",
+                    null,
+                    null,
+                    "layers",
+                    40,
+                    15
+                ),
+                new OptionDef(
+                    "match_intelligence",
+                    "Match & performance intelligence",
+                    "ذكاء المباريات والأداء",
+                    null,
+                    null,
+                    "bar-chart-2",
+                    50,
+                    20
+                ),
+                new OptionDef(
+                    "position_trials",
+                    "Position trials & scouting",
+                    "تجارب المراكز والاستكشاف",
+                    null,
+                    null,
+                    "target",
+                    60,
+                    15
+                ),
+                new OptionDef(
+                    "communication",
+                    "Parent & member communication",
+                    "التواصل مع أولياء الأمور والأعضاء",
+                    null,
+                    null,
+                    "message-circle",
+                    70,
+                    10
+                ),
+                new OptionDef(
+                    "multi_venue_ops",
+                    "Multi-venue operations",
+                    "إدارة منشآت متعددة",
+                    null,
+                    null,
+                    "network",
+                    80,
+                    30,
+                    relevanceBoost: 15,
+                    conditions: new[]
+                    {
+                        new ConditionDef("scale_sports", new[] { "multi_venue", "league_federation" }),
+                    }
+                ),
+                new OptionDef(
+                    "dedicated_support",
+                    "Dedicated support & SLA",
+                    "دعم مخصّص واتفاقية مستوى الخدمة",
+                    null,
+                    null,
+                    "headphones",
+                    90,
+                    25,
+                    relevanceBoost: 10,
+                    conditions: new[]
+                    {
+                        new ConditionDef(
+                            "scale_sports",
+                            new[] { "multi_venue", "multi_academy", "league_federation" }
+                        ),
+                    }
+                ),
+            },
+            isActive: true,
             created,
             updated
         );

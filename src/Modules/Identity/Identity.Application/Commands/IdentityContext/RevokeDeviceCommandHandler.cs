@@ -41,11 +41,12 @@ public sealed class RevokeDeviceCommandHandler : IRequestHandler<RevokeDeviceCom
             return Error.Unauthorized();
         }
 
-        var deviceId = _idEncryption.Decrypt(request.DeviceRegistrationId);
-        if (deviceId == Guid.Empty)
+        var deviceIdDecrypted = _idEncryption.TryDecrypt(request.DeviceRegistrationId);
+        if (deviceIdDecrypted is null || deviceIdDecrypted == Guid.Empty)
         {
             return Error.Validation(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("device") }]);
         }
+        var deviceId = deviceIdDecrypted.Value;
 
         var device = await _devices.GetByIdAsync(deviceId, ct);
         if (device is null)

@@ -9,7 +9,7 @@ namespace OrganizationCore.Application.Commands;
 /// </summary>
 public sealed record CreateSiteCommand(
 string Name,
-Guid BranchId,
+string BranchId,
 string? Address,
 string? TimeZone
 ) : ICommand<string>, IInvalidatesCache, IRequireFeature
@@ -24,7 +24,7 @@ string? TimeZone
 public sealed record UpdateSiteCommand(
     string Id,
     string Name,
-    Guid BranchId,
+    string BranchId,
     string? Address,
     string? TimeZone
 ) : ICommand, IInvalidatesCache, IRequireFeature

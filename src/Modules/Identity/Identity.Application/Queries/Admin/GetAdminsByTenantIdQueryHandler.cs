@@ -41,14 +41,15 @@ public sealed class GetAdminsByTenantIdQueryHandler
     )
     {
         // Decrypt and validate tenant ID
-        var tenantId = _idEncryption.Decrypt(request.TenantId);
-        if (tenantId == Guid.Empty)
+        var tenantIdDecrypted = _idEncryption.TryDecrypt(request.TenantId);
+        if (tenantIdDecrypted is null || tenantIdDecrypted == Guid.Empty)
         {
             return Error.Validation(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("tenant") }]
             );
         }
+        var tenantId = tenantIdDecrypted.Value;
 
         // Verify the user has access to view admins for this tenant
         var userAccessibleTenants = await _dataScopeService.GetAccessibleTenantIdsAsync(

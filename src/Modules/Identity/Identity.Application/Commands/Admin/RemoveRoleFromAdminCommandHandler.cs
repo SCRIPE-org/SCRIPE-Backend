@@ -64,6 +64,13 @@ public sealed class RemoveRoleFromAdminCommandHandler
         if (admin == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 
+        // GetWithRolesAsync uses IgnoreQueryFilters — without this check, any admin holding the
+        // ordinary admins.assign_roles permission could remove another tenant's admin's role
+        // assignment. Mirrors TransferAdminCommandHandler's "Security: Prevent accessing admins
+        // from other tenants" check. See SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-6.
+        if (_currentUser.TenantId.HasValue && admin.TenantId != _currentUser.TenantId)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+
         var assignment = admin.AdminRoles.FirstOrDefault(ar =>
             ar.RoleId == roleId.Value && ar.TenantId == tenantId
         );

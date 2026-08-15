@@ -20,8 +20,16 @@ public class StaffAssignmentRepository : Repository<StaffAssignment, Guid>, ISta
           int page,
           int pageSize,
           string? search = null,
+          string? sortBy = null,
+          string? sortDirection = null,
           CancellationToken ct = default)
     {
+        // Clamp paging before Skip/Take. The controller only caps the upper bound of
+        // pageSize; an unclamped page<=0 (negative OFFSET) or pageSize<=0 (invalid Take)
+        // is rejected by SQL Server/PostgreSQL/Oracle and would surface as a 500.
+        if (page < 1) page = 1;
+        if (pageSize < 1) pageSize = 1;
+
         var query = AsNoTracking().Where(new NotDeletedSpec<StaffAssignment>());
 
         if (!string.IsNullOrEmpty(search))
@@ -31,8 +39,21 @@ public class StaffAssignmentRepository : Repository<StaffAssignment, Guid>, ISta
 
         var totalCount = await query.CountAsync(ct);
 
+        // Column sort is opt-in via sortBy/sortDirection (F-85). An unset or
+        // unrecognized sortBy preserves the original default order exactly, so
+        // this stays additive for any existing caller that omits both params.
+        var descending = !string.Equals(sortDirection, "asc", StringComparison.OrdinalIgnoreCase);
+        query = sortBy?.ToLowerInvariant() switch
+        {
+            "staffmemberid" => descending ? query.OrderByDescending(e => e.StaffMemberId) : query.OrderBy(e => e.StaffMemberId),
+            "organizationunitid" => descending ? query.OrderByDescending(e => e.OrganizationUnitId) : query.OrderBy(e => e.OrganizationUnitId),
+            "assignmenttype" => descending ? query.OrderByDescending(e => e.AssignmentType) : query.OrderBy(e => e.AssignmentType),
+            "validfrom" => descending ? query.OrderByDescending(e => e.ValidFrom) : query.OrderBy(e => e.ValidFrom),
+            "validto" => descending ? query.OrderByDescending(e => e.ValidTo) : query.OrderBy(e => e.ValidTo),
+            _ => query.OrderByDescending(e => e.CreatedAt),
+        };
+
         var items = await query
-        .OrderByDescending(e => e.CreatedAt)
         .Skip((page - 1) * pageSize)
         .Take(pageSize)
         .ToListAsync(ct);

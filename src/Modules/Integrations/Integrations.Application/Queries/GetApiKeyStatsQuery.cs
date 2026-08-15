@@ -26,9 +26,10 @@ public sealed class GetApiKeyStatsQueryHandler : IRequestHandler<GetApiKeyStatsQ
 
     public async Task<Result<ApiKeyStatsResponse>> Handle(GetApiKeyStatsQuery request, CancellationToken ct)
     {
-        var keyId = _idEncryption.Decrypt(request.KeyId);
-        if (keyId == Guid.Empty)
+        var decryptedKeyId = _idEncryption.TryDecrypt(request.KeyId);
+        if (decryptedKeyId is null || decryptedKeyId == Guid.Empty)
             return Result.Failure<ApiKeyStatsResponse>(Error.NotFound("API key not found."));
+        var keyId = decryptedKeyId.Value;
 
         var key = await _repository.AsQueryable()
             .Include(k => k.DailyStats)

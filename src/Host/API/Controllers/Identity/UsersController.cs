@@ -1,3 +1,4 @@
+using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Authorization;
@@ -42,16 +43,7 @@ public class UsersController : ControllerBase
         var query = new GetCurrentUserQuery();
         var result = await _mediator.Send(query);
 
-        if (!result.IsSuccess)
-        {
-            return result.Error.Type switch
-            {
-                ErrorType.Unauthorized => Unauthorized(ErrorResponse.FromError(result.Error)),
-                _ => NotFound(ErrorResponse.FromError(result.Error)),
-            };
-        }
-
-        return Ok(result.Value);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -72,9 +64,7 @@ public class UsersController : ControllerBase
         var query = new GetUsersQuery(page, pageSize, search, isActive);
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -90,7 +80,7 @@ public class UsersController : ControllerBase
         var query = new GetUserByIdQuery(id);
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -118,7 +108,7 @@ public class UsersController : ControllerBase
 
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -134,7 +124,7 @@ public class UsersController : ControllerBase
         var command = new DeleteUserCommand(id);
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -150,7 +140,7 @@ public class UsersController : ControllerBase
         var command = new SetUserActiveCommand(id, isActive);
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -166,7 +156,7 @@ public class UsersController : ControllerBase
         var command = new UnlockUserCommand(id);
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -180,9 +170,7 @@ public class UsersController : ControllerBase
     {
         var command = new BulkUpdateUsersStatusCommand(ids, true);
         var result = await _mediator.Send(command);
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -196,9 +184,7 @@ public class UsersController : ControllerBase
     {
         var command = new BulkUpdateUsersStatusCommand(ids, false);
         var result = await _mediator.Send(command);
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -212,9 +198,7 @@ public class UsersController : ControllerBase
     {
         var command = new BulkDeleteUsersCommand(ids);
         var result = await _mediator.Send(command);
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -228,9 +212,7 @@ public class UsersController : ControllerBase
     {
         var command = new BulkUpdateUsersStatusCommand(null, true, filter.Search, filter.IsActive);
         var result = await _mediator.Send(command);
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -244,9 +226,7 @@ public class UsersController : ControllerBase
     {
         var command = new BulkUpdateUsersStatusCommand(null, false, filter.Search, filter.IsActive);
         var result = await _mediator.Send(command);
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -260,8 +240,6 @@ public class UsersController : ControllerBase
     {
         var command = new BulkDeleteUsersCommand(null, filter.Search, filter.IsActive);
         var result = await _mediator.Send(command);
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }

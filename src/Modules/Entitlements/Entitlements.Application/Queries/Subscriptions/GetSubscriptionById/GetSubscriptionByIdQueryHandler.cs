@@ -33,9 +33,10 @@ public sealed class GetSubscriptionByIdQueryHandler
         CancellationToken ct
     )
     {
-        var id = _idEncryption.Decrypt(request.Id);
-        if (id == Guid.Empty)
+        var decryptedId = _idEncryption.TryDecrypt(request.Id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
             return Error.NotFound(ErrorCodes.InvalidId, "Invalid subscription ID.");
+        var id = decryptedId.Value;
 
         var subscription = await _subscriptionRepo.GetByIdAsync(id, ct);
         if (subscription == null || subscription.IsDeleted)

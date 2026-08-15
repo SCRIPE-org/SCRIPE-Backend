@@ -43,11 +43,11 @@ public sealed class UpdateWebhookSubscriptionCommandHandler
     {
         var id = _idEncryption.TryDecrypt(request.Id);
         if (id is null)
-            return Result.Failure(new Error("Webhook.InvalidId", "Invalid webhook ID."));
+            return Result.Failure(Error.Validation("Webhook.InvalidId", "Invalid webhook ID."));
 
         var sub = await _repo.GetByIdAsync(id.Value, cancellationToken);
         if (sub is null || !CreateWebhookSubscriptionCommandHandler.HasTenantAccess(_currentUser, sub))
-            return Result.Failure(new Error("Webhook.NotFound", _l.NotFound("webhook")));
+            return Result.Failure(Error.NotFound("Webhook.NotFound", _l.NotFound("webhook")));
 
         if (request.Url is not null)
             sub.Url = request.Url.Trim();
@@ -72,10 +72,10 @@ public sealed class UpdateWebhookSubscriptionCommandHandler
 
             // Validate scope permissions
             if (_currentUser.TenantId is null && scope != Core.Domain.Enums.WebhookScope.PlatformOnly && scope != Core.Domain.Enums.WebhookScope.AllTenants)
-                return Result.Failure(new Error("Webhook.InvalidScope", "System admins can only update to platform or all-tenants webhooks."));
+                return Result.Failure(Error.Validation("Webhook.InvalidScope", "System admins can only update to platform or all-tenants webhooks."));
 
             if (_currentUser.TenantId is not null && scope != Core.Domain.Enums.WebhookScope.TenantOnly && scope != Core.Domain.Enums.WebhookScope.TenantWithChildren)
-                return Result.Failure(new Error("Webhook.InvalidScope", "Tenant admins can only update to tenant-scoped webhooks."));
+                return Result.Failure(Error.Validation("Webhook.InvalidScope", "Tenant admins can only update to tenant-scoped webhooks."));
 
             sub.Scope = scope;
         }

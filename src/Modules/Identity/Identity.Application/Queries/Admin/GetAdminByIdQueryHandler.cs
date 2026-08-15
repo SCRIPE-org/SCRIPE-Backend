@@ -113,6 +113,37 @@ public sealed class GetAdminByIdQueryHandler : IRequestHandler<GetAdminByIdQuery
             }
         }
 
-        return _mapper.Map<AdminResponse>(admin);
+        var response = _mapper.Map<AdminResponse>(admin);
+
+        // A tenant-restricted caller can be allowed to see this admin (above) purely
+        // because they share ONE tenant, but the admin may hold roles in OTHER tenants
+        // too. Re-derive Roles/Permissions from only the tenant(s) the caller can
+        // actually access, so a multi-tenant admin's other-tenant roles/permissions
+        // never leak into a response a tenant-scoped caller can see.
+        if (accessibleTenantIds != null)
+        {
+            var visibleRoles = admin
+                .AdminRoles.Where(ar =>
+                    !ar.IsDeleted && ar.TenantId.HasValue && accessibleTenantIds.Contains(ar.TenantId.Value)
+                )
+                .ToList();
+
+            var visiblePermissions = visibleRoles
+                .Where(ar => ar.IsActive)
+                .SelectMany(ar => ar.Role?.RolePermissions ?? [])
+                .Where(rp => rp.Permission != null)
+                .Select(rp => rp.Permission.PermissionCode)
+                .Distinct()
+                .OrderBy(p => p)
+                .ToList();
+
+            response = response with
+            {
+                Roles = _mapper.Map<IReadOnlyList<AdminRoleResponse>>(visibleRoles),
+                Permissions = visiblePermissions,
+            };
+        }
+
+        return response;
     }
 }

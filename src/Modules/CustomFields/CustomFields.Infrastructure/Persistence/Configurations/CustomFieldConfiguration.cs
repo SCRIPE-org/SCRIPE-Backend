@@ -28,6 +28,12 @@ public class CustomFieldConfiguration : IEntityTypeConfiguration<CustomField>
         builder.Property(e => e.LabelAr)
             .HasMaxLength(200);
 
+        builder.Property(e => e.PlaceholderEn)
+            .HasMaxLength(200);
+
+        builder.Property(e => e.PlaceholderAr)
+            .HasMaxLength(200);
+
         builder.Property(e => e.ValueType)
             .IsRequired();
 

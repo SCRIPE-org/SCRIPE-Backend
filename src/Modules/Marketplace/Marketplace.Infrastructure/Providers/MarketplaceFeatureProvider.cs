@@ -37,6 +37,10 @@ public sealed class MarketplaceFeatureProvider : IModuleFeatureProvider
             "Maximum number of apps a developer can list (-1 for unlimited)", null, "Numeric", "5", "Limits", 903),
 
         new("Marketplace.Reviews", "App Reviews", "تقييمات التطبيقات",
-            "Allow users to submit reviews and ratings for marketplace apps", null, "Boolean", "true", "Modules", 904)
+            "Allow users to submit reviews and ratings for marketplace apps", null, "Boolean", "true", "Modules", 904),
+
+        new("Marketplace.CommissionRatePercent", "Marketplace Commission Rate Override", "نسبة عمولة السوق المخصصة",
+            "Per-edition commission rate (0-100) taken from this developer's marketplace sales. -1 = no edition-level override, fall through to the platform default rate.",
+            null, "Numeric", "-1", "Limits", 905)
     ];
 }

@@ -12,7 +12,9 @@ public sealed class RetryCommissionInvoiceChargeCommandHandler(
     ICommissionInvoiceRepository invoices,
     ICommissionChargeAttemptRepository attempts,
     IEntitlementsUnitOfWork unitOfWork,
-    IDateTimeProvider clock)
+    IDateTimeProvider clock,
+    ICurrentUser currentUser,
+    IIdEncryptionService idEncryption)
     : IRequestHandler<RetryCommissionInvoiceChargeCommand, Result>
 {
     private const int MaximumChargeAttempts = 3;
@@ -22,11 +24,17 @@ public sealed class RetryCommissionInvoiceChargeCommandHandler(
         RetryCommissionInvoiceChargeCommand request,
         CancellationToken cancellationToken)
     {
-        if (!Guid.TryParse(request.InvoiceId, out var invoiceId))
+        var decryptedInvoiceId = idEncryption.TryDecrypt(request.InvoiceId);
+        if (decryptedInvoiceId is null)
             return Result.Failure(Error.Validation("Invoice.InvalidId", "Invalid invoice ID."));
+        var invoiceId = decryptedInvoiceId.Value;
 
+        // GetForSystemChargeAsync is a system/job-only fetch (IgnoreQueryFilters, no tenant
+        // predicate) reused here from an ordinary HTTP endpoint — without this check, any
+        // admin holding commissions.manage could force-retry ANY tenant's commission invoice
+        // by id. See SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-3.
         var invoice = await invoices.GetForSystemChargeAsync(invoiceId, cancellationToken);
-        if (invoice is null)
+        if (invoice is null || (currentUser.TenantId.HasValue && invoice.TenantId != currentUser.TenantId))
             return Result.Failure(Error.NotFound("Invoice.NotFound", "Invoice not found."));
 
         if (invoice.Status is CommissionInvoiceStatus.Paid or CommissionInvoiceStatus.Waived)

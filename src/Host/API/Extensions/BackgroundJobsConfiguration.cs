@@ -17,6 +17,7 @@ using CustomFields.Infrastructure.BackgroundJobs;
 using WorkManagement.Infrastructure.BackgroundJobs;
 using FacilityOperations.Infrastructure.BackgroundJobs;
 using ResourceSchedulingBooking.Infrastructure.BackgroundJobs;
+using CatalogPricing.Infrastructure.BackgroundJobs;
 
 namespace API.Extensions;
 

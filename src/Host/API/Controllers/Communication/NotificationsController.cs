@@ -1,4 +1,5 @@
 
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
@@ -69,7 +70,7 @@ public class NotificationsController : ControllerBase
         var result = await _mediator.Send(
             new GetNotificationsQuery(_currentUser.Id!.Value, page, pageSize, isRead, cat)
         );
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -81,7 +82,7 @@ public class NotificationsController : ControllerBase
     public async Task<IActionResult> GetUnreadCount()
     {
         var result = await _mediator.Send(new GetUnreadCountQuery(_currentUser.Id!.Value));
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -96,7 +97,7 @@ public class NotificationsController : ControllerBase
     public async Task<IActionResult> GetPreferences()
     {
         var result = await _mediator.Send(new GetPreferencesQuery(_currentUser.Id!.Value));
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     // ─── Commands ─────────────────────────────────────────────────
@@ -112,7 +113,7 @@ public class NotificationsController : ControllerBase
         var result = await _mediator.Send(new SearchNotificationTargetsQuery(search));
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -141,7 +142,7 @@ public class NotificationsController : ControllerBase
                 request.MetadataJson
             )
         );
-        return result.IsSuccess ? NoContent() : BadRequest(result.Error);
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -151,10 +152,11 @@ public class NotificationsController : ControllerBase
     [PermissionRequired("notifications.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> MarkAsRead(string id)
     {
         var result = await _mediator.Send(new MarkAsReadCommand(id, _currentUser.Id!.Value));
-        return result.IsSuccess ? NoContent() : NotFound(result.Error);
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -166,7 +168,7 @@ public class NotificationsController : ControllerBase
     public async Task<IActionResult> MarkAllAsRead()
     {
         var result = await _mediator.Send(new MarkAllAsReadCommand(_currentUser.Id!.Value));
-        return result.IsSuccess ? NoContent() : BadRequest(result.Error);
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -176,10 +178,11 @@ public class NotificationsController : ControllerBase
     [PermissionRequired("notifications.delete")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> DeleteNotification(string id)
     {
         var result = await _mediator.Send(new DeleteNotificationCommand(id, _currentUser.Id!.Value));
-        return result.IsSuccess ? NoContent() : NotFound(result.Error);
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -193,6 +196,6 @@ public class NotificationsController : ControllerBase
         var result = await _mediator.Send(
             new UpdatePreferencesCommand(_currentUser.Id!.Value, request.Preferences)
         );
-        return result.IsSuccess ? NoContent() : BadRequest(result.Error);
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 }

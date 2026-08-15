@@ -17,7 +17,9 @@ public sealed class SubscribePluginWebhookCommandHandler(
     public async Task<Result<Guid>> Handle(SubscribePluginWebhookCommand request, CancellationToken ct)
     {
         var installation = await installationRepo.GetByIdAsync(request.InstallationId, ct);
-        if (installation is null || installation.TenantId != request.TenantId)
+        if (installation is null
+            || installation.TenantId != request.TenantId
+            || installation.Id != request.CallerInstallationId)
             return Result.Failure<Guid>(Error.NotFound("Installation not found"));
 
         if (installation.Status != InstallationStatus.Active)

@@ -1,4 +1,5 @@
 using Entitlements.Application.Queries.Analytics.GetCohortAnalysis;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
@@ -15,15 +16,26 @@ public sealed class GetCohortAnalysisQueryHandler
     : IRequestHandler<GetCohortAnalysisQuery, Result<CohortAnalysisResponse>>
 {
     private readonly IAnalyticsSnapshotRepository _snapshotRepo;
+    private readonly IPermissionChecker _permissionChecker;
 
-    public GetCohortAnalysisQueryHandler(IAnalyticsSnapshotRepository snapshotRepo)
+    public GetCohortAnalysisQueryHandler(IAnalyticsSnapshotRepository snapshotRepo, IPermissionChecker permissionChecker)
     {
         _snapshotRepo = snapshotRepo;
+        _permissionChecker = permissionChecker;
     }
 
     public async Task<Result<CohortAnalysisResponse>> Handle(
         GetCohortAnalysisQuery request, CancellationToken ct)
     {
+        // This query has no tenant-scoping option at all — a cross-tenant retention matrix is
+        // inherently platform-wide. Platform-admin only. See
+        // SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-2.
+        if (_permissionChecker.GetCurrentTenantId().HasValue)
+        {
+            return Result.Failure<CohortAnalysisResponse>(
+                Error.Forbidden("Analytics.PlatformWideForbidden", "Platform-wide analytics require platform admin access."));
+        }
+
         var now = DateTime.UtcNow;
         var cohortStart = request.CohortStart ?? now.AddMonths(-12);
         var cohortEnd = request.CohortEnd ?? now;

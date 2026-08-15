@@ -16,34 +16,60 @@ public sealed class UpdateQualificationCommandHandler : IRequestHandler<UpdateQu
     private readonly IQualificationRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IHrmsUnitOfWork _unitOfWork;
+    private readonly IStaffReader _staffReader;
     private readonly ILocalizer _l;
+    private readonly ICurrentUser _currentUser;
 
     public UpdateQualificationCommandHandler(
         IQualificationRepository repository,
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
-        ILocalizer localizer)
+        IStaffReader staffReader,
+        ILocalizer localizer,
+        ICurrentUser currentUser)
     {
         _repository = repository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
+        _staffReader = staffReader;
         _l = localizer;
+        _currentUser = currentUser;
     }
 
     public async Task<Result> Handle(UpdateQualificationCommand request, CancellationToken ct)
     {
-        var id = _idEncryption.Decrypt(request.Id);
-        if (id == Guid.Empty)
+        var decrypted = _idEncryption.TryDecrypt(request.Id);
+        if (decrypted is null || decrypted == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("qualification") }]);
         }
+        var id = decrypted.Value;
 
         var entity = await _repository.GetByIdAsync(id, ct);
         if (entity == null || entity.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("qualification"));
+        }
+
+        // F-18: see CreateQualificationCommandHandler for the full rationale -- StaffMemberId
+        // reassignment must be re-validated on Update too, not just Create.
+        var staffMemberId = _idEncryption.TryDecrypt(request.StaffMemberId);
+        if (staffMemberId is null || staffMemberId == Guid.Empty)
+        {
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("staffMember") }]);
+        }
+
+        if (_currentUser.TenantId.HasValue)
+        {
+            var staffResult = await _staffReader.GetByIdAsync(_currentUser.TenantId.Value, staffMemberId.Value, ct);
+            if (staffResult.IsFailure)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("staffMember"));
+            }
         }
 
         entity.StaffMemberId = request.StaffMemberId;

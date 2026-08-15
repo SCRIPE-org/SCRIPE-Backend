@@ -176,6 +176,15 @@ public sealed class RefreshTokenCommandHandler : IRequestHandler<RefreshTokenCom
             if (user == null)
                 return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("user"));
 
+            // SF-5: block deactivated or soft-deleted users from refreshing tokens — mirrors
+            // the Admin branch above. Without this, a deactivated/deleted user could keep
+            // refreshing their session indefinitely.
+            if (!user.IsActive || user.IsDeleted)
+                return Error.Unauthorized(
+                    ErrorCodes.AccountDeactivated,
+                    _l["auth.accountDeactivated"]
+                );
+
             accessToken = _jwtService.GenerateUserToken(user.Id, user.Username, user.TenantId);
         }
         else

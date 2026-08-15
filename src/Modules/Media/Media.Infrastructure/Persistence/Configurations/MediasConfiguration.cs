@@ -13,5 +13,8 @@ public class MediasConfiguration : IEntityTypeConfiguration<Medias>
     {
         builder.HasKey(e => e.Id);
 
+        // Tenant-scoped query index (global tenant filter runs on every read) --
+        // matches MediaFileConfiguration's own TenantId index.
+        builder.HasIndex(e => e.TenantId);
     }
 }

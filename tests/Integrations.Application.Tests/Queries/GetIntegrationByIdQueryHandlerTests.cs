@@ -35,7 +35,7 @@ public sealed class GetIntegrationByIdQueryHandlerTests
         var existingEntity = new Entity { Id = decryptedGuid };
         var expectedResponse = new IntegrationResponse(query.Id, "Integration", null, true, DateTime.UtcNow, null);
 
-        _idEncryption.Decrypt(query.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _mapper.Map<IntegrationResponse>(existingEntity).Returns(expectedResponse);
 
@@ -52,7 +52,7 @@ public sealed class GetIntegrationByIdQueryHandlerTests
     {
         // Arrange
         var query = new GetIntegrationByIdQuery("invalid-id");
-        _idEncryption.Decrypt(query.Id).Returns(Guid.Empty);
+        _idEncryption.TryDecrypt(query.Id).Returns(Guid.Empty);
 
         // Act
         var result = await _handler.Handle(query, CancellationToken.None);
@@ -69,7 +69,7 @@ public sealed class GetIntegrationByIdQueryHandlerTests
         var query = new GetIntegrationByIdQuery("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
 
-        _idEncryption.Decrypt(query.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 

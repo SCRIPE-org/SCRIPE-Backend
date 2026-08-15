@@ -113,7 +113,7 @@ public sealed class CreateTenantCommandHandler : IRequestHandler<CreateTenantCom
         if (!string.IsNullOrEmpty(request.ParentTenantId))
         {
             // Explicit parent specified
-            resolvedParentId = _idEncryption.Decrypt(request.ParentTenantId);
+            resolvedParentId = _idEncryption.TryDecrypt(request.ParentTenantId);
         }
         else if (_currentUser.ClaimTenantId.HasValue)
         {

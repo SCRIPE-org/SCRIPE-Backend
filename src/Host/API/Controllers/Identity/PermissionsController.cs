@@ -1,3 +1,4 @@
+using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -52,9 +53,7 @@ public class PermissionsController : ControllerBase
         var query = new GetPermissionsQuery(category, search);
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -70,9 +69,7 @@ public class PermissionsController : ControllerBase
         var query = new GetMyPermissionsQuery(category, search);
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -87,7 +84,7 @@ public class PermissionsController : ControllerBase
         var query = new GetPermissionByIdQuery(id);
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -101,9 +98,7 @@ public class PermissionsController : ControllerBase
         var query = new GetPermissionCategoriesQuery();
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -119,9 +114,7 @@ public class PermissionsController : ControllerBase
         var query = new GetGroupedPermissionsQuery(search);
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     // ─── Internal Cross-Module Endpoints (Microservices) ──────
@@ -200,5 +193,15 @@ public class PermissionsController : ControllerBase
     {
         var isProtected = await _permissionCache.GetIsSystemProtectedAdminAsync(adminId, ct);
         return Ok(isProtected);
+    }
+
+    [HttpGet("internal/platform-only-codes")]
+    [AllowAnonymous]
+    [InternalServiceOnly]
+    [ApiExplorerSettings(IgnoreApi = true)]
+    public async Task<IActionResult> GetPlatformOnlyCodes(CancellationToken ct)
+    {
+        var codes = await _permissionCache.GetPlatformOnlyPermissionCodesAsync(ct);
+        return Ok(codes);
     }
 }

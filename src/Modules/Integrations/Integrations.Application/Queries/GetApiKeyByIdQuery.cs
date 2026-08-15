@@ -23,9 +23,10 @@ public sealed class GetApiKeyByIdQueryHandler : IRequestHandler<GetApiKeyByIdQue
 
     public async Task<Result<ApiKeyDetailResponse>> Handle(GetApiKeyByIdQuery request, CancellationToken ct)
     {
-        var keyId = _idEncryption.Decrypt(request.KeyId);
-        if (keyId == Guid.Empty)
+        var decryptedKeyId = _idEncryption.TryDecrypt(request.KeyId);
+        if (decryptedKeyId is null || decryptedKeyId == Guid.Empty)
             return Result.Failure<ApiKeyDetailResponse>(Error.NotFound("API key not found."));
+        var keyId = decryptedKeyId.Value;
 
         var key = await _repository.AsQueryable()
             .Include(k => k.ScopeChangeLogs)
@@ -46,7 +47,7 @@ public sealed class GetApiKeyByIdQueryHandler : IRequestHandler<GetApiKeyByIdQue
 
         return Result<ApiKeyDetailResponse>.Success(new ApiKeyDetailResponse(
             _idEncryption.Encrypt(key.Id), key.Name, key.Description, key.Prefix, key.Scopes,
-            key.ExpiresAt, key.RevokedAt, key.IsActive, key.CreatedAt,
+            key.ExpiresAt, key.RevokedAt, key.IsCurrentlyActive, key.CreatedAt,
             key.RateLimitPerMinute, key.BurstAllowancePercent,
             key.MonthlyQuota, key.QuotaResetDay, key.AlertThresholdPercent,
             key.TotalHits, key.TotalSuccessHits, key.TotalFailureHits,

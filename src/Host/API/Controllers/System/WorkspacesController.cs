@@ -1,4 +1,5 @@
 
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
@@ -58,7 +59,7 @@ public sealed class WorkspacesController : ControllerBase
         var result = await _mediator.Send(new GetAllWorkspacesQuery(includeDisabled));
 
         if (result.IsFailure)
-            return BadRequest(new { message = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         return Ok(
             new
@@ -98,11 +99,7 @@ public sealed class WorkspacesController : ControllerBase
 
         if (result.IsFailure)
         {
-            return result.Error.Type switch
-            {
-                ErrorType.Conflict => Conflict(new { message = result.Error.Message }),
-                _ => BadRequest(new { message = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
         }
 
         return Created(
@@ -124,16 +121,19 @@ public sealed class WorkspacesController : ControllerBase
     [HttpPut("{id}")]
     [PermissionRequired("menus.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Update(
         [FromRoute] string id,
         [FromBody] UpdateWorkspaceRequest request
     )
     {
-        var decryptedId = _idEncryption.Decrypt(id);
+        var decryptedId = _idEncryption.TryDecrypt(id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
+            return BadRequest(new { message = "Invalid workspace ID." });
 
         var command = new UpdateWorkspaceCommand(
-            decryptedId,
+            decryptedId.Value,
             request.NameEn,
             request.NameAr,
             request.Icon,
@@ -147,11 +147,7 @@ public sealed class WorkspacesController : ControllerBase
 
         if (result.IsFailure)
         {
-            return result.Error.Type switch
-            {
-                ErrorType.NotFound => NotFound(new { message = result.Error.Message }),
-                _ => BadRequest(new { message = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
         }
 
         return NoContent();
@@ -164,25 +160,19 @@ public sealed class WorkspacesController : ControllerBase
     [HttpDelete("{id}")]
     [PermissionRequired("menus.delete")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete([FromRoute] string id)
     {
-        var decryptedId = _idEncryption.Decrypt(id);
-        var result = await _mediator.Send(new DeleteWorkspaceCommand(decryptedId));
+        var decryptedId = _idEncryption.TryDecrypt(id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
+            return BadRequest(new { message = "Invalid workspace ID." });
+        var result = await _mediator.Send(new DeleteWorkspaceCommand(decryptedId.Value));
 
         if (result.IsFailure)
         {
-            return result.Error.Type switch
-            {
-                ErrorType.NotFound => NotFound(new { message = result.Error.Message }),
-                ErrorType.Forbidden
-                    => StatusCode(
-                        StatusCodes.Status403Forbidden,
-                        new { message = result.Error.Message }
-                    ),
-                _ => BadRequest(new { message = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
         }
 
         return NoContent();
@@ -195,16 +185,22 @@ public sealed class WorkspacesController : ControllerBase
     [HttpPut("reorder")]
     [PermissionRequired("menus.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Reorder([FromBody] ReorderWorkspacesRequest request)
     {
-        var items = request
-            .Items.Select(i => (_idEncryption.Decrypt(i.Id), i.SortOrder))
-            .ToList();
+        var items = new List<(Guid Id, int SortOrder)>();
+        foreach (var i in request.Items)
+        {
+            var decryptedItemId = _idEncryption.TryDecrypt(i.Id);
+            if (decryptedItemId is null || decryptedItemId == Guid.Empty)
+                return BadRequest(new { message = "Invalid workspace ID in reorder list." });
+            items.Add((decryptedItemId.Value, i.SortOrder));
+        }
 
         var result = await _mediator.Send(new ReorderWorkspacesCommand(items));
 
         if (result.IsFailure)
-            return BadRequest(new { message = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         return NoContent();
     }

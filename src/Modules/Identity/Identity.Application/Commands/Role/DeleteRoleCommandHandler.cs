@@ -49,14 +49,15 @@ public sealed class DeleteRoleCommandHandler : IRequestHandler<DeleteRoleCommand
 
     public async Task<Result> Handle(DeleteRoleCommand request, CancellationToken ct)
     {
-        var id = _idEncryption.Decrypt(request.Id);
-        if (id == Guid.Empty)
+        var idDecrypted = _idEncryption.TryDecrypt(request.Id);
+        if (idDecrypted is null || idDecrypted == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("role") }]
             );
         }
+        var id = idDecrypted.Value;
 
         var role = await _roleRepository.GetByIdAsync(id, ct);
         if (role == null)
@@ -108,14 +109,15 @@ public sealed class DeleteRoleCommandHandler : IRequestHandler<DeleteRoleCommand
             }
 
             // Validate fallback role
-            var fallbackId = _idEncryption.Decrypt(request.FallbackRoleId);
-            if (fallbackId == Guid.Empty)
+            var fallbackIdDecrypted = _idEncryption.TryDecrypt(request.FallbackRoleId);
+            if (fallbackIdDecrypted is null || fallbackIdDecrypted == Guid.Empty)
             {
                 return Error.NotFound(
                     ErrorCodes.InvalidId,
                     _l["entity.invalidId", new { entity = _l.Entity("role") }]
                 );
             }
+            var fallbackId = fallbackIdDecrypted.Value;
 
             var fallbackRole = await _roleRepository.GetByIdAsync(fallbackId, ct);
             if (fallbackRole == null)

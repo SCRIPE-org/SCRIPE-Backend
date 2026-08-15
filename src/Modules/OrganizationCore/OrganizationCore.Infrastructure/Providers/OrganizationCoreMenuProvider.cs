@@ -17,6 +17,19 @@ namespace OrganizationCore.Infrastructure.Providers;
 ///
 /// TO MERGE INTO ADMIN WORKSPACE: Change Key to "admin", NameEn to "Administration",
 /// NameAr to "الإدارة", Icon to "ShieldCheck", SortOrder to 1, ColorHue to 270.
+///
+/// NO FRONTEND YET — INTENTIONAL CURRENT DESIGN, NOT AN OVERSIGHT. Classified
+/// `Backend-Only (With Deferred UI)` / "Future Release 1.x UI track" in
+/// global_audit/SCRIPE_Deferred_Module_and_Capability_Completion_Registry.md;
+/// tracked as finding F-08 in SCRIPE_System_Recovery_Master_Ledger.md. The
+/// workspace home page and all 6 entity list pages (legal entities, business
+/// units, branches, sites, departments, teams) below were declared here with
+/// no matching frontend page — dead navigation, caught by
+/// scan-menu-route-parity.mjs — so the routes are intentionally left
+/// undeclared (workspace has no home page; GetMenuItems below is empty)
+/// until a real frontend module ships. Also feature-flag-gated off by
+/// default today (OrganizationCore.Access = "false"), so no tenant currently
+/// sees this workspace regardless.
 /// </summary>
 public sealed class OrganizationCoreMenuProvider : IModuleMenuProvider
 {
@@ -31,50 +44,14 @@ public sealed class OrganizationCoreMenuProvider : IModuleMenuProvider
         ColorHue: 236,
         ColorChroma: 0.18,
         Type: WorkspaceType.Module,
-        ContextScope: WorkspaceContextScope.Both,
-        FeatureFlag: "OrganizationCore.Access",
-        HomeRoute: "/organizationcore"
+        ContextScope: WorkspaceContextScope.TenantOnly,
+        FeatureFlag: "OrganizationCore.Access"
+    // HomeRoute intentionally omitted (defaults to null) — see class doc above.
     );
 
+    // No menu items declared — see class doc above. All 6 entities' routes
+    // (legal-entities/business-units/branches/sites/departments/teams) have
+    // no matching frontend page yet.
     public IReadOnlyList<MenuItemDefinition> GetMenuItems() =>
-        new List<MenuItemDefinition>
-        {
-            // ═══════════════════════════════════════════════════
-            //  GROUP:  Management
-            // ═══════════════════════════════════════════════════
-            new(
-                Slug: "organization-core-group",
-                NameEn: "Organization",
-                NameAr: "الهيكل التنظيمي",
-                Icon: "LayoutGrid",
-                SortOrder: 1,
-                Children: new List<MenuItemDefinition>
-                {
-                    new(Slug: "legal-entities", NameEn: "Legal Entities",
-                        NameAr: "الكيانات القانونية",
-                        Route: "/legal-entities", Icon: "List", SortOrder: 1,
-                        Resource: "legal-entities"),
-                    new(Slug: "business-units", NameEn: "Business Units",
-                        NameAr: "وحدات الأعمال",
-                        Route: "/business-units", Icon: "List", SortOrder: 2,
-                        Resource: "business-units"),
-                    new(Slug: "branches", NameEn: "Branches",
-                        NameAr: "الفروع",
-                        Route: "/branches", Icon: "List", SortOrder: 3,
-                        Resource: "branches"),
-                    new(Slug: "sites", NameEn: "Sites",
-                        NameAr: "المواقع",
-                        Route: "/sites", Icon: "List", SortOrder: 4,
-                        Resource: "sites"),
-                    new(Slug: "departments", NameEn: "Departments",
-                        NameAr: "الأقسام",
-                        Route: "/departments", Icon: "List", SortOrder: 5,
-                        Resource: "departments"),
-                    new(Slug: "teams", NameEn: "Teams",
-                        NameAr: "الفرق",
-                        Route: "/teams", Icon: "List", SortOrder: 6,
-                        Resource: "teams"),
-                }.AsReadOnly()
-            ),
-        }.AsReadOnly();
+        Array.Empty<MenuItemDefinition>();
 }

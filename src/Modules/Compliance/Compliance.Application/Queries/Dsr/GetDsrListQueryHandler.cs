@@ -11,7 +11,8 @@ namespace Compliance.Application.Queries.Dsr;
 /// </summary>
 public sealed class GetDsrListQueryHandler(
     IDataSubjectRequestRepository dsrRepo,
-    IIdEncryptionService enc
+    IIdEncryptionService enc,
+    ITenantInfoResolver tenantInfoResolver
 ) : IRequestHandler<GetDsrListQuery, Result<PagedResult<DsrListResponse>>>
 {
     public async Task<Result<PagedResult<DsrListResponse>>> Handle(
@@ -27,7 +28,14 @@ public sealed class GetDsrListQueryHandler(
         var paged = allItems
             .OrderByDescending(d => d.CreatedAt)
             .Skip((request.Page - 1) * request.PageSize)
-            .Take(request.PageSize);
+            .Take(request.PageSize)
+            .ToList();
+
+        // Batch-resolve tenant names to avoid N+1 -- same pattern as
+        // Entitlements.GetInvoicesQueryHandler. Rows with a null TenantId (platform-level/global
+        // DSRs) are skipped: they resolve to a null TenantName, not "Unknown".
+        var tenantIds = paged.Where(d => d.TenantId.HasValue).Select(d => d.TenantId!.Value).Distinct().ToList();
+        var tenantInfoMap = await tenantInfoResolver.GetByIdsAsync(tenantIds, ct);
 
         var responses = paged.Select(dsr => new DsrListResponse(
             Id: enc.Encrypt(dsr.Id),
@@ -39,7 +47,10 @@ public sealed class GetDsrListQueryHandler(
             Deadline: dsr.Deadline,
             DaysRemaining: Math.Max(0, (int)(dsr.Deadline - DateTime.UtcNow).TotalDays),
             SlaPercent: CalculateSlaPercent(dsr.CreatedAt, dsr.Deadline),
-            CreatedAt: dsr.CreatedAt
+            CreatedAt: dsr.CreatedAt,
+            TenantName: dsr.TenantId.HasValue
+                ? tenantInfoMap.TryGetValue(dsr.TenantId.Value, out var info) ? info.Name : "Unknown"
+                : null
         )).ToList();
 
         return Result.Success<PagedResult<DsrListResponse>>(

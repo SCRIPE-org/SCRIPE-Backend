@@ -24,8 +24,11 @@ public sealed class DownloadComplianceReportQueryHandler(
             return Result.Failure<ReportFileDownload>(Error.NotFound("Report not found"));
 
         if (!report.IsReady)
+            // Conflict (not Validation): the request itself is well-formed — the resource just
+            // isn't in the right state yet. The controller relies on ErrorType.Conflict -> 409
+            // so the frontend can distinguish "still generating, retry" from a real failure.
             return Result.Failure<ReportFileDownload>(
-                Error.Validation("Report is not yet ready. Please wait for generation to complete."));
+                Error.Conflict("Report is not yet ready. Please wait for generation to complete."));
 
         var now = DateTime.UtcNow;
         var baseName = $"compliance-report-{report.ReportType}-{now:yyyyMMdd}";

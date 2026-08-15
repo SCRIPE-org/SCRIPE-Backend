@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Compliance.Domain.Entities;
 using Compliance.Domain.Enums;
 using Compliance.Domain.Interfaces;
@@ -34,6 +35,22 @@ public class DsrExecutionJob(
         {
             try
             {
+                // Erasure's nuclear-action gate (ErasureConfirmed + grace period) is checked
+                // again inside ExecuteErasureAsync, but checking it here too matters: without
+                // this, every Approved-but-unconfirmed Erasure DSR would flip straight to
+                // Processing -> PartiallyCompleted on this very first tick (ExecuteErasureAsync
+                // returns false because the gate blocks it, not because anything failed) --
+                // and PartiallyCompleted is not a status GetApprovedForExecutionAsync or
+                // ConfirmErasureCommandHandler (which requires Status == Approved) ever look
+                // at again, permanently stranding the DSR. Skip it untouched instead, so it
+                // stays Approved and eligible for both confirmation and the next tick.
+                if (dsr.RequestType == DsrRequestType.Erasure &&
+                    (!dsr.ErasureConfirmed ||
+                     (dsr.ErasureExecuteAfter.HasValue && dsr.ErasureExecuteAfter > DateTime.UtcNow)))
+                {
+                    continue;
+                }
+
                 dsr.Status = DsrStatus.Processing;
                 dsrRepo.Update(dsr);
                 await uow.SaveChangesAsync(ct);
@@ -106,8 +123,12 @@ public class DsrExecutionJob(
 
         if (allOk)
         {
-            // Simulated merge and file storage
-            dsr.ExportFileUrl = $"/api/v1/compliance/dsr/{dsr.Id}/export.json";
+            // Persist the assembled payload so the download endpoint has something real to
+            // serve. ExportFileUrl is kept only as the existing "is it ready" signal other
+            // code already checks (DTOs, cleanup job) -- the download endpoint itself reads
+            // ExportDataJson directly rather than treating this as a real redirect target.
+            dsr.ExportDataJson = JsonSerializer.Serialize(exportData);
+            dsr.ExportFileUrl = $"/api/v1/compliance/dsr/{dsr.Id}/download";
             dsr.ExportGeneratedAt = DateTime.UtcNow;
         }
 

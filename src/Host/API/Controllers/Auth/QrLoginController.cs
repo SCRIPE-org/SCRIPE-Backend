@@ -1,4 +1,5 @@
 
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
@@ -51,7 +52,7 @@ public class QrLoginController : ControllerBase
             ct);
 
         if (!result.IsSuccess)
-            return BadRequest(result.Error);
+            return this.ErrorResult(result.Error);
 
         return Ok(result.Value);
     }
@@ -61,6 +62,7 @@ public class QrLoginController : ControllerBase
     [EnableRateLimiting("qr-poll")]
     [ProducesResponseType(typeof(QrSessionStatusResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> CheckStatus(
         string sessionId,
         CancellationToken ct)
@@ -71,9 +73,7 @@ public class QrLoginController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            if (result.Error.Type == ErrorType.NotFound)
-                return NotFound(new { error = result.Error.Message });
-            return BadRequest(new { error = result.Error.Message });
+            return this.ErrorResult(result.Error);
         }
 
         return Ok(result.Value);
@@ -87,7 +87,9 @@ public class QrLoginController : ControllerBase
     [Authorize]
     [EnableRateLimiting("per-user")]
     [ProducesResponseType(typeof(QrApprovalConfirmation), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> ApproveSession(
         [FromBody] ApproveQrSessionRequest body,
         CancellationToken ct)
@@ -99,7 +101,7 @@ public class QrLoginController : ControllerBase
             ct);
 
         if (!result.IsSuccess)
-            return NotFound(result.Error);
+            return this.ErrorResult(result.Error);
 
         return Ok(result.Value);
     }
@@ -112,6 +114,7 @@ public class QrLoginController : ControllerBase
     [EnableRateLimiting("per-user")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> RejectSession(
         [FromBody] RejectQrSessionRequest body,
         CancellationToken ct)
@@ -121,7 +124,7 @@ public class QrLoginController : ControllerBase
             ct);
 
         if (!result.IsSuccess)
-            return NotFound(result.Error);
+            return this.ErrorResult(result.Error);
 
         return Ok();
     }

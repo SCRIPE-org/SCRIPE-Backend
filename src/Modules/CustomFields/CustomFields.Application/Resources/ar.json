@@ -14,7 +14,22 @@
   },
   "customFields": {
     "unknownEntityType": "'{key}' ليس نوع كيان مُسجّل",
+    "globalRequiresSuperAdmin": "فقط مسؤول المنصة العام يمكنه إنشاء حقل مخصص عام",
     "optionsRequired": "الخيارات مطلوبة لحقول الاختيار",
-    "optionsNotAllowed": "الخيارات مسموح بها فقط لحقول الاختيار"
+    "optionsNotAllowed": "الخيارات مسموح بها فقط لحقول الاختيار",
+    "unknownKey": "مفاتيح حقول مخصصة غير معروفة: {keys}.",
+    "values": {
+      "forbiddenView": "لا تملك الإذن لعرض قيم الحقول المخصصة لهذا النوع من السجلات",
+      "forbiddenUpdate": "لا تملك الإذن لتحديث قيم الحقول المخصصة لهذا النوع من السجلات",
+      "invalidOwnerId": "معرّف السجل غير صالح",
+      "tooManyOwnerIds": "لا يمكن طلب القيم لأكثر من {max} سجل دفعة واحدة",
+      "recordNotFound": "سجل {entityType} غير موجود",
+      "required": "الحقل '{key}' مطلوب.",
+      "selectInvalidOption": "'{value}' ليست ضمن الخيارات المسموح بها لـ '{key}'.",
+      "numberExpected": "'{key}' يتطلب رقمًا.",
+      "booleanExpected": "'{key}' يتطلب قيمة منطقية (صواب أو خطأ).",
+      "dateExpected": "'{key}' يتطلب تاريخًا صحيحًا.",
+      "unsupportedType": "نوع القيمة غير مدعوم لـ '{key}'."
+    }
   }
 }

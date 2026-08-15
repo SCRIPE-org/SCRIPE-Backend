@@ -47,9 +47,10 @@ public sealed class ConvertTrialCommandHandler : IRequestHandler<ConvertTrialCom
 
     public async Task<Result> Handle(ConvertTrialCommand request, CancellationToken ct)
     {
-        var tenantId = _idEncryption.Decrypt(request.TenantId);
-        if (tenantId == Guid.Empty)
+        var decryptedTenantId = _idEncryption.TryDecrypt(request.TenantId);
+        if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
             return Error.NotFound(ErrorCodes.InvalidId, _l["error.invalidTenantId"]);
+        var tenantId = decryptedTenantId.Value;
 
         var subscription = await _subscriptionRepo.GetActiveBaseAsync(tenantId, ct);
         if (subscription == null)
@@ -74,7 +75,7 @@ public sealed class ConvertTrialCommandHandler : IRequestHandler<ConvertTrialCom
         if (tracked == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("subscription"));
 
-        // â”€â”€ CALCULATE PRICING (trials had $0 pricing, now we need real pricing) â”€â”€
+        // ── CALCULATE PRICING (trials had $0 pricing, now we need real pricing) ──
         var pricing = await _pricingService.CalculateAsync(
             subscription.EditionId,
             subscription.Currency,
@@ -95,7 +96,7 @@ public sealed class ConvertTrialCommandHandler : IRequestHandler<ConvertTrialCom
         tracked.EndDate = SubscriptionDateHelper.CalculateEndDate(request.NewType);
         tracked.TrialEndsAt = null; // Clear trial marker
 
-        // â”€â”€ Pricing fields â”€â”€
+        // ── Pricing fields ──
         tracked.Currency = pricing.Currency;
         tracked.BaseAmount = pricing.BaseAmount;
         tracked.AdjustmentAmount = pricing.AdjustmentAmount;
@@ -103,7 +104,7 @@ public sealed class ConvertTrialCommandHandler : IRequestHandler<ConvertTrialCom
         tracked.TotalAmountUsd = pricing.TotalAmountUsd;
         tracked.ExchangeRateToUsd = pricing.ExchangeRateToUsd;
 
-        // â”€â”€ PRESERVE existing promotion ” subtract stored discount â”€â”€
+        // ── PRESERVE existing promotion - subtract stored discount ──
         if (tracked.PromotionDiscount > 0)
         {
             tracked.TotalAmount = Math.Max(0, tracked.TotalAmount - tracked.PromotionDiscount);

@@ -32,14 +32,15 @@ public sealed class GetTenantDescendantCountQueryHandler
         CancellationToken ct
     )
     {
-        var decryptedId = _idEncryption.Decrypt(request.Id);
-        if (decryptedId == Guid.Empty)
+        var decryptedIdDecrypted = _idEncryption.TryDecrypt(request.Id);
+        if (decryptedIdDecrypted is null || decryptedIdDecrypted == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("tenant") }]
             );
         }
+        var decryptedId = decryptedIdDecrypted.Value;
 
         var count = await _tenantRepository.GetDescendantCountAsync(
             decryptedId,

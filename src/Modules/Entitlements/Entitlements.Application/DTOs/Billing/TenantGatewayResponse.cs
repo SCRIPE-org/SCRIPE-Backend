@@ -15,5 +15,6 @@ public record TenantGatewayResponse(
     bool IsActive,
     bool IsDefault,
     bool IsVerified,
+    DateTime? LastVerifiedAt,
     DateTime CreatedAt,
     DateTime? UpdatedAt);

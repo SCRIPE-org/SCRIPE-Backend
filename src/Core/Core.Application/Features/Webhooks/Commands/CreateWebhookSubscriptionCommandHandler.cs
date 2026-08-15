@@ -7,6 +7,9 @@ using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Microsoft.Extensions.Logging;
+// WebhookUrlPolicy lives directly in Core.Application.Features.Webhooks; a nested
+// namespace does not automatically see its parent's members in C#.
+using Core.Application.Features.Webhooks;
 
 namespace Core.Application.Features.Webhooks.Commands;
 
@@ -49,29 +52,29 @@ public sealed class CreateWebhookSubscriptionCommandHandler
         // Validate URL
         if (string.IsNullOrWhiteSpace(request.Url))
             return Result.Failure<WebhookSubscriptionResponse>(
-                new Error("Webhook.UrlRequired", "Webhook URL is required.")
+                Error.Validation("Webhook.UrlRequired", "Webhook URL is required.")
             );
 
-        if (
-            !Uri.TryCreate(request.Url, UriKind.Absolute, out var uri)
-            || (uri.Scheme != "https" && uri.Scheme != "http")
-        )
+        if (!WebhookUrlPolicy.IsStructurallyValid(request.Url))
             return Result.Failure<WebhookSubscriptionResponse>(
-                new Error("Webhook.InvalidUrl", "Webhook URL must be a valid HTTP(S) URL.")
+                Error.Validation(
+                    "Webhook.InvalidUrl",
+                    "Webhook URL must be a valid HTTPS URL (localhost and loopback addresses are not allowed)."
+                )
             );
 
         if (request.Events.Length == 0)
             return Result.Failure<WebhookSubscriptionResponse>(
-                new Error("Webhook.EventsRequired", "At least one event type must be selected.")
+                Error.Validation("Webhook.EventsRequired", "At least one event type must be selected.")
             );
 
-        // â”€â”€â”€ Scope logic â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-        // Super Admin with no tenant â†’ System scope (TenantId = null)
-        // Admin with tenant â†’ Tenant scope
-        // Non-admin without tenant â†’ blocked
+        // ─── Scope logic ─────────────────────────────────────────────
+        // Super Admin with no tenant → System scope (TenantId = null)
+        // Admin with tenant → Tenant scope
+        // Non-admin without tenant → blocked
         if (_currentUser.TenantId is null && !_currentUser.IsSystemProtectedAdmin)
             return Result.Failure<WebhookSubscriptionResponse>(
-                new Error(
+                Error.Forbidden(
                     "Webhook.Unauthorized",
                     "You must be a system protected admin or belong to a tenant to create webhooks."
                 )
@@ -93,7 +96,7 @@ public sealed class CreateWebhookSubscriptionCommandHandler
             && scope != Core.Domain.Enums.WebhookScope.AllTenants
         )
             return Result.Failure<WebhookSubscriptionResponse>(
-                new Error(
+                Error.Validation(
                     "Webhook.InvalidScope",
                     "System admins can only create platform or all-tenants webhooks."
                 )
@@ -105,7 +108,7 @@ public sealed class CreateWebhookSubscriptionCommandHandler
             && scope != Core.Domain.Enums.WebhookScope.TenantWithChildren
         )
             return Result.Failure<WebhookSubscriptionResponse>(
-                new Error(
+                Error.Validation(
                     "Webhook.InvalidScope",
                     "Tenant admins can only create tenant-scoped webhooks."
                 )
@@ -131,7 +134,7 @@ public sealed class CreateWebhookSubscriptionCommandHandler
                 if (currentCount >= maxWebhooks)
                 {
                     return Result.Failure<WebhookSubscriptionResponse>(
-                        new Error(
+                        Error.Validation(
                             "Webhook.QuotaExceeded",
                             $"Maximum active webhook subscriptions limit reached ({maxWebhooks})."
                         )
@@ -162,7 +165,7 @@ public sealed class CreateWebhookSubscriptionCommandHandler
         await _uow.SaveChangesAsync(cancellationToken);
 
         _logger.LogInformation(
-            "Webhook subscription created: {Id} â†’ {Url} ({EventCount} events)",
+            "Webhook subscription created: {Id} → {Url} ({EventCount} events)",
             subscription.Id,
             subscription.Url,
             subscription.Events.Length

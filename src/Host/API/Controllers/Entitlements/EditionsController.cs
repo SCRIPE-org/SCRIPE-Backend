@@ -12,6 +12,7 @@ using Entitlements.Application.Queries.Editions.GetEditionById;
 using Entitlements.Application.Queries.Editions.GetEditionPrices;
 using Entitlements.Application.Queries.Editions.GetEditions;
 using Entitlements.Application.Queries.Pricing.PreviewPrice;
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Authorization;
 using Core.Application.Common;
@@ -63,7 +64,7 @@ public class EditionsController : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>Get edition by ID with all feature values.</summary>
@@ -76,14 +77,15 @@ public class EditionsController : ControllerBase
         var query = new GetEditionByIdQuery(id);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Create a new edition with optional initial feature values.</summary>
     [HttpPost]
     [PermissionRequired("editions.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CreateEdition(
         [FromBody] CreateEditionRequest request,
@@ -118,11 +120,7 @@ public class EditionsController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return result.Error.Type switch
-            {
-                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
         }
 
         return Created($"/api/v1/editions/{result.Value}", new { id = result.Value });
@@ -133,6 +131,8 @@ public class EditionsController : ControllerBase
     [PermissionRequired("editions.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> UpdateEdition(
         string id,
         [FromBody] UpdateEditionRequest request,
@@ -168,12 +168,7 @@ public class EditionsController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return result.Error.Type switch
-            {
-                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
-                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
         }
 
         return NoContent();
@@ -197,7 +192,7 @@ public class EditionsController : ControllerBase
             request.IsHighlight, request.HighlightOrder);
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>Delete an edition (soft delete).</summary>
@@ -205,12 +200,13 @@ public class EditionsController : ControllerBase
     [PermissionRequired("editions.delete")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> DeleteEdition(string id, CancellationToken ct = default)
     {
         var command = new DeleteEditionCommand(id);
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     // ── Edition Versioning Endpoints ──
@@ -219,18 +215,20 @@ public class EditionsController : ControllerBase
     [HttpGet("{editionId}/versions")]
     [PermissionRequired("editions.view")]
     [ProducesResponseType(typeof(List<EditionVersionListResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetVersions(string editionId, CancellationToken ct = default)
     {
         var query = new GetEditionVersionsQuery(editionId);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Create a new draft version (snapshots current features).</summary>
     [HttpPost("{editionId}/versions")]
     [PermissionRequired("editions.update")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> CreateVersion(
         string editionId,
         [FromBody] CreateEditionVersionRequest request,
@@ -250,13 +248,15 @@ public class EditionsController : ControllerBase
                 $"/api/v1/editions/{editionId}/versions/{result.Value}",
                 new { id = result.Value }
             )
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>Publish a draft version with a rollout strategy.</summary>
     [HttpPost("{editionId}/versions/{versionId}/publish")]
     [PermissionRequired("editions.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> PublishVersion(
         string editionId,
         string versionId,
@@ -273,13 +273,15 @@ public class EditionsController : ControllerBase
         );
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>Cancel a pending/rolling version.</summary>
     [HttpPost("{editionId}/versions/{versionId}/cancel")]
     [PermissionRequired("editions.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> CancelVersion(
         string editionId,
         string versionId,
@@ -289,7 +291,7 @@ public class EditionsController : ControllerBase
         var command = new CancelEditionVersionCommand(editionId, versionId);
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>Direct-apply feature changes without versioning.</summary>
@@ -313,7 +315,7 @@ public class EditionsController : ControllerBase
         var command = new DirectApplyEditionFeaturesCommand(editionId, request.FeatureValues, labelOverrides);
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     // ── Edition Pricing Endpoints ──
@@ -325,6 +327,7 @@ public class EditionsController : ControllerBase
         typeof(Entitlements.Application.DTOs.EditionPriceListResponse),
         StatusCodes.Status200OK
     )]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetEditionPrices(
         string editionId,
         CancellationToken ct = default
@@ -333,14 +336,15 @@ public class EditionsController : ControllerBase
         var query = new GetEditionPricesQuery(editionId);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Batch set prices for an edition (replaces all existing).</summary>
     [HttpPut("{editionId}/prices")]
     [PermissionRequired("editions.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> SetEditionPrices(
         string editionId,
         [FromBody] Entitlements.Application.DTOs.SetEditionPricesRequest request,
@@ -363,13 +367,14 @@ public class EditionsController : ControllerBase
         );
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>Preview price for an edition in a specific currency.</summary>
     [HttpGet("{editionId}/prices/preview")]
     [PermissionRequired("editions.view")]
     [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> PreviewPrice(
         string editionId,
         [FromQuery] Core.Domain.Enums.Currency currency = Core.Domain.Enums.Currency.USD,
@@ -395,7 +400,7 @@ public class EditionsController : ControllerBase
                     billingCycle = type.ToString(),
                 }
             )
-            : NotFound(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 }
 

@@ -12,15 +12,18 @@ public sealed class ArchiveMessageTemplateCommandHandler : IRequestHandler<Archi
     private readonly IMessageTemplateRepository _templateRepository;
     private readonly ICommunicationUnitOfWork _unitOfWork;
     private readonly ILogger<ArchiveMessageTemplateCommandHandler> _logger;
+    private readonly ICurrentUser _currentUser;
 
     public ArchiveMessageTemplateCommandHandler(
         IMessageTemplateRepository templateRepository,
         ICommunicationUnitOfWork unitOfWork,
-        ILogger<ArchiveMessageTemplateCommandHandler> logger)
+        ILogger<ArchiveMessageTemplateCommandHandler> logger,
+        ICurrentUser currentUser)
     {
         _templateRepository = templateRepository;
         _unitOfWork = unitOfWork;
         _logger = logger;
+        _currentUser = currentUser;
     }
 
     public async Task<Result> Handle(ArchiveMessageTemplateCommand request, CancellationToken ct)
@@ -32,6 +35,14 @@ public sealed class ArchiveMessageTemplateCommandHandler : IRequestHandler<Archi
 
         var template = await _templateRepository.GetByIdAsync(templateId, ct);
         if (template == null)
+        {
+            return Result.Failure(Error.NotFound("Template not found."));
+        }
+
+        // Ownership guard: see UpdateMessageTemplateCommandHandler (Core.Application) — a
+        // tenant-scoped caller must never archive a shared global template or another tenant's
+        // override.
+        if (_currentUser.TenantId.HasValue && template.TenantId != _currentUser.TenantId)
         {
             return Result.Failure(Error.NotFound("Template not found."));
         }

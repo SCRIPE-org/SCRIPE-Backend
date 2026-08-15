@@ -35,8 +35,8 @@ public sealed class CreateCustomFieldCommandHandlerTests
     }
 
     private static CreateCustomFieldCommand ValidCommand(
-        CustomFieldValueType type = CustomFieldValueType.Text, string? options = null) =>
-        new("party.person", "shirt_size", "Shirt Size", "مقاس القميص", type, false, options, 0);
+        CustomFieldValueType type = CustomFieldValueType.Text, string? options = null, bool isGlobal = false) =>
+        new("party.person", "shirt_size", "Shirt Size", "مقاس القميص", null, null, type, false, options, 0, isGlobal);
 
     [Fact]
     public async Task Handle_ShouldReturnEncryptedId_WhenCreatedSuccessfully()
@@ -85,6 +85,69 @@ public sealed class CreateCustomFieldCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_ShouldReturnValidation_WhenEntityTypeNotRegistered_BeforeCheckingQuota()
+    {
+        // Order regression test: the entity-type-registered check must run before the
+        // quota check so an unknown key always fails with "unknown entity type", never
+        // with a misleading quota error, regardless of tenant context.
+        _entityTypes.IsRegistered("party.person").Returns(false);
+        _currentUser.TenantId.Returns((Guid?)null);
+
+        var result = await _handler.Handle(ValidCommand(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+        await _featureChecker.DidNotReceive().GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldSkipQuotaCheck_AndCreateGlobalDefinition_WhenCallerHasNoTenant()
+    {
+        // Regression test for the reported bug: a platform/system principal (no
+        // TenantId -- e.g. a Super Admin who hasn't drilled into a tenant) creates a
+        // GLOBAL definition. It used to coalesce TenantId to Guid.Empty and resolve
+        // "CustomFields.Fields.MaxPerTenant" for that fake tenant, which fell through to
+        // the feature's hardcoded default value of "0" and rejected every no-tenant
+        // create with "Maximum custom fields limit reached (0)." A global definition
+        // isn't consuming any one tenant's quota, so it must skip the quota check
+        // entirely -- same unrestricted authority Update/Delete already grant system
+        // principals over global definitions.
+        _entityTypes.IsRegistered("party.person").Returns(true);
+        _repository.KeyExistsAsync("party.person", "shirt_size", null, Arg.Any<CancellationToken>()).Returns(false);
+        _currentUser.TenantId.Returns((Guid?)null);
+        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
+
+        Entity? captured = null;
+        await _repository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());
+
+        var result = await _handler.Handle(ValidCommand(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        captured.Should().NotBeNull();
+        captured!.TenantId.Should().BeNull();
+        await _featureChecker.DidNotReceive().GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnValidation_WhenTenantQuotaIsExceeded()
+    {
+        // No existing test exercises the actual "quota exceeded" branch for a real tenant --
+        // prior coverage only proves the check is skipped for no-tenant (global) callers.
+        var tenantId = Guid.NewGuid();
+        _entityTypes.IsRegistered("party.person").Returns(true);
+        _currentUser.TenantId.Returns(tenantId);
+        _featureChecker.GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(5);
+        _repository.CountAsync(Arg.Any<System.Linq.Expressions.Expression<Func<Entity, bool>>>(), Arg.Any<CancellationToken>())
+            .Returns(5);
+
+        var result = await _handler.Handle(ValidCommand(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task Handle_ShouldReturnConflict_WhenKeyAlreadyExists()
     {
         _entityTypes.IsRegistered("party.person").Returns(true);
@@ -106,9 +169,12 @@ public sealed class CreateCustomFieldCommandHandlerTests
         // then race on SaveChangesAsync. The loser's DB-level unique-constraint violation
         // (CustomFieldConfiguration.cs: HasIndex(TenantId, EntityTypeKey, Key).IsUnique())
         // surfaces as a DbUpdateException, which CreateCustomFieldCommand handlers must catch
-        // and translate -- DomainExceptionHandler<TRequest,TResponse,TException> only applies
-        // to IQuery<TResponse>, never to commands, so an uncaught DbUpdateException here falls
-        // straight through to GlobalExceptionMiddleware's uncontrolled-500 default arm.
+        // and translate -- DomainExceptionHandler<TRequest,TResponse,TException> (fixed to
+        // apply to commands as well as queries, see Core.Application/Behaviors/
+        // DomainExceptionHandler.cs) only recognizes InvalidOperationException,
+        // UnauthorizedAccessException, KeyNotFoundException, and ArgumentException.
+        // DbUpdateException is not in that list, so an uncaught one here still falls straight
+        // through to GlobalExceptionMiddleware's uncontrolled-500 default arm.
         _entityTypes.IsRegistered("party.person").Returns(true);
         _repository.KeyExistsAsync("party.person", "shirt_size", null, Arg.Any<CancellationToken>()).Returns(false);
         _currentUser.TenantId.Returns(Guid.NewGuid());
@@ -144,6 +210,72 @@ public sealed class CreateCustomFieldCommandHandlerTests
         var act = async () => await _handler.Handle(ValidCommand(), CancellationToken.None);
 
         await act.Should().ThrowAsync<DbUpdateException>();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnForbidden_WhenNonSuperAdminRequestsGlobal()
+    {
+        // IsGlobal is client-supplied; the frontend only ever renders the control for
+        // a Super Admin, but that's not a security boundary on its own -- a tenant
+        // principal sending it directly (stale UI or a deliberate cross-tenant-leak
+        // attempt) must be rejected, not silently downgraded to tenant-scoped.
+        _entityTypes.IsRegistered("party.person").Returns(true);
+        _currentUser.TenantId.Returns(Guid.NewGuid());
+        _currentUser.IsSuperAdmin.Returns(false);
+
+        var result = await _handler.Handle(ValidCommand(isGlobal: true), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldCreateGlobalDefinition_AndSkipQuota_WhenSuperAdminExplicitlyRequestsGlobal_DespiteAmbientTenant()
+    {
+        // A Super Admin who has drilled into a tenant (ambient TenantId set via
+        // X-Tenant-Context) can still force a definition to be Global -- the explicit
+        // request overrides the ambient context, and the resulting global row must not
+        // be charged against that tenant's own quota either.
+        var tenantId = Guid.NewGuid();
+        _entityTypes.IsRegistered("party.person").Returns(true);
+        _repository.KeyExistsAsync("party.person", "shirt_size", null, Arg.Any<CancellationToken>()).Returns(false);
+        _currentUser.TenantId.Returns(tenantId);
+        _currentUser.IsSuperAdmin.Returns(true);
+        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
+
+        Entity? captured = null;
+        await _repository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());
+
+        var result = await _handler.Handle(ValidCommand(isGlobal: true), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        captured.Should().NotBeNull();
+        captured!.TenantId.Should().BeNull();
+        await _featureChecker.DidNotReceive().GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldStayTenantScoped_WhenSuperAdminHasAmbientTenantAndDoesNotRequestGlobal()
+    {
+        // Regression guard: IsGlobal defaulting false must not change today's behavior
+        // for a Super Admin who is drilled into a tenant and leaves the override off --
+        // still stamped with the ambient tenant, exactly like a tenant admin's own create.
+        var tenantId = Guid.NewGuid();
+        _entityTypes.IsRegistered("party.person").Returns(true);
+        _repository.KeyExistsAsync("party.person", "shirt_size", null, Arg.Any<CancellationToken>()).Returns(false);
+        _currentUser.TenantId.Returns(tenantId);
+        _currentUser.IsSuperAdmin.Returns(true);
+        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
+
+        Entity? captured = null;
+        await _repository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());
+
+        var result = await _handler.Handle(ValidCommand(isGlobal: false), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        captured.Should().NotBeNull();
+        captured!.TenantId.Should().Be(tenantId);
     }
 
     [Fact]

@@ -48,10 +48,13 @@ public sealed class RemoveEditionFeatureCommandHandler
         RemoveEditionFeatureCommand request,
         CancellationToken cancellationToken)
     {
-        var editionId = _idEncryption.Decrypt(request.EditionId);
-        var featureId = _idEncryption.Decrypt(request.FeatureId);
-        if (editionId == Guid.Empty || featureId == Guid.Empty)
+        var decryptedEditionId = _idEncryption.TryDecrypt(request.EditionId);
+        var decryptedFeatureId = _idEncryption.TryDecrypt(request.FeatureId);
+        if (decryptedEditionId is null || decryptedEditionId == Guid.Empty ||
+            decryptedFeatureId is null || decryptedFeatureId == Guid.Empty)
             return Error.NotFound(ErrorCodes.InvalidId, "Invalid edition or feature ID.");
+        var editionId = decryptedEditionId.Value;
+        var featureId = decryptedFeatureId.Value;
 
         var featureExists = await _featureRepo.ExistsAsync(f => f.Id == featureId, cancellationToken);
         if (!featureExists)

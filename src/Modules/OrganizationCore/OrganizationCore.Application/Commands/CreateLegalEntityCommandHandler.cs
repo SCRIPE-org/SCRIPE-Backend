@@ -36,9 +36,15 @@ public sealed class CreateLegalEntityCommandHandler : IRequestHandler<CreateLega
 
     public async Task<Result<string>> Handle(CreateLegalEntityCommand request, CancellationToken ct)
     {
+        var tenantId = _currentUser.TenantId;
+        if (!tenantId.HasValue)
+        {
+            return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
+        }
+
         var entity = new LegalEntity
         {
-            TenantId = _currentUser.TenantId,
+            TenantId = tenantId.Value,
             Name = request.Name,
             RegistrationNumber = request.RegistrationNumber,
             Country = request.Country,

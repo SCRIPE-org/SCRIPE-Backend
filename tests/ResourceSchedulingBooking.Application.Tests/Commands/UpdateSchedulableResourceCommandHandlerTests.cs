@@ -35,7 +35,7 @@ public sealed class UpdateSchedulableResourceCommandHandlerTests
         var decryptedGuid = Guid.NewGuid();
         var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name" };
 
-        _idEncryption.Decrypt(command.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _repository.NameExistsAsync(command.Name, decryptedGuid, Arg.Any<CancellationToken>()).Returns(false);
 
@@ -52,7 +52,7 @@ public sealed class UpdateSchedulableResourceCommandHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenIdIsInvalid()
     {
         var command = LeafCommand("invalid-id");
-        _idEncryption.Decrypt(command.Id).Returns(Guid.Empty);
+        _idEncryption.TryDecrypt(command.Id).Returns(Guid.Empty);
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -67,7 +67,7 @@ public sealed class UpdateSchedulableResourceCommandHandlerTests
         var command = LeafCommand();
         var decryptedGuid = Guid.NewGuid();
 
-        _idEncryption.Decrypt(command.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
@@ -85,7 +85,7 @@ public sealed class UpdateSchedulableResourceCommandHandlerTests
         var decryptedGuid = Guid.NewGuid();
         var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name" };
 
-        _idEncryption.Decrypt(command.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _repository.NameExistsAsync(command.Name, decryptedGuid, Arg.Any<CancellationToken>()).Returns(true);
         _l.AlreadyExists(Arg.Any<string>()).Returns("Already exists");
@@ -104,7 +104,7 @@ public sealed class UpdateSchedulableResourceCommandHandlerTests
         var existingEntity = new Entity { Id = decryptedGuid, Name = "Court 1" };
         var command = LeafCommand(parentId: "encrypted-self-id");
 
-        _idEncryption.Decrypt(command.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _idEncryption.TryDecrypt("encrypted-self-id").Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
@@ -126,7 +126,7 @@ public sealed class UpdateSchedulableResourceCommandHandlerTests
         var proposedParent = new Entity { Id = proposedParentId, IsComposite = true };
         var command = LeafCommand(parentId: "encrypted-parent-id");
 
-        _idEncryption.Decrypt(command.Id).Returns(resourceId);
+        _idEncryption.TryDecrypt(command.Id).Returns(resourceId);
         _repository.GetByIdAsync(resourceId, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _idEncryption.TryDecrypt("encrypted-parent-id").Returns(proposedParentId);
         _repository.GetByIdAsync(proposedParentId, Arg.Any<CancellationToken>()).Returns(proposedParent);
@@ -151,7 +151,7 @@ public sealed class UpdateSchedulableResourceCommandHandlerTests
         var proposedParent = new Entity { Id = proposedParentId, IsComposite = true };
         var command = LeafCommand(parentId: "encrypted-parent-id");
 
-        _idEncryption.Decrypt(command.Id).Returns(resourceId);
+        _idEncryption.TryDecrypt(command.Id).Returns(resourceId);
         _repository.GetByIdAsync(resourceId, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _idEncryption.TryDecrypt("encrypted-parent-id").Returns(proposedParentId);
         _repository.GetByIdAsync(proposedParentId, Arg.Any<CancellationToken>()).Returns(proposedParent);

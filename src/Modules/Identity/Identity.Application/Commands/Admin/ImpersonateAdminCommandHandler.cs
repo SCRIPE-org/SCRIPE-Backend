@@ -65,7 +65,12 @@ public sealed class ImpersonateAdminCommandHandler
     )
     {
         // 1. Validate Target Admin
-        var decryptedId = _idEncryption.Decrypt(request.AdminId);
+        var decryptedIdOrNull = _idEncryption.TryDecrypt(request.AdminId);
+        if (decryptedIdOrNull is null)
+        {
+            return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("admin") }]);
+        }
+        var decryptedId = decryptedIdOrNull.Value;
 
         // Use GetWithRolesAsync to ensure permissions can be generated
         var admin = await _adminRepository.GetWithRolesAsync(decryptedId, ct);

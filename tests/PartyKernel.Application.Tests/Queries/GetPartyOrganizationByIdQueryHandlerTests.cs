@@ -34,7 +34,7 @@ public sealed class GetPartyOrganizationByIdQueryHandlerTests
         var existingEntity = new Entity { Id = decryptedGuid };
         var expectedResponse = new PartyOrganizationResponse(query.Id, Guid.NewGuid(), "Sahara Sports Complex LLC", "EG-4471928", DateTime.UtcNow, null);
 
-        _idEncryption.Decrypt(query.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _mapper.Map<PartyOrganizationResponse>(existingEntity).Returns(expectedResponse);
 
@@ -48,7 +48,7 @@ public sealed class GetPartyOrganizationByIdQueryHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenIdIsInvalid()
     {
         var query = new GetPartyOrganizationByIdQuery("invalid-id");
-        _idEncryption.Decrypt(query.Id).Returns(Guid.Empty);
+        _idEncryption.TryDecrypt(query.Id).Returns(Guid.Empty);
 
         var result = await _handler.Handle(query, CancellationToken.None);
 
@@ -62,7 +62,7 @@ public sealed class GetPartyOrganizationByIdQueryHandlerTests
         var query = new GetPartyOrganizationByIdQuery("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
 
-        _idEncryption.Decrypt(query.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 

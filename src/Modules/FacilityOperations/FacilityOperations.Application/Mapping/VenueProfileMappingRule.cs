@@ -52,6 +52,7 @@ public sealed class VenueProfileMappingRule : IDeclaredObjectMappingRule
         {
             return new VenueProfileListResponse(
                 _ids.Encrypt(entity.Id),
+                _ids.Encrypt(entity.SiteId),
                 entity.Code,
                 entity.Name,
                 entity.Description,

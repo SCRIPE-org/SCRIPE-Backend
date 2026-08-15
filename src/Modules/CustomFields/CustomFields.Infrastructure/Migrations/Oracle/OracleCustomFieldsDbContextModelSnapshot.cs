@@ -26,23 +26,23 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                 {
                     b.Property<Guid>("EventId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("EVENTID");
+                        .HasColumnName("EVENT_ID");
 
                     b.Property<string>("HandlerName")
                         .HasMaxLength(500)
                         .HasColumnType("VARCHAR2(500)")
-                        .HasColumnName("HANDLERNAME");
+                        .HasColumnName("HANDLER_NAME");
 
                     b.Property<DateTime>("ProcessedOn")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("PROCESSEDON");
+                        .HasColumnName("PROCESSED_ON");
 
                     b.HasKey("EventId", "HandlerName");
 
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_InboxMessages_ProcessedOn");
 
-                    b.ToTable("INBOXMESSAGES", null, t =>
+                    b.ToTable("INBOX_MESSAGES", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -66,15 +66,15 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime>("OccurredOn")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("OCCURREDON");
+                        .HasColumnName("OCCURRED_ON");
 
                     b.Property<DateTime?>("ProcessedOn")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("PROCESSEDON");
+                        .HasColumnName("PROCESSED_ON");
 
                     b.Property<int>("RetryCount")
                         .HasColumnType("NUMBER(10)")
-                        .HasColumnName("RETRYCOUNT");
+                        .HasColumnName("RETRY_COUNT");
 
                     b.Property<string>("Type")
                         .IsRequired()
@@ -87,7 +87,7 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("OUTBOXMESSAGES", null, t =>
+                    b.ToTable("OUTBOX_MESSAGES", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -102,37 +102,37 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATEDAT");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATEDBY");
+                        .HasColumnName("CREATED_BY");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("DELETEDAT");
+                        .HasColumnName("DELETED_AT");
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("DELETEDBY");
+                        .HasColumnName("DELETED_BY");
 
                     b.Property<string>("EntityTypeKey")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("VARCHAR2(100)")
-                        .HasColumnName("ENTITYTYPEKEY");
+                        .HasColumnName("ENTITY_TYPE_KEY");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISACTIVE");
+                        .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISDELETED");
+                        .HasColumnName("IS_DELETED");
 
                     b.Property<bool>("IsRequired")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ISREQUIRED");
+                        .HasColumnName("IS_REQUIRED");
 
                     b.Property<string>("Key")
                         .IsRequired()
@@ -143,21 +143,21 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                     b.Property<string>("LabelAr")
                         .HasMaxLength(200)
                         .HasColumnType("VARCHAR2(200)")
-                        .HasColumnName("LABELAR");
+                        .HasColumnName("LABEL_AR");
 
                     b.Property<string>("LabelEn")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("VARCHAR2(200)")
-                        .HasColumnName("LABELEN");
+                        .HasColumnName("LABEL_EN");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIEDAT");
+                        .HasColumnName("MODIFIED_AT");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIEDBY");
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -169,17 +169,27 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(4000)")
                         .HasColumnName("OPTIONS");
 
+                    b.Property<string>("PlaceholderAr")
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("PLACEHOLDER_AR");
+
+                    b.Property<string>("PlaceholderEn")
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("PLACEHOLDER_EN");
+
                     b.Property<int>("SortOrder")
                         .HasColumnType("NUMBER(10)")
-                        .HasColumnName("SORTORDER");
+                        .HasColumnName("SORT_ORDER");
 
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("TENANTID");
+                        .HasColumnName("TENANT_ID");
 
                     b.Property<int>("ValueType")
                         .HasColumnType("NUMBER(10)")
-                        .HasColumnName("VALUETYPE");
+                        .HasColumnName("VALUE_TYPE");
 
                     b.HasKey("Id");
 
@@ -187,9 +197,113 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "EntityTypeKey", "Key")
                         .IsUnique()
-                        .HasFilter("\"TENANTID\" IS NOT NULL");
+                        .HasFilter("\"TENANT_ID\" IS NOT NULL");
 
-                    b.ToTable("CustomFields", (string)null);
+                    b.ToTable("CUSTOM_FIELDS");
+                });
+
+            modelBuilder.Entity("CustomFields.Domain.Entities.CustomFieldValue", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<Guid>("CustomFieldId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CUSTOM_FIELD_ID");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<string>("EntityTypeKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("ENTITY_TYPE_KEY");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<Guid>("OwnerEntityId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("OWNER_ENTITY_ID");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.Property<bool?>("ValueBoolean")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("VALUE_BOOLEAN");
+
+                    b.Property<DateTime?>("ValueDate")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("VALUE_DATE");
+
+                    b.Property<decimal?>("ValueNumber")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("DECIMAL(18,6)")
+                        .HasColumnName("VALUE_NUMBER");
+
+                    b.Property<string>("ValueText")
+                        .HasMaxLength(4000)
+                        .HasColumnType("VARCHAR2(4000)")
+                        .HasColumnName("VALUE_TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomFieldId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "EntityTypeKey", "OwnerEntityId", "CustomFieldId")
+                        .IsUnique()
+                        .HasFilter("\"TENANT_ID\" IS NOT NULL");
+
+                    b.ToTable("CUSTOM_FIELD_VALUES");
+                });
+
+            modelBuilder.Entity("CustomFields.Domain.Entities.CustomFieldValue", b =>
+                {
+                    b.HasOne("CustomFields.Domain.Entities.CustomField", "CustomFieldNavigation")
+                        .WithMany()
+                        .HasForeignKey("CustomFieldId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CustomFieldNavigation");
                 });
 #pragma warning restore 612, 618
         }

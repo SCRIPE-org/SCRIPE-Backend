@@ -5,6 +5,7 @@ using Entitlements.Application.Queries.TenantFeatureDefinitions.GetActiveTenantF
 using Entitlements.Application.Queries.TenantFeatureDefinitions.GetActiveTenantFeatureDefinitionsGrouped;
 using Entitlements.Application.Queries.TenantFeatureDefinitions.GetTenantFeatureDefinitionById;
 using Entitlements.Application.Queries.TenantFeatureDefinitions.GetTenantFeatureDefinitions;
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
@@ -57,6 +58,7 @@ public class TenantFeatureDefinitionsController : ControllerBase
     [HttpGet]
     [PermissionRequired("tenant_feature_definitions.view")]
     [ProducesResponseType(typeof(PagedResult<TenantFeatureDefinitionListResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> GetAll(
         [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null, [FromQuery] string? category = null,
@@ -64,17 +66,18 @@ public class TenantFeatureDefinitionsController : ControllerBase
     {
         var query = new GetTenantFeatureDefinitionsQuery(GetEncryptedTenantId(), page, Math.Min(pageSize, 100), search, category);
         var result = await _mediator.Send(query, ct);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Get all active feature definitions (dropdown/picker).</summary>
     [HttpGet("active")]
     [PermissionRequired("tenant_feature_definitions.view")]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> GetActive(CancellationToken ct = default)
     {
         var query = new GetActiveTenantFeatureDefinitionsQuery(GetEncryptedTenantId());
         var result = await _mediator.Send(query, ct);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -85,28 +88,33 @@ public class TenantFeatureDefinitionsController : ControllerBase
     [HttpGet("active/grouped")]
     [PermissionRequired("tenant_feature_definitions.view")]
     [ProducesResponseType(typeof(IReadOnlyList<TenantFeatureDefinitionCategoryGroupResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> GetActiveGrouped(CancellationToken ct = default)
     {
         var query = new GetActiveTenantFeatureDefinitionsGroupedQuery(GetEncryptedTenantId());
         var result = await _mediator.Send(query, ct);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Get a feature definition by ID.</summary>
     [HttpGet("{id}")]
     [PermissionRequired("tenant_feature_definitions.view")]
     [ProducesResponseType(typeof(TenantFeatureDefinitionResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetById(string id, CancellationToken ct = default)
     {
         var query = new GetTenantFeatureDefinitionByIdQuery(id, GetEncryptedTenantId());
         var result = await _mediator.Send(query, ct);
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Create a new feature definition.</summary>
     [HttpPost]
     [PermissionRequired("tenant_feature_definitions.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Create(
         [FromBody] CreateTenantFeatureDefinitionRequest request, CancellationToken ct = default)
     {
@@ -118,9 +126,7 @@ public class TenantFeatureDefinitionsController : ControllerBase
         var result = await _mediator.Send(command, ct);
 
         if (!result.IsSuccess)
-            return result.Error.Type == ErrorType.Conflict
-                ? Conflict(new { error = result.Error.Message })
-                : BadRequest(new { error = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         return Created($"/api/v1/tenant-feature-definitions/{result.Value}", new { id = result.Value });
     }
@@ -129,6 +135,9 @@ public class TenantFeatureDefinitionsController : ControllerBase
     [HttpPut("{id}")]
     [PermissionRequired("tenant_feature_definitions.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Update(
         string id, [FromBody] UpdateTenantFeatureDefinitionRequest request, CancellationToken ct = default)
     {
@@ -141,12 +150,7 @@ public class TenantFeatureDefinitionsController : ControllerBase
         var result = await _mediator.Send(command, ct);
 
         if (!result.IsSuccess)
-            return result.Error.Type switch
-            {
-                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
 
         return NoContent();
     }
@@ -155,18 +159,15 @@ public class TenantFeatureDefinitionsController : ControllerBase
     [HttpDelete("{id}")]
     [PermissionRequired("tenant_feature_definitions.delete")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Delete(string id, CancellationToken ct = default)
     {
         var command = new DeleteTenantFeatureDefinitionCommand(id, GetEncryptedTenantId());
         var result = await _mediator.Send(command, ct);
 
         if (!result.IsSuccess)
-            return result.Error.Type switch
-            {
-                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
 
         return NoContent();
     }

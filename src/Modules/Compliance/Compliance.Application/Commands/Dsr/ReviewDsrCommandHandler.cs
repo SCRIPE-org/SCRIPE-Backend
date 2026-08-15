@@ -2,6 +2,7 @@ using Compliance.Domain.Entities;
 using Compliance.Domain.Enums;
 using Compliance.Domain.Interfaces;
 
+using Core.Application.Abstractions;
 using Core.Application.Common;
 namespace Compliance.Application.Commands.Dsr;
 
@@ -11,16 +12,24 @@ namespace Compliance.Application.Commands.Dsr;
 /// </summary>
 public sealed class ReviewDsrCommandHandler(
     IDataSubjectRequestRepository dsrRepo,
-    IComplianceUnitOfWork uow
+    IComplianceUnitOfWork uow,
+    ICurrentUser currentUser
 ) : IRequestHandler<ReviewDsrCommand, Result>
 {
     public async Task<Result> Handle(ReviewDsrCommand request, CancellationToken ct)
     {
+        // SECURITY: GetWithHistoryForUpdateAsync deliberately bypasses the tenant filter
+        // (IgnoreQueryFilters) so the DSR background jobs (which run with no HttpContext/tenant
+        // context) can reach every tenant's rows. This handler runs on an authenticated HTTP
+        // request path instead, so it must re-check ownership itself — the repository method
+        // gives it no such guarantee.
         var dsr = await dsrRepo.GetWithHistoryForUpdateAsync(request.DsrId, ct);
-        if (dsr is null) return Result.Failure(Error.NotFound("DSR not found"));
+        if (dsr is null || dsr.TenantId != currentUser.TenantId)
+            return Result.Failure(Error.NotFound("DSR not found"));
         if (dsr.Status != DsrStatus.Pending && dsr.Status != DsrStatus.InReview)
             return Result.Failure(Error.Validation("DSR cannot be reviewed in its current status"));
 
+        var previousStatus = dsr.Status;
         var newStatus = request.IsApproved ? DsrStatus.Approved : DsrStatus.Rejected;
 
         // For erasure: calculate adaptive grace period
@@ -41,7 +50,7 @@ public sealed class ReviewDsrCommandHandler(
         {
             Id = Guid.NewGuid(),
             DataSubjectRequestId = dsr.Id,
-            FromStatus = DsrStatus.InReview,
+            FromStatus = previousStatus,
             ToStatus = newStatus,
             ChangedByAdminId = request.ReviewingAdminId,
             Notes = request.Resolution,

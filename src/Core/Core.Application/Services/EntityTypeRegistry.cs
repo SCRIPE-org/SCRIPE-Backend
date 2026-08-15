@@ -13,9 +13,27 @@ public sealed class EntityTypeRegistry : IEntityTypeRegistry
 {
     private readonly ConcurrentDictionary<string, EntityTypeItem> _types = new(StringComparer.OrdinalIgnoreCase);
 
-    public void Register(string key, string owningModule, string displayNameEn, string displayNameAr)
+    public void Register(
+        string key,
+        string owningModule,
+        string displayNameEn,
+        string displayNameAr,
+        string permissionResource,
+        bool hasFrontendScreen = true)
     {
-        _types.TryAdd(key, new EntityTypeItem(key, owningModule, displayNameEn, displayNameAr));
+        if (string.IsNullOrWhiteSpace(permissionResource))
+        {
+            throw new ArgumentException(
+                $"Entity type '{key}' registered by '{owningModule}' must supply a non-empty " +
+                "permissionResource (the permission resource, e.g. \"party-people\", that guards " +
+                "reads/writes on this entity type's custom-field values). See " +
+                "reports/SCRIPE_CustomFields_Platform_Capability_Design_2026-08-10.md §5.4.",
+                nameof(permissionResource));
+        }
+
+        _types.TryAdd(
+            key,
+            new EntityTypeItem(key, owningModule, displayNameEn, displayNameAr, permissionResource, hasFrontendScreen));
     }
 
     public bool IsRegistered(string key) => !string.IsNullOrWhiteSpace(key) && _types.ContainsKey(key);

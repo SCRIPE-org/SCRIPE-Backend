@@ -15,6 +15,7 @@ namespace OrganizationCore.Application.Commands;
 public sealed class CreateBranchCommandHandler : IRequestHandler<CreateBranchCommand, Result<string>>
 {
     private readonly IBranchRepository _repository;
+    private readonly IBusinessUnitRepository _businessUnitRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IOrganizationCoreUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
@@ -23,6 +24,7 @@ public sealed class CreateBranchCommandHandler : IRequestHandler<CreateBranchCom
 
     public CreateBranchCommandHandler(
         IBranchRepository repository,
+        IBusinessUnitRepository businessUnitRepository,
         IIdEncryptionService idEncryption,
         IOrganizationCoreUnitOfWork unitOfWork,
         ILocalizer localizer,
@@ -30,6 +32,7 @@ public sealed class CreateBranchCommandHandler : IRequestHandler<CreateBranchCom
         IFeatureChecker featureChecker)
     {
         _repository = repository;
+        _businessUnitRepository = businessUnitRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
@@ -39,8 +42,21 @@ public sealed class CreateBranchCommandHandler : IRequestHandler<CreateBranchCom
 
     public async Task<Result<string>> Handle(CreateBranchCommand request, CancellationToken ct)
     {
-        var tenantId = _currentUser.TenantId ?? Guid.Empty;
-        var maxBranches = await _featureChecker.GetLimitAsync(tenantId, "OrganizationCore.Branches.MaxPerTenant", ct);
+        var tenantId = _currentUser.TenantId;
+        if (!tenantId.HasValue)
+        {
+            return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
+        }
+
+        var businessUnitId = _idEncryption.TryDecrypt(request.BusinessUnitId);
+        if (businessUnitId is null || businessUnitId == Guid.Empty)
+        {
+            return Error.Validation(
+                ErrorCodes.InvalidFormat,
+                _l["entity.invalidId", new { entity = _l.Entity("businessUnit") }]);
+        }
+
+        var maxBranches = await _featureChecker.GetLimitAsync(tenantId.Value, "OrganizationCore.Branches.MaxPerTenant", ct);
         if (maxBranches >= 0)
         {
             var currentCount = await _repository.CountAsync(x => x.TenantId == tenantId && !x.IsDeleted, ct);
@@ -49,11 +65,18 @@ public sealed class CreateBranchCommandHandler : IRequestHandler<CreateBranchCom
                 return Error.Validation(ErrorCodes.ValidationFailed, $"Maximum branches limit reached ({maxBranches}).");
             }
         }
+
+        var businessUnit = await _businessUnitRepository.GetByIdAsync(businessUnitId.Value, ct);
+        if (businessUnit == null || businessUnit.IsDeleted)
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("businessUnit"));
+        }
+
         var entity = new Branch
         {
-            TenantId = _currentUser.TenantId,
+            TenantId = tenantId.Value,
             Name = request.Name,
-            BusinessUnitId = request.BusinessUnitId,
+            BusinessUnitId = businessUnitId.Value,
             TimeZone = request.TimeZone,
         };
 

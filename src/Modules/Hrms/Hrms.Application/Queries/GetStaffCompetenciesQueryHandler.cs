@@ -32,6 +32,8 @@ public sealed class GetStaffCompetenciesQueryHandler
             request.Page,
             request.PageSize,
             request.Search,
+            request.SortBy,
+            request.SortDirection,
             ct);
 
         var dtos = _mapper.Map<List<StaffCompetencyListResponse>>(items);

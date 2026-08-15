@@ -15,5 +15,7 @@ public interface IQualificationRepository : IRepository<Qualification, Guid>
           int page,
           int pageSize,
           string? search = null,
+          string? sortBy = null,
+          string? sortDirection = null,
           CancellationToken ct = default);
 }

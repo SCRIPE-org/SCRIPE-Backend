@@ -50,7 +50,7 @@ public sealed class SiteMappingRule : IDeclaredObjectMappingRule
             return new SiteResponse(
                 _ids.Encrypt(entity.Id),
                 entity.Name,
-                entity.BranchId,
+                _ids.Encrypt(entity.BranchId),
                 entity.Address,
                 entity.TimeZone,
                 entity.CreatedAt,

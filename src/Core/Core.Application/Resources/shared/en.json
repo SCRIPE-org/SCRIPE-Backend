@@ -273,13 +273,15 @@
             "insufficientPriority": "Cannot create a role with priority {priority}. Your minimum priority is {minPriority}",
             "insufficientPermissions": "Insufficient permissions to create global roles",
             "permissionEscalation": "Cannot assign permission '{permission}' that you do not have",
+            "platformOnlyPermissionOnTenantRole": "Cannot assign platform-only permission '{permission}' to a tenant-scoped role",
             "fallbackMustBeSameTenant": "Fallback role must be in the same tenant",
             "cannotDeleteWithAdmins": "Cannot delete role with {count} assigned admin(s). Provide a fallback role to transfer admins before deletion",
             "protectedRoleExclusive": "The SYSTEM_SUPER_ADMIN role can only be assigned to the protected system administrator"
       },
       "admin": {
             "cannotImpersonateInactive": "Cannot impersonate an inactive admin",
-            "cannotDeactivateProtected": "Cannot deactivate a protected admin"
+            "cannotDeactivateProtected": "Cannot deactivate a protected admin",
+            "canOnlyChangeOwnPassword": "You can only change your own password"
       },
       "userGroup": {
             "tenantRequired": "You must belong to a tenant to perform this operation"
@@ -289,7 +291,8 @@
             "authorityNotConfigured": "Authority URL is not configured",
             "connectionSuccess": "Connection successful",
             "connectionFailed": "Failed to connect: HTTP {statusCode}",
-            "connectionError": "Connection failed: {error}"
+            "connectionError": "Connection failed: {error}",
+            "ssoNotEnabled": "Single sign-on identity providers are not included in your current plan"
       },
       "oauthApplication": {
             "publicClientNoSecret": "Public clients do not have a client secret",

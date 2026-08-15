@@ -1,4 +1,5 @@
 
+using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -29,16 +30,22 @@ public class PluginWebhookController(ISender mediator, ICurrentUser currentUser,
     [UserOnly]
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Subscribe([FromBody] SubscribeWebhookRequest request, CancellationToken ct)
     {
         if (currentUser.EffectiveTenantId is null)
             return BadRequest(new { error = "A tenant context is required. Please select a tenant first." });
+        if (currentUser.Id is null)
+            return Unauthorized(new { error = "Caller identity is required." });
         var tenantId = currentUser.EffectiveTenantId.Value;
-        var decryptedInstallationId = idEncryption.Decrypt(request.InstallationId);
+        var decryptedInstallationId = idEncryption.TryDecrypt(request.InstallationId);
+        if (decryptedInstallationId is null || decryptedInstallationId == Guid.Empty)
+            return BadRequest(new { error = "Invalid installation ID." });
         var command = new SubscribePluginWebhookCommand(
-            decryptedInstallationId, tenantId, request.EventType, request.CallbackUrl);
+            decryptedInstallationId.Value, tenantId, request.EventType, request.CallbackUrl, currentUser.Id.Value);
         var result = await mediator.Send(command, ct);
-        if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return Created(string.Empty, new { id = idEncryption.Encrypt(result.Value) });
     }
 
@@ -47,15 +54,20 @@ public class PluginWebhookController(ISender mediator, ICurrentUser currentUser,
     [UserOnly]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Unsubscribe(string subscriptionId, CancellationToken ct)
     {
         if (currentUser.EffectiveTenantId is null)
             return BadRequest(new { error = "A tenant context is required. Please select a tenant first." });
+        if (currentUser.Id is null)
+            return Unauthorized(new { error = "Caller identity is required." });
         var tenantId = currentUser.EffectiveTenantId.Value;
-        var decryptedSubscriptionId = idEncryption.Decrypt(subscriptionId);
-        var command = new UnsubscribePluginWebhookCommand(decryptedSubscriptionId, tenantId);
+        var decryptedSubscriptionId = idEncryption.TryDecrypt(subscriptionId);
+        if (decryptedSubscriptionId is null || decryptedSubscriptionId == Guid.Empty)
+            return BadRequest(new { error = "Invalid subscription ID." });
+        var command = new UnsubscribePluginWebhookCommand(decryptedSubscriptionId.Value, tenantId, currentUser.Id.Value);
         var result = await mediator.Send(command, ct);
-        if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return NoContent();
     }
 }

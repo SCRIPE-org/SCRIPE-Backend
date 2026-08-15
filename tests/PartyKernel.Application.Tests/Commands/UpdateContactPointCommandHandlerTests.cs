@@ -16,6 +16,7 @@ using Entity = PartyKernel.Domain.Entities.ContactPoint;
 public sealed class UpdateContactPointCommandHandlerTests
 {
     private readonly IContactPointRepository _repository = Substitute.For<IContactPointRepository>();
+    private readonly IPartyRepository _partyRepository = Substitute.For<IPartyRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IPartyKernelUnitOfWork _unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
@@ -23,7 +24,7 @@ public sealed class UpdateContactPointCommandHandlerTests
 
     public UpdateContactPointCommandHandlerTests()
     {
-        _handler = new UpdateContactPointCommandHandler(_repository, _idEncryption, _unitOfWork, _l);
+        _handler = new UpdateContactPointCommandHandler(_repository, _partyRepository, _idEncryption, _unitOfWork, _l);
     }
 
     [Fact]
@@ -41,8 +42,10 @@ public sealed class UpdateContactPointCommandHandlerTests
             IsPrimary = false
         };
 
-        _idEncryption.Decrypt(command.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _partyRepository.GetByIdAsync(partyId, Arg.Any<CancellationToken>())
+            .Returns(new Party { Id = partyId });
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -58,7 +61,7 @@ public sealed class UpdateContactPointCommandHandlerTests
     public async Task Handle_ShouldReturnInvalidId_WhenIdIsInvalid()
     {
         var command = new UpdateContactPointCommand("invalid-id", Guid.NewGuid(), ContactPointType.Email, "layla.haddad@sahara-sports.eg", true);
-        _idEncryption.Decrypt(command.Id).Returns(Guid.Empty);
+        _idEncryption.TryDecrypt(command.Id).Returns(Guid.Empty);
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -74,7 +77,7 @@ public sealed class UpdateContactPointCommandHandlerTests
         var decryptedGuid = Guid.NewGuid();
         var command = new UpdateContactPointCommand("encrypted-id", Guid.NewGuid(), ContactPointType.Email, "layla.haddad@sahara-sports.eg", true);
 
-        _idEncryption.Decrypt(command.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
@@ -82,6 +85,28 @@ public sealed class UpdateContactPointCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
+
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnNotFound_WhenPartyDoesNotExist()
+    {
+        // Arrange -- recovery: PartyId was previously assigned with zero existence/tenant check.
+        var decryptedGuid = Guid.NewGuid();
+        var command = new UpdateContactPointCommand("encrypted-id", Guid.NewGuid(), ContactPointType.Email, "layla.haddad@sahara-sports.eg", true);
+        var existingEntity = new Entity { Id = decryptedGuid };
+
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
+        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _partyRepository.GetByIdAsync(command.PartyId, Arg.Any<CancellationToken>()).Returns((Party?)null);
+        _l.NotFound(Arg.Any<string>()).Returns("Not found");
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        existingEntity.PartyId.Should().NotBe(command.PartyId);
 
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }

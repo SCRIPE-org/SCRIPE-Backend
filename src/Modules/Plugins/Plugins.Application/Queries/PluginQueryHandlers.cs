@@ -186,6 +186,8 @@ public sealed class GetPluginExecutionLogsQueryHandler(
 /// <summary>
 /// Handles retrieval of plugin data store entries filtered by namespace.
 /// Validates tenant ownership of the installation before returning data.
+/// Results are paginated with a hard-capped page size (see PluginDataStoreController)
+/// to prevent unbounded responses for namespaces holding large key counts.
 /// </summary>
 public sealed class GetPluginDataStoreQueryHandler(
     IPluginInstallationRepository installationRepo,
@@ -195,11 +197,17 @@ public sealed class GetPluginDataStoreQueryHandler(
 {
     public async Task<Result<List<PluginDataEntryResponse>>> Handle(GetPluginDataStoreQuery request, CancellationToken ct)
     {
+        // Reject cross-installation reads before touching the database: a plugin token
+        // issued to installation A must not be able to list installation B's data store
+        // entries just because both belong to the same tenant.
+        if (request.InstallationId != request.CallerInstallationId)
+            return Result.Failure<List<PluginDataEntryResponse>>(Error.NotFound("Installation not found"));
+
         var installationExists = await installationRepo.ExistsForTenantAsync(request.InstallationId, request.TenantId, ct);
         if (!installationExists)
             return Result.Failure<List<PluginDataEntryResponse>>(Error.NotFound("Installation not found"));
 
-        var entries = await dataStoreRepo.GetByNamespaceAsync(request.InstallationId, request.Namespace, ct);
+        var entries = await dataStoreRepo.GetByNamespaceAsync(request.InstallationId, request.Namespace, request.Page, request.PageSize, ct);
         var result = entries.Select(e => new PluginDataEntryResponse(
             idEncryption.Encrypt(e.Id),
             e.Namespace,

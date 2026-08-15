@@ -62,6 +62,21 @@ public class PaymobWebhooksController : ControllerBase
         if (result.IsSuccess)
             return Ok(new { received = true });
 
+        // NOT migrated to this.ErrorResult(result.Error) — intentionally, mirroring
+        // StripeWebhooksController. This switch dispatches on specific Error.Code values to
+        // control Paymob's retry behavior, which a generic ErrorType→status mapping cannot
+        // express:
+        //   - InvalidSignature/InvalidEvent/InvalidTenantContext → 400, will never succeed on
+        //     retry.
+        //   - DirectCheckoutFulfillmentFailed/DirectCheckoutRecoveryFailed → 200 (requiresReview),
+        //     acknowledge so Paymob stops retrying; a human needs to reconcile this one.
+        //   - DirectCheckoutRecoveryPending/AlreadyProcessing → 200 (recoveryPending), another
+        //     in-flight attempt already owns this event; acknowledging prevents a retry storm.
+        //   - everything else → 503, an explicit "please retry" signal for genuinely transient
+        //     failures.
+        // Collapsing this into ErrorResult would drop the 200-to-avoid-retry cases entirely and
+        // would only be able to pick one status per ErrorType. See ProcessPaymobWebhookCommandHandler
+        // for the Error sources.
         if (result.Error.Code is "Webhook.InvalidSignature" or "Webhook.InvalidEvent" or "Webhook.InvalidTenantContext")
             return BadRequest(new { error = "Invalid Paymob webhook" });
 

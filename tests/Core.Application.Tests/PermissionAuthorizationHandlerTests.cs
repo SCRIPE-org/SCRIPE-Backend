@@ -11,25 +11,18 @@ namespace Core.Application.Tests;
 public class PermissionAuthorizationHandlerTests
 {
     private readonly IAdminPermissionCache _permissionCache = Substitute.For<IAdminPermissionCache>();
-    private readonly IServiceProvider _serviceProvider = Substitute.For<IServiceProvider>();
-    private readonly ISubscriptionStatusProvider _subscriptionStatusProvider = Substitute.For<ISubscriptionStatusProvider>();
     private readonly PermissionAuthorizationHandler _sut;
 
     public PermissionAuthorizationHandlerTests()
     {
-        _sut = new PermissionAuthorizationHandler(_permissionCache, _serviceProvider);
-        _serviceProvider.GetService(typeof(ISubscriptionStatusProvider)).Returns(_subscriptionStatusProvider);
+        _sut = new PermissionAuthorizationHandler(_permissionCache);
+        // Default: catalog has no PlatformOnly permissions. Tests targeting that
+        // defense-in-depth check override this explicitly.
+        _permissionCache.GetPlatformOnlyPermissionCodesAsync().Returns(new HashSet<string>());
     }
 
-    [Theory]
-    [InlineData("billing.manage")]
-    [InlineData("subscriptions.assign")]
-    public async Task HandleRequirementAsync_WhenPendingPayment_ShouldSucceedBypassPermissions(string permission)
+    private static AuthorizationHandlerContext BuildContext(string permission, Guid adminId, Guid tenantId)
     {
-        // Arrange
-        var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
-
         var claims = new[]
         {
             new Claim("admin", "true"),
@@ -38,80 +31,143 @@ public class PermissionAuthorizationHandlerTests
         };
         var identity = new ClaimsIdentity(claims, "TestAuth");
         var principal = new ClaimsPrincipal(identity);
-
         var requirement = new PermissionRequiredAttribute(permission);
-        var requirements = new[] { requirement };
-        var context = new AuthorizationHandlerContext(requirements, principal, null);
+        return new AuthorizationHandlerContext(new[] { requirement }, principal, null);
+    }
 
-        _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(tenantId, Arg.Any<CancellationToken>())
-            .Returns(new TenantSubscriptionInfo("PendingPayment", "Pro Edition", null, null, 0));
+    /// <summary>Platform-scoped caller: no "tenantId" claim at all (matches how a real
+    /// TenantId==null admin's token is issued — see AdminSecurityService.ExtractTokenData).</summary>
+    private static AuthorizationHandlerContext BuildPlatformScopedContext(string permission, Guid adminId)
+    {
+        var claims = new[]
+        {
+            new Claim("admin", "true"),
+            new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
+        };
+        var identity = new ClaimsIdentity(claims, "TestAuth");
+        var principal = new ClaimsPrincipal(identity);
+        var requirement = new PermissionRequiredAttribute(permission);
+        return new AuthorizationHandlerContext(new[] { requirement }, principal, null);
+    }
 
-        // Act
+    /// <summary>
+    /// Regression test for the removed "PendingPayment" bypass (NEW-P0-1): billing.manage and
+    /// subscriptions.assign used to be granted unconditionally to any admin whose own tenant
+    /// was in PendingPayment status, regardless of their actual role permissions — this let a
+    /// tenant in that (routine, trivially-reachable) status mutate any other tenant's
+    /// subscription and view the platform-wide billing dashboard. Proves the bypass no longer
+    /// exists: an admin without the permission in their cache is rejected for these two
+    /// permission strings exactly like any other.
+    /// </summary>
+    [Theory]
+    [InlineData("billing.manage")]
+    [InlineData("subscriptions.assign")]
+    public async Task HandleRequirementAsync_WhenPermissionNotInCache_ShouldNotSucceed_EvenForBillingOrSubscriptionPermissions(
+        string permission)
+    {
+        var tenantId = Guid.NewGuid();
+        var adminId = Guid.NewGuid();
+        var context = BuildContext(permission, adminId, tenantId);
+        _permissionCache.GetPermissionsAsync(adminId).Returns(new HashSet<string>());
+
         await _sut.HandleAsync(context);
 
-        // Assert
+        context.HasSucceeded.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task HandleRequirementAsync_WhenPermissionNotInCache_ShouldNotSucceed()
+    {
+        var tenantId = Guid.NewGuid();
+        var adminId = Guid.NewGuid();
+        var context = BuildContext("admins.create", adminId, tenantId);
+        _permissionCache.GetPermissionsAsync(adminId).Returns(new HashSet<string>());
+
+        await _sut.HandleAsync(context);
+
+        context.HasSucceeded.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task HandleRequirementAsync_WhenPermissionInCache_ShouldSucceed()
+    {
+        var tenantId = Guid.NewGuid();
+        var adminId = Guid.NewGuid();
+        var context = BuildContext("admins.create", adminId, tenantId);
+        _permissionCache.GetPermissionsAsync(adminId).Returns(new HashSet<string> { "admins.create" });
+
+        await _sut.HandleAsync(context);
+
         context.HasSucceeded.Should().BeTrue();
     }
 
     [Fact]
-    public async Task HandleRequirementAsync_WhenOtherPermissionAndPendingPayment_ShouldNotSucceedBypass()
+    public async Task HandleRequirementAsync_WhenNotAuthenticated_ShouldNotSucceed()
     {
-        // Arrange
-        var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
-
-        var claims = new[]
-        {
-            new Claim("admin", "true"),
-            new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
-            new Claim("tenantId", tenantId.ToString())
-        };
-        var identity = new ClaimsIdentity(claims, "TestAuth");
-        var principal = new ClaimsPrincipal(identity);
-
         var requirement = new PermissionRequiredAttribute("admins.create");
-        var requirements = new[] { requirement };
-        var context = new AuthorizationHandlerContext(requirements, principal, null);
+        var context = new AuthorizationHandlerContext(new[] { requirement }, new ClaimsPrincipal(), null);
 
-        _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(tenantId, Arg.Any<CancellationToken>())
-            .Returns(new TenantSubscriptionInfo("PendingPayment", "Pro Edition", null, null, 0));
-        _permissionCache.GetPermissionsAsync(adminId).Returns(new HashSet<string>());
-
-        // Act
         await _sut.HandleAsync(context);
 
-        // Assert
         context.HasSucceeded.Should().BeFalse();
     }
 
     [Fact]
-    public async Task HandleRequirementAsync_WhenActiveSubscription_ShouldNotSucceedBypass()
+    public async Task HandleRequirementAsync_WhenNotAdmin_ShouldNotSucceed()
     {
-        // Arrange
-        var tenantId = Guid.NewGuid();
         var adminId = Guid.NewGuid();
-
         var claims = new[]
         {
-            new Claim("admin", "true"),
+            new Claim("admin", "false"),
             new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
-            new Claim("tenantId", tenantId.ToString())
         };
-        var identity = new ClaimsIdentity(claims, "TestAuth");
-        var principal = new ClaimsPrincipal(identity);
+        var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, "TestAuth"));
+        var requirement = new PermissionRequiredAttribute("admins.create");
+        var context = new AuthorizationHandlerContext(new[] { requirement }, principal, null);
 
-        var requirement = new PermissionRequiredAttribute("billing.manage");
-        var requirements = new[] { requirement };
-        var context = new AuthorizationHandlerContext(requirements, principal, null);
-
-        _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(tenantId, Arg.Any<CancellationToken>())
-            .Returns(new TenantSubscriptionInfo("Active", "Pro Edition", null, null, 0));
-        _permissionCache.GetPermissionsAsync(adminId).Returns(new HashSet<string>());
-
-        // Act
         await _sut.HandleAsync(context);
 
-        // Assert
         context.HasSucceeded.Should().BeFalse();
+        await _permissionCache.DidNotReceive().GetPermissionsAsync(Arg.Any<Guid>());
+    }
+
+    /// <summary>
+    /// Defense-in-depth regression test for S5-P0-2: TenantPermissionManager already refuses to
+    /// GRANT a PlatformOnly permission to a tenant-scoped role, but that's a grant-time filter
+    /// only — it does nothing for a role that already carries a stale pre-fix grant. This proves
+    /// the authorization handler itself now also refuses a PlatformOnly permission for any caller
+    /// that carries a "tenantId" claim, even when that permission is (wrongly) present in their
+    /// cached permission set.
+    /// </summary>
+    [Fact]
+    public async Task HandleRequirementAsync_WhenPlatformOnlyPermissionInCache_ButCallerIsTenantScoped_ShouldNotSucceed()
+    {
+        var tenantId = Guid.NewGuid();
+        var adminId = Guid.NewGuid();
+        var context = BuildContext("billing.manage", adminId, tenantId);
+        _permissionCache.GetPermissionsAsync(adminId).Returns(new HashSet<string> { "billing.manage" });
+        _permissionCache.GetPlatformOnlyPermissionCodesAsync().Returns(new HashSet<string> { "billing.manage" });
+
+        await _sut.HandleAsync(context);
+
+        context.HasSucceeded.Should().BeFalse();
+    }
+
+    /// <summary>
+    /// Same PlatformOnly permission, but the caller has no "tenantId" claim at all — a genuine
+    /// platform-level admin. Must still succeed; the defense-in-depth check must not become a
+    /// blanket denial of PlatformOnly permissions.
+    /// </summary>
+    [Fact]
+    public async Task HandleRequirementAsync_WhenPlatformOnlyPermissionInCache_AndCallerIsPlatformScoped_ShouldSucceed()
+    {
+        var adminId = Guid.NewGuid();
+        var context = BuildPlatformScopedContext("billing.manage", adminId);
+        _permissionCache.GetPermissionsAsync(adminId).Returns(new HashSet<string> { "billing.manage" });
+        _permissionCache.GetPlatformOnlyPermissionCodesAsync().Returns(new HashSet<string> { "billing.manage" });
+
+        await _sut.HandleAsync(context);
+
+        context.HasSucceeded.Should().BeTrue();
     }
 }

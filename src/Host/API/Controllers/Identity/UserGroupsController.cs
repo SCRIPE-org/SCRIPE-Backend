@@ -1,3 +1,4 @@
+using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -58,9 +59,7 @@ public class UserGroupsController : ControllerBase
         var query = new GetUserGroupsQuery(page, pageSize, tenantId, search, isActive);
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -80,9 +79,7 @@ public class UserGroupsController : ControllerBase
         var query = new GetMyTenantUserGroupsQuery(page, pageSize, search, isActive);
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -97,7 +94,7 @@ public class UserGroupsController : ControllerBase
         var query = new GetUserGroupByIdQuery(id);
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -114,9 +111,7 @@ public class UserGroupsController : ControllerBase
         var query = new GetUserGroupsByTenantQuery(tenantId);
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -129,15 +124,15 @@ public class UserGroupsController : ControllerBase
     [HttpPost]
     [PermissionRequired("user_groups.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CreateUserGroup([FromBody] CreateUserGroupRequest request)
     {
         Guid? tenantId = null;
         if (!string.IsNullOrEmpty(request.TenantId))
         {
-            tenantId = _idEncryption.Decrypt(request.TenantId);
-            if (tenantId == Guid.Empty)
+            tenantId = _idEncryption.TryDecrypt(request.TenantId);
+            if (tenantId is null || tenantId == Guid.Empty)
                 return BadRequest(new { error = "Invalid tenant ID" });
         }
 
@@ -155,11 +150,7 @@ public class UserGroupsController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return result.Error.Type switch
-            {
-                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
         }
 
         return CreatedAtAction(
@@ -175,7 +166,7 @@ public class UserGroupsController : ControllerBase
     [HttpPost("createForMyTenant")]
     [PermissionRequired("user_groups.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CreateForMyTenant([FromBody] CreateUserGroupRequest request)
     {
@@ -192,11 +183,7 @@ public class UserGroupsController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return result.Error.Type switch
-            {
-                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
         }
 
         return CreatedAtAction(
@@ -230,7 +217,7 @@ public class UserGroupsController : ControllerBase
 
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -248,7 +235,7 @@ public class UserGroupsController : ControllerBase
         var command = new DeleteUserGroupCommand(id, cascadeAdmins);
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -270,7 +257,7 @@ public class UserGroupsController : ControllerBase
         var command = new AddMembersToGroupCommand(groupId, request.AdminIds);
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -285,7 +272,7 @@ public class UserGroupsController : ControllerBase
         var command = new RemoveMemberFromGroupCommand(groupId, adminId);
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -307,7 +294,7 @@ public class UserGroupsController : ControllerBase
         var command = new SetGroupRolesCommand(groupId, request.RoleIds);
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -335,7 +322,7 @@ public class UserGroupsController : ControllerBase
         var command = new SetGroupRestrictionsCommand(groupId, restrictions);
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -428,21 +415,11 @@ public class UserGroupsController : ControllerBase
         return ToBulkActionResult(result);
     }
 
-    private static IActionResult ToBulkActionResult(Result<int> result)
+    private IActionResult ToBulkActionResult(Result<int> result)
     {
         if (result.IsSuccess)
             return new OkObjectResult(result.Value);
 
-        return result.Error.Type switch
-        {
-            ErrorType.Forbidden => new ObjectResult(new { error = result.Error.Message })
-            {
-                StatusCode = StatusCodes.Status403Forbidden,
-            },
-            ErrorType.Validation => new BadRequestObjectResult(
-                new { error = result.Error.Message }
-            ),
-            _ => new BadRequestObjectResult(new { error = result.Error.Message }),
-        };
+        return this.ErrorResult(result.Error);
     }
 }

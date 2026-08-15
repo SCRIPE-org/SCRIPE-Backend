@@ -106,7 +106,7 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(50)")
                         .HasColumnName("report_type");
 
-                    b.Property<Guid>("TenantId")
+                    b.Property<Guid?>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
 
@@ -121,7 +121,7 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("ComplianceReports", (string)null);
+                    b.ToTable("compliance_reports");
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.ConsentPurpose", b =>
@@ -218,7 +218,7 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("RegulationProfileId", "Key")
                         .IsUnique();
 
-                    b.ToTable("ConsentPurposes", (string)null);
+                    b.ToTable("consent_purposes");
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.ConsentRecord", b =>
@@ -323,7 +323,7 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "SubjectId");
 
-                    b.ToTable("ConsentRecords", (string)null);
+                    b.ToTable("consent_records");
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.ConsentSnapshot", b =>
@@ -411,7 +411,7 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId", "SubjectId", "PurposeId")
                         .IsUnique();
 
-                    b.ToTable("ConsentSnapshots", (string)null);
+                    b.ToTable("consent_snapshots");
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.DataInventoryItem", b =>
@@ -517,7 +517,7 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId", "ModuleName", "EntityName", "FieldName")
                         .IsUnique();
 
-                    b.ToTable("DataInventoryItems", (string)null);
+                    b.ToTable("data_inventory_items");
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.DataSubjectRequest", b =>
@@ -562,6 +562,10 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
                     b.Property<DateTime?>("ErasureExecuteAfter")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("erasure_execute_after");
+
+                    b.Property<string>("ExportDataJson")
+                        .HasColumnType("text")
+                        .HasColumnName("export_data_json");
 
                     b.Property<string>("ExportFileUrl")
                         .HasMaxLength(500)
@@ -629,7 +633,7 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("integer")
                         .HasColumnName("subject_type");
 
-                    b.Property<Guid>("TenantId")
+                    b.Property<Guid?>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
 
@@ -641,7 +645,7 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("DataSubjectRequests", (string)null);
+                    b.ToTable("data_subject_requests");
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.DsrModuleExecution", b =>
@@ -728,7 +732,7 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("DataSubjectRequestId", "ModuleName")
                         .IsUnique();
 
-                    b.ToTable("DsrModuleExecutions", (string)null);
+                    b.ToTable("dsr_module_executions");
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.DsrStatusHistory", b =>
@@ -799,7 +803,7 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("DataSubjectRequestId");
 
-                    b.ToTable("DsrStatusHistories", (string)null);
+                    b.ToTable("dsr_status_histories");
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.RegulationProfile", b =>
@@ -887,7 +891,7 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("Code")
                         .IsUnique();
 
-                    b.ToTable("RegulationProfiles", (string)null);
+                    b.ToTable("regulation_profiles");
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.RetentionExecution", b =>
@@ -971,7 +975,7 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("RetentionPolicyId");
 
-                    b.ToTable("RetentionExecutions", (string)null);
+                    b.ToTable("retention_executions");
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.RetentionPolicy", b =>
@@ -1059,7 +1063,7 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("integer")
                         .HasColumnName("retention_days");
 
-                    b.Property<Guid>("TenantId")
+                    b.Property<Guid?>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
 
@@ -1069,7 +1073,7 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("RetentionPolicies", (string)null);
+                    b.ToTable("retention_policies");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.InboxMessage", b =>
@@ -1092,7 +1096,7 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_InboxMessages_ProcessedOn");
 
-                    b.ToTable("inbox_messages", null, t =>
+                    b.ToTable("inbox_messages", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -1137,7 +1141,7 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("outbox_messages", null, t =>
+                    b.ToTable("outbox_messages", t =>
                         {
                             t.ExcludeFromMigrations();
                         });

@@ -1,5 +1,7 @@
 
+using API.Extensions;
 using Asp.Versioning;
+using Core.Application.Authorization;
 using Core.Application.Localization;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.Commands.Auth;
@@ -44,7 +46,7 @@ public class AccountSetupController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return BadRequest(new { error = result.Error.Message });
+            return this.ErrorResult(result.Error);
         }
 
         return Ok(result.Value);
@@ -68,7 +70,7 @@ public class AccountSetupController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return BadRequest(new { error = result.Error.Message });
+            return this.ErrorResult(result.Error);
         }
 
         if (!result.Value.Success)
@@ -81,19 +83,25 @@ public class AccountSetupController : ControllerBase
     /// <summary>
     /// Resend the account setup email for an admin who hasn't activated yet.
     /// Generates a new token (invalidating the old one).
-    /// Requires authentication — only system admins can trigger this.
+    /// Requires admins.update — the doc comment here previously claimed "only system
+    /// admins" while the bare [Authorize] enforced nothing beyond "any authenticated
+    /// principal" (SF-3). The handler's own admin lookup is already tenant-filtered, so
+    /// admins.update plus that ambient scoping together match the claimed intent: a
+    /// caller can only resend setup emails for admins that are both permission-eligible
+    /// and within their own tenant.
     /// </summary>
     [HttpPost("resend")]
-    [Authorize]        // Require auth for resend
+    [PermissionRequired("admins.update")]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> ResendSetupEmail([FromBody] ResendSetupEmailRequest request)
     {
         var result = await _mediator.Send(new ResendAccountSetupEmailCommand(request.AdminId));
 
         if (!result.IsSuccess)
         {
-            return BadRequest(new { error = result.Error.Message });
+            return this.ErrorResult(result.Error);
         }
 
         return Ok(new { success = true, message = _l["auth.setupEmailResent"] });

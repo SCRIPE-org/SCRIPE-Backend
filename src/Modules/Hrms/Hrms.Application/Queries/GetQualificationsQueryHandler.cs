@@ -32,6 +32,8 @@ public sealed class GetQualificationsQueryHandler
             request.Page,
             request.PageSize,
             request.Search,
+            request.SortBy,
+            request.SortDirection,
             ct);
 
         var dtos = _mapper.Map<List<QualificationListResponse>>(items);

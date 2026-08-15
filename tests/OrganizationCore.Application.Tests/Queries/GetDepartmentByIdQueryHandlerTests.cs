@@ -36,12 +36,12 @@ public sealed class GetDepartmentByIdQueryHandlerTests
         var expectedResponse = new DepartmentResponse(
             query.Id,
             "Test Department",
-            Guid.NewGuid(),
+            "encrypted-branch-id",
             null,
             DateTime.UtcNow,
             null);
 
-        _idEncryption.Decrypt(query.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _mapper.Map<DepartmentResponse>(existingEntity).Returns(expectedResponse);
 
@@ -58,7 +58,7 @@ public sealed class GetDepartmentByIdQueryHandlerTests
     {
         // Arrange
         var query = new GetDepartmentByIdQuery("invalid-id");
-        _idEncryption.Decrypt(query.Id).Returns(Guid.Empty);
+        _idEncryption.TryDecrypt(query.Id).Returns(Guid.Empty);
 
         // Act
         var result = await _handler.Handle(query, CancellationToken.None);
@@ -75,7 +75,7 @@ public sealed class GetDepartmentByIdQueryHandlerTests
         var query = new GetDepartmentByIdQuery("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
 
-        _idEncryption.Decrypt(query.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 

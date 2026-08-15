@@ -41,7 +41,7 @@ public sealed record NotificationResponse(
 public sealed record NotificationListResponse(
     IReadOnlyList<NotificationResponse> Items,
     int TotalCount,
-    int Page,
+    int PageNumber,
     int PageSize
 );
 

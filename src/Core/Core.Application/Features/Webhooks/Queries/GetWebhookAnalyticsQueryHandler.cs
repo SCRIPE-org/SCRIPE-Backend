@@ -42,13 +42,13 @@ public sealed class GetWebhookAnalyticsQueryHandler
         var subId = _idEncryption.TryDecrypt(request.SubscriptionId);
         if (subId is null)
             return Result.Failure<WebhookAnalyticsResponse>(
-                new Error("Webhook.InvalidId", "Invalid webhook ID.")
+                Error.Validation("Webhook.InvalidId", "Invalid webhook ID.")
             );
 
         var sub = await _repo.GetByIdAsync(subId.Value, cancellationToken);
         if (sub is null || !Commands.CreateWebhookSubscriptionCommandHandler.HasTenantAccess(_currentUser, sub))
             return Result.Failure<WebhookAnalyticsResponse>(
-                new Error("Webhook.NotFound", _l.NotFound("webhook"))
+                Error.NotFound("Webhook.NotFound", _l.NotFound("webhook"))
             );
 
         var toDate = DateTime.UtcNow;

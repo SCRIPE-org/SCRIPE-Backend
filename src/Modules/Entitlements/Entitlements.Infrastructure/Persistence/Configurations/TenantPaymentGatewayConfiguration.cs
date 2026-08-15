@@ -17,10 +17,15 @@ public class TenantPaymentGatewayConfiguration : IEntityTypeConfiguration<Tenant
         // Multi-tenant isolation & soft delete
         builder.HasQueryFilter(e => !e.IsDeleted);
 
-        // A tenant can only have one configuration per gateway type
+        // A tenant can only have one non-deleted configuration per gateway type.
+        // No HasFilter here: the previous "\"IsDeleted\" = 0" string was copied verbatim
+        // into every provider's migration and referenced the wrong column identifier for
+        // Postgres/Oracle (DatabaseConventions renames IsDeleted to is_deleted / ISDELETED)
+        // plus an integer literal that Postgres's native boolean column rejects. The real
+        // provider-specific filter is layered on in
+        // EntitlementsDbContext.ApplyProviderSpecificIndexFilters.
         builder.HasIndex(e => new { e.TenantId, e.Gateway })
-            .IsUnique()
-            .HasFilter("\"IsDeleted\" = 0"); // SQL Server syntax. For multi-provider, migrations might need adjustments, but EF Core usually handles this if we just use IsUnique.
+            .IsUnique();
 
         // Encrypted fields need ample space
         builder.Property(e => e.EncryptedApiKey).HasMaxLength(2000);

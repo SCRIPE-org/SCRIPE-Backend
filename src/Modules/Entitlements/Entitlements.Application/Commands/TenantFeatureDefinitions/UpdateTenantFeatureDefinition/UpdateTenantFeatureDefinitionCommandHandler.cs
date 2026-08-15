@@ -35,8 +35,13 @@ public sealed class UpdateTenantFeatureDefinitionCommandHandler
 
     public async Task<Result> Handle(UpdateTenantFeatureDefinitionCommand request, CancellationToken ct)
     {
-        var id = _enc.Decrypt(request.Id);
-        var tenantId = _enc.Decrypt(request.TenantId);
+        var decryptedId = _enc.TryDecrypt(request.Id);
+        var decryptedTenantId = _enc.TryDecrypt(request.TenantId);
+        if (decryptedId is null || decryptedId == Guid.Empty ||
+            decryptedTenantId is null || decryptedTenantId == Guid.Empty)
+            return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("feature definition") }]);
+        var id = decryptedId.Value;
+        var tenantId = decryptedTenantId.Value;
 
         var definition = await _repo.GetByIdAsync(id, ct);
         if (definition == null || definition.TenantId != tenantId)

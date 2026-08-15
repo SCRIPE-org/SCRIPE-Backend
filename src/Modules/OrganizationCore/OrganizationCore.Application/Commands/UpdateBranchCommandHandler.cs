@@ -14,31 +14,38 @@ namespace OrganizationCore.Application.Commands;
 public sealed class UpdateBranchCommandHandler : IRequestHandler<UpdateBranchCommand, Result>
 {
     private readonly IBranchRepository _repository;
+    private readonly IBusinessUnitRepository _businessUnitRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IOrganizationCoreUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
+    private readonly ICurrentUser _currentUser;
 
     public UpdateBranchCommandHandler(
         IBranchRepository repository,
+        IBusinessUnitRepository businessUnitRepository,
         IIdEncryptionService idEncryption,
         IOrganizationCoreUnitOfWork unitOfWork,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        ICurrentUser currentUser)
     {
         _repository = repository;
+        _businessUnitRepository = businessUnitRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
+        _currentUser = currentUser;
     }
 
     public async Task<Result> Handle(UpdateBranchCommand request, CancellationToken ct)
     {
-        var id = _idEncryption.Decrypt(request.Id);
-        if (id == Guid.Empty)
+        var decrypted = _idEncryption.TryDecrypt(request.Id);
+        if (decrypted is null || decrypted == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("branch") }]);
         }
+        var id = decrypted.Value;
 
         var entity = await _repository.GetByIdAsync(id, ct);
         if (entity == null || entity.IsDeleted)
@@ -46,8 +53,32 @@ public sealed class UpdateBranchCommandHandler : IRequestHandler<UpdateBranchCom
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("branch"));
         }
 
+        // Same-shape guard as the fixed Compliance F-35 defect: the ambient tenant filter
+        // intentionally lets a null-tenant (global/shared) row pass through for every tenant, so
+        // it alone does not stop a tenant-scoped caller from mutating a row that isn't theirs.
+        if (_currentUser.TenantId.HasValue && entity.TenantId != _currentUser.TenantId)
+        {
+            return Error.Forbidden(
+                ErrorCodes.TenantAccessDenied,
+                _l["entity.accessDenied", new { entity = _l.Entity("branch") }]);
+        }
+
+        var businessUnitId = _idEncryption.TryDecrypt(request.BusinessUnitId);
+        if (businessUnitId is null || businessUnitId == Guid.Empty)
+        {
+            return Error.Validation(
+                ErrorCodes.InvalidFormat,
+                _l["entity.invalidId", new { entity = _l.Entity("businessUnit") }]);
+        }
+
+        var businessUnit = await _businessUnitRepository.GetByIdAsync(businessUnitId.Value, ct);
+        if (businessUnit == null || businessUnit.IsDeleted)
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("businessUnit"));
+        }
+
         entity.Name = request.Name;
-        entity.BusinessUnitId = request.BusinessUnitId;
+        entity.BusinessUnitId = businessUnitId.Value;
         entity.TimeZone = request.TimeZone;
 
         await _unitOfWork.SaveChangesAsync(ct);

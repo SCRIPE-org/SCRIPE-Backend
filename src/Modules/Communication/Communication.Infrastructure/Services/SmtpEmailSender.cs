@@ -1,6 +1,9 @@
 // FILE-EXCEPTION: file length
 using System.Net;
 using System.Net.Mail;
+using System.Net.Mime;
+using System.Text;
+using System.Text.RegularExpressions;
 using Core.Application.Abstractions;
 using Core.Application.Emails;
 using Core.Application.Settings;
@@ -20,6 +23,7 @@ public sealed class SmtpEmailSender : IEmailSender
     private readonly ILogger<SmtpEmailSender> _logger;
     private readonly string? _logoUrl;
     private readonly (string Email, string Name)? _fromOverride;
+    private readonly EmailSenderRole _role;
 
     public SmtpEmailSender(
         IOptions<EmailSettings> settings,
@@ -31,19 +35,36 @@ public sealed class SmtpEmailSender : IEmailSender
         _logger = logger;
         _logoUrl = ScripeEmailTheme.LogoUrl(tenancySettings.Value.FrontendBaseUrl);
         _fromOverride = null;
+        _role = EmailSenderRole.Default;
+
+        // Fail closed at startup, matching CorsConfiguration's Production guard: sending SMTP
+        // credentials over an unencrypted connection in production is a misconfiguration, not
+        // a runtime condition to log around.
+        if (
+            string.Equals(_settings.Mode, "Prod", StringComparison.OrdinalIgnoreCase)
+            && !_settings.EnableSsl
+        )
+        {
+            throw new InvalidOperationException(
+                "Email:EnableSsl must be true when Email:Mode is \"Prod\". Refusing to start: "
+                    + "sending SMTP credentials over an unencrypted connection in production is not permitted."
+            );
+        }
     }
 
     private SmtpEmailSender(
         EmailSettings settings,
         string? logoUrl,
         ILogger<SmtpEmailSender> logger,
-        (string Email, string Name) fromOverride
+        (string Email, string Name) fromOverride,
+        EmailSenderRole role
     )
     {
         _settings = settings;
         _logger = logger;
         _logoUrl = logoUrl;
         _fromOverride = fromOverride;
+        _role = role;
     }
 
     /// <inheritdoc />
@@ -51,7 +72,7 @@ public sealed class SmtpEmailSender : IEmailSender
     {
         var roleName = role.ToString();
         var resolved = _settings.ResolveFrom(roleName);
-        return new SmtpEmailSender(_settings, _logoUrl, _logger, resolved);
+        return new SmtpEmailSender(_settings, _logoUrl, _logger, resolved, role);
     }
 
     public async Task SendEmailAsync(
@@ -85,9 +106,11 @@ public sealed class SmtpEmailSender : IEmailSender
         var message = new MailMessage
         {
             From = new MailAddress(fromEmail, fromName),
+            // The receiving MTA writes Return-Path itself from the envelope sender on final
+            // delivery — a manually-set header is inert at best. Sender drives the SMTP
+            // envelope (MAIL FROM) instead, which is what a bounce mailbox actually needs.
+            Sender = new MailAddress("bounce@scripe.org"),
             Subject = subject,
-            Body = body,
-            IsBodyHtml = true,
         };
         message.To.Add(recipient);
 
@@ -118,13 +141,45 @@ public sealed class SmtpEmailSender : IEmailSender
             }
         }
 
-        message.Headers.Add(
-            "List-Unsubscribe",
-            "<mailto:unsubscribe@scripe.org?subject=unsubscribe>, <https://scripe.org/unsubscribe>"
+        // A text/plain alternative avoids the MIME_HTML_ONLY spam heuristic and base64
+        // inflation. MailMessage auto-converts Body/IsBodyHtml into an AlternateView the
+        // moment AlternateViews is non-empty, so both parts are added explicitly here — ordered
+        // least- to most-preferred per RFC 2046 — instead of via Body/IsBodyHtml.
+        message.AlternateViews.Add(
+            AlternateView.CreateAlternateViewFromString(
+                BuildPlainTextAlternative(body),
+                Encoding.UTF8,
+                MediaTypeNames.Text.Plain
+            )
         );
-        message.Headers.Add("List-Unsubscribe-Post", "List-Unsubscribe=One-Click");
-        message.Headers.Add("Message-ID", $"<{Guid.NewGuid():N}@scripe.org>");
-        message.Headers.Add("Return-Path", "bounce@scripe.org");
+        message.AlternateViews.Add(
+            AlternateView.CreateAlternateViewFromString(body, Encoding.UTF8, MediaTypeNames.Text.Html)
+        );
+
+        // Gmail clips HTML bodies beyond a size threshold, and the clip always removes the
+        // footer/unsubscribe link first. Warn rather than block — a large email is still
+        // deliverable, just at risk of losing its tail.
+        var bodyByteCount = Encoding.UTF8.GetByteCount(body);
+        if (bodyByteCount > 60_000)
+        {
+            _logger.LogWarning(
+                "Email body for subject \"{Subject}\" is {ByteCount} bytes, exceeding the 60KB "
+                    + "budget. Gmail may clip it, removing the footer/unsubscribe link first.",
+                subject,
+                bodyByteCount
+            );
+        }
+
+        // A user must never be able to unsubscribe from their own authentication or billing
+        // mail (OTP, password reset, invoices, dunning). Lead and report mail keep it.
+        if (_role != EmailSenderRole.Auth && _role != EmailSenderRole.Billing)
+        {
+            message.Headers.Add(
+                "List-Unsubscribe",
+                "<mailto:unsubscribe@scripe.org?subject=unsubscribe>, <https://scripe.org/unsubscribe>"
+            );
+            message.Headers.Add("List-Unsubscribe-Post", "List-Unsubscribe=One-Click");
+        }
         message.Headers.Add("X-Mailer", "SCRIPE Platform v1.0");
 
         try
@@ -142,6 +197,34 @@ public sealed class SmtpEmailSender : IEmailSender
             _logger.LogError(ex, "Failed to send email");
             throw;
         }
+    }
+
+    // ── text/plain alternative ──
+    //
+    // Conservative, in that order: drop <head> (its <style> text content is not inside a tag
+    // and would otherwise leak raw CSS into the plain-text part), drop comments (the Outlook
+    // VML button branch renders as garbled markup text otherwise), turn block boundaries into
+    // newlines so paragraphs/rows stay readable, strip remaining tags, then decode entities.
+    private static readonly Regex HeadRx = new(
+        "<head[\\s\\S]*?</head>",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled
+    );
+    private static readonly Regex CommentRx = new("<!--[\\s\\S]*?-->", RegexOptions.Compiled);
+    private static readonly Regex BlockBreakRx = new(
+        "</(p|div|tr|table|h1|h2|h3|li)>|<br\\s*/?>",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled
+    );
+    private static readonly Regex TagRx = new("<[^>]+>", RegexOptions.Compiled);
+    private static readonly Regex BlankRunRx = new(@"[ \t]*\n[ \t]*(\n[ \t]*)+", RegexOptions.Compiled);
+
+    private static string BuildPlainTextAlternative(string html)
+    {
+        var withoutHead = HeadRx.Replace(html, string.Empty);
+        var withoutComments = CommentRx.Replace(withoutHead, string.Empty);
+        var withBreaks = BlockBreakRx.Replace(withoutComments, "\n");
+        var withoutTags = TagRx.Replace(withBreaks, string.Empty);
+        var decoded = WebUtility.HtmlDecode(withoutTags);
+        return BlankRunRx.Replace(decoded, "\n\n").Trim();
     }
 
     public async Task SendTemplatedEmailAsync(
@@ -239,12 +322,20 @@ public sealed class SmtpEmailSender : IEmailSender
                 "It's been a while since your trial ended. We've been shipping new features and would love to have you back — come see what's new!",
                 EmailTone.Brand
             ),
+            "trial_generic" => BuildTrialTemplate(
+                data,
+                "Your trial update",
+                "Here's an update on your SCRIPE trial. Check your trial status and remaining time below.",
+                EmailTone.Brand
+            ),
             "MagicLinkLogin" => BuildMagicLinkTemplate(data),
             "PasswordResetMagicLink" => BuildPasswordResetMagicLinkTemplate(data),
             "WelcomeSelfService" => BuildWelcomeSelfServiceTemplate(data),
             "SignupCheckoutCreated" => BuildSignupCheckoutCreatedTemplate(data),
             "SignupCheckoutCompleted" => BuildSignupCheckoutCompletedTemplate(data),
             "SignupContactSales" => BuildSignupContactSalesTemplate(data),
+            "PasswordChanged" => BuildPasswordChangedTemplate(data),
+            "SecurityAlert" => BuildSecurityAlertTemplate(data),
 
             _ => (
                 "Notification — SCRIPE",
@@ -536,6 +627,53 @@ public sealed class SmtpEmailSender : IEmailSender
                     + Muted("Didn't request a reset? You can safely ignore this email — your password will not change."),
                 _logoUrl,
                 preheader: "Your secure password reset link is inside."
+            )
+        );
+    }
+
+    private (string Subject, string Body) BuildPasswordChangedTemplate(IDictionary<string, string> data)
+    {
+        var userName = data.TryGetValue("UserName", out var name) ? name : "User";
+
+        return (
+            "Your password was changed — SCRIPE",
+            Page(
+                "Your password was changed",
+                "A confirmation for your records",
+                P($"Hi {Strong(userName)},")
+                    + P("This confirms that your SCRIPE account password was just changed.")
+                    + Callout(
+                        "If this wasn't you, contact support immediately — your account may be compromised.",
+                        EmailTone.Danger
+                    )
+                    + Muted("Sent by SCRIPE Security. This is a security notification, not a promotional message."),
+                _logoUrl,
+                preheader: "Your SCRIPE account password was just changed."
+            )
+        );
+    }
+
+    private (string Subject, string Body) BuildSecurityAlertTemplate(IDictionary<string, string> data)
+    {
+        var userName = data.TryGetValue("UserName", out var name) ? name : "User";
+        var alertReason = data.TryGetValue("AlertReason", out var reason)
+            ? reason
+            : "We noticed unusual activity on your account.";
+
+        return (
+            "Security alert — SCRIPE",
+            Page(
+                "Security alert",
+                "Something you should know about your account",
+                P($"Hi {Strong(userName)},")
+                    + P(Strong(H(alertReason)))
+                    + Callout(
+                        "If you don't recognize this activity, contact support immediately and reset your password.",
+                        EmailTone.Warning
+                    )
+                    + Muted("Sent by SCRIPE Security. Never share your password or verification codes with anyone."),
+                _logoUrl,
+                preheader: "A security notification about your SCRIPE account."
             )
         );
     }

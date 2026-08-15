@@ -7,6 +7,7 @@ using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
+using System.Security.Cryptography;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -67,16 +68,28 @@ public sealed class ProcessPayPalWebhookCommandHandler : IRequestHandler<Process
                     g.Gateway == PaymentGatewayType.PayPal && g.IsEnabled);
                 if (paypalGateway is not null)
                 {
-                    var apiKey = !string.IsNullOrEmpty(paypalGateway.EncryptedApiKey)
-                        ? _encryptionService.DecryptString(paypalGateway.EncryptedApiKey) : "";
-                    var secretKey = !string.IsNullOrEmpty(paypalGateway.EncryptedSecretKey)
-                        ? _encryptionService.DecryptString(paypalGateway.EncryptedSecretKey) : "";
-                    var webhookId = !string.IsNullOrEmpty(paypalGateway.EncryptedWebhookSecret)
-                        ? _encryptionService.DecryptString(paypalGateway.EncryptedWebhookSecret) : "";
+                    try
+                    {
+                        var apiKey = !string.IsNullOrEmpty(paypalGateway.EncryptedApiKey)
+                            ? _encryptionService.DecryptString(paypalGateway.EncryptedApiKey) : "";
+                        var secretKey = !string.IsNullOrEmpty(paypalGateway.EncryptedSecretKey)
+                            ? _encryptionService.DecryptString(paypalGateway.EncryptedSecretKey) : "";
+                        var webhookId = !string.IsNullOrEmpty(paypalGateway.EncryptedWebhookSecret)
+                            ? _encryptionService.DecryptString(paypalGateway.EncryptedWebhookSecret) : "";
 
-                    _tenantGatewayContext.SetOverride(paypalGateway.Gateway, apiKey, secretKey, webhookId);
-                    _logger.LogInformation(
-                        "PayPal webhook: Using tenant-scoped credentials for Tenant {TenantId}", tenantId.Value);
+                        _tenantGatewayContext.SetOverride(paypalGateway.Gateway, apiKey, secretKey, webhookId);
+                        _logger.LogInformation(
+                            "PayPal webhook: Using tenant-scoped credentials for Tenant {TenantId}", tenantId.Value);
+                    }
+                    catch (Exception ex) when (ex is CryptographicException or FormatException)
+                    {
+                        // A stale key rotation or corrupted row must not crash webhook processing —
+                        // fall back to platform defaults; signature verification below will then
+                        // fail cleanly (controlled Result.Failure) instead of throwing here.
+                        _logger.LogWarning(ex,
+                            "PayPal webhook: failed to decrypt tenant-scoped gateway credentials for Tenant {TenantId}; falling back to platform defaults",
+                            tenantId.Value);
+                    }
                 }
             }
         }

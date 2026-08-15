@@ -277,48 +277,53 @@ public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISub
     }
 
     /// <inheritdoc />
-    public async Task<int> CountActiveAsync(CancellationToken ct = default)
+    public async Task<int> CountActiveAsync(Guid? tenantId = null, CancellationToken ct = default)
     {
         return await AsNoTrackingIgnoreFilters()
             .CountAsync(s => s.Status == SubscriptionStatus.Active
                           && s.IsActive
-                          && !s.IsDeleted, ct);
+                          && !s.IsDeleted
+                          && (!tenantId.HasValue || s.TenantId == tenantId.Value), ct);
     }
 
     /// <inheritdoc />
-    public async Task<int> CountTrialingAsync(CancellationToken ct = default)
+    public async Task<int> CountTrialingAsync(Guid? tenantId = null, CancellationToken ct = default)
     {
         return await AsNoTrackingIgnoreFilters()
             .CountAsync(s => s.Status == SubscriptionStatus.Trialing
                           && s.IsActive
-                          && !s.IsDeleted, ct);
+                          && !s.IsDeleted
+                          && (!tenantId.HasValue || s.TenantId == tenantId.Value), ct);
     }
 
     /// <inheritdoc />
-    public async Task<int> CountCancelledSinceAsync(DateTime since, CancellationToken ct = default)
+    public async Task<int> CountCancelledSinceAsync(DateTime since, Guid? tenantId = null, CancellationToken ct = default)
     {
         return await AsNoTrackingIgnoreFilters()
             .CountAsync(s => s.Status == SubscriptionStatus.Canceled
                           && s.ModifiedAt >= since
-                          && !s.IsDeleted, ct);
+                          && !s.IsDeleted
+                          && (!tenantId.HasValue || s.TenantId == tenantId.Value), ct);
     }
 
     /// <inheritdoc />
-    public async Task<decimal> ComputeMrrAsync(CancellationToken ct = default)
+    public async Task<decimal> ComputeMrrAsync(Guid? tenantId = null, CancellationToken ct = default)
     {
         // SQL-level aggregation: Monthly at face value + Yearly / 12
         var monthlySum = await AsNoTrackingIgnoreFilters()
             .Where(s => s.Status == SubscriptionStatus.Active
                      && s.IsActive
                      && s.Type == SubscriptionType.Monthly
-                     && !s.IsDeleted)
+                     && !s.IsDeleted
+                     && (!tenantId.HasValue || s.TenantId == tenantId.Value))
             .SumAsync(s => s.TotalAmount, ct);
 
         var yearlySum = await AsNoTrackingIgnoreFilters()
             .Where(s => s.Status == SubscriptionStatus.Active
                      && s.IsActive
                      && s.Type == SubscriptionType.Yearly
-                     && !s.IsDeleted)
+                     && !s.IsDeleted
+                     && (!tenantId.HasValue || s.TenantId == tenantId.Value))
             .SumAsync(s => s.TotalAmount, ct);
 
         return monthlySum + Math.Round(yearlySum / 12m, 2);

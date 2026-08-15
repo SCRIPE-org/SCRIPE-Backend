@@ -32,6 +32,8 @@ public sealed class GetCertificationsQueryHandler
             request.Page,
             request.PageSize,
             request.Search,
+            request.SortBy,
+            request.SortDirection,
             ct);
 
         var dtos = _mapper.Map<List<CertificationListResponse>>(items);

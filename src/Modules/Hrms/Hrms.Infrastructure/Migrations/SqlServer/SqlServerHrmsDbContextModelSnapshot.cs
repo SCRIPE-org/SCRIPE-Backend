@@ -581,8 +581,8 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(200)")
                         .HasColumnName("FirstName");
 
-                    b.Property<string>("IdentityUserId")
-                        .HasColumnType("nvarchar(max)")
+                    b.Property<Guid?>("IdentityUserId")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("IdentityUserId");
 
                     b.Property<bool>("IsActive")

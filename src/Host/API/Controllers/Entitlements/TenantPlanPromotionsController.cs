@@ -4,6 +4,7 @@ using Entitlements.Application.Commands.TenantPlanPromotions.DeleteTenantPlanPro
 using Entitlements.Application.Commands.TenantPlanPromotions.UpdateTenantPlanPromotion;
 using Entitlements.Application.Queries.Promotions.GetTenantPlanPromotionById;
 using Entitlements.Application.Queries.Promotions.GetTenantPlanPromotions;
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
@@ -55,30 +56,35 @@ public class TenantPlanPromotionsController : ControllerBase
     [HttpGet]
     [PermissionRequired("tenant_plan_promotions.view")]
     [ProducesResponseType(typeof(PagedResult<TenantPlanPromotionListResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> GetAll(
         [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null, CancellationToken ct = default)
     {
         var query = new GetTenantPlanPromotionsQuery(GetEncryptedTenantId(), page, Math.Min(pageSize, 100), search);
         var result = await _mediator.Send(query, ct);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Get a promotion by ID.</summary>
     [HttpGet("{id}")]
     [PermissionRequired("tenant_plan_promotions.view")]
     [ProducesResponseType(typeof(TenantPlanPromotionResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetById(string id, CancellationToken ct = default)
     {
         var query = new GetTenantPlanPromotionByIdQuery(id, GetEncryptedTenantId());
         var result = await _mediator.Send(query, ct);
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Create a new promotion.</summary>
     [HttpPost]
     [PermissionRequired("tenant_plan_promotions.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Create(
         [FromBody] CreateTenantPlanPromotionRequest request, CancellationToken ct = default)
     {
@@ -93,9 +99,7 @@ public class TenantPlanPromotionsController : ControllerBase
         var result = await _mediator.Send(command, ct);
 
         if (!result.IsSuccess)
-            return result.Error.Type == ErrorType.Conflict
-                ? Conflict(new { error = result.Error.Message })
-                : BadRequest(new { error = result.Error.Message });
+            return this.ErrorResult(result.Error);
 
         return Created($"/api/v1/tenant-plan-promotions/{result.Value}", new { id = result.Value });
     }
@@ -104,6 +108,9 @@ public class TenantPlanPromotionsController : ControllerBase
     [HttpPut("{id}")]
     [PermissionRequired("tenant_plan_promotions.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Update(
         string id, [FromBody] UpdateTenantPlanPromotionRequest request, CancellationToken ct = default)
     {
@@ -117,12 +124,7 @@ public class TenantPlanPromotionsController : ControllerBase
         var result = await _mediator.Send(command, ct);
 
         if (!result.IsSuccess)
-            return result.Error.Type switch
-            {
-                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
 
         return NoContent();
     }
@@ -131,17 +133,14 @@ public class TenantPlanPromotionsController : ControllerBase
     [HttpDelete("{id}")]
     [PermissionRequired("tenant_plan_promotions.delete")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(string id, CancellationToken ct = default)
     {
         var command = new DeleteTenantPlanPromotionCommand(id, GetEncryptedTenantId());
         var result = await _mediator.Send(command, ct);
 
         if (!result.IsSuccess)
-            return result.Error.Type switch
-            {
-                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
+            return this.ErrorResult(result.Error);
 
         return NoContent();
     }
@@ -154,6 +153,7 @@ public class TenantPlanPromotionsController : ControllerBase
     [EnableRateLimiting("Login")] // Extra rate limiting for promo validation
     [AllowAnonymous] // Override AdminOnly for this endpoint — accessible to end-users
     [ProducesResponseType(typeof(TenantPlanPromotionResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> ValidateCode(
         [FromBody] ValidatePromotionCodeRequest request, CancellationToken ct = default)
@@ -161,6 +161,6 @@ public class TenantPlanPromotionsController : ControllerBase
         var command = new ValidateTenantPromotionCodeCommand(
             GetEncryptedTenantId(), request.Code, request.TenantPlanId);
         var result = await _mediator.Send(command, ct);
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }

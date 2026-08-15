@@ -6,6 +6,7 @@ using NSubstitute;
 using PartyKernel.Application.Commands;
 using PartyKernel.Application.Abstractions;
 using PartyKernel.Domain.Entities;
+using PartyKernel.Domain.Enums;
 using PartyKernel.Domain.Interfaces;
 
 namespace PartyKernel.Application.Tests.Commands;
@@ -15,6 +16,7 @@ using Entity = PartyKernel.Domain.Entities.PartyOrganization;
 public sealed class UpdatePartyOrganizationCommandHandlerTests
 {
     private readonly IPartyOrganizationRepository _repository = Substitute.For<IPartyOrganizationRepository>();
+    private readonly IPartyRepository _partyRepository = Substitute.For<IPartyRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IPartyKernelUnitOfWork _unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
@@ -22,7 +24,7 @@ public sealed class UpdatePartyOrganizationCommandHandlerTests
 
     public UpdatePartyOrganizationCommandHandlerTests()
     {
-        _handler = new UpdatePartyOrganizationCommandHandler(_repository, _idEncryption, _unitOfWork, _l);
+        _handler = new UpdatePartyOrganizationCommandHandler(_repository, _partyRepository, _idEncryption, _unitOfWork, _l);
     }
 
     [Fact]
@@ -30,10 +32,12 @@ public sealed class UpdatePartyOrganizationCommandHandlerTests
     {
         var id = Guid.NewGuid();
         var existing = new Entity { Id = id, PartyId = Guid.NewGuid(), LegalName = "Old Legal Name", TaxId = "EG-0000000" };
-        _idEncryption.Decrypt("encrypted-id").Returns(id);
+        _idEncryption.TryDecrypt("encrypted-id").Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
 
         var newPartyId = Guid.NewGuid();
+        _partyRepository.GetByIdAsync(newPartyId, Arg.Any<CancellationToken>())
+            .Returns(new Party { Id = newPartyId, Type = PartyType.Organization });
         var command = new UpdatePartyOrganizationCommand("encrypted-id", newPartyId, "Sahara Sports Complex LLC", "EG-4471928");
 
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -48,7 +52,7 @@ public sealed class UpdatePartyOrganizationCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnNotFound_WhenIdIsInvalid()
     {
-        _idEncryption.Decrypt("bad-id").Returns(Guid.Empty);
+        _idEncryption.TryDecrypt("bad-id").Returns(Guid.Empty);
         var command = new UpdatePartyOrganizationCommand("bad-id", Guid.NewGuid(), "Sahara Sports Complex LLC", "EG-4471928");
 
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -62,7 +66,7 @@ public sealed class UpdatePartyOrganizationCommandHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenEntityDoesNotExist()
     {
         var id = Guid.NewGuid();
-        _idEncryption.Decrypt("encrypted-id").Returns(id);
+        _idEncryption.TryDecrypt("encrypted-id").Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
         var command = new UpdatePartyOrganizationCommand("encrypted-id", Guid.NewGuid(), "Sahara Sports Complex LLC", "EG-4471928");
@@ -71,6 +75,68 @@ public sealed class UpdatePartyOrganizationCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnNotFound_WhenPartyDoesNotExist()
+    {
+        // Arrange -- recovery: PartyId was previously assigned with zero existence/tenant check.
+        var id = Guid.NewGuid();
+        var existing = new Entity { Id = id };
+        _idEncryption.TryDecrypt("encrypted-id").Returns(id);
+        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
+        _l.NotFound(Arg.Any<string>()).Returns("Not found");
+
+        var command = new UpdatePartyOrganizationCommand("encrypted-id", Guid.NewGuid(), "Sahara Sports Complex LLC", "EG-4471928");
+        _partyRepository.GetByIdAsync(command.PartyId, Arg.Any<CancellationToken>()).Returns((Party?)null);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnValidationError_WhenPartyTypeIsNotOrganization()
+    {
+        var id = Guid.NewGuid();
+        var existing = new Entity { Id = id, PartyId = Guid.NewGuid(), LegalName = "Old Legal Name" };
+        _idEncryption.TryDecrypt("encrypted-id").Returns(id);
+        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
+
+        var newPartyId = Guid.NewGuid();
+        _partyRepository.GetByIdAsync(newPartyId, Arg.Any<CancellationToken>())
+            .Returns(new Party { Id = newPartyId, Type = PartyType.Person });
+        var command = new UpdatePartyOrganizationCommand("encrypted-id", newPartyId, "Sahara Sports Complex LLC", "EG-4471928");
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnConflict_WhenReassignedPartyAlreadyHasAnotherOrganizationRecord()
+    {
+        var id = Guid.NewGuid();
+        var existing = new Entity { Id = id, PartyId = Guid.NewGuid(), LegalName = "Old Legal Name" };
+        _idEncryption.TryDecrypt("encrypted-id").Returns(id);
+        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
+
+        var newPartyId = Guid.NewGuid();
+        _partyRepository.GetByIdAsync(newPartyId, Arg.Any<CancellationToken>())
+            .Returns(new Party { Id = newPartyId, Type = PartyType.Organization });
+        _repository.PartyIdExistsAsync(newPartyId, id, Arg.Any<CancellationToken>()).Returns(true);
+        _l.AlreadyExists(Arg.Any<string>()).Returns("Already exists");
+        var command = new UpdatePartyOrganizationCommand("encrypted-id", newPartyId, "Sahara Sports Complex LLC", "EG-4471928");
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.AlreadyExists);
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

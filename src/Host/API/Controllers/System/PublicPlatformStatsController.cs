@@ -1,3 +1,4 @@
+using API.Extensions;
 using Identity.Application.Queries.Public;
 using Asp.Versioning;
 using Core.Infrastructure.Architecture;
@@ -42,6 +43,6 @@ public class PublicPlatformStatsController : ControllerBase
         var result = await _mediator.Send(new GetPublicPlatformStatsQuery(), ct);
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 }

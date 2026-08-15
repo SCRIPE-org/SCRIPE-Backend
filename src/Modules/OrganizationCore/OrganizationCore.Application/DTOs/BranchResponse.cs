@@ -6,7 +6,7 @@ namespace OrganizationCore.Application.DTOs;
 public sealed record BranchResponse(
 string Id,
 string Name,
-Guid BusinessUnitId,
+string BusinessUnitId,
 string? TimeZone,
 DateTime CreatedAt,
 DateTime? ModifiedAt

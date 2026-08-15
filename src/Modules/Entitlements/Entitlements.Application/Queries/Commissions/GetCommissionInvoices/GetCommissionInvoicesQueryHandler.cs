@@ -1,4 +1,5 @@
 using Entitlements.Application.Queries.Commissions.GetCommissionInvoices;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
 using Core.Domain.Enums;
@@ -15,10 +16,14 @@ namespace Entitlements.Application.Queries.Commissions.GetCommissionInvoices;
 public sealed class GetCommissionInvoicesQueryHandler : IRequestHandler<GetCommissionInvoicesQuery, Result<PagedResult<CommissionInvoiceResponse>>>
 {
     private readonly ICommissionInvoiceRepository _repository;
+    private readonly IIdEncryptionService _idEncryption;
 
-    public GetCommissionInvoicesQueryHandler(ICommissionInvoiceRepository repository)
+    public GetCommissionInvoicesQueryHandler(
+        ICommissionInvoiceRepository repository,
+        IIdEncryptionService idEncryption)
     {
         _repository = repository;
+        _idEncryption = idEncryption;
     }
 
     public async Task<Result<PagedResult<CommissionInvoiceResponse>>> Handle(GetCommissionInvoicesQuery request, CancellationToken ct)
@@ -36,8 +41,8 @@ public sealed class GetCommissionInvoicesQueryHandler : IRequestHandler<GetCommi
             ct);
 
         var dtos = items.Select(x => new CommissionInvoiceResponse(
-            x.Id,
-            x.TenantId,
+            _idEncryption.Encrypt(x.Id),
+            _idEncryption.Encrypt(x.TenantId),
             x.InvoiceNumber,
             x.PeriodStart,
             x.PeriodEnd,

@@ -6,6 +6,8 @@ using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -54,24 +56,54 @@ public sealed class AdminVerifyResetOtpCommandHandler
         CancellationToken ct
     )
     {
-        // Peek at OTP validity WITHOUT consuming it.
-        // The OTP is consumed in the final AdminResetPasswordWithOtpCommand step.
-        var otpResult = await _otpService.PeekOtpAsync(
-            request.Email,
-            request.Code,
-            OtpPurpose.PasswordReset,
-            ct
-        );
-
-        if (!otpResult.IsValid)
-        {
-            return Result.Failure<AdminVerifyOtpResponse>(
-                Error.Validation(ErrorCodes.OtpInvalidOrExpired, _l["otp.invalidOrExpired"])
-            );
-        }
+        // request.Code carries either credential AdminRequestPasswordResetCommandHandler issued:
+        //   - "otp" method        → the shared 6-digit numeric OtpPurpose.PasswordReset code.
+        //   - "magic-link" method → a 43-char URL-safe base64 token, whose SHA256 hash is stored
+        //     on Admin.PasswordResetTokenHash. There is no OtpCode row for this method, so the
+        //     shared OTP peek below always fails it — branch on shape first (OTP codes are always
+        //     short and all-digit; the token never is), mirroring
+        //     AdminResetPasswordWithOtpCommandHandler's identical branch.
+        var looksLikeToken = request.Code.Length > 12 || !request.Code.All(char.IsDigit);
 
         // Find all admin records with this email across all tenants
         var admins = await _adminRepository.FindByEmailAcrossTenantsAsync(request.Email, ct);
+
+        if (looksLikeToken)
+        {
+            var tokenHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(request.Code)));
+            var now = DateTime.UtcNow;
+            // Peek only — do not clear the token here. It is consumed in step 3
+            // (AdminResetPasswordWithOtpCommand), same contract the OTP path already has.
+            var hasValidToken = admins.Any(a =>
+                a.PasswordResetTokenHash == tokenHash
+                && a.PasswordResetTokenExpiry.HasValue
+                && a.PasswordResetTokenExpiry.Value > now);
+
+            if (!hasValidToken)
+            {
+                return Result.Failure<AdminVerifyOtpResponse>(
+                    Error.Validation(ErrorCodes.OtpInvalidOrExpired, _l["otp.invalidOrExpired"])
+                );
+            }
+        }
+        else
+        {
+            // Peek at OTP validity WITHOUT consuming it.
+            // The OTP is consumed in the final AdminResetPasswordWithOtpCommand step.
+            var otpResult = await _otpService.PeekOtpAsync(
+                request.Email,
+                request.Code,
+                OtpPurpose.PasswordReset,
+                ct
+            );
+
+            if (!otpResult.IsValid)
+            {
+                return Result.Failure<AdminVerifyOtpResponse>(
+                    Error.Validation(ErrorCodes.OtpInvalidOrExpired, _l["otp.invalidOrExpired"])
+                );
+            }
+        }
 
         if (admins.Count == 0)
         {

@@ -1,4 +1,5 @@
 using AstraFlow.Mediator;
+using API.Extensions;
 using API.Filters;
 using Asp.Versioning;
 using Core.Infrastructure.Architecture;
@@ -52,7 +53,7 @@ public class SignupCheckoutController : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(result.Error);
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -69,7 +70,7 @@ public class SignupCheckoutController : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : NotFound(result.Error);
+            : this.ErrorResult(result.Error);
     }
 }
 

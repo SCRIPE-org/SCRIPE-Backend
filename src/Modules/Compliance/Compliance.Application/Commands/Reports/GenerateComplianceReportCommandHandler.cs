@@ -23,47 +23,57 @@ public sealed class GenerateComplianceReportCommandHandler(
         CancellationToken ct
     )
     {
-        // Enforce Compliance.Reports.MaxPerMonth quota check
-        var maxReports = await featureChecker.GetLimitAsync(
-            request.TenantId,
-            "Compliance.Reports.MaxPerMonth",
-            ct
-        );
-        if (maxReports == 0)
+        // Per-tenant quota only applies when there IS a tenant: a platform/system principal (no
+        // TenantId -- only reachable here as a genuine platform-level caller, since the
+        // feature-check pipeline behavior rejects any other no-tenant caller) is generating a
+        // GLOBAL report, not consuming any one tenant's quota, so Compliance.Reports.MaxPerMonth
+        // doesn't apply to it at all -- mirrors CreateRetentionPolicyCommandHandler. Previously
+        // this checked the quota against request.TenantId directly (with no no-tenant guard at
+        // all), and the controller coalesced a no-tenant caller to Guid.Empty before that -- so
+        // with the default limit of 0, every global report generation was rejected outright.
+        if (request.TenantId is { } tenantId)
         {
-            return Result.Failure<string>(
-                Error.Validation(
-                    ErrorCodes.QuotaExceeded,
-                    "Compliance reports are unavailable under your current edition."
-                )
-            );
-        }
-
-        if (maxReports != -1)
-        {
-            var startOfMonth = new DateTime(
-                DateTime.UtcNow.Year,
-                DateTime.UtcNow.Month,
-                1,
-                0,
-                0,
-                0,
-                DateTimeKind.Utc
-            );
-            var currentCount = await reportRepo.CountAsync(
-                r =>
-                    r.TenantId == request.TenantId && r.GeneratedAt >= startOfMonth && !r.IsDeleted,
+            var maxReports = await featureChecker.GetLimitAsync(
+                tenantId,
+                "Compliance.Reports.MaxPerMonth",
                 ct
             );
-
-            if (currentCount >= maxReports)
+            if (maxReports == 0)
             {
                 return Result.Failure<string>(
                     Error.Validation(
                         ErrorCodes.QuotaExceeded,
-                        $"Monthly compliance reports generation limit reached ({maxReports})."
+                        "Compliance reports are unavailable under your current edition."
                     )
                 );
+            }
+
+            if (maxReports != -1)
+            {
+                var startOfMonth = new DateTime(
+                    DateTime.UtcNow.Year,
+                    DateTime.UtcNow.Month,
+                    1,
+                    0,
+                    0,
+                    0,
+                    DateTimeKind.Utc
+                );
+                var currentCount = await reportRepo.CountAsync(
+                    r =>
+                        r.TenantId == tenantId && r.GeneratedAt >= startOfMonth && !r.IsDeleted,
+                    ct
+                );
+
+                if (currentCount >= maxReports)
+                {
+                    return Result.Failure<string>(
+                        Error.Validation(
+                            ErrorCodes.QuotaExceeded,
+                            $"Monthly compliance reports generation limit reached ({maxReports})."
+                        )
+                    );
+                }
             }
         }
         RegulationProfile? regulation = null;

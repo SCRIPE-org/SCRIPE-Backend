@@ -16,6 +16,7 @@
     "sourceModuleRequired": "الوحدة المصدر مطلوبة.",
     "unknownEntityType": "'{key}' ليس نوع كيان مسجل.",
     "invalidDateRange": "يجب ألا يكون تاريخ 'من' بعد تاريخ 'إلى'.",
+    "dateRangeTooLarge": "يجب ألا يتجاوز النطاق الزمني 366 يومًا.",
     "tenantContextRequired": "يلزم توفر سياق مستأجر لتسجيل حدث تحليلات."
   }
 }

@@ -20,7 +20,9 @@ public sealed class SetPluginDataCommandHandler(
     public async Task<Result> Handle(SetPluginDataCommand request, CancellationToken ct)
     {
         var installation = await installationRepo.GetByIdAsync(request.InstallationId, ct);
-        if (installation is null || installation.TenantId != request.TenantId)
+        if (installation is null
+            || installation.TenantId != request.TenantId
+            || installation.Id != request.CallerInstallationId)
             return Result.Failure(Error.NotFound("Plugin installation not found"));
 
         var existing = await dataStoreRepo.GetAsync(request.InstallationId, request.Namespace, request.Key, ct);

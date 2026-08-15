@@ -127,6 +127,18 @@ public sealed class AssignPermissionsToRoleCommandHandler
                 );
             }
 
+            // PlatformOnly permissions are NEVER grantable to a tenant-scoped role --
+            // same invariant TenantPermissionManager already enforces on its own two
+            // grant paths (module/feature sync, bundle sync). This manual assignment
+            // endpoint is a third path into RolePermission and didn't re-apply it.
+            if (permission.PlatformOnly && role.TenantId.HasValue)
+            {
+                return Error.Forbidden(
+                    ErrorCodes.PermissionEscalation,
+                    _l["role.platformOnlyPermissionOnTenantRole", new { permission = permissionCode }]
+                );
+            }
+
             validAssignments.Add(
                 (
                     permissionId,

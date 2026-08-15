@@ -28,6 +28,13 @@ public class DeveloperProfile : AuditableEntity<Guid>
     /// <summary>Stripe Connect account ID for receiving marketplace payouts.</summary>
     public string StripeConnectAccountId { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Per-developer commission rate override (0.00-1.00), for an individually-negotiated
+    /// deal. Null = use the edition-level or platform-global default rate. See
+    /// <see cref="MarketplaceCommissionSettings"/> for the full resolution chain.
+    /// </summary>
+    public decimal? CommissionRateOverride { get; set; }
+
     // ── Navigation Properties ──
 
     /// <summary>All app listings published by this developer.</summary>

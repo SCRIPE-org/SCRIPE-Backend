@@ -1,6 +1,7 @@
 using Entitlements.Application.Commands.Leads.SubmitContactSalesLead;
 using Entitlements.Application.Queries.Editions.GetSignupRecommendation;
 using Asp.Versioning;
+using API.Extensions;
 using API.Filters;
 using API.Middleware;
 using Core.Application.Abstractions;
@@ -174,7 +175,6 @@ public class SelfServiceSignupController : ControllerBase
     [AllowAnonymous]
     [EnableRateLimiting("Login")]
     [ProducesResponseType(typeof(SignupOtpVerificationResult), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> VerifyOtp(
         [FromBody] VerifySignupOtpRequest body,
         CancellationToken ct)
@@ -184,7 +184,7 @@ public class SelfServiceSignupController : ControllerBase
             ct);
 
         if (!result.IsSuccess)
-            return BadRequest(result.Error);
+            return this.ErrorResult(result.Error);
 
         return Ok(result.Value);
     }
@@ -221,13 +221,16 @@ public class SelfServiceSignupController : ControllerBase
     ///                 Returns { mode: "checkout", checkoutUrl, signupRef }
     ///                 On Phase-2 failure the Phase-1 tenant is compensated (soft-deleted).
     ///
-    /// Contact-sales:  Returns 400 — must use POST /contact-sales instead.
+    /// Contact-sales:  Returns 422 — must use POST /contact-sales instead.
     /// </summary>
     [HttpPost("register")]
     [AllowAnonymous]
     [EnableRateLimiting("signup")]
     [ProducesResponseType(typeof(SelfServiceSignupResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> Register(
         [FromBody] SelfServiceSignupRequest body,
         CancellationToken ct)
@@ -244,15 +247,22 @@ public class SelfServiceSignupController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            if (result.Error.Code == "contact_sales_required")
-            {
-                return BadRequest(new { error = "contact_sales_required", message = result.Error.Message });
-            }
+            // checkout_init_failed is deliberately NOT routed through the generic ErrorResult
+            // mapping: it reports a downstream Stripe outage as 503 — a status the shared
+            // Error/ErrorType model has no slot for (Error.Problem is ErrorType.Failure, which
+            // ErrorResultExtensions/ErrorResponse.FromError maps to 500, not 503).
+            //
+            // contact_sales_required (ErrorType.Validation -> 422 via the generic mapping) has
+            // been migrated below. Verified against SCRIPE-Frontend (src/modules/shared/auth/
+            // signup): no code reads the literal "contact_sales_required" or "checkout_init_failed"
+            // error strings — useSignupProvisioning.ts's register()/changePlan() catch blocks only
+            // read err.message, and the contact-sales UI step is chosen pre-emptively from
+            // edition.checkoutMode at plan-selection time, never from this endpoint's rejection.
             if (result.Error.Code == "checkout_init_failed")
             {
                 return StatusCode(StatusCodes.Status503ServiceUnavailable, new { error = "checkout_init_failed", message = result.Error.Message });
             }
-            return BadRequest(result.Error);
+            return this.ErrorResult(result.Error);
         }
 
         return Ok(result.Value);
@@ -288,8 +298,9 @@ public class SelfServiceSignupController : ControllerBase
     [AllowAnonymous]
     [EnableRateLimiting("signup")]
     [ProducesResponseType(typeof(SignupCompleteResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> CompleteSession(
         [FromBody] CompleteSignupSessionRequest body,
         CancellationToken ct)
@@ -301,9 +312,9 @@ public class SelfServiceSignupController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            if (result.Error.Code == "already_consumed")
-                return Conflict(result.Error);
-            return BadRequest(result.Error);
+            // "already_consumed" is Error.Conflict in the handler, which ErrorResult already
+            // maps to 409 — the old special case was redundant with the generic mapping.
+            return this.ErrorResult(result.Error);
         }
 
         return Ok(result.Value);
@@ -317,14 +328,14 @@ public class SelfServiceSignupController : ControllerBase
     [AllowAnonymous]
     [EnableRateLimiting("signup")]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Abandon(
         [FromBody] AbandonSignupSessionRequest body,
         CancellationToken ct)
     {
         var result = await _mediator.Send(new AbandonSignupSessionCommand(body.SignupRef), ct);
         if (!result.IsSuccess)
-            return BadRequest(result.Error);
+            return this.ErrorResult(result.Error);
         return Ok(new { success = true });
     }
 
@@ -375,7 +386,9 @@ public class SelfServiceSignupController : ControllerBase
     [AllowAnonymous]
     [EnableRateLimiting("signup")]
     [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> ChangePlan(
         [FromBody] ChangePlanRequest body,
@@ -395,11 +408,13 @@ public class SelfServiceSignupController : ControllerBase
 
         if (!result.IsSuccess)
         {
+            // checkout_init_failed reports a downstream Stripe outage as 503 — a status the
+            // shared Error/ErrorType model has no slot for (ErrorType.Failure maps to 500).
             if (result.Error.Code == "checkout_init_failed")
             {
                 return StatusCode(StatusCodes.Status503ServiceUnavailable, new { error = "checkout_init_failed", message = result.Error.Message });
             }
-            return BadRequest(result.Error);
+            return this.ErrorResult(result.Error);
         }
 
         return Ok(new { checkoutUrl = result.Value.CheckoutUrl });
@@ -417,7 +432,7 @@ public class SelfServiceSignupController : ControllerBase
     [AllowAnonymous]
     [EnableRateLimiting("Login")]
     [ProducesResponseType(typeof(SubmitContactSalesLeadResult), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> ContactSales(
         [FromBody] ContactSalesRequest body,
@@ -438,9 +453,11 @@ public class SelfServiceSignupController : ControllerBase
 
         if (!result.IsSuccess)
         {
+            // daily_cap_exceeded is a rate limit (429) — a status the shared Error/ErrorType
+            // model has no slot for, so it's kept as a hand-rolled special case.
             if (result.Error.Code == "daily_cap_exceeded")
                 return StatusCode(StatusCodes.Status429TooManyRequests, result.Error);
-            return BadRequest(result.Error);
+            return this.ErrorResult(result.Error);
         }
 
         return Ok(result.Value);
@@ -481,7 +498,7 @@ public class SelfServiceSignupController : ControllerBase
             ct);
 
         if (!result.IsSuccess)
-            return BadRequest(result.Error);
+            return this.ErrorResult(result.Error);
 
         return Ok(result.Value);
     }

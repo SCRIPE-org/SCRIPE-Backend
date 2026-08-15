@@ -23,8 +23,8 @@ public sealed class GetEntityTypesQueryHandlerTests
         var query = new GetEntityTypesQuery();
         var registeredItems = new List<EntityTypeItem>
         {
-            new("party.person", "PartyKernel", "Party Person", "الشخص"),
-            new("hrms.staff-member", "Hrms", "Staff Member", "الموظف")
+            new("party.person", "PartyKernel", "Party Person", "الشخص", "party-people"),
+            new("hrms.staff-member", "Hrms", "Staff Member", "الموظف", "staff-members")
         };
 
         _registry.GetAll().Returns(registeredItems);

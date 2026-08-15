@@ -78,4 +78,15 @@ public class CustomFieldRepository : Repository<Entity, Guid>, ICustomFieldRepos
                     && (!excludeId.HasValue || e.Id != excludeId.Value),
                 ct);
     }
+
+    public async Task<IReadOnlyList<Entity>> GetActiveByEntityTypeAsync(
+        string entityTypeKey,
+        CancellationToken ct = default)
+    {
+        return await AsNoTracking()
+            .Where(e => e.EntityTypeKey == entityTypeKey && e.IsActive)
+            .OrderBy(e => e.SortOrder)
+            .ThenBy(e => e.Key)
+            .ToListAsync(ct);
+    }
 }

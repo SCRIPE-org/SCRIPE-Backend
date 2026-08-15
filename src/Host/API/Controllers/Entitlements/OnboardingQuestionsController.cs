@@ -1,3 +1,4 @@
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Authorization;
 using Core.Application.Common;
@@ -51,7 +52,7 @@ public class OnboardingQuestionsController : ControllerBase
         pageSize = Math.Min(pageSize, 100);
         var result = await _mediator.Send(
             new GetOnboardingQuestionsQuery(page, pageSize, search, categoryId, includeInactive), ct);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Get a single onboarding question with all answer options.</summary>
@@ -64,14 +65,15 @@ public class OnboardingQuestionsController : ControllerBase
         var result = await _mediator.Send(new GetOnboardingQuestionByIdQuery(id), ct);
         return result.IsSuccess
             ? Ok(result.Value)
-            : NotFound(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>Create a new onboarding question with answer options.</summary>
     [HttpPost]
     [PermissionRequired("onboarding_questions.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CreateQuestion(
         [FromBody] CreateOnboardingQuestionCommand command,
         CancellationToken ct = default)
@@ -79,15 +81,16 @@ public class OnboardingQuestionsController : ControllerBase
         var result = await _mediator.Send(command, ct);
         return result.IsSuccess
             ? Created($"/api/v1/onboarding/questions/{result.Value}", new { id = result.Value })
-            : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>Update an existing onboarding question and its answer options.</summary>
     [HttpPut("{id}")]
     [PermissionRequired("onboarding_questions.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> UpdateQuestion(
         string id,
         [FromBody] UpdateOnboardingQuestionCommand command,
@@ -97,25 +100,21 @@ public class OnboardingQuestionsController : ControllerBase
         var result = await _mediator.Send(commandWithId, ct);
         return result.IsSuccess
             ? NoContent()
-            : result.Error.Type == ErrorType.NotFound
-                ? NotFound(new { error = result.Error.Message })
-                : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>Soft-delete an onboarding question (blocked for system questions).</summary>
     [HttpDelete("{id}")]
     [PermissionRequired("onboarding_questions.delete")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> DeleteQuestion(string id, CancellationToken ct = default)
     {
         var result = await _mediator.Send(new DeleteOnboardingQuestionCommand(id), ct);
         return result.IsSuccess
             ? NoContent()
-            : result.Error.Type == ErrorType.NotFound
-                ? NotFound(new { error = result.Error.Message })
-                : BadRequest(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     // ── Answer Options ────────────────────────────────────────────────────────
@@ -130,12 +129,16 @@ public class OnboardingQuestionsController : ControllerBase
         var result = await _mediator.Send(new GetOnboardingQuestionByIdQuery(questionId), ct);
         return result.IsSuccess
             ? Ok(result.Value.Options)
-            : NotFound(new { error = result.Error.Message });
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>Create a new answer option under a question.</summary>
     [HttpPost("{questionId}/options")]
     [PermissionRequired("onboarding_questions.update")]
+    [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CreateOption(
         string questionId,
         [FromBody] CreateAnswerOptionRequest body,
@@ -154,11 +157,8 @@ public class OnboardingQuestionsController : ControllerBase
         ), ct);
 
         if (!result.IsSuccess)
-        {
-            return result.Error.Type == ErrorType.NotFound
-                ? NotFound(result.Error)
-                : BadRequest(result.Error);
-        }
+            return this.ErrorResult(result.Error);
+
         return Created($"/api/v1/onboarding/questions/{questionId}/options/{result.Value}",
             new { id = result.Value });
     }
@@ -166,6 +166,10 @@ public class OnboardingQuestionsController : ControllerBase
     /// <summary>Update an answer option.</summary>
     [HttpPut("{questionId}/options/{optionId}")]
     [PermissionRequired("onboarding_questions.update")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> UpdateOption(
         string questionId,
         string optionId,
@@ -186,17 +190,18 @@ public class OnboardingQuestionsController : ControllerBase
         ), ct);
 
         if (!result.IsSuccess)
-        {
-            return result.Error.Type == ErrorType.NotFound
-                ? NotFound(result.Error)
-                : BadRequest(result.Error);
-        }
+            return this.ErrorResult(result.Error);
+
         return NoContent();
     }
 
     /// <summary>Soft-delete an answer option.</summary>
     [HttpDelete("{questionId}/options/{optionId}")]
     [PermissionRequired("onboarding_questions.update")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> DeleteOption(
         string questionId,
         string optionId,
@@ -205,14 +210,16 @@ public class OnboardingQuestionsController : ControllerBase
         var result = await _mediator.Send(new DeleteAnswerOptionCommand(questionId, optionId), ct);
         return result.IsSuccess
             ? NoContent()
-            : result.Error.Type == ErrorType.NotFound
-                ? NotFound(result.Error)
-                : BadRequest(result.Error);
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>Reorder answer options within a question.</summary>
     [HttpPut("{questionId}/options/reorder")]
     [PermissionRequired("onboarding_questions.update")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> ReorderOptions(
         string questionId,
         [FromBody] ReorderOptionsRequest body,
@@ -220,12 +227,15 @@ public class OnboardingQuestionsController : ControllerBase
     {
         var result = await _mediator.Send(
             new ReorderAnswerOptionsCommand(questionId, body.OrderedOptionIds), ct);
-        return result.IsSuccess ? NoContent() : BadRequest(result.Error);
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>Replace all visibility conditions on an answer option.</summary>
     [HttpPut("{questionId}/options/{optionId}/conditions")]
     [PermissionRequired("onboarding_questions.update")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UpdateOptionConditions(
         string optionId,
         [FromBody] UpdateConditionsRequest body,
@@ -244,11 +254,8 @@ public class OnboardingQuestionsController : ControllerBase
             ), ct);
 
         if (!result.IsSuccess)
-        {
-            return result.Error.Type == ErrorType.NotFound
-                ? NotFound(result.Error)
-                : BadRequest(result.Error);
-        }
+            return this.ErrorResult(result.Error);
+
         return NoContent();
     }
 }

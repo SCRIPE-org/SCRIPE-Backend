@@ -4,6 +4,7 @@ using Marketplace.Domain.Enums;
 using Marketplace.Domain.Events;
 using Marketplace.Domain.Interfaces;
 using AstraFlow.Mediator;
+using Microsoft.Extensions.Logging;
 
 namespace Marketplace.Application.Commands;
 
@@ -15,15 +16,26 @@ namespace Marketplace.Application.Commands;
 /// Handles payout processing for a specific <see cref="Marketplace.Domain.Entities.DeveloperPayout"/>.
 ///
 /// Business Rules:
-///   - Only Pending payouts can be processed (prevents double-processing).
+///   - Only Pending payouts can be processed here (prevents double-processing). The initial
+///     in-memory Status check is followed by a conditional Pending → Processing update
+///     guarded by <see cref="Marketplace.Domain.Entities.DeveloperPayout.ConcurrencyStamp"/>:
+///     if another request already claimed the payout, the write affects zero rows and EF Core
+///     raises a DbUpdateConcurrencyException (matched by type name, since the Application layer
+///     intentionally has no compile-time reference to EF Core), and this handler reports a
+///     conflict instead of letting both callers race the payout through to Paid. See
+///     <see cref="PayoutSettlementExecutor"/> for the shared claim/settle mechanism.
 ///   - Sets status to Processing immediately, then Paid upon completion.
 ///   - Stores the ExternalReference (bank transfer ID / Stripe transfer ID) for reconciliation.
 ///   - On failure, transitions to Failed with error details rather than throwing.
+///   - A payout that lands on Failed is NOT retryable through this command — use
+///     <see cref="RetryFailedPayoutCommand"/>, which re-enters the same concurrency-safe
+///     claim/settle path starting from Failed instead of Pending.
 /// </summary>
 public sealed class ProcessPayoutCommandHandler(
     IDeveloperPayoutRepository payoutRepo,
     IMarketplaceUnitOfWork uow,
-    IDomainEventPublisher eventPublisher
+    IDomainEventPublisher eventPublisher,
+    ILogger<ProcessPayoutCommandHandler> logger
 ) : IRequestHandler<ProcessPayoutCommand, Result<bool>>
 {
     /// <summary>
@@ -37,24 +49,15 @@ public sealed class ProcessPayoutCommandHandler(
             return Result.Failure<bool>(Error.NotFound($"Payout {request.PayoutId} not found"));
 
         if (payout.Status != PayoutStatus.Pending)
-            return Result.Failure<bool>(Error.Validation($"Payout is not in Pending state (current: {payout.Status})"));
+        {
+            var hint = payout.Status == PayoutStatus.Failed
+                ? " Failed payouts can be retried via the retry payout action."
+                : string.Empty;
+            return Result.Failure<bool>(Error.Validation(
+                $"Payout is not in Pending state (current: {payout.Status}).{hint}"));
+        }
 
-        // Transition: Pending → Processing → Paid
-        payout.Status = PayoutStatus.Processing;
-        if (!string.IsNullOrWhiteSpace(request.ExternalReference))
-            payout.StripeTransferId = request.ExternalReference;
-
-        payoutRepo.Update(payout);
-        await uow.SaveChangesAsync(ct);
-
-        // In a real implementation this would call Stripe API, then set Paid/Failed.
-        // Here we simulate immediate success (extend with background job for real Stripe integration).
-        payout.Status = PayoutStatus.Paid;
-        payoutRepo.Update(payout);
-        await uow.SaveChangesAsync(ct);
-
-        await eventPublisher.PublishAsync(new PayoutProcessedEvent(payout.Id, payout.DeveloperProfileId, payout.Amount), ct);
-
-        return Result.Success(true);
+        return await PayoutSettlementExecutor.ClaimAndSettleAsync(
+            payout, request.ExternalReference, payoutRepo, uow, eventPublisher, logger, ct);
     }
 }

@@ -27,50 +27,62 @@ public sealed class CreateRetentionPolicyCommandHandler(
         var regulations = await regulationRepo.GetAllActiveAsync(cancellationToken);
         var defaultRegId = regulations.FirstOrDefault()?.Id ?? Guid.Empty;
 
-        // Enforce Compliance.Regulations.MaxPerTenant quota check
-        var maxRegulations = await featureChecker.GetLimitAsync(
-            request.TenantId,
-            "Compliance.Regulations.MaxPerTenant",
-            cancellationToken
-        );
-        if (maxRegulations == 0)
+        // Per-tenant quota only applies when there IS a tenant: a platform/system principal (no
+        // TenantId -- only reachable here as a genuine platform-level caller, since the
+        // feature-check pipeline behavior already rejects any other no-tenant caller) is creating
+        // a GLOBAL template, not consuming any one tenant's quota, so
+        // Compliance.Regulations.MaxPerTenant doesn't apply to it at all -- mirrors
+        // CreateCustomFieldCommandHandler. Previously this coalesced the no-tenant case to a fake
+        // Guid.Empty "tenant" and checked the quota against THAT, so every no-tenant caller
+        // platform-wide shared one fake quota bucket of size 1: the first-ever global create
+        // succeeded, every subsequent one from any admin failed.
+        if (request.TenantId is { } tenantId)
         {
-            return Result.Failure<Guid>(
-                Error.Validation(
-                    ErrorCodes.QuotaExceeded,
-                    "Regulations are unavailable under your current edition."
-                )
-            );
-        }
-
-        if (maxRegulations != -1)
-        {
-            // Check if this regulation profile is already used in tenant's policies
-            var alreadyUsed = await repository.ExistsAsync(
-                x =>
-                    x.TenantId == request.TenantId
-                    && x.RegulationProfileId == defaultRegId
-                    && !x.IsDeleted,
+            // Enforce Compliance.Regulations.MaxPerTenant quota check
+            var maxRegulations = await featureChecker.GetLimitAsync(
+                tenantId,
+                "Compliance.Regulations.MaxPerTenant",
                 cancellationToken
             );
-
-            if (!alreadyUsed)
+            if (maxRegulations == 0)
             {
-                // Count distinct regulation profiles currently used by the tenant
-                var policies = await repository.FindAsync(
-                    x => x.TenantId == request.TenantId && !x.IsDeleted,
+                return Result.Failure<Guid>(
+                    Error.Validation(
+                        ErrorCodes.QuotaExceeded,
+                        "Regulations are unavailable under your current edition."
+                    )
+                );
+            }
+
+            if (maxRegulations != -1)
+            {
+                // Check if this regulation profile is already used in tenant's policies
+                var alreadyUsed = await repository.ExistsAsync(
+                    x =>
+                        x.TenantId == tenantId
+                        && x.RegulationProfileId == defaultRegId
+                        && !x.IsDeleted,
                     cancellationToken
                 );
-                var currentCount = policies.Select(x => x.RegulationProfileId).Distinct().Count();
 
-                if (currentCount >= maxRegulations)
+                if (!alreadyUsed)
                 {
-                    return Result.Failure<Guid>(
-                        Error.Validation(
-                            ErrorCodes.QuotaExceeded,
-                            $"Maximum regulation limit reached ({maxRegulations})."
-                        )
+                    // Count distinct regulation profiles currently used by the tenant
+                    var policies = await repository.FindAsync(
+                        x => x.TenantId == tenantId && !x.IsDeleted,
+                        cancellationToken
                     );
+                    var currentCount = policies.Select(x => x.RegulationProfileId).Distinct().Count();
+
+                    if (currentCount >= maxRegulations)
+                    {
+                        return Result.Failure<Guid>(
+                            Error.Validation(
+                                ErrorCodes.QuotaExceeded,
+                                $"Maximum regulation limit reached ({maxRegulations})."
+                            )
+                        );
+                    }
                 }
             }
         }

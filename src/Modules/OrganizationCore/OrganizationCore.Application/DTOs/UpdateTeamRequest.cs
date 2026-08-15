@@ -15,6 +15,6 @@ public sealed class UpdateTeamRequest
 
     [Required]
 
-    public Guid DepartmentId { get; set; }
+    public string DepartmentId { get; set; } = null!;
 
 }

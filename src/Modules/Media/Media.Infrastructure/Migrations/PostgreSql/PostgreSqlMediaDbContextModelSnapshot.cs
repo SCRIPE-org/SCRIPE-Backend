@@ -42,7 +42,7 @@ namespace Media.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_InboxMessages_ProcessedOn");
 
-                    b.ToTable("inbox_messages", null, t =>
+                    b.ToTable("inbox_messages", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -87,7 +87,7 @@ namespace Media.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("outbox_messages", null, t =>
+                    b.ToTable("outbox_messages", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -161,7 +161,7 @@ namespace Media.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("GrantedToUserId", "MediaFileId");
 
-                    b.ToTable("MediaAccessGrants", (string)null);
+                    b.ToTable("media_access_grants");
                 });
 
             modelBuilder.Entity("Media.Domain.Entities.MediaFile", b =>
@@ -246,7 +246,7 @@ namespace Media.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(1024)")
                         .HasColumnName("storage_path");
 
-                    b.Property<Guid>("TenantId")
+                    b.Property<Guid?>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
 
@@ -256,7 +256,7 @@ namespace Media.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("MediaFiles", (string)null);
+                    b.ToTable("media_files");
                 });
 
             modelBuilder.Entity("Media.Domain.Entities.MediaFolder", b =>
@@ -323,7 +323,7 @@ namespace Media.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("MediaFolders", (string)null);
+                    b.ToTable("media_folders");
                 });
 
             modelBuilder.Entity("Media.Domain.Entities.Medias", b =>
@@ -381,9 +381,15 @@ namespace Media.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(500)")
                         .HasColumnName("notes");
 
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.HasKey("Id");
 
-                    b.ToTable("Medias", (string)null);
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("medias");
                 });
 
             modelBuilder.Entity("Media.Domain.Entities.MediaAccessGrant", b =>

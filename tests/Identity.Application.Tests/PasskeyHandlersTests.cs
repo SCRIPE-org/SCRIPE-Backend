@@ -250,6 +250,77 @@ public sealed class PasskeyHandlersTests
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
+    /// <summary>
+    /// Regression test for SF-2: passkey login must not issue a session for an admin who has
+    /// 2FA enabled — the assertion only proves user presence (not user verification), so it
+    /// cannot stand in for the account's own second factor. Should return the same Requires2FA
+    /// challenge password/phone-OTP login return, while still persisting the signature-counter
+    /// and challenge-consumed updates (replay/clone protection).
+    /// </summary>
+    [Fact]
+    public async Task VerifyAuthentication_ShouldReturnRequires2FA_AndNotIssueTokens_WhenAdminHasTwoFactorEnabled()
+    {
+        var adminId = Guid.NewGuid();
+        var admin = new Admin
+        {
+            Id = adminId,
+            Username = "mfa-admin",
+            IsActive = true,
+            IsAccountActivated = true,
+            IsTwoFactorEnabled = true
+        };
+        var passkey = new AdminPasskey
+        {
+            Id = Guid.NewGuid(),
+            AdminId = adminId,
+            CredentialId = Convert.ToBase64String(new byte[] { 21, 22, 23 }),
+            PublicKey = Convert.ToBase64String(new byte[] { 24, 25, 26 }),
+            SignatureCounter = 0,
+            DeviceName = "YubiKey MFA"
+        };
+
+        _passkeyRepository.GetByCredentialIdAsync(passkey.CredentialId, Arg.Any<CancellationToken>()).Returns(passkey);
+        _adminRepository.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+
+        var challengeBytes = new byte[] { 27, 28, 29 };
+        var challengeString = Convert.ToBase64String(challengeBytes);
+        var challenge = new WebAuthnChallenge
+        {
+            Id = Guid.NewGuid(),
+            Challenge = challengeString,
+            CeremonyType = "authentication"
+        };
+
+        var clientDataJson = $"{{\"type\":\"webauthn.get\",\"challenge\":\"{challengeString.Replace('+', '-').Replace('/', '_').TrimEnd('=')}\"}}";
+        var clientDataJsonBase64 = Convert.ToBase64String(Encoding.UTF8.GetBytes(clientDataJson));
+
+        _challengeRepository.GetByChallengeAsync(challengeString, "authentication", Arg.Any<CancellationToken>()).Returns(challenge);
+
+        _webAuthnService.VerifyAssertionAsync(
+            Arg.Any<byte[]>(), Arg.Any<byte[]>(), Arg.Any<byte[]>(), 0, "YXV0aC1kYXRh", clientDataJsonBase64, "c2lnLTEyMw==")
+            .Returns((Convert.FromBase64String(passkey.CredentialId), 1u, (byte[]?)null));
+
+        var handler = new VerifyPasskeyAuthenticationHandler(
+            _adminRepository, _refreshTokenRepository, _passkeyRepository, _challengeRepository, _unitOfWork, _webAuthnService, _jwtService, _adminSecurityService, _permissionCache, _subscriptionStatusProvider, _auditService, _mapper, _localizer, Substitute.For<ILogger<VerifyPasskeyAuthenticationHandler>>(), _securityOptions);
+
+        var result = await handler.Handle(
+            new VerifyPasskeyAuthenticationCommand(passkey.CredentialId, "YXV0aC1kYXRh", clientDataJsonBase64, "c2lnLTEyMw==", null, null, "My Phone", "127.0.0.1"),
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Requires2FA.Should().BeTrue();
+        result.Value.AccessToken.Should().BeNull();
+        result.Value.RefreshToken.Should().BeNull();
+
+        // Clone/replay protection must still be persisted even though no session is issued.
+        passkey.SignatureCounter.Should().Be(1);
+        await _challengeRepository.Received(1).MarkAsUsedAsync(challenge.Id, Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+
+        await _refreshTokenRepository.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
+        await _adminRepository.DidNotReceiveWithAnyArgs().GetWithRolesAsync(default, default);
+    }
+
     [Fact]
     public async Task ListPasskeys_ShouldReturnPasskeys()
     {

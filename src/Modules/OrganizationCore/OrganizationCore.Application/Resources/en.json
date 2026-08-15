@@ -10,5 +10,11 @@
     "createSuccess": "{entity} created successfully",
     "updateSuccess": "{entity} updated successfully",
     "deleteSuccess": "{entity} deleted successfully"
+  },
+  "businessUnit": {
+    "compositionCycle": "This parent assignment would make the business unit its own ancestor."
+  },
+  "department": {
+    "compositionCycle": "This parent assignment would make the department its own ancestor."
   }
 }

@@ -43,9 +43,10 @@ public sealed class GetApiKeyChartDataQueryHandler
     public async Task<Result<IReadOnlyList<ApiKeyChartDataPoint>>> Handle(
         GetApiKeyChartDataQuery request, CancellationToken ct)
     {
-        var keyId = _idEncryption.Decrypt(request.KeyId);
-        if (keyId == Guid.Empty)
+        var decryptedKeyId = _idEncryption.TryDecrypt(request.KeyId);
+        if (decryptedKeyId is null || decryptedKeyId == Guid.Empty)
             return Result.Failure<IReadOnlyList<ApiKeyChartDataPoint>>(Error.NotFound("API key not found."));
+        var keyId = decryptedKeyId.Value;
 
         var key = await _keyRepo.GetByIdAsync(keyId, ct);
         if (key == null || key.TenantId != request.TenantId)

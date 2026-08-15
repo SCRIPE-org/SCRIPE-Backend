@@ -50,13 +50,15 @@ public sealed class GetBillingDashboardQueryHandler
         var now = DateTime.UtcNow;
         var thirtyDaysAgo = now.AddDays(-30);
 
-        // ── 1. SQL-level aggregate counts (SEC-02: no in-memory loading) ──
-        var activeCount = await _subscriptionRepo.CountActiveAsync(ct);
-        var trialCount = await _subscriptionRepo.CountTrialingAsync(ct);
-        var cancelledLast30Days = await _subscriptionRepo.CountCancelledSinceAsync(thirtyDaysAgo, ct);
+        // ── 1. SQL-level aggregate counts (SEC-02: no in-memory loading). This dashboard is
+        // deliberately platform-wide (no tenantId param on the query) — pass tenantId: null
+        // explicitly via the ct: named arg below. ──
+        var activeCount = await _subscriptionRepo.CountActiveAsync(ct: ct);
+        var trialCount = await _subscriptionRepo.CountTrialingAsync(ct: ct);
+        var cancelledLast30Days = await _subscriptionRepo.CountCancelledSinceAsync(thirtyDaysAgo, ct: ct);
 
         // ── 2. SQL-level MRR computation ──
-        var mrr = await _subscriptionRepo.ComputeMrrAsync(ct);
+        var mrr = await _subscriptionRepo.ComputeMrrAsync(ct: ct);
         var arr = Math.Round(mrr * 12m, 2);
 
         // ── 3. Churn Rate ──

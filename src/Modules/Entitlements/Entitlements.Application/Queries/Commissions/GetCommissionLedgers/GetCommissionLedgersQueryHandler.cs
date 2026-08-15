@@ -92,7 +92,7 @@ public sealed class GetCommissionLedgersQueryHandler
         return items.Select(c => new CommissionLedgerResponse(
             Id: c.Id,
             TenantId: c.TenantId,
-            UserSubscriptionId: c.UserSubscriptionId == Guid.Empty ? null : c.UserSubscriptionId,
+            UserSubscriptionId: c.UserSubscriptionId,
             PaymentTransactionId: null,          // PlatformCommission uses StripePaymentIntentId instead
             CommissionInvoiceId: null,           // Instant collection — never invoiced
             Gateway: PaymentGatewayType.StripeConnect,

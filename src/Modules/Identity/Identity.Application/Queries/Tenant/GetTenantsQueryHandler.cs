@@ -42,7 +42,7 @@ public sealed class GetTenantsQueryHandler
         Guid? parentId = null;
         if (!string.IsNullOrEmpty(request.ParentTenantId))
         {
-            parentId = _idEncryption.Decrypt(request.ParentTenantId);
+            parentId = _idEncryption.TryDecrypt(request.ParentTenantId);
         }
 
         // Get accessible tenant IDs based on user's scope

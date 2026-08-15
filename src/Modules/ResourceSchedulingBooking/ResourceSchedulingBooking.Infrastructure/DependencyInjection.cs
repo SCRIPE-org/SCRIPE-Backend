@@ -1,5 +1,6 @@
 using Core.Domain.Abstractions;
 using Core.Application.Abstractions.Seeding;
+using Core.Application.Idempotency;
 using Core.Infrastructure;
 using Core.Infrastructure.Architecture;
 using Core.Infrastructure.BackgroundJobs;
@@ -9,6 +10,7 @@ using ResourceSchedulingBooking.Application;
 using ResourceSchedulingBooking.Application.Abstractions;
 using ResourceSchedulingBooking.Domain.Interfaces;
 using ResourceSchedulingBooking.Infrastructure.BackgroundJobs;
+using ResourceSchedulingBooking.Infrastructure.Idempotency;
 using ResourceSchedulingBooking.Infrastructure.Providers;
 using ResourceSchedulingBooking.Infrastructure.Persistence;
 using ResourceSchedulingBooking.Infrastructure.Persistence.Repositories;
@@ -50,11 +52,34 @@ public static class DependencyInjection
 
         // Register repositories
         services.AddScoped<ISchedulableResourceRepository, SchedulableResourceRepository>();
+        services.AddScoped<IAvailabilityCalendarRepository, AvailabilityCalendarRepository>();
+        services.AddScoped<IAvailabilityWindowRepository, AvailabilityWindowRepository>();
+        services.AddScoped<IAvailabilityExceptionRepository, AvailabilityExceptionRepository>();
+        services.AddScoped<IBlackoutRepository, BlackoutRepository>();
+        services.AddScoped<IMaintenanceBlockRepository, MaintenanceBlockRepository>();
+
+        // Register repositories — Slice B booking lifecycle core
+        services.AddScoped<IReservationRepository, ReservationRepository>();
+        services.AddScoped<IBookingRequestRepository, BookingRequestRepository>();
+        services.AddScoped<IBookingHoldRepository, BookingHoldRepository>();
+        services.AddScoped<IResourceCapacityBucketRepository, ResourceCapacityBucketRepository>();
+        services.AddScoped<ICapacityLedgerEntryRepository, CapacityLedgerEntryRepository>();
+        services.AddScoped<IBookingStatusHistoryRepository, BookingStatusHistoryRepository>();
+        services.AddScoped<IBookingIdempotencyRecordRepository, BookingIdempotencyRecordRepository>();
+
+        // Register the module's persistence-backed idempotency store (D-09). Scoped (not
+        // singleton) because it depends on the scoped DbContext via the repository above.
+        services.AddScoped<IIdempotencyStore, PersistentBookingIdempotencyStore>();
 
         // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)
         services.AddScoped<ResourceSchedulingBookingSoftDeleteCleanupJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
             sp.GetRequiredService<ResourceSchedulingBookingSoftDeleteCleanupJob>());
+
+        // Register hold-expiry background job (T08 — Decision Register D-24/D-22/D-01; IAutoRegisteredJob — auto-discovered by all providers)
+        services.AddScoped<BookingHoldExpiryJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<BookingHoldExpiryJob>());
 
         // Register module in the Module Registry
         services.AddSingleton<IModuleRegistration>(new ResourceSchedulingBookingModuleRegistration());

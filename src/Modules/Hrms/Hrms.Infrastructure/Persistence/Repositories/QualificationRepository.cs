@@ -20,8 +20,16 @@ public class QualificationRepository : Repository<Qualification, Guid>, IQualifi
           int page,
           int pageSize,
           string? search = null,
+          string? sortBy = null,
+          string? sortDirection = null,
           CancellationToken ct = default)
     {
+        // Clamp paging before Skip/Take. The controller only caps the upper bound of
+        // pageSize; an unclamped page<=0 (negative OFFSET) or pageSize<=0 (invalid Take)
+        // is rejected by SQL Server/PostgreSQL/Oracle and would surface as a 500.
+        if (page < 1) page = 1;
+        if (pageSize < 1) pageSize = 1;
+
         var query = AsNoTracking().Where(new NotDeletedSpec<Qualification>());
 
         if (!string.IsNullOrEmpty(search))
@@ -31,8 +39,20 @@ public class QualificationRepository : Repository<Qualification, Guid>, IQualifi
 
         var totalCount = await query.CountAsync(ct);
 
+        // Column sort is opt-in via sortBy/sortDirection (F-85). An unset or
+        // unrecognized sortBy preserves the original default order exactly, so
+        // this stays additive for any existing caller that omits both params.
+        var descending = !string.Equals(sortDirection, "asc", StringComparison.OrdinalIgnoreCase);
+        query = sortBy?.ToLowerInvariant() switch
+        {
+            "title" => descending ? query.OrderByDescending(e => e.Title) : query.OrderBy(e => e.Title),
+            "institution" => descending ? query.OrderByDescending(e => e.Institution) : query.OrderBy(e => e.Institution),
+            "staffmemberid" => descending ? query.OrderByDescending(e => e.StaffMemberId) : query.OrderBy(e => e.StaffMemberId),
+            "awardedon" => descending ? query.OrderByDescending(e => e.AwardedOn) : query.OrderBy(e => e.AwardedOn),
+            _ => query.OrderByDescending(e => e.CreatedAt),
+        };
+
         var items = await query
-        .OrderByDescending(e => e.CreatedAt)
         .Skip((page - 1) * pageSize)
         .Take(pageSize)
         .ToListAsync(ct);

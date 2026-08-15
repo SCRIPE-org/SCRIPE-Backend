@@ -369,7 +369,6 @@ public sealed class IdentityPermissionProvider : IModulePermissionProvider
                 "Tenant Management",
                 RequiredFeature: "Tenancy.Settings.Enabled"
             ),
-            /*
             // ═══ MENU MANAGEMENT (7 permissions) ═══
             new PermissionDefinition(
                 "menus",
@@ -441,7 +440,6 @@ public sealed class IdentityPermissionProvider : IModulePermissionProvider
                 "Menu Management",
                 RequiredFeature: "Identity.MenuCustomization.Enabled"
             ),
-            */
             // ═══ AUDIT MANAGEMENT (4 permissions) ═══
             new PermissionDefinition(
                 "audit",
@@ -502,7 +500,8 @@ public sealed class IdentityPermissionProvider : IModulePermissionProvider
                 "View System Dashboard",
                 "عرض لوحة التحكم الشاملة",
                 "Dashboard",
-                RequiredFeature: "Identity.Dashboard.ExportReports.Enabled"
+                RequiredFeature: "Identity.Dashboard.ExportReports.Enabled",
+                PlatformOnly: true
             ),
             // ═══ SECURITY MONITORING (2 permissions) ═══
             new PermissionDefinition(
@@ -565,7 +564,8 @@ public sealed class IdentityPermissionProvider : IModulePermissionProvider
                 "System Impersonation",
                 "انتحال صفة النظام",
                 "System Management",
-                RequiredFeature: "Identity.Impersonation.Enabled"
+                RequiredFeature: "Identity.Impersonation.Enabled",
+                PlatformOnly: true
             ),
             new PermissionDefinition(
                 "system",
@@ -575,7 +575,8 @@ public sealed class IdentityPermissionProvider : IModulePermissionProvider
                 "System Settings",
                 "إعدادات النظام",
                 "System Management",
-                RequiredFeature: "Tenancy.Settings.Enabled"
+                RequiredFeature: "Tenancy.Settings.Enabled",
+                PlatformOnly: true
             ),
             // ═══ TENANT SETTINGS (2 permissions) ═══
             new PermissionDefinition(
@@ -697,8 +698,19 @@ public sealed class IdentityPermissionProvider : IModulePermissionProvider
                 "حذف تطبيق OAuth",
                 "SSO & Identity"
             ),
-            /*
             // ═══ THEMES (4 permissions) ═══
+            // Was dead code (commented out, and gated on "Customization.Themes.Enabled" --
+            // a feature key that was never seeded anywhere; the real flag is
+            // "Identity.ThemeMarketplace.Enabled" in IdentityFeatureProvider.cs). Left
+            // permission checks in ThemesController ([PermissionRequired("themes.create")]
+            // etc. on Create/Update/Delete/Deprecate/Duplicate/Reorder) permanently
+            // unsatisfiable -- nobody, including platform admins, could ever pass them.
+            // Re-enabled here with the corrected feature key. All four are PlatformOnly:
+            // ThemeManagementView is explicitly a system-admin-only screen (route comment:
+            // "/settings/themes (system admin only)") that curates the shared theme
+            // marketplace catalog, not a tenant's own data -- tenants only browse/apply
+            // themes (ThemesController's marketplace GET endpoints and POST .../apply,
+            // gated on tenant_settings.update) which carry no themes.* permission check.
             new PermissionDefinition(
                 "themes",
                 "view",
@@ -707,7 +719,8 @@ public sealed class IdentityPermissionProvider : IModulePermissionProvider
                 "View Themes",
                 "عرض السمات",
                 "Customization",
-                RequiredFeature: "Customization.Themes.Enabled"
+                RequiredFeature: "Identity.ThemeMarketplace.Enabled",
+                PlatformOnly: true
             ),
             new PermissionDefinition(
                 "themes",
@@ -717,7 +730,8 @@ public sealed class IdentityPermissionProvider : IModulePermissionProvider
                 "Create Theme",
                 "إنشاء سمة",
                 "Customization",
-                RequiredFeature: "Customization.Themes.Enabled"
+                RequiredFeature: "Identity.ThemeMarketplace.Enabled",
+                PlatformOnly: true
             ),
             new PermissionDefinition(
                 "themes",
@@ -727,7 +741,8 @@ public sealed class IdentityPermissionProvider : IModulePermissionProvider
                 "Update Theme",
                 "تعديل السمة",
                 "Customization",
-                RequiredFeature: "Customization.Themes.Enabled"
+                RequiredFeature: "Identity.ThemeMarketplace.Enabled",
+                PlatformOnly: true
             ),
             new PermissionDefinition(
                 "themes",
@@ -737,9 +752,9 @@ public sealed class IdentityPermissionProvider : IModulePermissionProvider
                 "Delete Theme",
                 "حذف السمة",
                 "Customization",
-                RequiredFeature: "Customization.Themes.Enabled"
+                RequiredFeature: "Identity.ThemeMarketplace.Enabled",
+                PlatformOnly: true
             ),
-            */
             // ═══ USER MANAGEMENT (7 permissions) ═══
             new PermissionDefinition(
                 "users",

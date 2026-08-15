@@ -17,7 +17,9 @@ namespace Identity.Application.Queries.Menu;
 ///   Gate 4: RequiredPermission (explicit workspace-level permission)
 ///   Gate 5: Auto-Compute (admin has ≥ 1 permission for any menu item inside workspace)
 ///
-/// SuperAdmin (protected) bypasses Gates 3–5.
+/// SuperAdmin bypasses Gates 4–5 (permission-based). Gates 2–3 (context scope,
+/// tenant-context licensing) apply to every admin — a platform admin only sees
+/// tenant-only/Module workspaces by actually drilling into a tenant.
 /// </summary>
 public sealed class GetMyWorkspacesQueryHandler
     : IRequestHandler<GetMyWorkspacesQuery, Result<IReadOnlyList<WorkspaceStub>>>
@@ -69,7 +71,6 @@ public sealed class GetMyWorkspacesQueryHandler
 
         // ── Gate 2: Context Scope Filtering ────────────────────────────────────────────
         var contextFiltered = workspaces.Where(w =>
-            isSuperAdmin ||
             w.ContextScope == Identity.Domain.Entities.WorkspaceContextScope.Both ||
             (hasTenantContext && w.ContextScope == Identity.Domain.Entities.WorkspaceContextScope.TenantOnly) ||
             (!hasTenantContext && w.ContextScope == Identity.Domain.Entities.WorkspaceContextScope.PlatformOnly)

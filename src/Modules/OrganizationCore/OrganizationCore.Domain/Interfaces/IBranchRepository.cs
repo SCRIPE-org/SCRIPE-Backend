@@ -16,4 +16,11 @@ public interface IBranchRepository : IRepository<Branch, Guid>
           int pageSize,
           string? search = null,
           CancellationToken ct = default);
+
+    /// <summary>
+    /// True if any non-deleted Department or Site still references this branch. Soft-deleting a
+    /// parent is an UPDATE (not a real DELETE), so the FK's OnDelete(Restrict) never fires and a
+    /// child would otherwise be silently orphaned. Used to reject the delete instead.
+    /// </summary>
+    Task<bool> HasChildrenAsync(Guid branchId, CancellationToken ct = default);
 }

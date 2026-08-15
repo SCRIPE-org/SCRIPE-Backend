@@ -47,9 +47,10 @@ public sealed class UpdateEditionPromotionCommandHandler
 
     public async Task<Result> Handle(UpdateEditionPromotionCommand request, CancellationToken ct)
     {
-        var promoId = _idEncryption.Decrypt(request.PromotionId);
-        if (promoId == Guid.Empty)
+        var decryptedPromoId = _idEncryption.TryDecrypt(request.PromotionId);
+        if (decryptedPromoId is null || decryptedPromoId == Guid.Empty)
             return Error.NotFound(ErrorCodes.InvalidId, "Invalid promotion ID.");
+        var promoId = decryptedPromoId.Value;
 
         var promo = await _promoRepo.GetByIdAsync(promoId, ct);
         if (promo == null)

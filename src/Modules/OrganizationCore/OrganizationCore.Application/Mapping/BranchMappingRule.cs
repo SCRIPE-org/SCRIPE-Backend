@@ -49,7 +49,7 @@ public sealed class BranchMappingRule : IDeclaredObjectMappingRule
             return new BranchResponse(
                 _ids.Encrypt(entity.Id),
                 entity.Name,
-                entity.BusinessUnitId,
+                _ids.Encrypt(entity.BusinessUnitId),
                 entity.TimeZone,
                 entity.CreatedAt,
                 entity.ModifiedAt);

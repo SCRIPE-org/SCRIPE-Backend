@@ -4,6 +4,7 @@ using Core.Application.Localization;
 using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
+using Identity.Application.Commands;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.UserGroup;
@@ -26,31 +27,41 @@ namespace Identity.Application.Commands.UserGroup;
 public sealed class UpdateUserGroupCommandHandler : IRequestHandler<UpdateUserGroupCommand, Result>
 {
     private readonly IUserGroupRepository _repo;
+    private readonly IRoleRepository _roleRepository;
+    private readonly IAdminRepository _adminRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
+    private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
 
     public UpdateUserGroupCommandHandler(
         IUserGroupRepository repo,
+        IRoleRepository roleRepository,
+        IAdminRepository adminRepository,
         IIdentityUnitOfWork unitOfWork,
+        ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         ILocalizer localizer
     )
     {
         _repo = repo;
+        _roleRepository = roleRepository;
+        _adminRepository = adminRepository;
         _unitOfWork = unitOfWork;
+        _currentUser = currentUser;
         _idEncryption = idEncryption;
         _l = localizer;
     }
 
     public async Task<Result> Handle(UpdateUserGroupCommand request, CancellationToken ct)
     {
-        var id = _idEncryption.Decrypt(request.Id);
-        if (id == Guid.Empty)
+        var idDecrypted = _idEncryption.TryDecrypt(request.Id);
+        if (idDecrypted is null || idDecrypted == Guid.Empty)
             return Error.Validation(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("userGroup") }]
             );
+        var id = idDecrypted.Value;
 
         var group = await _repo.GetByIdAsync(id, ct);
         if (group == null)
@@ -65,16 +76,27 @@ public sealed class UpdateUserGroupCommandHandler : IRequestHandler<UpdateUserGr
         group.DescriptionAr = request.DescriptionAr;
         group.IsActive = request.IsActive;
 
-        _repo.Update(group);
-
         // Process roles
         if (request.RoleIds != null)
         {
             var roleIds = request
-                .RoleIds.Select(rid => _idEncryption.Decrypt(rid))
-                .Where(rid => rid != Guid.Empty)
+                .RoleIds.Select(rid => _idEncryption.TryDecrypt(rid))
+                .Where(rid => rid.HasValue && rid.Value != Guid.Empty)
+                .Select(rid => rid!.Value)
                 .ToList();
-            await _repo.SetRolesAsync(group.Id, roleIds, ct);
+
+            var roleValidation = await RoleAssignabilityGuard.ValidateRoleIdsAsync(
+                _roleRepository, _adminRepository, _currentUser, roleIds, group.TenantId, _l, ct);
+            if (roleValidation.IsFailure)
+                return roleValidation.Error;
+
+            _repo.Update(group);
+            if (roleIds.Count > 0)
+                await _repo.SetRolesAsync(group.Id, roleIds, ct);
+        }
+        else
+        {
+            _repo.Update(group);
         }
 
         await _unitOfWork.SaveChangesAsync(ct);

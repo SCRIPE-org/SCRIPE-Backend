@@ -16,6 +16,7 @@ using Entity = PartyKernel.Domain.Entities.PartyRelationship;
 public sealed class UpdatePartyRelationshipCommandHandlerTests
 {
     private readonly IPartyRelationshipRepository _repository = Substitute.For<IPartyRelationshipRepository>();
+    private readonly IPartyRepository _partyRepository = Substitute.For<IPartyRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IPartyKernelUnitOfWork _unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
@@ -23,7 +24,7 @@ public sealed class UpdatePartyRelationshipCommandHandlerTests
 
     public UpdatePartyRelationshipCommandHandlerTests()
     {
-        _handler = new UpdatePartyRelationshipCommandHandler(_repository, _idEncryption, _unitOfWork, _l);
+        _handler = new UpdatePartyRelationshipCommandHandler(_repository, _partyRepository, _idEncryption, _unitOfWork, _l);
     }
 
     [Fact]
@@ -40,13 +41,17 @@ public sealed class UpdatePartyRelationshipCommandHandlerTests
             ValidFrom = DateTime.UtcNow.AddMonths(-6),
             ValidTo = null
         };
-        _idEncryption.Decrypt("encrypted-id").Returns(id);
+        _idEncryption.TryDecrypt("encrypted-id").Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
 
         var newSource = Guid.NewGuid();
         var newTarget = Guid.NewGuid();
         var newValidFrom = DateTime.UtcNow;
         var newValidTo = DateTime.UtcNow.AddYears(1);
+        _partyRepository.GetByIdAsync(newSource, Arg.Any<CancellationToken>())
+            .Returns(new PartyKernel.Domain.Entities.Party { Id = newSource });
+        _partyRepository.GetByIdAsync(newTarget, Arg.Any<CancellationToken>())
+            .Returns(new PartyKernel.Domain.Entities.Party { Id = newTarget });
         var command = new UpdatePartyRelationshipCommand(
             "encrypted-id",
             newSource,
@@ -72,7 +77,7 @@ public sealed class UpdatePartyRelationshipCommandHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenIdIsInvalid()
     {
         // Arrange
-        _idEncryption.Decrypt("bad-id").Returns(Guid.Empty);
+        _idEncryption.TryDecrypt("bad-id").Returns(Guid.Empty);
         var command = new UpdatePartyRelationshipCommand(
             "bad-id",
             Guid.NewGuid(),
@@ -95,7 +100,7 @@ public sealed class UpdatePartyRelationshipCommandHandlerTests
     {
         // Arrange
         var id = Guid.NewGuid();
-        _idEncryption.Decrypt("encrypted-id").Returns(id);
+        _idEncryption.TryDecrypt("encrypted-id").Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
         var command = new UpdatePartyRelationshipCommand(
@@ -112,6 +117,78 @@ public sealed class UpdatePartyRelationshipCommandHandlerTests
         // Assert
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnNotFound_WhenSourcePartyDoesNotExist()
+    {
+        // Arrange -- recovery: SourcePartyId/TargetPartyId were previously assigned with
+        // zero existence/tenant check.
+        var id = Guid.NewGuid();
+        var existing = new Entity { Id = id };
+        _idEncryption.TryDecrypt("encrypted-id").Returns(id);
+        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
+        _l.NotFound(Arg.Any<string>()).Returns("Not found");
+
+        var command = new UpdatePartyRelationshipCommand(
+            "encrypted-id", Guid.NewGuid(), Guid.NewGuid(), PartyRelationshipType.Guardian, DateTime.UtcNow, null);
+        _partyRepository.GetByIdAsync(command.SourcePartyId, Arg.Any<CancellationToken>())
+            .Returns((PartyKernel.Domain.Entities.Party?)null);
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnNotFound_WhenTargetPartyDoesNotExist()
+    {
+        // Arrange
+        var id = Guid.NewGuid();
+        var existing = new Entity { Id = id };
+        _idEncryption.TryDecrypt("encrypted-id").Returns(id);
+        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
+        _l.NotFound(Arg.Any<string>()).Returns("Not found");
+
+        var command = new UpdatePartyRelationshipCommand(
+            "encrypted-id", Guid.NewGuid(), Guid.NewGuid(), PartyRelationshipType.Guardian, DateTime.UtcNow, null);
+        _partyRepository.GetByIdAsync(command.SourcePartyId, Arg.Any<CancellationToken>())
+            .Returns(new PartyKernel.Domain.Entities.Party { Id = command.SourcePartyId });
+        _partyRepository.GetByIdAsync(command.TargetPartyId, Arg.Any<CancellationToken>())
+            .Returns((PartyKernel.Domain.Entities.Party?)null);
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnValidationError_WhenSourceAndTargetAreTheSameParty()
+    {
+        // Gap: nothing previously stopped a party from being recorded in a relationship with
+        // itself.
+        var id = Guid.NewGuid();
+        var partyId = Guid.NewGuid();
+        var existing = new Entity { Id = id };
+        _idEncryption.TryDecrypt("encrypted-id").Returns(id);
+        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
+        var command = new UpdatePartyRelationshipCommand(
+            "encrypted-id", partyId, partyId, PartyRelationshipType.Guardian, DateTime.UtcNow, null);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+        await _partyRepository.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

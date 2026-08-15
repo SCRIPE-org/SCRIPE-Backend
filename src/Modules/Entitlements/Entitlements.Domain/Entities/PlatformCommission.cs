@@ -16,8 +16,10 @@ public class PlatformCommission : AuditableEntity<Guid>
     /// <summary>The tenant whose customer made the payment.</summary>
     public Guid TenantId { get; set; }
 
-    /// <summary>FK → UserSubscription that generated this commission.</summary>
-    public Guid UserSubscriptionId { get; set; }
+    /// <summary>FK → UserSubscription that generated this commission (nullable — a Connect
+    /// payment_intent.succeeded event records a commission for ANY payment through a connected
+    /// account; only the subset carrying scr_user_sub_id metadata is tied to a UserSubscription).</summary>
+    public Guid? UserSubscriptionId { get; set; }
 
     /// <summary>FK → TenantStripeAccount (nullable for manual/non-Connect payments).</summary>
     public Guid? TenantStripeAccountId { get; set; }
@@ -77,8 +79,8 @@ public class PlatformCommission : AuditableEntity<Guid>
 
     // ── Navigation ──
 
-    /// <summary>The user subscription that generated this commission.</summary>
-    public virtual UserSubscription UserSubscription { get; set; } = default!;
+    /// <summary>The user subscription that generated this commission (null if none).</summary>
+    public virtual UserSubscription? UserSubscription { get; set; }
 
     /// <summary>The tenant's Stripe Connect account (nullable).</summary>
     public virtual TenantStripeAccount? TenantStripeAccount { get; set; }

@@ -1,5 +1,7 @@
 using System.Reflection;
 using AstraFlow.Mapper;
+using Core.Application.Abstractions;
+using Media.Application.Services;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Media.Application;
@@ -15,6 +17,10 @@ public static class DependencyInjection
     public static IServiceCollection AddMediaApplication(
         this IServiceCollection services)
     {
+        // ── Entity-Type Registry (cross-module entity-type catalog) ────────────
+        services.AddSingleton<IEntityTypeCatalog, MediaEntityTypeCatalog>();
+        services.AddScoped<IEntityExistenceChecker, MediaEntityExistenceChecker>();
+
         return services;
     }
 

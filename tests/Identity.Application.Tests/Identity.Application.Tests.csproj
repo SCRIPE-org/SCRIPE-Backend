@@ -25,6 +25,14 @@
     <ProjectReference Include="..\..\src\Core\Core.Application\Core.Application.csproj" />
     <ProjectReference Include="..\..\src\Modules\Identity\Identity.Application\Identity.Application.csproj" />
     <ProjectReference Include="..\TestCommon\TestCommon.csproj" />
+    <!-- Real (non-mocked) IIdEncryptionService, used to prove the actual
+         thrown-exception behavior of malformed/stale-id decryption end to end.
+         See IdentityPreAuthEncryptedIdTests.cs. -->
+    <ProjectReference Include="..\..\src\Core\Core.Infrastructure\Core.Infrastructure.csproj" />
+    <!-- AdminReader/UserReader cross-module read adapters (F-18b). Same layering as
+         Hrms.Application.Tests -> Hrms.Infrastructure and
+         PartyKernel.Application.Tests -> PartyKernel.Infrastructure. -->
+    <ProjectReference Include="..\..\src\Modules\Identity\Identity.Infrastructure\Identity.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

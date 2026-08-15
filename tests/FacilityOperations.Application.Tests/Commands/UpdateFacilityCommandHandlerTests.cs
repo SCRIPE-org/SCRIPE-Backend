@@ -32,7 +32,7 @@ public sealed class UpdateFacilityCommandHandlerTests
         var venueProfileId = Guid.NewGuid();
         var existingEntity = new Entity { Id = decryptedGuid, VenueProfileId = venueProfileId, Name = "Old Name", Code = "BLD-A" };
 
-        _idEncryption.Decrypt(command.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _repository.CodeExistsAsync(venueProfileId, command.Code, decryptedGuid, Arg.Any<CancellationToken>()).Returns(false);
 
@@ -56,7 +56,7 @@ public sealed class UpdateFacilityCommandHandlerTests
         var venueProfileId = Guid.NewGuid();
         var existingEntity = new Entity { Id = decryptedGuid, VenueProfileId = venueProfileId, Code = "OLD" };
 
-        _idEncryption.Decrypt(command.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _repository.CodeExistsAsync(venueProfileId, command.Code, decryptedGuid, Arg.Any<CancellationToken>()).Returns(true);
         _l.AlreadyExists(Arg.Any<string>()).Returns("Already exists");
@@ -72,7 +72,7 @@ public sealed class UpdateFacilityCommandHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenIdIsInvalid()
     {
         var command = new UpdateFacilityCommand("invalid-id", "BLD-A", "Updated Name", "Updated Description");
-        _idEncryption.Decrypt(command.Id).Returns(Guid.Empty);
+        _idEncryption.TryDecrypt(command.Id).Returns(Guid.Empty);
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -87,7 +87,7 @@ public sealed class UpdateFacilityCommandHandlerTests
         var command = new UpdateFacilityCommand("encrypted-id", "BLD-A", "Updated Name", "Updated Description");
         var decryptedGuid = Guid.NewGuid();
 
-        _idEncryption.Decrypt(command.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 

@@ -20,6 +20,7 @@ using WorkManagement.Infrastructure;
 using Analytics.Infrastructure;
 using FacilityOperations.Infrastructure;
 using ResourceSchedulingBooking.Infrastructure;
+using CatalogPricing.Infrastructure;
 
 namespace API.Extensions;
 
@@ -156,6 +157,12 @@ public static class ModuleRegistration
         {
             mediatorAssemblies.Add(typeof(ResourceSchedulingBooking.Application.DependencyInjection));
             builder.Services.AddResourceSchedulingBookingModule(builder.Configuration);
+        }
+
+        if (isMonolith || moduleName.Equals("CatalogPricing", StringComparison.OrdinalIgnoreCase))
+        {
+            mediatorAssemblies.Add(typeof(CatalogPricing.Application.DependencyInjection));
+            builder.Services.AddCatalogPricingModule(builder.Configuration);
         }
 
         // Register Core Application (mediator, behaviors, Domain Events, Caching)

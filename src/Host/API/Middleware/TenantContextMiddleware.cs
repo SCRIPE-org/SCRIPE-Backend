@@ -82,8 +82,8 @@ public class TenantContextMiddleware
         var callerTenantId = currentUser.ClaimTenantId;
         if (!currentUser.IsSystemProtectedAdmin && callerTenantId.HasValue)
         {
-            var targetTenantId = idEncryption.Decrypt(tenantContextHeader);
-            if (targetTenantId == Guid.Empty)
+            var targetTenantId = idEncryption.TryDecrypt(tenantContextHeader);
+            if (targetTenantId is null || targetTenantId == Guid.Empty)
             {
                 _logger.LogWarning(
                     "User {UserId} sent an undecryptable {Header} value",
@@ -99,7 +99,7 @@ public class TenantContextMiddleware
 
             var permitted = await tenantHierarchy.IsDescendantOrSameAsync(
                 callerTenantId.Value,
-                targetTenantId,
+                targetTenantId.Value,
                 context.RequestAborted);
 
             if (!permitted)

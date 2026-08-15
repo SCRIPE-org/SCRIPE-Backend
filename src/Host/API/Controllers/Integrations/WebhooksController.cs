@@ -1,3 +1,4 @@
+using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -48,7 +49,7 @@ public class WebhooksController : ControllerBase
             new GetWebhookSubscriptionsQuery(page, pageSize, search, isActive)
         );
 
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -61,7 +62,7 @@ public class WebhooksController : ControllerBase
     {
         var result = await _mediator.Send(new GetWebhookSubscriptionByIdQuery(id));
 
-        return result.IsSuccess ? Ok(result.Value) : NotFound(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -82,7 +83,7 @@ public class WebhooksController : ControllerBase
             new GetWebhookDeliveryLogsQuery(id, page, pageSize, isSuccess)
         );
 
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -95,7 +96,7 @@ public class WebhooksController : ControllerBase
     {
         var result = await _mediator.Send(new GetAvailableWebhookEventsQuery());
 
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     // ─── Commands ─────────────────────────────────────────────────
@@ -121,7 +122,7 @@ public class WebhooksController : ControllerBase
 
         return result.IsSuccess
             ? CreatedAtAction(nameof(GetSubscription), new { id = result.Value.Id }, result.Value)
-            : BadRequest(result.Error);
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -146,7 +147,7 @@ public class WebhooksController : ControllerBase
             )
         );
 
-        return result.IsSuccess ? NoContent() : BadRequest(result.Error);
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -158,7 +159,7 @@ public class WebhooksController : ControllerBase
     {
         var result = await _mediator.Send(new DeleteWebhookSubscriptionCommand(id));
 
-        return result.IsSuccess ? NoContent() : BadRequest(result.Error);
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -170,7 +171,7 @@ public class WebhooksController : ControllerBase
     {
         var result = await _mediator.Send(new ToggleWebhookSubscriptionCommand(id));
 
-        return result.IsSuccess ? NoContent() : BadRequest(result.Error);
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -183,7 +184,7 @@ public class WebhooksController : ControllerBase
     {
         var result = await _mediator.Send(new RotateWebhookSecretCommand(id));
 
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -196,7 +197,7 @@ public class WebhooksController : ControllerBase
     {
         var result = await _mediator.Send(new TestWebhookSubscriptionCommand(id));
 
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     // ─── Analytics ────────────────────────────────────────────────
@@ -211,7 +212,7 @@ public class WebhooksController : ControllerBase
     {
         var result = await _mediator.Send(new GetWebhookHealthSummaryQuery());
 
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -224,7 +225,7 @@ public class WebhooksController : ControllerBase
     {
         var result = await _mediator.Send(new GetWebhookAnalyticsQuery(id, days));
 
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     // ─── Dead Letter Queue ────────────────────────────────────────
@@ -244,7 +245,7 @@ public class WebhooksController : ControllerBase
         pageSize = Math.Min(pageSize, 100);
         var result = await _mediator.Send(new GetWebhookDeadLettersQuery(id, page, pageSize));
 
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -256,7 +257,7 @@ public class WebhooksController : ControllerBase
     {
         var result = await _mediator.Send(new ReplayDeadLetterCommand(logId));
 
-        return result.IsSuccess ? NoContent() : BadRequest(result.Error);
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -268,7 +269,7 @@ public class WebhooksController : ControllerBase
     {
         var result = await _mediator.Send(new ReplayAllDeadLettersCommand(id));
 
-        return result.IsSuccess ? NoContent() : BadRequest(result.Error);
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     // ─── Bulk Operations ──────────────────────────────────────────
@@ -278,10 +279,11 @@ public class WebhooksController : ControllerBase
     /// </summary>
     [HttpPost("bulk-toggle")]
     [PermissionRequired("webhooks.update")]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> BulkToggle([FromBody] BulkToggleWebhookRequest request)
     {
         var result = await _mediator.Send(new BulkToggleWebhooksCommand(request.IsActive));
 
-        return result.IsSuccess ? NoContent() : BadRequest(result.Error);
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 }

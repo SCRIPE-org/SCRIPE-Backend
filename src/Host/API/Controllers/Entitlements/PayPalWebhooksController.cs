@@ -1,4 +1,5 @@
 using Entitlements.Application.Commands.Billing.ProcessPayPalWebhook;
+using API.Extensions;
 using Core.Infrastructure.Architecture;
 
 using AstraFlow.Mediator;
@@ -80,6 +81,11 @@ public class PayPalWebhooksController : ControllerBase
         if (result.IsSuccess)
             return Ok(new { received = true });
 
-        return BadRequest(new { error = result.Error.Message });
+        // The only failure this handler can produce is a typed Error.Validation on a bad
+        // signature (see ProcessPayPalWebhookCommandHandler) — every downstream orchestrator
+        // path swallows "not found"/unknown-event cases into Result.Success() to avoid PayPal
+        // retry storms. So this is a safe 1:1 ErrorResult migration: still 422 (4xx, no retry),
+        // just the standard envelope instead of a hand-rolled { error } shape.
+        return this.ErrorResult(result.Error);
     }
 }

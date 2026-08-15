@@ -21,6 +21,7 @@ public sealed class CreateUserSubscriptionCommandHandler
 {
     private readonly IUserSubscriptionRepository _subs;
     private readonly ITenantPlanRepository _plans;
+    private readonly IUserReader _userReader;
     private readonly IIdEncryptionService _enc;
     private readonly IEntitlementsUnitOfWork _uow;
     private readonly ILocalizer _l;
@@ -29,6 +30,7 @@ public sealed class CreateUserSubscriptionCommandHandler
     public CreateUserSubscriptionCommandHandler(
         IUserSubscriptionRepository subs,
         ITenantPlanRepository plans,
+        IUserReader userReader,
         IIdEncryptionService enc,
         IEntitlementsUnitOfWork uow,
         ILocalizer localizer,
@@ -37,6 +39,7 @@ public sealed class CreateUserSubscriptionCommandHandler
     {
         _subs = subs;
         _plans = plans;
+        _userReader = userReader;
         _enc = enc;
         _uow = uow;
         _l = localizer;
@@ -48,9 +51,16 @@ public sealed class CreateUserSubscriptionCommandHandler
         CancellationToken ct
     )
     {
-        var tenantId = _enc.Decrypt(request.TenantId);
-        var userId = _enc.Decrypt(request.UserId);
-        var planId = _enc.Decrypt(request.TenantPlanId);
+        var decryptedTenantId = _enc.TryDecrypt(request.TenantId);
+        var decryptedUserId = _enc.TryDecrypt(request.UserId);
+        var decryptedPlanId = _enc.TryDecrypt(request.TenantPlanId);
+        if (decryptedTenantId is null || decryptedTenantId == Guid.Empty ||
+            decryptedUserId is null || decryptedUserId == Guid.Empty ||
+            decryptedPlanId is null || decryptedPlanId == Guid.Empty)
+            return Error.Validation(ErrorCodes.InvalidId, "Invalid tenant, user, or plan ID.");
+        var tenantId = decryptedTenantId.Value;
+        var userId = decryptedUserId.Value;
+        var planId = decryptedPlanId.Value;
 
         // Verify the plan exists and belongs to this tenant
         var plan = await _plans.GetByIdAsync(planId, ct);
@@ -60,6 +70,14 @@ public sealed class CreateUserSubscriptionCommandHandler
         if (!plan.IsActive)
             return Error.Validation(ErrorCodes.ValidationFailed,
                 _l["validation.invalidValue", new { field = "plan" }]);
+
+        // Cross-module reference: User lives in Identity, which Entitlements cannot
+        // reference directly. Validated via the read-only IUserReader adapter against
+        // this tenant -- otherwise a foreign tenant's real user (or a nonexistent id)
+        // could be linked into this tenant's subscription data (see F-28).
+        var userResult = await _userReader.GetByIdAsync(tenantId, userId, ct);
+        if (userResult.IsFailure)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
 
         // Parse the billing cycle from the request
         if (!Enum.TryParse<PlanBillingCycle>(request.BillingCycle, true, out var billingCycle))

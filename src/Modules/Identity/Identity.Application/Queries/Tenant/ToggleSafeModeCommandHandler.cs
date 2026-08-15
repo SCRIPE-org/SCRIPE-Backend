@@ -46,9 +46,20 @@ public sealed class ToggleSafeModeCommandHandler
 
     public async Task<Result> Handle(ToggleSafeModeCommand request, CancellationToken ct)
     {
-        var tenantId = _idEncryption.Decrypt(request.TenantId);
-        if (tenantId == Guid.Empty)
+        var tenantIdDecrypted = _idEncryption.TryDecrypt(request.TenantId);
+        if (tenantIdDecrypted is null || tenantIdDecrypted == Guid.Empty)
             return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("tenant") }]);
+        var tenantId = tenantIdDecrypted.Value;
+
+        // This handler's own header comment states "system admin only." Tenant has no
+        // TenantId property so it is never filtered by the ambient tenant filter, and the
+        // controller gate is the same ordinary tenants.update permission any tenant admin can
+        // hold — without this explicit check any tenants.update holder could force another
+        // tenant's Safe Mode on/off. Enforce the stated intent literally: only a caller with
+        // no tenant of their own (a genuine platform admin) may act here.
+        // See SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-12.
+        if (_currentUser.TenantId.HasValue)
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
 
         var tenant = await _tenantRepository.GetByIdAsync(tenantId, ["Settings"], ct);
         if (tenant == null || tenant.IsDeleted)

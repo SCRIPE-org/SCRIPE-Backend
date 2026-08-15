@@ -76,7 +76,10 @@ public class PluginGatewayController(
             return StatusCode(StatusCodes.Status403Forbidden, new { error = "Plugins feature is not available for your edition." });
         }
 
-        var decryptedInstallationId = idEncryption.Decrypt(installationId);
+        var decryptedInstallationIdOrNull = idEncryption.TryDecrypt(installationId);
+        if (decryptedInstallationIdOrNull is null || decryptedInstallationIdOrNull == Guid.Empty)
+            return BadRequest(new { error = "Invalid installation ID." });
+        var decryptedInstallationId = decryptedInstallationIdOrNull.Value;
 
         // Read request body
         string? bodyJson = null;

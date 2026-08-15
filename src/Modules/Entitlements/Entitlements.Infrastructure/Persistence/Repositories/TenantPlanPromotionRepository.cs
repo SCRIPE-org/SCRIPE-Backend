@@ -44,10 +44,13 @@ public sealed class TenantPlanPromotionRepository : Repository<TenantPlanPromoti
     public async Task<bool> CodeExistsAsync(
         Guid tenantId, string code, Guid? excludeId = null, CancellationToken ct = default)
     {
+        // No !IsDeleted filter: the DB unique index on (TenantId, Code)
+        // (TenantPlanPromotionConfiguration) has no filter either, so it applies to
+        // soft-deleted rows too — matching here avoids a DbUpdateException on insert when a
+        // code collides with a soft-deleted promotion.
         return await AsNoTracking().AnyAsync(p =>
             p.TenantId == tenantId &&
             p.Code == code &&
-            !p.IsDeleted &&
             (!excludeId.HasValue || p.Id != excludeId.Value), ct);
     }
 

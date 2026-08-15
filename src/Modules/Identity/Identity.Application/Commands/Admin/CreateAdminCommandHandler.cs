@@ -8,6 +8,7 @@ using AstraFlow.Mediator;
 using Core.Application.Settings;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
+using Identity.Application.Commands;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -130,6 +131,26 @@ public sealed class CreateAdminCommandHandler : IRequestHandler<CreateAdminComma
                 return Error.Validation(ErrorCodes.ValidationFailed, _l["auth.tenantSuspended"]);
             }
         }
+        else
+        {
+            // SECURITY: request.TenantId is null, i.e. the caller is trying to create a GLOBAL
+            // admin (IsSuperAdmin=true, TenantId=null). A data-scope-restricted caller must not
+            // be able to reach that simply by omitting TenantId -- this branch was previously
+            // missing entirely, so the whole scope check above was skipped whenever TenantId was
+            // null. Mirrors CreateUserGroupCommandHandler's / CreateRoleCommandHandler's
+            // equivalent guard for the same "create a global resource" shape.
+            var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+                "admins.create",
+                ct
+            );
+            if (accessibleTenantIds != null)
+            {
+                return Error.Validation(
+                    ErrorCodes.RoleInsufficientPriority,
+                    _l["role.fallbackMustBeSameTenant"]
+                );
+            }
+        }
 
         // ===== VALIDATE ALL ROLES EXIST =====
 
@@ -138,16 +159,28 @@ public sealed class CreateAdminCommandHandler : IRequestHandler<CreateAdminComma
         {
             foreach (var encryptedRoleId in request.RoleIds)
             {
-                var roleId = _idEncryption.Decrypt(encryptedRoleId);
-                roleIds.Add(roleId);
+                // A malformed entry becomes Guid.Empty (never a real role id)
+                // rather than crashing the request -- it still counts toward
+                // roleIds, so it correctly fails the existingRoleIds.Count !=
+                // roleIds.Count check below exactly like any other
+                // non-existent role id would, preserving the original
+                // detection behavior without the crash.
+                roleIds.Add(_idEncryption.TryDecrypt(encryptedRoleId) ?? Guid.Empty);
             }
 
             roleIds = roleIds.Distinct().ToList();
-            var existingRoleIds = await _roleRepository.GetExistingIdsAsync(roleIds, ct);
-            if (existingRoleIds.Count != roleIds.Count)
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
-            }
+
+            // SECURITY: existence + SYSTEM_SUPER_ADMIN exclusivity + tenant-compatibility --
+            // mirrors the checks AssignRoleToAdminCommandHandler applies when assigning a role
+            // to an EXISTING admin. Without this, any caller holding the ordinary admins.create
+            // permission could directly link SYSTEM_SUPER_ADMIN (TenantId=null, so it always
+            // resolves as "existing" regardless of the caller's own tenant scope) to a
+            // brand-new admin, or link a role belonging to a different tenant than this new
+            // admin's own request.TenantId.
+            var roleValidation = await RoleAssignabilityGuard.ValidateRoleIdsAsync(
+                _roleRepository, _adminRepository, _currentUser, roleIds, request.TenantId, _l, ct);
+            if (roleValidation.IsFailure)
+                return roleValidation.Error;
         }
 
         // ===== VALIDATE ALL GROUPS EXIST =====
@@ -157,16 +190,23 @@ public sealed class CreateAdminCommandHandler : IRequestHandler<CreateAdminComma
         {
             foreach (var encryptedGroupId in request.UserGroupIds)
             {
-                var groupId = _idEncryption.Decrypt(encryptedGroupId);
-                groupIds.Add(groupId);
+                // Same treatment as roleIds above: a malformed entry becomes
+                // Guid.Empty so it still fails the existingGroupIds.Count !=
+                // groupIds.Count check below, rather than crashing.
+                groupIds.Add(_idEncryption.TryDecrypt(encryptedGroupId) ?? Guid.Empty);
             }
 
             groupIds = groupIds.Distinct().ToList();
-            var existingGroupIds = await _userGroupRepository.GetExistingIdsAsync(groupIds, ct);
-            if (existingGroupIds.Count != groupIds.Count)
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("userGroup"));
-            }
+
+            // SECURITY: existence + tenant-compatibility + privilege escalation -- a group's
+            // linked roles grant their full permission set to every member, so attaching a
+            // brand-new admin to an existing, more-privileged group must be gated by the same
+            // priority/permission-subset check as a direct role assignment.
+            var groupValidation = await RoleAssignabilityGuard.ValidateUserGroupIdsAsync(
+                _userGroupRepository, _roleRepository, _adminRepository, _currentUser, groupIds,
+                request.TenantId, _l, ct);
+            if (groupValidation.IsFailure)
+                return groupValidation.Error;
         }
 
         // ===== VALIDATE USERNAME =====

@@ -22,7 +22,19 @@ public sealed class Tier2PluginGateway(
     public async Task<PluginApiResponse> ForwardAsync(PluginApiRequest request, CancellationToken ct)
     {
         var installation = await installationRepo.GetByIdAsync(request.InstallationId, ct);
-        if (installation?.PluginDefinition is null)
+
+        // Explicit tenant-ownership check, matching every other installation-scoped
+        // handler in this module (ActivatePluginCommandHandler, SetPluginDataCommandHandler,
+        // SubscribePluginWebhookCommandHandler, etc.). Today this is defense-in-depth only:
+        // Repository<>.GetByIdAsync queries the plain DbSet (no IgnoreQueryFilters()), so the
+        // ambient per-request EF tenant filter (BaseDbContext.ApplyTenantFilters) already
+        // filters out a foreign-tenant installationId before this method ever sees it, and
+        // that filter's CurrentTenantId resolves to the identical tenant as this request's
+        // ICurrentUser.EffectiveTenantId. But that protection is entirely implicit -- a future
+        // caching layer, a queued/background retry, or any code path that builds PluginsDbContext
+        // without the live per-request ICurrentUser would silently reopen cross-tenant access
+        // with nothing here to catch it.
+        if (installation?.PluginDefinition is null || installation.TenantId != request.TenantId)
             return new PluginApiResponse(404, null, false, "Installation not found");
 
         // G11: Enforce per-tenant rate limit via Redis-backed PluginSandbox

@@ -18,6 +18,7 @@ public sealed class CreateVenueProfileCommandHandler : IRequestHandler<CreateVen
     private readonly ISiteReader _siteReader;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
+    private readonly IDistributedLock _distributedLock;
 
     public CreateVenueProfileCommandHandler(
         IVenueProfileRepository repository,
@@ -25,7 +26,8 @@ public sealed class CreateVenueProfileCommandHandler : IRequestHandler<CreateVen
         IFacilityOperationsUnitOfWork unitOfWork,
         ISiteReader siteReader,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IDistributedLock distributedLock)
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -33,6 +35,7 @@ public sealed class CreateVenueProfileCommandHandler : IRequestHandler<CreateVen
         _siteReader = siteReader;
         _l = localizer;
         _currentUser = currentUser;
+        _distributedLock = distributedLock;
     }
 
     public async Task<Result<string>> Handle(CreateVenueProfileCommand request, CancellationToken ct)
@@ -61,30 +64,54 @@ public sealed class CreateVenueProfileCommandHandler : IRequestHandler<CreateVen
             return siteResult.Error;
         }
 
-        if (await _repository.CodeExistsAsync(request.Code, null, ct))
+        // True-concurrent duplicate Code/Name creation was an uncaught-500 path: two simultaneous
+        // requests could both pass CodeExistsAsync/NameExistsAsync before either committed, then
+        // race at the DB's unique index and throw an unhandled DbUpdateException (commands never
+        // pass through DomainExceptionHandler). A per-tenant distributed lock serializes the
+        // whole check-then-insert critical section, mirroring the identical fix in
+        // CreateFacilityCommandHandler — one lock covers both the Code and Name uniqueness races
+        // since both are scoped per-tenant.
+        IAsyncDisposable? codeLock;
+        try
         {
-            return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("venueProfile"));
+            codeLock = await _distributedLock.AcquireAsync(
+                $"venue-profile-code:{tenantId.Value}",
+                expiry: TimeSpan.FromSeconds(10),
+                waitTimeout: TimeSpan.FromSeconds(5),
+                ct);
+        }
+        catch (TimeoutException)
+        {
+            return Error.Conflict(ErrorCodes.ConcurrencyConflict, _l["venueProfile.codeCheckBusy"]);
         }
 
-        if (await _repository.NameExistsAsync(request.Name, null, ct))
+        await using (codeLock)
         {
-            return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("venueProfile"));
+            if (await _repository.CodeExistsAsync(request.Code, null, ct))
+            {
+                return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("venueProfile"));
+            }
+
+            if (await _repository.NameExistsAsync(request.Name, null, ct))
+            {
+                return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("venueProfile"));
+            }
+
+            var entity = new Entity
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId.Value,
+                SiteId = siteId.Value,
+                Code = request.Code,
+                Name = request.Name,
+                Description = request.Description,
+                IsActive = true,
+            };
+
+            await _repository.AddAsync(entity, ct);
+            await _unitOfWork.SaveChangesAsync(ct);
+
+            return _idEncryption.Encrypt(entity.Id);
         }
-
-        var entity = new Entity
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId.Value,
-            SiteId = siteId.Value,
-            Code = request.Code,
-            Name = request.Name,
-            Description = request.Description,
-            IsActive = true,
-        };
-
-        await _repository.AddAsync(entity, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
-
-        return _idEncryption.Encrypt(entity.Id);
     }
 }

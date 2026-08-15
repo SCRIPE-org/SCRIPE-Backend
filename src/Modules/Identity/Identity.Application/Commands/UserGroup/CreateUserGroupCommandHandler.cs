@@ -4,6 +4,7 @@ using Core.Application.Localization;
 using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
+using Identity.Application.Commands;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.UserGroup;
@@ -20,30 +21,66 @@ namespace Identity.Application.Commands.UserGroup;
 public sealed class CreateUserGroupCommandHandler : IRequestHandler<CreateUserGroupCommand, Result<string>>
 {
     private readonly IUserGroupRepository _repo;
+    private readonly IRoleRepository _roleRepository;
+    private readonly IAdminRepository _adminRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ITenantQuotaService _quotaService;
+    private readonly IDataScopeService _dataScopeService;
+    private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
 
     public CreateUserGroupCommandHandler(
         IUserGroupRepository repo,
+        IRoleRepository roleRepository,
+        IAdminRepository adminRepository,
         IIdentityUnitOfWork unitOfWork,
         ITenantQuotaService quotaService,
+        IDataScopeService dataScopeService,
+        ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         ILocalizer localizer
     )
     {
         _repo = repo;
+        _roleRepository = roleRepository;
+        _adminRepository = adminRepository;
         _unitOfWork = unitOfWork;
         _quotaService = quotaService;
+        _dataScopeService = dataScopeService;
+        _currentUser = currentUser;
         _idEncryption = idEncryption;
         _l = localizer;
     }
 
     public async Task<Result<string>> Handle(CreateUserGroupCommand request, CancellationToken ct)
     {
-        // TenantId is optional â€” null means a system-level group (like system roles)
+        // TenantId is optional — null means a system-level group (like system roles)
         Guid? tenantId = request.TenantId;
+
+        // Data-scope guard: this endpoint accepts an explicit client-supplied TenantId (unlike
+        // the safer createForMyTenant sibling, which always uses the caller's own ambient
+        // tenant) -- without this check, any admin holding the ordinary user_groups.create
+        // permission could create a group under ANY tenant, or a global (TenantId=null) group
+        // even without unrestricted scope.
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("user_groups.create", ct);
+        if (tenantId.HasValue)
+        {
+            if (accessibleTenantIds != null && !accessibleTenantIds.Contains(tenantId.Value))
+            {
+                return Error.Validation(
+                    ErrorCodes.InvalidId,
+                    _l["entity.invalidId", new { entity = _l.Entity("tenant") }]
+                );
+            }
+        }
+        else if (accessibleTenantIds != null)
+        {
+            return Error.Validation(
+                ErrorCodes.RoleInsufficientPriority,
+                _l["role.fallbackMustBeSameTenant"]
+            );
+        }
 
         if (await _repo.CodeExistsInTenantAsync(request.Code, tenantId, ct: ct))
         {
@@ -52,6 +89,17 @@ public sealed class CreateUserGroupCommandHandler : IRequestHandler<CreateUserGr
                 _l["entity.alreadyExists", new { entity = "Code" }]
             );
         }
+
+        var roleIds = (request.RoleIds ?? [])
+            .Select(id => _idEncryption.TryDecrypt(id))
+            .Where(id => id.HasValue && id.Value != Guid.Empty)
+            .Select(id => id!.Value)
+            .ToList();
+
+        var roleValidation = await RoleAssignabilityGuard.ValidateRoleIdsAsync(
+            _roleRepository, _adminRepository, _currentUser, roleIds, tenantId, _l, ct);
+        if (roleValidation.IsFailure)
+            return roleValidation.Error;
 
         // ===== QUOTA CHECK + CREATE (Transaction with execution strategy support) =====
         Guid groupId = Guid.Empty;
@@ -81,15 +129,8 @@ public sealed class CreateUserGroupCommandHandler : IRequestHandler<CreateUserGr
 
             await _repo.AddAsync(group, cancellationToken);
 
-            // Process roles
-            if (request.RoleIds != null && request.RoleIds.Count > 0)
-            {
-                var roleIds = request
-                    .RoleIds.Select(id => _idEncryption.Decrypt(id))
-                    .Where(id => id != Guid.Empty)
-                    .ToList();
+            if (roleIds.Count > 0)
                 await _repo.SetRolesAsync(group.Id, roleIds, cancellationToken);
-            }
 
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 

@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
@@ -45,6 +46,7 @@ public sealed class SendBulkEmailCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly ILogger<SendBulkEmailCommandHandler> _logger;
     private readonly ManualEmailSettings _emailSettings;
+    private readonly IFeatureChecker _featureChecker;
 
     public SendBulkEmailCommandHandler(
         ITemplateRenderer templateRenderer,
@@ -53,7 +55,8 @@ public sealed class SendBulkEmailCommandHandler
         IUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         ILogger<SendBulkEmailCommandHandler> logger,
-        IOptions<ManualEmailSettings> emailSettings
+        IOptions<ManualEmailSettings> emailSettings,
+        IFeatureChecker featureChecker
     )
     {
         _templateRenderer = templateRenderer;
@@ -63,6 +66,7 @@ public sealed class SendBulkEmailCommandHandler
         _currentUser = currentUser;
         _logger = logger;
         _emailSettings = emailSettings.Value;
+        _featureChecker = featureChecker;
     }
 
     public async Task<Result<List<string>>> Handle(
@@ -81,6 +85,46 @@ public sealed class SendBulkEmailCommandHandler
 
         if (!_currentUser.IsAuthenticated || _currentUser.Id == null)
             return Error.Forbidden("Must be authenticated to send emails.");
+
+        // Mirrors SendManualEmailCommand: a platform-level caller with no tenant context has no
+        // per-day identity to rate-limit against, and SentEmailLog.TenantId carries no documented
+        // global/system-row design. Platform super admins bypass FeatureCheckBehavior and reach
+        // this handler with a null tenant, so reject cleanly instead of writing untenanted rows.
+        // Must run before any entity construction.
+        var tenantId = _currentUser.TenantId;
+        if (!tenantId.HasValue)
+        {
+            return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
+        }
+
+        var recipients = request.RecipientEmails.Distinct().ToList();
+
+        // Quota check: this path enforced no daily cap at all, so a caller could queue 500 rows
+        // per request indefinitely. Charged against Communication.ManualEmails.MaxPerDay because
+        // no BulkEmails.MaxPerDay definition exists in the feature catalog — GetLimitAsync returns
+        // -1 (unlimited) for an unknown name, so gating on a bulk-specific key would silently
+        // enforce nothing. Both paths write SentEmailLog rows and share one daily send budget.
+        var maxEmailsPerDay = await _featureChecker.GetLimitAsync(
+            tenantId.Value,
+            "Communication.ManualEmails.MaxPerDay",
+            cancellationToken
+        );
+        if (maxEmailsPerDay >= 0)
+        {
+            var startOfDay = DateTime.UtcNow.Date;
+            var sentTodayCount = await _logRepo.CountAsync(
+                x => x.TenantId == tenantId.Value && x.CreatedAt >= startOfDay && !x.IsDeleted,
+                cancellationToken
+            );
+            // The whole batch is charged up front — testing only the running total would let a
+            // single 500-recipient request overshoot any smaller cap in one call.
+            if (sentTodayCount + recipients.Count > maxEmailsPerDay)
+            {
+                return Error.Validation(
+                    $"Daily email limit reached ({maxEmailsPerDay}); this bulk send requires {recipients.Count} more."
+                );
+            }
+        }
 
         // Resolve body (template or freeform)
         var body = request.Body;
@@ -128,11 +172,12 @@ public sealed class SendBulkEmailCommandHandler
 
         var ids = new List<string>();
 
-        foreach (var recipientEmail in request.RecipientEmails.Distinct())
+        foreach (var recipientEmail in recipients)
         {
             var entry = new SentEmailLog
             {
                 Id = Guid.NewGuid(),
+                TenantId = tenantId.Value,
                 To = recipientEmail,
                 Subject = request.Subject,
                 Body = body,

@@ -25,6 +25,18 @@ public static class DatabaseConventions
             modelBuilder.HasDefaultSchema(schema);
         }
 
+        // Tracks conversion OUTPUTS produced so far in this pass. A table-split owned type
+        // (OwnsOne/OwnsMany sharing its owner's table with no separate .ToTable(...)) has no
+        // CLR BaseType, so the TPT/TPH guard below -- which compares against BaseType's table
+        // name -- doesn't recognize it as "already handled" the way it does for real
+        // inheritance. By the time the loop reaches it, GetTableName() already reflects the
+        // owner's just-converted name (SetTableName mutates the live, shared model), so
+        // without this check the (non-idempotent, on Oracle) conversion gets applied a second
+        // time to its own output -- see DatabaseConventions bug, FacilityResourceProfile's
+        // OperatingPolicy owned type. If a name was already produced as an output this pass,
+        // it's already in its final form; skip converting it again.
+        var alreadyConvertedTableNames = new HashSet<string>();
+
         foreach (var entityType in modelBuilder.Model.GetEntityTypes())
         {
             // Apply table naming convention (processes root entities and TPT derived entities)
@@ -32,9 +44,14 @@ public static class DatabaseConventions
             if (tableName != null)
             {
                 var baseTableName = entityType.BaseType?.GetTableName();
-                if (baseTableName == null || baseTableName != tableName)
+                if (
+                    (baseTableName == null || baseTableName != tableName)
+                    && !alreadyConvertedTableNames.Contains(tableName)
+                )
                 {
-                    entityType.SetTableName(ConvertTableName(tableName, provider));
+                    var convertedTableName = ConvertTableName(tableName, provider);
+                    alreadyConvertedTableNames.Add(convertedTableName);
+                    entityType.SetTableName(convertedTableName);
                 }
             }
 

@@ -12,8 +12,9 @@ using Entity = WorkManagement.Domain.Entities.WorkItem;
 
 /// <summary>
 /// Handler for <see cref="CreateWorkItemCommand"/>. Validates the optional
-/// owning entity-type key against the cross-module registry and stamps the
-/// current tenant.
+/// owning entity-type key against the cross-module type registry, then -- when
+/// an id is also given -- that it's a real, existing row of that type via
+/// <see cref="IEntityExistenceRegistry"/>. Stamps the current tenant.
 /// </summary>
 public sealed class CreateWorkItemCommandHandler : IRequestHandler<CreateWorkItemCommand, Result<string>>
 {
@@ -21,6 +22,9 @@ public sealed class CreateWorkItemCommandHandler : IRequestHandler<CreateWorkIte
     private readonly IIdEncryptionService _idEncryption;
     private readonly IWorkManagementUnitOfWork _unitOfWork;
     private readonly IEntityTypeRegistry _entityTypes;
+    private readonly IEntityExistenceRegistry _entityExistence;
+    private readonly IAdminReader _adminReader;
+    private readonly IUserReader _userReader;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
     private readonly IFeatureChecker _featureChecker;
@@ -30,6 +34,9 @@ public sealed class CreateWorkItemCommandHandler : IRequestHandler<CreateWorkIte
         IIdEncryptionService idEncryption,
         IWorkManagementUnitOfWork unitOfWork,
         IEntityTypeRegistry entityTypes,
+        IEntityExistenceRegistry entityExistence,
+        IAdminReader adminReader,
+        IUserReader userReader,
         ICurrentUser currentUser,
         ILocalizer localizer,
         IFeatureChecker featureChecker)
@@ -38,6 +45,9 @@ public sealed class CreateWorkItemCommandHandler : IRequestHandler<CreateWorkIte
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _entityTypes = entityTypes;
+        _entityExistence = entityExistence;
+        _adminReader = adminReader;
+        _userReader = userReader;
         _currentUser = currentUser;
         _l = localizer;
         _featureChecker = featureChecker;
@@ -45,8 +55,30 @@ public sealed class CreateWorkItemCommandHandler : IRequestHandler<CreateWorkIte
 
     public async Task<Result<string>> Handle(CreateWorkItemCommand request, CancellationToken ct)
     {
-        var tenantId = _currentUser.TenantId ?? Guid.Empty;
-        var maxTasks = await _featureChecker.GetLimitAsync(tenantId, "WorkManagement.Tasks.MaxPerTenant", ct);
+        // P0: WorkItem has no documented "null = global/system row" design (unlike
+        // CustomField). A no-tenant-context caller (e.g. a platform Super Admin who
+        // hasn't drilled into a tenant) must be rejected outright -- otherwise the
+        // entity below would be stamped TenantId = null, and BaseDbContext's global
+        // tenant filter (TenantId == null OR TenantId == CurrentTenantId) would then
+        // expose that row to every tenant, unconditionally.
+        var tenantId = _currentUser.TenantId;
+        if (!tenantId.HasValue)
+        {
+            return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
+        }
+
+        // Quota-bypass edge case (WorkManagement.md §2, distinct from F-29 below):
+        // keep the raw (possibly null) tenant separate from the feature-checker's
+        // required non-nullable id. Using the substituted Guid.Empty for BOTH here
+        // previously meant a no-tenant-context (system) principal's global-task
+        // count was compared against "TenantId == Guid.Empty", which never matches
+        // a real TenantId=null row -- so the quota silently never triggered for
+        // global-task creation. Comparing against the real nullable tenantId (EF
+        // translates `== null` to `IS NULL`) makes the count reflect reality too.
+        // (tenantId is now guaranteed non-null by the guard above -- the no-tenant
+        // "global task" scenario this comment describes can no longer reach here.)
+        var featureTenantId = tenantId ?? Guid.Empty;
+        var maxTasks = await _featureChecker.GetLimitAsync(featureTenantId, "WorkManagement.Tasks.MaxPerTenant", ct);
         if (maxTasks >= 0)
         {
             var currentCount = await _repository.CountAsync(x => x.TenantId == tenantId && !x.IsDeleted, ct);
@@ -57,12 +89,47 @@ public sealed class CreateWorkItemCommandHandler : IRequestHandler<CreateWorkIte
         }
         // If the task is attached to a host entity, its owning entity-type key must
         // be a registered, valid cross-module key.
-        if (!string.IsNullOrWhiteSpace(request.OwnerEntityTypeKey)
-            && !_entityTypes.IsRegistered(request.OwnerEntityTypeKey))
+        if (!string.IsNullOrWhiteSpace(request.OwnerEntityTypeKey))
         {
-            return Error.Validation(
-                ErrorCodes.InvalidFormat,
-                _l["workManagement.unknownEntityType", new { key = request.OwnerEntityTypeKey }]);
+            if (!_entityTypes.IsRegistered(request.OwnerEntityTypeKey))
+            {
+                return Error.Validation(
+                    ErrorCodes.InvalidFormat,
+                    _l["workManagement.unknownEntityType", new { key = request.OwnerEntityTypeKey }]);
+            }
+
+            // The key is a known type -- now prove this specific id is a real row of
+            // that type. Closes F-29's residual gap (see the removed comment this
+            // replaces): IEntityTypeRegistry only proved the key was valid, never that
+            // OwnerEntityId pointed at an actual, existing row.
+            if (request.OwnerEntityId.HasValue
+                && !await _entityExistence.ExistsAsync(
+                    request.OwnerEntityTypeKey, request.OwnerEntityId.Value, _currentUser.EffectiveTenantId, ct))
+            {
+                return Error.NotFound(
+                    ErrorCodes.NotFound,
+                    _l["workManagement.ownerEntityNotFound", new { key = request.OwnerEntityTypeKey }]);
+            }
+        }
+
+        // F-29: AssignedToId is documented as "an Identity actor id reference" without
+        // distinguishing Admin vs. User, so both read-only cross-module adapters are
+        // tried (Admin first, then User) before failing closed -- same shape as
+        // CreateStaffMemberCommandHandler's IdentityUserId check (Hrms) and
+        // CreatePartyCommandHandler's LinkedAdminId/LinkedUserId checks (PartyKernel,
+        // F-18b). No tenant context (system-level creation) skips this check rather
+        // than inventing new behavior for that edge case.
+        if (request.AssignedToId.HasValue && _currentUser.TenantId.HasValue)
+        {
+            var adminResult = await _adminReader.GetByIdAsync(_currentUser.TenantId.Value, request.AssignedToId.Value, ct);
+            if (adminResult.IsFailure)
+            {
+                var userResult = await _userReader.GetByIdAsync(_currentUser.TenantId.Value, request.AssignedToId.Value, ct);
+                if (userResult.IsFailure)
+                {
+                    return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("assignee"));
+                }
+            }
         }
 
         var isTerminal = request.Status is WorkItemStatus.Done or WorkItemStatus.Cancelled;
@@ -70,7 +137,11 @@ public sealed class CreateWorkItemCommandHandler : IRequestHandler<CreateWorkIte
         var entity = new Entity
         {
             Id = Guid.NewGuid(),
-            TenantId = _currentUser.TenantId,
+            // tenantId is captured by the CountAsync predicate lambda above, which
+            // makes the compiler's null-flow analysis lose track of the HasValue
+            // guard at the top of this method (CS8629) -- ! is safe: we returned
+            // early otherwise.
+            TenantId = tenantId!.Value,
             Title = request.Title,
             Description = request.Description,
             Status = request.Status,

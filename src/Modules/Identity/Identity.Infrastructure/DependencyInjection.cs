@@ -13,6 +13,7 @@ using Identity.Application;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 using Identity.Infrastructure.BackgroundJobs;
+using Identity.Infrastructure.CrossModule;
 using Identity.Infrastructure.Persistence;
 using Identity.Infrastructure.Persistence.Repositories;
 using Identity.Infrastructure.Persistence.Seeding;
@@ -77,6 +78,10 @@ public static class DependencyInjection
         // Register repositories
         services.AddScoped<IAdminRepository, AdminRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
+
+        // Cross-module read contract (D-12/D-25): mandatory, no permissive no-op default.
+        services.AddScoped<IAdminReader, AdminReader>();
+        services.AddScoped<IUserReader, UserReader>();
         services.AddScoped<IRoleRepository, RoleRepository>();
         services.AddScoped<IPermissionRepository, PermissionRepository>();
         services.AddScoped<ITenantRepository, TenantRepository>();
@@ -279,6 +284,9 @@ public static class DependencyInjection
         // IMemoryCache is registered by AddMemoryCache() in the host
         services.AddMemoryCache();
         services.AddSingleton<IAdminPermissionCache, AdminPermissionCache>();
+
+        // Account-wide token revocation cache (singleton — same lifetime rationale as above).
+        services.AddSingleton<IAccountRevocationCache, AccountRevocationCache>();
 
         // Register tenant guardian service for protection rules
         services.AddScoped<ITenantGuardianService, TenantGuardianService>();

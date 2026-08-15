@@ -123,10 +123,10 @@ public sealed class SubmitContactSalesLeadCommandHandler
 
         if (!string.IsNullOrWhiteSpace(request.EditionKey))
         {
-            var decrypted = _idEncryption.Decrypt(request.EditionKey);
-            if (decrypted != Guid.Empty)
+            var decrypted = _idEncryption.TryDecrypt(request.EditionKey);
+            if (decrypted is not null && decrypted != Guid.Empty)
             {
-                var edition = await _editionRepository.GetByIdAsync(decrypted, ct);
+                var edition = await _editionRepository.GetByIdAsync(decrypted.Value, ct);
                 if (edition != null)
                 {
                     editionKeyToStore = edition.Name; // E.g., "general-ultimate"

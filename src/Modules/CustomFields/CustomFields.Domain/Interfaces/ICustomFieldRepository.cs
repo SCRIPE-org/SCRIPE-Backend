@@ -31,4 +31,13 @@ public interface ICustomFieldRepository : IRepository<Entity, Guid>
         string key,
         Guid? excludeId = null,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// All active (non-deleted, IsActive) definitions for one entity type, ordered
+    /// by SortOrder then Key -- the order a value-bearing form renders its fields in.
+    /// Unbounded (unlike GetPagedAsync) since a value read/write needs the full set.
+    /// </summary>
+    Task<IReadOnlyList<Entity>> GetActiveByEntityTypeAsync(
+        string entityTypeKey,
+        CancellationToken ct = default);
 }

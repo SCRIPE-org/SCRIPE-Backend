@@ -22,6 +22,12 @@ public class DepartmentRepository : Repository<Department, Guid>, IDepartmentRep
           string? search = null,
           CancellationToken ct = default)
     {
+        // Clamp paging before Skip/Take. The controller only caps the upper bound of
+        // pageSize; an unclamped page<=0 (negative OFFSET) or pageSize<=0 (invalid Take)
+        // is rejected by SQL Server/PostgreSQL/Oracle and would surface as a 500.
+        if (page < 1) page = 1;
+        if (pageSize < 1) pageSize = 1;
+
         var query = AsNoTracking().Where(new NotDeletedSpec<Department>());
 
         if (!string.IsNullOrEmpty(search))
@@ -38,5 +44,43 @@ public class DepartmentRepository : Repository<Department, Guid>, IDepartmentRep
         .ToListAsync(ct);
 
         return (items, totalCount);
+    }
+
+    public async Task<IReadOnlyList<Guid>> GetAncestorIdsAsync(Guid startId, CancellationToken ct = default)
+    {
+        var ancestors = new List<Guid>();
+        var currentId = (Guid?)startId;
+        // Bounded by a generous depth cap rather than an unconditional loop: a corrupt/cyclic
+        // chain already in the store must never hang this walk.
+        for (var depth = 0; depth < 1000; depth++)
+        {
+            var parentId = await AsNoTracking()
+                .Where(e => e.Id == currentId!.Value)
+                .Select(e => e.ParentDepartmentId)
+                .FirstOrDefaultAsync(ct);
+
+            if (!parentId.HasValue)
+            {
+                break;
+            }
+
+            ancestors.Add(parentId.Value);
+            currentId = parentId;
+        }
+
+        return ancestors;
+    }
+
+    public async Task<bool> HasChildrenAsync(Guid departmentId, CancellationToken ct = default)
+    {
+        var hasChildDepartments = await AsNoTracking()
+            .AnyAsync(e => e.ParentDepartmentId == departmentId, ct);
+        if (hasChildDepartments)
+        {
+            return true;
+        }
+
+        return await Context.Set<Team>()
+            .AnyAsync(e => e.DepartmentId == departmentId && !e.IsDeleted, ct);
     }
 }

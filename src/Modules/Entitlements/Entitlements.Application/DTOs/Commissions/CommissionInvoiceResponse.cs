@@ -7,8 +7,8 @@ namespace Entitlements.Application.DTOs;
 /// Defines utility methods and parameters for the Commission Invoice Response component within the identity, billing, or system layers.
 /// </summary>
 public record CommissionInvoiceResponse(
-    Guid Id,
-    Guid TenantId,
+    string Id,
+    string TenantId,
     string InvoiceNumber,
     DateTime PeriodStart,
     DateTime PeriodEnd,

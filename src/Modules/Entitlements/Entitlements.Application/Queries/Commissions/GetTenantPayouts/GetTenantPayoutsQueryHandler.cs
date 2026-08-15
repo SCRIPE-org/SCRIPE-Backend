@@ -40,9 +40,10 @@ public sealed class GetTenantPayoutsQueryHandler
         CancellationToken ct
     )
     {
-        var tenantId = _idEncryption.Decrypt(request.TenantId);
-        if (tenantId == Guid.Empty)
+        var decryptedTenantId = _idEncryption.TryDecrypt(request.TenantId);
+        if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
             return Error.Validation(_localizer["stripeConnect.invalidTenantId"]);
+        var tenantId = decryptedTenantId.Value;
 
         var account = await _accountRepo.GetByTenantIdAsync(tenantId, ct);
         if (account == null)
@@ -77,7 +78,7 @@ public sealed class GetTenantPayoutsQueryHandler
     private CommissionResponse MapToResponse(PlatformCommission c) => new(
         Id: _idEncryption.Encrypt(c.Id),
         TenantId: _idEncryption.Encrypt(c.TenantId),
-        UserSubscriptionId: _idEncryption.Encrypt(c.UserSubscriptionId),
+        UserSubscriptionId: c.UserSubscriptionId.HasValue ? _idEncryption.Encrypt(c.UserSubscriptionId.Value) : null,
         StripePaymentIntentId: c.StripePaymentIntentId,
         GrossAmount: c.GrossAmount,
         CommissionAmount: c.CommissionAmount,

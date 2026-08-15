@@ -134,6 +134,7 @@ public sealed class MarketplaceCategoryRepositoryTests : BaseIntegrationTest
                 new AppListingRepository(context),
                 new DeveloperProfileRepository(context),
                 new AppCategoryRepository(context),
+                new TestCurrentUser(tenantId),
                 new MarketplaceUnitOfWork(context)
             );
 

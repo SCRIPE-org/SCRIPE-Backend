@@ -9,9 +9,9 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.TenantPlans.GetTenantPlanById;
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ──────────────────────────────────────────────────────────────────
 // GET TENANT PLAN BY ID
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ──────────────────────────────────────────────────────────────────
 /// <summary>
 /// Executes read operations to resolve the <see cref="GetTenantPlanById"/> query.
 /// Fetches target data views from the database repositories, mapping output fields to clean responses.
@@ -42,8 +42,13 @@ public sealed class GetTenantPlanByIdQueryHandler
         CancellationToken ct
     )
     {
-        var id = _enc.Decrypt(request.Id);
-        var tenantId = _enc.Decrypt(request.TenantId);
+        var decryptedId = _enc.TryDecrypt(request.Id);
+        var decryptedTenantId = _enc.TryDecrypt(request.TenantId);
+        if (decryptedId is null || decryptedId == Guid.Empty ||
+            decryptedTenantId is null || decryptedTenantId == Guid.Empty)
+            return Error.NotFound(ErrorCodes.InvalidId, "Invalid plan or tenant ID.");
+        var id = decryptedId.Value;
+        var tenantId = decryptedTenantId.Value;
 
         var plan = await _plans.GetWithFeaturesAndPricesAsync(id, ct);
         if (plan == null || plan.TenantId != tenantId)

@@ -20,6 +20,18 @@ public sealed record GetPluginDetailsQuery(Guid PluginDefinitionId) : IQuery<Res
 public sealed record GetPluginExecutionLogsQuery(Guid InstallationId, Guid TenantId, int Page, int PageSize)
     : IQuery<Result<PagedResult<PluginExecutionLogResponse>>>;
 
-/// <summary>Query to retrieve all data store entries within a namespace for a specific plugin installation.</summary>
-public sealed record GetPluginDataStoreQuery(Guid InstallationId, Guid TenantId, string Namespace)
-    : IQuery<Result<List<PluginDataEntryResponse>>>;
+/// <summary>
+/// Query to retrieve a page of data store entries within a namespace for a specific
+/// plugin installation. <c>CallerInstallationId</c> is the authenticated caller's own
+/// installation identity (resolved server-side from the JWT, never client-supplied) and
+/// must equal <c>InstallationId</c>: a plugin token issued to installation A must not be
+/// able to read installation B's data store, even within the same tenant.
+/// </summary>
+public sealed record GetPluginDataStoreQuery(
+    Guid InstallationId,
+    Guid TenantId,
+    string Namespace,
+    int Page,
+    int PageSize,
+    Guid CallerInstallationId
+) : IQuery<Result<List<PluginDataEntryResponse>>>;

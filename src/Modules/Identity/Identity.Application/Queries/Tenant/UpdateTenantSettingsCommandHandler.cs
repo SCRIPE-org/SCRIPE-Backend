@@ -47,14 +47,15 @@ public sealed class UpdateTenantSettingsCommandHandler
 
     public async Task<Result> Handle(UpdateTenantSettingsCommand request, CancellationToken ct)
     {
-        var tenantId = _idEncryption.Decrypt(request.TenantId);
-        if (tenantId == Guid.Empty)
+        var tenantIdDecrypted = _idEncryption.TryDecrypt(request.TenantId);
+        if (tenantIdDecrypted is null || tenantIdDecrypted == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("tenant") }]
             );
         }
+        var tenantId = tenantIdDecrypted.Value;
 
         // Verify tenant exists
         var tenant = await _tenantRepository.GetByIdAsync(tenantId, ["Settings"], ct);

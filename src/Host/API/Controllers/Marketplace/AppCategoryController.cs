@@ -1,4 +1,5 @@
 
+using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Authorization;
@@ -34,7 +35,7 @@ public class AppCategoryController(
     public async Task<IActionResult> GetAll(CancellationToken ct)
     {
         var result = await mediator.Send(new GetAppCategoriesQuery(), ct);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Get a single category by ID</summary>
@@ -44,9 +45,11 @@ public class AppCategoryController(
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetById(string id, CancellationToken ct)
     {
-        var decryptedId = idEncryption.Decrypt(id);
-        var result = await mediator.Send(new GetAppCategoryByIdQuery(decryptedId), ct);
-        if (!result.IsSuccess) return NotFound(new { error = result.Error.Message });
+        var decryptedId = idEncryption.TryDecrypt(id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
+            return NotFound(new { error = "Invalid category ID." });
+        var result = await mediator.Send(new GetAppCategoryByIdQuery(decryptedId.Value), ct);
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return Ok(result.Value);
     }
 
@@ -54,7 +57,8 @@ public class AppCategoryController(
     [HttpPost]
     [PermissionRequired("applistings.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Create([FromBody] CreateAppCategoryRequest request, CancellationToken ct)
     {
         var command = new CreateAppCategoryCommand(
@@ -62,7 +66,7 @@ public class AppCategoryController(
             request.Icon, request.Description, request.SortOrder);
 
         var result = await mediator.Send(command, ct);
-        if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
         var encryptedId = idEncryption.Encrypt(result.Value);
         return Created($"api/v1/marketplace/categories/{encryptedId}", new { id = encryptedId });
     }
@@ -72,15 +76,20 @@ public class AppCategoryController(
     [PermissionRequired("applistings.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Update(string id, [FromBody] UpdateAppCategoryRequest request, CancellationToken ct)
     {
-        var decryptedId = idEncryption.Decrypt(id);
+        var decryptedId = idEncryption.TryDecrypt(id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
+            return BadRequest(new { error = "Invalid category ID." });
         var command = new UpdateAppCategoryCommand(
-            decryptedId, request.NameEn, request.NameAr, request.Slug,
+            decryptedId.Value, request.NameEn, request.NameAr, request.Slug,
             request.Icon, request.Description, request.SortOrder);
 
         var result = await mediator.Send(command, ct);
-        if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return NoContent();
     }
 
@@ -89,11 +98,14 @@ public class AppCategoryController(
     [PermissionRequired("applistings.delete")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(string id, CancellationToken ct)
     {
-        var decryptedId = idEncryption.Decrypt(id);
-        var result = await mediator.Send(new DeleteAppCategoryCommand(decryptedId), ct);
-        if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
+        var decryptedId = idEncryption.TryDecrypt(id);
+        if (decryptedId is null || decryptedId == Guid.Empty)
+            return BadRequest(new { error = "Invalid category ID." });
+        var result = await mediator.Send(new DeleteAppCategoryCommand(decryptedId.Value), ct);
+        if (!result.IsSuccess) return this.ErrorResult(result.Error);
         return NoContent();
     }
 }

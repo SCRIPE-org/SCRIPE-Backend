@@ -2,6 +2,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Queries.IdentityProvider;
 
@@ -32,20 +33,32 @@ public sealed record GetEnabledIdentityProvidersQuery(
 /// <summary>
 /// Executes read operations to resolve the <see cref="GetEnabledIdentityProviders"/> query.
 /// Fetches target data views from the database repositories, mapping output fields to clean responses.
+/// This query is served to anonymous, pre-login callers (see OidcClientController), so IconUrl is
+/// resolved to a download-session URL the same way CustomizationController does for tenant branding —
+/// a raw storage path is unusable pre-auth since /api/files/* and DownloadsController.CreateSession
+/// both require [Authorize].
 /// </summary>
 public sealed class GetEnabledIdentityProvidersQueryHandler
     : IRequestHandler<GetEnabledIdentityProvidersQuery, Result<IReadOnlyList<EnabledIdentityProviderDto>>>
 {
+    private static readonly TimeSpan IconSessionExpiration = TimeSpan.FromHours(24);
+
     private readonly IIdentityProviderRepository _idpRepository;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IDownloadService _downloadService;
+    private readonly ILogger<GetEnabledIdentityProvidersQueryHandler> _logger;
 
     public GetEnabledIdentityProvidersQueryHandler(
         IIdentityProviderRepository idpRepository,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        IDownloadService downloadService,
+        ILogger<GetEnabledIdentityProvidersQueryHandler> logger
     )
     {
         _idpRepository = idpRepository;
         _idEncryption = idEncryption;
+        _downloadService = downloadService;
+        _logger = logger;
     }
 
     public async Task<Result<IReadOnlyList<EnabledIdentityProviderDto>>> Handle(
@@ -57,16 +70,17 @@ public sealed class GetEnabledIdentityProvidersQueryHandler
             ? await _idpRepository.GetEnabledForAdminsAsync(request.TenantId, request.Mode, ct)
             : await _idpRepository.GetEnabledForUsersAsync(request.TenantId, request.Mode, ct);
 
-        var result = providers.Select(p => new EnabledIdentityProviderDto(
+        var result = await Task.WhenAll(providers.Select(async p => new EnabledIdentityProviderDto(
             Id: _idEncryption.Encrypt(p.Id),
             Name: p.Name,
             Slug: p.Slug,
             Protocol: p.Protocol,
-            IconUrl: p.IconUrl,
+            IconUrl: await DownloadSessionUrlResolver.ToSessionUrlAsync(
+                _downloadService, p.IconUrl, IconSessionExpiration, _logger, ct),
             ButtonColor: p.ButtonColor,
             ButtonLabel: p.ButtonLabel,
             DisplayOrder: p.DisplayOrder
-        )).ToList();
+        )));
 
         return Result.Success<IReadOnlyList<EnabledIdentityProviderDto>>(result);
     }

@@ -30,11 +30,20 @@ public class UserRepository : Repository<User, Guid>, IUserRepository
             .FirstOrDefaultAsync(u => u.Username == identifier || u.Email == identifier, ct);
     }
 
-    public async Task<User?> GetByEmailAsync(string email, CancellationToken ct = default)
+    public async Task<User?> GetByEmailAsync(string email, Guid? tenantId = null, CancellationToken ct = default)
     {
-        return await AsNoTracking()
-            .IgnoreQueryFilters()
-            .FirstOrDefaultAsync(u => u.Email == email, ct);
+        // IgnoreQueryFilters: called from unauthenticated flows (password reset, SSO callback)
+        // where the ambient tenant filter would otherwise silently exclude every tenant-scoped
+        // user. When tenantId is supplied, the explicit filter below re-scopes the search —
+        // see SF-1 (SSO auto-link must never resolve to another tenant's account).
+        var query = AsNoTracking().IgnoreQueryFilters().Where(u => u.Email == email);
+
+        if (tenantId.HasValue)
+        {
+            query = query.Where(u => u.TenantId == tenantId.Value);
+        }
+
+        return await query.FirstOrDefaultAsync(ct);
     }
 
     public async Task<User?> GetByPhoneAsync(string phone, CancellationToken ct = default)

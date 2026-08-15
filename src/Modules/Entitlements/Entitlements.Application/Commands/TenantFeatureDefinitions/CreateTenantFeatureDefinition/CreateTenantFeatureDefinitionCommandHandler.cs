@@ -35,7 +35,10 @@ public sealed class CreateTenantFeatureDefinitionCommandHandler
 
     public async Task<Result<string>> Handle(CreateTenantFeatureDefinitionCommand request, CancellationToken ct)
     {
-        var tenantId = _enc.Decrypt(request.TenantId);
+        var decryptedTenantId = _enc.TryDecrypt(request.TenantId);
+        if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
+            return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("tenant") }]);
+        var tenantId = decryptedTenantId.Value;
 
         if (await _repo.KeyExistsAsync(tenantId, request.Key, null, ct))
             return Error.Conflict(ErrorCodes.AlreadyExists,

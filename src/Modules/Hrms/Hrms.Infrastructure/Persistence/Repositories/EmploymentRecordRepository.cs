@@ -20,8 +20,16 @@ public class EmploymentRecordRepository : Repository<EmploymentRecord, Guid>, IE
           int page,
           int pageSize,
           string? search = null,
+          string? sortBy = null,
+          string? sortDirection = null,
           CancellationToken ct = default)
     {
+        // Clamp paging before Skip/Take. The controller only caps the upper bound of
+        // pageSize; an unclamped page<=0 (negative OFFSET) or pageSize<=0 (invalid Take)
+        // is rejected by SQL Server/PostgreSQL/Oracle and would surface as a 500.
+        if (page < 1) page = 1;
+        if (pageSize < 1) pageSize = 1;
+
         var query = AsNoTracking().Where(new NotDeletedSpec<EmploymentRecord>());
 
         if (!string.IsNullOrEmpty(search))
@@ -31,8 +39,20 @@ public class EmploymentRecordRepository : Repository<EmploymentRecord, Guid>, IE
 
         var totalCount = await query.CountAsync(ct);
 
+        // Column sort is opt-in via sortBy/sortDirection (F-85). An unset or
+        // unrecognized sortBy preserves the original default order exactly, so
+        // this stays additive for any existing caller that omits both params.
+        var descending = !string.Equals(sortDirection, "asc", StringComparison.OrdinalIgnoreCase);
+        query = sortBy?.ToLowerInvariant() switch
+        {
+            "staffmemberid" => descending ? query.OrderByDescending(e => e.StaffMemberId) : query.OrderBy(e => e.StaffMemberId),
+            "employmenttype" => descending ? query.OrderByDescending(e => e.EmploymentType) : query.OrderBy(e => e.EmploymentType),
+            "startdate" => descending ? query.OrderByDescending(e => e.StartDate) : query.OrderBy(e => e.StartDate),
+            "enddate" => descending ? query.OrderByDescending(e => e.EndDate) : query.OrderBy(e => e.EndDate),
+            _ => query.OrderByDescending(e => e.CreatedAt),
+        };
+
         var items = await query
-        .OrderByDescending(e => e.CreatedAt)
         .Skip((page - 1) * pageSize)
         .Take(pageSize)
         .ToListAsync(ct);

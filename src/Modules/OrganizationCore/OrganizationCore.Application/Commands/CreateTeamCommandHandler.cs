@@ -15,6 +15,7 @@ namespace OrganizationCore.Application.Commands;
 public sealed class CreateTeamCommandHandler : IRequestHandler<CreateTeamCommand, Result<string>>
 {
     private readonly ITeamRepository _repository;
+    private readonly IDepartmentRepository _departmentRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IOrganizationCoreUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
@@ -23,6 +24,7 @@ public sealed class CreateTeamCommandHandler : IRequestHandler<CreateTeamCommand
 
     public CreateTeamCommandHandler(
         ITeamRepository repository,
+        IDepartmentRepository departmentRepository,
         IIdEncryptionService idEncryption,
         IOrganizationCoreUnitOfWork unitOfWork,
         ILocalizer localizer,
@@ -30,6 +32,7 @@ public sealed class CreateTeamCommandHandler : IRequestHandler<CreateTeamCommand
         IFeatureChecker featureChecker)
     {
         _repository = repository;
+        _departmentRepository = departmentRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
@@ -39,8 +42,21 @@ public sealed class CreateTeamCommandHandler : IRequestHandler<CreateTeamCommand
 
     public async Task<Result<string>> Handle(CreateTeamCommand request, CancellationToken ct)
     {
-        var tenantId = _currentUser.TenantId ?? Guid.Empty;
-        var maxTeams = await _featureChecker.GetLimitAsync(tenantId, "OrganizationCore.Teams.MaxPerTenant", ct);
+        var tenantId = _currentUser.TenantId;
+        if (!tenantId.HasValue)
+        {
+            return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
+        }
+
+        var departmentId = _idEncryption.TryDecrypt(request.DepartmentId);
+        if (departmentId is null || departmentId == Guid.Empty)
+        {
+            return Error.Validation(
+                ErrorCodes.InvalidFormat,
+                _l["entity.invalidId", new { entity = _l.Entity("department") }]);
+        }
+
+        var maxTeams = await _featureChecker.GetLimitAsync(tenantId.Value, "OrganizationCore.Teams.MaxPerTenant", ct);
         if (maxTeams >= 0)
         {
             var currentCount = await _repository.CountAsync(x => x.TenantId == tenantId && !x.IsDeleted, ct);
@@ -49,11 +65,18 @@ public sealed class CreateTeamCommandHandler : IRequestHandler<CreateTeamCommand
                 return Error.Validation(ErrorCodes.ValidationFailed, $"Maximum teams limit reached ({maxTeams}).");
             }
         }
+
+        var department = await _departmentRepository.GetByIdAsync(departmentId.Value, ct);
+        if (department == null || department.IsDeleted)
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("department"));
+        }
+
         var entity = new Team
         {
-            TenantId = _currentUser.TenantId,
+            TenantId = tenantId.Value,
             Name = request.Name,
-            DepartmentId = request.DepartmentId,
+            DepartmentId = departmentId.Value,
         };
 
         await _repository.AddAsync(entity, ct);

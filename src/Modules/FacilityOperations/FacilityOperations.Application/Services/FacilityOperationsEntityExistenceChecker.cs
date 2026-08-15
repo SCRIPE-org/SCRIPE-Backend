@@ -1,0 +1,35 @@
+using Core.Application.Abstractions;
+using FacilityOperations.Domain.Interfaces;
+
+namespace FacilityOperations.Application.Services;
+
+/// <summary>
+/// Tenant scoping is handled by each repository's underlying DbContext
+/// (automatic EF query filter on the entity's own TenantId column) -- the
+/// explicit tenantId parameter is accepted for interface consistency but the
+/// ambient filter already does the real enforcement.
+/// </summary>
+public sealed class FacilityOperationsEntityExistenceChecker(
+    IVenueProfileRepository venueProfiles,
+    IFacilityRepository facilities,
+    IFacilityResourceProfileRepository facilityResourceProfiles
+) : IEntityExistenceChecker
+{
+    public IReadOnlyList<string> HandledKeys { get; } =
+    [
+        "facilityoperations.venue-profile",
+        "facilityoperations.facility",
+        "facilityoperations.facility-resource-profile",
+    ];
+
+    public async Task<bool> ExistsAsync(string entityTypeKey, Guid entityId, Guid? tenantId, CancellationToken ct)
+    {
+        return entityTypeKey switch
+        {
+            "facilityoperations.venue-profile" => await venueProfiles.GetByIdAsync(entityId, ct) is not null,
+            "facilityoperations.facility" => await facilities.GetByIdAsync(entityId, ct) is not null,
+            "facilityoperations.facility-resource-profile" => await facilityResourceProfiles.GetByIdAsync(entityId, ct) is not null,
+            _ => false,
+        };
+    }
+}

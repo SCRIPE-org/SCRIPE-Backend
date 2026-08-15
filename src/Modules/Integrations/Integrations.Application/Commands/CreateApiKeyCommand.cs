@@ -66,7 +66,7 @@ public sealed class CreateApiKeyCommandHandler
             if (currentCount >= maxApiKeys)
             {
                 return Result.Failure<CreateApiKeyResult>(
-                    new Error(
+                    Error.Validation(
                         "ApiKey.QuotaExceeded",
                         $"Maximum API keys limit reached ({maxApiKeys})."
                     )

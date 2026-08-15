@@ -9,5 +9,8 @@ string? IdentityUserId,
 string FirstName,
 string LastName,
 string? Email,
-string? JobTitle
+string? JobTitle,
+bool IsActive,
+DateTime CreatedAt,
+DateTime? ModifiedAt
 );

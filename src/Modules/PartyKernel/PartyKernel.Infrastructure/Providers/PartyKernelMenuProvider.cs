@@ -31,7 +31,7 @@ public sealed class PartyKernelMenuProvider : IModuleMenuProvider
         ColorHue: 54,
         ColorChroma: 0.18,
         Type: WorkspaceType.Module,
-        ContextScope: WorkspaceContextScope.Both,
+        ContextScope: WorkspaceContextScope.TenantOnly,
         FeatureFlag: "PartyKernel.Access",
         HomeRoute: "/party-kernel"
     );
@@ -77,7 +77,7 @@ public sealed class PartyKernelMenuProvider : IModuleMenuProvider
                     new(Slug: "merge-candidates", NameEn: "Merge Candidates",
                         NameAr: "مرشحو الدمج",
                         Route: "/party-kernel/merge-candidates", Icon: "List", SortOrder: 7,
-                        Resource: "parties"),
+                        Resource: "merge-candidates"),
                 }.AsReadOnly()
             ),
         }.AsReadOnly();

@@ -46,22 +46,47 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
 
     public async Task<Result<string>> Handle(CreateCustomFieldCommand request, CancellationToken ct)
     {
-        var tenantId = _currentUser.TenantId ?? Guid.Empty;
-        var maxFields = await _featureChecker.GetLimitAsync(tenantId, "CustomFields.Fields.MaxPerTenant", ct);
-        if (maxFields >= 0)
-        {
-            var currentCount = await _repository.CountAsync(x => x.TenantId == tenantId && !x.IsDeleted, ct);
-            if (currentCount >= maxFields)
-            {
-                return Error.Validation(ErrorCodes.ValidationFailed, $"Maximum custom fields limit reached ({maxFields}).");
-            }
-        }
-        // The entity-type key must be a registered, valid cross-module key.
+        // The entity-type key must be a registered, valid cross-module key -- checked
+        // before the quota below so an unknown key fails with the right error instead
+        // of a quota message that has nothing to do with the actual problem.
         if (!_entityTypes.IsRegistered(request.EntityTypeKey))
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
                 _l["customFields.unknownEntityType", new { key = request.EntityTypeKey }]);
+        }
+
+        // IsGlobal is a client-supplied override -- re-check server-side authority
+        // before honoring it. Never trust the flag alone: a tenant-scoped caller
+        // sending IsGlobal=true is either a stale UI or a deliberate attempt to
+        // leak a definition into every other tenant, and the frontend's own gating
+        // (only ever rendering the control for a Super Admin) is not a security
+        // boundary on its own.
+        if (request.IsGlobal && !_currentUser.IsSuperAdmin)
+        {
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["customFields.globalRequiresSuperAdmin"]);
+        }
+
+        // Global definitions (TenantId == null) are inherited by every tenant and
+        // consume no single tenant's quota -- either because there's no ambient
+        // tenant to begin with (platform context, the pre-existing CF7 behavior),
+        // or because a Super Admin explicitly requested Global despite currently
+        // being inside a specific tenant's context (X-Tenant-Context). Resolved
+        // once here so the quota check below and the entity construction further
+        // down can't drift against each other.
+        var resolvedTenantId = request.IsGlobal ? null : _currentUser.TenantId;
+
+        if (resolvedTenantId is { } tenantId)
+        {
+            var maxFields = await _featureChecker.GetLimitAsync(tenantId, "CustomFields.Fields.MaxPerTenant", ct);
+            if (maxFields >= 0)
+            {
+                var currentCount = await _repository.CountAsync(x => x.TenantId == tenantId && !x.IsDeleted, ct);
+                if (currentCount >= maxFields)
+                {
+                    return Error.Validation(ErrorCodes.ValidationFailed, $"Maximum custom fields limit reached ({maxFields}).");
+                }
+            }
         }
 
         // Select fields must ship their allowed options; non-Select fields must not.
@@ -80,11 +105,13 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
         var entity = new Entity
         {
             Id = Guid.NewGuid(),
-            TenantId = _currentUser.TenantId,
+            TenantId = resolvedTenantId,
             EntityTypeKey = request.EntityTypeKey,
             Key = request.Key,
             LabelEn = request.LabelEn,
             LabelAr = request.LabelAr,
+            PlaceholderEn = request.PlaceholderEn,
+            PlaceholderAr = request.PlaceholderAr,
             ValueType = request.ValueType,
             IsRequired = request.IsRequired,
             Options = request.ValueType == CustomFieldValueType.Select ? request.Options : null,

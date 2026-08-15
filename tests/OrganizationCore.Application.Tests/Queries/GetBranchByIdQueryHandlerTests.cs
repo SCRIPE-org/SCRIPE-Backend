@@ -36,12 +36,12 @@ public sealed class GetBranchByIdQueryHandlerTests
         var expectedResponse = new BranchResponse(
             query.Id,
             "Test Branch",
-            Guid.NewGuid(),
+            "encrypted-business-unit-id",
             "America/New_York",
             DateTime.UtcNow,
             null);
 
-        _idEncryption.Decrypt(query.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _mapper.Map<BranchResponse>(existingEntity).Returns(expectedResponse);
 
@@ -58,7 +58,7 @@ public sealed class GetBranchByIdQueryHandlerTests
     {
         // Arrange
         var query = new GetBranchByIdQuery("invalid-id");
-        _idEncryption.Decrypt(query.Id).Returns(Guid.Empty);
+        _idEncryption.TryDecrypt(query.Id).Returns(Guid.Empty);
 
         // Act
         var result = await _handler.Handle(query, CancellationToken.None);
@@ -75,7 +75,7 @@ public sealed class GetBranchByIdQueryHandlerTests
         var query = new GetBranchByIdQuery("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
 
-        _idEncryption.Decrypt(query.Id).Returns(decryptedGuid);
+        _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 

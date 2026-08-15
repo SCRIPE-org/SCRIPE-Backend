@@ -43,7 +43,7 @@ public sealed class GetStaffAvailabilityByIdQueryHandlerTests
         var response = new StaffAvailabilityResponse(
             "enc-id", "stf_1", 1, "16:00", "20:00", true, DateTime.UtcNow, null);
 
-        _idEncryption.Decrypt("enc-id").Returns(id);
+        _idEncryption.TryDecrypt("enc-id").Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
         _mapper.Map<StaffAvailabilityResponse>(existing).Returns(response);
 
@@ -61,7 +61,7 @@ public sealed class GetStaffAvailabilityByIdQueryHandlerTests
     public async Task Handle_ShouldReturnInvalidId_WhenIdIsInvalid()
     {
         // Arrange
-        _idEncryption.Decrypt("bad").Returns(Guid.Empty);
+        _idEncryption.TryDecrypt("bad").Returns(Guid.Empty);
         var query = new GetStaffAvailabilityByIdQuery("bad");
 
         // Act
@@ -77,7 +77,7 @@ public sealed class GetStaffAvailabilityByIdQueryHandlerTests
     {
         // Arrange
         var id = Guid.NewGuid();
-        _idEncryption.Decrypt("enc-id").Returns(id);
+        _idEncryption.TryDecrypt("enc-id").Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("nf");
 

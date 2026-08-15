@@ -22,6 +22,7 @@ public sealed class CreateFacilityResourceProfileCommandHandlerTests
     private readonly IFacilityOperationsUnitOfWork _unitOfWork = Substitute.For<IFacilityOperationsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IDistributedLock _distributedLock = Substitute.For<IDistributedLock>();
     private readonly CreateFacilityResourceProfileCommandHandler _handler;
     private readonly Guid _tenantId = Guid.NewGuid();
     private readonly Guid _facilityId = Guid.NewGuid();
@@ -32,8 +33,13 @@ public sealed class CreateFacilityResourceProfileCommandHandlerTests
         _idEncryption.TryDecrypt("encrypted-facility-id").Returns(_facilityId);
         _facilityRepository.GetByIdAsync(_facilityId, Arg.Any<CancellationToken>())
             .Returns(new FacilityEntity { Id = _facilityId, TenantId = _tenantId });
+        // Lock always granted by default; the dedicated concurrency test below overrides this
+        // to exercise the "another request is already inside the critical section" path.
+        _distributedLock
+            .AcquireAsync(Arg.Any<string>(), Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
+            .Returns(Substitute.For<IAsyncDisposable>());
         _handler = new CreateFacilityResourceProfileCommandHandler(
-            _repository, _facilityRepository, _idEncryption, _unitOfWork, _l, _currentUser);
+            _repository, _facilityRepository, _idEncryption, _unitOfWork, _l, _currentUser, _distributedLock);
     }
 
     private static CreateFacilityResourceProfileCommand ValidCommand(
@@ -180,6 +186,40 @@ public sealed class CreateFacilityResourceProfileCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Unique);
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>
+    /// True-concurrent duplicate-Code creation used to be an uncaught-500 path: two simultaneous
+    /// requests could both pass CodeExistsAsync before either committed, then race at the DB's
+    /// (FacilityId, Code) unique index. A per-facility distributed lock now serializes the whole
+    /// check-then-insert section, mirroring CreateFacilityCommandHandler.
+    /// </summary>
+    [Fact]
+    public async Task Handle_ShouldAcquireAPerFacilityLock_BeforeCheckingCodeUniqueness()
+    {
+        var command = ValidCommand();
+        _repository.CodeExistsAsync(_facilityId, command.Code, null, Arg.Any<CancellationToken>()).Returns(false);
+
+        await _handler.Handle(command, CancellationToken.None);
+
+        await _distributedLock.Received(1).AcquireAsync(
+            $"facility-resource-profile-code:{_facilityId}", Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnConflict_WhenTheCodeLockCannotBeAcquired()
+    {
+        _distributedLock
+            .AcquireAsync(Arg.Any<string>(), Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
+            .Returns<IAsyncDisposable>(_ => throw new TimeoutException());
+        _l[Arg.Any<string>()].Returns("Busy, try again.");
+
+        var result = await _handler.Handle(ValidCommand(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.ConcurrencyConflict);
+        await _repository.DidNotReceive().CodeExistsAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
         await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
     }
 }

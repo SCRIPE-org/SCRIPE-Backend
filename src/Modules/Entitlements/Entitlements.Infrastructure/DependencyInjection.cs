@@ -111,6 +111,7 @@ public static class DependencyInjection
         services.AddScoped<ITenantPaymentGatewayRepository, TenantPaymentGatewayRepository>();
         services.AddScoped<IPlatformCommissionRepository, PlatformCommissionRepository>();
         services.AddScoped<IConnectPlatformSettingsRepository, ConnectPlatformSettingsRepository>();
+        services.AddScoped<IConnectCommissionRateResolver, ConnectCommissionRateResolver>();
 
         // ── Post-Billing Commission System (PayPal/Paymob Tier 2) ──
         services.AddScoped<ICommissionLedgerRepository, CommissionLedgerRepository>();

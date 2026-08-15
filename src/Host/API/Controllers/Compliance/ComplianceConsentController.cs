@@ -1,4 +1,5 @@
 
+using API.Extensions;
 using Asp.Versioning;
 using Compliance.Application.Commands.Consent;
 using Compliance.Application.Queries.Consent;
@@ -30,6 +31,8 @@ public class ComplianceConsentController(ISender mediator, ICurrentUser currentU
     [HttpPost]
     [PermissionRequired("compliance_consent.manage")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> RecordConsent(
         [FromBody] RecordConsentRequest request,
         CancellationToken ct)
@@ -55,7 +58,7 @@ public class ComplianceConsentController(ISender mediator, ICurrentUser currentU
         );
 
         var result = await mediator.Send(command, ct);
-        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>Get the current user's consent status across all purposes.</summary>
@@ -67,7 +70,7 @@ public class ComplianceConsentController(ISender mediator, ICurrentUser currentU
         var tenantId = currentUser.TenantId ?? Guid.Empty;
         var query = new GetMyConsentQuery(subjectId, currentUser.IsAdmin ? SubjectType.Admin : SubjectType.User, tenantId);
         var result = await mediator.Send(query, ct);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Admin: view a specific subject's full consent history.</summary>
@@ -82,7 +85,7 @@ public class ComplianceConsentController(ISender mediator, ICurrentUser currentU
             return BadRequest(new { error = "Invalid subject ID format." });
         var query = new GetMyConsentQuery(decryptedSubjectId, SubjectType.Admin, tenantId);
         var result = await mediator.Send(query, ct);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Get consent analytics — opt-in rates per purpose.</summary>
@@ -93,6 +96,6 @@ public class ComplianceConsentController(ISender mediator, ICurrentUser currentU
     {
         var tenantId = currentUser.TenantId ?? Guid.Empty;
         var result = await mediator.Send(new GetConsentAnalyticsQuery(tenantId), ct);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }

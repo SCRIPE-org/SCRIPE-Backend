@@ -41,9 +41,10 @@ public sealed class DeleteApiKeyCommandHandler : IRequestHandler<DeleteApiKeyCom
 
     public async Task<Result> Handle(DeleteApiKeyCommand request, CancellationToken ct)
     {
-        var keyId = _idEncryption.Decrypt(request.KeyId);
-        if (keyId == Guid.Empty)
+        var decryptedKeyId = _idEncryption.TryDecrypt(request.KeyId);
+        if (decryptedKeyId is null || decryptedKeyId == Guid.Empty)
             return Result.Failure(Error.NotFound("API key not found."));
+        var keyId = decryptedKeyId.Value;
 
         var key = await _apiKeyRepository.GetByIdAsync(keyId, ct);
         if (key == null || key.TenantId != request.TenantId)
