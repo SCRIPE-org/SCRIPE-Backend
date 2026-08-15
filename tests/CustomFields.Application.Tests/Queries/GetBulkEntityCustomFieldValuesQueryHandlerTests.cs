@@ -92,7 +92,7 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandlerTests
         result.Value.Columns.Should().ContainSingle();
         result.Value.Columns[0].Key.Should().Be("shirt_size");
         result.Value.ValuesByOwnerId.Should().BeEmpty();
-        await _existence.DidNotReceiveWithAnyArgs().ExistsAsync(default!, default, default, default);
+        await _existence.DidNotReceiveWithAnyArgs().ExistsBatchAsync(default!, default!, default, default);
     }
 
     [Fact]
@@ -113,7 +113,7 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandlerTests
 
         result.IsSuccess.Should().BeTrue();
         result.Value.ValuesByOwnerId.Should().BeEmpty();
-        await _existence.DidNotReceiveWithAnyArgs().ExistsAsync(default!, default, default, default);
+        await _existence.DidNotReceiveWithAnyArgs().ExistsBatchAsync(default!, default!, default, default);
     }
 
     [Fact]
@@ -131,8 +131,10 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandlerTests
                         LabelEn = "Shirt Size", ValueType = CustomFieldValueType.Text, IsActive = true },
             });
         _idEncryption.TryDecrypt("encrypted-owner-id").Returns(ownerId);
-        _existence.ExistsAsync("party.person", ownerId, tenantId, Arg.Any<CancellationToken>())
-            .Returns(false);
+        _existence.ExistsBatchAsync(
+                "party.person", Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(ownerId)),
+                tenantId, Arg.Any<CancellationToken>())
+            .Returns(new HashSet<Guid>());
 
         var result = await _handler.Handle(
             new GetBulkEntityCustomFieldValuesQuery("party.person", ["encrypted-owner-id"]), CancellationToken.None);
@@ -160,8 +162,9 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandlerTests
             });
         _idEncryption.TryDecrypt("enc-1").Returns(ownerId1);
         _idEncryption.TryDecrypt("enc-2").Returns(ownerId2);
-        _existence.ExistsAsync("party.person", ownerId1, tenantId, Arg.Any<CancellationToken>()).Returns(true);
-        _existence.ExistsAsync("party.person", ownerId2, tenantId, Arg.Any<CancellationToken>()).Returns(true);
+        _existence.ExistsBatchAsync(
+                "party.person", Arg.Any<IReadOnlyCollection<Guid>>(), tenantId, Arg.Any<CancellationToken>())
+            .Returns(new HashSet<Guid> { ownerId1, ownerId2 });
         _values.GetByOwnersAsync("party.person", Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new List<ValueEntity>
             {
@@ -197,7 +200,9 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandlerTests
                         LabelEn = "Shirt Size", ValueType = CustomFieldValueType.Text, IsActive = true },
             });
         _idEncryption.TryDecrypt("enc-1").Returns(ownerId);
-        _existence.ExistsAsync("party.person", ownerId, tenantId, Arg.Any<CancellationToken>()).Returns(true);
+        _existence.ExistsBatchAsync(
+                "party.person", Arg.Any<IReadOnlyCollection<Guid>>(), tenantId, Arg.Any<CancellationToken>())
+            .Returns(new HashSet<Guid> { ownerId });
         _values.GetByOwnersAsync("party.person", Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new List<ValueEntity>
             {
@@ -211,5 +216,46 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandlerTests
 
         result.IsSuccess.Should().BeTrue();
         result.Value.ValuesByOwnerId["enc-1"]["shirt_size"].Should().Be("M");
+    }
+
+    [Fact]
+    public async Task Handle_ShouldCallExistenceCheckExactlyOnce_RegardlessOfOwnerCount()
+    {
+        // Regression guard for the N-concurrent-operations-on-one-DbContext bug:
+        // the handler must batch the existence check into a single call, never
+        // fan out per owner id (that shape previously threw
+        // "A second operation was started on this context instance" on any
+        // page with 2+ rows -- see design doc GAP 5 / W0-2).
+        var tenantId = Guid.NewGuid();
+        var ownerIds = Enumerable.Range(0, 50).Select(_ => Guid.NewGuid()).ToList();
+        var encryptedIds = ownerIds.Select((id, i) => $"enc-{i}").ToList();
+        _entityTypes.Get("party.person").Returns(PartyPersonType());
+        _currentUser.HasPermission("party-people.view").Returns(true);
+        _currentUser.EffectiveTenantId.Returns(tenantId);
+        // Must be non-empty -- the handler short-circuits before ever reaching the
+        // existence check when there are no active definitions for the entity type
+        // (see the "no columns to show" branch), which would make this regression
+        // test pass for the wrong reason (early return, not a real batched call).
+        _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .Returns(new List<Entity>
+            {
+                new() { Id = Guid.NewGuid(), EntityTypeKey = "party.person", Key = "shirt_size",
+                        LabelEn = "Shirt Size", ValueType = CustomFieldValueType.Text, IsActive = true },
+            });
+        for (var i = 0; i < ownerIds.Count; i++)
+        {
+            _idEncryption.TryDecrypt($"enc-{i}").Returns(ownerIds[i]);
+        }
+        _existence.ExistsBatchAsync(
+                "party.person", Arg.Any<IReadOnlyCollection<Guid>>(), tenantId, Arg.Any<CancellationToken>())
+            .Returns(new HashSet<Guid>(ownerIds));
+
+        var result = await _handler.Handle(
+            new GetBulkEntityCustomFieldValuesQuery("party.person", encryptedIds), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        await _existence.Received(1).ExistsBatchAsync(
+            "party.person", Arg.Any<IReadOnlyCollection<Guid>>(), tenantId, Arg.Any<CancellationToken>());
+        await _existence.DidNotReceiveWithAnyArgs().ExistsAsync(default!, default, default, default);
     }
 }

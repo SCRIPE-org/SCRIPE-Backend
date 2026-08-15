@@ -43,4 +43,32 @@ public sealed class OrganizationCoreEntityExistenceChecker(
             _ => false,
         };
     }
+
+    public async Task<IReadOnlySet<Guid>> ExistsBatchAsync(
+        string entityTypeKey, IReadOnlyCollection<Guid> entityIds, Guid? tenantId, CancellationToken ct)
+    {
+        if (entityIds.Count == 0)
+        {
+            return new HashSet<Guid>();
+        }
+
+        IReadOnlyList<Guid> found = entityTypeKey switch
+        {
+            "organization.legal-entity" => (await legalEntities.FindAsync(e => entityIds.Contains(e.Id), ct))
+                .Select(e => e.Id).ToList(),
+            "organization.business-unit" => (await businessUnits.FindAsync(e => entityIds.Contains(e.Id), ct))
+                .Select(e => e.Id).ToList(),
+            "organization.branch" => (await branches.FindAsync(e => entityIds.Contains(e.Id), ct))
+                .Select(e => e.Id).ToList(),
+            "organization.site" => (await sites.FindAsync(e => entityIds.Contains(e.Id), ct))
+                .Select(e => e.Id).ToList(),
+            "organization.department" => (await departments.FindAsync(e => entityIds.Contains(e.Id), ct))
+                .Select(e => e.Id).ToList(),
+            "organization.team" => (await teams.FindAsync(e => entityIds.Contains(e.Id), ct))
+                .Select(e => e.Id).ToList(),
+            _ => [],
+        };
+
+        return found.ToHashSet();
+    }
 }

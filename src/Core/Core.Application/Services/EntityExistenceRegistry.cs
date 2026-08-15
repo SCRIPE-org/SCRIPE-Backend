@@ -26,4 +26,18 @@ public sealed class EntityExistenceRegistry : IEntityExistenceRegistry
 
         return checker is not null && await checker.ExistsAsync(entityTypeKey, entityId, tenantId, ct);
     }
+
+    public async Task<IReadOnlySet<Guid>> ExistsBatchAsync(
+        string entityTypeKey, IReadOnlyCollection<Guid> entityIds, Guid? tenantId, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(entityTypeKey) || entityIds.Count == 0)
+            return new HashSet<Guid>();
+
+        var checker = _checkers.FirstOrDefault(c =>
+            c.HandledKeys.Contains(entityTypeKey, StringComparer.OrdinalIgnoreCase));
+
+        return checker is null
+            ? new HashSet<Guid>()
+            : await checker.ExistsBatchAsync(entityTypeKey, entityIds, tenantId, ct);
+    }
 }

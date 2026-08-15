@@ -43,4 +43,24 @@ public sealed class MediaEntityExistenceChecker(
             _ => false,
         };
     }
+
+    public async Task<IReadOnlySet<Guid>> ExistsBatchAsync(
+        string entityTypeKey, IReadOnlyCollection<Guid> entityIds, Guid? tenantId, CancellationToken ct)
+    {
+        if (entityIds.Count == 0)
+        {
+            return new HashSet<Guid>();
+        }
+
+        IReadOnlyList<Guid> found = entityTypeKey switch
+        {
+            "media.medias" => (await medias.FindAsync(e => entityIds.Contains(e.Id), ct))
+                .Select(e => e.Id).ToList(),
+            "media.file" => (await mediaFiles.FindAsync(e => entityIds.Contains(e.Id), ct))
+                .Select(e => e.Id).ToList(),
+            _ => [],
+        };
+
+        return found.ToHashSet();
+    }
 }

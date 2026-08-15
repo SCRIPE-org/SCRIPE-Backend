@@ -19,6 +19,17 @@ public interface IEntityExistenceChecker
     /// whether a tenant-less/global row counts as a match).
     /// </summary>
     Task<bool> ExistsAsync(string entityTypeKey, Guid entityId, Guid? tenantId, CancellationToken ct);
+
+    /// <summary>
+    /// Batched form of <see cref="ExistsAsync"/>: returns the subset of
+    /// <paramref name="entityIds"/> that actually exist (and, per checker, belong
+    /// to <paramref name="tenantId"/> where an ambient tenant filter applies), in
+    /// one query instead of one round trip per id. Used by bulk read paths (e.g.
+    /// GetBulkEntityCustomFieldValuesQueryHandler) to avoid N sequential/concurrent
+    /// operations over the same request-scoped DbContext.
+    /// </summary>
+    Task<IReadOnlySet<Guid>> ExistsBatchAsync(
+        string entityTypeKey, IReadOnlyCollection<Guid> entityIds, Guid? tenantId, CancellationToken ct);
 }
 
 /// <summary>
@@ -32,4 +43,8 @@ public interface IEntityExistenceChecker
 public interface IEntityExistenceRegistry
 {
     Task<bool> ExistsAsync(string entityTypeKey, Guid entityId, Guid? tenantId, CancellationToken ct);
+
+    /// <summary>Batched form of <see cref="ExistsAsync"/> — see <see cref="IEntityExistenceChecker.ExistsBatchAsync"/>.</summary>
+    Task<IReadOnlySet<Guid>> ExistsBatchAsync(
+        string entityTypeKey, IReadOnlyCollection<Guid> entityIds, Guid? tenantId, CancellationToken ct);
 }

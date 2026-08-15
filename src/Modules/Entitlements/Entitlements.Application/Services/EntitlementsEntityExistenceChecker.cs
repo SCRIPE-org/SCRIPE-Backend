@@ -51,4 +51,58 @@ public sealed class EntitlementsEntityExistenceChecker(
             _ => false,
         };
     }
+
+    public async Task<IReadOnlySet<Guid>> ExistsBatchAsync(
+        string entityTypeKey, IReadOnlyCollection<Guid> entityIds, Guid? tenantId, CancellationToken ct)
+    {
+        if (entityIds.Count == 0)
+        {
+            return new HashSet<Guid>();
+        }
+
+        IReadOnlyList<Guid> found = entityTypeKey switch
+        {
+            "entitlements.tenant-plan" => (await tenantPlans.FindAsync(e => entityIds.Contains(e.Id), ct))
+                .Select(e => e.Id).ToList(),
+            "entitlements.tenant-plan-promotion" =>
+                (await tenantPlanPromotions.FindAsync(e => entityIds.Contains(e.Id), ct)).Select(e => e.Id).ToList(),
+            "entitlements.tenant-feature-definition" =>
+                (await tenantFeatureDefinitions.FindAsync(e => entityIds.Contains(e.Id), ct)).Select(e => e.Id).ToList(),
+            "entitlements.user-subscription" =>
+                (await userSubscriptions.FindAsync(e => entityIds.Contains(e.Id), ct)).Select(e => e.Id).ToList(),
+            // ITenantPaymentGatewayRepository and IPlatformLeadRepository do not derive from
+            // IRepository<TEntity,TId> (hand-rolled interfaces), so neither has FindAsync to
+            // translate into a single WHERE Id IN (...) query -- fall back to a SEQUENTIAL
+            // per-id GetByIdAsync loop for these two arms only. Still N round trips, but
+            // never concurrent ones, so it does not reproduce the "second operation on this
+            // context instance" bug this method exists to fix.
+            "entitlements.tenant-payment-gateway" =>
+                await FindExistingSequentiallyAsync(entityIds, tenantPaymentGateways.GetByIdAsync, ct),
+            "entitlements.lead" => await FindExistingSequentiallyAsync(entityIds, leads.GetByIdAsync, ct),
+            "entitlements.onboarding-question" =>
+                (await onboardingQuestions.FindAsync(e => entityIds.Contains(e.Id), ct)).Select(e => e.Id).ToList(),
+            "entitlements.onboarding-rule" =>
+                (await onboardingRules.FindAsync(e => entityIds.Contains(e.Id), ct)).Select(e => e.Id).ToList(),
+            _ => [],
+        };
+
+        return found.ToHashSet();
+    }
+
+    private static async Task<List<Guid>> FindExistingSequentiallyAsync<T>(
+        IReadOnlyCollection<Guid> entityIds,
+        Func<Guid, CancellationToken, Task<T?>> getByIdAsync,
+        CancellationToken ct)
+        where T : class
+    {
+        var found = new List<Guid>(entityIds.Count);
+        foreach (var id in entityIds)
+        {
+            if (await getByIdAsync(id, ct) is not null)
+            {
+                found.Add(id);
+            }
+        }
+        return found;
+    }
 }

@@ -14,8 +14,10 @@ namespace CustomFields.Application.Queries;
 /// Handler for GetBulkEntityCustomFieldValuesQuery. Same three security gates
 /// as the single-owner query (entity type registered, caller holds the owner
 /// resource's view permission, each owner id exists in the caller's tenant),
-/// gate 3 applied per requested id via Task.WhenAll rather than fanning the
-/// whole per-request round trip out N times.
+/// gate 3 applied as ONE batched existence query via
+/// IEntityExistenceRegistry.ExistsBatchAsync rather than N per-id round trips
+/// (fanning out concurrently over one scoped DbContext previously threw
+/// InvalidOperationException on any page with 2+ rows).
 /// </summary>
 public sealed class GetBulkEntityCustomFieldValuesQueryHandler
     : IRequestHandler<GetBulkEntityCustomFieldValuesQuery, Result<BulkEntityCustomFieldValuesResponse>>
@@ -100,11 +102,15 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandler
         }
 
         var tenantId = _currentUser.EffectiveTenantId;
-        var existenceChecks = await Task.WhenAll(
-            idsByGuid.Keys.Select(async id =>
-                (Id: id, Exists: await _existence.ExistsAsync(request.EntityTypeKey, id, tenantId, ct))));
-
-        var verifiedIds = existenceChecks.Where(r => r.Exists).Select(r => r.Id).ToList();
+        // Skip the registry dispatch entirely when every requested id was malformed
+        // (idsByGuid empty) -- same "don't do a wasted round trip for nothing" reasoning
+        // as the empty-OwnerIds/no-definitions short-circuit above, and preserves the old
+        // Task.WhenAll-over-zero-items behavior (zero existence-check calls, not one call
+        // with an empty id list).
+        var existingIds = idsByGuid.Count == 0
+            ? new HashSet<Guid>()
+            : await _existence.ExistsBatchAsync(request.EntityTypeKey, idsByGuid.Keys.ToList(), tenantId, ct);
+        var verifiedIds = idsByGuid.Keys.Where(existingIds.Contains).ToList();
 
         var valueRows = verifiedIds.Count == 0
             ? []
