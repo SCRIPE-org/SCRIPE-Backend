@@ -10,6 +10,7 @@ using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace CustomFields.Application.Commands;
 
@@ -33,6 +34,7 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
     private readonly IFieldVersionRepository _fieldVersions;
     private readonly IFieldOptionRepository _fieldOptions;
     private readonly IEntityFieldValueRepository _entityFieldValues;
+    private readonly ILogger<SaveEntityCustomFieldValuesCommandHandler> _logger;
 
     public SaveEntityCustomFieldValuesCommandHandler(
         ICustomFieldRepository definitions,
@@ -45,7 +47,8 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
         ILocalizer localizer,
         IFieldVersionRepository fieldVersions,
         IFieldOptionRepository fieldOptions,
-        IEntityFieldValueRepository entityFieldValues)
+        IEntityFieldValueRepository entityFieldValues,
+        ILogger<SaveEntityCustomFieldValuesCommandHandler> logger)
     {
         _definitions = definitions;
         _values = values;
@@ -58,6 +61,7 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
         _fieldVersions = fieldVersions;
         _fieldOptions = fieldOptions;
         _entityFieldValues = entityFieldValues;
+        _logger = logger;
     }
 
     public async Task<Result> Handle(SaveEntityCustomFieldValuesCommand request, CancellationToken ct)
@@ -319,6 +323,18 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
             // collision is semantically honest -- the client's view was
             // stale and should re-fetch. Same pattern as
             // CreateCustomFieldCommandHandler.cs's own TOCTOU catch.
+            //
+            // Logged at Warning (not Error) -- this is an expected, handled
+            // condition (two users saving at once), not a fault. D17's own
+            // rationale for catching this at all is that on-call needs to
+            // tell that benign population apart from "the dual-write is
+            // structurally broken" from logs alone -- the inner exception's
+            // message is included so the two populations stay distinguishable
+            // without needing to reproduce the race.
+            _logger.LogWarning(
+                dbEx,
+                "Custom field value save hit a unique-constraint conflict for owner {OwnerId} in entity type {EntityTypeKey} -- treating as a benign concurrent-edit race (D17). Inner exception: {InnerExceptionMessage}",
+                ownerId, request.EntityTypeKey, dbEx.InnerException?.Message);
             return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("customFieldValue"));
         }
 

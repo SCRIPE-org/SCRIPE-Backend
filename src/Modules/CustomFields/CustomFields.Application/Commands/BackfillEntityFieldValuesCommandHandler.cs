@@ -98,10 +98,14 @@ public sealed class BackfillEntityFieldValuesCommandHandler
             return Error.Forbidden(ErrorCodes.Forbidden, _l["customFields.backfill.forbiddenNotSuperAdmin"]);
         }
 
-        // Cross-tenant historical read: IgnoreQueryFilters (via the base
-        // repository's AsNoTrackingIgnoreFilters()) also drops the soft-delete
-        // filter, so a soft-deleted CustomFieldValue would be picked up here
-        // too. ICustomFieldValueRepository has no dedicated "live only" bulk
+        // Cross-tenant historical read: AsNoTrackingIgnoreFilters() (Repository.cs)
+        // is DbSet.IgnoreQueryFilters().Where(e => !e.IsDeleted).AsNoTracking() --
+        // IgnoreQueryFilters() bypasses the TENANT global filter only (needed here
+        // for the cross-tenant read), while the !IsDeleted exclusion is its own
+        // explicit LINQ .Where clause, not a global filter, so it is NOT removed by
+        // IgnoreQueryFilters(). Soft-deleted CustomFieldValue rows are therefore
+        // correctly excluded from this backfill read, same as everywhere else in the
+        // codebase. ICustomFieldValueRepository has no dedicated "live only" bulk
         // reader the way IFieldDefinitionRepository does not either at this
         // layer -- same base-interface-method pattern
         // BackfillFieldDefinitionsCommandHandler used before Step 1.2 added

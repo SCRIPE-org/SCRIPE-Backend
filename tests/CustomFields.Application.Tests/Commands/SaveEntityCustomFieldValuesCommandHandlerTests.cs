@@ -9,6 +9,7 @@ using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 
@@ -40,7 +41,8 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
     {
         _handler = new SaveEntityCustomFieldValuesCommandHandler(
             _definitions, _values, _entityTypes, _existence, _currentUser, _idEncryption, _unitOfWork, _l,
-            _fieldVersions, _fieldOptions, _entityFieldValues);
+            _fieldVersions, _fieldOptions, _entityFieldValues,
+            NullLogger<SaveEntityCustomFieldValuesCommandHandler>.Instance);
 
         _entityTypes.Get("party.person").Returns(
             new EntityTypeItem("party.person", "PartyKernel", "Party Person", "الشخص", "party-people"));
@@ -652,6 +654,40 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
             .Returns(new List<EntityFieldValue>());
         _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
             .ThrowsAsync(new DbUpdateException("...", new Exception("UNIQUE constraint failed")));
+
+        var result = await _handler.Handle(ValidCommand(textValue: "x"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.AlreadyExists);
+    }
+
+    /// <summary>
+    /// The test above fabricates a SQLite-style inner-exception message ("UNIQUE
+    /// constraint failed") that isn't tied to any real database provider. D17's
+    /// catch-when predicate (SaveEntityCustomFieldValuesCommandHandler.cs:307-309)
+    /// must also match the LITERAL wording each of the three supported providers
+    /// actually produces on a unique-constraint violation -- this drives the SAME
+    /// real handler catch block (not a re-implemented copy of the predicate) with
+    /// each provider's real message text as the inner exception, so a future change
+    /// to the predicate that breaks one provider's wording is caught here instead of
+    /// silently reaching production as an unhandled 500 for that provider only.
+    /// </summary>
+    [Theory]
+    [InlineData("23505: duplicate key value violates unique constraint \"IX_EntityFieldValues_TenantId_EntityTypeKey_OwnerEntityId_FieldDefinitionId\"")] // PostgreSQL (Npgsql)
+    [InlineData("Violation of UNIQUE KEY constraint 'IX_EntityFieldValues_TenantId_EntityTypeKey_OwnerEntityId_FieldDefinitionId'. Cannot insert duplicate key in object 'dbo.EntityFieldValues'.")] // SQL Server
+    [InlineData("ORA-00001: unique constraint (SCHEMA.IX_ENTITYFIELDVALUES_TENANTID_ENTITYTYPEKEY_OWNERENTITYID_FIELDDEFINITIONID) violated")] // Oracle
+    public async Task Handle_ShouldReturnConflict_ForEachSupportedProvidersRealUniqueConstraintMessage(
+        string providerInnerExceptionMessage)
+    {
+        SetUpDefinition(Guid.NewGuid(), CustomFieldValueType.Text);
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion>());
+        _entityFieldValues.GetByOwnerAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(new List<EntityFieldValue>());
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
+            .ThrowsAsync(new DbUpdateException(
+                "An error occurred while saving the entity changes.",
+                new Exception(providerInnerExceptionMessage)));
 
         var result = await _handler.Handle(ValidCommand(textValue: "x"), CancellationToken.None);
 

@@ -177,10 +177,23 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
 
         // Two independently-constructed handler instances, each backed by its own
         // DbContext/connection -- exactly what two concurrent HTTP requests would
-        // look like. This is the test that actually proves C1 ("no explicit
-        // BeginTransactionAsync -- one SaveChangesAsync call is already atomic") and
-        // D17's conflict-catch hold up against real Postgres, not a mock standing in
-        // for one.
+        // look like. This proves D17's conflict-handling LOGIC against real
+        // Postgres, not a mock standing in for one: the loser's SaveChangesAsync
+        // genuinely violates the real unique index, the catch clause's message-sniff
+        // fires against Npgsql's real exception wording, and the handler returns
+        // Error.Conflict instead of an unhandled exception reaching the caller.
+        //
+        // This does NOT exercise a retrying execution strategy, and therefore does
+        // NOT verify C1's "no explicit transactions, because a retrying strategy
+        // would throw" reasoning. This test's own CreateCustomFieldsContext builds
+        // its DbContextOptions with a bare .UseNpgsql(...) call (no
+        // .EnableRetryOnFailure(...)), and TestWebApplicationFactory.cs explicitly
+        // sets EnableRetryOnFailure = false on the test host's DatabaseOptions
+        // (TestWebApplicationFactory.cs:79) -- so the retrying strategy that would
+        // make a bare BeginTransactionAsync throw is off here. C1's reasoning
+        // remains correct by source-level analysis (Core.Infrastructure/Database/
+        // DatabaseOptions.cs:51, UnitOfWork.cs:28-31) but is not exercised by this
+        // or any other test in this suite.
         await using var contextA = CreateCustomFieldsContext(tenantId);
         await using var contextB = CreateCustomFieldsContext(tenantId);
         var handlerA = BuildSaveHandler(contextA, currentUser);
@@ -378,7 +391,8 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
             new PassthroughLocalizer(),
             new FieldVersionRepository(context),
             new FieldOptionRepository(context),
-            new EntityFieldValueRepository(context));
+            new EntityFieldValueRepository(context),
+            NullLogger<SaveEntityCustomFieldValuesCommandHandler>.Instance);
     }
 
     private static BackfillEntityFieldValuesCommandHandler BuildBackfillHandler(
