@@ -52,6 +52,7 @@ public static class DependencyInjection
         // Register repositories
         services.AddScoped<ICustomFieldRepository, CustomFieldRepository>();
         services.AddScoped<ICustomFieldValueRepository, CustomFieldValueRepository>();
+        services.AddScoped<IEntityFieldValueRepository, EntityFieldValueRepository>();
         services.AddScoped<IFieldDefinitionRepository, FieldDefinitionRepository>();
         services.AddScoped<IFieldVersionRepository, FieldVersionRepository>();
         services.AddScoped<IFieldOptionRepository, FieldOptionRepository>();
