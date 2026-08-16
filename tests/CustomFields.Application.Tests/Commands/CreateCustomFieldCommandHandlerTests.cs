@@ -6,6 +6,8 @@ using Microsoft.EntityFrameworkCore;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using CustomFields.Application.Commands;
+using CustomFields.Application.Services;
+using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
 using CustomFields.Application.Abstractions;
@@ -23,6 +25,10 @@ public sealed class CreateCustomFieldCommandHandlerTests
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
+    private readonly IFieldDefinitionRepository _fieldDefinitions = Substitute.For<IFieldDefinitionRepository>();
+    private readonly IFieldVersionRepository _fieldVersions = Substitute.For<IFieldVersionRepository>();
+    private readonly IFieldOptionRepository _fieldOptions = Substitute.For<IFieldOptionRepository>();
+    private readonly IFieldDefinitionBundleBuilder _bundleBuilder = Substitute.For<IFieldDefinitionBundleBuilder>();
     private readonly CreateCustomFieldCommandHandler _handler;
 
     public CreateCustomFieldCommandHandlerTests()
@@ -30,8 +36,15 @@ public sealed class CreateCustomFieldCommandHandlerTests
         _featureChecker.IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
         _featureChecker.GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(-1);
 
+        // Delegates to a REAL FieldDefinitionBundleBuilder rather than hand-rolling a
+        // fake bundle -- keeps this fixture's twin data self-consistent with the actual
+        // builder's mapping (Task 1) without duplicating its logic here.
+        var realBundleBuilder = new FieldDefinitionBundleBuilder();
+        _bundleBuilder.Build(Arg.Any<Entity>()).Returns(ci => realBundleBuilder.Build(ci.Arg<Entity>()));
+
         _handler = new CreateCustomFieldCommandHandler(
-            _repository, _idEncryption, _unitOfWork, _entityTypes, _currentUser, _l, _featureChecker);
+            _repository, _idEncryption, _unitOfWork, _entityTypes, _currentUser, _l, _featureChecker,
+            _fieldDefinitions, _fieldVersions, _fieldOptions, _bundleBuilder);
     }
 
     private static CreateCustomFieldCommand ValidCommand(
@@ -302,5 +315,20 @@ public sealed class CreateCustomFieldCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
         await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldCreateFieldDefinitionVersionAndOptions_Inline()
+    {
+        var command = ValidCommand(CustomFieldValueType.Select, options: "Small\nMedium");
+        _entityTypes.IsRegistered("party.person").Returns(true);
+        _repository.KeyExistsAsync("party.person", "shirt_size", null, Arg.Any<CancellationToken>()).Returns(false);
+        _currentUser.TenantId.Returns(Guid.NewGuid());
+
+        await _handler.Handle(command, CancellationToken.None);
+
+        await _fieldDefinitions.Received(1).AddAsync(Arg.Any<FieldDefinition>(), Arg.Any<CancellationToken>());
+        await _fieldVersions.Received(1).AddAsync(Arg.Any<FieldVersion>(), Arg.Any<CancellationToken>());
+        await _fieldOptions.Received(2).AddAsync(Arg.Any<FieldOption>(), Arg.Any<CancellationToken>());
     }
 }
