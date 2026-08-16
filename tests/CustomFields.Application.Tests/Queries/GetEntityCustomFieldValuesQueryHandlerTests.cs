@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Seeding;
 using Core.Application.Common;
 using Core.Application.Localization;
 using CustomFields.Application.Abstractions;
@@ -34,13 +35,26 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
     // on every Handle call) observes the change. Defaults to Enabled = false, same
     // as the config-absent production default.
     private readonly CustomFieldsCutoverOptions _cutoverOptions = new();
+
+    // Step 1.4 final-review Fix 2: the code-level entity-type allow-list guard, backed
+    // by IEnumerable<IModuleFeatureProvider> (the same source of truth
+    // CustomFieldsFeatureProvider itself registers flags through). Defaults to
+    // registering "party.person"'s cutover flag so every pre-existing cutover-branch
+    // test below (all of which use "party.person") keeps passing unmodified; the one
+    // test that needs the OPPOSITE (an unregistered entity type) overrides this.
+    private readonly IModuleFeatureProvider _featureProvider = Substitute.For<IModuleFeatureProvider>();
     private readonly GetEntityCustomFieldValuesQueryHandler _handler;
 
     public GetEntityCustomFieldValuesQueryHandlerTests()
     {
+        _featureProvider.GetFeatures().Returns(new List<FeatureDefinition>
+        {
+            new(CustomFieldsCutoverFlags.FlagNameFor("party.person"), "Cutover", "تحويل",
+                ValueType: "Boolean", DefaultValue: "false"),
+        });
         _handler = new GetEntityCustomFieldValuesQueryHandler(
             _definitions, _values, _entityFieldValues, _entityTypes, _existence, _currentUser, _idEncryption, _l,
-            _featureChecker, Options.Create(_cutoverOptions));
+            _featureChecker, Options.Create(_cutoverOptions), new[] { _featureProvider });
     }
 
     private static EntityTypeItem PartyPersonType() =>
@@ -420,5 +434,111 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
         result.Value[0].Value.Should().Be("from-old-shape");
         await _featureChecker.DidNotReceiveWithAnyArgs().IsEnabledAsync(default, default!, default);
         await _entityFieldValues.DidNotReceiveWithAnyArgs().GetByOwnerAsync(default!, default, default);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldStayOnOldShapeWithoutCallingFeatureChecker_WhenEntityTypeIsNotRegisteredInAnyModuleFeatureProvider()
+    {
+        // The load-bearing proof for Finding 2 (Step 1.4 final-review): once the
+        // environment-wide kill switch is on, the per-entity-type flag check via
+        // IFeatureChecker is the ONLY remaining scoping -- and two of this codebase's
+        // three IFeatureChecker implementations fail OPEN (return true) when
+        // Entitlements is unreachable, simulated here by stubbing it to return true
+        // unconditionally. Without a code-level allow-list independent of
+        // IFeatureChecker, that would cut over every entity type, not just the ones
+        // actually registered in code. No CustomFields.Cutover.party.person entry is
+        // registered by any IModuleFeatureProvider this time -- the guard must catch
+        // this BEFORE the async feature-checker call is ever made.
+        _cutoverOptions.Enabled = true;
+        _featureProvider.GetFeatures().Returns(new List<FeatureDefinition>());
+        var ownerId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var fieldId = Guid.NewGuid();
+        _entityTypes.Get("party.person").Returns(PartyPersonType());
+        _currentUser.HasPermission("party-people.view").Returns(true);
+        _currentUser.EffectiveTenantId.Returns(tenantId);
+        _currentUser.TenantId.Returns((Guid?)tenantId);
+        _idEncryption.TryDecrypt("encrypted-owner-id").Returns(ownerId);
+        _existence.ExistsAsync("party.person", ownerId, tenantId, Arg.Any<CancellationToken>())
+            .Returns(true);
+        _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .Returns(new List<Entity>
+            {
+                new() { Id = fieldId, EntityTypeKey = "party.person", Key = "shirt_size",
+                        LabelEn = "Shirt Size", ValueType = CustomFieldValueType.Text, IsActive = true },
+            });
+        _values.GetByOwnerAsync("party.person", ownerId, Arg.Any<CancellationToken>())
+            .Returns(new List<ValueEntity>
+            {
+                new() { CustomFieldId = fieldId, TenantId = tenantId, ValueText = "from-old-shape" },
+            });
+        // Simulates a fail-open IFeatureChecker (e.g. an Entitlements outage) -- must
+        // never even be reached, let alone matter.
+        _featureChecker.IsEnabledAsync(tenantId, CustomFieldsCutoverFlags.FlagNameFor("party.person"), Arg.Any<CancellationToken>())
+            .Returns(true);
+        _idEncryption.Encrypt(fieldId).Returns("encrypted-field-id");
+
+        var result = await _handler.Handle(
+            new GetEntityCustomFieldValuesQuery("party.person", "encrypted-owner-id"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().ContainSingle();
+        result.Value[0].Value.Should().Be("from-old-shape");
+        await _featureChecker.DidNotReceiveWithAnyArgs().IsEnabledAsync(default, default!, default);
+        await _entityFieldValues.DidNotReceiveWithAnyArgs().GetByOwnerAsync(default!, default, default);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReadSelectValueDirectlyFromValueText_NotViaValueOptionIdLabelResolution_WhenCutoverFlagEnabled()
+    {
+        // Step 1.4 final-review Fix 6: every pre-existing cutover-branch test above
+        // uses CustomFieldValueType.Text -- D19's core claim (that Select's scalar is
+        // safely read from EntityFieldValue.ValueText directly, WITHOUT resolving
+        // through ValueOptionId/FieldOption) has zero cutover-path coverage without
+        // this. ValueOptionId here deliberately resolves to a DIFFERENT label
+        // ("High") than ValueText ("Medium") -- if the handler ever resolved through
+        // ValueOptionId instead of reading ValueText directly, this test would catch
+        // it by returning the wrong value.
+        _cutoverOptions.Enabled = true;
+        var ownerId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var fieldId = Guid.NewGuid();
+        var optionId = Guid.NewGuid();
+        _entityTypes.Get("party.person").Returns(PartyPersonType());
+        _currentUser.HasPermission("party-people.view").Returns(true);
+        _currentUser.EffectiveTenantId.Returns(tenantId);
+        _currentUser.TenantId.Returns((Guid?)tenantId);
+        _idEncryption.TryDecrypt("encrypted-owner-id").Returns(ownerId);
+        _existence.ExistsAsync("party.person", ownerId, tenantId, Arg.Any<CancellationToken>())
+            .Returns(true);
+        _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .Returns(new List<Entity>
+            {
+                new() { Id = fieldId, EntityTypeKey = "party.person", Key = "shirt_size",
+                        LabelEn = "Shirt Size", ValueType = CustomFieldValueType.Select,
+                        Options = "Small\nMedium\nHigh", IsActive = true },
+            });
+        _entityFieldValues.GetByOwnerAsync("party.person", ownerId, Arg.Any<CancellationToken>())
+            .Returns(new List<EntityValueEntity>
+            {
+                // ValueOptionId resolves to a label ("High") that DIFFERS from
+                // ValueText ("Medium") -- proves the response comes from ValueText
+                // directly, never a ValueOptionId -> FieldOption.LabelEn lookup.
+                new() { Id = Guid.NewGuid(), FieldDefinitionId = fieldId, TenantId = tenantId,
+                        ValueText = "Medium", ValueOptionId = optionId },
+            });
+        _featureChecker.IsEnabledAsync(tenantId, CustomFieldsCutoverFlags.FlagNameFor("party.person"), Arg.Any<CancellationToken>())
+            .Returns(true);
+        _idEncryption.Encrypt(fieldId).Returns("encrypted-field-id");
+
+        var result = await _handler.Handle(
+            new GetEntityCustomFieldValuesQuery("party.person", "encrypted-owner-id"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().ContainSingle();
+        result.Value[0].Value.Should().Be("Medium");
+        // D18: the options LIST still comes from CustomField.Options regardless of
+        // which shape the scalar came from -- must hold under cutover too.
+        result.Value[0].Options.Should().BeEquivalentTo(new[] { "Small", "Medium", "High" });
     }
 }

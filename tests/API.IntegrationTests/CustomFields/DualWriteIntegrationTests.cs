@@ -417,7 +417,9 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
             new CustomFieldValueRepository(context),
             new EntityFieldValueRepository(context),
             new FieldOptionRepository(context),
-            new FieldVersionRepository(context));
+            new FieldVersionRepository(context),
+            new FakeEntityTypeRegistry(),
+            new PassthroughLocalizer());
     }
 
     /// <summary>

@@ -78,16 +78,19 @@ public class CustomFieldsOpsController : ControllerBase
     /// scope -- an operator's per-entity-type pre-flight check before flipping
     /// that entity type's cutover flag -- plus a full scalar-mismatch count in
     /// the report itself. Omitting entityTypeKey preserves the exact pre-1.4
-    /// unfiltered behavior.
+    /// unfiltered behavior. Step 1.4 final-review Fix 4 adds an optional
+    /// <paramref name="tenantId"/> scope, since the cutover flag itself is
+    /// per-tenant -- a global report proves nothing about any one tenant's
+    /// readiness. Omitting tenantId preserves the exact prior (global) behavior.
     /// </summary>
     [HttpGet("reconcile-values")]
     [PermissionRequired("custom-fields.reconcile-values")]
     [ProducesResponseType(typeof(ReconciliationReport), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> ReconcileEntityFieldValues(
-        [FromQuery] string? entityTypeKey = null, CancellationToken ct = default)
+        [FromQuery] string? entityTypeKey = null, [FromQuery] Guid? tenantId = null, CancellationToken ct = default)
     {
-        var result = await _mediator.Send(new ReconcileEntityFieldValuesQuery(entityTypeKey), ct);
+        var result = await _mediator.Send(new ReconcileEntityFieldValuesQuery(entityTypeKey, tenantId), ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }

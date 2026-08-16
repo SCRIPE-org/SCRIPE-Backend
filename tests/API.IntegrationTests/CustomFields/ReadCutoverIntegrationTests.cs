@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Seeding;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Infrastructure.Database;
@@ -343,7 +344,8 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
             new FakeIdEncryptionService(),
             new PassthroughLocalizer(),
             featureChecker,
-            cutoverOptions);
+            cutoverOptions,
+            new[] { new FakeCanaryModuleFeatureProvider() });
     }
 
     private static GetBulkEntityCustomFieldValuesQueryHandler BuildBulkGetHandler(
@@ -362,7 +364,8 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
             new FakeIdEncryptionService(),
             new PassthroughLocalizer(),
             featureChecker,
-            cutoverOptions);
+            cutoverOptions,
+            new[] { new FakeCanaryModuleFeatureProvider() });
     }
 
     private static DeleteCustomFieldCommandHandler BuildDeleteHandler(
@@ -384,7 +387,9 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
             new CustomFieldValueRepository(context),
             new EntityFieldValueRepository(context),
             new FieldOptionRepository(context),
-            new FieldVersionRepository(context));
+            new FieldVersionRepository(context),
+            new FakeEntityTypeRegistry(),
+            new PassthroughLocalizer());
     }
 
     private static CreateCustomFieldCommandHandler BuildCreateHandler(
@@ -568,6 +573,26 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
 
         public Task<int> GetTenantTierLevelAsync(Guid tenantId, CancellationToken ct = default) =>
             Task.FromResult(0);
+    }
+
+    /// <summary>
+    /// Step 1.4 final-review Fix 2: registers only the canary entity type's cutover
+    /// flag -- the code-level allow-list guard both Get handlers now check before
+    /// ever calling IFeatureChecker. Every scenario in this file that exercises the
+    /// cutover branch uses CanaryEntityType, so this is sufficient; no scenario here
+    /// needs to prove the "unregistered entity type" case (that's covered by the
+    /// pure-unit tests in GetEntityCustomFieldValuesQueryHandlerTests/
+    /// GetBulkEntityCustomFieldValuesQueryHandlerTests).
+    /// </summary>
+    private sealed class FakeCanaryModuleFeatureProvider : IModuleFeatureProvider
+    {
+        public string ModuleName => "CustomFields";
+
+        public IReadOnlyList<FeatureDefinition> GetFeatures() =>
+        [
+            new(CustomFieldsCutoverFlags.FlagNameFor(CanaryEntityType),
+                "Cutover", "تحويل", ValueType: "Boolean", DefaultValue: "false"),
+        ];
     }
 
     /// <summary>Always reports the owner record as existing -- same convention as

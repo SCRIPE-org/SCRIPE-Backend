@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Seeding;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
@@ -39,6 +40,7 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandler
     private readonly ILocalizer _l;
     private readonly IFeatureChecker _featureChecker;
     private readonly IOptions<CustomFieldsCutoverOptions> _cutoverOptions;
+    private readonly IEnumerable<IModuleFeatureProvider> _featureProviders;
 
     public GetBulkEntityCustomFieldValuesQueryHandler(
         ICustomFieldRepository definitions,
@@ -50,7 +52,8 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandler
         IIdEncryptionService idEncryption,
         ILocalizer localizer,
         IFeatureChecker featureChecker,
-        IOptions<CustomFieldsCutoverOptions> cutoverOptions)
+        IOptions<CustomFieldsCutoverOptions> cutoverOptions,
+        IEnumerable<IModuleFeatureProvider> featureProviders)
     {
         _definitions = definitions;
         _values = values;
@@ -62,7 +65,21 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandler
         _l = localizer;
         _featureChecker = featureChecker;
         _cutoverOptions = cutoverOptions;
+        _featureProviders = featureProviders;
     }
+
+    /// <summary>
+    /// Wave 1 Step 1.4 final-review Fix 2: same code-level allow-list guard as
+    /// GetEntityCustomFieldValuesQueryHandler.IsEntityTypeRegisteredForCutover -- an
+    /// entity type whose flag was never registered in any module's
+    /// IModuleFeatureProvider.GetFeatures() can never cut over here, independent of
+    /// IFeatureChecker's own fail-open behavior under two of this codebase's three
+    /// implementations.
+    /// </summary>
+    private bool IsEntityTypeRegisteredForCutover(string entityTypeKey) =>
+        _featureProviders
+            .SelectMany(p => p.GetFeatures())
+            .Any(f => f.Key == CustomFieldsCutoverFlags.FlagNameFor(entityTypeKey));
 
     public async Task<Result<BulkEntityCustomFieldValuesResponse>> Handle(
         GetBulkEntityCustomFieldValuesQuery request,
@@ -147,6 +164,7 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandler
             // nothing to check the flag against -- stays on the old shape, same as the
             // flag simply being off.
             useCutover = _cutoverOptions.Value.Enabled
+                && IsEntityTypeRegisteredForCutover(request.EntityTypeKey)
                 && _currentUser.TenantId is { } tid
                 && await _featureChecker.IsEnabledAsync(
                     tid, CustomFieldsCutoverFlags.FlagNameFor(request.EntityTypeKey), ct);
@@ -224,28 +242,12 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandler
     private static object? ToScalar(CustomField definition, CustomFieldValue? value) =>
         value is null
             ? null
-            : ExtractScalar(definition.ValueType, value.ValueText, value.ValueNumber, value.ValueBoolean, value.ValueDate);
+            : CustomFieldScalarExtractor.ExtractScalar(
+                definition.ValueType, value.ValueText, value.ValueNumber, value.ValueBoolean, value.ValueDate);
 
     private static object? ToScalar(CustomField definition, EntityFieldValue? value) =>
         value is null
             ? null
-            : ExtractScalar(definition.ValueType, value.ValueText, value.ValueNumber, value.ValueBoolean, value.ValueDate);
-
-    /// <summary>
-    /// Shared scalar-extraction mapping for both value shapes (CustomFieldValue and
-    /// EntityFieldValue) -- both store the same four typed columns (ValueText,
-    /// ValueNumber, ValueBoolean, ValueDate), selected by the owning definition's
-    /// ValueType, so the switch only needs to exist once. Same convention as
-    /// GetEntityCustomFieldValuesQueryHandler.ExtractScalar.
-    /// </summary>
-    private static object? ExtractScalar(
-        CustomFieldValueType valueType, string? text, decimal? number, bool? boolean, DateTime? date) =>
-        valueType switch
-        {
-            CustomFieldValueType.Text or CustomFieldValueType.Select => text,
-            CustomFieldValueType.Number => number,
-            CustomFieldValueType.Boolean => boolean,
-            CustomFieldValueType.Date => date,
-            _ => null,
-        };
+            : CustomFieldScalarExtractor.ExtractScalar(
+                definition.ValueType, value.ValueText, value.ValueNumber, value.ValueBoolean, value.ValueDate);
 }

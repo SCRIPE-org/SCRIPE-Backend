@@ -31,8 +31,16 @@ namespace CustomFields.Application.Queries;
 /// shadow-diff check), alongside (not replacing) the pre-existing
 /// Select-label-only check.
 /// </para>
+///
+/// <para>
+/// Step 1.4 final-review fix round (Fix 4): <paramref name="TenantId"/> is an
+/// optional additional scope, since the thing actually being gated by a cutover
+/// flag is per-tenant -- a global (all-tenants) report proves nothing about any
+/// one tenant's readiness. Omitted/null preserves the exact prior (global)
+/// behavior; no existing caller is affected.
+/// </para>
 /// </summary>
-public sealed record ReconcileEntityFieldValuesQuery(string? EntityTypeKey = null)
+public sealed record ReconcileEntityFieldValuesQuery(string? EntityTypeKey = null, Guid? TenantId = null)
     : IQuery<Result<ReconciliationReport>>;
 
 /// <summary>
@@ -41,6 +49,8 @@ public sealed record ReconcileEntityFieldValuesQuery(string? EntityTypeKey = nul
 /// each figure is computed.
 /// </summary>
 public sealed record ReconciliationReport(
+    int UnfilteredSourceValueCount,
+    int SourceValuesExcludedNoDefinitionTwin,
     int FilteredSourceValueCount,
     int TargetValueCount,
     bool RowCountParity,
@@ -50,4 +60,6 @@ public sealed record ReconciliationReport(
     int LabelRoundTripMismatches,
     IReadOnlyList<Guid> LabelRoundTripMismatchSourceIds,
     int ScalarMismatches,
-    IReadOnlyList<Guid> ScalarMismatchSourceIds);
+    IReadOnlyList<Guid> ScalarMismatchSourceIds,
+    int JoinKeyMismatches,
+    IReadOnlyList<Guid> JoinKeyMismatchSourceIds);

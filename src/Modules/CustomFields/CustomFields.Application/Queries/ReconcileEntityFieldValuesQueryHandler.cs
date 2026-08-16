@@ -1,5 +1,7 @@
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -41,22 +43,41 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
     private readonly IEntityFieldValueRepository _entityFieldValues;
     private readonly IFieldOptionRepository _fieldOptions;
     private readonly IFieldVersionRepository _fieldVersions;
+    private readonly IEntityTypeRegistry _entityTypes;
+    private readonly ILocalizer _l;
 
     public ReconcileEntityFieldValuesQueryHandler(
         ICustomFieldValueRepository customFieldValues,
         IEntityFieldValueRepository entityFieldValues,
         IFieldOptionRepository fieldOptions,
-        IFieldVersionRepository fieldVersions)
+        IFieldVersionRepository fieldVersions,
+        IEntityTypeRegistry entityTypes,
+        ILocalizer localizer)
     {
         _customFieldValues = customFieldValues;
         _entityFieldValues = entityFieldValues;
         _fieldOptions = fieldOptions;
         _fieldVersions = fieldVersions;
+        _entityTypes = entityTypes;
+        _l = localizer;
     }
 
     public async Task<Result<ReconciliationReport>> Handle(
         ReconcileEntityFieldValuesQuery request, CancellationToken ct)
     {
+        // Step 1.4 final-review Fix 1 (Problem B): a typo'd/unregistered
+        // entityTypeKey previously fell straight through to an empty
+        // 0/0/RowCountParity:true report -- a perfect green for an entity type
+        // that doesn't exist. Validate against the same IEntityTypeRegistry every
+        // other CustomFields handler uses, reusing the exact same error key/shape
+        // (customFields.unknownEntityType) rather than inventing new error text.
+        if (request.EntityTypeKey is { } requestedEntityTypeKey && _entityTypes.Get(requestedEntityTypeKey) is null)
+        {
+            return Error.Validation(
+                ErrorCodes.InvalidFormat,
+                _l["customFields.unknownEntityType", new { key = requestedEntityTypeKey }]);
+        }
+
         var sourceValues = await _customFieldValues.AsNoTrackingIgnoreFilters().ToListAsync(ct);
         var targetValues = await _entityFieldValues.AsNoTrackingIgnoreFilters().ToListAsync(ct);
 
@@ -67,6 +88,20 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
         {
             sourceValues = sourceValues.Where(v => v.EntityTypeKey == entityTypeKey).ToList();
             targetValues = targetValues.Where(v => v.EntityTypeKey == entityTypeKey).ToList();
+        }
+
+        // Step 1.4 final-review Fix 4: optional per-tenant scope. The thing actually
+        // being gated by the cutover flag is per-tenant, so a green global report
+        // doesn't prove any specific tenant is clean (and a red one might be caused
+        // entirely by an unrelated tenant). "TenantId == null OR TenantId == this
+        // tenant" matches the tenant-scoped-OR-global convention already established
+        // for this same data (see the global (TenantId == null) row handling above
+        // and SaveEntityCustomFieldValuesCommandHandler's tie-break logic) -- a
+        // strict equality would incorrectly exclude legitimate global rows.
+        if (request.TenantId is { } tenantId)
+        {
+            sourceValues = sourceValues.Where(v => v.TenantId == tenantId || v.TenantId == null).ToList();
+            targetValues = targetValues.Where(v => v.TenantId == tenantId || v.TenantId == null).ToList();
         }
 
         var targetById = targetValues.ToDictionary(v => v.Id);
@@ -99,9 +134,23 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
             .Select(v => v.FieldDefinitionId)
             .ToHashSet();
 
+        // Step 1.4 final-review Fix 1 (Problem A): capture the count BEFORE the
+        // Published-twin filter below, scoped only by entity-type/tenant (if
+        // requested) -- this is what makes the degenerate "0 filtered / 0 target /
+        // RowCountParity: true" case distinguishable from "nothing to migrate".
+        var unfilteredSourceValueCount = sourceValues.Count;
+
         var filteredSource = sourceValues
             .Where(v => definitionIdsWithPublishedVersion.Contains(v.CustomFieldId))
             .ToList();
+
+        // How many source rows were excluded from the parity denominator specifically
+        // because their definition has no Published FieldVersion twin -- these are
+        // exactly the rows GetEntityCustomFieldValuesQueryHandler would still return
+        // (from CustomField, unconditionally) but read back as null under cutover,
+        // while the old shape returns the real value. RowCountParity alone can't
+        // surface this; an operator needs this figure to know it's non-zero.
+        var sourceValuesExcludedNoDefinitionTwin = unfilteredSourceValueCount - filteredSource.Count;
 
         // ValueType keyed by the EXACT FieldVersionId stamped on the target
         // row, not the currently-Published version for that definition.
@@ -114,6 +163,7 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
         var selectWithResolvedOptionId = 0;
         var labelMismatches = new List<Guid>();
         var scalarMismatches = new List<Guid>();
+        var joinKeyMismatches = new List<Guid>();
 
         foreach (var source in sourceValues.Where(v => targetById.ContainsKey(v.Id)))
         {
@@ -129,20 +179,41 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
                     && valueType == CustomFieldValueType.Select);
 
             // Wave 1 Step 1.4 (D23): full scalar-equality shadow-diff across all 4
-            // non-Select columns -- the pre-existing Select-only label check below
-            // stays exactly as it was; Select values are compared by label, not by
-            // raw ValueText/ValueOptionId, so they're deliberately excluded here.
-            if (!isSelect)
-            {
-                var scalarsMatch = source.ValueText == target.ValueText
-                    && source.ValueNumber == target.ValueNumber
-                    && source.ValueBoolean == target.ValueBoolean
-                    && source.ValueDate == target.ValueDate;
+            // scalar columns. Step 1.4 final-review Fix 3: this now runs for EVERY
+            // row, including Select -- the live cutover read (ExtractScalar) reads
+            // Select's scalar straight from ValueText, so a drift in target.ValueText
+            // while target.ValueOptionId still happens to resolve to a matching label
+            // would otherwise be invisible to this report. For a Select row only
+            // ValueText is ever populated on either side, so ValueNumber/
+            // ValueBoolean/ValueDate trivially match null == null -- harmless. The
+            // pre-existing Select-only label round-trip check below is an ADDITIONAL,
+            // separate signal and is unchanged.
+            var scalarsMatch = source.ValueText == target.ValueText
+                && source.ValueNumber == target.ValueNumber
+                && source.ValueBoolean == target.ValueBoolean
+                && source.ValueDate == target.ValueDate;
 
-                if (!scalarsMatch)
-                {
-                    scalarMismatches.Add(source.Id);
-                }
+            if (!scalarsMatch)
+            {
+                scalarMismatches.Add(source.Id);
+            }
+
+            // Step 1.4 final-review Fix 1 (Problem C): the pairing above is by Id
+            // alone -- it never asserts the target row actually agrees with the
+            // source row on the keys the live cutover read actually joins/filters
+            // on (FieldDefinitionId/CustomFieldId, OwnerEntityId, EntityTypeKey,
+            // TenantId). A twin row with a correct scalar payload but a drifted
+            // TenantId, for example, would be invisible to a real cutover read
+            // (filtered out by the tenant scope) while row-count/scalar parity above
+            // still shows green. Tracked independently of the scalar/label checks.
+            var joinKeysMatch = target.FieldDefinitionId == source.CustomFieldId
+                && target.OwnerEntityId == source.OwnerEntityId
+                && target.EntityTypeKey == source.EntityTypeKey
+                && target.TenantId == source.TenantId;
+
+            if (!joinKeysMatch)
+            {
+                joinKeyMismatches.Add(source.Id);
             }
 
             if (!isSelect || string.IsNullOrWhiteSpace(source.ValueText))
@@ -172,6 +243,8 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
             : (double)selectWithResolvedOptionId / selectWithNonBlankSource;
 
         return new ReconciliationReport(
+            UnfilteredSourceValueCount: unfilteredSourceValueCount,
+            SourceValuesExcludedNoDefinitionTwin: sourceValuesExcludedNoDefinitionTwin,
             FilteredSourceValueCount: filteredSource.Count,
             TargetValueCount: targetValues.Count,
             RowCountParity: filteredSource.Count == targetValues.Count,
@@ -181,6 +254,8 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
             LabelRoundTripMismatches: labelMismatches.Count,
             LabelRoundTripMismatchSourceIds: labelMismatches,
             ScalarMismatches: scalarMismatches.Count,
-            ScalarMismatchSourceIds: scalarMismatches);
+            ScalarMismatchSourceIds: scalarMismatches,
+            JoinKeyMismatches: joinKeyMismatches.Count,
+            JoinKeyMismatchSourceIds: joinKeyMismatches);
     }
 }

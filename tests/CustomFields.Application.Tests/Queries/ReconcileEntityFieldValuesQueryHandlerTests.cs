@@ -1,3 +1,6 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
 using CustomFields.Application.Queries;
 using CustomFields.Application.Tests.Commands;
 using CustomFields.Domain.Entities;
@@ -24,12 +27,14 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
     private readonly IEntityFieldValueRepository _entityFieldValues = Substitute.For<IEntityFieldValueRepository>();
     private readonly IFieldOptionRepository _fieldOptions = Substitute.For<IFieldOptionRepository>();
     private readonly IFieldVersionRepository _fieldVersions = Substitute.For<IFieldVersionRepository>();
+    private readonly IEntityTypeRegistry _entityTypes = Substitute.For<IEntityTypeRegistry>();
+    private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ReconcileEntityFieldValuesQueryHandler _handler;
 
     public ReconcileEntityFieldValuesQueryHandlerTests()
     {
         _handler = new ReconcileEntityFieldValuesQueryHandler(
-            _customFieldValues, _entityFieldValues, _fieldOptions, _fieldVersions);
+            _customFieldValues, _entityFieldValues, _fieldOptions, _fieldVersions, _entityTypes, _l);
 
         // Safe empty defaults so a test that only cares about one side of the
         // comparison doesn't have to wire up every repository explicitly.
@@ -207,6 +212,13 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         result.Value.FilteredSourceValueCount.Should().Be(2); // orphanSource excluded, both real rows included
         result.Value.TargetValueCount.Should().Be(2);
         result.Value.RowCountParity.Should().BeTrue();
+        // Step 1.4 final-review Fix 1 (Problem A): the exclusion must be visible even
+        // though the filtered parity check above is green -- an operator reading only
+        // FilteredSourceValueCount/TargetValueCount/RowCountParity would otherwise have
+        // no way to tell "nothing to migrate" apart from "1 real row is silently
+        // excluded from the safety net and would read back null under cutover".
+        result.Value.UnfilteredSourceValueCount.Should().Be(3);
+        result.Value.SourceValuesExcludedNoDefinitionTwin.Should().Be(1);
     }
 
     [Fact]
@@ -409,6 +421,9 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
     {
         // Two entity types' worth of source/target rows seeded; requesting one
         // entityTypeKey must only count/compare that type's rows.
+        _entityTypes.Get("communication.message-template")
+            .Returns(new EntityTypeItem(
+                "communication.message-template", "Communication", "Message Template", "قالب رسالة", "message-templates"));
         var matchingDefinitionId = Guid.NewGuid();
         var matchingVersionId = Guid.NewGuid();
         var otherDefinitionId = Guid.NewGuid();
@@ -528,5 +543,146 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
 
         result.IsSuccess.Should().BeTrue();
         result.Value.ScalarMismatches.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnValidation_WhenEntityTypeKeyIsNotRegistered()
+    {
+        // Step 1.4 final-review Fix 1 (Problem B): a typo'd/unregistered entityTypeKey
+        // previously fell straight through to an empty 0/0/RowCountParity:true report --
+        // a perfect green for an entity type that doesn't exist. Must now be rejected
+        // up front, same as every other CustomFields handler's entity-type gate.
+        _entityTypes.Get("bogus.type").Returns((EntityTypeItem?)null);
+
+        var result = await _handler.Handle(
+            new ReconcileEntityFieldValuesQuery("bogus.type"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+        _customFieldValues.DidNotReceive().AsNoTrackingIgnoreFilters();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReportJoinKeyMismatch_WhenTargetRowsTenantIdDriftsFromSource()
+    {
+        // Step 1.4 final-review Fix 1 (Problem C): source/target are paired by Id
+        // alone above -- this proves a drifted TenantId on an otherwise scalar-
+        // identical twin row is caught independently, since a real cutover read
+        // filters by TenantId and would never see this row for the tenant whose
+        // data actually drifted.
+        var definitionId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        var valueId = Guid.NewGuid();
+        var sourceTenantId = Guid.NewGuid();
+        var driftedTenantId = Guid.NewGuid();
+
+        var source = SourceValue(valueId, definitionId, valueText: "v");
+        source.TenantId = sourceTenantId;
+        var target = TargetValue(valueId, definitionId, versionId, valueText: "v");
+        target.TenantId = driftedTenantId;
+
+        _customFieldValues.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
+        _entityFieldValues.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion> { Version(versionId, definitionId, CustomFieldValueType.Text) });
+
+        var result = await _handler.Handle(new ReconcileEntityFieldValuesQuery(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        // Scalar payload (ValueText) matches -- row-count parity and scalar parity
+        // alone would both show green for this pair.
+        result.Value.ScalarMismatches.Should().Be(0);
+        result.Value.JoinKeyMismatches.Should().Be(1);
+        result.Value.JoinKeyMismatchSourceIds.Should().ContainSingle().Which.Should().Be(valueId);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReportScalarMismatch_ForASelectRow_WhenValueTextDriftsButResolvedLabelStillMatches()
+    {
+        // Step 1.4 final-review Fix 3: the scalar-equality check previously excluded
+        // Select rows entirely (gated by `if (!isSelect)`), relying solely on the
+        // label round-trip check (source.ValueText vs the resolved FieldOption's
+        // label). The live cutover read (ExtractScalar) reads Select's scalar
+        // straight from target.ValueText, never through ValueOptionId -- so a target
+        // row whose ValueText itself has drifted, while ValueOptionId still happens
+        // to resolve to a label that matches the ORIGINAL source text, must now be
+        // caught by the scalar check even though the label check alone would miss it.
+        var definitionId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        var valueId = Guid.NewGuid();
+        var optionId = Guid.NewGuid();
+
+        var source = SourceValue(valueId, definitionId, valueText: "Medium");
+        // target.ValueText drifted to "High", but ValueOptionId still resolves to an
+        // option labeled "Medium" -- the label round-trip check alone would see this
+        // as a match (source "Medium" == resolved label "Medium").
+        var target = TargetValue(valueId, definitionId, versionId, valueText: "High", valueOptionId: optionId);
+        var option = Option(optionId, versionId, labelEn: "Medium");
+
+        _customFieldValues.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
+        _entityFieldValues.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
+        _fieldOptions.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<FieldOption>(new[] { option }));
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion> { Version(versionId, definitionId, CustomFieldValueType.Select) });
+
+        var result = await _handler.Handle(new ReconcileEntityFieldValuesQuery(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        // The label round-trip check alone would report zero mismatches here --
+        // proving why Fix 3 was needed.
+        result.Value.LabelRoundTripMismatches.Should().Be(0);
+        result.Value.ScalarMismatches.Should().Be(1);
+        result.Value.ScalarMismatchSourceIds.Should().ContainSingle().Which.Should().Be(valueId);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldScopeByTenant_WhenTenantIdProvided_AndStillIncludeGlobalRows()
+    {
+        // Step 1.4 final-review Fix 4: the cutover flag being gated is per-tenant, so
+        // an operator's pre-flight check needs a per-tenant view. TenantId == null
+        // (global/inherited) rows must still be included alongside the requested
+        // tenant's own rows -- the same tenant-scoped-OR-global convention used
+        // throughout this module -- while a genuinely different tenant's rows must
+        // be excluded.
+        var requestedTenantId = Guid.NewGuid();
+        var otherTenantId = Guid.NewGuid();
+        var definitionId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+
+        var requestedTenantSource = SourceValue(Guid.NewGuid(), definitionId, valueText: "v");
+        requestedTenantSource.TenantId = requestedTenantId;
+        var requestedTenantTarget = TargetValue(requestedTenantSource.Id, definitionId, versionId, valueText: "v");
+        requestedTenantTarget.TenantId = requestedTenantId;
+        var globalSource = SourceValue(Guid.NewGuid(), definitionId, valueText: "g");
+        globalSource.TenantId = null;
+        var globalTarget = TargetValue(globalSource.Id, definitionId, versionId, valueText: "g");
+        globalTarget.TenantId = null;
+        var otherTenantSource = SourceValue(Guid.NewGuid(), definitionId, valueText: "o");
+        otherTenantSource.TenantId = otherTenantId;
+        var otherTenantTarget = TargetValue(otherTenantSource.Id, definitionId, versionId, valueText: "o");
+        otherTenantTarget.TenantId = otherTenantId;
+
+        _customFieldValues.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<CustomFieldValue>(
+                new[] { requestedTenantSource, globalSource, otherTenantSource }));
+        _entityFieldValues.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<EntityFieldValue>(
+                new[] { requestedTenantTarget, globalTarget, otherTenantTarget }));
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion> { Version(versionId, definitionId, CustomFieldValueType.Text) });
+
+        var result = await _handler.Handle(
+            new ReconcileEntityFieldValuesQuery(EntityTypeKey: null, TenantId: requestedTenantId), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        // requestedTenant's own row + the global row, NOT otherTenant's row.
+        result.Value.FilteredSourceValueCount.Should().Be(2);
+        result.Value.TargetValueCount.Should().Be(2);
+        result.Value.RowCountParity.Should().BeTrue();
     }
 }
