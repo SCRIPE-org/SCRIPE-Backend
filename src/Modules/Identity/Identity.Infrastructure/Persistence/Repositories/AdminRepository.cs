@@ -211,8 +211,8 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
                 TenantId = admin.TenantId,
                 IsActive = true,
                 InheritToChildren = false,
+                Role = groupRole.Role
             };
-            syntheticAr.Role = groupRole.Role;
             syntheticAr.Role.RolePermissions = groupRole
                 .Permissions.Select(p =>
                 {

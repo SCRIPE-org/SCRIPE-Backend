@@ -130,17 +130,16 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
             Options = request.ValueType == CustomFieldValueType.Select ? request.Options : null,
             SortOrder = request.SortOrder,
             IsActive = true,
+            // The bundle builder copies this into FieldVersion.PublishedAtUtc below, and it
+            // must read a real timestamp: HandleAuditableEntities (BaseDbContext) only stamps
+            // CreatedAt for EntityState.Added entities inside SaveChangesAsync, which runs
+            // after Build() below would otherwise have already read the CLR default
+            // (DateTime.MinValue). HandleAuditableEntities still overwrites this with a fresh
+            // DateTime.UtcNow at save time regardless, so the persisted CustomField.CreatedAt
+            // ends up a few microseconds later than the value FieldVersion.PublishedAtUtc
+            // captured -- that skew is harmless.
+            CreatedAt = DateTime.UtcNow
         };
-
-        // The bundle builder copies this into FieldVersion.PublishedAtUtc below, and it
-        // must read a real timestamp: HandleAuditableEntities (BaseDbContext) only stamps
-        // CreatedAt for EntityState.Added entities inside SaveChangesAsync, which runs
-        // after Build() below would otherwise have already read the CLR default
-        // (DateTime.MinValue). HandleAuditableEntities still overwrites this with a fresh
-        // DateTime.UtcNow at save time regardless, so the persisted CustomField.CreatedAt
-        // ends up a few microseconds later than the value FieldVersion.PublishedAtUtc
-        // captured -- that skew is harmless.
-        entity.CreatedAt = DateTime.UtcNow;
 
         await _repository.AddAsync(entity, ct);
 
