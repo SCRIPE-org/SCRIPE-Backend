@@ -2,6 +2,7 @@ using Core.Infrastructure.Persistence;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Interfaces;
 using CustomFields.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace CustomFields.Infrastructure.Persistence.Repositories;
 
@@ -12,4 +13,12 @@ public class FieldOptionRepository : Repository<FieldOption, Guid>, IFieldOption
 {
     public FieldOptionRepository(CustomFieldsDbContext context)
         : base(context) { }
+
+    public async Task<IReadOnlyList<FieldOption>> GetByVersionIdsAsync(
+        IReadOnlyCollection<Guid> fieldVersionIds, CancellationToken ct = default)
+    {
+        return await AsNoTrackingIgnoreFilters()
+            .Where(o => fieldVersionIds.Contains(o.FieldVersionId))
+            .ToListAsync(ct);
+    }
 }
