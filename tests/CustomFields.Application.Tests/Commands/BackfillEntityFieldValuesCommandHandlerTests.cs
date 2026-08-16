@@ -28,20 +28,37 @@ public sealed class BackfillEntityFieldValuesCommandHandlerTests
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly BackfillEntityFieldValuesCommandHandler _handler;
 
+    /// <summary>
+    /// Counts how many times the constructor's IServiceScopeFactory actually resolved a
+    /// fresh ICustomFieldsUnitOfWork -- i.e. how many real per-batch scopes FlushBatchAsync
+    /// opened. Deliberately counted via a SCOPED (not singleton) registration: singleton
+    /// registrations would make a scope-resolved instance and the directly-injected field
+    /// the SAME object, so nothing would distinguish "the handler correctly opens a fresh
+    /// scope per batch" from a regression that silently uses the injected fields directly
+    /// instead -- exactly the batch-poisoning bug class this handler's own fix round found.
+    /// Counted on ICustomFieldsUnitOfWork only (not also on IEntityFieldValueRepository) so
+    /// one flush's scope resolution isn't double-counted.
+    /// </summary>
+    private int _scopesCreated;
+
     public BackfillEntityFieldValuesCommandHandlerTests()
     {
         // Fix Round 1 (see the handler's own doc comment) moved this handler from a
         // per-row DI scope (Step 1.2's idiom) to one fresh scope per BATCH, resolving
         // IEntityFieldValueRepository/ICustomFieldsUnitOfWork from THAT scope inside
         // FlushBatchAsync. Same technique as BackfillFieldDefinitionsCommandHandlerTests:
-        // a real, minimal ServiceCollection backs IServiceScopeFactory.CreateScope(), with
-        // the substituted repository/unit-of-work registered as singletons -- every scope
-        // the handler opens (one per batch here, one per row there) resolves back to the
-        // SAME substitute instances, using .NET's real DI scoping rather than hand-mocked
-        // IServiceScope/IServiceProvider.
+        // a real, minimal ServiceCollection backs IServiceScopeFactory.CreateScope() --
+        // but SCOPED (not singleton) registrations here, each scope resolution still
+        // returning the SAME substitute instances via the factory delegates below, so
+        // every test can keep asserting against _entityFieldValues/_unitOfWork directly
+        // while _scopesCreated proves how many distinct scopes were actually opened.
         var services = new ServiceCollection();
-        services.AddSingleton(_entityFieldValues);
-        services.AddSingleton(_unitOfWork);
+        services.AddScoped<IEntityFieldValueRepository>(_ => _entityFieldValues);
+        services.AddScoped<ICustomFieldsUnitOfWork>(_ =>
+        {
+            _scopesCreated++;
+            return _unitOfWork;
+        });
         var provider = services.BuildServiceProvider();
 
         _handler = new BackfillEntityFieldValuesCommandHandler(
@@ -183,7 +200,8 @@ public sealed class BackfillEntityFieldValuesCommandHandlerTests
         var versionId = Guid.NewGuid();
         var optionId = Guid.NewGuid();
         var valueId = Guid.NewGuid();
-        var source = Value(valueId, definitionId, valueText: "Medium");
+        var tenantId = Guid.NewGuid();
+        var source = Value(valueId, definitionId, tenantId: tenantId, valueText: "Medium");
         _customFieldValues.AsNoTrackingIgnoreFilters()
             .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
         _fieldDefinitions.GetAllIdsIgnoringTenantAsync(Arg.Any<CancellationToken>())
@@ -206,7 +224,17 @@ public sealed class BackfillEntityFieldValuesCommandHandlerTests
         result.IsSuccess.Should().BeTrue();
         result.Value.ValuesCreated.Should().Be(1);
         captured.Should().NotBeNull();
-        captured!.ValueText.Should().Be("Medium"); // D12: ValueText always written
+        // Identity/tenant mapping: EntityFieldValue.Id == CustomFieldValue.Id (reused
+        // verbatim) is the ENTIRE basis of this handler's idempotency (D2's convention,
+        // same as Step 1.2's FieldDefinition.Id = CustomField.Id) -- a regression that
+        // minted a fresh Guid here instead would silently break every re-run's dedupe.
+        captured!.Id.Should().Be(valueId);
+        captured.TenantId.Should().Be(tenantId);
+        captured.EntityTypeKey.Should().Be(source.EntityTypeKey);
+        captured.OwnerEntityId.Should().Be(source.OwnerEntityId);
+        captured.FieldDefinitionId.Should().Be(definitionId);
+        captured.FieldVersionId.Should().Be(versionId);
+        captured.ValueText.Should().Be("Medium"); // D12: ValueText always written
         captured.ValueOptionId.Should().Be(optionId);
     }
 
@@ -346,6 +374,75 @@ public sealed class BackfillEntityFieldValuesCommandHandlerTests
         result.Value.ValuesCreated.Should().Be(2);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
         await _entityFieldValues.Received(2).AddAsync(Arg.Any<EntityFieldValue>(), Arg.Any<CancellationToken>());
+        // Proves the scopesCreated counter itself works in the simple, single-batch case
+        // (see the above two-batch test for the case that actually distinguishes it from
+        // a regressed shared-scope implementation).
+        _scopesCreated.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldFlushTwice_ForASourceSetJustAboveOneBatch()
+    {
+        // BatchSize is a private const (500) inside the handler. 501 source rows is the
+        // smallest set that crosses the boundary: the first 500 trigger the in-loop
+        // "if (pending.Count >= BatchSize)" flush, and the 501st is only picked up by the
+        // loop's own final unconditional FlushBatchAsync() call afterward -- two flushes,
+        // two SaveChangesAsync calls, two fresh per-batch scopes. The scopesCreated == 2
+        // assertion is the part that actually matters: without it, a regression that
+        // silently switched FlushBatchAsync back to using the constructor-injected
+        // repositories directly (Step 1.2's per-row idiom, or worse, one shared scope for
+        // the whole run) would still show SaveChangesAsync called twice and ValuesCreated
+        // == 501 here, staying green -- exactly the batch-poisoning bug class this
+        // handler's own fix round found and fixed.
+        var definitionId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        var sources = Enumerable.Range(0, 501)
+            .Select(i => Value(Guid.NewGuid(), definitionId, valueText: $"v{i}"))
+            .ToList();
+        _customFieldValues.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<CustomFieldValue>(sources));
+        _fieldDefinitions.GetAllIdsIgnoringTenantAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<Guid> { definitionId });
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion> { Version(versionId, definitionId, CustomFieldValueType.Text) });
+
+        var result = await _handler.Handle(new BackfillEntityFieldValuesCommand(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.SourceValuesScanned.Should().Be(501);
+        result.Value.ValuesCreated.Should().Be(501);
+        await _unitOfWork.Received(2).SaveChangesAsync(Arg.Any<CancellationToken>());
+        _scopesCreated.Should().Be(2); // 2 batches -> 2 genuinely separate scope resolutions
+    }
+
+    [Fact]
+    public async Task Handle_ShouldSkipValues_WhenFieldVersionIsNotPublished()
+    {
+        // The handler's versionsByDefinitionId lookup filters to Status == Published
+        // before anything else -- a Draft (or Deprecated/Archived) FieldVersion must be
+        // invisible to it, treated identically to "no twin at all" even though a
+        // FieldVersion row for this definition DOES exist.
+        var definitionId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        var valueId = Guid.NewGuid();
+        var source = Value(valueId, definitionId, valueText: "draft-schema");
+        _customFieldValues.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
+        _fieldDefinitions.GetAllIdsIgnoringTenantAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<Guid> { definitionId });
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion>
+            {
+                Version(versionId, definitionId, CustomFieldValueType.Text, FieldVersionStatus.Draft),
+            });
+
+        var result = await _handler.Handle(new BackfillEntityFieldValuesCommand(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.ValuesSkippedNoDefinitionTwin.Should().Be(1);
+        result.Value.ValuesFailed.Should().Be(0);
+        result.Value.ValuesCreated.Should().Be(0);
+        await _entityFieldValues.DidNotReceive().AddAsync(Arg.Any<EntityFieldValue>(), Arg.Any<CancellationToken>());
     }
 }
 
