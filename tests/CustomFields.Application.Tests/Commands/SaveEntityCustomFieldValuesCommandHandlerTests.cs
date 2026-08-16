@@ -4,10 +4,13 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Commands;
+using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
 using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 
 namespace CustomFields.Application.Tests.Commands;
 
@@ -24,6 +27,9 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly ICustomFieldsUnitOfWork _unitOfWork = Substitute.For<ICustomFieldsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
+    private readonly IFieldVersionRepository _fieldVersions = Substitute.For<IFieldVersionRepository>();
+    private readonly IFieldOptionRepository _fieldOptions = Substitute.For<IFieldOptionRepository>();
+    private readonly IEntityFieldValueRepository _entityFieldValues = Substitute.For<IEntityFieldValueRepository>();
     private readonly SaveEntityCustomFieldValuesCommandHandler _handler;
 
     private static readonly Guid TenantId = Guid.NewGuid();
@@ -33,7 +39,8 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
     public SaveEntityCustomFieldValuesCommandHandlerTests()
     {
         _handler = new SaveEntityCustomFieldValuesCommandHandler(
-            _definitions, _values, _entityTypes, _existence, _currentUser, _idEncryption, _unitOfWork, _l);
+            _definitions, _values, _entityTypes, _existence, _currentUser, _idEncryption, _unitOfWork, _l,
+            _fieldVersions, _fieldOptions, _entityFieldValues);
 
         _entityTypes.Get("party.person").Returns(
             new EntityTypeItem("party.person", "PartyKernel", "Party Person", "الشخص", "party-people"));
@@ -42,10 +49,85 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
         _currentUser.EffectiveTenantId.Returns(TenantId);
         _idEncryption.TryDecrypt("encrypted-owner-id").Returns(OwnerId);
         _existence.ExistsAsync("party.person", OwnerId, TenantId, Arg.Any<CancellationToken>()).Returns(true);
+
+        // Dual-write defaults shared by every pre-existing (old-shape-only) test in
+        // this file: no FieldVersion twin, no FieldOption rows, no EntityFieldValue
+        // rows. The handler now calls these three repositories unconditionally
+        // before its per-definition loop (Task 5's dual-write change), so every test
+        // that reaches that point -- not just the dual-write tests below -- needs a
+        // safe default or it NREs on an unconfigured substitute. "No twin" also
+        // matches the handler's own documented behavior for a definition created
+        // before this wave shipped: dual-write is skipped, old-shape save proceeds.
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion>());
+        _fieldOptions.GetByVersionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldOption>());
+        _entityFieldValues.GetByOwnerAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(new List<EntityFieldValue>());
     }
 
     private static SaveEntityCustomFieldValuesCommand Command(Dictionary<string, object?> values) =>
         new("party.person", "encrypted-owner-id", values);
+
+    /// <summary>
+    /// Registers a single active definition (fresh Id per test, unlike the static
+    /// FieldId used by the file's older tests) with no stored CustomFieldValue row
+    /// yet -- the dual-write "create" path. FieldVersion/FieldOption/EntityFieldValue
+    /// stay on the constructor's "no twin" defaults unless the test overrides them.
+    /// </summary>
+    private void SetUpDefinition(
+        Guid definitionId, CustomFieldValueType type, string? options = null, bool required = false)
+    {
+        _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .Returns(new List<Entity>
+            {
+                new()
+                {
+                    Id = definitionId, EntityTypeKey = "party.person", Key = "shirt_size",
+                    LabelEn = "Shirt Size", ValueType = type, IsRequired = required, IsActive = true,
+                    Options = options,
+                },
+            });
+        _values.GetByOwnerAsync("party.person", OwnerId, Arg.Any<CancellationToken>())
+            .Returns(new List<ValueEntity>());
+    }
+
+    /// <summary>
+    /// Same as SetUpDefinition, but a CustomFieldValue row already exists for this
+    /// definition (Id = existingValueId) -- the dual-write "update in place" path.
+    /// </summary>
+    private void SetUpExistingCustomFieldValue(
+        Guid definitionId, Guid existingValueId, CustomFieldValueType type, string? options = null)
+    {
+        _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .Returns(new List<Entity>
+            {
+                new()
+                {
+                    Id = definitionId, EntityTypeKey = "party.person", Key = "shirt_size",
+                    LabelEn = "Shirt Size", ValueType = type, IsActive = true, Options = options,
+                },
+            });
+        _values.GetByOwnerAsync("party.person", OwnerId, Arg.Any<CancellationToken>())
+            .Returns(new List<ValueEntity>
+            {
+                new() { Id = existingValueId, CustomFieldId = definitionId, ValueText = "original" },
+            });
+    }
+
+    /// <summary>
+    /// Builds a save command for the single "shirt_size" key used by
+    /// SetUpDefinition/SetUpExistingCustomFieldValue above, carrying whichever one
+    /// scalar the calling test needs (raw CLR values, same as every other command
+    /// builder in this file -- these tests exercise the handler's own value
+    /// handling, not JsonElement unwrapping, which is already covered elsewhere).
+    /// </summary>
+    private static SaveEntityCustomFieldValuesCommand ValidCommand(
+        decimal? numberValue = null, string? selectValue = null, string? textValue = null)
+    {
+        object? scalar = numberValue is not null ? numberValue : (object?)(selectValue ?? textValue);
+        return Command(new() { ["shirt_size"] = scalar });
+    }
 
     private Entity TextField(bool required = false) => new()
     {
@@ -400,5 +482,162 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldCreateEntityFieldValue_MirroringNewCustomFieldValue()
+    {
+        var definitionId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        SetUpDefinition(definitionId, CustomFieldValueType.Number);
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion>
+            {
+                new()
+                {
+                    Id = versionId, FieldDefinitionId = definitionId, ValueType = CustomFieldValueType.Number,
+                    Status = FieldVersionStatus.Published,
+                },
+            });
+        _entityFieldValues.GetByOwnerAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(new List<EntityFieldValue>());
+
+        CustomFieldValue? capturedOldRow = null;
+        await _values.AddAsync(Arg.Do<CustomFieldValue>(v => capturedOldRow = v), Arg.Any<CancellationToken>());
+        EntityFieldValue? capturedNewRow = null;
+        await _entityFieldValues.AddAsync(Arg.Do<EntityFieldValue>(v => capturedNewRow = v), Arg.Any<CancellationToken>());
+
+        await _handler.Handle(ValidCommand(numberValue: 42), CancellationToken.None);
+
+        capturedOldRow.Should().NotBeNull();
+        capturedNewRow.Should().NotBeNull();
+        capturedNewRow!.Id.Should().Be(capturedOldRow!.Id); // C3: joined by Id
+        capturedNewRow.FieldDefinitionId.Should().Be(definitionId);
+        capturedNewRow.FieldVersionId.Should().Be(versionId);
+        capturedNewRow.ValueNumber.Should().Be(42);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldWriteBothValueTextAndValueOptionId_ForResolvedSelectValue()
+    {
+        var definitionId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        var optionId = Guid.NewGuid();
+        SetUpDefinition(definitionId, CustomFieldValueType.Select, options: "Small\nMedium");
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion>
+            {
+                new()
+                {
+                    Id = versionId, FieldDefinitionId = definitionId, ValueType = CustomFieldValueType.Select,
+                    Status = FieldVersionStatus.Published,
+                },
+            });
+        _fieldOptions.GetByVersionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldOption> { new() { Id = optionId, FieldVersionId = versionId, Key = "opt-2", LabelEn = "Medium" } });
+        _entityFieldValues.GetByOwnerAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(new List<EntityFieldValue>());
+
+        EntityFieldValue? captured = null;
+        await _entityFieldValues.AddAsync(Arg.Do<EntityFieldValue>(v => captured = v), Arg.Any<CancellationToken>());
+
+        await _handler.Handle(ValidCommand(selectValue: "Medium"), CancellationToken.None);
+
+        captured.Should().NotBeNull();
+        captured!.ValueText.Should().Be("Medium"); // D12: ValueText always written
+        captured.ValueOptionId.Should().Be(optionId);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldWriteValueTextWithNullValueOptionId_ForUnmatchedSelectLabel()
+    {
+        // D12: the FieldOption set doesn't contain "Discontinued" (the field's
+        // Options string was edited after the last FieldOption sync, D14) --
+        // the value must NOT be lost.
+        var definitionId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        SetUpDefinition(definitionId, CustomFieldValueType.Select, options: "Small\nMedium\nDiscontinued");
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion>
+            {
+                new()
+                {
+                    Id = versionId, FieldDefinitionId = definitionId, ValueType = CustomFieldValueType.Select,
+                    Status = FieldVersionStatus.Published,
+                },
+            });
+        _fieldOptions.GetByVersionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldOption> { new() { Id = Guid.NewGuid(), FieldVersionId = versionId, Key = "opt-1", LabelEn = "Small" } });
+        _entityFieldValues.GetByOwnerAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(new List<EntityFieldValue>());
+
+        EntityFieldValue? captured = null;
+        await _entityFieldValues.AddAsync(Arg.Do<EntityFieldValue>(v => captured = v), Arg.Any<CancellationToken>());
+
+        await _handler.Handle(ValidCommand(selectValue: "Discontinued"), CancellationToken.None);
+
+        captured.Should().NotBeNull();
+        captured!.ValueText.Should().Be("Discontinued");
+        captured.ValueOptionId.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldUpdateExistingEntityFieldValueInPlace_JoinedById_NotCreateDuplicate()
+    {
+        var definitionId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        var existingCustomFieldValueId = Guid.NewGuid();
+        SetUpExistingCustomFieldValue(definitionId, existingCustomFieldValueId, CustomFieldValueType.Text);
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion>
+            {
+                new()
+                {
+                    Id = versionId, FieldDefinitionId = definitionId, ValueType = CustomFieldValueType.Text,
+                    Status = FieldVersionStatus.Published,
+                },
+            });
+        var existingEntityFieldValue = new EntityFieldValue { Id = existingCustomFieldValueId, FieldDefinitionId = definitionId, FieldVersionId = versionId };
+        _entityFieldValues.GetByOwnerAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(new List<EntityFieldValue> { existingEntityFieldValue });
+
+        await _handler.Handle(ValidCommand(textValue: "updated"), CancellationToken.None);
+
+        existingEntityFieldValue.ValueText.Should().Be("updated");
+        await _entityFieldValues.DidNotReceive().AddAsync(Arg.Any<EntityFieldValue>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldSkipDualWrite_WhenNoFieldVersionTwinExists()
+    {
+        var definitionId = Guid.NewGuid();
+        SetUpDefinition(definitionId, CustomFieldValueType.Text);
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion>()); // no twin
+        _entityFieldValues.GetByOwnerAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(new List<EntityFieldValue>());
+
+        var result = await _handler.Handle(ValidCommand(textValue: "still saves the old shape"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue(); // old-shape save still succeeds
+        await _values.Received(1).AddAsync(Arg.Any<CustomFieldValue>(), Arg.Any<CancellationToken>());
+        await _entityFieldValues.DidNotReceive().AddAsync(Arg.Any<EntityFieldValue>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnConflict_WhenSaveChangesThrowsUniqueConstraintViolation()
+    {
+        SetUpDefinition(Guid.NewGuid(), CustomFieldValueType.Text);
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion>());
+        _entityFieldValues.GetByOwnerAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(new List<EntityFieldValue>());
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
+            .ThrowsAsync(new DbUpdateException("...", new Exception("UNIQUE constraint failed")));
+
+        var result = await _handler.Handle(ValidCommand(textValue: "x"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.AlreadyExists);
     }
 }
