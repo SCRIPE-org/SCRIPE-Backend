@@ -3,6 +3,7 @@ using Core.Application.Localization;
 using Core.Infrastructure.Database;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Commands;
+using CustomFields.Application.Services;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
@@ -137,7 +138,8 @@ public sealed class BackfillFieldDefinitionsIntegrationTests : BaseIntegrationTe
             currentUser,
             BuildSingleContextScopeFactory(context),
             NullLogger<BackfillFieldDefinitionsCommandHandler>.Instance,
-            new PassthroughLocalizer());
+            new PassthroughLocalizer(),
+            new FieldDefinitionBundleBuilder());
 
         var result = await handler.Handle(new BackfillFieldDefinitionsCommand(), CancellationToken.None);
         result.IsSuccess.Should().BeTrue();

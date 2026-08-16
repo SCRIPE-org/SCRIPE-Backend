@@ -7,6 +7,7 @@ using Core.Infrastructure.Database;
 using Core.Infrastructure.Persistence;
 using CustomFields.Application;
 using CustomFields.Application.Abstractions;
+using CustomFields.Application.Services;
 using CustomFields.Domain.Interfaces;
 using CustomFields.Infrastructure.BackgroundJobs;
 using CustomFields.Infrastructure.Providers;
@@ -54,6 +55,9 @@ public static class DependencyInjection
         services.AddScoped<IFieldDefinitionRepository, FieldDefinitionRepository>();
         services.AddScoped<IFieldVersionRepository, FieldVersionRepository>();
         services.AddScoped<IFieldOptionRepository, FieldOptionRepository>();
+
+        // Register pure field mapping builder
+        services.AddSingleton<IFieldDefinitionBundleBuilder, FieldDefinitionBundleBuilder>();
 
         // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)
         services.AddScoped<CustomFieldsSoftDeleteCleanupJob>();

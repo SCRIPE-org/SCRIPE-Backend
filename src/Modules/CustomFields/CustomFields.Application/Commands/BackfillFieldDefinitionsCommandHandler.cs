@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Helpers;
+using CustomFields.Application.Services;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
@@ -60,6 +61,7 @@ public sealed class BackfillFieldDefinitionsCommandHandler
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<BackfillFieldDefinitionsCommandHandler> _logger;
     private readonly ILocalizer _l;
+    private readonly IFieldDefinitionBundleBuilder _bundleBuilder;
 
     public BackfillFieldDefinitionsCommandHandler(
         ICustomFieldRepository customFields,
@@ -67,7 +69,8 @@ public sealed class BackfillFieldDefinitionsCommandHandler
         ICurrentUser currentUser,
         IServiceScopeFactory scopeFactory,
         ILogger<BackfillFieldDefinitionsCommandHandler> logger,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        IFieldDefinitionBundleBuilder bundleBuilder)
     {
         _customFields = customFields;
         _fieldDefinitions = fieldDefinitions;
@@ -75,6 +78,7 @@ public sealed class BackfillFieldDefinitionsCommandHandler
         _scopeFactory = scopeFactory;
         _logger = logger;
         _l = localizer;
+        _bundleBuilder = bundleBuilder;
     }
 
     public async Task<Result<BackfillFieldDefinitionsResult>> Handle(
@@ -162,88 +166,15 @@ public sealed class BackfillFieldDefinitionsCommandHandler
         var options = scope.ServiceProvider.GetRequiredService<IFieldOptionRepository>();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<ICustomFieldsUnitOfWork>();
 
-        // D2: reuse the source Guid verbatim -- zero new columns, free
-        // idempotency key, no NULL-trap (unlike TenantId, Id is never null).
-        var definition = new FieldDefinition
+        var bundle = _bundleBuilder.Build(source);
+        await definitions.AddAsync(bundle.Definition, ct);
+        await versions.AddAsync(bundle.Version, ct);
+        foreach (var option in bundle.Options)
         {
-            Id = source.Id,
-            TenantId = source.TenantId,
-            EntityTypeKey = source.EntityTypeKey,
-            StableKey = source.Key,
-            LabelEn = source.LabelEn,
-            LabelAr = source.LabelAr,
-            IsRequired = source.IsRequired,
-            IsSearchable = false,
-            IsExportable = false,
-            Sensitivity = FieldSensitivity.None,
-            SortOrder = source.SortOrder,
-            FieldGroupId = null,
-            Status = FieldDefinitionStatus.Published,
-            CurrentVersionNumber = 1,
-            ConcurrencyStamp = Guid.NewGuid(),
-            CorrelationId = null,
-        };
-        await definitions.AddAsync(definition, ct);
-
-        // D7: Published, backdated to the source's own CreatedAt -- these
-        // fields are live in production today; asserting Draft would be a
-        // fiction the first Wave 1.4 consumer would have to special-case.
-        // PublishedBy stays null (no fabricated actor).
-        var version = new FieldVersion
-        {
-            Id = Guid.NewGuid(),
-            TenantId = source.TenantId,
-            FieldDefinitionId = definition.Id,
-            VersionNumber = 1,
-            ValueType = source.ValueType,
-            ConfigJson = null,
-            PlaceholderEn = source.PlaceholderEn,
-            PlaceholderAr = source.PlaceholderAr,
-            Status = FieldVersionStatus.Published,
-            EffectiveFromUtc = null,
-            EffectiveToUtc = null,
-            PublishedAtUtc = source.CreatedAt,
-            PublishedBy = null,
-            ConcurrencyStamp = Guid.NewGuid(),
-            CorrelationId = null,
-        };
-        await versions.AddAsync(version, ct);
-
-        var optionsAdded = 0;
-        if (source.ValueType == CustomFieldValueType.Select)
-        {
-            // Reuses the EXACT parser the live write path validates submitted
-            // values against (SaveEntityCustomFieldValuesCommandHandler.cs) --
-            // no duplicated/re-implemented parsing logic (D8/H5).
-            var labels = CustomFieldOptionsParser.ParseOptions(source.Options);
-            for (var i = 0; i < labels.Length; i++)
-            {
-                // D8: positional key, not label-derived -- collision-free by
-                // construction regardless of duplicate/case-variant labels
-                // (H8), since position can never collide within one
-                // brand-new FieldVersion. LabelEn keeps the raw parsed label
-                // verbatim, duplicates included -- full fidelity, nothing
-                // normalized away ("drop nothing", design spec §4.1).
-                var option = new FieldOption
-                {
-                    Id = Guid.NewGuid(),
-                    TenantId = source.TenantId,
-                    FieldVersionId = version.Id,
-                    Key = $"opt-{i + 1}",
-                    LabelEn = labels[i],
-                    LabelAr = null,
-                    Color = null,
-                    IconKey = null,
-                    SortOrder = i,
-                    Status = FieldOptionStatus.Active,
-                    ConcurrencyStamp = Guid.NewGuid(),
-                };
-                await options.AddAsync(option, ct);
-                optionsAdded++;
-            }
+            await options.AddAsync(option, ct);
         }
 
         await unitOfWork.SaveChangesAsync(ct);
-        return optionsAdded;
+        return bundle.Options.Count;
     }
 }

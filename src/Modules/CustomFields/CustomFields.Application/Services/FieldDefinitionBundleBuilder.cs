@@ -1,0 +1,113 @@
+using CustomFields.Application.Helpers;
+using CustomFields.Domain.Entities;
+using CustomFields.Domain.Enums;
+
+namespace CustomFields.Application.Services;
+
+/// <summary>
+/// The one place that knows how to build a FieldDefinition + FieldVersion
+/// (+ FieldOptions for Select) from a CustomField -- extracted from Wave 1
+/// Step 1.2's BackfillFieldDefinitionsCommandHandler (which had this logic
+/// inline) so Step 1.3's CreateCustomFieldCommandHandler can mint the same
+/// shape for brand-new fields (design spec analysis doc, ruling D13)
+/// without duplicating the field mapping in two places. Pure construction
+/// only -- no repository access, no SaveChangesAsync, no side effects. The
+/// caller is responsible for adding the returned entities to its own
+/// tracked context and committing.
+/// </summary>
+public interface IFieldDefinitionBundleBuilder
+{
+    FieldDefinitionBundle Build(CustomField source);
+}
+
+/// <summary>
+/// One FieldDefinition, its FieldVersion, and (Select only) its FieldOptions
+/// -- always created together, always in this dependency order.
+/// </summary>
+public sealed record FieldDefinitionBundle(
+    FieldDefinition Definition,
+    FieldVersion Version,
+    IReadOnlyList<FieldOption> Options);
+
+public sealed class FieldDefinitionBundleBuilder : IFieldDefinitionBundleBuilder
+{
+    public FieldDefinitionBundle Build(CustomField source)
+    {
+        // D2 (Step 1.2): reuse the source Guid verbatim -- zero new columns,
+        // free idempotency key, no NULL-trap (unlike TenantId, Id is never
+        // null). D13 extends this convention to every NEW CustomField too.
+        var definition = new FieldDefinition
+        {
+            Id = source.Id,
+            TenantId = source.TenantId,
+            EntityTypeKey = source.EntityTypeKey,
+            StableKey = source.Key,
+            LabelEn = source.LabelEn,
+            LabelAr = source.LabelAr,
+            IsRequired = source.IsRequired,
+            IsSearchable = false,
+            IsExportable = false,
+            Sensitivity = FieldSensitivity.None,
+            SortOrder = source.SortOrder,
+            FieldGroupId = null,
+            Status = FieldDefinitionStatus.Published,
+            CurrentVersionNumber = 1,
+            ConcurrencyStamp = Guid.NewGuid(),
+            CorrelationId = null,
+        };
+
+        // D7 (Step 1.2): Published, backdated to the source's own CreatedAt
+        // -- these fields are live in production today; asserting Draft
+        // would be a fiction. PublishedBy stays null (no fabricated actor).
+        var version = new FieldVersion
+        {
+            Id = Guid.NewGuid(),
+            TenantId = source.TenantId,
+            FieldDefinitionId = definition.Id,
+            VersionNumber = 1,
+            ValueType = source.ValueType,
+            ConfigJson = null,
+            PlaceholderEn = source.PlaceholderEn,
+            PlaceholderAr = source.PlaceholderAr,
+            Status = FieldVersionStatus.Published,
+            EffectiveFromUtc = null,
+            EffectiveToUtc = null,
+            PublishedAtUtc = source.CreatedAt,
+            PublishedBy = null,
+            ConcurrencyStamp = Guid.NewGuid(),
+            CorrelationId = null,
+        };
+
+        var options = new List<FieldOption>();
+        if (source.ValueType == CustomFieldValueType.Select)
+        {
+            // Reuses the EXACT parser the live write path validates
+            // submitted values against -- no duplicated parsing logic.
+            var labels = CustomFieldOptionsParser.ParseOptions(source.Options);
+            for (var i = 0; i < labels.Length; i++)
+            {
+                // D8 (Step 1.2): positional key, not label-derived --
+                // collision-free by construction regardless of
+                // duplicate/case-variant labels, since position can never
+                // collide within one brand-new FieldVersion. LabelEn keeps
+                // the raw parsed label verbatim, duplicates included.
+                options.Add(new FieldOption
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = source.TenantId,
+                    FieldVersionId = version.Id,
+                    Key = $"opt-{i + 1}",
+                    LabelEn = labels[i],
+                    LabelAr = null,
+                    Color = null,
+                    IconKey = null,
+                    SortOrder = i,
+                    Status = FieldOptionStatus.Active,
+                    ConcurrencyStamp = Guid.NewGuid(),
+                });
+            }
+        }
+
+        return new FieldDefinitionBundle(definition, version, options);
+    }
+}

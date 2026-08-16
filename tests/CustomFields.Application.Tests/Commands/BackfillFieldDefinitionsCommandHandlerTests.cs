@@ -3,6 +3,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Commands;
+using CustomFields.Application.Services;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
@@ -22,6 +23,7 @@ public sealed class BackfillFieldDefinitionsCommandHandlerTests
     private readonly ICustomFieldsUnitOfWork _unitOfWork = Substitute.For<ICustomFieldsUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
+    private readonly IFieldDefinitionBundleBuilder _bundleBuilder = new FieldDefinitionBundleBuilder();
     private readonly BackfillFieldDefinitionsCommandHandler _handler;
 
     public BackfillFieldDefinitionsCommandHandlerTests()
@@ -47,7 +49,8 @@ public sealed class BackfillFieldDefinitionsCommandHandlerTests
             _currentUser,
             provider.GetRequiredService<IServiceScopeFactory>(),
             NullLogger<BackfillFieldDefinitionsCommandHandler>.Instance,
-            _l);
+            _l,
+            _bundleBuilder);
 
         _currentUser.IsSuperAdmin.Returns(true);
         _fieldDefinitions.GetAllIdsIgnoringTenantAsync(Arg.Any<CancellationToken>())
