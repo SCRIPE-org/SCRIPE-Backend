@@ -6,6 +6,7 @@ using CustomFields.Application.Queries;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
 using FluentAssertions;
+using Microsoft.Extensions.Options;
 using NSubstitute;
 
 namespace CustomFields.Application.Tests.Queries;
@@ -25,13 +26,21 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
+
+    // Real Microsoft.Extensions.Options.Options.Create(...) wrapping a mutable POCO
+    // (not a hand-rolled IOptions<T> fake) -- Options.Create captures this exact
+    // object reference, so individual tests can flip _cutoverOptions.Enabled after
+    // construction and the handler (which reads _cutoverOptions.Value.Enabled fresh
+    // on every Handle call) observes the change. Defaults to Enabled = false, same
+    // as the config-absent production default.
+    private readonly CustomFieldsCutoverOptions _cutoverOptions = new();
     private readonly GetEntityCustomFieldValuesQueryHandler _handler;
 
     public GetEntityCustomFieldValuesQueryHandlerTests()
     {
         _handler = new GetEntityCustomFieldValuesQueryHandler(
             _definitions, _values, _entityFieldValues, _entityTypes, _existence, _currentUser, _idEncryption, _l,
-            _featureChecker);
+            _featureChecker, Options.Create(_cutoverOptions));
     }
 
     private static EntityTypeItem PartyPersonType() =>
@@ -219,6 +228,7 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
     [Fact]
     public async Task Handle_ShouldReadValueFromEntityFieldValue_WhenCutoverFlagEnabled()
     {
+        _cutoverOptions.Enabled = true;
         var ownerId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var fieldId = Guid.NewGuid();
@@ -258,6 +268,10 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
     [Fact]
     public async Task Handle_ShouldReadValueFromCustomFieldValue_WhenCutoverFlagDisabled()
     {
+        // Kill switch ON, but the per-entity-type feature flag itself is OFF -- proves
+        // the feature-checker gating still works correctly underneath the kill switch,
+        // not just that the kill switch alone can force old-shape behavior.
+        _cutoverOptions.Enabled = true;
         var ownerId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var fieldId = Guid.NewGuid();
@@ -295,7 +309,10 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
     [Fact]
     public async Task Handle_ShouldStayOnOldShape_WhenNoAmbientTenant()
     {
-        // Platform/global context -- TenantId is null, no ambient tenant to check the flag against.
+        // Kill switch ON and platform/global context -- TenantId is null, no ambient
+        // tenant to check the flag against. Proves the tenant-gate still applies
+        // correctly even when the kill switch alone would otherwise allow cutover.
+        _cutoverOptions.Enabled = true;
         var ownerId = Guid.NewGuid();
         var fieldId = Guid.NewGuid();
         _entityTypes.Get("party.person").Returns(PartyPersonType());
@@ -320,6 +337,7 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
         result.IsSuccess.Should().BeTrue();
         await _featureChecker.DidNotReceiveWithAnyArgs().IsEnabledAsync(default, default!, default);
         await _entityFieldValues.DidNotReceiveWithAnyArgs().GetByOwnerAsync(default!, default, default);
+        await _values.Received(1).GetByOwnerAsync("party.person", ownerId, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -328,6 +346,7 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
         // Cutover on, but the new-shape table has no row yet for this owner/field
         // (e.g. not backfilled, or the value was never set) -- must behave exactly
         // like the old shape's "no row" case: a null value, not an error.
+        _cutoverOptions.Enabled = true;
         var ownerId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var fieldId = Guid.NewGuid();
@@ -357,5 +376,49 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
         result.Value.Should().ContainSingle();
         result.Value[0].Value.Should().BeNull();
         await _values.DidNotReceiveWithAnyArgs().GetByOwnerAsync(default!, default, default);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldStayOnOldShapeWithoutCallingFeatureChecker_WhenKillSwitchDisabled()
+    {
+        // The load-bearing proof for Finding 1: kill switch OFF (the default), a real
+        // ambient tenant, AND the feature checker stubbed to return true (simulating
+        // NoOpFeatureChecker/HttpFeatureChecker's fail-open behavior). Must still read
+        // old shape, and the feature checker must never even be called -- a fail-open
+        // IFeatureChecker literally cannot matter when the kill switch is off.
+        _cutoverOptions.Enabled = false;
+        var ownerId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var fieldId = Guid.NewGuid();
+        _entityTypes.Get("party.person").Returns(PartyPersonType());
+        _currentUser.HasPermission("party-people.view").Returns(true);
+        _currentUser.EffectiveTenantId.Returns(tenantId);
+        _currentUser.TenantId.Returns((Guid?)tenantId);
+        _idEncryption.TryDecrypt("encrypted-owner-id").Returns(ownerId);
+        _existence.ExistsAsync("party.person", ownerId, tenantId, Arg.Any<CancellationToken>())
+            .Returns(true);
+        _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .Returns(new List<Entity>
+            {
+                new() { Id = fieldId, EntityTypeKey = "party.person", Key = "shirt_size",
+                        LabelEn = "Shirt Size", ValueType = CustomFieldValueType.Text, IsActive = true },
+            });
+        _values.GetByOwnerAsync("party.person", ownerId, Arg.Any<CancellationToken>())
+            .Returns(new List<ValueEntity>
+            {
+                new() { CustomFieldId = fieldId, TenantId = tenantId, ValueText = "from-old-shape" },
+            });
+        _featureChecker.IsEnabledAsync(tenantId, CustomFieldsCutoverFlags.FlagNameFor("party.person"), Arg.Any<CancellationToken>())
+            .Returns(true);
+        _idEncryption.Encrypt(fieldId).Returns("encrypted-field-id");
+
+        var result = await _handler.Handle(
+            new GetEntityCustomFieldValuesQuery("party.person", "encrypted-owner-id"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().ContainSingle();
+        result.Value[0].Value.Should().Be("from-old-shape");
+        await _featureChecker.DidNotReceiveWithAnyArgs().IsEnabledAsync(default, default!, default);
+        await _entityFieldValues.DidNotReceiveWithAnyArgs().GetByOwnerAsync(default!, default, default);
     }
 }

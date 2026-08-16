@@ -8,6 +8,7 @@ using CustomFields.Application.Helpers;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
+using Microsoft.Extensions.Options;
 
 namespace CustomFields.Application.Queries;
 
@@ -29,6 +30,7 @@ public sealed class GetEntityCustomFieldValuesQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
     private readonly IFeatureChecker _featureChecker;
+    private readonly IOptions<CustomFieldsCutoverOptions> _cutoverOptions;
 
     public GetEntityCustomFieldValuesQueryHandler(
         ICustomFieldRepository definitions,
@@ -39,7 +41,8 @@ public sealed class GetEntityCustomFieldValuesQueryHandler
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         ILocalizer localizer,
-        IFeatureChecker featureChecker)
+        IFeatureChecker featureChecker,
+        IOptions<CustomFieldsCutoverOptions> cutoverOptions)
     {
         _definitions = definitions;
         _values = values;
@@ -50,6 +53,7 @@ public sealed class GetEntityCustomFieldValuesQueryHandler
         _idEncryption = idEncryption;
         _l = localizer;
         _featureChecker = featureChecker;
+        _cutoverOptions = cutoverOptions;
     }
 
     public async Task<Result<IReadOnlyList<EntityCustomFieldValueResponse>>> Handle(
@@ -97,16 +101,6 @@ public sealed class GetEntityCustomFieldValuesQueryHandler
 
         var definitions = await _definitions.GetActiveByEntityTypeAsync(request.EntityTypeKey, ct);
 
-        // Wave 1 Step 1.4 (D18/D19/D24): definitions always come from CustomField above.
-        // Only the VALUE source branches, per tenant per entity type, checked fresh on
-        // every request (the flag can flip live -- see C11 for the up-to-~30-minute
-        // propagation caveat this does NOT try to work around). No ambient tenant
-        // (platform/global context) has nothing to check the flag against -- stays on
-        // the old shape, same as the flag simply being off.
-        var useCutover = _currentUser.TenantId is { } tid
-            && await _featureChecker.IsEnabledAsync(
-                tid, CustomFieldsCutoverFlags.FlagNameFor(request.EntityTypeKey), ct);
-
         // Grouped, not a bare ToDictionary: the global tenant filter surfaces both a
         // tenant-scoped row and a global (TenantId == null) row for the same
         // field id when both legitimately exist (same convention as CustomField
@@ -117,8 +111,30 @@ public sealed class GetEntityCustomFieldValuesQueryHandler
         Dictionary<Guid, CustomFieldValue> valuesByFieldId = new();
         Dictionary<Guid, EntityFieldValue> entityValuesByFieldId = new();
 
+        // useCutover is only meaningful once there's an owner to look values up for --
+        // when ownerId is null both dictionaries above stay empty regardless of the
+        // branch choice, so the check (including the async feature-checker call) is
+        // scoped inside this block rather than computed unconditionally above it.
+        var useCutover = false;
         if (ownerId is not null)
         {
+            // Wave 1 Step 1.4 (D18/D19/D24): definitions always come from CustomField
+            // above. Only the VALUE source branches, per tenant per entity type. The
+            // config-driven kill switch (_cutoverOptions.Value.Enabled) is checked
+            // first: it's synchronous and the one guaranteed-safe default (false),
+            // independent of IFeatureChecker's own fail-open behavior in two of this
+            // codebase's three implementations -- so when it's off, nothing else is
+            // even evaluated, no feature-checker call, no tenant check needed. Once
+            // past that, checked fresh on every request (the flag can flip live -- see
+            // C11 for the up-to-~30-minute propagation caveat this does NOT try to work
+            // around). No ambient tenant (platform/global context) has nothing to check
+            // the flag against -- stays on the old shape, same as the flag simply being
+            // off.
+            useCutover = _cutoverOptions.Value.Enabled
+                && _currentUser.TenantId is { } tid
+                && await _featureChecker.IsEnabledAsync(
+                    tid, CustomFieldsCutoverFlags.FlagNameFor(request.EntityTypeKey), ct);
+
             if (useCutover)
             {
                 entityValuesByFieldId = (await _entityFieldValues.GetByOwnerAsync(request.EntityTypeKey, ownerId.Value, ct))
@@ -146,14 +162,7 @@ public sealed class GetEntityCustomFieldValuesQueryHandler
     {
         object? scalar = value is null
             ? null
-            : definition.ValueType switch
-            {
-                CustomFieldValueType.Text or CustomFieldValueType.Select => value.ValueText,
-                CustomFieldValueType.Number => value.ValueNumber,
-                CustomFieldValueType.Boolean => value.ValueBoolean,
-                CustomFieldValueType.Date => value.ValueDate,
-                _ => null,
-            };
+            : ExtractScalar(definition.ValueType, value.ValueText, value.ValueNumber, value.ValueBoolean, value.ValueDate);
 
         return BuildResponse(definition, scalar);
     }
@@ -162,17 +171,27 @@ public sealed class GetEntityCustomFieldValuesQueryHandler
     {
         object? scalar = value is null
             ? null
-            : definition.ValueType switch
-            {
-                CustomFieldValueType.Text or CustomFieldValueType.Select => value.ValueText,
-                CustomFieldValueType.Number => value.ValueNumber,
-                CustomFieldValueType.Boolean => value.ValueBoolean,
-                CustomFieldValueType.Date => value.ValueDate,
-                _ => null,
-            };
+            : ExtractScalar(definition.ValueType, value.ValueText, value.ValueNumber, value.ValueBoolean, value.ValueDate);
 
         return BuildResponse(definition, scalar);
     }
+
+    /// <summary>
+    /// Shared scalar-extraction mapping for both value shapes (CustomFieldValue and
+    /// EntityFieldValue) -- both store the same four typed columns (ValueText,
+    /// ValueNumber, ValueBoolean, ValueDate), selected by the owning definition's
+    /// ValueType, so the switch only needs to exist once.
+    /// </summary>
+    private static object? ExtractScalar(
+        CustomFieldValueType valueType, string? text, decimal? number, bool? boolean, DateTime? date) =>
+        valueType switch
+        {
+            CustomFieldValueType.Text or CustomFieldValueType.Select => text,
+            CustomFieldValueType.Number => number,
+            CustomFieldValueType.Boolean => boolean,
+            CustomFieldValueType.Date => date,
+            _ => null,
+        };
 
     private EntityCustomFieldValueResponse BuildResponse(CustomField definition, object? scalar)
     {

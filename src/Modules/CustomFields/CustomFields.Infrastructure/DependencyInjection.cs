@@ -35,6 +35,13 @@ public static class DependencyInjection
         // Register Application services (mapping rules)
         services.AddCustomFieldsApplication();
 
+        // Wave 1 Step 1.4: config-driven kill switch for the read-cutover flag
+        // mechanism (see CustomFieldsCutoverOptions doc comment) -- independent of
+        // IFeatureChecker's own fail-open behavior. Defaults to Enabled = false when
+        // the section is absent, since Configure<T> binds against an empty
+        // configuration section by leaving POCO defaults untouched.
+        services.Configure<CustomFieldsCutoverOptions>(configuration.GetSection("CustomFields:Cutover"));
+
         // Multi-Database Architecture
         services.AddModuleMultiProviderDatabase<
             CustomFieldsDbContext,
