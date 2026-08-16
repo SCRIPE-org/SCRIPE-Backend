@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using CustomFields.Application.Abstractions;
 using CustomFields.Application.Queries;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
@@ -11,22 +12,26 @@ namespace CustomFields.Application.Tests.Queries;
 
 using Entity = CustomFields.Domain.Entities.CustomField;
 using ValueEntity = CustomFields.Domain.Entities.CustomFieldValue;
+using EntityValueEntity = CustomFields.Domain.Entities.EntityFieldValue;
 
 public sealed class GetEntityCustomFieldValuesQueryHandlerTests
 {
     private readonly ICustomFieldRepository _definitions = Substitute.For<ICustomFieldRepository>();
     private readonly ICustomFieldValueRepository _values = Substitute.For<ICustomFieldValueRepository>();
+    private readonly IEntityFieldValueRepository _entityFieldValues = Substitute.For<IEntityFieldValueRepository>();
     private readonly IEntityTypeRegistry _entityTypes = Substitute.For<IEntityTypeRegistry>();
     private readonly IEntityExistenceRegistry _existence = Substitute.For<IEntityExistenceRegistry>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
+    private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
     private readonly GetEntityCustomFieldValuesQueryHandler _handler;
 
     public GetEntityCustomFieldValuesQueryHandlerTests()
     {
         _handler = new GetEntityCustomFieldValuesQueryHandler(
-            _definitions, _values, _entityTypes, _existence, _currentUser, _idEncryption, _l);
+            _definitions, _values, _entityFieldValues, _entityTypes, _existence, _currentUser, _idEncryption, _l,
+            _featureChecker);
     }
 
     private static EntityTypeItem PartyPersonType() =>
@@ -203,5 +208,154 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
         await _existence.DidNotReceive().ExistsAsync(
             Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    // Wave 1 Step 1.4 (D18/D19/D24): read-cutover branch coverage. Only the value
+    // source is expected to move between CustomFieldValue (old shape) and
+    // EntityFieldValue (new shape) -- definitions always come from CustomField
+    // regardless of flag state, so every scenario below reuses the same definition
+    // setup and only varies the flag/tenant/value wiring.
+
+    [Fact]
+    public async Task Handle_ShouldReadValueFromEntityFieldValue_WhenCutoverFlagEnabled()
+    {
+        var ownerId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var fieldId = Guid.NewGuid();
+        _entityTypes.Get("party.person").Returns(PartyPersonType());
+        _currentUser.HasPermission("party-people.view").Returns(true);
+        _currentUser.EffectiveTenantId.Returns(tenantId);
+        _currentUser.TenantId.Returns((Guid?)tenantId);
+        _idEncryption.TryDecrypt("encrypted-owner-id").Returns(ownerId);
+        _existence.ExistsAsync("party.person", ownerId, tenantId, Arg.Any<CancellationToken>())
+            .Returns(true);
+        _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .Returns(new List<Entity>
+            {
+                new() { Id = fieldId, EntityTypeKey = "party.person", Key = "shirt_size",
+                        LabelEn = "Shirt Size", ValueType = CustomFieldValueType.Text, IsActive = true },
+            });
+        // Old-shape value deliberately absent/stale to prove the new-shape path is what's read.
+        _values.GetByOwnerAsync("party.person", ownerId, Arg.Any<CancellationToken>())
+            .Returns(new List<ValueEntity>());
+        _entityFieldValues.GetByOwnerAsync("party.person", ownerId, Arg.Any<CancellationToken>())
+            .Returns(new List<EntityValueEntity>
+            {
+                new() { Id = Guid.NewGuid(), FieldDefinitionId = fieldId, TenantId = tenantId, ValueText = "from-new-shape" },
+            });
+        _featureChecker.IsEnabledAsync(tenantId, CustomFieldsCutoverFlags.FlagNameFor("party.person"), Arg.Any<CancellationToken>())
+            .Returns(true);
+        _idEncryption.Encrypt(fieldId).Returns("encrypted-field-id");
+
+        var result = await _handler.Handle(
+            new GetEntityCustomFieldValuesQuery("party.person", "encrypted-owner-id"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().ContainSingle();
+        result.Value[0].Value.Should().Be("from-new-shape");
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReadValueFromCustomFieldValue_WhenCutoverFlagDisabled()
+    {
+        var ownerId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var fieldId = Guid.NewGuid();
+        _entityTypes.Get("party.person").Returns(PartyPersonType());
+        _currentUser.HasPermission("party-people.view").Returns(true);
+        _currentUser.EffectiveTenantId.Returns(tenantId);
+        _currentUser.TenantId.Returns((Guid?)tenantId);
+        _idEncryption.TryDecrypt("encrypted-owner-id").Returns(ownerId);
+        _existence.ExistsAsync("party.person", ownerId, tenantId, Arg.Any<CancellationToken>())
+            .Returns(true);
+        _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .Returns(new List<Entity>
+            {
+                new() { Id = fieldId, EntityTypeKey = "party.person", Key = "shirt_size",
+                        LabelEn = "Shirt Size", ValueType = CustomFieldValueType.Text, IsActive = true },
+            });
+        _values.GetByOwnerAsync("party.person", ownerId, Arg.Any<CancellationToken>())
+            .Returns(new List<ValueEntity>
+            {
+                new() { CustomFieldId = fieldId, TenantId = tenantId, ValueText = "from-old-shape" },
+            });
+        _featureChecker.IsEnabledAsync(tenantId, CustomFieldsCutoverFlags.FlagNameFor("party.person"), Arg.Any<CancellationToken>())
+            .Returns(false);
+        _idEncryption.Encrypt(fieldId).Returns("encrypted-field-id");
+
+        var result = await _handler.Handle(
+            new GetEntityCustomFieldValuesQuery("party.person", "encrypted-owner-id"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().ContainSingle();
+        result.Value[0].Value.Should().Be("from-old-shape");
+        await _entityFieldValues.DidNotReceiveWithAnyArgs().GetByOwnerAsync(default!, default, default);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldStayOnOldShape_WhenNoAmbientTenant()
+    {
+        // Platform/global context -- TenantId is null, no ambient tenant to check the flag against.
+        var ownerId = Guid.NewGuid();
+        var fieldId = Guid.NewGuid();
+        _entityTypes.Get("party.person").Returns(PartyPersonType());
+        _currentUser.HasPermission("party-people.view").Returns(true);
+        _currentUser.TenantId.Returns((Guid?)null);
+        _idEncryption.TryDecrypt("encrypted-owner-id").Returns(ownerId);
+        _existence.ExistsAsync("party.person", ownerId, Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(true);
+        _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .Returns(new List<Entity>
+            {
+                new() { Id = fieldId, EntityTypeKey = "party.person", Key = "shirt_size",
+                        LabelEn = "Shirt Size", ValueType = CustomFieldValueType.Text, IsActive = true },
+            });
+        _values.GetByOwnerAsync("party.person", ownerId, Arg.Any<CancellationToken>())
+            .Returns(new List<ValueEntity>());
+        _idEncryption.Encrypt(fieldId).Returns("encrypted-field-id");
+
+        var result = await _handler.Handle(
+            new GetEntityCustomFieldValuesQuery("party.person", "encrypted-owner-id"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        await _featureChecker.DidNotReceiveWithAnyArgs().IsEnabledAsync(default, default!, default);
+        await _entityFieldValues.DidNotReceiveWithAnyArgs().GetByOwnerAsync(default!, default, default);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnNullValue_WhenCutoverFlagEnabledButNoEntityFieldValueRowForOwner()
+    {
+        // Cutover on, but the new-shape table has no row yet for this owner/field
+        // (e.g. not backfilled, or the value was never set) -- must behave exactly
+        // like the old shape's "no row" case: a null value, not an error.
+        var ownerId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var fieldId = Guid.NewGuid();
+        _entityTypes.Get("party.person").Returns(PartyPersonType());
+        _currentUser.HasPermission("party-people.view").Returns(true);
+        _currentUser.EffectiveTenantId.Returns(tenantId);
+        _currentUser.TenantId.Returns((Guid?)tenantId);
+        _idEncryption.TryDecrypt("encrypted-owner-id").Returns(ownerId);
+        _existence.ExistsAsync("party.person", ownerId, tenantId, Arg.Any<CancellationToken>())
+            .Returns(true);
+        _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .Returns(new List<Entity>
+            {
+                new() { Id = fieldId, EntityTypeKey = "party.person", Key = "shirt_size",
+                        LabelEn = "Shirt Size", ValueType = CustomFieldValueType.Text, IsActive = true },
+            });
+        _entityFieldValues.GetByOwnerAsync("party.person", ownerId, Arg.Any<CancellationToken>())
+            .Returns(new List<EntityValueEntity>());
+        _featureChecker.IsEnabledAsync(tenantId, CustomFieldsCutoverFlags.FlagNameFor("party.person"), Arg.Any<CancellationToken>())
+            .Returns(true);
+        _idEncryption.Encrypt(fieldId).Returns("encrypted-field-id");
+
+        var result = await _handler.Handle(
+            new GetEntityCustomFieldValuesQuery("party.person", "encrypted-owner-id"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().ContainSingle();
+        result.Value[0].Value.Should().BeNull();
+        await _values.DidNotReceiveWithAnyArgs().GetByOwnerAsync(default!, default, default);
     }
 }
