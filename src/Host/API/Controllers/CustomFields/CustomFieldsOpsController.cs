@@ -1,0 +1,53 @@
+using API.Extensions;
+using Asp.Versioning;
+using Core.Application.Authorization;
+using Core.Infrastructure.Architecture;
+using CustomFields.Application.Commands;
+using AstraFlow.Mediator;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+
+namespace API.Controllers;
+
+/// <summary>
+/// CustomFields one-shot operator/migration endpoints. Deliberately separate
+/// from CustomFieldsController (day-to-day CRUD): these are rare, dangerous,
+/// SuperAdmin-only data operations, not part of the regular admin surface.
+/// See design spec §8 Wave 1 Step 1.2 and
+/// reports/SCRIPE_CustomFields_Wave1_Step1.2_Backfill_Pre_Plan_Analysis.md.
+/// </summary>
+[ApiController]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/custom-fields/ops")]
+[BelongsToModule("CustomFields")]
+[Authorize]
+[AdminOnly]
+[EnableRateLimiting("per-user")]
+public class CustomFieldsOpsController : ControllerBase
+{
+    private readonly ISender _mediator;
+
+    public CustomFieldsOpsController(ISender mediator)
+    {
+        _mediator = mediator;
+    }
+
+    /// <summary>
+    /// One-shot, idempotent backfill of FieldDefinition/FieldVersion/FieldOption
+    /// from every live CustomField (Wave 1 Step 1.2). EntityFieldValue (values)
+    /// is explicitly out of scope -- see the design spec's §4.1 correction note.
+    /// SuperAdmin-only; re-checked in the handler, not just via this permission.
+    /// Safe to call more than once -- already-backfilled definitions are skipped.
+    /// </summary>
+    [HttpPost("backfill-definitions")]
+    [PermissionRequired("custom-fields.backfill")]
+    [ProducesResponseType(typeof(BackfillFieldDefinitionsResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> BackfillFieldDefinitions(CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(new BackfillFieldDefinitionsCommand(), ct);
+
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+}
