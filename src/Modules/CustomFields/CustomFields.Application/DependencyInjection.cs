@@ -21,9 +21,9 @@ public static class DependencyInjection
         // twice and fails startup with AFD301 (duplicate-pair) diagnostics.
 
         services.AddSingleton<IValueTypeHandlerRegistry, ValueTypeHandlerRegistry>();
-        // Individual IValueTypeHandler registrations are added by Tasks 2-6, one
-        // services.AddSingleton<IValueTypeHandler, XxxValueTypeHandler>() call each --
-        // do not add them here now, since no handlers exist yet.
+
+        // Individual IValueTypeHandler registrations added by Tasks 2-6:
+        services.AddSingleton<IValueTypeHandler, TextValueTypeHandler>();
 
         return services;
     }
