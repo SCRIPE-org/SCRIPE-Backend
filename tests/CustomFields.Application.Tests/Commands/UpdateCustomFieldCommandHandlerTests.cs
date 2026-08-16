@@ -203,8 +203,17 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         _fieldDefinitions.Received(1).Update(twin);
     }
 
+    // Task-3 fix round (Finding 1/2/7): the old full-replace ("delete all,
+    // add all") approach is unusable against the real schema -- FieldOption
+    // is ISoftDeletable, so DeleteRange never physically removes a row, and
+    // the unique index on (FieldVersionId, Key) has no HasFilter, so a
+    // fresh insert of the same just-soft-deleted Key throws a unique-
+    // constraint DbUpdateException. The handler now reconciles positionally
+    // by Key: matches update in place (preserving Id), only the count
+    // beyond the existing set is added, and only the tail surplus (when the
+    // new count is smaller) is soft-deleted.
     [Fact]
-    public async Task Handle_ShouldReplaceFieldOptionSet_WhenSelectOptionsEdited()
+    public async Task Handle_ShouldReconcileFieldOptionSet_WhenSelectOptionsEdited()
     {
         var customField = new Entity
         {
@@ -234,13 +243,22 @@ public sealed class UpdateCustomFieldCommandHandlerTests
             ValueType = CustomFieldValueType.Select,
             Status = FieldVersionStatus.Published,
         };
-        var oldOption = new FieldOption
+        var oldOption1Id = Guid.NewGuid();
+        var oldOption1 = new FieldOption
         {
-            Id = Guid.NewGuid(),
+            Id = oldOption1Id,
             TenantId = _tenantId,
             FieldVersionId = version.Id,
             Key = "opt-1",
             LabelEn = "Old1",
+        };
+        var oldOption2 = new FieldOption
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            FieldVersionId = version.Id,
+            Key = "opt-2",
+            LabelEn = "Old2",
         };
 
         _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(customField.Id);
@@ -250,20 +268,220 @@ public sealed class UpdateCustomFieldCommandHandlerTests
             .Returns(new List<FieldVersion> { version });
         _fieldOptions.GetByVersionIdsAsync(
             Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(version.Id)), Arg.Any<CancellationToken>())
-            .Returns(new List<FieldOption> { oldOption });
+            .Returns(new List<FieldOption> { oldOption1, oldOption2 });
         _currentUser.TenantId.Returns(_tenantId);
 
+        // 3 desired options -- opt-1 and opt-2 exist (matched by Key and
+        // updated in place), opt-3 is new (added). Nothing is surplus.
         var command = new UpdateCustomFieldCommand(
             _idEncryption.Encrypt(customField.Id), "Label", null, null, null, true, "New1\nNew2\nNew3", 0, true);
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        _fieldOptions.Received(1).DeleteRange(Arg.Is<IEnumerable<FieldOption>>(opts => opts.Contains(oldOption)));
+        oldOption1.LabelEn.Should().Be("New1");
+        oldOption1.Id.Should().Be(oldOption1Id); // Finding 7: Id preserved on a matched update, not re-minted
+        oldOption2.LabelEn.Should().Be("New2");
+        _fieldOptions.Received(1).Update(oldOption1);
+        _fieldOptions.Received(1).Update(oldOption2);
+        _fieldOptions.DidNotReceiveWithAnyArgs().DeleteRange(default!);
         await _fieldOptions.Received(1).AddRangeAsync(
-            Arg.Is<IEnumerable<FieldOption>>(opts => opts.Count() == 3
-                && opts.Select(o => o.LabelEn).SequenceEqual(new[] { "New1", "New2", "New3" })),
+            Arg.Is<IEnumerable<FieldOption>>(opts => opts.Count() == 1
+                && opts.Single().LabelEn == "New3"
+                && opts.Single().Key == "opt-3"),
             Arg.Any<CancellationToken>());
+    }
+
+    // Finding 1 (tail-surplus path): shrinking the option count must soft-
+    // delete only the keys beyond the new desired count, and never touch
+    // (or re-add) the keys that are still wanted.
+    [Fact]
+    public async Task Handle_ShouldSoftDeleteTailSurplus_WhenOptionCountShrinks()
+    {
+        var customField = new Entity
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            EntityTypeKey = "party.person",
+            Key = "position",
+            LabelEn = "Position",
+            ValueType = CustomFieldValueType.Select,
+            Options = "Old1\nOld2\nOld3",
+        };
+        var twin = new FieldDefinition
+        {
+            Id = customField.Id,
+            TenantId = _tenantId,
+            EntityTypeKey = customField.EntityTypeKey,
+            StableKey = customField.Key,
+            LabelEn = customField.LabelEn,
+            Status = FieldDefinitionStatus.Published,
+        };
+        var version = new FieldVersion
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            FieldDefinitionId = twin.Id,
+            VersionNumber = 1,
+            ValueType = CustomFieldValueType.Select,
+            Status = FieldVersionStatus.Published,
+        };
+        var option1 = new FieldOption
+        {
+            Id = Guid.NewGuid(), TenantId = _tenantId, FieldVersionId = version.Id, Key = "opt-1", LabelEn = "Old1",
+        };
+        var option2 = new FieldOption
+        {
+            Id = Guid.NewGuid(), TenantId = _tenantId, FieldVersionId = version.Id, Key = "opt-2", LabelEn = "Old2",
+        };
+        var option3 = new FieldOption
+        {
+            Id = Guid.NewGuid(), TenantId = _tenantId, FieldVersionId = version.Id, Key = "opt-3", LabelEn = "Old3",
+        };
+
+        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(customField.Id);
+        _repository.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(customField);
+        _fieldDefinitions.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(twin);
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion> { version });
+        _fieldOptions.GetByVersionIdsAsync(
+            Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(version.Id)), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldOption> { option1, option2, option3 });
+        _currentUser.TenantId.Returns(_tenantId);
+
+        var command = new UpdateCustomFieldCommand(
+            _idEncryption.Encrypt(customField.Id), "Label", null, null, null, true, "New1", 0, true);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        _fieldOptions.Received(1).Update(option1);
+        _fieldOptions.Received(1).DeleteRange(
+            Arg.Is<IEnumerable<FieldOption>>(opts => opts.Count() == 2
+                && opts.Contains(option2) && opts.Contains(option3)));
+        await _fieldOptions.DidNotReceiveWithAnyArgs().AddRangeAsync(default!, default);
+    }
+
+    // Finding 3: the non-Select branch must end with zero live FieldOption
+    // rows -- desiredOptions is empty, so every pre-existing row (stale data
+    // from before a ValueType change, or any other reason a non-Select
+    // field carries option rows) falls into the surplus and is soft-deleted.
+    [Fact]
+    public async Task Handle_ShouldDeleteAllOptions_WhenFieldIsNotSelect()
+    {
+        var customField = new Entity
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            EntityTypeKey = "party.person",
+            Key = "shirt_size",
+            LabelEn = "Shirt Size",
+            ValueType = CustomFieldValueType.Text,
+        };
+        var twin = new FieldDefinition
+        {
+            Id = customField.Id,
+            TenantId = _tenantId,
+            EntityTypeKey = customField.EntityTypeKey,
+            StableKey = customField.Key,
+            LabelEn = customField.LabelEn,
+            Status = FieldDefinitionStatus.Published,
+        };
+        var version = new FieldVersion
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            FieldDefinitionId = twin.Id,
+            VersionNumber = 1,
+            ValueType = CustomFieldValueType.Text,
+            Status = FieldVersionStatus.Published,
+        };
+        var staleOption = new FieldOption
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            FieldVersionId = version.Id,
+            Key = "opt-1",
+            LabelEn = "Stale",
+        };
+
+        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(customField.Id);
+        _repository.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(customField);
+        _fieldDefinitions.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(twin);
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion> { version });
+        _fieldOptions.GetByVersionIdsAsync(
+            Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(version.Id)), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldOption> { staleOption });
+        _currentUser.TenantId.Returns(_tenantId);
+
+        var command = new UpdateCustomFieldCommand(
+            _idEncryption.Encrypt(customField.Id), "Shirt Size", null, null, null, false, null, 0, true);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        _fieldOptions.Received(1).DeleteRange(
+            Arg.Is<IEnumerable<FieldOption>>(opts => opts.Count() == 1 && opts.Contains(staleOption)));
+        await _fieldOptions.DidNotReceiveWithAnyArgs().AddRangeAsync(default!, default);
+    }
+
+    // Finding 4: Placeholder mirrors onto the VERSION, not the definition
+    // (FieldDefinition has no Placeholder properties at all). The prior
+    // test that reached this branch passed null/null and never asserted
+    // the mirrored values -- prove both properties actually move.
+    [Fact]
+    public async Task Handle_ShouldMirrorPlaceholders_OntoPublishedVersion()
+    {
+        var customField = new Entity
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            EntityTypeKey = "party.person",
+            Key = "shirt_size",
+            LabelEn = "Old Label",
+            PlaceholderEn = "Old placeholder",
+            ValueType = CustomFieldValueType.Text,
+        };
+        var twin = new FieldDefinition
+        {
+            Id = customField.Id,
+            TenantId = _tenantId,
+            EntityTypeKey = customField.EntityTypeKey,
+            StableKey = customField.Key,
+            LabelEn = customField.LabelEn,
+            Status = FieldDefinitionStatus.Published,
+        };
+        var version = new FieldVersion
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            FieldDefinitionId = twin.Id,
+            VersionNumber = 1,
+            ValueType = CustomFieldValueType.Text,
+            Status = FieldVersionStatus.Published,
+            PlaceholderEn = "Old placeholder",
+            PlaceholderAr = "نص قديم",
+        };
+
+        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(customField.Id);
+        _repository.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(customField);
+        _fieldDefinitions.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(twin);
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion> { version });
+        _fieldOptions.GetByVersionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldOption>());
+        _currentUser.TenantId.Returns(_tenantId);
+
+        var command = new UpdateCustomFieldCommand(
+            _idEncryption.Encrypt(customField.Id), "New Label", null, "New placeholder", "نص جديد", false, null, 0, true);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        version.PlaceholderEn.Should().Be("New placeholder");
+        version.PlaceholderAr.Should().Be("نص جديد");
+        _fieldVersions.Received(1).Update(version);
     }
 
     [Fact]
@@ -292,5 +510,136 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         result.IsSuccess.Should().BeTrue();
         _fieldDefinitions.DidNotReceiveWithAnyArgs().Update(default!);
         _fieldOptions.DidNotReceiveWithAnyArgs().DeleteRange(default!);
+        // Finding 5: prove the handler actually bailed before touching the
+        // version/options mirror at all, not just before the definition Update.
+        await _fieldVersions.DidNotReceiveWithAnyArgs().GetByDefinitionIdsAsync(default!, default);
+        await _fieldOptions.DidNotReceiveWithAnyArgs().AddRangeAsync(default!, default);
+    }
+
+    // Finding 6a: a twin with only Draft versions (no Published version)
+    // must still mirror the definition-level fields, but the version/
+    // options half of the mirror is skipped entirely rather than failing
+    // the whole request.
+    [Fact]
+    public async Task Handle_ShouldSkipVersionMirror_WhenNoPublishedVersionExists()
+    {
+        var customField = new Entity
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            EntityTypeKey = "party.person",
+            Key = "shirt_size",
+            LabelEn = "Old Label",
+            ValueType = CustomFieldValueType.Text,
+        };
+        var twin = new FieldDefinition
+        {
+            Id = customField.Id,
+            TenantId = _tenantId,
+            EntityTypeKey = customField.EntityTypeKey,
+            StableKey = customField.Key,
+            LabelEn = customField.LabelEn,
+            Status = FieldDefinitionStatus.Published,
+        };
+        var draftVersion = new FieldVersion
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            FieldDefinitionId = twin.Id,
+            VersionNumber = 1,
+            ValueType = CustomFieldValueType.Text,
+            Status = FieldVersionStatus.Draft,
+        };
+
+        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(customField.Id);
+        _repository.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(customField);
+        _fieldDefinitions.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(twin);
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion> { draftVersion });
+        _currentUser.TenantId.Returns(_tenantId);
+
+        var command = new UpdateCustomFieldCommand(
+            _idEncryption.Encrypt(customField.Id), "New Label", null, null, null, false, null, 0, true);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        twin.LabelEn.Should().Be("New Label");
+        _fieldDefinitions.Received(1).Update(twin);
+        _fieldVersions.DidNotReceiveWithAnyArgs().Update(default!);
+        await _fieldOptions.DidNotReceiveWithAnyArgs().GetByVersionIdsAsync(default!, default);
+        await _fieldOptions.DidNotReceiveWithAnyArgs().AddRangeAsync(default!, default);
+    }
+
+    // Finding 6b: when two Published versions exist at different
+    // VersionNumbers (should not happen under normal flow, but the handler
+    // explicitly orders by VersionNumber descending), the handler must pick
+    // the highest VersionNumber, not merely the first one returned.
+    [Fact]
+    public async Task Handle_ShouldPickHighestVersionNumber_WhenMultiplePublishedVersionsExist()
+    {
+        var customField = new Entity
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            EntityTypeKey = "party.person",
+            Key = "shirt_size",
+            LabelEn = "Old Label",
+            ValueType = CustomFieldValueType.Text,
+        };
+        var twin = new FieldDefinition
+        {
+            Id = customField.Id,
+            TenantId = _tenantId,
+            EntityTypeKey = customField.EntityTypeKey,
+            StableKey = customField.Key,
+            LabelEn = customField.LabelEn,
+            Status = FieldDefinitionStatus.Published,
+        };
+        var olderVersion = new FieldVersion
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            FieldDefinitionId = twin.Id,
+            VersionNumber = 1,
+            ValueType = CustomFieldValueType.Text,
+            Status = FieldVersionStatus.Published,
+            PlaceholderEn = "Older",
+        };
+        var newerVersion = new FieldVersion
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            FieldDefinitionId = twin.Id,
+            VersionNumber = 2,
+            ValueType = CustomFieldValueType.Text,
+            Status = FieldVersionStatus.Published,
+            PlaceholderEn = "Newer",
+        };
+
+        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(customField.Id);
+        _repository.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(customField);
+        _fieldDefinitions.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(twin);
+        // Returned out of VersionNumber order on purpose -- the handler must
+        // sort, not trust caller ordering or take the first element.
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion> { olderVersion, newerVersion });
+        _fieldOptions.GetByVersionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldOption>());
+        _currentUser.TenantId.Returns(_tenantId);
+
+        var command = new UpdateCustomFieldCommand(
+            _idEncryption.Encrypt(customField.Id), "New Label", null, "Updated placeholder", null, false, null, 0, true);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        newerVersion.PlaceholderEn.Should().Be("Updated placeholder");
+        olderVersion.PlaceholderEn.Should().Be("Older"); // untouched
+        _fieldVersions.Received(1).Update(newerVersion);
+        _fieldVersions.DidNotReceive().Update(olderVersion);
+        await _fieldOptions.Received(1).GetByVersionIdsAsync(
+            Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(newerVersion.Id) && !ids.Contains(olderVersion.Id)),
+            Arg.Any<CancellationToken>());
     }
 }

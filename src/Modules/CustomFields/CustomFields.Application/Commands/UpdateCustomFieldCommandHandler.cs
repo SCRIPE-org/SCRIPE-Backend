@@ -4,6 +4,7 @@ using Core.Application.Localization;
 using AstraFlow.Mediator;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Services;
+using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
 
@@ -126,18 +127,57 @@ public sealed class UpdateCustomFieldCommandHandler : IRequestHandler<UpdateCust
                 publishedVersion.PlaceholderAr = entity.PlaceholderAr;
                 _fieldVersions.Update(publishedVersion);
 
-                // D26: full replace, not an in-place diff -- FieldOption.Key
-                // is positional with no stable identity to diff against.
+                // Task-3 fix round (Finding 1): positional in-place reconcile,
+                // NOT delete-then-reinsert. FieldOption is ISoftDeletable --
+                // BaseDbContext.HandleAuditableEntities() turns a Deleted
+                // entry into Modified + IsDeleted=true, so DeleteRange never
+                // physically removes the row. The unique index on
+                // (FieldVersionId, Key) has no HasFilter on any provider, so
+                // a soft-deleted "opt-1" still occupies that key and a fresh
+                // insert of "opt-1" throws a unique-constraint violation --
+                // every edit of a twinned Select field with options would
+                // 500. FieldOption.Key ("opt-{i+1}", minted positionally by
+                // BuildOptions) is deterministic per version, so it's a
+                // stable diff handle: match existing rows to the desired set
+                // by Key, update matches in place (preserving their Id --
+                // EntityFieldValue.ValueOptionId is a real FK to it, so a
+                // no-op label edit must not orphan every stored Select
+                // value), add only rows beyond the existing count, and
+                // soft-delete only the tail surplus when the new count
+                // shrinks (safe: those keys are never re-inserted in the
+                // same operation).
                 var existingOptions = await _fieldOptions.GetByVersionIdsAsync(new[] { publishedVersion.Id }, ct);
-                if (existingOptions.Count > 0)
+                var desiredOptions = entity.ValueType == CustomFieldValueType.Select
+                    ? FieldDefinitionBundleBuilder.BuildOptions(entity.Options, publishedVersion.Id, entity.TenantId)
+                    : (IReadOnlyList<FieldOption>)Array.Empty<FieldOption>();
+
+                var liveByKey = existingOptions.ToDictionary(o => o.Key, StringComparer.Ordinal);
+                var toAdd = new List<FieldOption>();
+                foreach (var desired in desiredOptions)
                 {
-                    _fieldOptions.DeleteRange(existingOptions);
+                    if (liveByKey.TryGetValue(desired.Key, out var live))
+                    {
+                        live.LabelEn = desired.LabelEn;
+                        live.LabelAr = desired.LabelAr;
+                        live.SortOrder = desired.SortOrder;
+                        live.Status = FieldOptionStatus.Active;
+                        _fieldOptions.Update(live);
+                    }
+                    else
+                    {
+                        toAdd.Add(desired);
+                    }
                 }
-                if (entity.ValueType == CustomFieldValueType.Select)
+
+                var desiredKeys = desiredOptions.Select(o => o.Key).ToHashSet(StringComparer.Ordinal);
+                var surplus = existingOptions.Where(o => !desiredKeys.Contains(o.Key)).ToList();
+                if (surplus.Count > 0)
                 {
-                    var newOptions = FieldDefinitionBundleBuilder.BuildOptions(
-                        entity.Options, publishedVersion.Id, entity.TenantId);
-                    await _fieldOptions.AddRangeAsync(newOptions, ct);
+                    _fieldOptions.DeleteRange(surplus);
+                }
+                if (toAdd.Count > 0)
+                {
+                    await _fieldOptions.AddRangeAsync(toAdd, ct);
                 }
             }
         }
