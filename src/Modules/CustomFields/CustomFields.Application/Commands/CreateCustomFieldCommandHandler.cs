@@ -3,6 +3,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
 using CustomFields.Application.Abstractions;
+using CustomFields.Application.Services;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -25,6 +26,10 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
     private readonly IFeatureChecker _featureChecker;
+    private readonly IFieldDefinitionRepository _fieldDefinitions;
+    private readonly IFieldVersionRepository _fieldVersions;
+    private readonly IFieldOptionRepository _fieldOptions;
+    private readonly IFieldDefinitionBundleBuilder _bundleBuilder;
 
     public CreateCustomFieldCommandHandler(
         ICustomFieldRepository repository,
@@ -33,7 +38,11 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
         IEntityTypeRegistry entityTypes,
         ICurrentUser currentUser,
         ILocalizer localizer,
-        IFeatureChecker featureChecker)
+        IFeatureChecker featureChecker,
+        IFieldDefinitionRepository fieldDefinitions,
+        IFieldVersionRepository fieldVersions,
+        IFieldOptionRepository fieldOptions,
+        IFieldDefinitionBundleBuilder bundleBuilder)
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -42,6 +51,10 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
         _currentUser = currentUser;
         _l = localizer;
         _featureChecker = featureChecker;
+        _fieldDefinitions = fieldDefinitions;
+        _fieldVersions = fieldVersions;
+        _fieldOptions = fieldOptions;
+        _bundleBuilder = bundleBuilder;
     }
 
     public async Task<Result<string>> Handle(CreateCustomFieldCommand request, CancellationToken ct)
@@ -120,6 +133,21 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
         };
 
         await _repository.AddAsync(entity, ct);
+
+        // D13: every new CustomField immediately gets its blueprint-shape
+        // twin, committed in the SAME SaveChangesAsync call below -- never
+        // a separate scope/transaction (Global Constraint C4). Without
+        // this, EntityFieldValue's non-nullable FieldDefinitionId/
+        // FieldVersionId FKs would have no target for any field created
+        // after Step 1.3 ships, and Step 1.3's own dual-write exists
+        // precisely to prevent that gap from ever opening.
+        var bundle = _bundleBuilder.Build(entity);
+        await _fieldDefinitions.AddAsync(bundle.Definition, ct);
+        await _fieldVersions.AddAsync(bundle.Version, ct);
+        foreach (var option in bundle.Options)
+        {
+            await _fieldOptions.AddAsync(option, ct);
+        }
 
         try
         {
