@@ -117,9 +117,22 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
         // backfill running and Task 4's Create-handler change going live --
         // and is skipped below rather than failing the save; re-running the
         // Step 1.2 backfill command closes such gaps retroactively.
+        // GetByDefinitionIdsAsync returns every non-deleted FieldVersion for these
+        // definitions across ALL Status values (Draft/Published/Deprecated/Archived),
+        // not just the current one -- a bare .ToDictionary(v => v.FieldDefinitionId)
+        // would throw ArgumentException the instant any definition has 2+ FieldVersion
+        // rows. Nothing in this task's own scope can produce that yet (Create mints
+        // exactly one bundle, the backfill is idempotent, Update stays untouched), but
+        // the schema is explicitly built for it -- FieldVersionConfiguration.cs's
+        // unique index is (FieldDefinitionId, VersionNumber), not (FieldDefinitionId)
+        // alone -- so filter to Published and pick the latest by VersionNumber using
+        // the (FieldDefinitionId, Status) index that already exists for exactly this
+        // "get the currently Published version" lookup.
         var definitionIds = definitions.Select(d => d.Id).ToList();
         var versionsByDefinitionId = (await _fieldVersions.GetByDefinitionIdsAsync(definitionIds, ct))
-            .ToDictionary(v => v.FieldDefinitionId);
+            .Where(v => v.Status == FieldVersionStatus.Published)
+            .GroupBy(v => v.FieldDefinitionId)
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(v => v.VersionNumber).First());
 
         var versionIds = versionsByDefinitionId.Values.Select(v => v.Id).ToList();
         var optionsByVersionId = (await _fieldOptions.GetByVersionIdsAsync(versionIds, ct))
@@ -265,7 +278,13 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
                             if (row.ValueText is not null
                                 && optionsByVersionId.TryGetValue(version.Id, out var candidateOptions))
                             {
+                                // Duplicate LabelEn across two options of the same version is
+                                // legal (positional keys, not label-derived) -- ordering by
+                                // SortOrder before FirstOrDefault makes the match deterministic
+                                // (lowest SortOrder / display order wins) instead of depending on
+                                // GetByVersionIdsAsync's unspecified row order.
                                 efv.ValueOptionId = candidateOptions
+                                    .OrderBy(o => o.SortOrder)
                                     .FirstOrDefault(o => string.Equals(o.LabelEn, row.ValueText, StringComparison.Ordinal))
                                     ?.Id;
                             }
