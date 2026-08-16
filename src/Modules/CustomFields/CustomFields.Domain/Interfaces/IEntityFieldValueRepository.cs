@@ -25,6 +25,20 @@ public interface IEntityFieldValueRepository : IRepository<Entity, Guid>
         CancellationToken ct = default);
 
     /// <summary>
+    /// All stored values for a page's worth of owner records in one query --
+    /// same bulk shape as ICustomFieldValueRepository.GetByOwnersAsync, so the
+    /// bulk read cutover (Wave 1 Step 1.4) can swap the value source with no
+    /// change to the caller's grouping/tie-break logic. Tracked (not
+    /// AsNoTracking) for consistency with GetByOwnerAsync -- callers that only
+    /// read never call SaveChanges, so tracking overhead here is the same
+    /// non-issue it already is for the single-owner method.
+    /// </summary>
+    Task<IReadOnlyList<Entity>> GetByOwnersAsync(
+        string entityTypeKey,
+        IReadOnlyCollection<Guid> ownerIds,
+        CancellationToken ct = default);
+
+    /// <summary>
     /// Every EntityFieldValue.Id currently in the table, across ALL tenants
     /// (IgnoreQueryFilters -- a deliberate cross-tenant sweep, same
     /// reasoning as IFieldDefinitionRepository.GetAllIdsIgnoringTenantAsync
