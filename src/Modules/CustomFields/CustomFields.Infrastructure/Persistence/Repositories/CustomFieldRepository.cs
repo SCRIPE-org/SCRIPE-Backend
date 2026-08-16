@@ -64,13 +64,20 @@ public class CustomFieldRepository : Repository<Entity, Guid>, ICustomFieldRepos
         Guid? excludeId = null,
         CancellationToken ct = default)
     {
-        // NOTE: AsNoTracking() applies the base repository's `!IsDeleted` filter, so
-        // this check DOES exclude soft-deleted rows. The DB unique index on
-        // (TenantId, EntityTypeKey, Key) has no HasFilter, so it still counts
-        // soft-deleted rows -- a soft-deleted field's Key can pass this check yet
-        // still throw a unique-constraint violation (unhandled 500) at SaveChanges.
-        // The key only truly frees up once the soft-delete cleanup job purges the row.
-        return await AsNoTracking()
+        // NOTE: this intentionally does NOT filter out soft-deleted rows. The DB
+        // unique index on (TenantId, EntityTypeKey, Key) has no HasFilter, so it
+        // still counts soft-deleted rows -- excluding them here would let the
+        // app-level check pass while SaveChanges then throws a unique-constraint
+        // violation. The key only truly frees up once the soft-delete cleanup job
+        // purges the row.
+        //
+        // Deliberately NOT using the base AsNoTracking() helper: it applies
+        // Where(!IsDeleted) (Repository<TEntity,TId>.AsNoTracking), which is exactly
+        // the exclusion this check must not have. Query DbSet directly instead -- it
+        // still runs under the tenant global query filter (applied at the EF model
+        // level in CustomFieldsDbContext.ApplyTenantFilters), just without the
+        // repository's own extra soft-delete filter.
+        return await DbSet.AsNoTracking()
             .AnyAsync(
                 e => e.EntityTypeKey == entityTypeKey
                     && e.Key == key
