@@ -3,6 +3,7 @@ using Asp.Versioning;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
 using CustomFields.Application.Commands;
+using CustomFields.Application.Queries;
 using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -65,6 +66,22 @@ public class CustomFieldsOpsController : ControllerBase
     public async Task<IActionResult> BackfillEntityFieldValues(CancellationToken ct = default)
     {
         var result = await _mediator.Send(new BackfillEntityFieldValuesCommand(), ct);
+
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
+    /// Read-only reconciliation report comparing CustomFieldValue and
+    /// EntityFieldValue (Wave 1 Step 1.3). Row-count parity is a hard
+    /// pass/fail; ValueOptionId non-null rate is reported, not gated.
+    /// </summary>
+    [HttpGet("reconcile-values")]
+    [PermissionRequired("custom-fields.reconcile-values")]
+    [ProducesResponseType(typeof(ReconciliationReport), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> ReconcileEntityFieldValues(CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(new ReconcileEntityFieldValuesQuery(), ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }

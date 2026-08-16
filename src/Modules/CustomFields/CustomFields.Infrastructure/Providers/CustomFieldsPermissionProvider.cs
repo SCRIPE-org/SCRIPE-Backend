@@ -85,5 +85,16 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 RequiredModule: "CustomFields",
                 PlatformOnly: true
             ),
+            new(
+                Resource: "custom-fields",
+                Action: "reconcile-values",
+                DescriptionEn: "View the Wave 1 Step 1.3 reconciliation report comparing CustomFieldValue and EntityFieldValue. SuperAdmin-only.",
+                DescriptionAr: "عرض تقرير تسوية الموجة 1 الخطوة 1.3 الذي يقارن CustomFieldValue و EntityFieldValue. للمشرف الخارق فقط.",
+                NameEn: "View CustomFields Reconciliation Report",
+                NameAr: "عرض تقرير تسوية CustomFields",
+                Category: "CustomFields Management",
+                RequiredModule: "CustomFields",
+                PlatformOnly: true
+            ),
         }.AsReadOnly();
 }
