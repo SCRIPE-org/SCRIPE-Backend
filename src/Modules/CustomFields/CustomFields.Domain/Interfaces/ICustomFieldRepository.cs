@@ -52,4 +52,15 @@ public interface ICustomFieldRepository : IRepository<Entity, Guid>
     /// analysis doc, ruling D6/H7).
     /// </summary>
     Task<IReadOnlyList<Entity>> GetAllLiveIgnoringTenantAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Every soft-deleted CustomField.Id across ALL tenants. Deliberately the
+    /// INVERSE of every other bulk read in this module: it wants ONLY the
+    /// deleted rows, so it cannot reuse AsNoTrackingIgnoreFilters() (that
+    /// helper's own !IsDeleted exclusion would return nothing here). Wave 1
+    /// Step 1.5 Part A's orphan-twin sweep (Task 4, D28) uses this to find
+    /// every FieldDefinition twin whose source was deleted before Step 1.4's
+    /// delete-twin dual-write shipped.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> GetAllDeletedIdsIgnoringTenantAsync(CancellationToken ct = default);
 }

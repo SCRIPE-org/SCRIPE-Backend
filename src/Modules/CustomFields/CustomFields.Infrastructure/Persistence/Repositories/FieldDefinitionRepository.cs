@@ -20,4 +20,12 @@ public class FieldDefinitionRepository : Repository<FieldDefinition, Guid>, IFie
             .Select(d => d.Id)
             .ToListAsync(ct);
     }
+
+    public async Task<IReadOnlyList<FieldDefinition>> GetByIdsIgnoringTenantAsync(
+        IReadOnlyCollection<Guid> ids, CancellationToken ct = default)
+    {
+        return await AsNoTrackingIgnoreFilters()
+            .Where(d => ids.Contains(d.Id))
+            .ToListAsync(ct);
+    }
 }

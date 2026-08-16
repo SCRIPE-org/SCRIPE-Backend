@@ -17,4 +17,16 @@ public interface IFieldDefinitionRepository : IRepository<FieldDefinition, Guid>
     /// whose id already appears here.
     /// </summary>
     Task<IReadOnlyList<Guid>> GetAllIdsIgnoringTenantAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Every non-deleted FieldDefinition whose Id is in the given set, across
+    /// ALL tenants (IgnoreQueryFilters -- same cross-tenant reasoning as
+    /// GetAllIdsIgnoringTenantAsync). FieldDefinition.Id is the source
+    /// CustomField.Id reused verbatim (D2), so callers pass CustomField ids
+    /// directly, no join. Wave 1 Step 1.5 Part A's orphan-twin sweep and
+    /// repair-sync commands (Task 4) both bulk-load twin entities this way
+    /// instead of a per-row GetByIdAsync loop.
+    /// </summary>
+    Task<IReadOnlyList<FieldDefinition>> GetByIdsIgnoringTenantAsync(
+        IReadOnlyCollection<Guid> ids, CancellationToken ct = default);
 }

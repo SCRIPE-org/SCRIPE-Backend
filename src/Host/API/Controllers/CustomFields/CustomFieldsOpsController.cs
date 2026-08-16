@@ -94,4 +94,42 @@ public class CustomFieldsOpsController : ControllerBase
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
+
+    /// <summary>
+    /// One-shot, idempotent sweep for FieldDefinition twins whose source
+    /// CustomField was soft-deleted before Step 1.4's delete-twin dual-write
+    /// shipped (Wave 1 Step 1.5 Part A, D28). SuperAdmin-only; re-checked in
+    /// the handler, not just via this permission. Safe to call more than
+    /// once -- already-swept twins are simply not returned by the next run's
+    /// lookup.
+    /// </summary>
+    [HttpPost("sweep-orphaned-twins")]
+    [PermissionRequired("custom-fields.sweep-orphaned-twins")]
+    [ProducesResponseType(typeof(OrphanSweepResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> SweepOrphanedFieldDefinitionTwins(CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(new SweepOrphanedFieldDefinitionTwinsCommand(), ct);
+
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
+    /// One-shot, idempotent repair-sync that re-mirrors every existing
+    /// FieldDefinition/FieldVersion/FieldOption twin against its live
+    /// CustomField source's current state (Wave 1 Step 1.5 Part A, D27(d)),
+    /// fixing twins created before the Update dual-write (Task 3) shipped.
+    /// SuperAdmin-only; re-checked in the handler, not just this attribute.
+    /// Safe to call more than once.
+    /// </summary>
+    [HttpPost("repair-twins")]
+    [PermissionRequired("custom-fields.repair-twins")]
+    [ProducesResponseType(typeof(RepairSyncResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> RepairFieldDefinitionTwins(CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(new RepairFieldDefinitionTwinsCommand(), ct);
+
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
 }

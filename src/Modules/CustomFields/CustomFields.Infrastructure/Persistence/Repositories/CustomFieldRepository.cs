@@ -102,4 +102,18 @@ public class CustomFieldRepository : Repository<Entity, Guid>, ICustomFieldRepos
             .OrderBy(e => e.CreatedAt)
             .ToListAsync(ct);
     }
+
+    public async Task<IReadOnlyList<Guid>> GetAllDeletedIdsIgnoringTenantAsync(CancellationToken ct = default)
+    {
+        // Deliberately NOT using AsNoTrackingIgnoreFilters() -- that helper's
+        // own !IsDeleted exclusion (Repository<TEntity,TId>.AsNoTrackingIgnoreFilters)
+        // would return nothing here, since this method wants ONLY the deleted
+        // rows. Query DbSet directly with IgnoreQueryFilters() for the
+        // cross-tenant sweep, same reasoning KeyExistsAsync already uses for
+        // bypassing the base helper.
+        return await DbSet.IgnoreQueryFilters()
+            .Where(e => e.IsDeleted)
+            .Select(e => e.Id)
+            .ToListAsync(ct);
+    }
 }

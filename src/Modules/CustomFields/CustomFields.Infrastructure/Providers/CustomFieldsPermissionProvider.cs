@@ -96,5 +96,27 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 RequiredModule: "CustomFields",
                 PlatformOnly: true
             ),
+            new(
+                Resource: "custom-fields",
+                Action: "sweep-orphaned-twins",
+                DescriptionEn: "Run the one-shot orphan-twin sweep for CustomFields (Wave 1 Step 1.5 Part A, D28) -- soft-deletes FieldDefinition twins whose source CustomField was deleted before Step 1.4's delete-twin dual-write shipped. SuperAdmin-only; re-checked server-side regardless of this permission.",
+                DescriptionAr: "تشغيل عملية تنظيف السجلات اليتيمة لمرة واحدة لـ CustomFields (الموجة 1 الخطوة 1.5 الجزء أ، D28) -- تحذف بشكل مؤقت نسخ FieldDefinition التي حُذف مصدرها CustomField قبل إطلاق الكتابة المزدوجة لحذف النسخة في الخطوة 1.4. للمشرف الخارق فقط، ويُعاد التحقق من ذلك من جهة الخادم.",
+                NameEn: "Sweep Orphaned CustomFields Twins",
+                NameAr: "تنظيف نسخ CustomFields اليتيمة",
+                Category: "CustomFields Management",
+                RequiredModule: "CustomFields",
+                PlatformOnly: true
+            ),
+            new(
+                Resource: "custom-fields",
+                Action: "repair-twins",
+                DescriptionEn: "Run the one-shot existing-twin repair-sync for CustomFields (Wave 1 Step 1.5 Part A, D27(d)) -- re-mirrors every FieldDefinition/FieldVersion/FieldOption twin against its live CustomField source's current state. SuperAdmin-only; re-checked server-side regardless of this permission.",
+                DescriptionAr: "تشغيل عملية إعادة مزامنة النسخ الحالية لمرة واحدة لـ CustomFields (الموجة 1 الخطوة 1.5 الجزء أ، D27(d)) -- تعيد مزامنة كل نسخة FieldDefinition/FieldVersion/FieldOption مع الحالة الحالية لمصدرها CustomField. للمشرف الخارق فقط، ويُعاد التحقق من ذلك من جهة الخادم.",
+                NameEn: "Repair CustomFields Twins",
+                NameAr: "إصلاح نسخ CustomFields",
+                Category: "CustomFields Management",
+                RequiredModule: "CustomFields",
+                PlatformOnly: true
+            ),
         }.AsReadOnly();
 }
