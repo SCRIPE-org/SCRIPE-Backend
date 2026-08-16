@@ -584,6 +584,12 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldUpdateExistingEntityFieldValueInPlace_JoinedById_NotCreateDuplicate()
     {
+        // C3: joined to the OLD shape by Id, NOT by FieldDefinitionId. Row A and Row B
+        // deliberately cross-wire Id vs FieldDefinitionId so a regressed
+        // .GroupBy(v => v.FieldDefinitionId) lookup (the exact tenant-tie-break-style
+        // shape the handler's own C3 comment warns against) would find and mutate the
+        // WRONG row (Row B) instead of the Id-matched one (Row A) -- under a correct
+        // Id-keyed lookup only Row A is touched.
         var definitionId = Guid.NewGuid();
         var versionId = Guid.NewGuid();
         var existingCustomFieldValueId = Guid.NewGuid();
@@ -597,13 +603,25 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
                     Status = FieldVersionStatus.Published,
                 },
             });
-        var existingEntityFieldValue = new EntityFieldValue { Id = existingCustomFieldValueId, FieldDefinitionId = definitionId, FieldVersionId = versionId };
+        var rowMatchedById = new EntityFieldValue
+        {
+            Id = existingCustomFieldValueId, FieldDefinitionId = Guid.NewGuid(), FieldVersionId = versionId,
+            ValueText = "before-a",
+        };
+        var rowMatchedByDefinitionId = new EntityFieldValue
+        {
+            Id = Guid.NewGuid(), FieldDefinitionId = definitionId, FieldVersionId = versionId,
+            ValueText = "should-not-change",
+        };
         _entityFieldValues.GetByOwnerAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(new List<EntityFieldValue> { existingEntityFieldValue });
+            .Returns(new List<EntityFieldValue> { rowMatchedById, rowMatchedByDefinitionId });
+        var originalStamp = rowMatchedById.ConcurrencyStamp;
 
         await _handler.Handle(ValidCommand(textValue: "updated"), CancellationToken.None);
 
-        existingEntityFieldValue.ValueText.Should().Be("updated");
+        rowMatchedById.ValueText.Should().Be("updated");
+        rowMatchedById.ConcurrencyStamp.Should().Be(originalStamp); // D11: not regenerated on update
+        rowMatchedByDefinitionId.ValueText.Should().Be("should-not-change"); // untouched
         await _entityFieldValues.DidNotReceive().AddAsync(Arg.Any<EntityFieldValue>(), Arg.Any<CancellationToken>());
     }
 
@@ -639,5 +657,88 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.AlreadyExists);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldSkipDualWrite_WhenFieldVersionIsNotPublished()
+    {
+        // The handler filters versionsByDefinitionId to Status == Published before
+        // picking a definition's "twin" -- a Draft (or Deprecated/Archived) FieldVersion
+        // must NOT be treated as a live twin, even though one exists for this
+        // definition. The old-shape save must still succeed normally.
+        var definitionId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        SetUpDefinition(definitionId, CustomFieldValueType.Text);
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion>
+            {
+                new()
+                {
+                    Id = versionId, FieldDefinitionId = definitionId, ValueType = CustomFieldValueType.Text,
+                    Status = FieldVersionStatus.Draft, // not yet published
+                },
+            });
+
+        var result = await _handler.Handle(ValidCommand(textValue: "old-shape-only"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        await _values.Received(1).AddAsync(Arg.Any<CustomFieldValue>(), Arg.Any<CancellationToken>());
+        await _entityFieldValues.DidNotReceive().AddAsync(Arg.Any<EntityFieldValue>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldNotSwallowUnrelatedDbUpdateExceptions()
+    {
+        // Only a genuine uniqueness violation should be translated to Conflict -- any
+        // other DbUpdateException (e.g. a real connectivity/constraint failure unrelated
+        // to the dual-write's unique indexes) must still propagate, not be silently
+        // mapped to the wrong error. Mirrors
+        // CreateCustomFieldCommandHandlerTests.Handle_ShouldNotSwallowUnrelatedDbUpdateExceptions's
+        // own negative case for the identical catch-when pattern.
+        SetUpDefinition(Guid.NewGuid(), CustomFieldValueType.Text);
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion>());
+
+        var unrelatedFailure = new DbUpdateException(
+            "An error occurred while saving the entity changes.",
+            new Exception("A network-related or instance-specific error occurred while establishing a connection to SQL Server."));
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).ThrowsAsync(unrelatedFailure);
+
+        var act = async () => await _handler.Handle(ValidCommand(textValue: "x"), CancellationToken.None);
+
+        await act.Should().ThrowAsync<DbUpdateException>();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldNotMatchSelectOption_WhenLabelCasingDiffers()
+    {
+        // D14/ordinal: the option-label match in the dual-write is
+        // StringComparison.Ordinal (case-sensitive) -- "Medium" (submitted, valid
+        // against definition.Options so AssignScalar's own earlier ordinal validation
+        // still accepts it) must NOT match a FieldOption whose LabelEn is "medium"
+        // (lowercase). ValueText is still written (D12); only ValueOptionId stays null.
+        var definitionId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        SetUpDefinition(definitionId, CustomFieldValueType.Select, options: "Small\nMedium");
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion>
+            {
+                new()
+                {
+                    Id = versionId, FieldDefinitionId = definitionId, ValueType = CustomFieldValueType.Select,
+                    Status = FieldVersionStatus.Published,
+                },
+            });
+        _fieldOptions.GetByVersionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldOption> { new() { Id = Guid.NewGuid(), FieldVersionId = versionId, Key = "opt-2", LabelEn = "medium" } });
+
+        EntityFieldValue? captured = null;
+        await _entityFieldValues.AddAsync(Arg.Do<EntityFieldValue>(v => captured = v), Arg.Any<CancellationToken>());
+
+        await _handler.Handle(ValidCommand(selectValue: "Medium"), CancellationToken.None);
+
+        captured.Should().NotBeNull();
+        captured!.ValueText.Should().Be("Medium");
+        captured.ValueOptionId.Should().BeNull();
     }
 }
