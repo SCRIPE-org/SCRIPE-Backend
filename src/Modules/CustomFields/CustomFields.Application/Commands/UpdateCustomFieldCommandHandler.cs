@@ -3,6 +3,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
 using CustomFields.Application.Abstractions;
+using CustomFields.Application.Services;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
 
@@ -16,6 +17,9 @@ namespace CustomFields.Application.Commands;
 public sealed class UpdateCustomFieldCommandHandler : IRequestHandler<UpdateCustomFieldCommand, Result>
 {
     private readonly ICustomFieldRepository _repository;
+    private readonly IFieldDefinitionRepository _fieldDefinitions;
+    private readonly IFieldVersionRepository _fieldVersions;
+    private readonly IFieldOptionRepository _fieldOptions;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICustomFieldsUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
@@ -23,12 +27,18 @@ public sealed class UpdateCustomFieldCommandHandler : IRequestHandler<UpdateCust
 
     public UpdateCustomFieldCommandHandler(
         ICustomFieldRepository repository,
+        IFieldDefinitionRepository fieldDefinitions,
+        IFieldVersionRepository fieldVersions,
+        IFieldOptionRepository fieldOptions,
         IIdEncryptionService idEncryption,
         ICustomFieldsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         ILocalizer localizer)
     {
         _repository = repository;
+        _fieldDefinitions = fieldDefinitions;
+        _fieldVersions = fieldVersions;
+        _fieldOptions = fieldOptions;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
@@ -84,6 +94,53 @@ public sealed class UpdateCustomFieldCommandHandler : IRequestHandler<UpdateCust
         entity.Options = entity.ValueType == CustomFieldValueType.Select ? request.Options : null;
         entity.SortOrder = request.SortOrder;
         entity.IsActive = request.IsActive;
+
+        // Wave 1 Step 1.5 Part A (D25): mirror every edit above into the
+        // FieldDefinition twin in the SAME SaveChangesAsync call. A field
+        // that predates any backfill (no twin yet) is skipped silently --
+        // same convention Step 1.4's delete-twin fix established.
+        var twin = await _fieldDefinitions.GetByIdAsync(id, ct);
+        if (twin is not null)
+        {
+            twin.LabelEn = entity.LabelEn;
+            twin.LabelAr = entity.LabelAr;
+            twin.IsRequired = entity.IsRequired;
+            twin.SortOrder = entity.SortOrder;
+            twin.IsActive = entity.IsActive; // D27: own column, never mapped onto Status
+            _fieldDefinitions.Update(twin);
+
+            var versions = await _fieldVersions.GetByDefinitionIdsAsync(new[] { twin.Id }, ct);
+            var publishedVersion = versions
+                .Where(v => v.Status == FieldVersionStatus.Published)
+                .OrderByDescending(v => v.VersionNumber)
+                .FirstOrDefault();
+
+            // No Published version on an already-existing twin shouldn't
+            // happen (D7's backdated-Published convention stamps every
+            // twin Published at creation) -- but if it ever does, mirror
+            // only the definition-level fields above and skip the
+            // version/options half rather than fail the whole request.
+            if (publishedVersion is not null)
+            {
+                publishedVersion.PlaceholderEn = entity.PlaceholderEn;
+                publishedVersion.PlaceholderAr = entity.PlaceholderAr;
+                _fieldVersions.Update(publishedVersion);
+
+                // D26: full replace, not an in-place diff -- FieldOption.Key
+                // is positional with no stable identity to diff against.
+                var existingOptions = await _fieldOptions.GetByVersionIdsAsync(new[] { publishedVersion.Id }, ct);
+                if (existingOptions.Count > 0)
+                {
+                    _fieldOptions.DeleteRange(existingOptions);
+                }
+                if (entity.ValueType == CustomFieldValueType.Select)
+                {
+                    var newOptions = FieldDefinitionBundleBuilder.BuildOptions(
+                        entity.Options, publishedVersion.Id, entity.TenantId);
+                    await _fieldOptions.AddRangeAsync(newOptions, ct);
+                }
+            }
+        }
 
         await _unitOfWork.SaveChangesAsync(ct);
         return Result.Success();

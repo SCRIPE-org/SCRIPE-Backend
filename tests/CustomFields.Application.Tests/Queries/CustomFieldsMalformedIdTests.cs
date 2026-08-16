@@ -81,13 +81,16 @@ public sealed class CustomFieldsMalformedIdTests
     public async Task UpdateCustomFieldCommandHandler_ShouldReturnFailure_NotThrow_WhenIdIsMalformed()
     {
         var repository = Substitute.For<ICustomFieldRepository>();
+        var fieldDefinitions = Substitute.For<IFieldDefinitionRepository>();
+        var fieldVersions = Substitute.For<IFieldVersionRepository>();
+        var fieldOptions = Substitute.For<IFieldOptionRepository>();
         var unitOfWork = Substitute.For<ICustomFieldsUnitOfWork>();
         var currentUser = Substitute.For<ICurrentUser>();
         var localizer = Substitute.For<ILocalizer>();
         localizer["entity.invalidId", Arg.Any<object>()].Returns("Invalid id");
 
         var handler = new UpdateCustomFieldCommandHandler(
-            repository, _realIdEncryption, unitOfWork, currentUser, localizer);
+            repository, fieldDefinitions, fieldVersions, fieldOptions, _realIdEncryption, unitOfWork, currentUser, localizer);
         var command = new UpdateCustomFieldCommand(MalformedId, "Label", null, null, null, false, null, 0, true);
 
         var act = async () => await handler.Handle(command, CancellationToken.None);
