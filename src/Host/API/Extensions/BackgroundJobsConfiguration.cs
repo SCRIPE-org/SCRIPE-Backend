@@ -2,22 +2,11 @@
 using System.Reflection;
 using Core.Infrastructure.BackgroundJobs;
 using Hangfire;
-using Hangfire.Dashboard;
 using Hangfire.MemoryStorage;
 using Hangfire.SqlServer;
 using Quartz;
-using Marketplace.Infrastructure.BackgroundJobs;
-using Communication.Infrastructure.BackgroundJobs;
-using Integrations.Infrastructure.BackgroundJobs;
-using Media.Infrastructure.BackgroundJobs;
-using OrganizationCore.Infrastructure.BackgroundJobs;
-using PartyKernel.Infrastructure.BackgroundJobs;
-using Hrms.Infrastructure.BackgroundJobs;
-using CustomFields.Infrastructure.BackgroundJobs;
-using WorkManagement.Infrastructure.BackgroundJobs;
-using FacilityOperations.Infrastructure.BackgroundJobs;
-using ResourceSchedulingBooking.Infrastructure.BackgroundJobs;
-using CatalogPricing.Infrastructure.BackgroundJobs;
+using Hangfire.PostgreSql;
+using Hangfire.Oracle.Core;
 
 namespace API.Extensions;
 
@@ -133,7 +122,16 @@ public static class BackgroundJobsConfiguration
         var connectionString = configuration.GetValue<string>("Database:ConnectionString");
         var dbProvider = configuration.GetValue<string>("Database:Provider") ?? "SqlServer";
 
-        if (
+        if (configuration.GetValue("BackgroundJobs:Hangfire:UseInMemoryStorage", false))
+        {
+            services.AddHangfire(config =>
+                config
+                    .UseSimpleAssemblyNameTypeSerializer()
+                    .UseRecommendedSerializerSettings()
+                    .UseMemoryStorage()
+            );
+        }
+        else if (
             dbProvider.Equals("SqlServer", StringComparison.OrdinalIgnoreCase)
             && !string.IsNullOrEmpty(connectionString)
         )
@@ -157,21 +155,39 @@ public static class BackgroundJobsConfiguration
                     )
             );
         }
-        else if (configuration.GetValue("BackgroundJobs:Hangfire:UseInMemoryStorage", false))
+        else if (
+            dbProvider.Equals("PostgreSql", StringComparison.OrdinalIgnoreCase)
+            && !string.IsNullOrEmpty(connectionString)
+        )
         {
             services.AddHangfire(config =>
                 config
+                    .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
                     .UseSimpleAssemblyNameTypeSerializer()
                     .UseRecommendedSerializerSettings()
-                    .UseMemoryStorage()
+                    .UsePostgreSqlStorage(c => c.UseNpgsqlConnection(connectionString))
+            );
+        }
+        else if (
+            dbProvider.Equals("Oracle", StringComparison.OrdinalIgnoreCase)
+            && !string.IsNullOrEmpty(connectionString)
+        )
+        {
+            services.AddHangfire(config =>
+                config
+                    .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+                    .UseSimpleAssemblyNameTypeSerializer()
+                    .UseRecommendedSerializerSettings()
+                    .UseStorage(new OracleStorage(connectionString))
             );
         }
         else
         {
             throw new InvalidOperationException(
-                "Hangfire provider requires SQL Server storage in this configuration. "
-                + "Use BackgroundJobs:Provider = Quartz or Native for non-SQL Server databases, "
-                + "or set BackgroundJobs:Hangfire:UseInMemoryStorage = true only for local development."
+                $"Hangfire provider cannot initialize persistent storage for provider '{dbProvider}'. "
+                + "Ensure Database:ConnectionString is set for your chosen database provider (SqlServer, PostgreSql, or Oracle), "
+                + "use BackgroundJobs:Provider = Quartz or Native, "
+                + "or set BackgroundJobs:Hangfire:UseInMemoryStorage = true for local in-memory development."
             );
         }
 
