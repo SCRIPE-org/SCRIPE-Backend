@@ -30,6 +30,14 @@ public class FieldDefinition : AuditableEntity<Guid>, ITenantAwareEntity
 
     public bool IsRequired { get; set; }
 
+    // IsActive is inherited from Entity<Guid> (defaults to true); do not redeclare
+    // (would shadow the base -- same convention as CustomField.cs). Mirrors
+    // CustomField.IsActive (Wave 1 Step 1.5 Part A, D27). Deliberately NOT a mapping
+    // onto Status -- Status is contractually forward-only (Draft -> Published ->
+    // Deprecated -> Archived, see FieldDefinitionStatus's own doc comment), but
+    // IsActive is freely reactivatable via UpdateCustomFieldCommandHandler, so it
+    // needs its own column (already present via the base entity).
+
     /// <summary>Whether values of this field participate in search/filter (design spec §8, capability C06). Not yet enforced -- landing column only.</summary>
     public bool IsSearchable { get; set; }
 

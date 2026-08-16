@@ -544,7 +544,9 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                         .HasColumnName("FIELD_GROUP_ID");
 
                     b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("NUMBER(1)")
+                        .HasDefaultValue(true)
                         .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")

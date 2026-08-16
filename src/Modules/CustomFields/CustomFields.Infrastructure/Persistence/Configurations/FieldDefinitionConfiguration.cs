@@ -14,6 +14,7 @@ public sealed class FieldDefinitionConfiguration : IEntityTypeConfiguration<Fiel
         builder.Property(d => d.StableKey).IsRequired().HasMaxLength(100);
         builder.Property(d => d.LabelEn).IsRequired().HasMaxLength(200);
         builder.Property(d => d.LabelAr).HasMaxLength(200);
+        builder.Property(d => d.IsActive).IsRequired().HasDefaultValue(true);
         builder.Property(d => d.Status).IsRequired();
         builder.Property(d => d.Sensitivity).IsRequired();
         builder.Property(d => d.CorrelationId).HasMaxLength(100);

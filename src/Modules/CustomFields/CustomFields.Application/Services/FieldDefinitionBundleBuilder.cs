@@ -45,6 +45,7 @@ public sealed class FieldDefinitionBundleBuilder : IFieldDefinitionBundleBuilder
             LabelEn = source.LabelEn,
             LabelAr = source.LabelAr,
             IsRequired = source.IsRequired,
+            IsActive = source.IsActive,
             IsSearchable = false,
             IsExportable = false,
             Sensitivity = FieldSensitivity.None,

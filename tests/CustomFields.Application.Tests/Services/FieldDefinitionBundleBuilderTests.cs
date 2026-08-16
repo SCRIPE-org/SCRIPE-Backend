@@ -79,4 +79,42 @@ public sealed class FieldDefinitionBundleBuilderTests
         bundle.Version.TenantId.Should().Be(tenantId);
         bundle.Options.Should().OnlyContain(o => o.TenantId == tenantId);
     }
+
+    [Fact]
+    public void Build_ShouldCopySourceIsActive_WhenSourceIsDeactivated()
+    {
+        var source = new CustomField
+        {
+            Id = Guid.NewGuid(),
+            EntityTypeKey = "party.person",
+            Key = "priority",
+            LabelEn = "Priority",
+            ValueType = CustomFieldValueType.Text,
+            IsActive = false,
+            CreatedAt = DateTime.UtcNow,
+        };
+
+        var bundle = _builder.Build(source);
+
+        bundle.Definition.IsActive.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Build_ShouldDefaultIsActiveTrue_WhenSourceIsActive()
+    {
+        var source = new CustomField
+        {
+            Id = Guid.NewGuid(),
+            EntityTypeKey = "party.person",
+            Key = "priority",
+            LabelEn = "Priority",
+            ValueType = CustomFieldValueType.Text,
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow,
+        };
+
+        var bundle = _builder.Build(source);
+
+        bundle.Definition.IsActive.Should().BeTrue();
+    }
 }

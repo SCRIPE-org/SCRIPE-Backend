@@ -544,7 +544,9 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
                         .HasColumnName("FieldGroupId");
 
                     b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
+                        .HasDefaultValue(true)
                         .HasColumnName("IsActive");
 
                     b.Property<bool>("IsDeleted")

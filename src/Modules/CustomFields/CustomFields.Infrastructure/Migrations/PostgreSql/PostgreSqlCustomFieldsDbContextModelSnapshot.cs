@@ -541,7 +541,9 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("field_group_id");
 
                     b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
+                        .HasDefaultValue(true)
                         .HasColumnName("is_active");
 
                     b.Property<bool>("IsDeleted")
