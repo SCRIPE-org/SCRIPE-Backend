@@ -293,6 +293,102 @@ public sealed class UpdateCustomFieldCommandHandlerTests
             Arg.Any<CancellationToken>());
     }
 
+    // Final review (finding I1): pins the CURRENT, INTENDED behavior of the
+    // positional-Key reconcile above -- it is not a bug, but nothing in the
+    // suite proved it explicitly before this test. FieldOption.Key is minted
+    // POSITIONALLY ("opt-{i+1}", from string position in Options via
+    // BuildOptions), not derived from the label. So a pure reorder of the
+    // same labels -- no growth, no shrink -- matches every desired option to
+    // an existing row by its Key/position and relabels that row IN PLACE.
+    // "Blue" does not move to a new row; the row that WAS "opt-1"/"Red"
+    // becomes "opt-1"/"Blue", same Id throughout. This matters because
+    // FieldOption.Id is a real FK target (EntityFieldValue.ValueOptionId) --
+    // a reorder silently repoints what every existing stored value's Id
+    // means, rather than moving the value forward with its label.
+    [Fact]
+    public async Task Handle_ShouldRelabelInPlaceByPositionalKey_NotByLabel_WhenOptionsAreReordered()
+    {
+        var customField = new Entity
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            EntityTypeKey = "party.person",
+            Key = "color",
+            LabelEn = "Color",
+            ValueType = CustomFieldValueType.Select,
+            Options = "Red\nGreen\nBlue",
+        };
+        var twin = new FieldDefinition
+        {
+            Id = customField.Id,
+            TenantId = _tenantId,
+            EntityTypeKey = customField.EntityTypeKey,
+            StableKey = customField.Key,
+            LabelEn = customField.LabelEn,
+            Status = FieldDefinitionStatus.Published,
+        };
+        var version = new FieldVersion
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            FieldDefinitionId = twin.Id,
+            VersionNumber = 1,
+            ValueType = CustomFieldValueType.Select,
+            Status = FieldVersionStatus.Published,
+        };
+        var option1Id = Guid.NewGuid();
+        var option2Id = Guid.NewGuid();
+        var option3Id = Guid.NewGuid();
+        var option1 = new FieldOption
+        {
+            Id = option1Id, TenantId = _tenantId, FieldVersionId = version.Id, Key = "opt-1", LabelEn = "Red",
+        };
+        var option2 = new FieldOption
+        {
+            Id = option2Id, TenantId = _tenantId, FieldVersionId = version.Id, Key = "opt-2", LabelEn = "Green",
+        };
+        var option3 = new FieldOption
+        {
+            Id = option3Id, TenantId = _tenantId, FieldVersionId = version.Id, Key = "opt-3", LabelEn = "Blue",
+        };
+
+        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(customField.Id);
+        _repository.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(customField);
+        _fieldDefinitions.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(twin);
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion> { version });
+        _fieldOptions.GetByVersionIdsAsync(
+            Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(version.Id)), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldOption> { option1, option2, option3 });
+        _currentUser.TenantId.Returns(_tenantId);
+
+        // Full reorder, same 3 labels, no growth/shrink: "Red\nGreen\nBlue" -> "Blue\nGreen\nRed".
+        var command = new UpdateCustomFieldCommand(
+            _idEncryption.Encrypt(customField.Id), "Label", null, null, null, true, "Blue\nGreen\nRed", 0, true);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        // opt-1 relabeled Red -> Blue IN PLACE -- same Id, not a new row and
+        // not the row that used to hold "Blue".
+        option1.Id.Should().Be(option1Id);
+        option1.LabelEn.Should().Be("Blue");
+        // opt-3 relabeled Blue -> Red IN PLACE -- same Id.
+        option3.Id.Should().Be(option3Id);
+        option3.LabelEn.Should().Be("Red");
+        // opt-2 stayed in the same position ("Green" both before and after),
+        // so it is untouched in both label and Id.
+        option2.Id.Should().Be(option2Id);
+        option2.LabelEn.Should().Be("Green");
+        _fieldOptions.Received(1).Update(option1);
+        _fieldOptions.Received(1).Update(option2);
+        _fieldOptions.Received(1).Update(option3);
+        // Matching-by-Key succeeds for all 3 desired options -- a pure
+        // reorder never surfaces the surplus or add branches.
+        _fieldOptions.DidNotReceiveWithAnyArgs().DeleteRange(default!);
+        await _fieldOptions.DidNotReceiveWithAnyArgs().AddRangeAsync(default!, default);
+    }
+
     // Finding 1 (tail-surplus path), refined by fix round 2: shrinking the
     // option count must DEACTIVATE (never soft-delete via DeleteRange) only
     // the keys beyond the new desired count, and never touch (or re-add)
