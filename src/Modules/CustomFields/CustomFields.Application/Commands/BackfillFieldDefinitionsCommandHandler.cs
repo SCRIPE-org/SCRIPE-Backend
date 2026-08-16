@@ -123,6 +123,10 @@ public sealed class BackfillFieldDefinitionsCommandHandler
                 created++;
                 optionsCreated += optionsAdded;
             }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
             catch (Exception ex)
             {
                 _logger.LogWarning(
@@ -130,7 +134,7 @@ public sealed class BackfillFieldDefinitionsCommandHandler
                     "Backfill failed for CustomField {CustomFieldId} (tenant {TenantId}, entity type {EntityTypeKey}, key {Key})",
                     source.Id, source.TenantId, source.EntityTypeKey, source.Key);
                 failures.Add(new BackfillFailureDetail(
-                    source.Id, source.TenantId, source.EntityTypeKey, source.Key, ex.Message));
+                    source.Id, source.TenantId, source.EntityTypeKey, source.Key, ex.GetBaseException().Message));
             }
         }
 

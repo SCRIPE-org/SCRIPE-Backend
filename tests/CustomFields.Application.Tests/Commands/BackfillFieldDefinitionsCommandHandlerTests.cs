@@ -199,7 +199,8 @@ public sealed class BackfillFieldDefinitionsCommandHandlerTests
                 callCount++;
                 if (callCount == 1)
                 {
-                    throw new InvalidOperationException("simulated failure");
+                    throw new InvalidOperationException(
+                        "wrapper", new InvalidOperationException("simulated failure"));
                 }
                 return Task.FromResult(callInfo.Arg<FieldDefinition>());
             });

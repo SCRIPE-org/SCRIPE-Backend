@@ -71,7 +71,8 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 NameEn: "Backfill CustomFields",
                 NameAr: "ترحيل بيانات CustomFields",
                 Category: "CustomFields Management",
-                RequiredModule: "CustomFields"
+                RequiredModule: "CustomFields",
+                PlatformOnly: true
             ),
         }.AsReadOnly();
 }
