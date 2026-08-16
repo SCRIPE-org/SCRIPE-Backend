@@ -281,8 +281,15 @@ public sealed class RepairFieldDefinitionTwinsCommandHandlerTests
         var opt1Id = Guid.NewGuid();
         var opt3Id = Guid.NewGuid();
         var opt5Id = Guid.NewGuid();
+        // Both start Deactivated -- simulates options left behind by an earlier
+        // shrink (fix round 2, e2fadda2) so this test actually proves the
+        // reactivate-on-rematch behavior, not just a same-as-default no-op:
+        // deleting handler line `live.Status = FieldOptionStatus.Active;` must
+        // fail this test, since Option() defaults every FieldOption to Active.
         var existingOpt1 = Option(opt1Id, versionId, "opt-1", "OldA");
+        existingOpt1.Status = FieldOptionStatus.Deactivated;
         var existingOpt3 = Option(opt3Id, versionId, "opt-3", "OldC");
+        existingOpt3.Status = FieldOptionStatus.Deactivated;
         var existingOpt5 = Option(opt5Id, versionId, "opt-5", "Stale");
 
         _customFields.GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>())
