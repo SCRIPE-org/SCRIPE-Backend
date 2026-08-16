@@ -63,5 +63,15 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 Category: "CustomFields Management",
                 RequiredModule: "CustomFields"
             ),
+            new(
+                Resource: "custom-fields",
+                Action: "backfill",
+                DescriptionEn: "Run one-shot data-migration operations for CustomFields (e.g. the Wave 1 Step 1.2 definitions backfill). SuperAdmin-only; re-checked server-side regardless of this permission.",
+                DescriptionAr: "تشغيل عمليات ترحيل بيانات لمرة واحدة لـ CustomFields (مثل ترحيل تعريفات الموجة 1 الخطوة 1.2). للمشرف الخارق فقط، ويُعاد التحقق من ذلك من جهة الخادم بغض النظر عن هذا الإذن.",
+                NameEn: "Backfill CustomFields",
+                NameAr: "ترحيل بيانات CustomFields",
+                Category: "CustomFields Management",
+                RequiredModule: "CustomFields"
+            ),
         }.AsReadOnly();
 }
