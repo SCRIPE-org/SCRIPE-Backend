@@ -14,6 +14,7 @@ namespace CustomFields.Application.Commands;
 public sealed class DeleteCustomFieldCommandHandler : IRequestHandler<DeleteCustomFieldCommand, Result>
 {
     private readonly ICustomFieldRepository _repository;
+    private readonly IFieldDefinitionRepository _fieldDefinitions;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICustomFieldsUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
@@ -21,12 +22,14 @@ public sealed class DeleteCustomFieldCommandHandler : IRequestHandler<DeleteCust
 
     public DeleteCustomFieldCommandHandler(
         ICustomFieldRepository repository,
+        IFieldDefinitionRepository fieldDefinitions,
         IIdEncryptionService idEncryption,
         ICustomFieldsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         ILocalizer localizer)
     {
         _repository = repository;
+        _fieldDefinitions = fieldDefinitions;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
@@ -61,6 +64,22 @@ public sealed class DeleteCustomFieldCommandHandler : IRequestHandler<DeleteCust
         }
 
         _repository.Delete(entity);
+
+        // Wave 1 Step 1.4 (D20): soft-delete the FieldDefinition twin in the SAME
+        // SaveChangesAsync call. A field created before Step 1.2's backfill (or before
+        // Step 1.3's dual-write shipped) may have no twin yet -- skip silently, nothing
+        // to propagate. Reused Id -- FieldDefinition.Id equals CustomField.Id (Step
+        // 1.2's D2) -- so this is a direct lookup, no join. The module's soft-delete
+        // cleanup job auto-discovers FieldDefinition via reflection already; marking it
+        // deleted here is the only change needed for the existing cascade
+        // (FieldVersion -> EntityFieldValue, both ON DELETE CASCADE) to purge the whole
+        // twin automatically once the retention window passes.
+        var twin = await _fieldDefinitions.GetByIdAsync(id, ct);
+        if (twin is not null && !twin.IsDeleted)
+        {
+            _fieldDefinitions.Delete(twin);
+        }
+
         await _unitOfWork.SaveChangesAsync(ct);
 
         return Result.Success();

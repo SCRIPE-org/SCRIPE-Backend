@@ -102,13 +102,14 @@ public sealed class CustomFieldsMalformedIdTests
     public async Task DeleteCustomFieldCommandHandler_ShouldReturnFailure_NotThrow_WhenIdIsMalformed()
     {
         var repository = Substitute.For<ICustomFieldRepository>();
+        var fieldDefinitions = Substitute.For<IFieldDefinitionRepository>();
         var unitOfWork = Substitute.For<ICustomFieldsUnitOfWork>();
         var currentUser = Substitute.For<ICurrentUser>();
         var localizer = Substitute.For<ILocalizer>();
         localizer["entity.invalidId", Arg.Any<object>()].Returns("Invalid id");
 
         var handler = new DeleteCustomFieldCommandHandler(
-            repository, _realIdEncryption, unitOfWork, currentUser, localizer);
+            repository, fieldDefinitions, _realIdEncryption, unitOfWork, currentUser, localizer);
         var command = new DeleteCustomFieldCommand(MalformedId);
 
         var act = async () => await handler.Handle(command, CancellationToken.None);
