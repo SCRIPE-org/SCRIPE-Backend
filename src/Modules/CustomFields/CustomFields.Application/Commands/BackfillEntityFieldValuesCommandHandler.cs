@@ -7,6 +7,7 @@ using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace CustomFields.Application.Commands;
@@ -17,15 +18,27 @@ namespace CustomFields.Application.Commands;
 /// §2 (ruling D16) for the full reasoning behind this being a SEPARATE
 /// mechanism from Task 5's live dual-write: real value volume (definitions
 /// x host records, no quota anywhere on CustomFieldValue row count) can be
-/// 2-3 orders of magnitude larger than Step 1.2's definitions-only volume,
-/// so this batches SaveChangesAsync every 500 rows on ONE shared DbContext
-/// for the whole run -- deliberately NOT Step 1.2's per-row DI-scope idiom
+/// 2-3 orders of magnitude larger than Step 1.2's definitions-only volume.
+///
+/// Batching (Fix Round 1): one fresh DI scope (and therefore one fresh
+/// DbContext/transaction) per BATCH of up to 500 rows -- deliberately
+/// neither of the two extremes. NOT Step 1.2's per-row DI-scope idiom
 /// (BackfillFieldDefinitionsCommandHandler), which would mean a separate
-/// transaction (and a separate DB connection) per value row at a volume
-/// where that is not viable. A batch that fails is caught, logged, and
-/// every row in that batch is recorded as a failure -- coarser granularity
-/// than Step 1.2's per-row isolation, a deliberate, disclosed trade for the
-/// volume difference (see the analysis doc's D16 reasoning).
+/// transaction (and a separate DB connection) per value row, too costly at
+/// real value volume. NOT a single shared DbContext for the whole run
+/// either: EF Core does not revert entity state on a failed
+/// SaveChangesAsync, so a single shared context would leave a failed
+/// batch's rows permanently stuck in Added state, poisoning every
+/// subsequent flush for the rest of the run -- a real, previously-found
+/// defect in this handler's first draft (a concurrent live dual-write
+/// racing this backfill's stale id-existence snapshot on the same
+/// EntityFieldValue.Id is a realistic trigger: Task 5's
+/// SaveEntityCustomFieldValuesCommandHandler mints that same id for a
+/// brand-new EntityFieldValue row too, so a PK collision here is not just
+/// theoretical). A fresh scope per batch confines a failed batch's
+/// poisoned tracker to that one scope, discarded when it's disposed -- the
+/// next batch always starts from a completely clean DbContext. See
+/// FlushBatchAsync's own doc comment below.
 ///
 /// Idempotent by construction: EntityFieldValue.Id is the source
 /// CustomFieldValue.Id reused verbatim (same convention as Step 1.2's
@@ -47,7 +60,7 @@ public sealed class BackfillEntityFieldValuesCommandHandler
     private readonly IFieldOptionRepository _fieldOptions;
     private readonly IEntityFieldValueRepository _entityFieldValues;
     private readonly ICurrentUser _currentUser;
-    private readonly ICustomFieldsUnitOfWork _unitOfWork;
+    private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<BackfillEntityFieldValuesCommandHandler> _logger;
     private readonly ILocalizer _l;
 
@@ -58,7 +71,7 @@ public sealed class BackfillEntityFieldValuesCommandHandler
         IFieldOptionRepository fieldOptions,
         IEntityFieldValueRepository entityFieldValues,
         ICurrentUser currentUser,
-        ICustomFieldsUnitOfWork unitOfWork,
+        IServiceScopeFactory scopeFactory,
         ILogger<BackfillEntityFieldValuesCommandHandler> logger,
         ILocalizer localizer)
     {
@@ -68,7 +81,7 @@ public sealed class BackfillEntityFieldValuesCommandHandler
         _fieldOptions = fieldOptions;
         _entityFieldValues = entityFieldValues;
         _currentUser = currentUser;
-        _unitOfWork = unitOfWork;
+        _scopeFactory = scopeFactory;
         _logger = logger;
         _l = localizer;
     }
@@ -127,10 +140,77 @@ public sealed class BackfillEntityFieldValuesCommandHandler
         var skippedMigrated = 0;
         var skippedNoTwin = 0;
         var failures = new List<BackfillValueFailureDetail>();
-        var pendingInBatch = 0;
+
+        // D16 Fix Round 1: one fresh DI scope per BATCH (not per row -- that
+        // would be Step 1.2's idiom, too costly at real value volume; not a
+        // single shared context for the whole run either -- see this
+        // class's own doc comment for why that first draft was wrong). The
+        // pending list accumulates up to BatchSize (source, target) pairs;
+        // FlushBatchAsync resolves a brand-new scope, adds every pending
+        // target through it, and commits (or fails) the whole batch as one
+        // unit against that scope's own DbContext.
+        var pending = new List<(CustomFieldValue Source, EntityFieldValue Target)>(BatchSize);
+
+        async Task FlushBatchAsync()
+        {
+            if (pending.Count == 0)
+            {
+                return;
+            }
+
+            using var scope = _scopeFactory.CreateScope();
+            var entityFieldValues = scope.ServiceProvider.GetRequiredService<IEntityFieldValueRepository>();
+            var unitOfWork = scope.ServiceProvider.GetRequiredService<ICustomFieldsUnitOfWork>();
+
+            foreach (var (_, target) in pending)
+            {
+                await entityFieldValues.AddAsync(target, ct);
+            }
+
+            try
+            {
+                await unitOfWork.SaveChangesAsync(ct);
+                // Only counted as created AFTER a successful flush of the
+                // whole batch -- never per-row, never optimistically before
+                // the save, so ValuesCreated always reflects what actually
+                // persisted.
+                created += pending.Count;
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(
+                    ex,
+                    "Value backfill batch of {Count} rows failed to persist -- recording every row in the batch as failed",
+                    pending.Count);
+                // Every row in the failed batch is recorded as a failure
+                // (not just the one whose iteration happened to trigger the
+                // flush) -- this is what actually delivers the coarser,
+                // batch-level failure granularity D16 discloses as the
+                // trade for not doing per-row isolation at this volume.
+                foreach (var (source, _) in pending)
+                {
+                    failures.Add(new BackfillValueFailureDetail(
+                        source.Id, source.TenantId, source.EntityTypeKey, source.CustomFieldId, ex.GetBaseException().Message));
+                }
+            }
+            finally
+            {
+                // The scope (and its DbContext/change tracker) is disposed
+                // when this method returns regardless of outcome -- a
+                // failed batch's Added-state entities die with it instead
+                // of poisoning the next batch's flush.
+                pending.Clear();
+            }
+        }
 
         foreach (var source in sourceValues)
         {
+            ct.ThrowIfCancellationRequested();
+
             if (alreadyMigrated.Contains(source.Id))
             {
                 skippedMigrated++;
@@ -150,75 +230,53 @@ public sealed class BackfillEntityFieldValuesCommandHandler
                 continue;
             }
 
-            try
+            var efv = new EntityFieldValue
             {
-                var efv = new EntityFieldValue
-                {
-                    Id = source.Id,
-                    TenantId = source.TenantId,
-                    EntityTypeKey = source.EntityTypeKey,
-                    OwnerEntityId = source.OwnerEntityId,
-                    FieldDefinitionId = source.CustomFieldId,
-                    FieldVersionId = version.Id,
-                    ConcurrencyStamp = Guid.NewGuid(),
-                };
+                Id = source.Id,
+                TenantId = source.TenantId,
+                EntityTypeKey = source.EntityTypeKey,
+                OwnerEntityId = source.OwnerEntityId,
+                FieldDefinitionId = source.CustomFieldId,
+                FieldVersionId = version.Id,
+                ConcurrencyStamp = Guid.NewGuid(),
+            };
 
-                if (version.ValueType == CustomFieldValueType.Select && source.ValueText is not null)
+            if (version.ValueType == CustomFieldValueType.Select && source.ValueText is not null)
+            {
+                // D12: write BOTH ValueText and ValueOptionId.
+                efv.ValueText = source.ValueText;
+                if (optionsByVersionId.TryGetValue(version.Id, out var candidateOptions))
                 {
-                    // D12: write BOTH ValueText and ValueOptionId.
-                    efv.ValueText = source.ValueText;
-                    if (optionsByVersionId.TryGetValue(version.Id, out var candidateOptions))
-                    {
-                        // Duplicate LabelEn across two options of the same version is
-                        // legal (positional keys, not label-derived) -- ordering by
-                        // SortOrder before FirstOrDefault makes the match deterministic
-                        // (lowest SortOrder / display order wins), same tie-break
-                        // SaveEntityCustomFieldValuesCommandHandler's own dual-write uses
-                        // for this exact lookup, instead of depending on
-                        // GetByVersionIdsAsync's unspecified row order.
-                        efv.ValueOptionId = candidateOptions
-                            .OrderBy(o => o.SortOrder)
-                            .FirstOrDefault(o => string.Equals(o.LabelEn, source.ValueText, StringComparison.Ordinal))
-                            ?.Id;
-                    }
-                }
-                else
-                {
-                    efv.ValueText = source.ValueText;
-                    efv.ValueNumber = source.ValueNumber;
-                    efv.ValueBoolean = source.ValueBoolean;
-                    efv.ValueDate = source.ValueDate;
-                }
-
-                await _entityFieldValues.AddAsync(efv, ct);
-                created++;
-                pendingInBatch++;
-
-                if (pendingInBatch >= BatchSize)
-                {
-                    await _unitOfWork.SaveChangesAsync(ct);
-                    pendingInBatch = 0;
+                    // Duplicate LabelEn across two options of the same version is
+                    // legal (positional keys, not label-derived) -- ordering by
+                    // SortOrder before FirstOrDefault makes the match deterministic
+                    // (lowest SortOrder / display order wins), same tie-break
+                    // SaveEntityCustomFieldValuesCommandHandler's own dual-write uses
+                    // for this exact lookup, instead of depending on
+                    // GetByVersionIdsAsync's unspecified row order.
+                    efv.ValueOptionId = candidateOptions
+                        .OrderBy(o => o.SortOrder)
+                        .FirstOrDefault(o => string.Equals(o.LabelEn, source.ValueText, StringComparison.Ordinal))
+                        ?.Id;
                 }
             }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            else
             {
-                throw;
+                efv.ValueText = source.ValueText;
+                efv.ValueNumber = source.ValueNumber;
+                efv.ValueBoolean = source.ValueBoolean;
+                efv.ValueDate = source.ValueDate;
             }
-            catch (Exception ex)
+
+            pending.Add((source, efv));
+
+            if (pending.Count >= BatchSize)
             {
-                _logger.LogWarning(
-                    ex,
-                    "Value backfill failed for CustomFieldValue {CustomFieldValueId} (tenant {TenantId}, entity type {EntityTypeKey}, definition {CustomFieldId})",
-                    source.Id, source.TenantId, source.EntityTypeKey, source.CustomFieldId);
-                failures.Add(new BackfillValueFailureDetail(
-                    source.Id, source.TenantId, source.EntityTypeKey, source.CustomFieldId, ex.GetBaseException().Message));
+                await FlushBatchAsync();
             }
         }
 
-        if (pendingInBatch > 0)
-        {
-            await _unitOfWork.SaveChangesAsync(ct);
-        }
+        await FlushBatchAsync();
 
         return new BackfillEntityFieldValuesResult(
             SourceValuesScanned: sourceValues.Count,
