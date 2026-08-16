@@ -143,9 +143,9 @@ public sealed class UpdateCustomFieldCommandHandler : IRequestHandler<UpdateCust
                 // EntityFieldValue.ValueOptionId is a real FK to it, so a
                 // no-op label edit must not orphan every stored Select
                 // value), add only rows beyond the existing count, and
-                // soft-delete only the tail surplus when the new count
-                // shrinks (safe: those keys are never re-inserted in the
-                // same operation).
+                // deactivate the tail surplus when the new count shrinks
+                // (see fix-round-2 comment below for why deactivate, not
+                // soft-delete).
                 var existingOptions = await _fieldOptions.GetByVersionIdsAsync(new[] { publishedVersion.Id }, ct);
                 var desiredOptions = entity.ValueType == CustomFieldValueType.Select
                     ? FieldDefinitionBundleBuilder.BuildOptions(entity.Options, publishedVersion.Id, entity.TenantId)
@@ -169,11 +169,31 @@ public sealed class UpdateCustomFieldCommandHandler : IRequestHandler<UpdateCust
                     }
                 }
 
+                // Task-3 fix round 2 (residual bug): surplus rows are marked
+                // Deactivated, never soft-deleted via DeleteRange. FieldOption
+                // is ISoftDeletable -- DeleteRange only flips IsDeleted=true,
+                // it never physically removes the row, so the row keeps
+                // occupying its (FieldVersionId, Key) slot in the unfiltered
+                // unique index while GetByVersionIdsAsync (which filters
+                // !IsDeleted) stops returning it on the NEXT edit. If that
+                // next edit reintroduces the same Key, the reconcile above
+                // would treat it as brand-new and mint a fresh row for the
+                // same (FieldVersionId, Key) the still-present soft-deleted
+                // row already occupies -- DbUpdateException on SaveChangesAsync.
+                // Deactivated (FieldOptionStatus doc comment: "invisible to
+                // new records, preserved and still rendered on existing ones,
+                // reactivatable") keeps the row live and visible to the next
+                // edit's GetByVersionIdsAsync, so a reintroduced Key is found
+                // by the ordinary match-and-update branch above (which already
+                // sets Status = Active) instead of minting a duplicate. Actual
+                // soft-delete (FieldOptionStatus.Deleted) is reserved for the
+                // later-wave remap-or-blank admin workflow, not this path.
                 var desiredKeys = desiredOptions.Select(o => o.Key).ToHashSet(StringComparer.Ordinal);
                 var surplus = existingOptions.Where(o => !desiredKeys.Contains(o.Key)).ToList();
-                if (surplus.Count > 0)
+                foreach (var deactivated in surplus)
                 {
-                    _fieldOptions.DeleteRange(surplus);
+                    deactivated.Status = FieldOptionStatus.Deactivated;
+                    _fieldOptions.Update(deactivated);
                 }
                 if (toAdd.Count > 0)
                 {

@@ -292,11 +292,17 @@ public sealed class UpdateCustomFieldCommandHandlerTests
             Arg.Any<CancellationToken>());
     }
 
-    // Finding 1 (tail-surplus path): shrinking the option count must soft-
-    // delete only the keys beyond the new desired count, and never touch
-    // (or re-add) the keys that are still wanted.
+    // Finding 1 (tail-surplus path), refined by fix round 2: shrinking the
+    // option count must DEACTIVATE (never soft-delete via DeleteRange) only
+    // the keys beyond the new desired count, and never touch (or re-add)
+    // the keys that are still wanted. Soft-deleting here would leave the
+    // row IsDeleted=true but still occupying its (FieldVersionId, Key) slot
+    // in the unfiltered unique index -- reintroducing that same Key on a
+    // LATER edit would then throw a DbUpdateException, since the row is
+    // invisible to GetByVersionIdsAsync (which filters !IsDeleted) and so
+    // gets treated as brand-new and re-inserted into an occupied slot.
     [Fact]
-    public async Task Handle_ShouldSoftDeleteTailSurplus_WhenOptionCountShrinks()
+    public async Task Handle_ShouldDeactivateTailSurplus_WhenOptionCountShrinks()
     {
         var customField = new Entity
         {
@@ -355,19 +361,147 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         var result = await _handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
+        option2.Status.Should().Be(FieldOptionStatus.Deactivated);
+        option3.Status.Should().Be(FieldOptionStatus.Deactivated);
         _fieldOptions.Received(1).Update(option1);
-        _fieldOptions.Received(1).DeleteRange(
-            Arg.Is<IEnumerable<FieldOption>>(opts => opts.Count() == 2
-                && opts.Contains(option2) && opts.Contains(option3)));
+        _fieldOptions.Received(1).Update(Arg.Is<FieldOption>(o => o == option2 && o.Status == FieldOptionStatus.Deactivated));
+        _fieldOptions.Received(1).Update(Arg.Is<FieldOption>(o => o == option3 && o.Status == FieldOptionStatus.Deactivated));
+        _fieldOptions.DidNotReceiveWithAnyArgs().DeleteRange(default!);
         await _fieldOptions.DidNotReceiveWithAnyArgs().AddRangeAsync(default!, default);
     }
 
-    // Finding 3: the non-Select branch must end with zero live FieldOption
-    // rows -- desiredOptions is empty, so every pre-existing row (stale data
-    // from before a ValueType change, or any other reason a non-Select
-    // field carries option rows) falls into the surplus and is soft-deleted.
+    // Fix round 2 (the residual bug this round closes): proves the TWO-EDIT
+    // reproduction is gone, not just the within-one-edit case. Step 1 shrinks
+    // a 3-option Select field to 1, deactivating the 2 surplus rows in place
+    // (never DeleteRange -- see the test above). Step 2 is a SEPARATE Handle
+    // call simulating a later admin edit that grows the same field back to 3
+    // options, reusing the SAME Key set. Because the surplus rows were only
+    // deactivated (not soft-deleted), they're still visible to this second
+    // GetByVersionIdsAsync call, so the ordinary match-by-Key branch finds
+    // them, flips them back to Active, and preserves their original Id --
+    // no new row is minted for an already-occupied (FieldVersionId, Key)
+    // slot, so AddRangeAsync must not be called at all in step 2. Before the
+    // fix, the surplus rows would have been invisible on this second load
+    // (soft-deleted == IsDeleted=true, filtered out of GetByVersionIdsAsync),
+    // so the reconcile would have treated "opt-2"/"opt-3" as brand-new and
+    // tried to AddRangeAsync fresh rows into slots the soft-deleted rows
+    // still physically occupy in the unfiltered unique index --
+    // DbUpdateException on SaveChangesAsync in the real database.
     [Fact]
-    public async Task Handle_ShouldDeleteAllOptions_WhenFieldIsNotSelect()
+    public async Task Handle_ShouldReactivateDeactivatedOptions_WhenSameKeyReintroducedOnLaterEdit()
+    {
+        var customField = new Entity
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            EntityTypeKey = "party.person",
+            Key = "position",
+            LabelEn = "Position",
+            ValueType = CustomFieldValueType.Select,
+            Options = "Old1\nOld2\nOld3",
+        };
+        var twin = new FieldDefinition
+        {
+            Id = customField.Id,
+            TenantId = _tenantId,
+            EntityTypeKey = customField.EntityTypeKey,
+            StableKey = customField.Key,
+            LabelEn = customField.LabelEn,
+            Status = FieldDefinitionStatus.Published,
+        };
+        var version = new FieldVersion
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            FieldDefinitionId = twin.Id,
+            VersionNumber = 1,
+            ValueType = CustomFieldValueType.Select,
+            Status = FieldVersionStatus.Published,
+        };
+        var option1Id = Guid.NewGuid();
+        var option2Id = Guid.NewGuid();
+        var option3Id = Guid.NewGuid();
+        var option1 = new FieldOption
+        {
+            Id = option1Id, TenantId = _tenantId, FieldVersionId = version.Id, Key = "opt-1", LabelEn = "Old1",
+        };
+        var option2 = new FieldOption
+        {
+            Id = option2Id, TenantId = _tenantId, FieldVersionId = version.Id, Key = "opt-2", LabelEn = "Old2",
+        };
+        var option3 = new FieldOption
+        {
+            Id = option3Id, TenantId = _tenantId, FieldVersionId = version.Id, Key = "opt-3", LabelEn = "Old3",
+        };
+
+        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(customField.Id);
+        _repository.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(customField);
+        _fieldDefinitions.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(twin);
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion> { version });
+        _currentUser.TenantId.Returns(_tenantId);
+
+        // Step 1: shrink 3 options down to 1. Existing = all 3, all Active.
+        _fieldOptions.GetByVersionIdsAsync(
+            Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(version.Id)), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldOption> { option1, option2, option3 });
+
+        var shrinkCommand = new UpdateCustomFieldCommand(
+            _idEncryption.Encrypt(customField.Id), "Label", null, null, null, true, "New1", 0, true);
+
+        var shrinkResult = await _handler.Handle(shrinkCommand, CancellationToken.None);
+
+        shrinkResult.IsSuccess.Should().BeTrue();
+        _fieldOptions.Received(1).Update(Arg.Is<FieldOption>(o => o == option2 && o.Status == FieldOptionStatus.Deactivated));
+        _fieldOptions.Received(1).Update(Arg.Is<FieldOption>(o => o == option3 && o.Status == FieldOptionStatus.Deactivated));
+        _fieldOptions.DidNotReceiveWithAnyArgs().DeleteRange(default!);
+        option2.Status.Should().Be(FieldOptionStatus.Deactivated);
+        option3.Status.Should().Be(FieldOptionStatus.Deactivated);
+        option2.Id.Should().Be(option2Id);
+        option3.Id.Should().Be(option3Id);
+
+        // Step 2: a SEPARATE Handle call (later admin edit) grows the SAME
+        // field back to 3 options. GetByVersionIdsAsync now returns the
+        // still-Active option1 PLUS the 2 now-Deactivated option2/option3
+        // from step 1 (same instances, same original Ids) -- this is the
+        // "existing options this time" the real repository would return,
+        // since Deactivated rows are NOT IsDeleted and stay visible.
+        _fieldOptions.ClearReceivedCalls();
+        _fieldOptions.GetByVersionIdsAsync(
+            Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(version.Id)), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldOption> { option1, option2, option3 });
+
+        var growCommand = new UpdateCustomFieldCommand(
+            _idEncryption.Encrypt(customField.Id), "Label", null, null, null, true, "New1\nNew2\nNew3", 0, true);
+
+        var growResult = await _handler.Handle(growCommand, CancellationToken.None);
+
+        growResult.IsSuccess.Should().BeTrue();
+        // All 3 are matched-by-Key updates, not new inserts -- the whole
+        // point of the fix.
+        _fieldOptions.Received(1).Update(option1);
+        _fieldOptions.Received(1).Update(option2);
+        _fieldOptions.Received(1).Update(option3);
+        option1.Status.Should().Be(FieldOptionStatus.Active);
+        option2.Status.Should().Be(FieldOptionStatus.Active);
+        option3.Status.Should().Be(FieldOptionStatus.Active);
+        // Original Ids preserved throughout -- no fresh Guid was minted for
+        // the reintroduced keys.
+        option2.Id.Should().Be(option2Id);
+        option3.Id.Should().Be(option3Id);
+        _fieldOptions.DidNotReceiveWithAnyArgs().DeleteRange(default!);
+        await _fieldOptions.DidNotReceiveWithAnyArgs().AddRangeAsync(default!, default);
+    }
+
+    // Finding 3, refined by fix round 2: the non-Select branch must end
+    // with zero ACTIVE FieldOption rows -- desiredOptions is empty, so
+    // every pre-existing row (stale data from before a ValueType change,
+    // or any other reason a non-Select field carries option rows) falls
+    // into the surplus and is DEACTIVATED (not soft-deleted -- see the
+    // shrink test above for why DeleteRange would reproduce the original
+    // unique-constraint bug across a later edit).
+    [Fact]
+    public async Task Handle_ShouldDeactivateAllOptions_WhenFieldIsNotSelect()
     {
         var customField = new Entity
         {
@@ -421,8 +555,9 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         var result = await _handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        _fieldOptions.Received(1).DeleteRange(
-            Arg.Is<IEnumerable<FieldOption>>(opts => opts.Count() == 1 && opts.Contains(staleOption)));
+        staleOption.Status.Should().Be(FieldOptionStatus.Deactivated);
+        _fieldOptions.Received(1).Update(Arg.Is<FieldOption>(o => o == staleOption && o.Status == FieldOptionStatus.Deactivated));
+        _fieldOptions.DidNotReceiveWithAnyArgs().DeleteRange(default!);
         await _fieldOptions.DidNotReceiveWithAnyArgs().AddRangeAsync(default!, default);
     }
 
