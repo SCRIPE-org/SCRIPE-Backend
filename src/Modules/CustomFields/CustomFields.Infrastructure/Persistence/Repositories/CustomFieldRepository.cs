@@ -64,13 +64,12 @@ public class CustomFieldRepository : Repository<Entity, Guid>, ICustomFieldRepos
         Guid? excludeId = null,
         CancellationToken ct = default)
     {
-        // NOTE: this intentionally does NOT filter out soft-deleted rows. The DB
-        // unique index IX_CustomFields_(TenantId,EntityTypeKey,Key) still contains
-        // soft-deleted rows, so excluding them here would let the app-level check
-        // pass while SaveChanges then throws a unique-constraint violation (unhandled
-        // 500). Counting soft-deleted rows keeps this check consistent with the DB
-        // constraint and returns a clean Conflict. The key frees up once the
-        // soft-delete cleanup job purges the row.
+        // NOTE: AsNoTracking() applies the base repository's `!IsDeleted` filter, so
+        // this check DOES exclude soft-deleted rows. The DB unique index on
+        // (TenantId, EntityTypeKey, Key) has no HasFilter, so it still counts
+        // soft-deleted rows -- a soft-deleted field's Key can pass this check yet
+        // still throw a unique-constraint violation (unhandled 500) at SaveChanges.
+        // The key only truly frees up once the soft-delete cleanup job purges the row.
         return await AsNoTracking()
             .AnyAsync(
                 e => e.EntityTypeKey == entityTypeKey
