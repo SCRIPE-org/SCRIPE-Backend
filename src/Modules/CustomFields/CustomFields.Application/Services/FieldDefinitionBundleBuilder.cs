@@ -79,36 +79,53 @@ public sealed class FieldDefinitionBundleBuilder : IFieldDefinitionBundleBuilder
             CorrelationId = null,
         };
 
-        var options = new List<FieldOption>();
-        if (source.ValueType == CustomFieldValueType.Select)
-        {
-            // Reuses the EXACT parser the live write path validates
-            // submitted values against -- no duplicated parsing logic.
-            var labels = CustomFieldOptionsParser.ParseOptions(source.Options);
-            for (var i = 0; i < labels.Length; i++)
-            {
-                // D8 (Step 1.2): positional key, not label-derived --
-                // collision-free by construction regardless of
-                // duplicate/case-variant labels, since position can never
-                // collide within one brand-new FieldVersion. LabelEn keeps
-                // the raw parsed label verbatim, duplicates included.
-                options.Add(new FieldOption
-                {
-                    Id = Guid.NewGuid(),
-                    TenantId = source.TenantId,
-                    FieldVersionId = version.Id,
-                    Key = $"opt-{i + 1}",
-                    LabelEn = labels[i],
-                    LabelAr = null,
-                    Color = null,
-                    IconKey = null,
-                    SortOrder = i,
-                    Status = FieldOptionStatus.Active,
-                    ConcurrencyStamp = Guid.NewGuid(),
-                });
-            }
-        }
+        var options = source.ValueType == CustomFieldValueType.Select
+            ? BuildOptions(source.Options, version.Id, source.TenantId)
+            : new List<FieldOption>();
 
         return new FieldDefinitionBundle(definition, version, options);
+    }
+
+    /// <summary>
+    /// Mints the positional FieldOption set for a Select field's options string.
+    /// Extracted from Build() (Step 1.5 Part A, Task 2) so Step 1.5's Update
+    /// dual-write handler can re-mint the EXACT same option shape on every
+    /// Update instead of duplicating this loop -- a second drift-prone copy is
+    /// the exact class of bug flagged repeatedly in this program's prior
+    /// reviews. Pure construction only -- no repository access, no side
+    /// effects.
+    /// </summary>
+    public static IReadOnlyList<FieldOption> BuildOptions(
+        string? optionsString, Guid fieldVersionId, Guid? tenantId)
+    {
+        var options = new List<FieldOption>();
+
+        // Reuses the EXACT parser the live write path validates
+        // submitted values against -- no duplicated parsing logic.
+        var labels = CustomFieldOptionsParser.ParseOptions(optionsString);
+        for (var i = 0; i < labels.Length; i++)
+        {
+            // D8 (Step 1.2): positional key, not label-derived --
+            // collision-free by construction regardless of
+            // duplicate/case-variant labels, since position can never
+            // collide within one brand-new FieldVersion. LabelEn keeps
+            // the raw parsed label verbatim, duplicates included.
+            options.Add(new FieldOption
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                FieldVersionId = fieldVersionId,
+                Key = $"opt-{i + 1}",
+                LabelEn = labels[i],
+                LabelAr = null,
+                Color = null,
+                IconKey = null,
+                SortOrder = i,
+                Status = FieldOptionStatus.Active,
+                ConcurrencyStamp = Guid.NewGuid(),
+            });
+        }
+
+        return options;
     }
 }
