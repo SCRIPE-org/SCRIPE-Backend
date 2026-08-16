@@ -53,24 +53,24 @@ public static class GuardianTriggerSeeder
 
     private static async Task EnsurePostgreSqlAsync(IdentityDbContext context, CancellationToken ct)
     {
-        // PostgreSQL triggers
+        // PostgreSQL triggers (PostgreSQL uses snake_case table and column names)
         await context.Database.ExecuteSqlRawAsync(
             @"
 CREATE OR REPLACE FUNCTION tr_guardian_admin_delete_fn() RETURNS trigger AS $$
 BEGIN
-    IF OLD.""IsProtected"" = true THEN
+    IF OLD.is_protected = true THEN
         RAISE EXCEPTION 'GUARDIAN_ERROR: Cannot delete protected super admin';
     END IF;
-    IF OLD.""IsLastSuperAdminInTenant"" = true THEN
+    IF OLD.is_last_super_admin_in_tenant = true THEN
         RAISE EXCEPTION 'GUARDIAN_ERROR: Cannot delete the last super admin in tenant';
     END IF;
     RETURN OLD;
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS tr_guardian_admin_delete ON ""Admins"";
+DROP TRIGGER IF EXISTS tr_guardian_admin_delete ON admins;
 CREATE TRIGGER tr_guardian_admin_delete
-BEFORE DELETE ON ""Admins""
+BEFORE DELETE ON admins
 FOR EACH ROW EXECUTE FUNCTION tr_guardian_admin_delete_fn();
 ",
             ct
@@ -80,22 +80,22 @@ FOR EACH ROW EXECUTE FUNCTION tr_guardian_admin_delete_fn();
             @"
 CREATE OR REPLACE FUNCTION tr_guardian_role_delete_fn() RETURNS trigger AS $$
 BEGIN
-    IF OLD.""IsDeletable"" = false THEN
+    IF OLD.is_deletable = false THEN
         RAISE EXCEPTION 'GUARDIAN_ERROR: This role is marked as non-deletable';
     END IF;
-    IF OLD.""IsTenantSuperAdmin"" = true THEN
+    IF OLD.is_tenant_super_admin = true THEN
         RAISE EXCEPTION 'GUARDIAN_ERROR: Cannot delete tenant super admin role';
     END IF;
-    IF OLD.""IsDefaultRole"" = true THEN
+    IF OLD.is_default_role = true THEN
         RAISE EXCEPTION 'GUARDIAN_ERROR: Cannot delete default role';
     END IF;
     RETURN OLD;
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS tr_guardian_role_delete ON ""Roles"";
+DROP TRIGGER IF EXISTS tr_guardian_role_delete ON roles;
 CREATE TRIGGER tr_guardian_role_delete
-BEFORE DELETE ON ""Roles""
+BEFORE DELETE ON roles
 FOR EACH ROW EXECUTE FUNCTION tr_guardian_role_delete_fn();
 ",
             ct
@@ -106,7 +106,7 @@ FOR EACH ROW EXECUTE FUNCTION tr_guardian_role_delete_fn();
 CREATE OR REPLACE FUNCTION tr_guardian_roleperm_insert_fn() RETURNS trigger AS $$
 DECLARE v_is_locked boolean;
 BEGIN
-    SELECT ""IsPermissionLocked"" INTO v_is_locked FROM ""Roles"" WHERE ""Id"" = NEW.""RoleId"";
+    SELECT is_permission_locked INTO v_is_locked FROM roles WHERE id = NEW.role_id;
     IF v_is_locked = true THEN
         RAISE EXCEPTION 'GUARDIAN_ERROR: Cannot add permissions to locked role';
     END IF;
@@ -114,9 +114,9 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS tr_guardian_roleperm_insert ON ""RolePermissions"";
+DROP TRIGGER IF EXISTS tr_guardian_roleperm_insert ON role_permissions;
 CREATE TRIGGER tr_guardian_roleperm_insert
-BEFORE INSERT ON ""RolePermissions""
+BEFORE INSERT ON role_permissions
 FOR EACH ROW EXECUTE FUNCTION tr_guardian_roleperm_insert_fn();
 ",
             ct
@@ -127,7 +127,7 @@ FOR EACH ROW EXECUTE FUNCTION tr_guardian_roleperm_insert_fn();
 CREATE OR REPLACE FUNCTION tr_guardian_roleperm_delete_fn() RETURNS trigger AS $$
 DECLARE v_is_locked boolean;
 BEGIN
-    SELECT ""IsPermissionLocked"" INTO v_is_locked FROM ""Roles"" WHERE ""Id"" = OLD.""RoleId"";
+    SELECT is_permission_locked INTO v_is_locked FROM roles WHERE id = OLD.role_id;
     IF v_is_locked = true THEN
         RAISE EXCEPTION 'GUARDIAN_ERROR: Cannot remove permissions from locked role';
     END IF;
@@ -135,9 +135,9 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS tr_guardian_roleperm_delete ON ""RolePermissions"";
+DROP TRIGGER IF EXISTS tr_guardian_roleperm_delete ON role_permissions;
 CREATE TRIGGER tr_guardian_roleperm_delete
-BEFORE DELETE ON ""RolePermissions""
+BEFORE DELETE ON role_permissions
 FOR EACH ROW EXECUTE FUNCTION tr_guardian_roleperm_delete_fn();
 ",
             ct
