@@ -2,11 +2,13 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
+using CustomFields.Application.Abstractions;
 using CustomFields.Application.DTOs;
 using CustomFields.Application.Helpers;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
+using Microsoft.Extensions.Options;
 
 namespace CustomFields.Application.Queries;
 
@@ -29,28 +31,37 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandler
 
     private readonly ICustomFieldRepository _definitions;
     private readonly ICustomFieldValueRepository _values;
+    private readonly IEntityFieldValueRepository _entityFieldValues;
     private readonly IEntityTypeRegistry _entityTypes;
     private readonly IEntityExistenceRegistry _existence;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
+    private readonly IFeatureChecker _featureChecker;
+    private readonly IOptions<CustomFieldsCutoverOptions> _cutoverOptions;
 
     public GetBulkEntityCustomFieldValuesQueryHandler(
         ICustomFieldRepository definitions,
         ICustomFieldValueRepository values,
+        IEntityFieldValueRepository entityFieldValues,
         IEntityTypeRegistry entityTypes,
         IEntityExistenceRegistry existence,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        IFeatureChecker featureChecker,
+        IOptions<CustomFieldsCutoverOptions> cutoverOptions)
     {
         _definitions = definitions;
         _values = values;
+        _entityFieldValues = entityFieldValues;
         _entityTypes = entityTypes;
         _existence = existence;
         _currentUser = currentUser;
         _idEncryption = idEncryption;
         _l = localizer;
+        _featureChecker = featureChecker;
+        _cutoverOptions = cutoverOptions;
     }
 
     public async Task<Result<BulkEntityCustomFieldValuesResponse>> Handle(
@@ -112,34 +123,87 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandler
             : await _existence.ExistsBatchAsync(request.EntityTypeKey, idsByGuid.Keys.ToList(), tenantId, ct);
         var verifiedIds = idsByGuid.Keys.Where(existingIds.Contains).ToList();
 
-        var valueRows = verifiedIds.Count == 0
-            ? []
-            : await _values.GetByOwnersAsync(request.EntityTypeKey, verifiedIds, ct);
-
         // Same TenantId-wins-over-global convention as the single-owner handler,
         // grouped per owner first, then per field within that owner's rows.
-        var valuesByOwner = valueRows
-            .GroupBy(v => v.OwnerEntityId)
-            .ToDictionary(
-                ownerGroup => ownerGroup.Key,
-                ownerGroup => ownerGroup
-                    .GroupBy(v => v.CustomFieldId)
-                    .ToDictionary(fieldGroup => fieldGroup.Key, fieldGroup => fieldGroup
-                        .OrderByDescending(v => v.TenantId.HasValue)
-                        .First()));
+        Dictionary<Guid, Dictionary<Guid, CustomFieldValue>> valuesByOwner = new();
+        Dictionary<Guid, Dictionary<Guid, EntityFieldValue>> entityValuesByOwner = new();
+
+        // useCutover is only meaningful once there are verified owners to look values up
+        // for -- when verifiedIds is empty both dictionaries above stay empty regardless
+        // of the branch choice, so the check (including the async feature-checker call)
+        // is scoped inside this block rather than computed unconditionally above it.
+        var useCutover = false;
+        if (verifiedIds.Count > 0)
+        {
+            // Wave 1 Step 1.4 (D18/D19/D24): same single per-request flag check as the
+            // single-owner handler -- request.EntityTypeKey is fixed for the whole call,
+            // so this is checked once, not once per owner. The config-driven kill switch
+            // (_cutoverOptions.Value.Enabled) is checked first: it's synchronous and the
+            // one guaranteed-safe default (false), independent of IFeatureChecker's own
+            // fail-open behavior in two of this codebase's three implementations -- so
+            // when it's off, nothing else is even evaluated, no feature-checker call, no
+            // tenant check needed. Once past that, checked fresh on every request (the
+            // flag can flip live). No ambient tenant (platform/global context) has
+            // nothing to check the flag against -- stays on the old shape, same as the
+            // flag simply being off.
+            useCutover = _cutoverOptions.Value.Enabled
+                && _currentUser.TenantId is { } tid
+                && await _featureChecker.IsEnabledAsync(
+                    tid, CustomFieldsCutoverFlags.FlagNameFor(request.EntityTypeKey), ct);
+
+            if (useCutover)
+            {
+                var rows = await _entityFieldValues.GetByOwnersAsync(request.EntityTypeKey, verifiedIds, ct);
+                entityValuesByOwner = rows
+                    .GroupBy(v => v.OwnerEntityId)
+                    .ToDictionary(
+                        ownerGroup => ownerGroup.Key,
+                        ownerGroup => ownerGroup
+                            .GroupBy(v => v.FieldDefinitionId)
+                            .ToDictionary(fieldGroup => fieldGroup.Key, fieldGroup => fieldGroup
+                                .OrderByDescending(v => v.TenantId.HasValue)
+                                .First()));
+            }
+            else
+            {
+                var rows = await _values.GetByOwnersAsync(request.EntityTypeKey, verifiedIds, ct);
+                valuesByOwner = rows
+                    .GroupBy(v => v.OwnerEntityId)
+                    .ToDictionary(
+                        ownerGroup => ownerGroup.Key,
+                        ownerGroup => ownerGroup
+                            .GroupBy(v => v.CustomFieldId)
+                            .ToDictionary(fieldGroup => fieldGroup.Key, fieldGroup => fieldGroup
+                                .OrderByDescending(v => v.TenantId.HasValue)
+                                .First()));
+            }
+        }
 
         var response = new Dictionary<string, IReadOnlyDictionary<string, object?>>();
         foreach (var ownerId in verifiedIds)
         {
             var rawId = idsByGuid[ownerId];
-            var valuesByFieldId = valuesByOwner.GetValueOrDefault(ownerId)
-                ?? new Dictionary<Guid, CustomFieldValue>();
-
             var byKey = new Dictionary<string, object?>();
-            foreach (var definition in definitions)
+
+            if (useCutover)
             {
-                byKey[definition.Key] = ToScalar(definition, valuesByFieldId.GetValueOrDefault(definition.Id));
+                var fieldMap = entityValuesByOwner.GetValueOrDefault(ownerId)
+                    ?? new Dictionary<Guid, EntityFieldValue>();
+                foreach (var definition in definitions)
+                {
+                    byKey[definition.Key] = ToScalar(definition, fieldMap.GetValueOrDefault(definition.Id));
+                }
             }
+            else
+            {
+                var fieldMap = valuesByOwner.GetValueOrDefault(ownerId)
+                    ?? new Dictionary<Guid, CustomFieldValue>();
+                foreach (var definition in definitions)
+                {
+                    byKey[definition.Key] = ToScalar(definition, fieldMap.GetValueOrDefault(definition.Id));
+                }
+            }
+
             response[rawId] = byKey;
         }
 
@@ -157,20 +221,31 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandler
             : null,
         definition.SortOrder);
 
-    private static object? ToScalar(CustomField definition, CustomFieldValue? value)
-    {
-        if (value is null)
-        {
-            return null;
-        }
+    private static object? ToScalar(CustomField definition, CustomFieldValue? value) =>
+        value is null
+            ? null
+            : ExtractScalar(definition.ValueType, value.ValueText, value.ValueNumber, value.ValueBoolean, value.ValueDate);
 
-        return definition.ValueType switch
+    private static object? ToScalar(CustomField definition, EntityFieldValue? value) =>
+        value is null
+            ? null
+            : ExtractScalar(definition.ValueType, value.ValueText, value.ValueNumber, value.ValueBoolean, value.ValueDate);
+
+    /// <summary>
+    /// Shared scalar-extraction mapping for both value shapes (CustomFieldValue and
+    /// EntityFieldValue) -- both store the same four typed columns (ValueText,
+    /// ValueNumber, ValueBoolean, ValueDate), selected by the owning definition's
+    /// ValueType, so the switch only needs to exist once. Same convention as
+    /// GetEntityCustomFieldValuesQueryHandler.ExtractScalar.
+    /// </summary>
+    private static object? ExtractScalar(
+        CustomFieldValueType valueType, string? text, decimal? number, bool? boolean, DateTime? date) =>
+        valueType switch
         {
-            CustomFieldValueType.Text or CustomFieldValueType.Select => value.ValueText,
-            CustomFieldValueType.Number => value.ValueNumber,
-            CustomFieldValueType.Boolean => value.ValueBoolean,
-            CustomFieldValueType.Date => value.ValueDate,
+            CustomFieldValueType.Text or CustomFieldValueType.Select => text,
+            CustomFieldValueType.Number => number,
+            CustomFieldValueType.Boolean => boolean,
+            CustomFieldValueType.Date => date,
             _ => null,
         };
-    }
 }
