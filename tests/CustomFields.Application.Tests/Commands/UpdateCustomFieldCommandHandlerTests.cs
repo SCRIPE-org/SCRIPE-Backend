@@ -211,7 +211,8 @@ public sealed class UpdateCustomFieldCommandHandlerTests
     // constraint DbUpdateException. The handler now reconciles positionally
     // by Key: matches update in place (preserving Id), only the count
     // beyond the existing set is added, and only the tail surplus (when the
-    // new count is smaller) is soft-deleted.
+    // new count is smaller) is deactivated (not soft-deleted -- a fix-round-2
+    // correction, see the reactivation test further down).
     [Fact]
     public async Task Handle_ShouldReconcileFieldOptionSet_WhenSelectOptionsEdited()
     {
