@@ -74,5 +74,16 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 RequiredModule: "CustomFields",
                 PlatformOnly: true
             ),
+            new(
+                Resource: "custom-fields",
+                Action: "backfill-values",
+                DescriptionEn: "Run the one-shot historical value backfill for CustomFields (Wave 1 Step 1.3). SuperAdmin-only; re-checked server-side regardless of this permission.",
+                DescriptionAr: "تشغيل ترحيل بيانات القيم التاريخية لمرة واحدة لـ CustomFields (الموجة 1 الخطوة 1.3). للمشرف الخارق فقط، ويُعاد التحقق من ذلك من جهة الخادم.",
+                NameEn: "Backfill CustomFields Values",
+                NameAr: "ترحيل قيم CustomFields",
+                Category: "CustomFields Management",
+                RequiredModule: "CustomFields",
+                PlatformOnly: true
+            ),
         }.AsReadOnly();
 }

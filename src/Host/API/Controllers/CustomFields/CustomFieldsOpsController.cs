@@ -50,4 +50,22 @@ public class CustomFieldsOpsController : ControllerBase
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
+
+    /// <summary>
+    /// One-shot, idempotent historical backfill of EntityFieldValue from
+    /// every live CustomFieldValue whose owning definition already has a
+    /// FieldDefinition/FieldVersion twin (Wave 1 Step 1.3). SuperAdmin-only;
+    /// re-checked in the handler, not just this attribute. Safe to call
+    /// more than once.
+    /// </summary>
+    [HttpPost("backfill-values")]
+    [PermissionRequired("custom-fields.backfill-values")]
+    [ProducesResponseType(typeof(BackfillEntityFieldValuesResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> BackfillEntityFieldValues(CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(new BackfillEntityFieldValuesCommand(), ct);
+
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
 }
