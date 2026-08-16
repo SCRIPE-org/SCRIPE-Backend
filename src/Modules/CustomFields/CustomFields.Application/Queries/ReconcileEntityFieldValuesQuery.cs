@@ -19,8 +19,21 @@ namespace CustomFields.Application.Queries;
 /// <see cref="Result{TValue}"/> the way <c>ICommand&lt;T&gt;</c> does -- the
 /// wrapper is explicit in the generic parameter here, matching the sibling
 /// <c>GetCustomFieldByIdQuery</c> in CustomFieldQueries.cs.
+///
+/// <para>
+/// Wave 1 Step 1.4 (design spec, rulings D22/D23) extends this same report:
+/// <paramref name="EntityTypeKey"/> is an optional scope so an operator can
+/// ask "is entity type X safe to flip?" specifically instead of only ever
+/// seeing the whole-table picture (D22's per-entity-type pre-flight check).
+/// Omitted/null is byte-for-byte the pre-1.4 unfiltered behavior -- no
+/// existing caller of this query is affected. The report itself also grew
+/// a full Text/Number/Boolean/Date scalar-equality comparison (D23's
+/// shadow-diff check), alongside (not replacing) the pre-existing
+/// Select-label-only check.
+/// </para>
 /// </summary>
-public sealed record ReconcileEntityFieldValuesQuery : IQuery<Result<ReconciliationReport>>;
+public sealed record ReconcileEntityFieldValuesQuery(string? EntityTypeKey = null)
+    : IQuery<Result<ReconciliationReport>>;
 
 /// <summary>
 /// Result of comparing the old (CustomFieldValue) and new (EntityFieldValue)
@@ -35,4 +48,6 @@ public sealed record ReconciliationReport(
     int SelectValuesWithResolvedOptionId,
     double ValueOptionIdNonNullRate,
     int LabelRoundTripMismatches,
-    IReadOnlyList<Guid> LabelRoundTripMismatchSourceIds);
+    IReadOnlyList<Guid> LabelRoundTripMismatchSourceIds,
+    int ScalarMismatches,
+    IReadOnlyList<Guid> ScalarMismatchSourceIds);

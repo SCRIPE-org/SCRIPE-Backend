@@ -43,27 +43,48 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
             .Returns(new List<FieldVersion>());
     }
 
-    private static CustomFieldValue SourceValue(Guid id, Guid definitionId, string? valueText = null) =>
+    private static CustomFieldValue SourceValue(
+        Guid id,
+        Guid definitionId,
+        string? valueText = null,
+        string entityTypeKey = "party.person",
+        decimal? valueNumber = null,
+        bool? valueBoolean = null,
+        DateTime? valueDate = null) =>
         new()
         {
             Id = id,
             CustomFieldId = definitionId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = entityTypeKey,
             OwnerEntityId = Guid.NewGuid(),
             ValueText = valueText,
+            ValueNumber = valueNumber,
+            ValueBoolean = valueBoolean,
+            ValueDate = valueDate,
         };
 
     private static EntityFieldValue TargetValue(
-        Guid id, Guid definitionId, Guid versionId, string? valueText = null, Guid? valueOptionId = null) =>
+        Guid id,
+        Guid definitionId,
+        Guid versionId,
+        string? valueText = null,
+        Guid? valueOptionId = null,
+        string entityTypeKey = "party.person",
+        decimal? valueNumber = null,
+        bool? valueBoolean = null,
+        DateTime? valueDate = null) =>
         new()
         {
             Id = id,
             FieldDefinitionId = definitionId,
             FieldVersionId = versionId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = entityTypeKey,
             OwnerEntityId = Guid.NewGuid(),
             ValueText = valueText,
             ValueOptionId = valueOptionId,
+            ValueNumber = valueNumber,
+            ValueBoolean = valueBoolean,
+            ValueDate = valueDate,
         };
 
     private static FieldVersion Version(
@@ -381,5 +402,131 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         result.Value.FilteredSourceValueCount.Should().Be(1);
         result.Value.SelectValuesWithNonBlankSource.Should().Be(0); // correctly classified as Text, not Select
         result.Value.ValueOptionIdNonNullRate.Should().Be(1.0);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldFilterByEntityType_WhenProvided()
+    {
+        // Two entity types' worth of source/target rows seeded; requesting one
+        // entityTypeKey must only count/compare that type's rows.
+        var matchingDefinitionId = Guid.NewGuid();
+        var matchingVersionId = Guid.NewGuid();
+        var otherDefinitionId = Guid.NewGuid();
+        var otherVersionId = Guid.NewGuid();
+
+        var matchingSource = SourceValue(
+            Guid.NewGuid(), matchingDefinitionId, valueText: "v", entityTypeKey: "communication.message-template");
+        var matchingTarget = TargetValue(
+            matchingSource.Id, matchingDefinitionId, matchingVersionId, valueText: "v",
+            entityTypeKey: "communication.message-template");
+        var otherSource = SourceValue(Guid.NewGuid(), otherDefinitionId, valueText: "v", entityTypeKey: "party.person");
+        var otherTarget = TargetValue(
+            otherSource.Id, otherDefinitionId, otherVersionId, valueText: "v", entityTypeKey: "party.person");
+
+        _customFieldValues.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { matchingSource, otherSource }));
+        _entityFieldValues.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { matchingTarget, otherTarget }));
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion>
+            {
+                Version(matchingVersionId, matchingDefinitionId, CustomFieldValueType.Text),
+                Version(otherVersionId, otherDefinitionId, CustomFieldValueType.Text),
+            });
+
+        var result = await _handler.Handle(
+            new ReconcileEntityFieldValuesQuery("communication.message-template"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.FilteredSourceValueCount.Should().Be(1);
+        result.Value.TargetValueCount.Should().Be(1);
+        result.Value.RowCountParity.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReportScalarMismatch_WhenTextValueDiffersBetweenShapes()
+    {
+        var definitionId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        var sourceId = Guid.NewGuid();
+
+        // Same row id, source ValueText "old" vs target ValueText "new".
+        var source = SourceValue(sourceId, definitionId, valueText: "old");
+        var target = TargetValue(sourceId, definitionId, versionId, valueText: "new");
+
+        _customFieldValues.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
+        _entityFieldValues.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion> { Version(versionId, definitionId, CustomFieldValueType.Text) });
+
+        var result = await _handler.Handle(new ReconcileEntityFieldValuesQuery(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.ScalarMismatches.Should().Be(1);
+        result.Value.ScalarMismatchSourceIds.Should().ContainSingle().Which.Should().Be(sourceId);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReportNoScalarMismatch_WhenAllValueTypesMatchAcrossShapes()
+    {
+        // One row per value type (Text/Number/Boolean/Date/Select), source and
+        // target scalars identical -- confirms the comparison covers all 4 non-
+        // Select columns, not just the pre-existing Select label check.
+        var definitionId = Guid.NewGuid();
+        var textVersionId = Guid.NewGuid();
+        var numberVersionId = Guid.NewGuid();
+        var booleanVersionId = Guid.NewGuid();
+        var dateVersionId = Guid.NewGuid();
+        var selectVersionId = Guid.NewGuid();
+        var optionId = Guid.NewGuid();
+
+        var textId = Guid.NewGuid();
+        var numberId = Guid.NewGuid();
+        var booleanId = Guid.NewGuid();
+        var dateId = Guid.NewGuid();
+        var selectId = Guid.NewGuid();
+
+        var date = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
+        var sources = new List<CustomFieldValue>
+        {
+            SourceValue(textId, definitionId, valueText: "some text"),
+            SourceValue(numberId, definitionId, valueNumber: 42m),
+            SourceValue(booleanId, definitionId, valueBoolean: true),
+            SourceValue(dateId, definitionId, valueDate: date),
+            SourceValue(selectId, definitionId, valueText: "Medium"),
+        };
+        var targets = new List<EntityFieldValue>
+        {
+            TargetValue(textId, definitionId, textVersionId, valueText: "some text"),
+            TargetValue(numberId, definitionId, numberVersionId, valueNumber: 42m),
+            TargetValue(booleanId, definitionId, booleanVersionId, valueBoolean: true),
+            TargetValue(dateId, definitionId, dateVersionId, valueDate: date),
+            TargetValue(selectId, definitionId, selectVersionId, valueText: "Medium", valueOptionId: optionId),
+        };
+        var option = Option(optionId, selectVersionId, labelEn: "Medium");
+
+        _customFieldValues.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<CustomFieldValue>(sources));
+        _entityFieldValues.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<EntityFieldValue>(targets));
+        _fieldOptions.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<FieldOption>(new[] { option }));
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion>
+            {
+                Version(textVersionId, definitionId, CustomFieldValueType.Text),
+                Version(numberVersionId, definitionId, CustomFieldValueType.Number),
+                Version(booleanVersionId, definitionId, CustomFieldValueType.Boolean),
+                Version(dateVersionId, definitionId, CustomFieldValueType.Date),
+                Version(selectVersionId, definitionId, CustomFieldValueType.Select),
+            });
+
+        var result = await _handler.Handle(new ReconcileEntityFieldValuesQuery(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.ScalarMismatches.Should().Be(0);
     }
 }

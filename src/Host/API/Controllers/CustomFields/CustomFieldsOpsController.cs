@@ -74,14 +74,20 @@ public class CustomFieldsOpsController : ControllerBase
     /// Read-only reconciliation report comparing CustomFieldValue and
     /// EntityFieldValue (Wave 1 Step 1.3). Row-count parity is a hard
     /// pass/fail; ValueOptionId non-null rate is reported, not gated.
+    /// Wave 1 Step 1.4 (D22/D23) adds an optional <paramref name="entityTypeKey"/>
+    /// scope -- an operator's per-entity-type pre-flight check before flipping
+    /// that entity type's cutover flag -- plus a full scalar-mismatch count in
+    /// the report itself. Omitting entityTypeKey preserves the exact pre-1.4
+    /// unfiltered behavior.
     /// </summary>
     [HttpGet("reconcile-values")]
     [PermissionRequired("custom-fields.reconcile-values")]
     [ProducesResponseType(typeof(ReconciliationReport), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> ReconcileEntityFieldValues(CancellationToken ct = default)
+    public async Task<IActionResult> ReconcileEntityFieldValues(
+        [FromQuery] string? entityTypeKey = null, CancellationToken ct = default)
     {
-        var result = await _mediator.Send(new ReconcileEntityFieldValuesQuery(), ct);
+        var result = await _mediator.Send(new ReconcileEntityFieldValuesQuery(entityTypeKey), ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }

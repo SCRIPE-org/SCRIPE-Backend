@@ -8,7 +8,9 @@ namespace CustomFields.Application.Queries;
 
 /// <summary>
 /// Handler for ReconcileEntityFieldValuesQuery -- Wave 1 Step 1.3 (design
-/// spec §8, ruling D15). Read-only comparison of CustomFieldValue (old
+/// spec §8, ruling D15), extended in Wave 1 Step 1.4 (rulings D22/D23) with
+/// an optional per-entity-type scope and a full Text/Number/Boolean/Date
+/// scalar-equality comparison. Read-only comparison of CustomFieldValue (old
 /// shape) against EntityFieldValue (new shape).
 ///
 /// <para>
@@ -57,6 +59,16 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
     {
         var sourceValues = await _customFieldValues.AsNoTrackingIgnoreFilters().ToListAsync(ct);
         var targetValues = await _entityFieldValues.AsNoTrackingIgnoreFilters().ToListAsync(ct);
+
+        // Wave 1 Step 1.4 (D22): optional entity-type scope, so an operator can ask
+        // "is entity type X safe to flip?" specifically rather than only ever seeing
+        // the whole-table picture. Omitted/null preserves the exact pre-1.4 behavior.
+        if (request.EntityTypeKey is { } entityTypeKey)
+        {
+            sourceValues = sourceValues.Where(v => v.EntityTypeKey == entityTypeKey).ToList();
+            targetValues = targetValues.Where(v => v.EntityTypeKey == entityTypeKey).ToList();
+        }
+
         var targetById = targetValues.ToDictionary(v => v.Id);
 
         // Bulk-load every FieldVersion for every FieldDefinitionId referenced
@@ -101,6 +113,7 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
         var selectWithNonBlankSource = 0;
         var selectWithResolvedOptionId = 0;
         var labelMismatches = new List<Guid>();
+        var scalarMismatches = new List<Guid>();
 
         foreach (var source in sourceValues.Where(v => targetById.ContainsKey(v.Id)))
         {
@@ -114,6 +127,23 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
             var isSelect = target.ValueOptionId is not null
                 || (valueTypeByVersionId.TryGetValue(target.FieldVersionId, out var valueType)
                     && valueType == CustomFieldValueType.Select);
+
+            // Wave 1 Step 1.4 (D23): full scalar-equality shadow-diff across all 4
+            // non-Select columns -- the pre-existing Select-only label check below
+            // stays exactly as it was; Select values are compared by label, not by
+            // raw ValueText/ValueOptionId, so they're deliberately excluded here.
+            if (!isSelect)
+            {
+                var scalarsMatch = source.ValueText == target.ValueText
+                    && source.ValueNumber == target.ValueNumber
+                    && source.ValueBoolean == target.ValueBoolean
+                    && source.ValueDate == target.ValueDate;
+
+                if (!scalarsMatch)
+                {
+                    scalarMismatches.Add(source.Id);
+                }
+            }
 
             if (!isSelect || string.IsNullOrWhiteSpace(source.ValueText))
             {
@@ -149,6 +179,8 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
             SelectValuesWithResolvedOptionId: selectWithResolvedOptionId,
             ValueOptionIdNonNullRate: nonNullRate,
             LabelRoundTripMismatches: labelMismatches.Count,
-            LabelRoundTripMismatchSourceIds: labelMismatches);
+            LabelRoundTripMismatchSourceIds: labelMismatches,
+            ScalarMismatches: scalarMismatches.Count,
+            ScalarMismatchSourceIds: scalarMismatches);
     }
 }
