@@ -40,4 +40,16 @@ public interface ICustomFieldRepository : IRepository<Entity, Guid>
     Task<IReadOnlyList<Entity>> GetActiveByEntityTypeAsync(
         string entityTypeKey,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Every live (not soft-deleted) CustomField row across ALL tenants,
+    /// ordered by CreatedAt for a deterministic backfill order. Deliberately
+    /// does NOT additionally filter on IsActive — Wave 1 Step 1.2's Backfill
+    /// includes IsActive=false (deactivated, not deleted) definitions; only
+    /// IsDeleted rows are excluded (by AsNoTrackingIgnoreFilters()'s own base
+    /// behavior). IgnoreQueryFilters bypasses the tenant filter -- this is a
+    /// deliberate cross-tenant sweep, not a single-tenant read (design spec
+    /// analysis doc, ruling D6/H7).
+    /// </summary>
+    Task<IReadOnlyList<Entity>> GetAllLiveIgnoringTenantAsync(CancellationToken ct = default);
 }

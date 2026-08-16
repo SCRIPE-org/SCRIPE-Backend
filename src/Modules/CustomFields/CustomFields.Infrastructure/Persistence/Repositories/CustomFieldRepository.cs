@@ -89,4 +89,11 @@ public class CustomFieldRepository : Repository<Entity, Guid>, ICustomFieldRepos
             .ThenBy(e => e.Key)
             .ToListAsync(ct);
     }
+
+    public async Task<IReadOnlyList<Entity>> GetAllLiveIgnoringTenantAsync(CancellationToken ct = default)
+    {
+        return await AsNoTrackingIgnoreFilters()
+            .OrderBy(e => e.CreatedAt)
+            .ToListAsync(ct);
+    }
 }
