@@ -9,6 +9,7 @@ using CustomFields.Application.Helpers;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
+using Microsoft.EntityFrameworkCore;
 
 namespace CustomFields.Application.Commands;
 
@@ -29,6 +30,9 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICustomFieldsUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
+    private readonly IFieldVersionRepository _fieldVersions;
+    private readonly IFieldOptionRepository _fieldOptions;
+    private readonly IEntityFieldValueRepository _entityFieldValues;
 
     public SaveEntityCustomFieldValuesCommandHandler(
         ICustomFieldRepository definitions,
@@ -38,7 +42,10 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         ICustomFieldsUnitOfWork unitOfWork,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        IFieldVersionRepository fieldVersions,
+        IFieldOptionRepository fieldOptions,
+        IEntityFieldValueRepository entityFieldValues)
     {
         _definitions = definitions;
         _values = values;
@@ -48,6 +55,9 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
+        _fieldVersions = fieldVersions;
+        _fieldOptions = fieldOptions;
+        _entityFieldValues = entityFieldValues;
     }
 
     public async Task<Result> Handle(SaveEntityCustomFieldValuesCommand request, CancellationToken ct)
@@ -100,6 +110,22 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
                 _l["customFields.unknownKey", new { keys = string.Join(", ", unknownKeys) }]);
         }
 
+        // D13/C4: every definition SHOULD have a FieldVersion twin by now
+        // (Step 1.2's backfill, or Task 4's inline creation for anything
+        // made after Step 1.3 shipped). A definition with no twin is a
+        // narrow, expected gap -- created in the window between Step 1.2's
+        // backfill running and Task 4's Create-handler change going live --
+        // and is skipped below rather than failing the save; re-running the
+        // Step 1.2 backfill command closes such gaps retroactively.
+        var definitionIds = definitions.Select(d => d.Id).ToList();
+        var versionsByDefinitionId = (await _fieldVersions.GetByDefinitionIdsAsync(definitionIds, ct))
+            .ToDictionary(v => v.FieldDefinitionId);
+
+        var versionIds = versionsByDefinitionId.Values.Select(v => v.Id).ToList();
+        var optionsByVersionId = (await _fieldOptions.GetByVersionIdsAsync(versionIds, ct))
+            .GroupBy(o => o.FieldVersionId)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<CustomFields.Domain.Entities.FieldOption>)g.ToList());
+
         // Grouped, not a bare ToDictionary: the global tenant filter surfaces both a
         // tenant-scoped row and a global (TenantId == null) row for the same
         // CustomFieldId when both legitimately exist (same convention as
@@ -111,6 +137,18 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
         var existingByFieldId = (await _values.GetByOwnerAsync(request.EntityTypeKey, ownerId, ct))
             .GroupBy(v => v.CustomFieldId)
             .ToDictionary(g => g.Key, g => g.OrderByDescending(v => v.TenantId.HasValue).First());
+
+        // C3: joined to the OLD shape by Id, not by (tenant, definition) --
+        // EntityFieldValue.Id always equals the CustomFieldValue.Id it
+        // mirrors (this task mints it that way below; Task 6's historical
+        // backfill does the same), so a plain Id-keyed set is sufficient.
+        // Do NOT build a second GroupBy/tie-break lookup here the way
+        // existingByFieldId does above -- that pattern exists there
+        // specifically because two CustomFieldValue rows (global + tenant-
+        // scoped) can share one CustomFieldId; an EntityFieldValue.Id is a
+        // real primary key and can never collide the same way.
+        var existingEntityFieldValueIds = (await _entityFieldValues.GetByOwnerAsync(request.EntityTypeKey, ownerId, ct))
+            .ToDictionary(v => v.Id);
 
         foreach (var definition in definitions)
         {
@@ -173,9 +211,98 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
             {
                 await _values.AddAsync(row, ct);
             }
+
+            // Dual-write (design spec §8 Wave 1 Step 1.3): mirror this
+            // definition's value into EntityFieldValue in the SAME
+            // SaveChangesAsync call below -- no separate scope, no
+            // explicit transaction (Global Constraints C1/C4).
+            if (versionsByDefinitionId.TryGetValue(definition.Id, out var version))
+            {
+                var efvIsNew = !existingEntityFieldValueIds.TryGetValue(row.Id, out var efv);
+                efv ??= new CustomFields.Domain.Entities.EntityFieldValue
+                {
+                    Id = row.Id,
+                    TenantId = row.TenantId,
+                    EntityTypeKey = row.EntityTypeKey,
+                    OwnerEntityId = row.OwnerEntityId,
+                    FieldDefinitionId = definition.Id,
+                    FieldVersionId = version.Id,
+                    ConcurrencyStamp = Guid.NewGuid(), // D11: set once, never regenerated on update
+                };
+
+                efv.ValueText = null;
+                efv.ValueNumber = null;
+                efv.ValueBoolean = null;
+                efv.ValueDate = null;
+                efv.ValueOptionId = null;
+
+                if (scalar is not null)
+                {
+                    switch (definition.ValueType)
+                    {
+                        case CustomFieldValueType.Text:
+                            efv.ValueText = row.ValueText;
+                            break;
+                        case CustomFieldValueType.Number:
+                            efv.ValueNumber = row.ValueNumber;
+                            break;
+                        case CustomFieldValueType.Boolean:
+                            efv.ValueBoolean = row.ValueBoolean;
+                            break;
+                        case CustomFieldValueType.Date:
+                            efv.ValueDate = row.ValueDate;
+                            break;
+                        case CustomFieldValueType.Select:
+                            // D12: write BOTH ValueText (always) and
+                            // ValueOptionId (when a FieldOption matches) --
+                            // deliberately overrides EntityFieldValue's own
+                            // "instead of ValueText" doc comment for the
+                            // dual-write period. An unmatched label (the
+                            // field's Options were edited after Step 1.2's
+                            // backfill or this field's creation, D14) still
+                            // keeps its value instead of silently losing it.
+                            efv.ValueText = row.ValueText;
+                            if (row.ValueText is not null
+                                && optionsByVersionId.TryGetValue(version.Id, out var candidateOptions))
+                            {
+                                efv.ValueOptionId = candidateOptions
+                                    .FirstOrDefault(o => string.Equals(o.LabelEn, row.ValueText, StringComparison.Ordinal))
+                                    ?.Id;
+                            }
+                            break;
+                    }
+                }
+
+                if (efvIsNew)
+                {
+                    await _entityFieldValues.AddAsync(efv, ct);
+                }
+            }
         }
 
-        await _unitOfWork.SaveChangesAsync(ct);
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException dbEx)
+            when (dbEx.InnerException?.Message.Contains("UNIQUE", StringComparison.OrdinalIgnoreCase) == true
+               || dbEx.InnerException?.Message.Contains("duplicate", StringComparison.OrdinalIgnoreCase) == true
+               || dbEx.InnerException?.Message.Contains("unique constraint", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            // D17: two concurrent first-time saves of the same owner record
+            // can both pass the existing-row checks above and then race on
+            // SaveChangesAsync -- the loser now hits either unique index
+            // (CustomFieldValueConfiguration.cs or, since this task,
+            // EntityFieldValueConfiguration.cs) instead of an app-level
+            // pre-check. Whole-request-fails is correct here: this save is
+            // already all-or-nothing by design (one loop, one SaveChanges),
+            // so failing the whole request on a genuine concurrent-edit
+            // collision is semantically honest -- the client's view was
+            // stale and should re-fetch. Same pattern as
+            // CreateCustomFieldCommandHandler.cs's own TOCTOU catch.
+            return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("customFieldValue"));
+        }
+
         return Result.Success();
     }
 
