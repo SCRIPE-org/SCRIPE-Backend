@@ -141,13 +141,27 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
     [Fact]
     public async Task Handle_ShouldExcludeSourceValue_WhenItsDefinitionHasNoPublishedFieldVersionTwin()
     {
-        var migratedDefinitionId = Guid.NewGuid();
-        var migratedVersionId = Guid.NewGuid();
+        // Deliberately asymmetric: 2 genuinely-migrated rows + 1 orphan, not 1-and-1.
+        // A symmetric 1-migrated/1-orphan fixture can't distinguish "orphan correctly
+        // excluded" from a regression that inverts the filter's polarity entirely
+        // (e.g. definitionIdsWithPublishedVersion.Contains(...) flipped to
+        // !...Contains(...), or Status == Published swapped for Status == Draft) --
+        // both would still produce FilteredSourceValueCount == 1 / RowCountParity ==
+        // true against a 1/1 fixture. With 2 real + 1 orphan, FilteredSourceValueCount
+        // only comes out to exactly 2 if the orphan is genuinely excluded AND both real
+        // migrated values are genuinely included; a polarity inversion would either
+        // include the orphan (producing 3) or exclude a real value (producing < 2).
+        var migratedDefinitionId1 = Guid.NewGuid();
+        var migratedVersionId1 = Guid.NewGuid();
+        var migratedDefinitionId2 = Guid.NewGuid();
+        var migratedVersionId2 = Guid.NewGuid();
         var orphanDefinitionId = Guid.NewGuid();
         var orphanVersionId = Guid.NewGuid();
 
-        var migratedSource = SourceValue(Guid.NewGuid(), migratedDefinitionId, valueText: "has-twin");
-        var migratedTarget = TargetValue(migratedSource.Id, migratedDefinitionId, migratedVersionId, valueText: "has-twin");
+        var migratedSource1 = SourceValue(Guid.NewGuid(), migratedDefinitionId1, valueText: "has-twin-1");
+        var migratedTarget1 = TargetValue(migratedSource1.Id, migratedDefinitionId1, migratedVersionId1, valueText: "has-twin-1");
+        var migratedSource2 = SourceValue(Guid.NewGuid(), migratedDefinitionId2, valueText: "has-twin-2");
+        var migratedTarget2 = TargetValue(migratedSource2.Id, migratedDefinitionId2, migratedVersionId2, valueText: "has-twin-2");
         // orphanSource's definition only has a Draft version -- D15's "resolves to an
         // existing FieldDefinition" gate (Published-twin check) must exclude it from
         // the filtered set entirely, so its absence from the target side does not
@@ -155,22 +169,51 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         var orphanSource = SourceValue(Guid.NewGuid(), orphanDefinitionId, valueText: "no-twin");
 
         _customFieldValues.AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { migratedSource, orphanSource }));
+            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { migratedSource1, migratedSource2, orphanSource }));
         _entityFieldValues.AsNoTrackingIgnoreFilters()
-            .Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { migratedTarget }));
+            .Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { migratedTarget1, migratedTarget2 }));
         _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new List<FieldVersion>
             {
-                Version(migratedVersionId, migratedDefinitionId, CustomFieldValueType.Text),
+                Version(migratedVersionId1, migratedDefinitionId1, CustomFieldValueType.Text),
+                Version(migratedVersionId2, migratedDefinitionId2, CustomFieldValueType.Text),
                 Version(orphanVersionId, orphanDefinitionId, CustomFieldValueType.Text, FieldVersionStatus.Draft),
             });
 
         var result = await _handler.Handle(new ReconcileEntityFieldValuesQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.FilteredSourceValueCount.Should().Be(1); // orphanSource excluded
-        result.Value.TargetValueCount.Should().Be(1);
+        result.Value.FilteredSourceValueCount.Should().Be(2); // orphanSource excluded, both real rows included
+        result.Value.TargetValueCount.Should().Be(2);
         result.Value.RowCountParity.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldExcludeBlankOrWhitespaceOnlySourceValueText_FromSelectWithNonBlankSourceCount()
+    {
+        // The handler's own short-circuit: `!isSelect || string.IsNullOrWhiteSpace(source.ValueText)`.
+        // A Select target row whose source ValueText is blank/whitespace-only must not
+        // be counted in the SelectValuesWithNonBlankSource denominator at all -- it's a
+        // cleared value, not a genuinely-unresolved one.
+        var definitionId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        var valueId = Guid.NewGuid();
+
+        var source = SourceValue(valueId, definitionId, valueText: "   ");
+        var target = TargetValue(valueId, definitionId, versionId, valueText: "   ", valueOptionId: null);
+
+        _customFieldValues.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
+        _entityFieldValues.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion> { Version(versionId, definitionId, CustomFieldValueType.Select) });
+
+        var result = await _handler.Handle(new ReconcileEntityFieldValuesQuery(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.SelectValuesWithNonBlankSource.Should().Be(0);
+        result.Value.ValueOptionIdNonNullRate.Should().Be(1.0);
     }
 
     [Fact]
