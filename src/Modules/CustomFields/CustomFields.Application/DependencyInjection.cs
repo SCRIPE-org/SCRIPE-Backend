@@ -24,6 +24,7 @@ public static class DependencyInjection
 
         // Individual IValueTypeHandler registrations added by Tasks 2-6:
         services.AddSingleton<IValueTypeHandler, TextValueTypeHandler>();
+        services.AddSingleton<IValueTypeHandler, NumberValueTypeHandler>();
 
         return services;
     }
