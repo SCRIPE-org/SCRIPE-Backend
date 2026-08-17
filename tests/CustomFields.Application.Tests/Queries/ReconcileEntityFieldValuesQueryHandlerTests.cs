@@ -921,4 +921,108 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         // One reason per failing condition -- not just the first one found.
         result.Value.BlockingReasons.Should().HaveCount(4);
     }
+
+    // --- Fix round 1 (adversarial review): C1 and C2 -----------------------
+
+    [Fact]
+    public async Task Verdict_IsNotClean_WhenSourceAndTargetRowSetsAreCompletelyDisjoint_DespiteEqualCounts()
+    {
+        // C1 repro shape, verbatim per the reviewer: equal cardinalities, EMPTY id
+        // intersection. filteredSource.Count == targetValues.Count (2 == 2) is not
+        // the same claim as "every row round-tripped" -- the comparison loop only
+        // walks the Id INTERSECTION, so a symmetric miss (source rows never
+        // dual-written, plus an equal number of unrelated orphan target rows)
+        // cancels out and was invisible to every one of the four conditions,
+        // reporting RowCountParity: true / Verdict: Clean on data where ZERO source
+        // rows had a twin.
+        const string entityTypeKey = "party.person";
+        _entityTypes.Get(entityTypeKey)
+            .Returns(new EntityTypeItem(entityTypeKey, "Party", "Person", "شخص", "party-people"));
+
+        var tenantId = Guid.NewGuid();
+        var definitionId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+
+        // Two source rows never dual-written...
+        var missingSource1 = SourceValue(Guid.NewGuid(), definitionId, valueText: "v1", entityTypeKey: entityTypeKey);
+        missingSource1.TenantId = tenantId;
+        var missingSource2 = SourceValue(Guid.NewGuid(), definitionId, valueText: "v2", entityTypeKey: entityTypeKey);
+        missingSource2.TenantId = tenantId;
+
+        // ...and two UNRELATED orphan target rows (different ids entirely) -- same count.
+        var orphanTarget1 = TargetValue(Guid.NewGuid(), definitionId, versionId, valueText: "o1", entityTypeKey: entityTypeKey);
+        orphanTarget1.TenantId = tenantId;
+        var orphanTarget2 = TargetValue(Guid.NewGuid(), definitionId, versionId, valueText: "o2", entityTypeKey: entityTypeKey);
+        orphanTarget2.TenantId = tenantId;
+
+        _customFieldValues.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { missingSource1, missingSource2 }));
+        _entityFieldValues.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { orphanTarget1, orphanTarget2 }));
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion> { Version(versionId, definitionId, CustomFieldValueType.Text) });
+
+        var result = await _handler.Handle(
+            new ReconcileEntityFieldValuesQuery(EntityTypeKey: entityTypeKey, TenantId: tenantId), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.FilteredSourceValueCount.Should().Be(2);
+        result.Value.TargetValueCount.Should().Be(2);
+        // The load-bearing assertions: equal counts must not be read as parity, and
+        // a report built entirely from disjoint row sets must never be Clean.
+        result.Value.RowCountParity.Should().BeFalse();
+        result.Value.Verdict.Should().NotBe(DropReadinessVerdict.Clean);
+        result.Value.BlockingReasons.Should().NotBeEmpty();
+    }
+
+    [Fact]
+    public async Task Verdict_IsNotClean_WhenRequestedTenantIdMatchesNoRow_ButConsistentGlobalRowsExist()
+    {
+        // C2 repro, verbatim per the reviewer: a mistyped/nonexistent TenantId still
+        // admits every global (TenantId == null) row through the "== tenantId ||
+        // == null" filter. If those global rows are internally consistent, every one
+        // of the four conditions passes and Unfiltered > 0 purely from rows that say
+        // nothing about THIS tenant -- so the plain zero-rows emptiness check never
+        // fires either. A "perfect green" for a tenant that appears nowhere in the
+        // data -- the same bug class already guarded for EntityTypeKey.
+        const string entityTypeKey = "party.person";
+        _entityTypes.Get(entityTypeKey)
+            .Returns(new EntityTypeItem(entityTypeKey, "Party", "Person", "شخص", "party-people"));
+
+        // Matches no row anywhere -- simulates a mistyped/nonexistent tenant id.
+        var tenantIdMatchingNoRow = Guid.NewGuid();
+
+        var definitionId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        var valueId = Guid.NewGuid();
+        var ownerEntityId = Guid.NewGuid();
+
+        // Global rows only (TenantId == null) -- internally consistent, no drift.
+        var source = SourceValue(valueId, definitionId, valueText: "v", entityTypeKey: entityTypeKey);
+        source.OwnerEntityId = ownerEntityId;
+        var target = TargetValue(valueId, definitionId, versionId, valueText: "v", entityTypeKey: entityTypeKey);
+        target.OwnerEntityId = ownerEntityId;
+
+        _customFieldValues.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
+        _entityFieldValues.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion> { Version(versionId, definitionId, CustomFieldValueType.Text) });
+
+        var result = await _handler.Handle(
+            new ReconcileEntityFieldValuesQuery(EntityTypeKey: entityTypeKey, TenantId: tenantIdMatchingNoRow),
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        // Every underlying condition genuinely passes (the global rows agree with
+        // each other) -- the load-bearing assertion is that this must not read as
+        // Clean for a tenant with zero rows of its own.
+        result.Value.RowCountParity.Should().BeTrue();
+        result.Value.ScalarMismatches.Should().Be(0);
+        result.Value.SourceValuesExcludedNoDefinitionTwin.Should().Be(0);
+        result.Value.JoinKeyMismatches.Should().Be(0);
+        result.Value.Verdict.Should().Be(DropReadinessVerdict.NotAssessable);
+        result.Value.BlockingReasons.Should().NotBeEmpty();
+    }
 }

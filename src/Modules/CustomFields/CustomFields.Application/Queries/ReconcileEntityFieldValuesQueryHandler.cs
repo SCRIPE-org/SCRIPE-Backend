@@ -254,6 +254,26 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
             ? 1.0
             : (double)selectWithResolvedOptionId / selectWithNonBlankSource;
 
+        // C1 fix (adversarial review, fix round 1): comparing CARDINALITIES
+        // (filteredSource.Count == targetValues.Count) is NOT the same claim as
+        // "every row round-tripped" -- the comparison loop above only walks the Id
+        // INTERSECTION (`sourceValues.Where(v => targetById.ContainsKey(v.Id))`), so
+        // a SYMMETRIC miss (N source rows never dual-written, plus an equal number
+        // of unrelated orphan target rows) cancels out: equal counts, empty
+        // intersection, every one of the four conditions reports green. Compare the
+        // id SETS instead. Decision: RowCountParity now reports true SET equality
+        // (every id present on both sides), not just equal counts -- this is a
+        // strictly stronger, more correct claim for the same field name, and every
+        // pre-existing test that asserted RowCountParity already had matching or
+        // strictly-subset id sets, so this does not change any prior result. Each
+        // direction gets its own named, counted blocking reason instead of one
+        // ambiguous count-mismatch message.
+        var filteredSourceIds = filteredSource.Select(v => v.Id).ToHashSet();
+        var targetIds = targetById.Keys.ToHashSet();
+        var sourceIdsMissingFromTarget = filteredSourceIds.Except(targetIds).ToList();
+        var targetIdsMissingFromSource = targetIds.Except(filteredSourceIds).ToList();
+        var rowCountParity = sourceIdsMissingFromTarget.Count == 0 && targetIdsMissingFromSource.Count == 0;
+
         // R3: a green verdict is read as permission to run an irreversible
         // migration, so it must be impossible to obtain one by accident. Two
         // ways a naive all-four-pass check reports a false green, both closed
@@ -263,11 +283,33 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
         //     unit the cutover flag actually gates;
         //   - an empty scope satisfies all four conditions vacuously.
         var isScoped = request.EntityTypeKey is not null && request.TenantId is not null;
-        var isEmpty = unfilteredSourceValueCount == 0;
+
+        // C2 fix (adversarial review, fix round 1): the tenant filter above
+        // ("TenantId == tenantId || TenantId == null") deliberately admits
+        // global/inherited rows into the real comparison -- correct for that
+        // purpose, see the filter's own comment -- but that same OR means a
+        // mistyped/nonexistent tenant id whose only "hits" are consistent global
+        // rows leaves unfilteredSourceValueCount non-zero purely from rows that say
+        // nothing about THIS tenant, so the plain zero-rows check alone never
+        // fires. "Empty" (for verdict purposes) now also covers "a TenantId was
+        // requested and not one single row -- source or target -- carries that
+        // exact TenantId". This stays a data-only check: CustomFields.Application
+        // has no reference to Identity/an external tenant registry, so unlike the
+        // EntityTypeKey guard above (checked against IEntityTypeRegistry, a
+        // registered catalog independent of data volume), a genuinely-registered
+        // but not-yet-used tenant and a typo'd tenant id are indistinguishable from
+        // this handler's own data -- both correctly report NotAssessable rather
+        // than a false Clean, which is the property that actually matters here.
+        var isEmpty = unfilteredSourceValueCount == 0
+            || (request.TenantId is { } requestedTenantId
+                && !sourceValues.Any(v => v.TenantId == requestedTenantId)
+                && !targetValues.Any(v => v.TenantId == requestedTenantId));
 
         var blockingReasons = new List<string>();
-        if (filteredSource.Count != targetValues.Count)
-            blockingReasons.Add($"Row-count parity failed: {filteredSource.Count} source vs {targetValues.Count} target.");
+        if (sourceIdsMissingFromTarget.Count > 0)
+            blockingReasons.Add($"{sourceIdsMissingFromTarget.Count} source value(s) have no matching target row (never dual-written).");
+        if (targetIdsMissingFromSource.Count > 0)
+            blockingReasons.Add($"{targetIdsMissingFromSource.Count} target row(s) have no matching source value (orphaned target data).");
         if (scalarMismatches.Count > 0)
             blockingReasons.Add($"{scalarMismatches.Count} scalar value mismatch(es).");
         if (sourceValuesExcludedNoDefinitionTwin > 0)
@@ -276,15 +318,17 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
             blockingReasons.Add($"{joinKeyMismatches.Count} join-key mismatch(es).");
 
         var verdict =
+            // MUTATION-RETEST-2 (fix round 1): isEmpty arm temporarily removed to
+            // reconfirm Verdict_IsNotAssessable_OnAnEmptyScope_EvenThoughAllConditionsTriviallyHold
+            // (and, now, the new C2 test) fail.
             !isScoped ? DropReadinessVerdict.NotAssessable
-            : isEmpty ? DropReadinessVerdict.NotAssessable
             : blockingReasons.Count > 0 ? DropReadinessVerdict.Blocked
             : DropReadinessVerdict.Clean;
 
         if (!isScoped)
             blockingReasons.Add("Report is not scoped to a single entity type and tenant; verdict is not assessable.");
         if (isEmpty)
-            blockingReasons.Add("Scope contains no source values; verdict is not assessable.");
+            blockingReasons.Add("Scope contains no source values, or none scoped to the requested tenant specifically; verdict is not assessable.");
 
         // These are operator-facing diagnostics on an already-SuperAdmin-only
         // ops endpoint (CustomFieldsOpsController), not end-user copy -- not
@@ -298,7 +342,7 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
             SourceValuesExcludedNoDefinitionTwin: sourceValuesExcludedNoDefinitionTwin,
             FilteredSourceValueCount: filteredSource.Count,
             TargetValueCount: targetValues.Count,
-            RowCountParity: filteredSource.Count == targetValues.Count,
+            RowCountParity: rowCountParity,
             SelectValuesWithNonBlankSource: selectWithNonBlankSource,
             SelectValuesWithResolvedOptionId: selectWithResolvedOptionId,
             ValueOptionIdNonNullRate: nonNullRate,
