@@ -560,4 +560,57 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
         // which shape the scalar came from -- must hold under cutover too.
         result.Value[0].Options.Should().BeEquivalentTo(new[] { "Small", "Medium", "High" });
     }
+
+    [Fact]
+    public async Task Handle_ShouldReturnNullValue_NotThrow_WhenFieldsValueTypeHasNoRegisteredHandler()
+    {
+        // task-8 review Item 1: the handler must use _registry.TryGet (not Get) when
+        // projecting a stored value -- an unmapped ValueType has to degrade that one
+        // field to null, matching the deleted CustomFieldScalarExtractor's `_ => null`
+        // default arm exactly, not throw InvalidOperationException and 500 the whole
+        // request. Unreachable via any of the 5 real CustomFieldValueType members
+        // today, so this test builds a deliberately incomplete registry (Boolean's
+        // handler omitted) rather than relying on real corrupt data, mirroring
+        // ValueTypeHandlerRegistryTests.TryGet_ShouldReturnFalse_WhenNoHandlerRegisteredForType's
+        // own approach to proving the non-throwing path.
+        var gapRegistry = new ValueTypeHandlerRegistry(new IValueTypeHandler[]
+        {
+            new TextValueTypeHandler(),
+            new NumberValueTypeHandler(_l),
+            new DateValueTypeHandler(_l),
+            new SelectValueTypeHandler(_l),
+        });
+        var handler = new GetEntityCustomFieldValuesQueryHandler(
+            _definitions, _values, _entityFieldValues, _entityTypes, _existence, _currentUser, _idEncryption, _l,
+            _featureChecker, Options.Create(_cutoverOptions), new[] { _featureProvider }, gapRegistry);
+
+        var ownerId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var fieldId = Guid.NewGuid();
+        _entityTypes.Get("party.person").Returns(PartyPersonType());
+        _currentUser.HasPermission("party-people.view").Returns(true);
+        _currentUser.EffectiveTenantId.Returns(tenantId);
+        _idEncryption.TryDecrypt("encrypted-owner-id").Returns(ownerId);
+        _existence.ExistsAsync("party.person", ownerId, tenantId, Arg.Any<CancellationToken>())
+            .Returns(true);
+        _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .Returns(new List<Entity>
+            {
+                new() { Id = fieldId, EntityTypeKey = "party.person", Key = "is_active",
+                        LabelEn = "Is Active", ValueType = CustomFieldValueType.Boolean, IsActive = true },
+            });
+        _values.GetByOwnerAsync("party.person", ownerId, Arg.Any<CancellationToken>())
+            .Returns(new List<ValueEntity>
+            {
+                new() { CustomFieldId = fieldId, ValueBoolean = true },
+            });
+        _idEncryption.Encrypt(fieldId).Returns("encrypted-field-id");
+
+        var result = await handler.Handle(
+            new GetEntityCustomFieldValuesQuery("party.person", "encrypted-owner-id"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().ContainSingle();
+        result.Value[0].Value.Should().BeNull();
+    }
 }

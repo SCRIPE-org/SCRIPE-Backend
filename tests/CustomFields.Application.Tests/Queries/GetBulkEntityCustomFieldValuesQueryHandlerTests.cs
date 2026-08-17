@@ -599,4 +599,64 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandlerTests
         result.Value.Columns.Should().ContainSingle();
         result.Value.Columns[0].Options.Should().BeEquivalentTo(new[] { "Small", "Medium", "High" });
     }
+
+    [Fact]
+    public async Task Handle_ShouldReturnNullValue_NotThrow_ForEveryOwnerInTheBatch_WhenFieldsValueTypeHasNoRegisteredHandler()
+    {
+        // task-8 review Item 1 -- the bulk-specific, worse-blast-radius case: the
+        // response dictionary is only returned after the WHOLE nested owner/
+        // definition loop completes, and ValueType lives on the shared field
+        // definition (fetched once, outside the owner loop). Get() throwing on one
+        // corrupt/out-of-range persisted ValueType would discard the ENTIRE batch of
+        // up to MaxOwnerIds (100) unrelated owners, not just one field on one owner.
+        // TryGet must degrade that one field/owner cell to null instead, for EVERY
+        // owner in the batch, matching the deleted CustomFieldScalarExtractor's
+        // `_ => null` default arm. Unreachable via any of the 5 real
+        // CustomFieldValueType members today, so this test builds a deliberately
+        // incomplete registry (Boolean's handler omitted) rather than relying on real
+        // corrupt data.
+        var gapRegistry = new ValueTypeHandlerRegistry(new IValueTypeHandler[]
+        {
+            new TextValueTypeHandler(),
+            new NumberValueTypeHandler(_l),
+            new DateValueTypeHandler(_l),
+            new SelectValueTypeHandler(_l),
+        });
+        var handler = new GetBulkEntityCustomFieldValuesQueryHandler(
+            _definitions, _values, _entityFieldValues, _entityTypes, _existence, _currentUser, _idEncryption, _l,
+            _featureChecker, Options.Create(_cutoverOptions), new[] { _featureProvider }, gapRegistry);
+
+        var ownerId1 = Guid.NewGuid();
+        var ownerId2 = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var fieldId = Guid.NewGuid();
+        _entityTypes.Get("party.person").Returns(PartyPersonType());
+        _currentUser.HasPermission("party-people.view").Returns(true);
+        _currentUser.EffectiveTenantId.Returns(tenantId);
+        _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .Returns(new List<Entity>
+            {
+                new() { Id = fieldId, EntityTypeKey = "party.person", Key = "is_active",
+                        LabelEn = "Is Active", ValueType = CustomFieldValueType.Boolean, IsActive = true },
+            });
+        _idEncryption.TryDecrypt("enc-1").Returns(ownerId1);
+        _idEncryption.TryDecrypt("enc-2").Returns(ownerId2);
+        _existence.ExistsBatchAsync(
+                "party.person", Arg.Any<IReadOnlyCollection<Guid>>(), tenantId, Arg.Any<CancellationToken>())
+            .Returns(new HashSet<Guid> { ownerId1, ownerId2 });
+        _values.GetByOwnersAsync("party.person", Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<ValueEntity>
+            {
+                new() { OwnerEntityId = ownerId1, CustomFieldId = fieldId, ValueBoolean = true },
+                new() { OwnerEntityId = ownerId2, CustomFieldId = fieldId, ValueBoolean = false },
+            });
+        _idEncryption.Encrypt(fieldId).Returns("encrypted-field-id");
+
+        var result = await handler.Handle(
+            new GetBulkEntityCustomFieldValuesQuery("party.person", ["enc-1", "enc-2"]), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.ValuesByOwnerId["enc-1"]["is_active"].Should().BeNull();
+        result.Value.ValuesByOwnerId["enc-2"]["is_active"].Should().BeNull();
+    }
 }

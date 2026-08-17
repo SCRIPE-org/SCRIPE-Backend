@@ -186,22 +186,27 @@ public sealed class GetEntityCustomFieldValuesQueryHandler
         return response;
     }
 
+    // TryGet (not Get): a GET has no user input to reject on an unmapped ValueType --
+    // unlike the write side's clean 400, there's nothing here to return a Validation
+    // error for. Get() throwing InvalidOperationException would turn one corrupt/
+    // out-of-range persisted ValueType into an unhandled 500 for the whole request.
+    // Falling back to null instead reproduces CustomFieldScalarExtractor's deleted
+    // `_ => null` default arm exactly -- true zero-behavior-change, not just
+    // "faithful port that happens to change this one edge case" (task-8 review Item 1).
     private EntityCustomFieldValueResponse ToResponse(CustomField definition, CustomFieldValue? value)
     {
-        object? scalar = value is null
-            ? null
-            : _registry.Get(definition.ValueType)
-                .Project(value.ValueText, value.ValueNumber, value.ValueBoolean, value.ValueDate);
+        object? scalar = value is not null && _registry.TryGet(definition.ValueType, out var handler) && handler is not null
+            ? handler.Project(value.ValueText, value.ValueNumber, value.ValueBoolean, value.ValueDate)
+            : null;
 
         return BuildResponse(definition, scalar);
     }
 
     private EntityCustomFieldValueResponse ToResponse(CustomField definition, EntityFieldValue? value)
     {
-        object? scalar = value is null
-            ? null
-            : _registry.Get(definition.ValueType)
-                .Project(value.ValueText, value.ValueNumber, value.ValueBoolean, value.ValueDate);
+        object? scalar = value is not null && _registry.TryGet(definition.ValueType, out var handler) && handler is not null
+            ? handler.Project(value.ValueText, value.ValueNumber, value.ValueBoolean, value.ValueDate)
+            : null;
 
         return BuildResponse(definition, scalar);
     }

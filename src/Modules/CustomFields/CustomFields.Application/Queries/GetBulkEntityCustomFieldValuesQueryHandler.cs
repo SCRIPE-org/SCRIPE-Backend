@@ -243,15 +243,21 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandler
             : null,
         definition.SortOrder);
 
+    // TryGet (not Get): the response for this whole batch (up to MaxOwnerIds = 100
+    // owners) is only returned after the full nested owner/definition loop above
+    // completes. ValueType lives on the shared field definition, so Get() throwing
+    // InvalidOperationException on one corrupt/out-of-range persisted ValueType would
+    // discard every unrelated owner's data in the batch, not just the one field --
+    // strictly worse than the single-owner handler's equivalent case (task-8 review
+    // Item 1). Falling back to null instead reproduces CustomFieldScalarExtractor's
+    // deleted `_ => null` default arm exactly for that one field/owner cell.
     private object? ToScalar(CustomField definition, CustomFieldValue? value) =>
-        value is null
-            ? null
-            : _registry.Get(definition.ValueType)
-                .Project(value.ValueText, value.ValueNumber, value.ValueBoolean, value.ValueDate);
+        value is not null && _registry.TryGet(definition.ValueType, out var handler) && handler is not null
+            ? handler.Project(value.ValueText, value.ValueNumber, value.ValueBoolean, value.ValueDate)
+            : null;
 
     private object? ToScalar(CustomField definition, EntityFieldValue? value) =>
-        value is null
-            ? null
-            : _registry.Get(definition.ValueType)
-                .Project(value.ValueText, value.ValueNumber, value.ValueBoolean, value.ValueDate);
+        value is not null && _registry.TryGet(definition.ValueType, out var handler) && handler is not null
+            ? handler.Project(value.ValueText, value.ValueNumber, value.ValueBoolean, value.ValueDate)
+            : null;
 }
