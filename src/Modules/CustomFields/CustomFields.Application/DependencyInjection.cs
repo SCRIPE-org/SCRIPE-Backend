@@ -26,6 +26,7 @@ public static class DependencyInjection
         services.AddSingleton<IValueTypeHandler, TextValueTypeHandler>();
         services.AddSingleton<IValueTypeHandler, NumberValueTypeHandler>();
         services.AddSingleton<IValueTypeHandler, BooleanValueTypeHandler>();
+        services.AddSingleton<IValueTypeHandler, DateValueTypeHandler>();
 
         return services;
     }
