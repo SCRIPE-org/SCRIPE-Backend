@@ -31,6 +31,7 @@
       "required": "The '{key}' field is required.",
       "selectInvalidOption": "'{value}' is not one of the allowed options for '{key}'.",
       "numberExpected": "'{key}' expects a number.",
+      "textTooLong": "'{key}' must not exceed {max} characters.",
       "booleanExpected": "'{key}' expects a boolean.",
       "dateExpected": "'{key}' expects a date.",
       "unsupportedType": "Unsupported value type for '{key}'."

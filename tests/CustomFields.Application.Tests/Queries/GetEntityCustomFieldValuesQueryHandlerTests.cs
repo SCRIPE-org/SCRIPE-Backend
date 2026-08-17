@@ -60,7 +60,7 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
     {
         _registry = new ValueTypeHandlerRegistry(new IValueTypeHandler[]
         {
-            new TextValueTypeHandler(),
+            new TextValueTypeHandler(_l),
             new NumberValueTypeHandler(_l),
             new BooleanValueTypeHandler(_l),
             new DateValueTypeHandler(_l),
@@ -575,7 +575,7 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
         // own approach to proving the non-throwing path.
         var gapRegistry = new ValueTypeHandlerRegistry(new IValueTypeHandler[]
         {
-            new TextValueTypeHandler(),
+            new TextValueTypeHandler(_l),
             new NumberValueTypeHandler(_l),
             new DateValueTypeHandler(_l),
             new SelectValueTypeHandler(_l),

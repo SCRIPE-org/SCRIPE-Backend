@@ -49,7 +49,7 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
     {
         _registry = new ValueTypeHandlerRegistry(new IValueTypeHandler[]
         {
-            new TextValueTypeHandler(),
+            new TextValueTypeHandler(_l),
             new NumberValueTypeHandler(_l),
             new BooleanValueTypeHandler(_l),
             new DateValueTypeHandler(_l),

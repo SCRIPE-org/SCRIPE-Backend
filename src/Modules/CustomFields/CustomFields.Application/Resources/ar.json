@@ -31,6 +31,7 @@
       "required": "الحقل '{key}' مطلوب.",
       "selectInvalidOption": "'{value}' ليست ضمن الخيارات المسموح بها لـ '{key}'.",
       "numberExpected": "'{key}' يتطلب رقمًا.",
+      "textTooLong": "'{key}' يجب ألا يتجاوز {max} حرف.",
       "booleanExpected": "'{key}' يتطلب قيمة منطقية (صواب أو خطأ).",
       "dateExpected": "'{key}' يتطلب تاريخًا صحيحًا.",
       "unsupportedType": "نوع القيمة غير مدعوم لـ '{key}'."

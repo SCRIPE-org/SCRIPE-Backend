@@ -38,7 +38,7 @@ public sealed class CustomFieldOptionsOwnershipDriftTests
     private static IValueTypeHandlerRegistry BuildRegistry(ILocalizer l) =>
         new ValueTypeHandlerRegistry(new IValueTypeHandler[]
         {
-            new TextValueTypeHandler(),
+            new TextValueTypeHandler(l),
             new NumberValueTypeHandler(l),
             new BooleanValueTypeHandler(l),
             new DateValueTypeHandler(l),

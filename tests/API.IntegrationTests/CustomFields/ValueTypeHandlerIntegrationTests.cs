@@ -499,7 +499,7 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
         var localizer = new PassthroughLocalizer();
         return new ValueTypeHandlerRegistry(new IValueTypeHandler[]
         {
-            new TextValueTypeHandler(),
+            new TextValueTypeHandler(localizer),
             new NumberValueTypeHandler(localizer),
             new BooleanValueTypeHandler(localizer),
             new DateValueTypeHandler(localizer),

@@ -20,7 +20,7 @@ public static class DependencyInjection
         // Do NOT register them manually here — that declares each mapping pair
         // twice and fails startup with AFD301 (duplicate-pair) diagnostics.
 
-        // Scoped (not Singleton): 4 of these 5 handlers inject ILocalizer, which is
+        // Scoped (not Singleton): all 5 of these handlers inject ILocalizer, which is
         // registered AddScoped by LocalizationServiceCollectionExtensions
         // (Core.Infrastructure). Registering the registry/handlers as Singleton would
         // be a captive-dependency bug -- a singleton capturing a scoped ILocalizer
@@ -30,10 +30,11 @@ public static class DependencyInjection
         // lifetime, which for a multi-tenant/multi-locale app means error messages
         // could get stuck in the wrong language for every later request. Found by
         // Task 6's review, fixed here in Task 7 (Wave 2 Step 2.1) alongside this
-        // file's own rewire onto the registry. TextValueTypeHandler doesn't need
-        // ILocalizer, but stays Scoped too for consistent, unsurprising lifetimes
-        // across the set. SaveEntityCustomFieldValuesCommandHandler itself (and every
-        // other AstraFlow.Mediator request handler) is registered Scoped by
+        // file's own rewire onto the registry. TextValueTypeHandler picked up its own
+        // ILocalizer dependency in the Wave 1 closure batch (the 4000-character guard
+        // on Validate), so all five handlers now share the identical Scoped rationale.
+        // SaveEntityCustomFieldValuesCommandHandler itself (and every other
+        // AstraFlow.Mediator request handler) is registered Scoped by
         // AddAstraFlowMediator's assembly scan, so Scoped is also the correct
         // direction for a dependency it captures per request.
         services.AddScoped<IValueTypeHandlerRegistry, ValueTypeHandlerRegistry>();

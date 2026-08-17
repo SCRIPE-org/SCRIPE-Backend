@@ -62,7 +62,7 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandlerTests
     {
         _registry = new ValueTypeHandlerRegistry(new IValueTypeHandler[]
         {
-            new TextValueTypeHandler(),
+            new TextValueTypeHandler(_l),
             new NumberValueTypeHandler(_l),
             new BooleanValueTypeHandler(_l),
             new DateValueTypeHandler(_l),
@@ -617,7 +617,7 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandlerTests
         // corrupt data.
         var gapRegistry = new ValueTypeHandlerRegistry(new IValueTypeHandler[]
         {
-            new TextValueTypeHandler(),
+            new TextValueTypeHandler(_l),
             new NumberValueTypeHandler(_l),
             new DateValueTypeHandler(_l),
             new SelectValueTypeHandler(_l),

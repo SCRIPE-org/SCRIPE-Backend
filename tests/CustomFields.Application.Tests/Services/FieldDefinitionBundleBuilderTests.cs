@@ -21,7 +21,7 @@ public sealed class FieldDefinitionBundleBuilderTests
     private static readonly IValueTypeHandlerRegistry Registry = new ValueTypeHandlerRegistry(
         new IValueTypeHandler[]
         {
-            new TextValueTypeHandler(),
+            new TextValueTypeHandler(Localizer),
             new NumberValueTypeHandler(Localizer),
             new BooleanValueTypeHandler(Localizer),
             new DateValueTypeHandler(Localizer),

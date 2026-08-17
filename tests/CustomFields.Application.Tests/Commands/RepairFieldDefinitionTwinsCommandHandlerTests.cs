@@ -59,7 +59,7 @@ public sealed class RepairFieldDefinitionTwinsCommandHandlerTests
     private readonly IValueTypeHandlerRegistry _registry = new ValueTypeHandlerRegistry(
         new IValueTypeHandler[]
         {
-            new TextValueTypeHandler(),
+            new TextValueTypeHandler(Substitute.For<ILocalizer>()),
             new NumberValueTypeHandler(Substitute.For<ILocalizer>()),
             new BooleanValueTypeHandler(Substitute.For<ILocalizer>()),
             new DateValueTypeHandler(Substitute.For<ILocalizer>()),

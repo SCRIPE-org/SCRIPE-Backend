@@ -30,7 +30,7 @@ public sealed class ValueTypeHandlerDescriptorTests
         var localizer = Substitute.For<ILocalizer>();
         return new IValueTypeHandler[]
         {
-            new TextValueTypeHandler(),
+            new TextValueTypeHandler(localizer),
             new NumberValueTypeHandler(localizer),
             new BooleanValueTypeHandler(localizer),
             new DateValueTypeHandler(localizer),
