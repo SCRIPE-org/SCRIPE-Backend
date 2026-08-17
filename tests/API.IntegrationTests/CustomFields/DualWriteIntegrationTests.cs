@@ -6,6 +6,7 @@ using CustomFields.Application.Abstractions;
 using CustomFields.Application.Commands;
 using CustomFields.Application.Queries;
 using CustomFields.Application.Services;
+using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
@@ -392,7 +393,27 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
             new FieldVersionRepository(context),
             new FieldOptionRepository(context),
             new EntityFieldValueRepository(context),
+            BuildValueTypeHandlerRegistry(),
             NullLogger<SaveEntityCustomFieldValuesCommandHandler>.Instance);
+    }
+
+    /// <summary>
+    /// Real registry + real handlers (Task 7, Wave 2 Step 2.1) -- same
+    /// "construct directly, no mocks" convention as every other dependency this file
+    /// builds by hand. A single PassthroughLocalizer instance is fine to share across
+    /// the 4 handlers that need ILocalizer: it's stateless.
+    /// </summary>
+    private static IValueTypeHandlerRegistry BuildValueTypeHandlerRegistry()
+    {
+        var localizer = new PassthroughLocalizer();
+        return new ValueTypeHandlerRegistry(new IValueTypeHandler[]
+        {
+            new TextValueTypeHandler(),
+            new NumberValueTypeHandler(localizer),
+            new BooleanValueTypeHandler(localizer),
+            new DateValueTypeHandler(localizer),
+            new SelectValueTypeHandler(localizer),
+        });
     }
 
     private static BackfillEntityFieldValuesCommandHandler BuildBackfillHandler(

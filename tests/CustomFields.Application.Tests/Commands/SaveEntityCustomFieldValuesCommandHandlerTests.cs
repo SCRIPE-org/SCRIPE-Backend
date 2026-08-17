@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Commands;
+using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
@@ -31,6 +32,13 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
     private readonly IFieldVersionRepository _fieldVersions = Substitute.For<IFieldVersionRepository>();
     private readonly IFieldOptionRepository _fieldOptions = Substitute.For<IFieldOptionRepository>();
     private readonly IEntityFieldValueRepository _entityFieldValues = Substitute.For<IEntityFieldValueRepository>();
+
+    // Real registry + real handlers (not mocked): Task 7 rewires the handler onto
+    // IValueTypeHandlerRegistry, so this file's whole point is verifying the
+    // rewired handler still produces the exact same outcomes it did with the old
+    // inline switch statements. Mocking _registry.Get(...).Validate(...) would just
+    // re-assert "the handler calls what I told it to call" and defeat that purpose.
+    private readonly IValueTypeHandlerRegistry _registry;
     private readonly SaveEntityCustomFieldValuesCommandHandler _handler;
 
     private static readonly Guid TenantId = Guid.NewGuid();
@@ -39,9 +47,18 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
 
     public SaveEntityCustomFieldValuesCommandHandlerTests()
     {
+        _registry = new ValueTypeHandlerRegistry(new IValueTypeHandler[]
+        {
+            new TextValueTypeHandler(),
+            new NumberValueTypeHandler(_l),
+            new BooleanValueTypeHandler(_l),
+            new DateValueTypeHandler(_l),
+            new SelectValueTypeHandler(_l),
+        });
+
         _handler = new SaveEntityCustomFieldValuesCommandHandler(
             _definitions, _values, _entityTypes, _existence, _currentUser, _idEncryption, _unitOfWork, _l,
-            _fieldVersions, _fieldOptions, _entityFieldValues,
+            _fieldVersions, _fieldOptions, _entityFieldValues, _registry,
             NullLogger<SaveEntityCustomFieldValuesCommandHandler>.Instance);
 
         _entityTypes.Get("party.person").Returns(
@@ -469,6 +486,56 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
         result.IsSuccess.Should().BeTrue();
         await _values.Received(1).AddAsync(
             Arg.Is<ValueEntity>(v => v.ValueText == "Medium"), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>
+    /// Regression guard carried forward from Tasks 3-6's reviews (Task 7 brief item
+    /// 2): SelectValueTypeHandler.Validate(null, ...) fails on its own (no configured
+    /// option is null/blank), unlike the old inline AssignScalar switch, whose Select
+    /// case was only ever reached from inside an `if (scalar is not null)` guard --
+    /// a null/omitted scalar short-circuited to "clear the row" before the switch
+    /// ever ran. The rewire onto IValueTypeHandler MUST reproduce that short-circuit
+    /// via handler.IsEmpty(scalar) gating Validate, or clearing an optional Select
+    /// value regresses from "succeeds, row cleared" to "fails: not one of the
+    /// allowed options".
+    /// </summary>
+    [Fact]
+    public async Task Handle_ShouldClearExistingSelectValue_WhenFieldOmittedAndNotRequired()
+    {
+        var existing = new ValueEntity { Id = Guid.NewGuid(), CustomFieldId = FieldId, ValueText = "Medium" };
+        _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .Returns(new List<Entity> { SelectField(required: false) });
+        _values.GetByOwnerAsync("party.person", OwnerId, Arg.Any<CancellationToken>())
+            .Returns(new List<ValueEntity> { existing });
+
+        var result = await _handler.Handle(Command(new()), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        existing.ValueText.Should().BeNull();
+        await _values.DidNotReceive().AddAsync(Arg.Any<ValueEntity>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>
+    /// Same regression guard as the omission case above, but for an explicit
+    /// JSON/CLR null submitted for the key rather than the key being absent from the
+    /// body entirely -- both paths land on a null `scalar` and must both clear
+    /// successfully rather than hit SelectValueTypeHandler.Validate(null, ...).
+    /// </summary>
+    [Fact]
+    public async Task Handle_ShouldClearExistingSelectValue_WhenExplicitNullSubmittedAndNotRequired()
+    {
+        var existing = new ValueEntity { Id = Guid.NewGuid(), CustomFieldId = FieldId, ValueText = "Medium" };
+        _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .Returns(new List<Entity> { SelectField(required: false) });
+        _values.GetByOwnerAsync("party.person", OwnerId, Arg.Any<CancellationToken>())
+            .Returns(new List<ValueEntity> { existing });
+
+        var result = await _handler.Handle(
+            Command(new() { ["size"] = null }), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        existing.ValueText.Should().BeNull();
+        await _values.DidNotReceive().AddAsync(Arg.Any<ValueEntity>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

@@ -1,11 +1,9 @@
-using System.Globalization;
-using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
 using CustomFields.Application.Abstractions;
-using CustomFields.Application.Helpers;
+using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
@@ -34,6 +32,7 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
     private readonly IFieldVersionRepository _fieldVersions;
     private readonly IFieldOptionRepository _fieldOptions;
     private readonly IEntityFieldValueRepository _entityFieldValues;
+    private readonly IValueTypeHandlerRegistry _registry;
     private readonly ILogger<SaveEntityCustomFieldValuesCommandHandler> _logger;
 
     public SaveEntityCustomFieldValuesCommandHandler(
@@ -48,6 +47,7 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
         IFieldVersionRepository fieldVersions,
         IFieldOptionRepository fieldOptions,
         IEntityFieldValueRepository entityFieldValues,
+        IValueTypeHandlerRegistry registry,
         ILogger<SaveEntityCustomFieldValuesCommandHandler> logger)
     {
         _definitions = definitions;
@@ -61,6 +61,7 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
         _fieldVersions = fieldVersions;
         _fieldOptions = fieldOptions;
         _entityFieldValues = entityFieldValues;
+        _registry = registry;
         _logger = logger;
     }
 
@@ -169,17 +170,19 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
 
         foreach (var definition in definitions)
         {
+            var handler = _registry.Get(definition.ValueType);
+
             var hasIncomingValue = request.Values.TryGetValue(definition.Key, out var raw);
             object? scalar = null;
             if (hasIncomingValue)
             {
-                var (extracted, wasExtractable) = ExtractScalar(raw);
+                var (extracted, wasExtractable) = handler.Parse(raw);
                 if (!wasExtractable)
                 {
                     // The body's JSON shape for this key can't be a scalar (e.g. an
                     // array or object), or a JSON number couldn't be represented as
                     // decimal (out of range) -- reject cleanly instead of letting
-                    // ExtractScalar throw into the caller.
+                    // Parse throw into the caller.
                     return Error.Validation(
                         ErrorCodes.InvalidFormat,
                         _l["customFields.values.unsupportedType", new { key = definition.Key }]);
@@ -193,7 +196,7 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
             // skip-check first would `continue` straight past this check for that
             // exact case, silently accepting an incomplete submission (D6, full
             // replace: omission of a required field is itself the violation).
-            if (definition.IsRequired && IsBlank(scalar))
+            if (definition.IsRequired && handler.IsEmpty(scalar))
             {
                 return Error.Validation(
                     ErrorCodes.Required,
@@ -218,11 +221,36 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
                 CustomFieldId = definition.Id,
             };
 
-            var validationError = AssignScalar(row, definition, scalar);
-            if (validationError is not null)
+            // IsEmpty MUST gate Validate, not just the required check above: an
+            // optional field cleared by omission or explicit null/blank still has
+            // `scalar` blank here, and (unlike the old inline switch, whose Select
+            // case was only ever reached from inside an `if (scalar is not null)`
+            // guard) IValueTypeHandler.Validate is not itself null-safe for every
+            // type -- SelectValueTypeHandler.Validate(null, ...) fails validation
+            // (no configured option is null/blank), and Number/Boolean/Date's
+            // TryToXxx(null, ...) helpers likewise fail their pattern match on a
+            // null scalar. Skipping Validate here and leaving validatedScalar null
+            // reproduces AssignScalar's old `if (scalar is null) return null;`
+            // short-circuit -- handler.Write(null, ...) below then nulls all 4
+            // shared columns exactly like AssignScalar's unconditional top-of-method
+            // nulling did.
+            object? validatedScalar = null;
+            if (!handler.IsEmpty(scalar))
             {
-                return validationError;
+                var validated = handler.Validate(scalar, definition);
+                if (validated.IsFailure)
+                {
+                    return validated.Error;
+                }
+                validatedScalar = validated.Value;
             }
+
+            handler.Write(
+                validatedScalar,
+                v => row.ValueText = v,
+                v => row.ValueNumber = v,
+                v => row.ValueBoolean = v,
+                v => row.ValueDate = v);
 
             if (isNewRow)
             {
@@ -247,53 +275,37 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
                     ConcurrencyStamp = Guid.NewGuid(), // D11: set once, never regenerated on update
                 };
 
-                efv.ValueText = null;
-                efv.ValueNumber = null;
-                efv.ValueBoolean = null;
-                efv.ValueDate = null;
+                // Reuses the SAME validatedScalar computed above (gated by
+                // handler.IsEmpty, never re-validated here) -- mirrors the
+                // pre-port code's own behavior of copying row.ValueXxx onto
+                // efv.ValueXxx rather than re-running validation a second time.
+                handler.Write(
+                    validatedScalar,
+                    v => efv.ValueText = v,
+                    v => efv.ValueNumber = v,
+                    v => efv.ValueBoolean = v,
+                    v => efv.ValueDate = v);
                 efv.ValueOptionId = null;
 
-                if (scalar is not null)
+                // Select's ValueOptionId resolution is intentionally NOT part of
+                // IValueTypeHandler.Write: Write only knows the 4 shared scalar
+                // columns, not EntityFieldValue's Select-specific ValueOptionId
+                // column, which no other CustomFieldValueType has. Preserved here,
+                // handler-external and unchanged from the pre-port version (Task 6's
+                // own scoping decision; Task 7 brief Step 5).
+                if (definition.ValueType == CustomFieldValueType.Select
+                    && row.ValueText is not null
+                    && optionsByVersionId.TryGetValue(version.Id, out var candidateOptions))
                 {
-                    switch (definition.ValueType)
-                    {
-                        case CustomFieldValueType.Text:
-                            efv.ValueText = row.ValueText;
-                            break;
-                        case CustomFieldValueType.Number:
-                            efv.ValueNumber = row.ValueNumber;
-                            break;
-                        case CustomFieldValueType.Boolean:
-                            efv.ValueBoolean = row.ValueBoolean;
-                            break;
-                        case CustomFieldValueType.Date:
-                            efv.ValueDate = row.ValueDate;
-                            break;
-                        case CustomFieldValueType.Select:
-                            // D12: write BOTH ValueText (always) and
-                            // ValueOptionId (when a FieldOption matches) --
-                            // deliberately overrides EntityFieldValue's own
-                            // "instead of ValueText" doc comment for the
-                            // dual-write period. An unmatched label (the
-                            // field's Options were edited after Step 1.2's
-                            // backfill or this field's creation, D14) still
-                            // keeps its value instead of silently losing it.
-                            efv.ValueText = row.ValueText;
-                            if (row.ValueText is not null
-                                && optionsByVersionId.TryGetValue(version.Id, out var candidateOptions))
-                            {
-                                // Duplicate LabelEn across two options of the same version is
-                                // legal (positional keys, not label-derived) -- ordering by
-                                // SortOrder before FirstOrDefault makes the match deterministic
-                                // (lowest SortOrder / display order wins) instead of depending on
-                                // GetByVersionIdsAsync's unspecified row order.
-                                efv.ValueOptionId = candidateOptions
-                                    .OrderBy(o => o.SortOrder)
-                                    .FirstOrDefault(o => string.Equals(o.LabelEn, row.ValueText, StringComparison.Ordinal))
-                                    ?.Id;
-                            }
-                            break;
-                    }
+                    // Duplicate LabelEn across two options of the same version is
+                    // legal (positional keys, not label-derived) -- ordering by
+                    // SortOrder before FirstOrDefault makes the match deterministic
+                    // (lowest SortOrder / display order wins) instead of depending on
+                    // GetByVersionIdsAsync's unspecified row order.
+                    efv.ValueOptionId = candidateOptions
+                        .OrderBy(o => o.SortOrder)
+                        .FirstOrDefault(o => string.Equals(o.LabelEn, row.ValueText, StringComparison.Ordinal))
+                        ?.Id;
                 }
 
                 if (efvIsNew)
@@ -340,177 +352,4 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
 
         return Result.Success();
     }
-
-    /// <summary>
-    /// Instance method (not static, unlike the brief) so it can reach `_l` -- same
-    /// shape as CreateCustomFieldCommandHandler.ValidateOptions, this module's
-    /// established convention for localizing per-field validation failures instead
-    /// of raw C# string interpolation.
-    /// </summary>
-    private Error? AssignScalar(CustomFieldValue row, CustomField definition, object? scalar)
-    {
-        row.ValueText = null;
-        row.ValueNumber = null;
-        row.ValueBoolean = null;
-        row.ValueDate = null;
-
-        if (scalar is null)
-        {
-            return null;
-        }
-
-        switch (definition.ValueType)
-        {
-            case CustomFieldValueType.Text:
-                row.ValueText = scalar.ToString();
-                return null;
-
-            case CustomFieldValueType.Select:
-                // Trimmed before comparison: stored options are already trimmed by
-                // CustomFieldOptionsParser.ParseOptions (TrimEntries), but the
-                // submitted value wasn't, so " Medium" failed against a stored
-                // "Medium" (design doc W0-4/GAP 2). Comparison stays ordinal
-                // (case-sensitive) deliberately: options are literal display
-                // strings the tenant controls, and two options differing only by
-                // case ("Medium"/"medium") are a legitimate distinct pair --
-                // silently folding case here would make them collide.
-                var text = scalar.ToString()?.Trim();
-                var allowed = CustomFieldOptionsParser.ParseOptions(definition.Options);
-                if (!allowed.Contains(text, StringComparer.Ordinal))
-                {
-                    return Error.Validation(
-                        ErrorCodes.InvalidFormat,
-                        _l["customFields.values.selectInvalidOption", new { value = text, key = definition.Key }]);
-                }
-                row.ValueText = text;
-                return null;
-
-            case CustomFieldValueType.Number:
-                if (!TryToDecimal(scalar, out var number))
-                {
-                    return Error.Validation(
-                        ErrorCodes.InvalidFormat,
-                        _l["customFields.values.numberExpected", new { key = definition.Key }]);
-                }
-                row.ValueNumber = number;
-                return null;
-
-            case CustomFieldValueType.Boolean:
-                if (!TryToBoolean(scalar, out var boolean))
-                {
-                    return Error.Validation(
-                        ErrorCodes.InvalidFormat,
-                        _l["customFields.values.booleanExpected", new { key = definition.Key }]);
-                }
-                row.ValueBoolean = boolean;
-                return null;
-
-            case CustomFieldValueType.Date:
-                if (!TryToDate(scalar, out var date))
-                {
-                    return Error.Validation(
-                        ErrorCodes.InvalidFormat,
-                        _l["customFields.values.dateExpected", new { key = definition.Key }]);
-                }
-                row.ValueDate = DateTime.SpecifyKind(date, DateTimeKind.Utc);
-                return null;
-
-            default:
-                // Unreachable via any defined CustomFieldValueType member (every enum
-                // value has an explicit case above) -- defensive-only guard against a
-                // corrupt/out-of-range stored ValueType. Localized like every other
-                // branch here (review finding: this was the one branch the original
-                // six-key localization correction missed).
-                return Error.Validation(
-                    ErrorCodes.InvalidFormat,
-                    _l["customFields.values.unsupportedType", new { key = definition.Key }]);
-        }
-    }
-
-    /// <summary>
-    /// Unwraps a raw CLR value or System.Text.Json.JsonElement to a plain scalar.
-    /// Returns WasExtractable = false (never throws) when the JSON shape can't be a
-    /// scalar (array/object/other) or a JSON number can't be represented as decimal
-    /// (out of range) -- the caller turns that into a clean Error.Validation instead
-    /// of an unhandled exception reaching the global exception handler.
-    /// </summary>
-    private static (object? Scalar, bool WasExtractable) ExtractScalar(object? raw)
-    {
-        if (raw is null)
-        {
-            return (null, true);
-        }
-
-        if (raw is JsonElement element)
-        {
-            switch (element.ValueKind)
-            {
-                case JsonValueKind.Null:
-                case JsonValueKind.Undefined:
-                    return (null, true);
-                case JsonValueKind.String:
-                    return (element.GetString(), true);
-                case JsonValueKind.Number:
-                    // TryGetDecimal (not GetDecimal) so a JSON number outside
-                    // decimal's range fails cleanly instead of throwing
-                    // OverflowException/FormatException.
-                    return element.TryGetDecimal(out var number) ? (number, true) : (null, false);
-                case JsonValueKind.True:
-                    return (true, true);
-                case JsonValueKind.False:
-                    return (false, true);
-                default:
-                    // Array/Object (or any other JsonValueKind) can't be a scalar
-                    // custom-field value.
-                    return (null, false);
-            }
-        }
-
-        return (raw, true);
-    }
-
-    private static bool TryToDecimal(object scalar, out decimal value)
-    {
-        switch (scalar)
-        {
-            case decimal d: value = d; return true;
-            case double db: value = (decimal)db; return true;
-            case int i: value = i; return true;
-            case string s when decimal.TryParse(s, NumberStyles.Any, CultureInfo.InvariantCulture, out var parsed):
-                value = parsed; return true;
-            default: value = default; return false;
-        }
-    }
-
-    private static bool TryToBoolean(object scalar, out bool value)
-    {
-        switch (scalar)
-        {
-            case bool b: value = b; return true;
-            case string s when bool.TryParse(s, out var parsed): value = parsed; return true;
-            default: value = default; return false;
-        }
-    }
-
-    private static bool TryToDate(object scalar, out DateTime value)
-    {
-        switch (scalar)
-        {
-            case DateTime dt: value = dt; return true;
-            case string s when DateTime.TryParse(
-                s, CultureInfo.InvariantCulture,
-                DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var parsed):
-                value = parsed; return true;
-            default: value = default; return false;
-        }
-    }
-
-    /// <summary>
-    /// True for null and for a string that is empty or all-whitespace. A required
-    /// Text/Select field submitted as "" or "   " is not a value -- without this,
-    /// scalar is null alone let an empty string satisfy a required field (see
-    /// design doc W0-4).
-    /// </summary>
-    private static bool IsBlank(object? scalar) =>
-        scalar is null || (scalar is string s && string.IsNullOrWhiteSpace(s));
 }
