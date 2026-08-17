@@ -702,4 +702,223 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         result.Value.TargetValueCount.Should().Be(2);
         result.Value.RowCountParity.Should().BeTrue();
     }
+
+    // --- Task 4: DropReadinessVerdict / BlockingReasons -------------------
+    //
+    // R3: a green (Clean) verdict is read by an operator as permission to run
+    // an irreversible DROP COLUMN migration. Cases below (especially the
+    // unscoped and empty-scope ones) are the load-bearing guards that make a
+    // false-green impossible -- see this handler's own R3 comment above the
+    // ReconciliationReport construction site.
+
+    [Fact]
+    public async Task Verdict_IsClean_WhenAllConditionsMetOnAScopedNonEmptyReport()
+    {
+        const string entityTypeKey = "party.person";
+        _entityTypes.Get(entityTypeKey)
+            .Returns(new EntityTypeItem(entityTypeKey, "Party", "Person", "شخص", "party-people"));
+
+        var tenantId = Guid.NewGuid();
+        var definitionId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        var valueId = Guid.NewGuid();
+        var ownerEntityId = Guid.NewGuid();
+
+        var source = SourceValue(valueId, definitionId, valueText: "v", entityTypeKey: entityTypeKey);
+        source.TenantId = tenantId;
+        source.OwnerEntityId = ownerEntityId;
+        var target = TargetValue(valueId, definitionId, versionId, valueText: "v", entityTypeKey: entityTypeKey);
+        target.TenantId = tenantId;
+        target.OwnerEntityId = ownerEntityId;
+
+        _customFieldValues.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
+        _entityFieldValues.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion> { Version(versionId, definitionId, CustomFieldValueType.Text) });
+
+        var result = await _handler.Handle(
+            new ReconcileEntityFieldValuesQuery(EntityTypeKey: entityTypeKey, TenantId: tenantId), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.RowCountParity.Should().BeTrue();
+        result.Value.ScalarMismatches.Should().Be(0);
+        result.Value.SourceValuesExcludedNoDefinitionTwin.Should().Be(0);
+        result.Value.JoinKeyMismatches.Should().Be(0);
+        result.Value.Verdict.Should().Be(DropReadinessVerdict.Clean);
+        result.Value.BlockingReasons.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Verdict_IsBlocked_AndNamesTheFailingCondition_WhenScalarMismatchesExist()
+    {
+        const string entityTypeKey = "party.person";
+        _entityTypes.Get(entityTypeKey)
+            .Returns(new EntityTypeItem(entityTypeKey, "Party", "Person", "شخص", "party-people"));
+
+        var tenantId = Guid.NewGuid();
+        var definitionId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        var valueId = Guid.NewGuid();
+        var ownerEntityId = Guid.NewGuid();
+
+        // Otherwise identical to the Clean case above -- only ValueText drifts.
+        var source = SourceValue(valueId, definitionId, valueText: "old", entityTypeKey: entityTypeKey);
+        source.TenantId = tenantId;
+        source.OwnerEntityId = ownerEntityId;
+        var target = TargetValue(valueId, definitionId, versionId, valueText: "new", entityTypeKey: entityTypeKey);
+        target.TenantId = tenantId;
+        target.OwnerEntityId = ownerEntityId;
+
+        _customFieldValues.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
+        _entityFieldValues.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion> { Version(versionId, definitionId, CustomFieldValueType.Text) });
+
+        var result = await _handler.Handle(
+            new ReconcileEntityFieldValuesQuery(EntityTypeKey: entityTypeKey, TenantId: tenantId), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.ScalarMismatches.Should().Be(1);
+        result.Value.Verdict.Should().Be(DropReadinessVerdict.Blocked);
+        result.Value.BlockingReasons.Should().Contain(r => r.Contains("scalar", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task Verdict_IsNotAssessable_OnAnUnscopedReport_EvenWhenEveryConditionPasses()
+    {
+        // Identical underlying data to the Clean case -- every one of the four
+        // conditions genuinely passes. The only difference is the query itself
+        // carries neither EntityTypeKey nor TenantId. A naive all-four-pass
+        // check would report Clean here; that is exactly the false-green R3
+        // exists to prevent, because this report aggregates every entity type
+        // and every tenant and proves nothing about any one of them.
+        var definitionId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        var valueId = Guid.NewGuid();
+        var ownerEntityId = Guid.NewGuid();
+
+        var source = SourceValue(valueId, definitionId, valueText: "v");
+        source.OwnerEntityId = ownerEntityId;
+        var target = TargetValue(valueId, definitionId, versionId, valueText: "v");
+        target.OwnerEntityId = ownerEntityId;
+
+        _customFieldValues.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
+        _entityFieldValues.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion> { Version(versionId, definitionId, CustomFieldValueType.Text) });
+
+        var result = await _handler.Handle(new ReconcileEntityFieldValuesQuery(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.RowCountParity.Should().BeTrue();
+        result.Value.ScalarMismatches.Should().Be(0);
+        result.Value.SourceValuesExcludedNoDefinitionTwin.Should().Be(0);
+        result.Value.JoinKeyMismatches.Should().Be(0);
+        result.Value.Verdict.Should().Be(DropReadinessVerdict.NotAssessable);
+        result.Value.BlockingReasons.Should().NotBeEmpty();
+    }
+
+    [Fact]
+    public async Task Verdict_IsNotAssessable_OnAnEmptyScope_EvenThoughAllConditionsTriviallyHold()
+    {
+        // Scoped to a single entity type AND tenant, but the scope contains zero
+        // source rows -- the constructor's default empty-list repository setup
+        // already covers this; no override needed beyond the entity-type lookup.
+        // All four conditions hold vacuously (0 == 0, 0 mismatches of nothing),
+        // which is exactly why this case must be forced to NotAssessable rather
+        // than trusted as a real Clean result.
+        const string entityTypeKey = "party.person";
+        _entityTypes.Get(entityTypeKey)
+            .Returns(new EntityTypeItem(entityTypeKey, "Party", "Person", "شخص", "party-people"));
+
+        var tenantId = Guid.NewGuid();
+
+        var result = await _handler.Handle(
+            new ReconcileEntityFieldValuesQuery(EntityTypeKey: entityTypeKey, TenantId: tenantId), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.UnfilteredSourceValueCount.Should().Be(0);
+        result.Value.RowCountParity.Should().BeTrue();
+        result.Value.ScalarMismatches.Should().Be(0);
+        result.Value.SourceValuesExcludedNoDefinitionTwin.Should().Be(0);
+        result.Value.JoinKeyMismatches.Should().Be(0);
+        result.Value.Verdict.Should().Be(DropReadinessVerdict.NotAssessable);
+        result.Value.BlockingReasons.Should().NotBeEmpty();
+    }
+
+    [Fact]
+    public async Task BlockingReasons_ListsEveryFailingCondition_NotOnlyTheFirst()
+    {
+        const string entityTypeKey = "party.person";
+        _entityTypes.Get(entityTypeKey)
+            .Returns(new EntityTypeItem(entityTypeKey, "Party", "Person", "شخص", "party-people"));
+
+        var tenantId = Guid.NewGuid();
+        var goodDefinitionId = Guid.NewGuid();
+        var goodVersionId = Guid.NewGuid();
+        var orphanDefinitionId = Guid.NewGuid();
+        var orphanVersionId = Guid.NewGuid();
+
+        // 1. Source with no matching target row at all -- drives row-count parity
+        //    to fail (filtered source outnumbers target).
+        var noTargetSource = SourceValue(Guid.NewGuid(), goodDefinitionId, valueText: "v", entityTypeKey: entityTypeKey);
+        noTargetSource.TenantId = tenantId;
+
+        // 2. Matching pair, join keys agree (OwnerEntityId synced), scalar values
+        //    differ -- drives the scalar-mismatch condition.
+        var scalarOwnerId = Guid.NewGuid();
+        var scalarValueId = Guid.NewGuid();
+        var scalarMismatchSource = SourceValue(scalarValueId, goodDefinitionId, valueText: "old", entityTypeKey: entityTypeKey);
+        scalarMismatchSource.TenantId = tenantId;
+        scalarMismatchSource.OwnerEntityId = scalarOwnerId;
+        var scalarMismatchTarget = TargetValue(scalarValueId, goodDefinitionId, goodVersionId, valueText: "new", entityTypeKey: entityTypeKey);
+        scalarMismatchTarget.TenantId = tenantId;
+        scalarMismatchTarget.OwnerEntityId = scalarOwnerId;
+
+        // 3. Source whose definition only has a Draft version -- drives the
+        //    no-definition-twin exclusion condition.
+        var orphanSource = SourceValue(Guid.NewGuid(), orphanDefinitionId, valueText: "v", entityTypeKey: entityTypeKey);
+        orphanSource.TenantId = tenantId;
+
+        // 4. Matching pair, scalar values agree, OwnerEntityId left as its own
+        //    independently-generated value (helper default) -- drives the
+        //    join-key-mismatch condition without touching the scoping keys
+        //    (EntityTypeKey/TenantId), which would otherwise just filter the
+        //    row out instead of surfacing it as a mismatch.
+        var joinKeyValueId = Guid.NewGuid();
+        var joinKeyMismatchSource = SourceValue(joinKeyValueId, goodDefinitionId, valueText: "same", entityTypeKey: entityTypeKey);
+        joinKeyMismatchSource.TenantId = tenantId;
+        var joinKeyMismatchTarget = TargetValue(joinKeyValueId, goodDefinitionId, goodVersionId, valueText: "same", entityTypeKey: entityTypeKey);
+        joinKeyMismatchTarget.TenantId = tenantId;
+
+        _customFieldValues.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<CustomFieldValue>(
+                new[] { noTargetSource, scalarMismatchSource, orphanSource, joinKeyMismatchSource }));
+        _entityFieldValues.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { scalarMismatchTarget, joinKeyMismatchTarget }));
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion>
+            {
+                Version(goodVersionId, goodDefinitionId, CustomFieldValueType.Text),
+                Version(orphanVersionId, orphanDefinitionId, CustomFieldValueType.Text, FieldVersionStatus.Draft),
+            });
+
+        var result = await _handler.Handle(
+            new ReconcileEntityFieldValuesQuery(EntityTypeKey: entityTypeKey, TenantId: tenantId), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.RowCountParity.Should().BeFalse();
+        result.Value.ScalarMismatches.Should().Be(1);
+        result.Value.SourceValuesExcludedNoDefinitionTwin.Should().Be(1);
+        result.Value.JoinKeyMismatches.Should().Be(1);
+        result.Value.Verdict.Should().Be(DropReadinessVerdict.Blocked);
+        // One reason per failing condition -- not just the first one found.
+        result.Value.BlockingReasons.Should().HaveCount(4);
+    }
 }

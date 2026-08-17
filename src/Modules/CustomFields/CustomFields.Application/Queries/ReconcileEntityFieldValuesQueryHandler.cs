@@ -254,6 +254,45 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
             ? 1.0
             : (double)selectWithResolvedOptionId / selectWithNonBlankSource;
 
+        // R3: a green verdict is read as permission to run an irreversible
+        // migration, so it must be impossible to obtain one by accident. Two
+        // ways a naive all-four-pass check reports a false green, both closed
+        // here:
+        //   - an unscoped report aggregates every entity type and every
+        //     tenant, and proves nothing about the per-tenant-per-entity-type
+        //     unit the cutover flag actually gates;
+        //   - an empty scope satisfies all four conditions vacuously.
+        var isScoped = request.EntityTypeKey is not null && request.TenantId is not null;
+        var isEmpty = unfilteredSourceValueCount == 0;
+
+        var blockingReasons = new List<string>();
+        if (filteredSource.Count != targetValues.Count)
+            blockingReasons.Add($"Row-count parity failed: {filteredSource.Count} source vs {targetValues.Count} target.");
+        if (scalarMismatches.Count > 0)
+            blockingReasons.Add($"{scalarMismatches.Count} scalar value mismatch(es).");
+        if (sourceValuesExcludedNoDefinitionTwin > 0)
+            blockingReasons.Add($"{sourceValuesExcludedNoDefinitionTwin} source value(s) have no definition twin.");
+        if (joinKeyMismatches.Count > 0)
+            blockingReasons.Add($"{joinKeyMismatches.Count} join-key mismatch(es).");
+
+        var verdict =
+            !isScoped ? DropReadinessVerdict.NotAssessable
+            : isEmpty ? DropReadinessVerdict.NotAssessable
+            : blockingReasons.Count > 0 ? DropReadinessVerdict.Blocked
+            : DropReadinessVerdict.Clean;
+
+        if (!isScoped)
+            blockingReasons.Add("Report is not scoped to a single entity type and tenant; verdict is not assessable.");
+        if (isEmpty)
+            blockingReasons.Add("Scope contains no source values; verdict is not assessable.");
+
+        // These are operator-facing diagnostics on an already-SuperAdmin-only
+        // ops endpoint (CustomFieldsOpsController), not end-user copy -- not
+        // routed through ILocalizer. Confirmed against the neighbouring ops
+        // handlers' own diagnostic-string fields (BackfillValueFailureDetail.
+        // ErrorMessage, RepairFailureDetail.ErrorMessage): both are populated
+        // from raw ex.GetBaseException().Message, never through ILocalizer,
+        // so this follows the same convention.
         return new ReconciliationReport(
             UnfilteredSourceValueCount: unfilteredSourceValueCount,
             SourceValuesExcludedNoDefinitionTwin: sourceValuesExcludedNoDefinitionTwin,
@@ -268,6 +307,8 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
             ScalarMismatches: scalarMismatches.Count,
             ScalarMismatchSourceIds: scalarMismatches,
             JoinKeyMismatches: joinKeyMismatches.Count,
-            JoinKeyMismatchSourceIds: joinKeyMismatches);
+            JoinKeyMismatchSourceIds: joinKeyMismatches,
+            Verdict: verdict,
+            BlockingReasons: blockingReasons);
     }
 }

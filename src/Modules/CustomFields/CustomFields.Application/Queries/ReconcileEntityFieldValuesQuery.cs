@@ -44,6 +44,24 @@ public sealed record ReconcileEntityFieldValuesQuery(string? EntityTypeKey = nul
     : IQuery<Result<ReconciliationReport>>;
 
 /// <summary>
+/// Whether the scope this report covers is safe to advance toward dropping the
+/// legacy columns. Deliberately three-valued: a two-valued bool would report
+/// green on an unscoped or empty report, and a green verdict is read as
+/// permission to run an irreversible destructive migration.
+/// </summary>
+public enum DropReadinessVerdict
+{
+    /// <summary>The report's scope is too broad or too empty for the verdict to mean anything. Never treat as green.</summary>
+    NotAssessable = 0,
+
+    /// <summary>At least one drop-readiness condition failed. See BlockingReasons.</summary>
+    Blocked = 1,
+
+    /// <summary>Every condition passed, on a scope that is both narrowed and non-empty.</summary>
+    Clean = 2,
+}
+
+/// <summary>
 /// Result of comparing the old (CustomFieldValue) and new (EntityFieldValue)
 /// value shapes. See ReconcileEntityFieldValuesQueryHandler for exactly how
 /// each figure is computed.
@@ -62,4 +80,11 @@ public sealed record ReconciliationReport(
     int ScalarMismatches,
     IReadOnlyList<Guid> ScalarMismatchSourceIds,
     int JoinKeyMismatches,
-    IReadOnlyList<Guid> JoinKeyMismatchSourceIds);
+    IReadOnlyList<Guid> JoinKeyMismatchSourceIds,
+    // Wave 1 Step 1.3 closure (Task 4): the interpretation layer over the four
+    // conditions above. Clean is a statement about THIS SCOPE ONLY -- it is
+    // never a system-wide green light, and an unscoped or empty report can
+    // never produce it (see DropReadinessVerdict's own doc comment and R3 in
+    // reports/SCRIPE_CustomFields_Wave1_Closure_Feasibility_Ruling.md).
+    DropReadinessVerdict Verdict,
+    IReadOnlyList<string> BlockingReasons);
