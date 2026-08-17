@@ -48,7 +48,11 @@ public class EditionPromotionConfiguration : IEntityTypeConfiguration<EditionPro
         builder.HasIndex(p => p.StripeCouponId);
 
         // Unique promo code per edition.
-        // Note: No HasFilter — cross-DB safe (Oracle doesn't support filtered indexes).
+        // Note: No HasFilter here — this index does not need one on any of the 3 providers.
+        // Oracle's EF Core provider accepts HasFilter(...) into the model and then silently
+        // drops it when generating DDL (neither emitting a WHERE clause nor raising an error),
+        // so adding one for Oracle specifically would not take effect there anyway; see
+        // reports/SCRIPE_CustomFields_Oracle_HasFilter_Finding.md in the superproject.
         // NULL values are inherently distinct in unique indexes across all 3 providers,
         // so NULL PromoCode rows won't cause constraint violations.
         builder.HasIndex(p => new { p.EditionId, p.PromoCode }).IsUnique();
