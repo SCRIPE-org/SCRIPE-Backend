@@ -14,6 +14,7 @@
   },
   "customFields": {
     "unknownEntityType": "'{key}' is not a registered entity type",
+    "unsupportedValueType": "'{valueType}' is not a supported value type",
     "globalRequiresSuperAdmin": "Only a platform Super Admin can create a global custom field",
     "optionsRequired": "Options are required for Select fields",
     "optionsNotAllowed": "Options are only allowed for Select fields",

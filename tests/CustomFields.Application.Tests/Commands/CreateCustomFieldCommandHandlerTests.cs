@@ -310,6 +310,32 @@ public sealed class CreateCustomFieldCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_ShouldReturnValidation_WhenValueTypeIsNotRegistered()
+    {
+        // Wave 2 Step 2.4 (ruling D1): a client-supplied ValueType outside the 5
+        // registered CustomFieldValueType members (e.g. an out-of-range numeric
+        // "valueType": 999 in a raw request body -- System.Text.Json's globally
+        // registered JsonStringEnumConverter accepts this without validation, since
+        // AllowIntegerValues defaults to true and it never checks CLR enum-member
+        // membership for a numeric token; confirmed end-to-end in
+        // CreateCustomFieldValueTypeReachabilityIntegrationTests.cs) must be rejected
+        // cleanly here. Options-ownership validation alone can't catch it: OwnsOptions
+        // degrades gracefully to "not an options-owning type" for an unmapped type
+        // (same non-throwing TryGet-backed contract every real consumer in this module
+        // already follows), so a caller sending no Options for a bogus ValueType would
+        // otherwise sail straight through to persistence.
+        _entityTypes.IsRegistered("party.person").Returns(true);
+
+        var result = await _handler.Handle(
+            ValidCommand((CustomFieldValueType)999), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _featureChecker.DidNotReceive().GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task Handle_ShouldReturnValidation_WhenSelectFieldHasNoOptions()
     {
         _entityTypes.IsRegistered("party.person").Returns(true);

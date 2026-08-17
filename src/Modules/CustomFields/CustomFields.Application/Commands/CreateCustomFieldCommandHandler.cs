@@ -73,6 +73,29 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
                 _l["customFields.unknownEntityType", new { key = request.EntityTypeKey }]);
         }
 
+        // Wave 2 Step 2.4 (ruling D1): request.ValueType is a client-supplied enum, and
+        // System.Text.Json's globally-registered JsonStringEnumConverter (ServiceExtensions.cs)
+        // is constructed with no arguments -- AllowIntegerValues defaults to true. For a JSON
+        // number token, STJ's enum converter casts the raw integer straight onto the enum's
+        // underlying type without checking CLR enum-member membership, so a body like
+        // {"valueType": 999, ...} deserializes successfully into an out-of-range
+        // CustomFieldValueType and reaches this handler untouched -- confirmed end-to-end by
+        // this task's own investigation, not assumed (see d1-report.md). CreateCustomFieldRequest.cs
+        // carries no [EnumDataType]-style guard to catch it earlier either. Left unchecked, the
+        // options-ownership gate below is not a substitute: OwnsOptions/TryGet degrades
+        // gracefully to false for an unmapped type (by design, same posture as every other real
+        // consumer in this module), so a caller that sends no Options for a bogus ValueType would
+        // otherwise sail straight through to persistence. Explicit, intentional check here --
+        // same TryGet-not-Get discipline SaveEntityCustomFieldValuesCommandHandler.cs already
+        // established (M-1) -- instead of relying on an implicit side effect of JSON converter
+        // configuration that could change out from under this.
+        if (!_registry.TryGet(request.ValueType, out var handler) || handler is null)
+        {
+            return Error.Validation(
+                ErrorCodes.InvalidFormat,
+                _l["customFields.unsupportedValueType", new { valueType = request.ValueType }]);
+        }
+
         // IsGlobal is a client-supplied override -- re-check server-side authority
         // before honoring it. Never trust the flag alone: a tenant-scoped caller
         // sending IsGlobal=true is either a stale UI or a deliberate attempt to
