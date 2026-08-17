@@ -456,6 +456,7 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
             new FieldDefinitionRepository(context),
             new FieldVersionRepository(context),
             new FieldOptionRepository(context),
+            BuildValueTypeHandlerRegistry(),
             currentUser,
             BuildSingleContextScopeFactory(context),
             NullLogger<RepairFieldDefinitionTwinsCommandHandler>.Instance,

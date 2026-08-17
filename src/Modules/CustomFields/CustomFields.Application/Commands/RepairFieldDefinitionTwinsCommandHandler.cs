@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Services;
+using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
@@ -56,6 +57,7 @@ public sealed class RepairFieldDefinitionTwinsCommandHandler
     private readonly IFieldDefinitionRepository _fieldDefinitions;
     private readonly IFieldVersionRepository _fieldVersions;
     private readonly IFieldOptionRepository _fieldOptions;
+    private readonly IValueTypeHandlerRegistry _registry;
     private readonly ICurrentUser _currentUser;
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<RepairFieldDefinitionTwinsCommandHandler> _logger;
@@ -66,6 +68,7 @@ public sealed class RepairFieldDefinitionTwinsCommandHandler
         IFieldDefinitionRepository fieldDefinitions,
         IFieldVersionRepository fieldVersions,
         IFieldOptionRepository fieldOptions,
+        IValueTypeHandlerRegistry registry,
         ICurrentUser currentUser,
         IServiceScopeFactory scopeFactory,
         ILogger<RepairFieldDefinitionTwinsCommandHandler> logger,
@@ -75,6 +78,7 @@ public sealed class RepairFieldDefinitionTwinsCommandHandler
         _fieldDefinitions = fieldDefinitions;
         _fieldVersions = fieldVersions;
         _fieldOptions = fieldOptions;
+        _registry = registry;
         _currentUser = currentUser;
         _scopeFactory = scopeFactory;
         _logger = logger;
@@ -166,7 +170,13 @@ public sealed class RepairFieldDefinitionTwinsCommandHandler
                 var existingOptions = optionsByVersionId.TryGetValue(version.Id, out var existing)
                     ? existing
                     : (IReadOnlyList<FieldOption>)Array.Empty<FieldOption>();
-                var desiredOptions = source.ValueType == CustomFieldValueType.Select
+                // Wave 2 Step 2.1 Task 10 (D34, carried forward from Task 9's review): this
+                // was the 3rd hardcoded `== CustomFieldValueType.Select` BuildOptions gate
+                // Task 9's pre-plan analysis flagged (FieldDefinitionBundleBuilder.Build and
+                // UpdateCustomFieldCommandHandler's own twin-reconcile gate were converted by
+                // Task 9; this one was left out-of-scope for that task's file list). Now
+                // shares the same registry-driven SelectOptionsOwnership.OwnsOptions check.
+                var desiredOptions = _registry.OwnsOptions(source.ValueType)
                     ? FieldDefinitionBundleBuilder.BuildOptions(source.Options, version.Id, source.TenantId)
                     : (IReadOnlyList<FieldOption>)Array.Empty<FieldOption>();
 

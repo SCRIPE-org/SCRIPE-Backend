@@ -135,7 +135,13 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
             PlaceholderAr = request.PlaceholderAr,
             ValueType = request.ValueType,
             IsRequired = request.IsRequired,
-            Options = request.ValueType == CustomFieldValueType.Select ? request.Options : null,
+            // Wave 2 Step 2.1 Task 10 (L1, carried forward from Task 9's review): this
+            // persistence decision is a SEPARATE concern from the validation gate above
+            // (already registry-driven since Task 9) -- both used to independently
+            // hardcode `== CustomFieldValueType.Select`, which could silently diverge for
+            // a future non-boolean options-owning type. Now both share the same
+            // registry-driven SelectOptionsOwnership.OwnsOptions check.
+            Options = _registry.OwnsOptions(request.ValueType) ? request.Options : null,
             SortOrder = request.SortOrder,
             IsActive = true,
             // The bundle builder copies this into FieldVersion.PublishedAtUtc below, and it

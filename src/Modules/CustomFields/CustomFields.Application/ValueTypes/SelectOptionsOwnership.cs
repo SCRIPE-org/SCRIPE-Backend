@@ -12,14 +12,22 @@ namespace CustomFields.Application.ValueTypes;
 /// FieldDefinitionBundleBuilder.Build's own BuildOptions gate,
 /// UpdateCustomFieldCommandHandler's twin-reconcile BuildOptions gate,
 /// RepairFieldDefinitionTwinsCommandHandler's own BuildOptions gate (left
-/// untouched by this task -- out of its file scope, see task-9-report.md),
+/// untouched by Task 9 -- out of its file scope, see task-9-report.md; closed
+/// by Task 10, which also absorbed it as a carried-forward review item),
 /// the two read-side ParseOptions-for-display gates
 /// (GetEntityCustomFieldValuesQueryHandler.BuildResponse,
 /// GetBulkEntityCustomFieldValuesQueryHandler.ToColumn), and the "Select
 /// must carry Options, every other type must not" validation duplicated
 /// between CreateCustomFieldCommandHandler.ValidateOptions and
 /// UpdateCustomFieldCommandHandler's own former inline copy of the same two
-/// checks.
+/// checks. Task 10 also rewired BackfillEntityFieldValuesCommandHandler's own
+/// Select-vs-other branch and ReconcileEntityFieldValuesQueryHandler's isSelect
+/// determination onto this same helper (D34), and (L1, carried forward from
+/// Task 9's review) the SEPARATE options-PERSISTENCE decision in both
+/// CreateCustomFieldCommandHandler and UpdateCustomFieldCommandHandler
+/// (previously its own independent `== CustomFieldValueType.Select` next to
+/// the validation gate above -- equivalent today, but a data-loss shape for a
+/// future non-boolean options-owning type if the two ever silently diverged).
 ///
 /// The pre-plan analysis flagged the Create/Update pair above as a
 /// "confirmed, already-live drift" between a hardened-for-localization

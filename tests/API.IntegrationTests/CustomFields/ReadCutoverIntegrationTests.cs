@@ -391,6 +391,7 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
             new EntityFieldValueRepository(context),
             new FieldOptionRepository(context),
             new FieldVersionRepository(context),
+            BuildValueTypeHandlerRegistry(),
             new FakeEntityTypeRegistry(),
             new PassthroughLocalizer());
     }

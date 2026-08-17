@@ -3,6 +3,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Commands;
+using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
@@ -49,6 +50,22 @@ public sealed class RepairFieldDefinitionTwinsCommandHandlerTests
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ICustomFieldsUnitOfWork _unitOfWork = Substitute.For<ICustomFieldsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
+
+    // Wave 2 Step 2.1 Task 10: real registry + real handlers (not mocked), same
+    // convention SaveEntityCustomFieldValuesCommandHandlerTests/
+    // FieldDefinitionBundleBuilderTests already use -- mocking
+    // _registry.OwnsOptions(...) would just re-assert "the handler calls what I
+    // told it to call" and defeat the point of this rewire's own test coverage.
+    private readonly IValueTypeHandlerRegistry _registry = new ValueTypeHandlerRegistry(
+        new IValueTypeHandler[]
+        {
+            new TextValueTypeHandler(),
+            new NumberValueTypeHandler(Substitute.For<ILocalizer>()),
+            new BooleanValueTypeHandler(Substitute.For<ILocalizer>()),
+            new DateValueTypeHandler(Substitute.For<ILocalizer>()),
+            new SelectValueTypeHandler(Substitute.For<ILocalizer>()),
+        });
+
     private readonly RepairFieldDefinitionTwinsCommandHandler _handler;
 
     /// <summary>
@@ -80,6 +97,7 @@ public sealed class RepairFieldDefinitionTwinsCommandHandlerTests
             _fieldDefinitions,
             _fieldVersions,
             _fieldOptions,
+            _registry,
             _currentUser,
             provider.GetRequiredService<IServiceScopeFactory>(),
             NullLogger<RepairFieldDefinitionTwinsCommandHandler>.Instance,

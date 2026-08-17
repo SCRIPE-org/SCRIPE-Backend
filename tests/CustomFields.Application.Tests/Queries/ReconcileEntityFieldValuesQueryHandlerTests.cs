@@ -3,6 +3,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using CustomFields.Application.Queries;
 using CustomFields.Application.Tests.Commands;
+using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
@@ -29,12 +30,28 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
     private readonly IFieldVersionRepository _fieldVersions = Substitute.For<IFieldVersionRepository>();
     private readonly IEntityTypeRegistry _entityTypes = Substitute.For<IEntityTypeRegistry>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
+
+    // Wave 2 Step 2.1 Task 10: real registry + real handlers (not mocked), same
+    // convention SaveEntityCustomFieldValuesCommandHandlerTests/
+    // FieldDefinitionBundleBuilderTests already use -- mocking
+    // _registry.OwnsOptions(...) would just re-assert "the handler calls what I
+    // told it to call" and defeat the point of this rewire's own test coverage.
+    private readonly IValueTypeHandlerRegistry _registry = new ValueTypeHandlerRegistry(
+        new IValueTypeHandler[]
+        {
+            new TextValueTypeHandler(),
+            new NumberValueTypeHandler(Substitute.For<ILocalizer>()),
+            new BooleanValueTypeHandler(Substitute.For<ILocalizer>()),
+            new DateValueTypeHandler(Substitute.For<ILocalizer>()),
+            new SelectValueTypeHandler(Substitute.For<ILocalizer>()),
+        });
+
     private readonly ReconcileEntityFieldValuesQueryHandler _handler;
 
     public ReconcileEntityFieldValuesQueryHandlerTests()
     {
         _handler = new ReconcileEntityFieldValuesQueryHandler(
-            _customFieldValues, _entityFieldValues, _fieldOptions, _fieldVersions, _entityTypes, _l);
+            _customFieldValues, _entityFieldValues, _fieldOptions, _fieldVersions, _registry, _entityTypes, _l);
 
         // Safe empty defaults so a test that only cares about one side of the
         // comparison doesn't have to wire up every repository explicitly.

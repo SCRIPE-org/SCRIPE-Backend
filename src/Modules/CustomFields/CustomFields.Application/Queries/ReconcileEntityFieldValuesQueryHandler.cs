@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -43,6 +44,7 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
     private readonly IEntityFieldValueRepository _entityFieldValues;
     private readonly IFieldOptionRepository _fieldOptions;
     private readonly IFieldVersionRepository _fieldVersions;
+    private readonly IValueTypeHandlerRegistry _registry;
     private readonly IEntityTypeRegistry _entityTypes;
     private readonly ILocalizer _l;
 
@@ -51,6 +53,7 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
         IEntityFieldValueRepository entityFieldValues,
         IFieldOptionRepository fieldOptions,
         IFieldVersionRepository fieldVersions,
+        IValueTypeHandlerRegistry registry,
         IEntityTypeRegistry entityTypes,
         ILocalizer localizer)
     {
@@ -58,6 +61,7 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
         _entityFieldValues = entityFieldValues;
         _fieldOptions = fieldOptions;
         _fieldVersions = fieldVersions;
+        _registry = registry;
         _entityTypes = entityTypes;
         _l = localizer;
     }
@@ -174,9 +178,17 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
             // otherwise fall back to the bulk-loaded FieldVersion.ValueType
             // so an UNRESOLVED Select value (label match failed, D14) is
             // still counted in the non-blank-source denominator.
+            //
+            // Wave 2 Step 2.1 Task 10 (D34): registry-driven Options-ownership check
+            // (SelectOptionsOwnership.OwnsOptions) replaces this handler's own hardcoded
+            // `valueType == CustomFieldValueType.Select` comparison. D31 preserved: the
+            // registry lookup is keyed by `valueType`, resolved from valueTypeByVersionId
+            // above -- the version-STAMPED type off FieldVersion, never CustomField's own
+            // current ValueType (this handler's deliberate, already-reviewed convention
+            // from Step 1.4, see this class's own doc comment).
             var isSelect = target.ValueOptionId is not null
                 || (valueTypeByVersionId.TryGetValue(target.FieldVersionId, out var valueType)
-                    && valueType == CustomFieldValueType.Select);
+                    && _registry.OwnsOptions(valueType));
 
             // Wave 1 Step 1.4 (D23): full scalar-equality shadow-diff across all 4
             // scalar columns. Step 1.4 final-review Fix 3: this now runs for EVERY

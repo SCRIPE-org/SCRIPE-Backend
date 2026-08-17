@@ -3,6 +3,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using CustomFields.Application.Abstractions;
+using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
@@ -59,6 +60,7 @@ public sealed class BackfillEntityFieldValuesCommandHandler
     private readonly IFieldVersionRepository _fieldVersions;
     private readonly IFieldOptionRepository _fieldOptions;
     private readonly IEntityFieldValueRepository _entityFieldValues;
+    private readonly IValueTypeHandlerRegistry _registry;
     private readonly ICurrentUser _currentUser;
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<BackfillEntityFieldValuesCommandHandler> _logger;
@@ -70,6 +72,7 @@ public sealed class BackfillEntityFieldValuesCommandHandler
         IFieldVersionRepository fieldVersions,
         IFieldOptionRepository fieldOptions,
         IEntityFieldValueRepository entityFieldValues,
+        IValueTypeHandlerRegistry registry,
         ICurrentUser currentUser,
         IServiceScopeFactory scopeFactory,
         ILogger<BackfillEntityFieldValuesCommandHandler> logger,
@@ -80,6 +83,7 @@ public sealed class BackfillEntityFieldValuesCommandHandler
         _fieldVersions = fieldVersions;
         _fieldOptions = fieldOptions;
         _entityFieldValues = entityFieldValues;
+        _registry = registry;
         _currentUser = currentUser;
         _scopeFactory = scopeFactory;
         _logger = logger;
@@ -245,7 +249,13 @@ public sealed class BackfillEntityFieldValuesCommandHandler
                 ConcurrencyStamp = Guid.NewGuid(),
             };
 
-            if (version.ValueType == CustomFieldValueType.Select && source.ValueText is not null)
+            // Wave 2 Step 2.1 Task 10 (D34): registry-driven Options-ownership check
+            // (SelectOptionsOwnership.OwnsOptions, the same helper Task 9 established
+            // for FieldDefinitionBundleBuilder/UpdateCustomFieldCommandHandler) replaces
+            // this handler's own hardcoded `version.ValueType == CustomFieldValueType.Select`
+            // comparison -- a future options-bearing type only needs OwnsOptions' own
+            // type-check extended in ValueTypes/SelectOptionsOwnership.cs, not this file.
+            if (_registry.OwnsOptions(version.ValueType) && source.ValueText is not null)
             {
                 // D12: write BOTH ValueText and ValueOptionId.
                 efv.ValueText = source.ValueText;
