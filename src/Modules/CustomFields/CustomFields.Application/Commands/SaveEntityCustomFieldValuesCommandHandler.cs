@@ -308,7 +308,15 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
                 // column, which no other CustomFieldValueType has. Preserved here,
                 // handler-external and unchanged from the pre-port version (Task 6's
                 // own scoping decision; Task 7 brief Step 5).
-                if (definition.ValueType == CustomFieldValueType.Select
+                //
+                // Wave 2 Step 2.1 Task 10 (D34, fix round): this was the last live
+                // hardcoded `== CustomFieldValueType.Select` gate in the module -- the
+                // ORIGINAL that BackfillEntityFieldValuesCommandHandler's own equivalent
+                // gate was hand-mirrored from ("same tie-break SaveEntityCustomFieldValuesCommandHandler's
+                // own dual-write uses for this exact lookup"). Now routed through the
+                // same registry-driven SelectOptionsOwnership.OwnsOptions check as every
+                // other Options-ownership gate in the module.
+                if (_registry.OwnsOptions(definition.ValueType)
                     && row.ValueText is not null
                     && optionsByVersionId.TryGetValue(version.Id, out var candidateOptions))
                 {
