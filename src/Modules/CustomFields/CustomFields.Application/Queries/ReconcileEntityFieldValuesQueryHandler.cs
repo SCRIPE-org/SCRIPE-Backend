@@ -318,10 +318,8 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
             blockingReasons.Add($"{joinKeyMismatches.Count} join-key mismatch(es).");
 
         var verdict =
-            // MUTATION-RETEST-2 (fix round 1): isEmpty arm temporarily removed to
-            // reconfirm Verdict_IsNotAssessable_OnAnEmptyScope_EvenThoughAllConditionsTriviallyHold
-            // (and, now, the new C2 test) fail.
             !isScoped ? DropReadinessVerdict.NotAssessable
+            : isEmpty ? DropReadinessVerdict.NotAssessable
             : blockingReasons.Count > 0 ? DropReadinessVerdict.Blocked
             : DropReadinessVerdict.Clean;
 
