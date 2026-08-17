@@ -33,6 +33,17 @@ public sealed class NumberValueTypeHandlerTests
     }
 
     [Fact]
+    public void Validate_ShouldSucceed_ForDecimalScalar()
+    {
+        var definition = new CustomField { ValueType = CustomFieldValueType.Number };
+
+        var result = CreateHandler().Validate(12.5m, definition);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().Be(12.5m);
+    }
+
+    [Fact]
     public void Validate_ShouldFail_ForNonNumericString()
     {
         var definition = new CustomField { ValueType = CustomFieldValueType.Number, Key = "score" };
