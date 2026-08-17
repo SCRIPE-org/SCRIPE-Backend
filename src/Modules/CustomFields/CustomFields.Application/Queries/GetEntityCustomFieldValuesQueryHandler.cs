@@ -6,6 +6,7 @@ using AstraFlow.Mediator;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.DTOs;
 using CustomFields.Application.Helpers;
+using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
@@ -33,6 +34,7 @@ public sealed class GetEntityCustomFieldValuesQueryHandler
     private readonly IFeatureChecker _featureChecker;
     private readonly IOptions<CustomFieldsCutoverOptions> _cutoverOptions;
     private readonly IEnumerable<IModuleFeatureProvider> _featureProviders;
+    private readonly IValueTypeHandlerRegistry _registry;
 
     public GetEntityCustomFieldValuesQueryHandler(
         ICustomFieldRepository definitions,
@@ -45,7 +47,8 @@ public sealed class GetEntityCustomFieldValuesQueryHandler
         ILocalizer localizer,
         IFeatureChecker featureChecker,
         IOptions<CustomFieldsCutoverOptions> cutoverOptions,
-        IEnumerable<IModuleFeatureProvider> featureProviders)
+        IEnumerable<IModuleFeatureProvider> featureProviders,
+        IValueTypeHandlerRegistry registry)
     {
         _definitions = definitions;
         _values = values;
@@ -58,6 +61,7 @@ public sealed class GetEntityCustomFieldValuesQueryHandler
         _featureChecker = featureChecker;
         _cutoverOptions = cutoverOptions;
         _featureProviders = featureProviders;
+        _registry = registry;
     }
 
     /// <summary>
@@ -186,8 +190,8 @@ public sealed class GetEntityCustomFieldValuesQueryHandler
     {
         object? scalar = value is null
             ? null
-            : CustomFieldScalarExtractor.ExtractScalar(
-                definition.ValueType, value.ValueText, value.ValueNumber, value.ValueBoolean, value.ValueDate);
+            : _registry.Get(definition.ValueType)
+                .Project(value.ValueText, value.ValueNumber, value.ValueBoolean, value.ValueDate);
 
         return BuildResponse(definition, scalar);
     }
@@ -196,8 +200,8 @@ public sealed class GetEntityCustomFieldValuesQueryHandler
     {
         object? scalar = value is null
             ? null
-            : CustomFieldScalarExtractor.ExtractScalar(
-                definition.ValueType, value.ValueText, value.ValueNumber, value.ValueBoolean, value.ValueDate);
+            : _registry.Get(definition.ValueType)
+                .Project(value.ValueText, value.ValueNumber, value.ValueBoolean, value.ValueDate);
 
         return BuildResponse(definition, scalar);
     }

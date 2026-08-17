@@ -346,7 +346,8 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
             new PassthroughLocalizer(),
             featureChecker,
             cutoverOptions,
-            new[] { new FakeCanaryModuleFeatureProvider() });
+            new[] { new FakeCanaryModuleFeatureProvider() },
+            BuildValueTypeHandlerRegistry());
     }
 
     private static GetBulkEntityCustomFieldValuesQueryHandler BuildBulkGetHandler(
@@ -366,7 +367,8 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
             new PassthroughLocalizer(),
             featureChecker,
             cutoverOptions,
-            new[] { new FakeCanaryModuleFeatureProvider() });
+            new[] { new FakeCanaryModuleFeatureProvider() },
+            BuildValueTypeHandlerRegistry());
     }
 
     private static DeleteCustomFieldCommandHandler BuildDeleteHandler(

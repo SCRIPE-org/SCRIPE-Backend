@@ -6,6 +6,7 @@ using AstraFlow.Mediator;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.DTOs;
 using CustomFields.Application.Helpers;
+using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
@@ -41,6 +42,7 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandler
     private readonly IFeatureChecker _featureChecker;
     private readonly IOptions<CustomFieldsCutoverOptions> _cutoverOptions;
     private readonly IEnumerable<IModuleFeatureProvider> _featureProviders;
+    private readonly IValueTypeHandlerRegistry _registry;
 
     public GetBulkEntityCustomFieldValuesQueryHandler(
         ICustomFieldRepository definitions,
@@ -53,7 +55,8 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandler
         ILocalizer localizer,
         IFeatureChecker featureChecker,
         IOptions<CustomFieldsCutoverOptions> cutoverOptions,
-        IEnumerable<IModuleFeatureProvider> featureProviders)
+        IEnumerable<IModuleFeatureProvider> featureProviders,
+        IValueTypeHandlerRegistry registry)
     {
         _definitions = definitions;
         _values = values;
@@ -66,6 +69,7 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandler
         _featureChecker = featureChecker;
         _cutoverOptions = cutoverOptions;
         _featureProviders = featureProviders;
+        _registry = registry;
     }
 
     /// <summary>
@@ -239,15 +243,15 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandler
             : null,
         definition.SortOrder);
 
-    private static object? ToScalar(CustomField definition, CustomFieldValue? value) =>
+    private object? ToScalar(CustomField definition, CustomFieldValue? value) =>
         value is null
             ? null
-            : CustomFieldScalarExtractor.ExtractScalar(
-                definition.ValueType, value.ValueText, value.ValueNumber, value.ValueBoolean, value.ValueDate);
+            : _registry.Get(definition.ValueType)
+                .Project(value.ValueText, value.ValueNumber, value.ValueBoolean, value.ValueDate);
 
-    private static object? ToScalar(CustomField definition, EntityFieldValue? value) =>
+    private object? ToScalar(CustomField definition, EntityFieldValue? value) =>
         value is null
             ? null
-            : CustomFieldScalarExtractor.ExtractScalar(
-                definition.ValueType, value.ValueText, value.ValueNumber, value.ValueBoolean, value.ValueDate);
+            : _registry.Get(definition.ValueType)
+                .Project(value.ValueText, value.ValueNumber, value.ValueBoolean, value.ValueDate);
 }

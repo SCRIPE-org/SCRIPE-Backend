@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Queries;
+using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
 using FluentAssertions;
@@ -43,10 +44,28 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
     // test below (all of which use "party.person") keeps passing unmodified; the one
     // test that needs the OPPOSITE (an unregistered entity type) overrides this.
     private readonly IModuleFeatureProvider _featureProvider = Substitute.For<IModuleFeatureProvider>();
+
+    // Real registry + real handlers (not mocked): mirrors
+    // SaveEntityCustomFieldValuesCommandHandlerTests's own fixture -- this file's
+    // whole point (Task 8, Wave 2 Step 2.1) is verifying the rewired handler still
+    // produces the exact same read-side projections it did with the old
+    // CustomFieldScalarExtractor.ExtractScalar switch. Mocking
+    // _registry.Get(...).Project(...) would just re-assert "the handler calls what
+    // I told it to call" and defeat that purpose.
+    private readonly IValueTypeHandlerRegistry _registry;
+
     private readonly GetEntityCustomFieldValuesQueryHandler _handler;
 
     public GetEntityCustomFieldValuesQueryHandlerTests()
     {
+        _registry = new ValueTypeHandlerRegistry(new IValueTypeHandler[]
+        {
+            new TextValueTypeHandler(),
+            new NumberValueTypeHandler(_l),
+            new BooleanValueTypeHandler(_l),
+            new DateValueTypeHandler(_l),
+            new SelectValueTypeHandler(_l),
+        });
         _featureProvider.GetFeatures().Returns(new List<FeatureDefinition>
         {
             new(CustomFieldsCutoverFlags.FlagNameFor("party.person"), "Cutover", "تحويل",
@@ -54,7 +73,7 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
         });
         _handler = new GetEntityCustomFieldValuesQueryHandler(
             _definitions, _values, _entityFieldValues, _entityTypes, _existence, _currentUser, _idEncryption, _l,
-            _featureChecker, Options.Create(_cutoverOptions), new[] { _featureProvider });
+            _featureChecker, Options.Create(_cutoverOptions), new[] { _featureProvider }, _registry);
     }
 
     private static EntityTypeItem PartyPersonType() =>
