@@ -170,7 +170,22 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
 
         foreach (var definition in definitions)
         {
-            var handler = _registry.Get(definition.ValueType);
+            // TryGet (not Get): every CustomFieldValueType member has a registered
+            // handler today (verified by DI registration + ValueTypeHandlerRegistryTests),
+            // so a miss here is unreachable via any real enum value -- but it IS
+            // reachable via a corrupt/out-of-range persisted ValueType, and this loop
+            // runs before the per-row skip below, across every definition on this
+            // entity type. Get() throws InvalidOperationException, which would turn a
+            // single corrupt row into an unhandled 500 that poisons the ENTIRE save
+            // for this entity type instead of just that one field. Fail the same way
+            // AssignScalar's old defensive `default:` branch did -- a clean, localized
+            // 400 for the specific field, review finding M-1 (Task 7 review).
+            if (!_registry.TryGet(definition.ValueType, out var handler) || handler is null)
+            {
+                return Error.Validation(
+                    ErrorCodes.InvalidFormat,
+                    _l["customFields.values.unsupportedType", new { key = definition.Key }]);
+            }
 
             var hasIncomingValue = request.Values.TryGetValue(definition.Key, out var raw);
             object? scalar = null;

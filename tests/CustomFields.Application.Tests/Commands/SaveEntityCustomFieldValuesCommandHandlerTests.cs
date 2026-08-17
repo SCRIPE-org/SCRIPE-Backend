@@ -538,6 +538,114 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
         await _values.DidNotReceive().AddAsync(Arg.Any<ValueEntity>(), Arg.Any<CancellationToken>());
     }
 
+    /// <summary>
+    /// Pins the "Text" half of Task 7 review finding I-1 (blank-but-non-null
+    /// behavior change, ruled ship-able and required -- see task-7-report.md's
+    /// deviation section). OLD: a non-required Text field submitted "" stored the
+    /// literal empty string on both CustomFieldValue and EntityFieldValue (the only
+    /// short-circuit in AssignScalar was `scalar is null`, which "" doesn't match).
+    /// NEW: handler.IsEmpty("") is true (same formula as the removed IsBlank), so the
+    /// gate treats "" the same as null/omitted -- the value clears to null instead.
+    /// Both shapes must show the clear, not the old literal "".
+    /// </summary>
+    [Fact]
+    public async Task Handle_ShouldClearValue_WhenNonRequiredTextFieldSubmittedAsEmptyString()
+    {
+        var definitionId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        var existing = new ValueEntity { Id = Guid.NewGuid(), CustomFieldId = definitionId, ValueText = "original" };
+        var existingEfv = new EntityFieldValue
+        {
+            Id = existing.Id, FieldDefinitionId = definitionId, FieldVersionId = versionId, ValueText = "original",
+        };
+        _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .Returns(new List<Entity>
+            {
+                new()
+                {
+                    Id = definitionId, EntityTypeKey = "party.person", Key = "shirt_size",
+                    LabelEn = "Shirt Size", ValueType = CustomFieldValueType.Text, IsRequired = false, IsActive = true,
+                },
+            });
+        _values.GetByOwnerAsync("party.person", OwnerId, Arg.Any<CancellationToken>())
+            .Returns(new List<ValueEntity> { existing });
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion>
+            {
+                new()
+                {
+                    Id = versionId, FieldDefinitionId = definitionId, ValueType = CustomFieldValueType.Text,
+                    Status = FieldVersionStatus.Published,
+                },
+            });
+        _entityFieldValues.GetByOwnerAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(new List<EntityFieldValue> { existingEfv });
+
+        var result = await _handler.Handle(
+            Command(new() { ["shirt_size"] = "" }), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        existing.ValueText.Should().BeNull(); // NOT "" -- pins the behavior change, not the old literal store
+        existingEfv.ValueText.Should().BeNull();
+    }
+
+    /// <summary>
+    /// Pins the sharper half of I-1: for Select (and Number/Boolean/Date), OLD
+    /// behavior wasn't "stores something different" -- it was an outright 400
+    /// (Validate/TryParse against "" always failed), which under this handler's
+    /// all-or-nothing single-SaveChangesAsync save rejected the WHOLE request and
+    /// preserved every stored value. NEW: handler.IsEmpty("") gates Validate the same
+    /// way it does for null, so this now returns 200 and commits the clear. Reviewed
+    /// and ruled safe (task-7-review.md I-1): all 3 first-party frontend write paths
+    /// already normalize "" -> null before submitting, so "" was never actually
+    /// reaching this endpoint from a real client; this test exists so the next
+    /// refactor can't silently flip it back to a 400 (or, worse, back to reaching
+    /// SelectValueTypeHandler.Validate("") un-gated) without a test noticing.
+    /// </summary>
+    [Fact]
+    public async Task Handle_ShouldClearValue_WhenNonRequiredSelectFieldSubmittedAsEmptyString_InsteadOfValidationError()
+    {
+        var definitionId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        var existing = new ValueEntity { Id = Guid.NewGuid(), CustomFieldId = definitionId, ValueText = "Medium" };
+        var existingEfv = new EntityFieldValue
+        {
+            Id = existing.Id, FieldDefinitionId = definitionId, FieldVersionId = versionId,
+            ValueText = "Medium", ValueOptionId = Guid.NewGuid(),
+        };
+        _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .Returns(new List<Entity>
+            {
+                new()
+                {
+                    Id = definitionId, EntityTypeKey = "party.person", Key = "size",
+                    LabelEn = "Size", ValueType = CustomFieldValueType.Select, IsRequired = false, IsActive = true,
+                    Options = "Small\nMedium\nLarge",
+                },
+            });
+        _values.GetByOwnerAsync("party.person", OwnerId, Arg.Any<CancellationToken>())
+            .Returns(new List<ValueEntity> { existing });
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion>
+            {
+                new()
+                {
+                    Id = versionId, FieldDefinitionId = definitionId, ValueType = CustomFieldValueType.Select,
+                    Status = FieldVersionStatus.Published,
+                },
+            });
+        _entityFieldValues.GetByOwnerAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(new List<EntityFieldValue> { existingEfv });
+
+        var result = await _handler.Handle(
+            Command(new() { ["size"] = "" }), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue(); // OLD: 400 selectInvalidOption. NEW: clears successfully.
+        existing.ValueText.Should().BeNull();
+        existingEfv.ValueText.Should().BeNull();
+        existingEfv.ValueOptionId.Should().BeNull();
+    }
+
     [Fact]
     public async Task Handle_ShouldRejectSelectValue_WithDifferentCase()
     {
