@@ -129,7 +129,7 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         };
 
     [Fact]
-    public async Task Handle_ShouldReportExactRowCountParity_WhenEveryFilteredSourceRowHasAMatchingTarget()
+    public async Task Handle_ShouldReportExactRowSetParity_WhenEveryFilteredSourceRowHasAMatchingTarget()
     {
         var definitionId = Guid.NewGuid();
         var versionId = Guid.NewGuid();
@@ -149,7 +149,7 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         var result = await _handler.Handle(new ReconcileEntityFieldValuesQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.RowCountParity.Should().BeTrue();
+        result.Value.RowSetParity.Should().BeTrue();
         result.Value.FilteredSourceValueCount.Should().Be(3);
         result.Value.TargetValueCount.Should().Be(3);
     }
@@ -176,7 +176,7 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         var result = await _handler.Handle(new ReconcileEntityFieldValuesQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue(); // reported, never thrown
-        result.Value.RowCountParity.Should().BeFalse();
+        result.Value.RowSetParity.Should().BeFalse();
         result.Value.FilteredSourceValueCount.Should().Be(3);
         result.Value.TargetValueCount.Should().Be(2);
     }
@@ -189,7 +189,7 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         // excluded" from a regression that inverts the filter's polarity entirely
         // (e.g. definitionIdsWithPublishedVersion.Contains(...) flipped to
         // !...Contains(...), or Status == Published swapped for Status == Draft) --
-        // both would still produce FilteredSourceValueCount == 1 / RowCountParity ==
+        // both would still produce FilteredSourceValueCount == 1 / RowSetParity ==
         // true against a 1/1 fixture. With 2 real + 1 orphan, FilteredSourceValueCount
         // only comes out to exactly 2 if the orphan is genuinely excluded AND both real
         // migrated values are genuinely included; a polarity inversion would either
@@ -228,10 +228,10 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         result.IsSuccess.Should().BeTrue();
         result.Value.FilteredSourceValueCount.Should().Be(2); // orphanSource excluded, both real rows included
         result.Value.TargetValueCount.Should().Be(2);
-        result.Value.RowCountParity.Should().BeTrue();
+        result.Value.RowSetParity.Should().BeTrue();
         // Step 1.4 final-review Fix 1 (Problem A): the exclusion must be visible even
         // though the filtered parity check above is green -- an operator reading only
-        // FilteredSourceValueCount/TargetValueCount/RowCountParity would otherwise have
+        // FilteredSourceValueCount/TargetValueCount/RowSetParity would otherwise have
         // no way to tell "nothing to migrate" apart from "1 real row is silently
         // excluded from the safety net and would read back null under cutover".
         result.Value.UnfilteredSourceValueCount.Should().Be(3);
@@ -472,7 +472,7 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         result.IsSuccess.Should().BeTrue();
         result.Value.FilteredSourceValueCount.Should().Be(1);
         result.Value.TargetValueCount.Should().Be(1);
-        result.Value.RowCountParity.Should().BeTrue();
+        result.Value.RowSetParity.Should().BeTrue();
     }
 
     [Fact]
@@ -566,7 +566,7 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
     public async Task Handle_ShouldReturnValidation_WhenEntityTypeKeyIsNotRegistered()
     {
         // Step 1.4 final-review Fix 1 (Problem B): a typo'd/unregistered entityTypeKey
-        // previously fell straight through to an empty 0/0/RowCountParity:true report --
+        // previously fell straight through to an empty 0/0/RowSetParity:true report --
         // a perfect green for an entity type that doesn't exist. Must now be rejected
         // up front, same as every other CustomFields handler's entity-type gate.
         _entityTypes.Get("bogus.type").Returns((EntityTypeItem?)null);
@@ -608,7 +608,7 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         var result = await _handler.Handle(new ReconcileEntityFieldValuesQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        // Scalar payload (ValueText) matches -- row-count parity and scalar parity
+        // Scalar payload (ValueText) matches -- row-set parity and scalar parity
         // alone would both show green for this pair.
         result.Value.ScalarMismatches.Should().Be(0);
         result.Value.JoinKeyMismatches.Should().Be(1);
@@ -700,7 +700,7 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         // requestedTenant's own row + the global row, NOT otherTenant's row.
         result.Value.FilteredSourceValueCount.Should().Be(2);
         result.Value.TargetValueCount.Should().Be(2);
-        result.Value.RowCountParity.Should().BeTrue();
+        result.Value.RowSetParity.Should().BeTrue();
     }
 
     // --- Task 4: DropReadinessVerdict / BlockingReasons -------------------
@@ -742,7 +742,7 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
             new ReconcileEntityFieldValuesQuery(EntityTypeKey: entityTypeKey, TenantId: tenantId), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.RowCountParity.Should().BeTrue();
+        result.Value.RowSetParity.Should().BeTrue();
         result.Value.ScalarMismatches.Should().Be(0);
         result.Value.SourceValuesExcludedNoDefinitionTwin.Should().Be(0);
         result.Value.JoinKeyMismatches.Should().Be(0);
@@ -816,7 +816,7 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         var result = await _handler.Handle(new ReconcileEntityFieldValuesQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.RowCountParity.Should().BeTrue();
+        result.Value.RowSetParity.Should().BeTrue();
         result.Value.ScalarMismatches.Should().Be(0);
         result.Value.SourceValuesExcludedNoDefinitionTwin.Should().Be(0);
         result.Value.JoinKeyMismatches.Should().Be(0);
@@ -844,7 +844,7 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
 
         result.IsSuccess.Should().BeTrue();
         result.Value.UnfilteredSourceValueCount.Should().Be(0);
-        result.Value.RowCountParity.Should().BeTrue();
+        result.Value.RowSetParity.Should().BeTrue();
         result.Value.ScalarMismatches.Should().Be(0);
         result.Value.SourceValuesExcludedNoDefinitionTwin.Should().Be(0);
         result.Value.JoinKeyMismatches.Should().Be(0);
@@ -865,7 +865,7 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         var orphanDefinitionId = Guid.NewGuid();
         var orphanVersionId = Guid.NewGuid();
 
-        // 1. Source with no matching target row at all -- drives row-count parity
+        // 1. Source with no matching target row at all -- drives row-set parity
         //    to fail (filtered source outnumbers target).
         var noTargetSource = SourceValue(Guid.NewGuid(), goodDefinitionId, valueText: "v", entityTypeKey: entityTypeKey);
         noTargetSource.TenantId = tenantId;
@@ -913,7 +913,7 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
             new ReconcileEntityFieldValuesQuery(EntityTypeKey: entityTypeKey, TenantId: tenantId), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.RowCountParity.Should().BeFalse();
+        result.Value.RowSetParity.Should().BeFalse();
         result.Value.ScalarMismatches.Should().Be(1);
         result.Value.SourceValuesExcludedNoDefinitionTwin.Should().Be(1);
         result.Value.JoinKeyMismatches.Should().Be(1);
@@ -933,7 +933,7 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         // walks the Id INTERSECTION, so a symmetric miss (source rows never
         // dual-written, plus an equal number of unrelated orphan target rows)
         // cancels out and was invisible to every one of the four conditions,
-        // reporting RowCountParity: true / Verdict: Clean on data where ZERO source
+        // reporting RowSetParity: true / Verdict: Clean on data where ZERO source
         // rows had a twin.
         const string entityTypeKey = "party.person";
         _entityTypes.Get(entityTypeKey)
@@ -970,7 +970,7 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         result.Value.TargetValueCount.Should().Be(2);
         // The load-bearing assertions: equal counts must not be read as parity, and
         // a report built entirely from disjoint row sets must never be Clean.
-        result.Value.RowCountParity.Should().BeFalse();
+        result.Value.RowSetParity.Should().BeFalse();
         result.Value.Verdict.Should().NotBe(DropReadinessVerdict.Clean);
         result.Value.BlockingReasons.Should().NotBeEmpty();
     }
@@ -1018,11 +1018,73 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         // Every underlying condition genuinely passes (the global rows agree with
         // each other) -- the load-bearing assertion is that this must not read as
         // Clean for a tenant with zero rows of its own.
-        result.Value.RowCountParity.Should().BeTrue();
+        result.Value.RowSetParity.Should().BeTrue();
         result.Value.ScalarMismatches.Should().Be(0);
         result.Value.SourceValuesExcludedNoDefinitionTwin.Should().Be(0);
         result.Value.JoinKeyMismatches.Should().Be(0);
         result.Value.Verdict.Should().Be(DropReadinessVerdict.NotAssessable);
         result.Value.BlockingReasons.Should().NotBeEmpty();
+    }
+
+    // --- Fix round 3: R3 (LabelRoundTripMismatches becomes a blocking condition) --
+
+    [Fact]
+    public async Task Verdict_IsBlocked_WhenLabelRoundTripMismatchExists_EvenThoughEveryOtherConditionPasses()
+    {
+        // R3 (fix round 3, MY RULING per the coordinator): LabelRoundTripMismatches
+        // is a genuine mismatch count, not a measured baseline like
+        // ValueOptionIdNonNullRate (which stays deliberately ungated, ruling D15).
+        // Step 1.5 Part B's whole purpose is dropping CustomField.Options -- label
+        // round-trip is the evidence those options' text actually survived the
+        // move. A report with a real label mismatch and every OTHER condition
+        // clean must not be Clean.
+        const string entityTypeKey = "party.person";
+        _entityTypes.Get(entityTypeKey)
+            .Returns(new EntityTypeItem(entityTypeKey, "Party", "Person", "شخص", "party-people"));
+
+        var tenantId = Guid.NewGuid();
+        var definitionId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        var valueId = Guid.NewGuid();
+        var optionId = Guid.NewGuid();
+        var ownerEntityId = Guid.NewGuid();
+
+        // Scalars match exactly ("medium" == "medium" on both shapes) -- only the
+        // RESOLVED OPTION's label differs from the source text ("Medium" vs
+        // "medium"), the same ordinal collation-trap scenario as
+        // Handle_ShouldDetectLabelMismatch_ViaOrdinalCaseSensitiveComparison above,
+        // but wired here for a scoped, joined, twin-backed Clean-vs-Blocked
+        // assertion instead.
+        var source = SourceValue(valueId, definitionId, valueText: "medium", entityTypeKey: entityTypeKey);
+        source.TenantId = tenantId;
+        source.OwnerEntityId = ownerEntityId;
+        var target = TargetValue(
+            valueId, definitionId, versionId, valueText: "medium", valueOptionId: optionId, entityTypeKey: entityTypeKey);
+        target.TenantId = tenantId;
+        target.OwnerEntityId = ownerEntityId;
+        var option = Option(optionId, versionId, labelEn: "Medium");
+
+        _customFieldValues.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
+        _entityFieldValues.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
+        _fieldOptions.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<FieldOption>(new[] { option }));
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion> { Version(versionId, definitionId, CustomFieldValueType.Select) });
+
+        var result = await _handler.Handle(
+            new ReconcileEntityFieldValuesQuery(EntityTypeKey: entityTypeKey, TenantId: tenantId), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        // Every OTHER condition genuinely clean -- isolates the label check as the
+        // sole cause of the non-Clean verdict.
+        result.Value.RowSetParity.Should().BeTrue();
+        result.Value.ScalarMismatches.Should().Be(0);
+        result.Value.SourceValuesExcludedNoDefinitionTwin.Should().Be(0);
+        result.Value.JoinKeyMismatches.Should().Be(0);
+        result.Value.LabelRoundTripMismatches.Should().Be(1);
+        result.Value.Verdict.Should().Be(DropReadinessVerdict.Blocked);
+        result.Value.BlockingReasons.Should().Contain(r => r.Contains("label", StringComparison.OrdinalIgnoreCase));
     }
 }

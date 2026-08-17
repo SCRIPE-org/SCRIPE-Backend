@@ -266,7 +266,7 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
     }
 
     [Fact]
-    public async Task Reconcile_ShouldReportRowCountParityFalse_ForADeliberatelySeededDrift()
+    public async Task Reconcile_ShouldReportRowSetParityFalse_ForADeliberatelySeededDrift()
     {
         var tenantId = Guid.NewGuid();
         var currentUser = new TestCurrentUser(tenantId);
@@ -311,7 +311,7 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
         var report = await reconcileHandler.Handle(new ReconcileEntityFieldValuesQuery(), CancellationToken.None);
 
         report.IsSuccess.Should().BeTrue();
-        report.Value.RowCountParity.Should().BeFalse();
+        report.Value.RowSetParity.Should().BeFalse();
         report.Value.FilteredSourceValueCount.Should().Be(1);
         report.Value.TargetValueCount.Should().Be(0);
     }

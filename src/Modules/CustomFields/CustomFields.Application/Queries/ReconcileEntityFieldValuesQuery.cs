@@ -7,13 +7,19 @@ namespace CustomFields.Application.Queries;
 /// <summary>
 /// Wave 1 Step 1.3 reconciliation check (design spec §8, ruled in
 /// reports/SCRIPE_CustomFields_Wave1_Step1.3_DualWrite_Pre_Plan_Analysis.md
-/// §2, ruling D15). Read-only. Row-count parity against the filtered source
-/// set is a hard pass/fail; ValueOptionId non-null rate is reported as a
-/// measured baseline, not gated -- a non-zero, growing null rate is
-/// architecturally expected under D14 (Options edits are not tracked into
-/// FieldOption in this step). Label round-trip is compared with
-/// StringComparer.Ordinal in C#, never as a SQL-level string comparison
-/// (collation trap -- no UseCollation exists anywhere in this backend).
+/// §2, ruling D15). Read-only. Row-set parity (full id-set equality between the
+/// filtered source rows and the target rows, not just equal counts -- see
+/// <see cref="ReconciliationReport.RowSetParity"/>'s own history, renamed in
+/// fix round 2 from RowCountParity) is a hard pass/fail; ValueOptionId
+/// non-null rate is reported as a measured baseline, not gated -- a non-zero,
+/// growing null rate is architecturally expected under D14 (Options edits are
+/// not tracked into FieldOption in this step). Label round-trip is compared
+/// with StringComparer.Ordinal in C#, never as a SQL-level string comparison
+/// (collation trap -- no UseCollation exists anywhere in this backend). As of
+/// fix round 3 (R3), label round-trip mismatches DO gate the drop-readiness
+/// verdict below (Step 1.5 Part B drops CustomField.Options; label round-trip
+/// is the evidence those options' text survived) -- the non-null rate does
+/// not (ruling D15 -- see the handler for the full reasoning on both).
 ///
 /// <see cref="IQuery{TResponse}"/> does NOT auto-wrap the response in
 /// <see cref="Result{TValue}"/> the way <c>ICommand&lt;T&gt;</c> does -- the
@@ -71,7 +77,16 @@ public sealed record ReconciliationReport(
     int SourceValuesExcludedNoDefinitionTwin,
     int FilteredSourceValueCount,
     int TargetValueCount,
-    bool RowCountParity,
+    // Renamed from RowCountParity in fix round 2: the check itself became a full
+    // id-SET equality between the filtered source rows and the target rows (fix
+    // round 1, C1), not a comparison of counts -- the old name contradicted its
+    // own payload (e.g. Filtered=2 | Target=2 | RowCountParity=False was a
+    // legitimate, correct result under the new check, but read as a
+    // contradiction under the old name). A strict tightening, not a behavior
+    // change for any genuinely-clean scope: Id is the primary key on both
+    // tables, so moving from the old (cardinality) check to the new (set)
+    // check can only turn a prior `true` into `false`, never the reverse.
+    bool RowSetParity,
     int SelectValuesWithNonBlankSource,
     int SelectValuesWithResolvedOptionId,
     double ValueOptionIdNonNullRate,
@@ -81,8 +96,11 @@ public sealed record ReconciliationReport(
     IReadOnlyList<Guid> ScalarMismatchSourceIds,
     int JoinKeyMismatches,
     IReadOnlyList<Guid> JoinKeyMismatchSourceIds,
-    // Wave 1 Step 1.3 closure (Task 4): the interpretation layer over the four
-    // conditions above. Clean is a statement about THIS SCOPE ONLY -- it is
+    // Wave 1 Step 1.3 closure (Task 4): the interpretation layer over the gated
+    // conditions above (five as of fix round 3: RowSetParity, ScalarMismatches,
+    // SourceValuesExcludedNoDefinitionTwin, JoinKeyMismatches, and
+    // LabelRoundTripMismatches -- ValueOptionIdNonNullRate deliberately stays
+    // ungated, ruling D15). Clean is a statement about THIS SCOPE ONLY -- it is
     // never a system-wide green light, and an unscoped or empty report can
     // never produce it (see DropReadinessVerdict's own doc comment and R3 in
     // reports/SCRIPE_CustomFields_Wave1_Closure_Feasibility_Ruling.md).

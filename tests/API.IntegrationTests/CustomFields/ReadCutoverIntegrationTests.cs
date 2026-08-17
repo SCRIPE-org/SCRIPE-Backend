@@ -244,7 +244,7 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
         report.IsSuccess.Should().BeTrue();
         report.Value.FilteredSourceValueCount.Should().Be(1);
         report.Value.TargetValueCount.Should().Be(1);
-        report.Value.RowCountParity.Should().BeTrue();
+        report.Value.RowSetParity.Should().BeTrue();
     }
 
     // ------------------------------------------------------------------

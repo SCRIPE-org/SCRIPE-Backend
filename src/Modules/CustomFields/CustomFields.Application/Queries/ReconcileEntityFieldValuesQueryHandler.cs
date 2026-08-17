@@ -71,7 +71,7 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
     {
         // Step 1.4 final-review Fix 1 (Problem B): a typo'd/unregistered
         // entityTypeKey previously fell straight through to an empty
-        // 0/0/RowCountParity:true report -- a perfect green for an entity type
+        // 0/0/RowSetParity:true report -- a perfect green for an entity type
         // that doesn't exist. Validate against the same IEntityTypeRegistry every
         // other CustomFields handler uses, reusing the exact same error key/shape
         // (customFields.unknownEntityType) rather than inventing new error text.
@@ -130,7 +130,7 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
         // only a Draft/Deprecated/Archived version and no Published one is
         // the backfill's own ValuesSkippedNoDefinitionTwin population --
         // a real, separately-tracked gap, not drift. Counting such a value
-        // in the filtered source set would produce a false RowCountParity
+        // in the filtered source set would produce a false RowSetParity
         // failure for a value the dual-write mechanism was never expected
         // to migrate in the first place.
         var definitionIdsWithPublishedVersion = versions
@@ -141,7 +141,7 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
         // Step 1.4 final-review Fix 1 (Problem A): capture the count BEFORE the
         // Published-twin filter below, scoped only by entity-type/tenant (if
         // requested) -- this is what makes the degenerate "0 filtered / 0 target /
-        // RowCountParity: true" case distinguishable from "nothing to migrate".
+        // RowSetParity: true" case distinguishable from "nothing to migrate".
         var unfilteredSourceValueCount = sourceValues.Count;
 
         var filteredSource = sourceValues
@@ -152,7 +152,7 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
         // because their definition has no Published FieldVersion twin -- these are
         // exactly the rows GetEntityCustomFieldValuesQueryHandler would still return
         // (from CustomField, unconditionally) but read back as null under cutover,
-        // while the old shape returns the real value. RowCountParity alone can't
+        // while the old shape returns the real value. RowSetParity alone can't
         // surface this; an operator needs this figure to know it's non-zero.
         var sourceValuesExcludedNoDefinitionTwin = unfilteredSourceValueCount - filteredSource.Count;
 
@@ -250,6 +250,15 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
             }
         }
 
+        // ValueOptionIdNonNullRate is deliberately NEVER added to blockingReasons
+        // (fix round 3, R3 -- a split decision, not an oversight paired with the
+        // LabelRoundTripMismatches gate below). Ruling D15 in
+        // reports/SCRIPE_CustomFields_Wave1_Step1.3_DualWrite_Pre_Plan_Analysis.md
+        // made this figure "a measured baseline, not gated": a non-zero, GROWING
+        // null rate is architecturally expected under D14 (Options edits are not
+        // tracked into FieldOption in this step), so gating it would eventually
+        // make every scope permanently Blocked regardless of real data health. Do
+        // not "fix" this into a gate -- see D15 before changing this.
         var nonNullRate = selectWithNonBlankSource == 0
             ? 1.0
             : (double)selectWithResolvedOptionId / selectWithNonBlankSource;
@@ -261,18 +270,19 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
         // a SYMMETRIC miss (N source rows never dual-written, plus an equal number
         // of unrelated orphan target rows) cancels out: equal counts, empty
         // intersection, every one of the four conditions reports green. Compare the
-        // id SETS instead. Decision: RowCountParity now reports true SET equality
-        // (every id present on both sides), not just equal counts -- this is a
-        // strictly stronger, more correct claim for the same field name, and every
-        // pre-existing test that asserted RowCountParity already had matching or
-        // strictly-subset id sets, so this does not change any prior result. Each
-        // direction gets its own named, counted blocking reason instead of one
-        // ambiguous count-mismatch message.
+        // id SETS instead. Decision: this comparison (RowSetParity, renamed in fix
+        // round 2 from RowCountParity so the field name matches what it actually
+        // checks) now reports true SET equality (every id present on both sides),
+        // not just equal counts -- this is a strictly stronger, more correct claim
+        // for the same field, and every pre-existing test that asserted this field
+        // already had matching or strictly-subset id sets, so this did not change
+        // any prior result. Each direction gets its own named, counted blocking
+        // reason instead of one ambiguous count-mismatch message.
         var filteredSourceIds = filteredSource.Select(v => v.Id).ToHashSet();
         var targetIds = targetById.Keys.ToHashSet();
         var sourceIdsMissingFromTarget = filteredSourceIds.Except(targetIds).ToList();
         var targetIdsMissingFromSource = targetIds.Except(filteredSourceIds).ToList();
-        var rowCountParity = sourceIdsMissingFromTarget.Count == 0 && targetIdsMissingFromSource.Count == 0;
+        var rowSetParity = sourceIdsMissingFromTarget.Count == 0 && targetIdsMissingFromSource.Count == 0;
 
         // R3: a green verdict is read as permission to run an irreversible
         // migration, so it must be impossible to obtain one by accident. Two
@@ -293,13 +303,23 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
         // nothing about THIS tenant, so the plain zero-rows check alone never
         // fires. "Empty" (for verdict purposes) now also covers "a TenantId was
         // requested and not one single row -- source or target -- carries that
-        // exact TenantId". This stays a data-only check: CustomFields.Application
-        // has no reference to Identity/an external tenant registry, so unlike the
-        // EntityTypeKey guard above (checked against IEntityTypeRegistry, a
-        // registered catalog independent of data volume), a genuinely-registered
-        // but not-yet-used tenant and a typo'd tenant id are indistinguishable from
-        // this handler's own data -- both correctly report NotAssessable rather
-        // than a false Clean, which is the property that actually matters here.
+        // exact TenantId".
+        //
+        // Deliberately a data-only check, not a call to ITenantInfoResolver (fix
+        // round 2 correction of a wrong claim that used to sit here: this project
+        // already references Core.Application, where ITenantInfoResolver lives,
+        // and Compliance/Entitlements already consume it directly for exactly this
+        // kind of tenant-existence check -- wiring it in here would have been
+        // architecturally legal, not a module-boundary violation). The real reason
+        // this stayed data-only is narrower: this fix round's own scope limit to
+        // four owned files, which would otherwise also have required fixing two
+        // tests/API.IntegrationTests construction sites (adding a fake dependency
+        // there just to keep them compiling with Docker unavailable to run them).
+        // The data-only version also fails in the conservative direction either
+        // way -- a genuinely-registered-but-not-yet-used tenant and a typo'd
+        // tenant id both correctly report NotAssessable rather than a false Clean
+        // (a false negative, never a false positive), which is the property that
+        // actually matters here.
         var isEmpty = unfilteredSourceValueCount == 0
             || (request.TenantId is { } requestedTenantId
                 && !sourceValues.Any(v => v.TenantId == requestedTenantId)
@@ -307,15 +327,27 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
 
         var blockingReasons = new List<string>();
         if (sourceIdsMissingFromTarget.Count > 0)
-            blockingReasons.Add($"{sourceIdsMissingFromTarget.Count} source value(s) have no matching target row (never dual-written).");
+            blockingReasons.Add($"{sourceIdsMissingFromTarget.Count} source value(s) have no matching target row.");
         if (targetIdsMissingFromSource.Count > 0)
-            blockingReasons.Add($"{targetIdsMissingFromSource.Count} target row(s) have no matching source value (orphaned target data).");
+            blockingReasons.Add($"{targetIdsMissingFromSource.Count} target row(s) have no matching source value.");
         if (scalarMismatches.Count > 0)
             blockingReasons.Add($"{scalarMismatches.Count} scalar value mismatch(es).");
         if (sourceValuesExcludedNoDefinitionTwin > 0)
             blockingReasons.Add($"{sourceValuesExcludedNoDefinitionTwin} source value(s) have no definition twin.");
         if (joinKeyMismatches.Count > 0)
             blockingReasons.Add($"{joinKeyMismatches.Count} join-key mismatch(es).");
+        // R3 (fix round 3): LabelRoundTripMismatches now gates, unlike
+        // ValueOptionIdNonNullRate above. It is a genuine mismatch count (not a
+        // measured baseline like the non-null rate), and Step 1.5 Part B's whole
+        // purpose is dropping CustomField.Options -- label round-trip is the
+        // evidence those options' text actually survived the move. Leaving this
+        // ungated at the last gate before an irreversible drop was wrong. (Known
+        // benign false-positive source: reordering a Select field's option list
+        // can relabel a FieldOption row in place and register here with nothing
+        // actually broken -- see the runbook's own write-up before assuming real
+        // drift from this count alone.)
+        if (labelMismatches.Count > 0)
+            blockingReasons.Add($"{labelMismatches.Count} label round-trip mismatch(es).");
 
         var verdict =
             !isScoped ? DropReadinessVerdict.NotAssessable
@@ -340,7 +372,7 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
             SourceValuesExcludedNoDefinitionTwin: sourceValuesExcludedNoDefinitionTwin,
             FilteredSourceValueCount: filteredSource.Count,
             TargetValueCount: targetValues.Count,
-            RowCountParity: rowCountParity,
+            RowSetParity: rowSetParity,
             SelectValuesWithNonBlankSource: selectWithNonBlankSource,
             SelectValuesWithResolvedOptionId: selectWithResolvedOptionId,
             ValueOptionIdNonNullRate: nonNullRate,
