@@ -316,8 +316,14 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
                     // legal (positional keys, not label-derived) -- ordering by
                     // SortOrder before FirstOrDefault makes the match deterministic
                     // (lowest SortOrder / display order wins) instead of depending on
-                    // GetByVersionIdsAsync's unspecified row order.
+                    // GetByVersionIdsAsync's unspecified row order. Status filter is
+                    // required, not incidental: UpdateCustomFieldCommandHandler and
+                    // RepairFieldDefinitionTwinsCommandHandler both leave superseded
+                    // FieldOption rows in place as Deactivated rather than deleting
+                    // them, so an unfiltered label match could resolve to a
+                    // Deactivated twin of the same label.
                     efv.ValueOptionId = candidateOptions
+                        .Where(o => o.Status == FieldOptionStatus.Active)
                         .OrderBy(o => o.SortOrder)
                         .FirstOrDefault(o => string.Equals(o.LabelEn, row.ValueText, StringComparison.Ordinal))
                         ?.Id;
