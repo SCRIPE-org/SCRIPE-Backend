@@ -1,13 +1,34 @@
+using Core.Application.Localization;
 using CustomFields.Application.Services;
+using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using FluentAssertions;
+using NSubstitute;
 
 namespace CustomFields.Application.Tests.Services;
 
 public sealed class FieldDefinitionBundleBuilderTests
 {
-    private readonly FieldDefinitionBundleBuilder _builder = new();
+    // Wave 2 Step 2.1 Task 9: FieldDefinitionBundleBuilder now depends on
+    // IValueTypeHandlerRegistry for its own registry-driven Options-ownership
+    // check -- a real registry + real handlers (not mocked), same convention
+    // GetEntityCustomFieldValuesQueryHandlerTests/SaveEntityCustomFieldValuesCommandHandlerTests
+    // already use, since mocking OwnsOptions would just re-assert "the builder
+    // calls what I told it to call."
+    private static readonly ILocalizer Localizer = Substitute.For<ILocalizer>();
+
+    private static readonly IValueTypeHandlerRegistry Registry = new ValueTypeHandlerRegistry(
+        new IValueTypeHandler[]
+        {
+            new TextValueTypeHandler(),
+            new NumberValueTypeHandler(Localizer),
+            new BooleanValueTypeHandler(Localizer),
+            new DateValueTypeHandler(Localizer),
+            new SelectValueTypeHandler(Localizer),
+        });
+
+    private readonly FieldDefinitionBundleBuilder _builder = new(Registry);
 
     private static CustomField Field(
         CustomFieldValueType type, string? options = null, Guid? id = null, Guid? tenantId = null) =>

@@ -232,13 +232,16 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandler
         return new BulkEntityCustomFieldValuesResponse(definitions.Select(ToColumn).ToList(), response);
     }
 
+    // Wave 2 Step 2.1 Task 9: registry-driven Options-ownership check
+    // (SelectOptionsOwnership.OwnsOptions), replacing the hardcoded
+    // `== CustomFieldValueType.Select` this gate used to compare directly.
     private CustomFieldColumnResponse ToColumn(CustomField definition) => new(
         _idEncryption.Encrypt(definition.Id),
         definition.Key,
         definition.LabelEn,
         definition.LabelAr,
         definition.ValueType,
-        definition.ValueType == CustomFieldValueType.Select
+        _registry.OwnsOptions(definition.ValueType)
             ? CustomFieldOptionsParser.ParseOptions(definition.Options)
             : null,
         definition.SortOrder);

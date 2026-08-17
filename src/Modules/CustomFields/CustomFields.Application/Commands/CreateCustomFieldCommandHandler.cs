@@ -4,6 +4,7 @@ using Core.Application.Localization;
 using AstraFlow.Mediator;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Services;
+using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -30,6 +31,7 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
     private readonly IFieldVersionRepository _fieldVersions;
     private readonly IFieldOptionRepository _fieldOptions;
     private readonly IFieldDefinitionBundleBuilder _bundleBuilder;
+    private readonly IValueTypeHandlerRegistry _registry;
 
     public CreateCustomFieldCommandHandler(
         ICustomFieldRepository repository,
@@ -42,7 +44,8 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
         IFieldDefinitionRepository fieldDefinitions,
         IFieldVersionRepository fieldVersions,
         IFieldOptionRepository fieldOptions,
-        IFieldDefinitionBundleBuilder bundleBuilder)
+        IFieldDefinitionBundleBuilder bundleBuilder,
+        IValueTypeHandlerRegistry registry)
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -55,6 +58,7 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
         _fieldVersions = fieldVersions;
         _fieldOptions = fieldOptions;
         _bundleBuilder = bundleBuilder;
+        _registry = registry;
     }
 
     public async Task<Result<string>> Handle(CreateCustomFieldCommand request, CancellationToken ct)
@@ -103,7 +107,11 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
         }
 
         // Select fields must ship their allowed options; non-Select fields must not.
-        var optionsError = ValidateOptions(request.ValueType, request.Options);
+        // Wave 2 Step 2.1 Task 9: routed through the ONE shared, registry-driven check
+        // (SelectOptionsOwnership.ValidateOptionsOwnership) both this handler and
+        // UpdateCustomFieldCommandHandler now call, instead of each keeping its own
+        // hand-copied version of the same two conditions.
+        var optionsError = _registry.ValidateOptionsOwnership(request.ValueType, request.Options, _l);
         if (optionsError is not null)
         {
             return optionsError;
@@ -176,26 +184,5 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
         }
 
         return _idEncryption.Encrypt(entity.Id);
-    }
-
-    private Result<string>? ValidateOptions(CustomFieldValueType valueType, string? options)
-    {
-        var hasOptions = !string.IsNullOrWhiteSpace(options);
-
-        if (valueType == CustomFieldValueType.Select && !hasOptions)
-        {
-            return Error.Validation(
-                ErrorCodes.Required,
-                _l["customFields.optionsRequired"]);
-        }
-
-        if (valueType != CustomFieldValueType.Select && hasOptions)
-        {
-            return Error.Validation(
-                ErrorCodes.InvalidFormat,
-                _l["customFields.optionsNotAllowed"]);
-        }
-
-        return null;
     }
 }

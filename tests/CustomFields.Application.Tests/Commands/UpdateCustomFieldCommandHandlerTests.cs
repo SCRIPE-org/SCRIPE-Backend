@@ -4,6 +4,7 @@ using Core.Application.Localization;
 using FluentAssertions;
 using NSubstitute;
 using CustomFields.Application.Commands;
+using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
@@ -24,12 +25,28 @@ public sealed class UpdateCustomFieldCommandHandlerTests
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly Guid _tenantId = Guid.NewGuid();
+
+    // Wave 2 Step 2.1 Task 9: real registry + real handlers (not mocked) -- same
+    // "construct directly" convention CreateCustomFieldCommandHandlerTests/
+    // GetEntityCustomFieldValuesQueryHandlerTests already use for this handler's
+    // own registry-driven Options-ownership check.
+    private readonly IValueTypeHandlerRegistry _registry;
+
     private readonly UpdateCustomFieldCommandHandler _handler;
 
     public UpdateCustomFieldCommandHandlerTests()
     {
+        _registry = new ValueTypeHandlerRegistry(new IValueTypeHandler[]
+        {
+            new TextValueTypeHandler(),
+            new NumberValueTypeHandler(_l),
+            new BooleanValueTypeHandler(_l),
+            new DateValueTypeHandler(_l),
+            new SelectValueTypeHandler(_l),
+        });
+
         _handler = new UpdateCustomFieldCommandHandler(
-            _repository, _fieldDefinitions, _fieldVersions, _fieldOptions, _idEncryption, _unitOfWork, _currentUser, _l);
+            _repository, _fieldDefinitions, _fieldVersions, _fieldOptions, _idEncryption, _unitOfWork, _currentUser, _l, _registry);
     }
 
     private static UpdateCustomFieldCommand Command(string? options = null) =>

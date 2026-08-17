@@ -364,6 +364,7 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
     private static CreateCustomFieldCommandHandler BuildCreateHandler(
         PostgreSqlCustomFieldsDbContext context, ICurrentUser currentUser)
     {
+        var registry = BuildValueTypeHandlerRegistry();
         return new CreateCustomFieldCommandHandler(
             new CustomFieldRepository(context),
             new FakeIdEncryptionService(),
@@ -375,7 +376,8 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
             new FieldDefinitionRepository(context),
             new FieldVersionRepository(context),
             new FieldOptionRepository(context),
-            new FieldDefinitionBundleBuilder());
+            new FieldDefinitionBundleBuilder(registry),
+            registry);
     }
 
     private static SaveEntityCustomFieldValuesCommandHandler BuildSaveHandler(

@@ -1,4 +1,5 @@
 using CustomFields.Application.Helpers;
+using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 
@@ -31,6 +32,24 @@ public sealed record FieldDefinitionBundle(
 
 public sealed class FieldDefinitionBundleBuilder : IFieldDefinitionBundleBuilder
 {
+    private readonly IValueTypeHandlerRegistry _registry;
+
+    // Wave 2 Step 2.1 Task 9: registry-driven Options-ownership check
+    // (SelectOptionsOwnership.OwnsOptions) replaces the hardcoded
+    // `source.ValueType == CustomFieldValueType.Select` this class used to
+    // gate BuildOptions with. IValueTypeHandlerRegistry is AddScoped (Task 7
+    // fixed a captive-dependency bug: it depends on AddScoped ILocalizer
+    // through its handlers), so this class's own DI registration moved from
+    // AddSingleton to AddScoped alongside this change
+    // (CustomFields.Infrastructure/DependencyInjection.cs) -- both its
+    // callers (CreateCustomFieldCommandHandler, BackfillFieldDefinitionsCommandHandler)
+    // are themselves Scoped AstraFlow.Mediator request handlers, so this is
+    // safe (never captured by anything longer-lived).
+    public FieldDefinitionBundleBuilder(IValueTypeHandlerRegistry registry)
+    {
+        _registry = registry;
+    }
+
     public FieldDefinitionBundle Build(CustomField source)
     {
         // D2 (Step 1.2): reuse the source Guid verbatim -- zero new columns,
@@ -79,7 +98,7 @@ public sealed class FieldDefinitionBundleBuilder : IFieldDefinitionBundleBuilder
             CorrelationId = null,
         };
 
-        var options = source.ValueType == CustomFieldValueType.Select
+        var options = _registry.OwnsOptions(source.ValueType)
             ? BuildOptions(source.Options, version.Id, source.TenantId)
             : new List<FieldOption>();
 

@@ -216,7 +216,10 @@ public sealed class GetEntityCustomFieldValuesQueryHandler
         // D18: options list ALWAYS from CustomField.Options, regardless of which
         // shape the scalar came from -- FieldOption rows go stale on any post-creation
         // Options edit (D14, Step 1.3), so they are never a safe source for this list.
-        var options = definition.ValueType == CustomFieldValueType.Select
+        // Wave 2 Step 2.1 Task 9: registry-driven Options-ownership check
+        // (SelectOptionsOwnership.OwnsOptions), replacing the hardcoded
+        // `== CustomFieldValueType.Select` this gate used to compare directly.
+        var options = _registry.OwnsOptions(definition.ValueType)
             ? CustomFieldOptionsParser.ParseOptions(definition.Options)
             : null;
 

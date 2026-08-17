@@ -64,8 +64,21 @@ public static class DependencyInjection
         services.AddScoped<IFieldVersionRepository, FieldVersionRepository>();
         services.AddScoped<IFieldOptionRepository, FieldOptionRepository>();
 
-        // Register pure field mapping builder
-        services.AddSingleton<IFieldDefinitionBundleBuilder, FieldDefinitionBundleBuilder>();
+        // Register pure field mapping builder.
+        // Scoped (not Singleton): Wave 2 Step 2.1 Task 9 injects
+        // IValueTypeHandlerRegistry into this class (registry-driven
+        // Options-ownership check, replacing a hardcoded
+        // `== CustomFieldValueType.Select` comparison). That registry is
+        // itself AddScoped (Task 7 fixed a captive-dependency bug: it
+        // depends on AddScoped ILocalizer through its handlers) -- leaving
+        // THIS registration as Singleton would recapture the same scoped
+        // dependency into a singleton and reintroduce the exact bug Task 7
+        // just fixed. Verified safe: this class's only 2 callers
+        // (CreateCustomFieldCommandHandler, BackfillFieldDefinitionsCommandHandler)
+        // are themselves ordinary AstraFlow.Mediator request handlers,
+        // registered Scoped by the mediator's own assembly scan -- never
+        // Singleton, so Scoped here introduces no NEW captive dependency.
+        services.AddScoped<IFieldDefinitionBundleBuilder, FieldDefinitionBundleBuilder>();
 
         // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)
         services.AddScoped<CustomFieldsSoftDeleteCleanupJob>();

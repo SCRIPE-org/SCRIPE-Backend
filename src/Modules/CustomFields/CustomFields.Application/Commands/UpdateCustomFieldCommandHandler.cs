@@ -4,6 +4,7 @@ using Core.Application.Localization;
 using AstraFlow.Mediator;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Services;
+using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
@@ -25,6 +26,7 @@ public sealed class UpdateCustomFieldCommandHandler : IRequestHandler<UpdateCust
     private readonly ICustomFieldsUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly IValueTypeHandlerRegistry _registry;
 
     public UpdateCustomFieldCommandHandler(
         ICustomFieldRepository repository,
@@ -34,7 +36,8 @@ public sealed class UpdateCustomFieldCommandHandler : IRequestHandler<UpdateCust
         IIdEncryptionService idEncryption,
         ICustomFieldsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        IValueTypeHandlerRegistry registry)
     {
         _repository = repository;
         _fieldDefinitions = fieldDefinitions;
@@ -44,6 +47,7 @@ public sealed class UpdateCustomFieldCommandHandler : IRequestHandler<UpdateCust
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _l = localizer;
+        _registry = registry;
     }
 
     public async Task<Result> Handle(UpdateCustomFieldCommand request, CancellationToken ct)
@@ -77,14 +81,14 @@ public sealed class UpdateCustomFieldCommandHandler : IRequestHandler<UpdateCust
         }
 
         // Select fields must keep their options; non-Select fields must not carry any.
-        var hasOptions = !string.IsNullOrWhiteSpace(request.Options);
-        if (entity.ValueType == CustomFieldValueType.Select && !hasOptions)
+        // Wave 2 Step 2.1 Task 9: this used to be an independent inline copy of the
+        // same two checks CreateCustomFieldCommandHandler.ValidateOptions ran --
+        // flagged by the pre-plan analysis as a live drift risk between the two.
+        // Both handlers now call the ONE shared, registry-driven check instead.
+        var optionsError = _registry.ValidateOptionsOwnership(entity.ValueType, request.Options, _l);
+        if (optionsError is not null)
         {
-            return Error.Validation(ErrorCodes.Required, _l["customFields.optionsRequired"]);
-        }
-        if (entity.ValueType != CustomFieldValueType.Select && hasOptions)
-        {
-            return Error.Validation(ErrorCodes.InvalidFormat, _l["customFields.optionsNotAllowed"]);
+            return optionsError;
         }
 
         entity.LabelEn = request.LabelEn;
@@ -147,7 +151,10 @@ public sealed class UpdateCustomFieldCommandHandler : IRequestHandler<UpdateCust
                 // (see fix-round-2 comment below for why deactivate, not
                 // soft-delete).
                 var existingOptions = await _fieldOptions.GetByVersionIdsAsync(new[] { publishedVersion.Id }, ct);
-                var desiredOptions = entity.ValueType == CustomFieldValueType.Select
+                // Wave 2 Step 2.1 Task 9: registry-driven Options-ownership check
+                // (SelectOptionsOwnership.OwnsOptions), replacing the hardcoded
+                // `== CustomFieldValueType.Select` this gate used to compare directly.
+                var desiredOptions = _registry.OwnsOptions(entity.ValueType)
                     ? FieldDefinitionBundleBuilder.BuildOptions(entity.Options, publishedVersion.Id, entity.TenantId)
                     : (IReadOnlyList<FieldOption>)Array.Empty<FieldOption>();
 

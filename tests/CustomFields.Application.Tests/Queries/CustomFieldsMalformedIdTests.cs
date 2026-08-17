@@ -7,6 +7,7 @@ using NSubstitute;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Commands;
 using CustomFields.Application.Queries;
+using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Interfaces;
 using Microsoft.Extensions.Options;
 
@@ -88,9 +89,13 @@ public sealed class CustomFieldsMalformedIdTests
         var currentUser = Substitute.For<ICurrentUser>();
         var localizer = Substitute.For<ILocalizer>();
         localizer["entity.invalidId", Arg.Any<object>()].Returns("Invalid id");
+        // Never reached -- the malformed id short-circuits with NotFound before the
+        // handler's registry-driven Options-ownership check runs.
+        var registry = Substitute.For<IValueTypeHandlerRegistry>();
 
         var handler = new UpdateCustomFieldCommandHandler(
-            repository, fieldDefinitions, fieldVersions, fieldOptions, _realIdEncryption, unitOfWork, currentUser, localizer);
+            repository, fieldDefinitions, fieldVersions, fieldOptions, _realIdEncryption, unitOfWork, currentUser,
+            localizer, registry);
         var command = new UpdateCustomFieldCommand(MalformedId, "Label", null, null, null, false, null, 0, true);
 
         var act = async () => await handler.Handle(command, CancellationToken.None);

@@ -5,6 +5,7 @@ using Core.Infrastructure.Database;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Commands;
 using CustomFields.Application.Services;
+using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
@@ -386,6 +387,7 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
     private static CreateCustomFieldCommandHandler BuildCreateHandler(
         PostgreSqlCustomFieldsDbContext context, ICurrentUser currentUser)
     {
+        var registry = BuildValueTypeHandlerRegistry();
         return new CreateCustomFieldCommandHandler(
             new CustomFieldRepository(context),
             new FakeIdEncryptionService(),
@@ -397,7 +399,8 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
             new FieldDefinitionRepository(context),
             new FieldVersionRepository(context),
             new FieldOptionRepository(context),
-            new FieldDefinitionBundleBuilder());
+            new FieldDefinitionBundleBuilder(registry),
+            registry);
     }
 
     private static UpdateCustomFieldCommandHandler BuildUpdateHandler(
@@ -411,7 +414,27 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
             new FakeIdEncryptionService(),
             new CustomFieldsUnitOfWork(context),
             currentUser,
-            new PassthroughLocalizer());
+            new PassthroughLocalizer(),
+            BuildValueTypeHandlerRegistry());
+    }
+
+    /// <summary>
+    /// Wave 2 Step 2.1 Task 9: real registry + real handlers -- same convention
+    /// ReadCutoverIntegrationTests.cs/DualWriteIntegrationTests.cs already use for
+    /// this exact helper. A single PassthroughLocalizer instance is fine to share
+    /// across the handlers that need ILocalizer: it's stateless.
+    /// </summary>
+    private static IValueTypeHandlerRegistry BuildValueTypeHandlerRegistry()
+    {
+        var localizer = new PassthroughLocalizer();
+        return new ValueTypeHandlerRegistry(new IValueTypeHandler[]
+        {
+            new TextValueTypeHandler(),
+            new NumberValueTypeHandler(localizer),
+            new BooleanValueTypeHandler(localizer),
+            new DateValueTypeHandler(localizer),
+            new SelectValueTypeHandler(localizer),
+        });
     }
 
     private static SweepOrphanedFieldDefinitionTwinsCommandHandler BuildSweepHandler(

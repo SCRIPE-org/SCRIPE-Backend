@@ -7,6 +7,7 @@ using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using CustomFields.Application.Commands;
 using CustomFields.Application.Services;
+using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
@@ -29,6 +30,14 @@ public sealed class CreateCustomFieldCommandHandlerTests
     private readonly IFieldVersionRepository _fieldVersions = Substitute.For<IFieldVersionRepository>();
     private readonly IFieldOptionRepository _fieldOptions = Substitute.For<IFieldOptionRepository>();
     private readonly IFieldDefinitionBundleBuilder _bundleBuilder = Substitute.For<IFieldDefinitionBundleBuilder>();
+
+    // Wave 2 Step 2.1 Task 9: real registry + real handlers (not mocked) -- same
+    // "construct directly" convention GetEntityCustomFieldValuesQueryHandlerTests/
+    // SaveEntityCustomFieldValuesCommandHandlerTests already use. Both this
+    // handler's own Options-ownership check and the real FieldDefinitionBundleBuilder
+    // below depend on it.
+    private readonly IValueTypeHandlerRegistry _registry;
+
     private readonly CreateCustomFieldCommandHandler _handler;
 
     public CreateCustomFieldCommandHandlerTests()
@@ -36,15 +45,24 @@ public sealed class CreateCustomFieldCommandHandlerTests
         _featureChecker.IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
         _featureChecker.GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(-1);
 
+        _registry = new ValueTypeHandlerRegistry(new IValueTypeHandler[]
+        {
+            new TextValueTypeHandler(),
+            new NumberValueTypeHandler(_l),
+            new BooleanValueTypeHandler(_l),
+            new DateValueTypeHandler(_l),
+            new SelectValueTypeHandler(_l),
+        });
+
         // Delegates to a REAL FieldDefinitionBundleBuilder rather than hand-rolling a
         // fake bundle -- keeps this fixture's twin data self-consistent with the actual
         // builder's mapping (Task 1) without duplicating its logic here.
-        var realBundleBuilder = new FieldDefinitionBundleBuilder();
+        var realBundleBuilder = new FieldDefinitionBundleBuilder(_registry);
         _bundleBuilder.Build(Arg.Any<Entity>()).Returns(ci => realBundleBuilder.Build(ci.Arg<Entity>()));
 
         _handler = new CreateCustomFieldCommandHandler(
             _repository, _idEncryption, _unitOfWork, _entityTypes, _currentUser, _l, _featureChecker,
-            _fieldDefinitions, _fieldVersions, _fieldOptions, _bundleBuilder);
+            _fieldDefinitions, _fieldVersions, _fieldOptions, _bundleBuilder, _registry);
     }
 
     private static CreateCustomFieldCommand ValidCommand(

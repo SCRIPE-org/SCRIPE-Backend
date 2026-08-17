@@ -4,6 +4,7 @@ using Core.Application.Localization;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Commands;
 using CustomFields.Application.Services;
+using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
@@ -23,11 +24,27 @@ public sealed class BackfillFieldDefinitionsCommandHandlerTests
     private readonly ICustomFieldsUnitOfWork _unitOfWork = Substitute.For<ICustomFieldsUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
-    private readonly IFieldDefinitionBundleBuilder _bundleBuilder = new FieldDefinitionBundleBuilder();
+
+    // Wave 2 Step 2.1 Task 9: FieldDefinitionBundleBuilder now depends on
+    // IValueTypeHandlerRegistry for its own registry-driven Options-ownership
+    // check -- a real registry + real handlers, not mocked.
+    private readonly IValueTypeHandlerRegistry _registry;
+
+    private readonly IFieldDefinitionBundleBuilder _bundleBuilder;
     private readonly BackfillFieldDefinitionsCommandHandler _handler;
 
     public BackfillFieldDefinitionsCommandHandlerTests()
     {
+        _registry = new ValueTypeHandlerRegistry(new IValueTypeHandler[]
+        {
+            new TextValueTypeHandler(),
+            new NumberValueTypeHandler(_l),
+            new BooleanValueTypeHandler(_l),
+            new DateValueTypeHandler(_l),
+            new SelectValueTypeHandler(_l),
+        });
+        _bundleBuilder = new FieldDefinitionBundleBuilder(_registry);
+
         // A real, minimal ServiceCollection backs the handler's per-row
         // IServiceScopeFactory.CreateScope() calls -- every inner scope
         // resolves the SAME substituted repository/unit-of-work instances

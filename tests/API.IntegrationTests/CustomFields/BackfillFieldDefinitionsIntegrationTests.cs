@@ -4,6 +4,7 @@ using Core.Infrastructure.Database;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Commands;
 using CustomFields.Application.Services;
+using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
@@ -189,12 +190,31 @@ public sealed class BackfillFieldDefinitionsIntegrationTests : BaseIntegrationTe
             BuildSingleContextScopeFactory(context),
             NullLogger<BackfillFieldDefinitionsCommandHandler>.Instance,
             new PassthroughLocalizer(),
-            new FieldDefinitionBundleBuilder());
+            new FieldDefinitionBundleBuilder(BuildValueTypeHandlerRegistry()));
 
         var result = await handler.Handle(new BackfillFieldDefinitionsCommand(), CancellationToken.None);
         result.IsSuccess.Should().BeTrue();
 
         return result.Value;
+    }
+
+    /// <summary>
+    /// Wave 2 Step 2.1 Task 9: real registry + real handlers -- same convention
+    /// ReadCutoverIntegrationTests.cs/DualWriteIntegrationTests.cs already use for
+    /// this exact helper. A single PassthroughLocalizer instance is fine to share
+    /// across the handlers that need ILocalizer: it's stateless.
+    /// </summary>
+    private static IValueTypeHandlerRegistry BuildValueTypeHandlerRegistry()
+    {
+        var localizer = new PassthroughLocalizer();
+        return new ValueTypeHandlerRegistry(new IValueTypeHandler[]
+        {
+            new TextValueTypeHandler(),
+            new NumberValueTypeHandler(localizer),
+            new BooleanValueTypeHandler(localizer),
+            new DateValueTypeHandler(localizer),
+            new SelectValueTypeHandler(localizer),
+        });
     }
 
     /// <summary>
