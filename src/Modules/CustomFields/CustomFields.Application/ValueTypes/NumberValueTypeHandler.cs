@@ -18,6 +18,14 @@ public sealed class NumberValueTypeHandler : IValueTypeHandler
 
     public CustomFieldValueType Type => CustomFieldValueType.Number;
 
+    /// <summary>Mirrors VALUE_TYPE_CATALOG.Number (valueTypeRegistry.ts) exactly.</summary>
+    public ValueTypeDescriptor Descriptor => new(
+        LabelKey: "customField.valueTypes.number",
+        BadgeVariant: "info",
+        HasPlaceholder: true,
+        HasOptions: false,
+        FieldConfigType: "number");
+
     public (object?, bool) Parse(object? raw) => ValueTypeParsing.ExtractScalar(raw);
 
     public bool IsEmpty(object? scalar) =>

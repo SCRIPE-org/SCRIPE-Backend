@@ -16,6 +16,18 @@ public sealed class SelectValueTypeHandlerTests
         CreateHandler().Type.Should().Be(CustomFieldValueType.Select);
 
     [Fact]
+    public void Descriptor_ShouldMatchFrontendCatalog()
+    {
+        var descriptor = CreateHandler().Descriptor;
+
+        descriptor.LabelKey.Should().Be("customField.valueTypes.select");
+        descriptor.BadgeVariant.Should().Be("default");
+        descriptor.HasPlaceholder.Should().BeTrue();
+        descriptor.HasOptions.Should().BeTrue();
+        descriptor.FieldConfigType.Should().Be("select");
+    }
+
+    [Fact]
     public void Validate_ShouldSucceed_ForExactMatchAllowedValue()
     {
         var definition = new CustomField { ValueType = CustomFieldValueType.Select, Options = "Low\nMedium\nHigh" };

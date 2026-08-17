@@ -18,6 +18,18 @@ public sealed class NumberValueTypeHandlerTests
     public void Type_ShouldBeNumber() =>
         CreateHandler().Type.Should().Be(CustomFieldValueType.Number);
 
+    [Fact]
+    public void Descriptor_ShouldMatchFrontendCatalog()
+    {
+        var descriptor = CreateHandler().Descriptor;
+
+        descriptor.LabelKey.Should().Be("customField.valueTypes.number");
+        descriptor.BadgeVariant.Should().Be("info");
+        descriptor.HasPlaceholder.Should().BeTrue();
+        descriptor.HasOptions.Should().BeFalse();
+        descriptor.FieldConfigType.Should().Be("number");
+    }
+
     [Theory]
     [InlineData(12.5)]
     [InlineData(12)]

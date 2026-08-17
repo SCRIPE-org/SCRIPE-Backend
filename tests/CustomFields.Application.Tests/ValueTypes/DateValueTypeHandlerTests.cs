@@ -16,6 +16,18 @@ public sealed class DateValueTypeHandlerTests
         CreateHandler().Type.Should().Be(CustomFieldValueType.Date);
 
     [Fact]
+    public void Descriptor_ShouldMatchFrontendCatalog()
+    {
+        var descriptor = CreateHandler().Descriptor;
+
+        descriptor.LabelKey.Should().Be("customField.valueTypes.date");
+        descriptor.BadgeVariant.Should().Be("warning");
+        descriptor.HasPlaceholder.Should().BeFalse();
+        descriptor.HasOptions.Should().BeFalse();
+        descriptor.FieldConfigType.Should().Be("date");
+    }
+
+    [Fact]
     public void Validate_ShouldSucceed_AndStampUtcKind_ForDateOnlyStringWithNoTimezone()
     {
         var definition = new CustomField { ValueType = CustomFieldValueType.Date };

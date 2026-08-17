@@ -21,6 +21,14 @@ public sealed class DateValueTypeHandler : IValueTypeHandler
 
     public CustomFieldValueType Type => CustomFieldValueType.Date;
 
+    /// <summary>Mirrors VALUE_TYPE_CATALOG.Date (valueTypeRegistry.ts) exactly.</summary>
+    public ValueTypeDescriptor Descriptor => new(
+        LabelKey: "customField.valueTypes.date",
+        BadgeVariant: "warning",
+        HasPlaceholder: false,
+        HasOptions: false,
+        FieldConfigType: "date");
+
     public (object?, bool) Parse(object? raw) => ValueTypeParsing.ExtractScalar(raw);
 
     public bool IsEmpty(object? scalar) =>

@@ -17,6 +17,18 @@ public interface IValueTypeHandler
     CustomFieldValueType Type { get; }
 
     /// <summary>
+    /// Presentation metadata for this type -- label i18n key, badge tone,
+    /// placeholder/options applicability, and edit-field kind. Not consumed
+    /// by any write/read logic in this module; exists to back the
+    /// frontend's admin catalog (Wave 2 Step 2.2's VALUE_TYPE_CATALOG). This
+    /// member was instructed by Step 2.1's own pre-plan analysis but
+    /// silently dropped from that step's delivered interface -- added here
+    /// by Step 2.2 as its real first consumer. See ValueTypeDescriptor's own
+    /// doc comment for the shape's origin and grounding.
+    /// </summary>
+    ValueTypeDescriptor Descriptor { get; }
+
+    /// <summary>
     /// Unwraps a raw request-body value (a JsonElement or already-CLR scalar) into a
     /// plain scalar this handler's Validate/Write methods can consume. Returns
     /// (null, true) for an absent/null value; (null, false) when the JSON shape

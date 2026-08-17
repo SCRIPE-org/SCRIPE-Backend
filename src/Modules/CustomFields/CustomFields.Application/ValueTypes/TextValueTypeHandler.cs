@@ -12,6 +12,14 @@ public sealed class TextValueTypeHandler : IValueTypeHandler
 {
     public CustomFieldValueType Type => CustomFieldValueType.Text;
 
+    /// <summary>Mirrors VALUE_TYPE_CATALOG.Text (valueTypeRegistry.ts) exactly.</summary>
+    public ValueTypeDescriptor Descriptor => new(
+        LabelKey: "customField.valueTypes.text",
+        BadgeVariant: "secondary",
+        HasPlaceholder: true,
+        HasOptions: false,
+        FieldConfigType: "text");
+
     public (object?, bool) Parse(object? raw) => ValueTypeParsing.ExtractScalar(raw);
 
     public bool IsEmpty(object? scalar) =>

@@ -11,6 +11,12 @@ public sealed class ValueTypeHandlerRegistryTests
     {
         public FakeHandler(CustomFieldValueType type) => Type = type;
         public CustomFieldValueType Type { get; }
+        public ValueTypeDescriptor Descriptor => new(
+            LabelKey: "customField.valueTypes.fake",
+            BadgeVariant: "default",
+            HasPlaceholder: true,
+            HasOptions: false,
+            FieldConfigType: "text");
         public (object?, bool) Parse(object? raw) => (raw, true);
         public bool IsEmpty(object? scalar) => scalar is null;
         public Result<object?> Validate(object? scalar, CustomField definition) => scalar;

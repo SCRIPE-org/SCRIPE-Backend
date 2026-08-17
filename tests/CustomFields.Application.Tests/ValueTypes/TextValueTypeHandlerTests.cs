@@ -13,6 +13,18 @@ public sealed class TextValueTypeHandlerTests
     public void Type_ShouldBeText() => _handler.Type.Should().Be(CustomFieldValueType.Text);
 
     [Fact]
+    public void Descriptor_ShouldMatchFrontendCatalog()
+    {
+        var descriptor = _handler.Descriptor;
+
+        descriptor.LabelKey.Should().Be("customField.valueTypes.text");
+        descriptor.BadgeVariant.Should().Be("secondary");
+        descriptor.HasPlaceholder.Should().BeTrue();
+        descriptor.HasOptions.Should().BeFalse();
+        descriptor.FieldConfigType.Should().Be("text");
+    }
+
+    [Fact]
     public void Validate_ShouldSucceed_ForAnyNonNullScalar()
     {
         var definition = new CustomField { ValueType = CustomFieldValueType.Text };

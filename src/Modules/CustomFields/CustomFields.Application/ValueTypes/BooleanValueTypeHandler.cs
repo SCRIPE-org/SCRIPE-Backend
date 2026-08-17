@@ -17,6 +17,14 @@ public sealed class BooleanValueTypeHandler : IValueTypeHandler
 
     public CustomFieldValueType Type => CustomFieldValueType.Boolean;
 
+    /// <summary>Mirrors VALUE_TYPE_CATALOG.Boolean (valueTypeRegistry.ts) exactly.</summary>
+    public ValueTypeDescriptor Descriptor => new(
+        LabelKey: "customField.valueTypes.boolean",
+        BadgeVariant: "success",
+        HasPlaceholder: false,
+        HasOptions: false,
+        FieldConfigType: "switch");
+
     public (object?, bool) Parse(object? raw) => ValueTypeParsing.ExtractScalar(raw);
 
     public bool IsEmpty(object? scalar) =>

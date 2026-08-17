@@ -18,6 +18,18 @@ public sealed class BooleanValueTypeHandlerTests
     public void Type_ShouldBeBoolean() =>
         CreateHandler().Type.Should().Be(CustomFieldValueType.Boolean);
 
+    [Fact]
+    public void Descriptor_ShouldMatchFrontendCatalog()
+    {
+        var descriptor = CreateHandler().Descriptor;
+
+        descriptor.LabelKey.Should().Be("customField.valueTypes.boolean");
+        descriptor.BadgeVariant.Should().Be("success");
+        descriptor.HasPlaceholder.Should().BeFalse();
+        descriptor.HasOptions.Should().BeFalse();
+        descriptor.FieldConfigType.Should().Be("switch");
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
