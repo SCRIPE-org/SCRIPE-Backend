@@ -260,12 +260,7 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
                 validatedScalar = validated.Value;
             }
 
-            handler.Write(
-                validatedScalar,
-                v => row.ValueText = v,
-                v => row.ValueNumber = v,
-                v => row.ValueBoolean = v,
-                v => row.ValueDate = v);
+            handler.Write(validatedScalar, row.ToWriter());
 
             if (isNewRow)
             {
@@ -294,12 +289,7 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
                 // handler.IsEmpty, never re-validated here) -- mirrors the
                 // pre-port code's own behavior of copying row.ValueXxx onto
                 // efv.ValueXxx rather than re-running validation a second time.
-                handler.Write(
-                    validatedScalar,
-                    v => efv.ValueText = v,
-                    v => efv.ValueNumber = v,
-                    v => efv.ValueBoolean = v,
-                    v => efv.ValueDate = v);
+                handler.Write(validatedScalar, efv.ToWriter());
                 efv.ValueOptionId = null;
 
                 // Select's ValueOptionId resolution is intentionally NOT part of

@@ -71,18 +71,28 @@ public sealed class NumberValueTypeHandlerTests
     public void Write_ShouldSetNumberColumnOnly()
     {
         string? text = "x"; decimal? number = null; bool? boolean = true; DateTime? date = DateTime.UtcNow;
+        // Sentinels for Wave 3.1 Task 2's three new columns -- unchanged since
+        // Number's Write does not touch them (R9: "the three unused ones simply go
+        // unwritten by the five existing handlers").
+        DateOnly? dateOnly = new(2020, 1, 1); string? timeZoneId = "sentinel"; string? longText = "sentinel";
 
-        CreateHandler().Write(12.5m, v => text = v, v => number = v, v => boolean = v, v => date = v);
+        CreateHandler().Write(12.5m, new ValueColumnWriter(
+            v => text = v, v => number = v, v => boolean = v, v => date = v,
+            v => dateOnly = v, v => timeZoneId = v, v => longText = v));
 
         number.Should().Be(12.5m);
         text.Should().BeNull();
         boolean.Should().BeNull();
         date.Should().BeNull();
+        dateOnly.Should().Be(new DateOnly(2020, 1, 1));
+        timeZoneId.Should().Be("sentinel");
+        longText.Should().Be("sentinel");
     }
 
     [Fact]
     public void Project_ShouldReturnNumberColumn() =>
-        CreateHandler().Project(null, 12.5m, null, null).Should().Be(12.5m);
+        CreateHandler().Project(new ValueColumnReader(null, 12.5m, null, null, null, null, null))
+            .Should().Be(12.5m);
 
     [Fact]
     public void IsEmpty_ShouldBeTrue_ForNull() => CreateHandler().IsEmpty(null).Should().BeTrue();

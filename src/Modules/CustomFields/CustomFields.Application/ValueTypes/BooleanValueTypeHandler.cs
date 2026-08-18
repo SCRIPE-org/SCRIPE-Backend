@@ -42,16 +42,15 @@ public sealed class BooleanValueTypeHandler : IValueTypeHandler
         return (object?)boolean;
     }
 
-    public void Write(object? validatedScalar, Action<string?> setText, Action<decimal?> setNumber,
-        Action<bool?> setBoolean, Action<DateTime?> setDate)
+    public void Write(object? validatedScalar, ValueColumnWriter columns)
     {
-        setText(null);
-        setNumber(null);
-        setBoolean(validatedScalar as bool?);
-        setDate(null);
+        columns.SetValueText(null);
+        columns.SetValueNumber(null);
+        columns.SetValueBoolean(validatedScalar as bool?);
+        columns.SetValueDate(null);
     }
 
-    public object? Project(string? text, decimal? number, bool? boolean, DateTime? date) => boolean;
+    public object? Project(ValueColumnReader columns) => columns.ValueBoolean;
 
     private static bool TryToBoolean(object scalar, out bool value)
     {

@@ -56,19 +56,25 @@ public interface IValueTypeHandler
     Result<object?> Validate(object? scalar, CustomField definition);
 
     /// <summary>
-    /// Writes a validated scalar onto the four shared typed columns (exactly one
-    /// populated, the rest nulled) -- the shape both CustomFieldValue and
-    /// EntityFieldValue share. Callers pass accessor delegates rather than the
+    /// Writes a validated scalar onto the shared typed column-set (exactly one
+    /// column populated, the rest left as this handler chooses to leave them) --
+    /// the shape both CustomFieldValue and EntityFieldValue share. Callers pass one
+    /// bundled accessor object (<see cref="ValueColumnWriter"/>) rather than the
     /// concrete entity type so one Write implementation serves both shapes (D25's
-    /// established dual-write convention).
+    /// established dual-write convention). Widened by Wave 3.1 Task 2 (ruling R9)
+    /// from 4 positional Action parameters to this bundled shape -- see
+    /// ValueColumnWriter's own doc comment for why. Does NOT cover option-set
+    /// columns (e.g. Select/MultiSelect's option id/child rows); those stay
+    /// handler-external by design (R9.2).
     /// </summary>
-    void Write(object? validatedScalar, Action<string?> setText, Action<decimal?> setNumber,
-        Action<bool?> setBoolean, Action<DateTime?> setDate);
+    void Write(object? validatedScalar, ValueColumnWriter columns);
 
     /// <summary>
-    /// Read-mode projection: given the four typed columns, return this type's scalar
-    /// value for the API response. Column-selection half of what
-    /// CustomFieldScalarExtractor did before this port.
+    /// Read-mode projection: given the shared typed column-set, return this type's
+    /// scalar value for the API response. Column-selection half of what
+    /// CustomFieldScalarExtractor did before this port. Widened by Wave 3.1 Task 2
+    /// (ruling R9) from 4 positional nullable parameters to one bundled
+    /// <see cref="ValueColumnReader"/> -- see its own doc comment for why.
     /// </summary>
-    object? Project(string? text, decimal? number, bool? boolean, DateTime? date);
+    object? Project(ValueColumnReader columns);
 }

@@ -20,8 +20,8 @@ public sealed class ValueTypeHandlerRegistryTests
         public (object?, bool) Parse(object? raw) => (raw, true);
         public bool IsEmpty(object? scalar) => scalar is null;
         public Result<object?> Validate(object? scalar, CustomField definition) => scalar;
-        public void Write(object? v, Action<string?> t, Action<decimal?> n, Action<bool?> b, Action<DateTime?> d) { }
-        public object? Project(string? t, decimal? n, bool? b, DateTime? d) => null;
+        public void Write(object? v, ValueColumnWriter columns) { }
+        public object? Project(ValueColumnReader columns) => null;
     }
 
     [Fact]

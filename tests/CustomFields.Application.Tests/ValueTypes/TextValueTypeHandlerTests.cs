@@ -1006,19 +1006,29 @@ public sealed class TextValueTypeHandlerTests
     public void Write_ShouldSetTextColumnOnly()
     {
         string? text = null; decimal? number = 1; bool? boolean = true; DateTime? date = DateTime.UtcNow;
+        // Sentinels for Wave 3.1 Task 2's three new columns -- unchanged since
+        // Text's Write does not touch them (R9: "the three unused ones simply go
+        // unwritten by the five existing handlers").
+        DateOnly? dateOnly = new(2020, 1, 1); string? timeZoneId = "sentinel"; string? longText = "sentinel";
 
-        CreateHandler().Write("hello", v => text = v, v => number = v, v => boolean = v, v => date = v);
+        CreateHandler().Write("hello", new ValueColumnWriter(
+            v => text = v, v => number = v, v => boolean = v, v => date = v,
+            v => dateOnly = v, v => timeZoneId = v, v => longText = v));
 
         text.Should().Be("hello");
         number.Should().BeNull();
         boolean.Should().BeNull();
         date.Should().BeNull();
+        dateOnly.Should().Be(new DateOnly(2020, 1, 1));
+        timeZoneId.Should().Be("sentinel");
+        longText.Should().Be("sentinel");
     }
 
     [Fact]
     public void Project_ShouldReturnTextColumn()
     {
-        CreateHandler().Project("hello", null, null, null).Should().Be("hello");
+        CreateHandler().Project(new ValueColumnReader("hello", null, null, null, null, null, null))
+            .Should().Be("hello");
     }
 
     [Fact]

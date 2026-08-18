@@ -79,18 +79,28 @@ public sealed class SelectValueTypeHandlerTests
     public void Write_ShouldSetTextColumnOnly()
     {
         string? text = null; decimal? number = 1; bool? boolean = true; DateTime? date = DateTime.UtcNow;
+        // Sentinels for Wave 3.1 Task 2's three new columns -- unchanged since
+        // Select's Write does not touch them (R9: "the three unused ones simply go
+        // unwritten by the five existing handlers").
+        DateOnly? dateOnly = new(2020, 1, 1); string? timeZoneId = "sentinel"; string? longText = "sentinel";
 
-        CreateHandler().Write("Medium", v => text = v, v => number = v, v => boolean = v, v => date = v);
+        CreateHandler().Write("Medium", new ValueColumnWriter(
+            v => text = v, v => number = v, v => boolean = v, v => date = v,
+            v => dateOnly = v, v => timeZoneId = v, v => longText = v));
 
         text.Should().Be("Medium");
         number.Should().BeNull();
         boolean.Should().BeNull();
         date.Should().BeNull();
+        dateOnly.Should().Be(new DateOnly(2020, 1, 1));
+        timeZoneId.Should().Be("sentinel");
+        longText.Should().Be("sentinel");
     }
 
     [Fact]
     public void Project_ShouldReturnTextColumn() =>
-        CreateHandler().Project("Medium", null, null, null).Should().Be("Medium");
+        CreateHandler().Project(new ValueColumnReader("Medium", null, null, null, null, null, null))
+            .Should().Be("Medium");
 
     [Fact]
     public void IsEmpty_ShouldBeTrue_ForNull() => CreateHandler().IsEmpty(null).Should().BeTrue();

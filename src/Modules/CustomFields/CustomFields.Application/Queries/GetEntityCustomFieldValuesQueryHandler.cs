@@ -196,7 +196,7 @@ public sealed class GetEntityCustomFieldValuesQueryHandler
     private EntityCustomFieldValueResponse ToResponse(CustomField definition, CustomFieldValue? value)
     {
         object? scalar = value is not null && _registry.TryGet(definition.ValueType, out var handler) && handler is not null
-            ? handler.Project(value.ValueText, value.ValueNumber, value.ValueBoolean, value.ValueDate)
+            ? handler.Project(value.ToReader())
             : null;
 
         return BuildResponse(definition, scalar);
@@ -205,7 +205,7 @@ public sealed class GetEntityCustomFieldValuesQueryHandler
     private EntityCustomFieldValueResponse ToResponse(CustomField definition, EntityFieldValue? value)
     {
         object? scalar = value is not null && _registry.TryGet(definition.ValueType, out var handler) && handler is not null
-            ? handler.Project(value.ValueText, value.ValueNumber, value.ValueBoolean, value.ValueDate)
+            ? handler.Project(value.ToReader())
             : null;
 
         return BuildResponse(definition, scalar);

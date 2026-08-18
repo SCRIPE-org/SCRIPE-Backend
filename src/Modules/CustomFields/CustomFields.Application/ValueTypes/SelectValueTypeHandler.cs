@@ -66,14 +66,13 @@ public sealed class SelectValueTypeHandler : IValueTypeHandler
         return (object?)text;
     }
 
-    public void Write(object? validatedScalar, Action<string?> setText, Action<decimal?> setNumber,
-        Action<bool?> setBoolean, Action<DateTime?> setDate)
+    public void Write(object? validatedScalar, ValueColumnWriter columns)
     {
-        setText(validatedScalar as string);
-        setNumber(null);
-        setBoolean(null);
-        setDate(null);
+        columns.SetValueText(validatedScalar as string);
+        columns.SetValueNumber(null);
+        columns.SetValueBoolean(null);
+        columns.SetValueDate(null);
     }
 
-    public object? Project(string? text, decimal? number, bool? boolean, DateTime? date) => text;
+    public object? Project(ValueColumnReader columns) => columns.ValueText;
 }

@@ -256,11 +256,11 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandler
     // deleted `_ => null` default arm exactly for that one field/owner cell.
     private object? ToScalar(CustomField definition, CustomFieldValue? value) =>
         value is not null && _registry.TryGet(definition.ValueType, out var handler) && handler is not null
-            ? handler.Project(value.ValueText, value.ValueNumber, value.ValueBoolean, value.ValueDate)
+            ? handler.Project(value.ToReader())
             : null;
 
     private object? ToScalar(CustomField definition, EntityFieldValue? value) =>
         value is not null && _registry.TryGet(definition.ValueType, out var handler) && handler is not null
-            ? handler.Project(value.ValueText, value.ValueNumber, value.ValueBoolean, value.ValueDate)
+            ? handler.Project(value.ToReader())
             : null;
 }

@@ -55,20 +55,31 @@ public sealed class DateValueTypeHandlerTests
     {
         string? text = "x"; decimal? number = 1; bool? boolean = true; DateTime? date = null;
         var value = new DateTime(2026, 8, 17, 0, 0, 0, DateTimeKind.Utc);
+        // Sentinels for Wave 3.1 Task 2's three new columns -- unchanged since
+        // (this) Date handler's Write does not touch them yet (R9: "the three
+        // unused ones simply go unwritten by the five existing handlers"; Task 6
+        // is what later rewires Date onto ValueDateOnly).
+        DateOnly? dateOnly = new(2020, 1, 1); string? timeZoneId = "sentinel"; string? longText = "sentinel";
 
-        CreateHandler().Write(value, v => text = v, v => number = v, v => boolean = v, v => date = v);
+        CreateHandler().Write(value, new ValueColumnWriter(
+            v => text = v, v => number = v, v => boolean = v, v => date = v,
+            v => dateOnly = v, v => timeZoneId = v, v => longText = v));
 
         date.Should().Be(value);
         text.Should().BeNull();
         number.Should().BeNull();
         boolean.Should().BeNull();
+        dateOnly.Should().Be(new DateOnly(2020, 1, 1));
+        timeZoneId.Should().Be("sentinel");
+        longText.Should().Be("sentinel");
     }
 
     [Fact]
     public void Project_ShouldReturnDateColumn()
     {
         var value = new DateTime(2026, 8, 17, 0, 0, 0, DateTimeKind.Utc);
-        CreateHandler().Project(null, null, null, value).Should().Be(value);
+        CreateHandler().Project(new ValueColumnReader(null, null, null, value, null, null, null))
+            .Should().Be(value);
     }
 
     [Fact]

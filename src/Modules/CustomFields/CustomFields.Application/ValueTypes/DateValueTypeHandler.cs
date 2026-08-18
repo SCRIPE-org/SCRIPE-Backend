@@ -46,16 +46,15 @@ public sealed class DateValueTypeHandler : IValueTypeHandler
         return (object?)DateTime.SpecifyKind(date, DateTimeKind.Utc);
     }
 
-    public void Write(object? validatedScalar, Action<string?> setText, Action<decimal?> setNumber,
-        Action<bool?> setBoolean, Action<DateTime?> setDate)
+    public void Write(object? validatedScalar, ValueColumnWriter columns)
     {
-        setText(null);
-        setNumber(null);
-        setBoolean(null);
-        setDate(validatedScalar as DateTime?);
+        columns.SetValueText(null);
+        columns.SetValueNumber(null);
+        columns.SetValueBoolean(null);
+        columns.SetValueDate(validatedScalar as DateTime?);
     }
 
-    public object? Project(string? text, decimal? number, bool? boolean, DateTime? date) => date;
+    public object? Project(ValueColumnReader columns) => columns.ValueDate;
 
     private static bool TryToDate(object scalar, out DateTime value)
     {

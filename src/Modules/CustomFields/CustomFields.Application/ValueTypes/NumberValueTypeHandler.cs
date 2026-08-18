@@ -43,16 +43,15 @@ public sealed class NumberValueTypeHandler : IValueTypeHandler
         return (object?)number;
     }
 
-    public void Write(object? validatedScalar, Action<string?> setText, Action<decimal?> setNumber,
-        Action<bool?> setBoolean, Action<DateTime?> setDate)
+    public void Write(object? validatedScalar, ValueColumnWriter columns)
     {
-        setText(null);
-        setNumber(validatedScalar as decimal?);
-        setBoolean(null);
-        setDate(null);
+        columns.SetValueText(null);
+        columns.SetValueNumber(validatedScalar as decimal?);
+        columns.SetValueBoolean(null);
+        columns.SetValueDate(null);
     }
 
-    public object? Project(string? text, decimal? number, bool? boolean, DateTime? date) => number;
+    public object? Project(ValueColumnReader columns) => columns.ValueNumber;
 
     private static bool TryToDecimal(object scalar, out decimal value)
     {
