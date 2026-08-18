@@ -12,8 +12,11 @@ namespace CustomFields.Domain.Enums;
 /// member's number must never be reassigned or reused once shipped. New
 /// members always take the next free value; nothing already shipped is
 /// renumbered. LongText = 5 is Wave 3.1 Task 5's addition (ruling R8);
-/// MultiSelect/DateTime/Date-as-true-date follow in later Wave 3.1 tasks and
-/// will take 6/7/8 in whatever order they land.
+/// DateTime = 6 is Task 7's addition (ruling R7) -- a UTC instant
+/// (ValueDate) plus a per-value IANA zone id (ValueTimeZoneId). "Date as a
+/// true calendar date" (Task 6) reused the existing Date = 3 member rather
+/// than minting a new one -- see DateValueTypeHandler. MultiSelect follows
+/// in a later Wave 3.1 task and will take 7.
 /// </summary>
 public enum CustomFieldValueType
 {
@@ -23,4 +26,5 @@ public enum CustomFieldValueType
     Date = 3,
     Select = 4,
     LongText = 5,
+    DateTime = 6,
 }

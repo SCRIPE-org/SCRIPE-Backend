@@ -107,6 +107,12 @@ public sealed class ValueTypeHandlerDescriptorTests
             // addition -- see the FieldConfigType-gate failure this type's own
             // Task 5 report records as evidence the gate caught exactly this.
             "textarea",
+            // Wave 3.1 Task 7: DateTime's real, honest FieldConfig mapping --
+            // generic-form.tsx (SCRIPE-Frontend) already has a "datetime"
+            // branch (rendered as an HTML datetime-local input), same
+            // "reuse a real frontend concept" precedent LongText's Task 5
+            // set for "textarea".
+            "datetime",
         };
 
     /// <summary>
@@ -143,6 +149,13 @@ public sealed class ValueTypeHandlerDescriptorTests
             // Wave 3.1 Task 5: LongText is a free-text control same as Text --
             // it needs a placeholder just as much as Text does.
             [CustomFieldValueType.LongText] = true,
+            // Wave 3.1 Task 7 (ruling R7): DateTime has no placeholder --
+            // exactly the case the old identity-based
+            // `Type is not (Boolean or Date)` formula got wrong (DateTime is
+            // neither Boolean nor Date, so that formula would have computed
+            // true here). This is the concrete failure this file's Task 1
+            // rewrite exists to catch.
+            [CustomFieldValueType.DateTime] = false,
         };
 
     /// <summary>
@@ -174,6 +187,8 @@ public sealed class ValueTypeHandlerDescriptorTests
             [CustomFieldValueType.Select] = true,
             // Wave 3.1 Task 5: LongText never owns an Options list -- same as Text.
             [CustomFieldValueType.LongText] = false,
+            // Wave 3.1 Task 7: DateTime never owns an Options list either.
+            [CustomFieldValueType.DateTime] = false,
         };
 
     /// <summary>

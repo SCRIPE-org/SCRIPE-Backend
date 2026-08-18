@@ -60,6 +60,11 @@ public static class DependencyInjection
         // shares TextValueTypeHandler's Scoped rationale above without needing a
         // new registration line for anything else.
         services.AddScoped<IValueTypeHandler, LongTextValueTypeHandler>();
+        // Wave 3.1 Task 7 (ruling R7). Also only ILocalizer -- zone validation goes
+        // through Core.Application.Scheduling.TimeZoneContext.Create (a static
+        // factory method, not an injected service), so no new dependency shape here
+        // either.
+        services.AddScoped<IValueTypeHandler, DateTimeValueTypeHandler>();
 
         return services;
     }

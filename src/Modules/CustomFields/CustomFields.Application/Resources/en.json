@@ -43,6 +43,7 @@
       "longTextTooLong": "'{key}' must not exceed {max} characters.",
       "booleanExpected": "'{key}' expects a boolean.",
       "dateExpected": "'{key}' expects a date.",
+      "dateTimeExpected": "'{key}' expects a date and time.",
       "unsupportedType": "Unsupported value type for '{key}'.",
       "swiftBicInvalid": "'{key}' is not a valid SWIFT/BIC code.",
       "ibanInvalid": "'{key}' is not a valid IBAN.",
