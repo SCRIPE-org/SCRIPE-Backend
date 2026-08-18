@@ -24,11 +24,12 @@ namespace CustomFields.Application.ValueTypes;
 /// a column" requirement.
 ///
 /// The three new-in-Wave-3.1 accessors (SetValueDateOnly, SetValueTimeZoneId,
-/// SetValueLongText) are genuine no-ops at every call site in this wave --
-/// CustomFieldValue/EntityFieldValue do not carry those columns yet (Task 3
-/// adds them), and none of the five handlers ported here call them: R9's own
-/// words, "the three unused ones simply go unwritten by the five existing
-/// handlers."
+/// SetValueLongText) were genuine no-ops through Task 2; Task 3 gave
+/// CustomFieldValue/EntityFieldValue the backing columns and wired
+/// ValueColumnMapping's four methods below to read/write them for real. None
+/// of the five pre-3.1 handlers call them yet, matching R9's own words at the
+/// time: "the three unused ones simply go unwritten by the five existing
+/// handlers" -- still true until T5/T6/T7 (LongText/Date/DateTime) ship.
 /// </summary>
 public sealed record ValueColumnWriter(
     Action<string?> SetValueText,
@@ -64,10 +65,10 @@ public sealed record ValueColumnReader(
 /// at each of the module's Write/Project call sites (currently 2 Write call
 /// sites in SaveEntityCustomFieldValuesCommandHandler and 4 Project call
 /// sites across GetEntityCustomFieldValuesQueryHandler and
-/// GetBulkEntityCustomFieldValuesQueryHandler). When Task 3 adds
-/// ValueDateOnly/ValueTimeZoneId/ValueLongText to both entities, these four
-/// methods are the ONLY places that need to change to start actually reading
-/// and writing them -- every call site below stays untouched.
+/// GetBulkEntityCustomFieldValuesQueryHandler). Wave 3.1 Task 3 added
+/// ValueDateOnly/ValueTimeZoneId/ValueLongText to both entities; these four
+/// methods were the ONLY places that needed to change to start actually
+/// reading and writing them -- every Write/Project call site stayed untouched.
 /// </summary>
 public static class ValueColumnMapping
 {
@@ -76,40 +77,38 @@ public static class ValueColumnMapping
         SetValueNumber: v => row.ValueNumber = v,
         SetValueBoolean: v => row.ValueBoolean = v,
         SetValueDate: v => row.ValueDate = v,
-        // Columns do not exist on CustomFieldValue yet -- Task 3 adds them.
-        // No current handler writes through these (R9).
-        SetValueDateOnly: _ => { },
-        SetValueTimeZoneId: _ => { },
-        SetValueLongText: _ => { });
+        // Wave 3.1 Task 3 wires these three: the columns now exist on CustomFieldValue.
+        SetValueDateOnly: v => row.ValueDateOnly = v,
+        SetValueTimeZoneId: v => row.ValueTimeZoneId = v,
+        SetValueLongText: v => row.ValueLongText = v);
 
     public static ValueColumnWriter ToWriter(this EntityFieldValue value) => new(
         SetValueText: v => value.ValueText = v,
         SetValueNumber: v => value.ValueNumber = v,
         SetValueBoolean: v => value.ValueBoolean = v,
         SetValueDate: v => value.ValueDate = v,
-        // Columns do not exist on EntityFieldValue yet -- Task 3 adds them.
-        // No current handler writes through these (R9).
-        SetValueDateOnly: _ => { },
-        SetValueTimeZoneId: _ => { },
-        SetValueLongText: _ => { });
+        // Wave 3.1 Task 3 wires these three: the columns now exist on EntityFieldValue.
+        SetValueDateOnly: v => value.ValueDateOnly = v,
+        SetValueTimeZoneId: v => value.ValueTimeZoneId = v,
+        SetValueLongText: v => value.ValueLongText = v);
 
     public static ValueColumnReader ToReader(this CustomFieldValue value) => new(
         ValueText: value.ValueText,
         ValueNumber: value.ValueNumber,
         ValueBoolean: value.ValueBoolean,
         ValueDate: value.ValueDate,
-        // Columns do not exist on CustomFieldValue yet -- Task 3 adds them.
-        ValueDateOnly: null,
-        ValueTimeZoneId: null,
-        ValueLongText: null);
+        // Wave 3.1 Task 3 wires these three: the columns now exist on CustomFieldValue.
+        ValueDateOnly: value.ValueDateOnly,
+        ValueTimeZoneId: value.ValueTimeZoneId,
+        ValueLongText: value.ValueLongText);
 
     public static ValueColumnReader ToReader(this EntityFieldValue value) => new(
         ValueText: value.ValueText,
         ValueNumber: value.ValueNumber,
         ValueBoolean: value.ValueBoolean,
         ValueDate: value.ValueDate,
-        // Columns do not exist on EntityFieldValue yet -- Task 3 adds them.
-        ValueDateOnly: null,
-        ValueTimeZoneId: null,
-        ValueLongText: null);
+        // Wave 3.1 Task 3 wires these three: the columns now exist on EntityFieldValue.
+        ValueDateOnly: value.ValueDateOnly,
+        ValueTimeZoneId: value.ValueTimeZoneId,
+        ValueLongText: value.ValueLongText);
 }

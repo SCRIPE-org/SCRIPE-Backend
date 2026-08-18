@@ -26,6 +26,16 @@ public class CustomFieldValueConfiguration : IEntityTypeConfiguration<CustomFiel
         builder.Property(e => e.ValueNumber)
             .HasPrecision(18, 6);
 
+        // Wave 3.1 Task 3 (ruling R7): same width as EntityFieldValueConfiguration's
+        // ValueTimeZoneId -- both tables get it, because the read cutover is off in every
+        // environment, so this table remains the live read source everywhere.
+        builder.Property(e => e.ValueTimeZoneId)
+            .HasMaxLength(100);
+
+        // Wave 3.1 Task 3 (ruling R8): deliberately NO HasMaxLength -- see
+        // EntityFieldValueConfiguration's identical comment on why.
+        builder.Property(e => e.ValueLongText);
+
         // One row per (tenant, entity type, owner record, field definition).
         builder.HasIndex(e => new { e.TenantId, e.EntityTypeKey, e.OwnerEntityId, e.CustomFieldId })
             .IsUnique();

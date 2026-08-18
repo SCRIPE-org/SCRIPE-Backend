@@ -42,6 +42,26 @@ public class EntityFieldValue : AuditableEntity<Guid>, ITenantAwareEntity
     public bool? ValueBoolean { get; set; }
     public DateTime? ValueDate { get; set; }
 
+    /// <summary>Wave 3.1 Task 3 (ruling R6): the calendar-date column for a true Date value.
+    /// ValueDate is retained untouched as DateTime's column and as the Date rollback residue --
+    /// this column is new and purely additive. Existing Date rows keep their residue in
+    /// ValueDate until a separate, re-runnable data-move command has run; until then,
+    /// DateValueTypeHandler.Project reads ValueDateOnly ?? ValueDate.</summary>
+    public DateOnly? ValueDateOnly { get; set; }
+
+    /// <summary>Wave 3.1 Task 3 (ruling R7): the IANA zone id paired with ValueDate for a
+    /// DateTime value, stored per value row (not per definition). Validated through
+    /// Core.Application.Scheduling.TimeZoneContext.Create, not a hand-rolled tz list.
+    /// HasMaxLength(100) in the configuration -- house precedent across five other entities,
+    /// far under Oracle's 4000-char CLOB cliff.</summary>
+    public string? ValueTimeZoneId { get; set; }
+
+    /// <summary>Wave 3.1 Task 3 (ruling R8): LongText's own unbounded column, deliberately not
+    /// sharing ValueText's 4000-char cap (which would make LongText a no-op label over Text).
+    /// No HasMaxLength in the configuration, so Oracle renders CLOB; the app-level cap (10,000
+    /// characters) is enforced in LongTextValueTypeHandler.Validate, not at the DB layer.</summary>
+    public string? ValueLongText { get; set; }
+
     /// <summary>Populated for a Select value instead of ValueText, per design spec §1 decision D5. Same module and DbContext, so a real FK is legal here.</summary>
     public Guid? ValueOptionId { get; set; }
     public FieldOption? ValueOptionNavigation { get; set; }

@@ -281,6 +281,14 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("VALUE_DATE");
 
+                    b.Property<DateTime?>("ValueDateOnly")
+                        .HasColumnType("DATE")
+                        .HasColumnName("VALUE_DATE_ONLY");
+
+                    b.Property<string>("ValueLongText")
+                        .HasColumnType("CLOB")
+                        .HasColumnName("VALUE_LONG_TEXT");
+
                     b.Property<decimal?>("ValueNumber")
                         .HasPrecision(18, 6)
                         .HasColumnType("DECIMAL(18,6)")
@@ -290,6 +298,11 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                         .HasMaxLength(4000)
                         .HasColumnType("VARCHAR2(4000)")
                         .HasColumnName("VALUE_TEXT");
+
+                    b.Property<string>("ValueTimeZoneId")
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("VALUE_TIME_ZONE_ID");
 
                     b.HasKey("Id");
 
@@ -383,6 +396,14 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("VALUE_DATE");
 
+                    b.Property<DateTime?>("ValueDateOnly")
+                        .HasColumnType("DATE")
+                        .HasColumnName("VALUE_DATE_ONLY");
+
+                    b.Property<string>("ValueLongText")
+                        .HasColumnType("CLOB")
+                        .HasColumnName("VALUE_LONG_TEXT");
+
                     b.Property<decimal?>("ValueNumber")
                         .HasPrecision(18, 6)
                         .HasColumnType("DECIMAL(18,6)")
@@ -396,6 +417,11 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                         .HasMaxLength(4000)
                         .HasColumnType("VARCHAR2(4000)")
                         .HasColumnName("VALUE_TEXT");
+
+                    b.Property<string>("ValueTimeZoneId")
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("VALUE_TIME_ZONE_ID");
 
                     b.HasKey("Id");
 
@@ -412,6 +438,87 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                         .HasFilter("\"TENANT_ID\" IS NOT NULL");
 
                     b.ToTable("ENTITY_FIELD_VALUES");
+                });
+
+            modelBuilder.Entity("CustomFields.Domain.Entities.EntityFieldValueOption", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<Guid>("EntityFieldValueId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ENTITY_FIELD_VALUE_ID");
+
+                    b.Property<Guid>("FieldOptionId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("FIELD_OPTION_ID");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<string>("OptionLabelSnapshot")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("OPTION_LABEL_SNAPSHOT");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("SORT_ORDER");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FieldOptionId")
+                        .HasDatabaseName("IX_EntityFieldValueOptions_FieldOptionId");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("IX_EntityFieldValueOptions_TenantId");
+
+                    b.HasIndex("EntityFieldValueId", "FieldOptionId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_EntityFieldValueOptions_EntityFieldValueId_FieldOptionId");
+
+                    b.ToTable("ENTITY_FIELD_VALUE_OPTIONS");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.ExtensibleEntityType", b =>
@@ -1047,6 +1154,27 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                     b.Navigation("FieldVersionNavigation");
 
                     b.Navigation("ValueOptionNavigation");
+                });
+
+            modelBuilder.Entity("CustomFields.Domain.Entities.EntityFieldValueOption", b =>
+                {
+                    b.HasOne("CustomFields.Domain.Entities.EntityFieldValue", "EntityFieldValueNavigation")
+                        .WithMany()
+                        .HasForeignKey("EntityFieldValueId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("FK_EntityFieldValueOptions_EntityFieldValueId");
+
+                    b.HasOne("CustomFields.Domain.Entities.FieldOption", "FieldOptionNavigation")
+                        .WithMany()
+                        .HasForeignKey("FieldOptionId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_EntityFieldValueOptions_FieldOptionId");
+
+                    b.Navigation("EntityFieldValueNavigation");
+
+                    b.Navigation("FieldOptionNavigation");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.FieldDefinition", b =>

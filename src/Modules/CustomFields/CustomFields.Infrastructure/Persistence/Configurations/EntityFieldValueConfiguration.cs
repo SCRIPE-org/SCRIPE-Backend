@@ -17,6 +17,19 @@ public sealed class EntityFieldValueConfiguration : IEntityTypeConfiguration<Ent
         // Explicit precision: SqlServer/PostgreSql/Oracle default differently.
         builder.Property(v => v.ValueNumber).HasPrecision(18, 6);
 
+        // Wave 3.1 Task 3 (ruling R7): house precedent width, matches
+        // AvailabilityCalendarConfiguration.cs/AvailabilityExceptionConfiguration.cs/
+        // BlackoutConfiguration.cs/MaintenanceBlockConfiguration.cs/
+        // FacilityResourceProfileConfiguration.cs's TimeZoneId column exactly. Far under
+        // Oracle's 4000-char CLOB cliff (DatabaseConventions.cs); the longest real IANA id
+        // is ~32 characters.
+        builder.Property(v => v.ValueTimeZoneId).HasMaxLength(100);
+
+        // Wave 3.1 Task 3 (ruling R8): deliberately NO HasMaxLength -- a null/unbounded max
+        // length is what makes DatabaseConventions.cs's Oracle string branch render CLOB
+        // instead of VARCHAR2. Do not add a length here without re-reading R8 first.
+        builder.Property(v => v.ValueLongText);
+
         builder.Property(v => v.ConcurrencyStamp).IsConcurrencyToken();
 
         // NoAction, not Restrict: EntityFieldValues already has a cascade path to

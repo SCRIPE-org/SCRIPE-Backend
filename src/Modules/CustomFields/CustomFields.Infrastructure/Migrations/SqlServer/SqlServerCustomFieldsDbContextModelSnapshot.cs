@@ -281,6 +281,14 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
                         .HasColumnType("datetime2")
                         .HasColumnName("ValueDate");
 
+                    b.Property<DateOnly?>("ValueDateOnly")
+                        .HasColumnType("date")
+                        .HasColumnName("ValueDateOnly");
+
+                    b.Property<string>("ValueLongText")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("ValueLongText");
+
                     b.Property<decimal?>("ValueNumber")
                         .HasPrecision(18, 6)
                         .HasColumnType("decimal(18,6)")
@@ -290,6 +298,11 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
                         .HasMaxLength(4000)
                         .HasColumnType("nvarchar(4000)")
                         .HasColumnName("ValueText");
+
+                    b.Property<string>("ValueTimeZoneId")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("ValueTimeZoneId");
 
                     b.HasKey("Id");
 
@@ -383,6 +396,14 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
                         .HasColumnType("datetime2")
                         .HasColumnName("ValueDate");
 
+                    b.Property<DateOnly?>("ValueDateOnly")
+                        .HasColumnType("date")
+                        .HasColumnName("ValueDateOnly");
+
+                    b.Property<string>("ValueLongText")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("ValueLongText");
+
                     b.Property<decimal?>("ValueNumber")
                         .HasPrecision(18, 6)
                         .HasColumnType("decimal(18,6)")
@@ -396,6 +417,11 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
                         .HasMaxLength(4000)
                         .HasColumnType("nvarchar(4000)")
                         .HasColumnName("ValueText");
+
+                    b.Property<string>("ValueTimeZoneId")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("ValueTimeZoneId");
 
                     b.HasKey("Id");
 
@@ -412,6 +438,87 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
                         .HasFilter("[TenantId] IS NOT NULL");
 
                     b.ToTable("EntityFieldValues");
+                });
+
+            modelBuilder.Entity("CustomFields.Domain.Entities.EntityFieldValueOption", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("CreatedAt");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("CreatedBy");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("DeletedAt");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("DeletedBy");
+
+                    b.Property<Guid>("EntityFieldValueId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("EntityFieldValueId");
+
+                    b.Property<Guid>("FieldOptionId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("FieldOptionId");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsActive");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsDeleted");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("ModifiedAt");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("ModifiedBy");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("Notes");
+
+                    b.Property<string>("OptionLabelSnapshot")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("OptionLabelSnapshot");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int")
+                        .HasColumnName("SortOrder");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("TenantId");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FieldOptionId")
+                        .HasDatabaseName("IX_EntityFieldValueOptions_FieldOptionId");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("IX_EntityFieldValueOptions_TenantId");
+
+                    b.HasIndex("EntityFieldValueId", "FieldOptionId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_EntityFieldValueOptions_EntityFieldValueId_FieldOptionId");
+
+                    b.ToTable("EntityFieldValueOptions");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.ExtensibleEntityType", b =>
@@ -1047,6 +1154,27 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
                     b.Navigation("FieldVersionNavigation");
 
                     b.Navigation("ValueOptionNavigation");
+                });
+
+            modelBuilder.Entity("CustomFields.Domain.Entities.EntityFieldValueOption", b =>
+                {
+                    b.HasOne("CustomFields.Domain.Entities.EntityFieldValue", "EntityFieldValueNavigation")
+                        .WithMany()
+                        .HasForeignKey("EntityFieldValueId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("FK_EntityFieldValueOptions_EntityFieldValueId");
+
+                    b.HasOne("CustomFields.Domain.Entities.FieldOption", "FieldOptionNavigation")
+                        .WithMany()
+                        .HasForeignKey("FieldOptionId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_EntityFieldValueOptions_FieldOptionId");
+
+                    b.Navigation("EntityFieldValueNavigation");
+
+                    b.Navigation("FieldOptionNavigation");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.FieldDefinition", b =>

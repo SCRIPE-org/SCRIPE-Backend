@@ -35,6 +35,7 @@ public abstract class CustomFieldsDbContext : BaseDbContext
     public DbSet<FieldGroup> FieldGroups => Set<FieldGroup>();
     public DbSet<FieldVisibilityRule> FieldVisibilityRules => Set<FieldVisibilityRule>();
     public DbSet<EntityFieldValue> EntityFieldValues => Set<EntityFieldValue>();
+    public DbSet<EntityFieldValueOption> EntityFieldValueOptions => Set<EntityFieldValueOption>();
     public DbSet<ExtensibleEntityType> ExtensibleEntityTypes => Set<ExtensibleEntityType>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

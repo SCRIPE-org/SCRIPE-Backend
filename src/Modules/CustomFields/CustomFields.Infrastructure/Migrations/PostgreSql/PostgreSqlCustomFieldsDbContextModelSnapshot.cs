@@ -280,6 +280,14 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("value_date");
 
+                    b.Property<DateOnly?>("ValueDateOnly")
+                        .HasColumnType("date")
+                        .HasColumnName("value_date_only");
+
+                    b.Property<string>("ValueLongText")
+                        .HasColumnType("text")
+                        .HasColumnName("value_long_text");
+
                     b.Property<decimal?>("ValueNumber")
                         .HasPrecision(18, 6)
                         .HasColumnType("numeric(18,6)")
@@ -289,6 +297,11 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)")
                         .HasColumnName("value_text");
+
+                    b.Property<string>("ValueTimeZoneId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("value_time_zone_id");
 
                     b.HasKey("Id");
 
@@ -381,6 +394,14 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("value_date");
 
+                    b.Property<DateOnly?>("ValueDateOnly")
+                        .HasColumnType("date")
+                        .HasColumnName("value_date_only");
+
+                    b.Property<string>("ValueLongText")
+                        .HasColumnType("text")
+                        .HasColumnName("value_long_text");
+
                     b.Property<decimal?>("ValueNumber")
                         .HasPrecision(18, 6)
                         .HasColumnType("numeric(18,6)")
@@ -394,6 +415,11 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)")
                         .HasColumnName("value_text");
+
+                    b.Property<string>("ValueTimeZoneId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("value_time_zone_id");
 
                     b.HasKey("Id");
 
@@ -409,6 +435,87 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                         .IsUnique();
 
                     b.ToTable("entity_field_values");
+                });
+
+            modelBuilder.Entity("CustomFields.Domain.Entities.EntityFieldValueOption", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<Guid>("EntityFieldValueId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entity_field_value_id");
+
+                    b.Property<Guid>("FieldOptionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("field_option_id");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("OptionLabelSnapshot")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("option_label_snapshot");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FieldOptionId")
+                        .HasDatabaseName("IX_EntityFieldValueOptions_FieldOptionId");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("IX_EntityFieldValueOptions_TenantId");
+
+                    b.HasIndex("EntityFieldValueId", "FieldOptionId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_EntityFieldValueOptions_EntityFieldValueId_FieldOptionId");
+
+                    b.ToTable("entity_field_value_options");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.ExtensibleEntityType", b =>
@@ -1043,6 +1150,27 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                     b.Navigation("FieldVersionNavigation");
 
                     b.Navigation("ValueOptionNavigation");
+                });
+
+            modelBuilder.Entity("CustomFields.Domain.Entities.EntityFieldValueOption", b =>
+                {
+                    b.HasOne("CustomFields.Domain.Entities.EntityFieldValue", "EntityFieldValueNavigation")
+                        .WithMany()
+                        .HasForeignKey("EntityFieldValueId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("FK_EntityFieldValueOptions_EntityFieldValueId");
+
+                    b.HasOne("CustomFields.Domain.Entities.FieldOption", "FieldOptionNavigation")
+                        .WithMany()
+                        .HasForeignKey("FieldOptionId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_EntityFieldValueOptions_FieldOptionId");
+
+                    b.Navigation("EntityFieldValueNavigation");
+
+                    b.Navigation("FieldOptionNavigation");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.FieldDefinition", b =>
