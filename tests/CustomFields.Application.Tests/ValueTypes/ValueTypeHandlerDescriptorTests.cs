@@ -113,6 +113,12 @@ public sealed class ValueTypeHandlerDescriptorTests
             // "reuse a real frontend concept" precedent LongText's Task 5
             // set for "textarea".
             "datetime",
+            // Wave 3.1 Task 8: MultiSelect's real, honest FieldConfig mapping --
+            // generic-form.tsx (SCRIPE-Frontend) already has a "multi-select"
+            // branch (confirmed by the pre-plan analysis §4.A as needing no
+            // core union widening), same "reuse a real frontend concept"
+            // precedent as "textarea"/"datetime" above.
+            "multi-select",
         };
 
     /// <summary>
@@ -156,6 +162,10 @@ public sealed class ValueTypeHandlerDescriptorTests
             // true here). This is the concrete failure this file's Task 1
             // rewrite exists to catch.
             [CustomFieldValueType.DateTime] = false,
+            // Wave 3.1 Task 8: MultiSelect has a placeholder concept -- the same
+            // GenericSelect component it renders through already shows one in
+            // multi mode (generic-select.tsx's isMultiSelect ternary).
+            [CustomFieldValueType.MultiSelect] = true,
         };
 
     /// <summary>
@@ -189,6 +199,16 @@ public sealed class ValueTypeHandlerDescriptorTests
             [CustomFieldValueType.LongText] = false,
             // Wave 3.1 Task 7: DateTime never owns an Options list either.
             [CustomFieldValueType.DateTime] = false,
+            // Wave 3.1 Task 8: MultiSelect DOES own an Options list -- the same
+            // CustomField.Options string Select's own definition-authoring uses
+            // (PD-3/R1: only the STORED value's cardinality differs between the
+            // two types, not how their option list is authored). This is the
+            // concrete case Task 4's capability-driven OwnsOptions rewrite
+            // (handler.Descriptor.HasOptions, replacing the old
+            // `handler is SelectValueTypeHandler` concrete-class test) exists to
+            // get right with no further edit to SelectOptionsOwnership.cs -- see
+            // this task's own report for confirmation.
+            [CustomFieldValueType.MultiSelect] = true,
         };
 
     /// <summary>

@@ -15,8 +15,13 @@ namespace CustomFields.Domain.Enums;
 /// DateTime = 6 is Task 7's addition (ruling R7) -- a UTC instant
 /// (ValueDate) plus a per-value IANA zone id (ValueTimeZoneId). "Date as a
 /// true calendar date" (Task 6) reused the existing Date = 3 member rather
-/// than minting a new one -- see DateValueTypeHandler. MultiSelect follows
-/// in a later Wave 3.1 task and will take 7.
+/// than minting a new one -- see DateValueTypeHandler. MultiSelect = 7 is
+/// Task 8's addition (ruling R5/R9) -- the first ONE-TO-MANY value type: the
+/// parent EntityFieldValue row stays exactly one per (owner, definition) per
+/// R2, with multiplicity carried entirely by child rows in the new
+/// EntityFieldValueOption table (Task 3). ValueText on both tables carries
+/// the selected options' labels, newline-delimited, as the dual-write parity
+/// carrier and D12 label fallback -- see MultiSelectValueTypeHandler.
 /// </summary>
 public enum CustomFieldValueType
 {
@@ -27,4 +32,5 @@ public enum CustomFieldValueType
     Select = 4,
     LongText = 5,
     DateTime = 6,
+    MultiSelect = 7,
 }

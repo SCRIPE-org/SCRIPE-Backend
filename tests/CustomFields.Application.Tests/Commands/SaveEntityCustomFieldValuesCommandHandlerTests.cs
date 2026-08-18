@@ -32,6 +32,7 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
     private readonly IFieldVersionRepository _fieldVersions = Substitute.For<IFieldVersionRepository>();
     private readonly IFieldOptionRepository _fieldOptions = Substitute.For<IFieldOptionRepository>();
     private readonly IEntityFieldValueRepository _entityFieldValues = Substitute.For<IEntityFieldValueRepository>();
+    private readonly IEntityFieldValueOptionRepository _entityFieldValueOptions = Substitute.For<IEntityFieldValueOptionRepository>();
 
     // Real registry + real handlers (not mocked): Task 7 rewires the handler onto
     // IValueTypeHandlerRegistry, so this file's whole point is verifying the
@@ -54,11 +55,12 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
             new BooleanValueTypeHandler(_l),
             new DateValueTypeHandler(_l),
             new SelectValueTypeHandler(_l),
+            new MultiSelectValueTypeHandler(_l),
         });
 
         _handler = new SaveEntityCustomFieldValuesCommandHandler(
             _definitions, _values, _entityTypes, _existence, _currentUser, _idEncryption, _unitOfWork, _l,
-            _fieldVersions, _fieldOptions, _entityFieldValues, _registry,
+            _fieldVersions, _fieldOptions, _entityFieldValues, _entityFieldValueOptions, _registry,
             NullLogger<SaveEntityCustomFieldValuesCommandHandler>.Instance);
 
         _entityTypes.Get("party.person").Returns(
@@ -83,6 +85,11 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
             .Returns(new List<FieldOption>());
         _entityFieldValues.GetByOwnerAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(new List<EntityFieldValue>());
+        // Wave 3.1 Task 8: default "no prior MultiSelect child rows" -- same
+        // "safe default so unrelated tests don't NRE on an unconfigured
+        // substitute" reasoning as the three repositories immediately above.
+        _entityFieldValueOptions.GetByEntityFieldValueIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<EntityFieldValueOption>());
     }
 
     private static SaveEntityCustomFieldValuesCommand Command(Dictionary<string, object?> values) =>
@@ -956,5 +963,311 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
         captured.Should().NotBeNull();
         captured!.ValueText.Should().Be("Medium");
         captured.ValueOptionId.Should().BeNull();
+    }
+
+    // ---- Wave 3.1 Task 8: MultiSelect's option-write seam (rulings R1, R5, R9) ----
+
+    [Fact]
+    public async Task Handle_ShouldCreateChildOptionRows_ForNewMultiSelectValue_InSelectionOrder_WithTenantMirrored()
+    {
+        var definitionId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        var redId = Guid.NewGuid();
+        var blueId = Guid.NewGuid();
+        SetUpDefinition(definitionId, CustomFieldValueType.MultiSelect, options: "Red\nGreen\nBlue");
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion>
+            {
+                new()
+                {
+                    Id = versionId, FieldDefinitionId = definitionId, ValueType = CustomFieldValueType.MultiSelect,
+                    Status = FieldVersionStatus.Published,
+                },
+            });
+        // FieldOption.SortOrder (display order) is Red=1, Blue=3 -- deliberately the
+        // OPPOSITE of the submitted selection order below, to prove child rows store
+        // SELECTION order (R1), not FieldOption.SortOrder.
+        _fieldOptions.GetByVersionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldOption>
+            {
+                new() { Id = redId, FieldVersionId = versionId, Key = "opt-1", LabelEn = "Red", SortOrder = 1 },
+                new() { Id = blueId, FieldVersionId = versionId, Key = "opt-3", LabelEn = "Blue", SortOrder = 3 },
+            });
+        _entityFieldValues.GetByOwnerAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(new List<EntityFieldValue>());
+
+        EntityFieldValue? capturedEfv = null;
+        await _entityFieldValues.AddAsync(Arg.Do<EntityFieldValue>(v => capturedEfv = v), Arg.Any<CancellationToken>());
+        var addedChildRows = new List<EntityFieldValueOption>();
+        await _entityFieldValueOptions.AddAsync(
+            Arg.Do<EntityFieldValueOption>(o => addedChildRows.Add(o)), Arg.Any<CancellationToken>());
+
+        var result = await _handler.Handle(
+            Command(new() { ["shirt_size"] = new List<string> { "Blue", "Red" } }), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        addedChildRows.Should().HaveCount(2);
+        addedChildRows[0].FieldOptionId.Should().Be(blueId);
+        addedChildRows[0].SortOrder.Should().Be(0);
+        addedChildRows[0].OptionLabelSnapshot.Should().Be("Blue");
+        addedChildRows[0].EntityFieldValueId.Should().Be(capturedEfv!.Id);
+        addedChildRows[0].TenantId.Should().Be(TenantId); // R1: mirrors the parent exactly
+        addedChildRows[1].FieldOptionId.Should().Be(redId);
+        addedChildRows[1].SortOrder.Should().Be(1);
+        addedChildRows[1].OptionLabelSnapshot.Should().Be("Red");
+    }
+
+    [Fact]
+    public async Task Handle_ShouldWriteByteIdenticalValueText_OnBothCustomFieldValueAndEntityFieldValue_ForMultiSelect()
+    {
+        // R5: one serialiser, called from both dual-write targets -- scalarsMatch is
+        // raw ==, so this must be byte-identical, not merely "similar".
+        var definitionId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        SetUpDefinition(definitionId, CustomFieldValueType.MultiSelect, options: "Red\nGreen\nBlue");
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion>
+            {
+                new()
+                {
+                    Id = versionId, FieldDefinitionId = definitionId, ValueType = CustomFieldValueType.MultiSelect,
+                    Status = FieldVersionStatus.Published,
+                },
+            });
+        _entityFieldValues.GetByOwnerAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(new List<EntityFieldValue>());
+
+        CustomFieldValue? capturedOldRow = null;
+        await _values.AddAsync(Arg.Do<CustomFieldValue>(v => capturedOldRow = v), Arg.Any<CancellationToken>());
+        EntityFieldValue? capturedNewRow = null;
+        await _entityFieldValues.AddAsync(Arg.Do<EntityFieldValue>(v => capturedNewRow = v), Arg.Any<CancellationToken>());
+
+        await _handler.Handle(
+            Command(new() { ["shirt_size"] = new List<string> { "Red", "Blue" } }), CancellationToken.None);
+
+        capturedOldRow.Should().NotBeNull();
+        capturedNewRow.Should().NotBeNull();
+        capturedOldRow!.ValueText.Should().Be("Red\nBlue");
+        capturedNewRow!.ValueText.Should().Be(capturedOldRow.ValueText);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldDiffReplaceChildOptionRows_OnUpdate_KeepingStillSelected_DeletingDropped_AddingNew()
+    {
+        var definitionId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        var existingEfvId = Guid.NewGuid();
+        var redId = Guid.NewGuid();
+        var greenId = Guid.NewGuid();
+        var blueId = Guid.NewGuid();
+        SetUpExistingCustomFieldValue(definitionId, existingEfvId, CustomFieldValueType.MultiSelect, options: "Red\nGreen\nBlue");
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion>
+            {
+                new()
+                {
+                    Id = versionId, FieldDefinitionId = definitionId, ValueType = CustomFieldValueType.MultiSelect,
+                    Status = FieldVersionStatus.Published,
+                },
+            });
+        _fieldOptions.GetByVersionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldOption>
+            {
+                new() { Id = redId, FieldVersionId = versionId, Key = "opt-1", LabelEn = "Red", SortOrder = 1 },
+                new() { Id = greenId, FieldVersionId = versionId, Key = "opt-2", LabelEn = "Green", SortOrder = 2 },
+                new() { Id = blueId, FieldVersionId = versionId, Key = "opt-3", LabelEn = "Blue", SortOrder = 3 },
+            });
+        var existingEfv = new EntityFieldValue
+        {
+            Id = existingEfvId, FieldDefinitionId = definitionId, FieldVersionId = versionId,
+            TenantId = TenantId, ValueText = "Red\nGreen",
+        };
+        _entityFieldValues.GetByOwnerAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(new List<EntityFieldValue> { existingEfv });
+        var keptRow = new EntityFieldValueOption
+        {
+            Id = Guid.NewGuid(), EntityFieldValueId = existingEfvId, FieldOptionId = redId,
+            SortOrder = 0, OptionLabelSnapshot = "Red",
+        };
+        var droppedRow = new EntityFieldValueOption
+        {
+            Id = Guid.NewGuid(), EntityFieldValueId = existingEfvId, FieldOptionId = greenId,
+            SortOrder = 1, OptionLabelSnapshot = "Green",
+        };
+        _entityFieldValueOptions.GetByEntityFieldValueIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<EntityFieldValueOption> { keptRow, droppedRow });
+        var addedChildRows = new List<EntityFieldValueOption>();
+        await _entityFieldValueOptions.AddAsync(
+            Arg.Do<EntityFieldValueOption>(o => addedChildRows.Add(o)), Arg.Any<CancellationToken>());
+
+        // New selection: Blue (new), Red (still selected) -- Green is dropped.
+        var result = await _handler.Handle(
+            Command(new() { ["shirt_size"] = new List<string> { "Blue", "Red" } }), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        _entityFieldValueOptions.Received(1).Delete(droppedRow);
+        _entityFieldValueOptions.DidNotReceive().Delete(keptRow);
+        addedChildRows.Should().ContainSingle(o => o.FieldOptionId == blueId && o.SortOrder == 0);
+        // Reused in place (not delete+recreate) -- see ReplaceChildOptionRowsAsync's own
+        // doc comment for why: avoids a spurious UNIQUE-constraint DbUpdateException a
+        // fresh insert racing its own stale row's delete would otherwise risk.
+        keptRow.SortOrder.Should().Be(1);
+        keptRow.OptionLabelSnapshot.Should().Be("Red");
+    }
+
+    [Fact]
+    public async Task Handle_ShouldDeleteAllChildOptionRows_WhenMultiSelectValueIsClearedToAnEmptyArray()
+    {
+        var definitionId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        var existingEfvId = Guid.NewGuid();
+        var redId = Guid.NewGuid();
+        SetUpExistingCustomFieldValue(definitionId, existingEfvId, CustomFieldValueType.MultiSelect, options: "Red\nGreen");
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion>
+            {
+                new()
+                {
+                    Id = versionId, FieldDefinitionId = definitionId, ValueType = CustomFieldValueType.MultiSelect,
+                    Status = FieldVersionStatus.Published,
+                },
+            });
+        _fieldOptions.GetByVersionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldOption>
+            {
+                new() { Id = redId, FieldVersionId = versionId, Key = "opt-1", LabelEn = "Red", SortOrder = 1 },
+            });
+        var existingEfv = new EntityFieldValue
+        {
+            Id = existingEfvId, FieldDefinitionId = definitionId, FieldVersionId = versionId,
+            TenantId = TenantId, ValueText = "Red",
+        };
+        _entityFieldValues.GetByOwnerAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(new List<EntityFieldValue> { existingEfv });
+        var existingRow = new EntityFieldValueOption
+        {
+            Id = Guid.NewGuid(), EntityFieldValueId = existingEfvId, FieldOptionId = redId,
+            SortOrder = 0, OptionLabelSnapshot = "Red",
+        };
+        _entityFieldValueOptions.GetByEntityFieldValueIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<EntityFieldValueOption> { existingRow });
+
+        var result = await _handler.Handle(
+            Command(new() { ["shirt_size"] = new List<string>() }), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        _entityFieldValueOptions.Received(1).Delete(existingRow);
+        existingEfv.ValueText.Should().BeNull();
+        await _entityFieldValueOptions.DidNotReceive().AddAsync(Arg.Any<EntityFieldValueOption>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldOmitUnmatchedLabelFromChildRows_ButStillWriteValueText_ForMultiSelect()
+    {
+        // D12 fallback, extended to MultiSelect: the FieldOption set doesn't contain
+        // "Discontinued" (deactivated/edited after the last sync) -- the value must
+        // not be lost from ValueText even though no child row can be created for it.
+        var definitionId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        var redId = Guid.NewGuid();
+        SetUpDefinition(definitionId, CustomFieldValueType.MultiSelect, options: "Red\nDiscontinued");
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion>
+            {
+                new()
+                {
+                    Id = versionId, FieldDefinitionId = definitionId, ValueType = CustomFieldValueType.MultiSelect,
+                    Status = FieldVersionStatus.Published,
+                },
+            });
+        _fieldOptions.GetByVersionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldOption>
+            {
+                new() { Id = redId, FieldVersionId = versionId, Key = "opt-1", LabelEn = "Red", SortOrder = 1 },
+            });
+        _entityFieldValues.GetByOwnerAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(new List<EntityFieldValue>());
+        EntityFieldValue? capturedEfv = null;
+        await _entityFieldValues.AddAsync(Arg.Do<EntityFieldValue>(v => capturedEfv = v), Arg.Any<CancellationToken>());
+        var addedChildRows = new List<EntityFieldValueOption>();
+        await _entityFieldValueOptions.AddAsync(
+            Arg.Do<EntityFieldValueOption>(o => addedChildRows.Add(o)), Arg.Any<CancellationToken>());
+
+        var result = await _handler.Handle(
+            Command(new() { ["shirt_size"] = new List<string> { "Red", "Discontinued" } }), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        capturedEfv!.ValueText.Should().Be("Red\nDiscontinued");
+        addedChildRows.Should().ContainSingle(o => o.FieldOptionId == redId);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldRejectMultiSelectValue_ExceedingSelectionCeiling()
+    {
+        var options = string.Join('\n', Enumerable.Range(1, 25).Select(i => $"Option{i}"));
+        SetUpDefinition(Guid.NewGuid(), CustomFieldValueType.MultiSelect, options: options);
+        var tooMany = Enumerable.Range(1, MultiSelectValueTypeHandler.MaxSelections + 1)
+            .Select(i => $"Option{i}").ToList();
+
+        var result = await _handler.Handle(
+            Command(new() { ["shirt_size"] = tooMany }), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.MaxLength);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldRejectMultiSelectValue_WithADuplicateSelection()
+    {
+        SetUpDefinition(Guid.NewGuid(), CustomFieldValueType.MultiSelect, options: "Red\nGreen\nBlue");
+
+        var result = await _handler.Handle(
+            Command(new() { ["shirt_size"] = new List<string> { "Red", "Red" } }), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.Unique);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldRejectMultiSelectValue_ContainingALabelNotInAllowedOptions()
+    {
+        SetUpDefinition(Guid.NewGuid(), CustomFieldValueType.MultiSelect, options: "Red\nGreen\nBlue");
+
+        var result = await _handler.Handle(
+            Command(new() { ["shirt_size"] = new List<string> { "Red", "Purple" } }), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldNeverTouchChildOptionRepository_ForANonMultiSelectField()
+    {
+        // The unconditional ReplaceChildOptionRowsAsync call in the option-write seam
+        // must stay a cheap no-op for every other type -- proven here rather than only
+        // asserted in a comment: a Select save never adds or deletes a single child row.
+        var definitionId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        SetUpDefinition(definitionId, CustomFieldValueType.Select, options: "Small\nMedium");
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion>
+            {
+                new()
+                {
+                    Id = versionId, FieldDefinitionId = definitionId, ValueType = CustomFieldValueType.Select,
+                    Status = FieldVersionStatus.Published,
+                },
+            });
+        _entityFieldValues.GetByOwnerAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(new List<EntityFieldValue>());
+
+        var result = await _handler.Handle(ValidCommand(selectValue: "Medium"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        await _entityFieldValueOptions.DidNotReceive().AddAsync(Arg.Any<EntityFieldValueOption>(), Arg.Any<CancellationToken>());
+        _entityFieldValueOptions.DidNotReceive().Delete(Arg.Any<EntityFieldValueOption>());
     }
 }

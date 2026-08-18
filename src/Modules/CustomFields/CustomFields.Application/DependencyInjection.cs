@@ -65,6 +65,12 @@ public static class DependencyInjection
         // factory method, not an injected service), so no new dependency shape here
         // either.
         services.AddScoped<IValueTypeHandler, DateTimeValueTypeHandler>();
+        // Wave 3.1 Task 8 (rulings R5, R9). Also only ILocalizer -- the shared
+        // option-resolution helper (OptionResolution.cs) is a plain static class,
+        // not an injected service, and this handler itself never touches the child
+        // EntityFieldValueOption table (that write happens in
+        // SaveEntityCustomFieldValuesCommandHandler's own option-write seam, R9.2).
+        services.AddScoped<IValueTypeHandler, MultiSelectValueTypeHandler>();
 
         return services;
     }

@@ -38,6 +38,8 @@
       "recordNotFound": "{entityType} record not found",
       "required": "The '{key}' field is required.",
       "selectInvalidOption": "'{value}' is not one of the allowed options for '{key}'.",
+      "multiSelectTooManySelections": "'{key}' allows at most {max} selected options.",
+      "multiSelectDuplicateOption": "'{value}' was selected more than once for '{key}'.",
       "numberExpected": "'{key}' expects a number.",
       "textTooLong": "'{key}' must not exceed {max} characters.",
       "longTextTooLong": "'{key}' must not exceed {max} characters.",

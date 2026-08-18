@@ -63,6 +63,8 @@ public static class DependencyInjection
         services.AddScoped<IFieldDefinitionRepository, FieldDefinitionRepository>();
         services.AddScoped<IFieldVersionRepository, FieldVersionRepository>();
         services.AddScoped<IFieldOptionRepository, FieldOptionRepository>();
+        // Wave 3.1 Task 8: the MultiSelect child table's first reader/writer.
+        services.AddScoped<IEntityFieldValueOptionRepository, EntityFieldValueOptionRepository>();
 
         // Register pure field mapping builder.
         // Scoped (not Singleton): Wave 2 Step 2.1 Task 9 injects

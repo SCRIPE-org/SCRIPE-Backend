@@ -32,6 +32,7 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
     private readonly IFieldVersionRepository _fieldVersions;
     private readonly IFieldOptionRepository _fieldOptions;
     private readonly IEntityFieldValueRepository _entityFieldValues;
+    private readonly IEntityFieldValueOptionRepository _entityFieldValueOptions;
     private readonly IValueTypeHandlerRegistry _registry;
     private readonly ILogger<SaveEntityCustomFieldValuesCommandHandler> _logger;
 
@@ -47,6 +48,7 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
         IFieldVersionRepository fieldVersions,
         IFieldOptionRepository fieldOptions,
         IEntityFieldValueRepository entityFieldValues,
+        IEntityFieldValueOptionRepository entityFieldValueOptions,
         IValueTypeHandlerRegistry registry,
         ILogger<SaveEntityCustomFieldValuesCommandHandler> logger)
     {
@@ -61,6 +63,7 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
         _fieldVersions = fieldVersions;
         _fieldOptions = fieldOptions;
         _entityFieldValues = entityFieldValues;
+        _entityFieldValueOptions = entityFieldValueOptions;
         _registry = registry;
         _logger = logger;
     }
@@ -167,6 +170,16 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
         // real primary key and can never collide the same way.
         var existingEntityFieldValueIds = (await _entityFieldValues.GetByOwnerAsync(request.EntityTypeKey, ownerId, ct))
             .ToDictionary(v => v.Id);
+
+        // Wave 3.1 Task 8 (rulings R1/R9.2): bulk-loaded ONCE before the
+        // per-definition loop below, same reasoning as existingEntityFieldValueIds
+        // immediately above -- only an EXISTING EntityFieldValue could have prior
+        // MultiSelect child rows (a brand-new row can't yet), so this is keyed off
+        // exactly the same id set.
+        var existingChildOptionsByEfvId = (await _entityFieldValueOptions.GetByEntityFieldValueIdsAsync(
+                existingEntityFieldValueIds.Keys.ToList(), ct))
+            .GroupBy(o => o.EntityFieldValueId)
+            .ToDictionary(g => g.Key, g => g.ToList());
 
         foreach (var definition in definitions)
         {
@@ -292,12 +305,16 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
                 handler.Write(validatedScalar, efv.ToWriter());
                 efv.ValueOptionId = null;
 
-                // Select's ValueOptionId resolution is intentionally NOT part of
-                // IValueTypeHandler.Write: Write only knows the 4 shared scalar
-                // columns, not EntityFieldValue's Select-specific ValueOptionId
-                // column, which no other CustomFieldValueType has. Preserved here,
-                // handler-external and unchanged from the pre-port version (Task 6's
-                // own scoping decision; Task 7 brief Step 5).
+                // Select's ValueOptionId resolution and MultiSelect's child-row
+                // resolution are intentionally NOT part of IValueTypeHandler.Write
+                // (R9.2): Write only knows the shared scalar columns, never
+                // EntityFieldValue's option-specific ValueOptionId column or the
+                // EntityFieldValueOption child table. Both now share ONE match rule
+                // (OptionResolution.ResolveSingle/ResolveMany, ValueTypes/
+                // OptionResolution.cs) instead of Select's resolution staying a
+                // hand-copy the way it was before Wave 3.1 Task 8 -- the exact
+                // "two independent code paths that happen to agree today" drift risk
+                // R9's own reasoning section names.
                 //
                 // Wave 2 Step 2.1 Task 10 (D34, fix round): this was the last live
                 // hardcoded `== CustomFieldValueType.Select` gate in the module -- the
@@ -306,26 +323,34 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
                 // own dual-write uses for this exact lookup"). Now routed through the
                 // same registry-driven SelectOptionsOwnership.OwnsOptions check as every
                 // other Options-ownership gate in the module.
+                //
+                // The desired MultiSelect child-row set is computed unconditionally
+                // (defaults to empty) and always run through ReplaceChildOptionRowsAsync
+                // below, even for a non-MultiSelect field: existingChildOptionsByEfvId
+                // only ever has an entry for an efv.Id that MultiSelect itself
+                // previously populated, so this is a cheap no-op dictionary miss for
+                // every other type -- and it means a value that stops being MultiSelect
+                // (or is simply cleared) can never leave orphaned child rows behind,
+                // without a separate `== MultiSelect` branch anywhere in this seam.
+                IReadOnlyList<(Guid FieldOptionId, string Label)> desiredChildRows =
+                    Array.Empty<(Guid, string)>();
+
                 if (_registry.OwnsOptions(definition.ValueType)
-                    && row.ValueText is not null
                     && optionsByVersionId.TryGetValue(version.Id, out var candidateOptions))
                 {
-                    // Duplicate LabelEn across two options of the same version is
-                    // legal (positional keys, not label-derived) -- ordering by
-                    // SortOrder before FirstOrDefault makes the match deterministic
-                    // (lowest SortOrder / display order wins) instead of depending on
-                    // GetByVersionIdsAsync's unspecified row order. Status filter is
-                    // required, not incidental: UpdateCustomFieldCommandHandler and
-                    // RepairFieldDefinitionTwinsCommandHandler both leave superseded
-                    // FieldOption rows in place as Deactivated rather than deleting
-                    // them, so an unfiltered label match could resolve to a
-                    // Deactivated twin of the same label.
-                    efv.ValueOptionId = candidateOptions
-                        .Where(o => o.Status == FieldOptionStatus.Active)
-                        .OrderBy(o => o.SortOrder)
-                        .FirstOrDefault(o => string.Equals(o.LabelEn, row.ValueText, StringComparison.Ordinal))
-                        ?.Id;
+                    switch (validatedScalar)
+                    {
+                        case string singleLabel:
+                            efv.ValueOptionId = OptionResolution.ResolveSingle(candidateOptions, singleLabel);
+                            break;
+
+                        case IReadOnlyList<string> multiLabels:
+                            desiredChildRows = OptionResolution.ResolveMany(candidateOptions, multiLabels);
+                            break;
+                    }
                 }
+
+                await ReplaceChildOptionRowsAsync(efv, desiredChildRows, existingChildOptionsByEfvId, ct);
 
                 if (efvIsNew)
                 {
@@ -370,5 +395,74 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
         }
 
         return Result.Success();
+    }
+
+    /// <summary>
+    /// Wave 3.1 Task 8 (rulings R1/R9.2): full-replaces one EntityFieldValue's
+    /// MultiSelect child rows (EntityFieldValueOption) against the DESIRED set
+    /// this seam just resolved via OptionResolution.ResolveMany -- called
+    /// unconditionally for every field in the loop above, not just MultiSelect
+    /// ones (see the call site's own comment for why that is both correct and
+    /// cheap).
+    ///
+    /// Diff-based, deliberately NOT a blind delete-all-then-insert-all: two rows
+    /// sharing the (EntityFieldValueId, FieldOptionId) unique index
+    /// (EntityFieldValueOptionConfiguration.cs) at the same instant inside ONE
+    /// SaveChangesAsync batch -- e.g. a fresh insert for a re-selected option
+    /// racing the delete of its own now-stale row for that SAME option -- would
+    /// otherwise trip that index as a spurious UNIQUE-constraint
+    /// DbUpdateException, which the catch block above would misreport as a
+    /// benign D17 concurrent-edit race even though nothing concurrent happened.
+    /// Reusing (not deleting+recreating) a row whose FieldOptionId is still
+    /// selected also preserves that row's own audit trail (CreatedAt) across an
+    /// edit that did not actually touch that particular selection.
+    /// </summary>
+    private async Task ReplaceChildOptionRowsAsync(
+        CustomFields.Domain.Entities.EntityFieldValue efv,
+        IReadOnlyList<(Guid FieldOptionId, string Label)> desired,
+        IReadOnlyDictionary<Guid, List<CustomFields.Domain.Entities.EntityFieldValueOption>> existingByEfvId,
+        CancellationToken ct)
+    {
+        var existing = existingByEfvId.TryGetValue(efv.Id, out var rows)
+            ? rows
+            : new List<CustomFields.Domain.Entities.EntityFieldValueOption>();
+
+        if (existing.Count == 0 && desired.Count == 0)
+        {
+            return;
+        }
+
+        var existingByOptionId = existing.ToDictionary(o => o.FieldOptionId);
+        var desiredIds = new HashSet<Guid>(desired.Select(d => d.FieldOptionId));
+
+        foreach (var stale in existing.Where(o => !desiredIds.Contains(o.FieldOptionId)))
+        {
+            _entityFieldValueOptions.Delete(stale);
+        }
+
+        for (var i = 0; i < desired.Count; i++)
+        {
+            var (fieldOptionId, label) = desired[i];
+            if (existingByOptionId.TryGetValue(fieldOptionId, out var keep))
+            {
+                // Still selected -- update its position/snapshot in place rather
+                // than delete+recreate (see this method's own doc comment for why
+                // that matters beyond mere efficiency).
+                keep.SortOrder = i;
+                keep.OptionLabelSnapshot = label;
+            }
+            else
+            {
+                await _entityFieldValueOptions.AddAsync(new CustomFields.Domain.Entities.EntityFieldValueOption
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = efv.TenantId,
+                    EntityFieldValueId = efv.Id,
+                    FieldOptionId = fieldOptionId,
+                    SortOrder = i,
+                    OptionLabelSnapshot = label,
+                }, ct);
+            }
+        }
     }
 }

@@ -38,6 +38,8 @@
       "recordNotFound": "سجل {entityType} غير موجود",
       "required": "الحقل '{key}' مطلوب.",
       "selectInvalidOption": "'{value}' ليست ضمن الخيارات المسموح بها لـ '{key}'.",
+      "multiSelectTooManySelections": "'{key}' يسمح باختيار {max} خيارات كحد أقصى.",
+      "multiSelectDuplicateOption": "تم اختيار '{value}' أكثر من مرة لـ '{key}'.",
       "numberExpected": "'{key}' يتطلب رقمًا.",
       "textTooLong": "'{key}' يجب ألا يتجاوز {max} حرف.",
       "longTextTooLong": "'{key}' يجب ألا يتجاوز {max} حرف.",

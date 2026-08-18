@@ -447,6 +447,7 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
             new FieldVersionRepository(context),
             new FieldOptionRepository(context),
             new EntityFieldValueRepository(context),
+            new EntityFieldValueOptionRepository(context),
             BuildValueTypeHandlerRegistry(),
             NullLogger<SaveEntityCustomFieldValuesCommandHandler>.Instance);
     }
