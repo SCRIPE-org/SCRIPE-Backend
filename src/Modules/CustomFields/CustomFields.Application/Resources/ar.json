@@ -42,6 +42,10 @@
       "swiftBicInvalid": "'{key}' ليس رمز SWIFT/BIC صالحًا.",
       "ibanInvalid": "'{key}' ليس رقم IBAN صالحًا.",
       "imeiInvalid": "'{key}' ليس رقم IMEI صالحًا.",
+      "vehiclePlateInvalid": "'{key}' ليس رقم لوحة مركبة صالحًا.",
+      "egyptianNationalIdInvalid": "'{key}' ليس رقمًا قوميًا مصريًا صالحًا.",
+      "saudiNationalIdInvalid": "'{key}' ليس رقم هوية وطنية سعودية صالحًا.",
+      "emiratiNationalIdInvalid": "'{key}' ليس رقم هوية إماراتية صالحًا.",
       "validatorTimedOut": "تعذّر التحقق من '{key}' خلال الوقت المحدد."
     }
   }

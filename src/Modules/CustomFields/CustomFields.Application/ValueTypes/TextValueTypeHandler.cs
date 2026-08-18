@@ -104,13 +104,12 @@ public sealed class TextValueTypeHandler : IValueTypeHandler
     /// (ordering step 2 of 4 in fact sheet §4.2) -- grounded in the format spec
     /// itself: a 4000-char input must never reach an 11-char (or 34-char, for
     /// Iban) anchored pattern. `null` means "no cap beyond the global 4000-char
-    /// guard already enforced above" -- true today for every kind except
-    /// SwiftBic (11), Iban (34) and Imei (15), the three this task and Task 3
-    /// implement. Tasks 5-7 add their own entries as they land (fact sheet §4.2:
-    /// EG/SA/AE national IDs 14/10/18, PostalCode 16; VehiclePlate's cap is NOT
-    /// ESTABLISHED yet, bundled with that preset's own task; the 5 param-shape
+    /// guard already enforced above" -- true today for every kind except the
+    /// 7 pattern-driven presets Tasks 3-5 implement (SwiftBic 11, Iban 34,
+    /// Imei 15, VehiclePlate 15, EgyptianNationalId 14, SaudiNationalId 10,
+    /// EmiratiNationalId 18). Task 7 adds PostalCode (16); the 5 param-shape
     /// presets need no cap here at all -- they're bounded by ValidatorParam's
-    /// own column length instead and bypass this timed-regex harness entirely).
+    /// own column length instead and bypass this timed-regex harness entirely.
     /// This switch and RunValidator below are pinned in lockstep by
     /// ValidatorKindDispatchSymmetryTests -- see that class's own doc comment.
     /// </summary>
@@ -119,24 +118,29 @@ public sealed class TextValueTypeHandler : IValueTypeHandler
         ValidatorKind.SwiftBic => ValidatorPresets.SwiftBicMaxLength,
         ValidatorKind.Iban => ValidatorPresets.IbanMaxLength,
         ValidatorKind.Imei => ValidatorPresets.ImeiMaxLength,
+        ValidatorKind.VehiclePlate => ValidatorPresets.VehiclePlateMaxLength,
+        ValidatorKind.EgyptianNationalId => ValidatorPresets.EgyptianNationalIdMaxLength,
+        ValidatorKind.SaudiNationalId => ValidatorPresets.SaudiNationalIdMaxLength,
+        ValidatorKind.EmiratiNationalId => ValidatorPresets.EmiratiNationalIdMaxLength,
         _ => null,
     };
 
     /// <summary>
-    /// Exhaustive dispatch, now covering 3 of 13 kinds after Wave 2 Step 2.5
-    /// Task 4 (SwiftBic -- ISO 9362, pure regex, no checksum; Iban -- ISO
-    /// 13616 shape + mod-97 checksum; Imei -- 15-digit shape + Luhn checksum)
-    /// plus a REJECTING default, both required by S-1.
+    /// Exhaustive dispatch, now covering 7 of 13 kinds after Wave 2 Step 2.5
+    /// Task 5 (VehiclePlate -- R11 deliberately permissive shape, no checksum;
+    /// EgyptianNationalId -- structure only, no published checksum exists;
+    /// SaudiNationalId -- structure + a Luhn-family checksum; EmiratiNationalId
+    /// -- structure only, no published checksum exists), on top of Task 4's
+    /// SwiftBic/Iban/Imei, plus a REJECTING default, both required by S-1.
     ///
     /// TRAP 2 / fact sheet §4.5: ServiceExtensions.cs registers
     /// JsonStringEnumConverter with no arguments, so AllowIntegerValues defaults
     /// to true -- an out-of-range integer like `999` deserializes cleanly onto a
-    /// nullable ValidatorKind and reaches here untouched. The 10 other members
+    /// nullable ValidatorKind and reaches here untouched. The 6 other members
     /// that ARE legally definable today (ValidatorKindOwnership's Enum.IsDefined
-    /// gate allows all 13) but have no case below yet -- EgyptianNationalId,
-    /// SaudiNationalId, EmiratiNationalId, VehiclePlate, PostalCode,
+    /// gate allows all 13) but have no case below yet -- PostalCode,
     /// NumericRange, LengthRange, OneOfList, WildcardContains, WildcardStartsWith,
-    /// shipped incrementally by Tasks 5-7 -- fall through to the SAME default arm.
+    /// shipped incrementally by Tasks 6-7 -- fall through to the SAME default arm.
     /// A default that fell through to "no validator applied" would fail OPEN,
     /// directly violating S-1, for BOTH populations. This is intentionally
     /// conservative: a Text field whose ValidatorKind is legally attached but not
@@ -161,6 +165,30 @@ public sealed class TextValueTypeHandler : IValueTypeHandler
         ValidatorKind.Imei => MatchPatternWithChecksum(
             ValidatorPresets.ImeiPattern, ValidatorPresets.IsValidImeiChecksum, text, definition, kind,
             "customFields.values.imeiInvalid"),
+
+        // Wave 2 Step 2.5 Task 5. R11: deliberately permissive, no checksum --
+        // see VehiclePlatePattern's own doc comment for why a stricter pattern
+        // would be a tenant-blocking bug, not merely a cosmetic gap.
+        ValidatorKind.VehiclePlate => MatchPattern(
+            ValidatorPresets.VehiclePlatePattern, text, definition, kind, "customFields.values.vehiclePlateInvalid"),
+
+        // Structure only -- no published check-digit algorithm exists for the
+        // Egyptian National ID (see EgyptianNationalIdPattern's own doc comment).
+        ValidatorKind.EgyptianNationalId => MatchPattern(
+            ValidatorPresets.EgyptianNationalIdPattern, text, definition, kind,
+            "customFields.values.egyptianNationalIdInvalid"),
+
+        // Structure + a real, independently-confirmed Luhn-family checksum --
+        // see SaudiNationalIdPattern/IsValidSaudiNationalIdChecksum's doc comments.
+        ValidatorKind.SaudiNationalId => MatchPatternWithChecksum(
+            ValidatorPresets.SaudiNationalIdPattern, ValidatorPresets.IsValidSaudiNationalIdChecksum, text,
+            definition, kind, "customFields.values.saudiNationalIdInvalid"),
+
+        // Structure only -- no published check-digit algorithm exists for the
+        // UAE Emirates ID (see EmiratiNationalIdPattern's own doc comment).
+        ValidatorKind.EmiratiNationalId => MatchPattern(
+            ValidatorPresets.EmiratiNationalIdPattern, text, definition, kind,
+            "customFields.values.emiratiNationalIdInvalid"),
 
         _ => Error.Validation(
             ErrorCodes.InvalidFormat,

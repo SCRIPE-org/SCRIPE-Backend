@@ -253,6 +253,173 @@ public sealed class TextValueTypeHandlerTests
         result.Error!.Code.Should().Be(ErrorCodes.InvalidFormat);
     }
 
+    // ──────────────────────────────────────────────
+    //  Wave 2 Step 2.5 Task 5 -- VehiclePlate (R11: deliberately permissive,
+    //  no checksum).
+    // ──────────────────────────────────────────────
+
+    [Fact]
+    public void VehiclePlate_Accepts_APermissiveShape()
+    {
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Text, Key = "plate", ValidatorKind = ValidatorKind.VehiclePlate,
+        };
+
+        var result = CreateHandler().Validate("ABC-1234", definition);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().Be("ABC-1234");
+    }
+
+    [Fact]
+    public void VehiclePlate_Rejects_ADisallowedCharacter()
+    {
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Text, Key = "plate", ValidatorKind = ValidatorKind.VehiclePlate,
+        };
+        _localizer["customFields.values.vehiclePlateInvalid", Arg.Any<object>()].Returns("Not a valid plate");
+
+        // '#' is outside the permitted ASCII-alphanumeric + space + hyphen set.
+        var result = CreateHandler().Validate("AB#1234", definition);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error!.Code.Should().Be(ErrorCodes.InvalidFormat);
+    }
+
+    // ──────────────────────────────────────────────
+    //  Wave 2 Step 2.5 Task 5 -- EgyptianNationalId (14 digits, structure
+    //  only -- no published checksum exists, see ValidatorPresets'
+    //  EgyptianNationalIdPattern doc comment).
+    // ──────────────────────────────────────────────
+
+    [Fact]
+    public void EgyptianNationalId_Accepts_AStructurallyValidExample()
+    {
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Text, Key = "nid", ValidatorKind = ValidatorKind.EgyptianNationalId,
+        };
+
+        // Constructed example: century 2 (1900s), DOB 1990-05-15, governorate
+        // 01, serial 1234, trailing digit 5 (unverified -- structure only).
+        var result = CreateHandler().Validate("29005150112345", definition);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().Be("29005150112345");
+    }
+
+    [Fact]
+    public void EgyptianNationalId_Rejects_AStructurallyInvalidExample()
+    {
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Text, Key = "nid", ValidatorKind = ValidatorKind.EgyptianNationalId,
+        };
+        _localizer["customFields.values.egyptianNationalIdInvalid", Arg.Any<object>()]
+            .Returns("Not a valid Egyptian National ID");
+
+        // Month '13' -- no such month.
+        var result = CreateHandler().Validate("29013150112345", definition);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error!.Code.Should().Be(ErrorCodes.InvalidFormat);
+    }
+
+    // ──────────────────────────────────────────────
+    //  Wave 2 Step 2.5 Task 5 -- SaudiNationalId (10 digits, structure + a
+    //  real Luhn-family checksum). Three cases, same reasoning as Iban/Imei
+    //  above.
+    // ──────────────────────────────────────────────
+
+    [Fact]
+    public void SaudiNationalId_Accepts_AConstructedValidExample()
+    {
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Text, Key = "said", ValidatorKind = ValidatorKind.SaudiNationalId,
+        };
+
+        var result = CreateHandler().Validate("1234567897", definition);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().Be("1234567897");
+    }
+
+    [Fact]
+    public void SaudiNationalId_Rejects_AShapeValidExampleWithAWrongCheckDigit()
+    {
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Text, Key = "said", ValidatorKind = ValidatorKind.SaudiNationalId,
+        };
+        _localizer["customFields.values.saudiNationalIdInvalid", Arg.Any<object>()]
+            .Returns("Not a valid Saudi National ID");
+
+        // Same 10-digit shape as the valid example above -- check digit
+        // 7 -> 0. SaudiNationalIdPattern alone would accept this; only the
+        // checksum catches it.
+        var result = CreateHandler().Validate("1234567890", definition);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error!.Code.Should().Be(ErrorCodes.InvalidFormat);
+    }
+
+    [Fact]
+    public void SaudiNationalId_Rejects_AShapeInvalidExample()
+    {
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Text, Key = "said", ValidatorKind = ValidatorKind.SaudiNationalId,
+        };
+        _localizer["customFields.values.saudiNationalIdInvalid", Arg.Any<object>()]
+            .Returns("Not a valid Saudi National ID");
+
+        // Leading digit '0' -- neither '1' (citizen) nor '2' (resident/Iqama).
+        var result = CreateHandler().Validate("0234567897", definition);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error!.Code.Should().Be(ErrorCodes.InvalidFormat);
+    }
+
+    // ──────────────────────────────────────────────
+    //  Wave 2 Step 2.5 Task 5 -- EmiratiNationalId (784-YYYY-XXXXXXX-C,
+    //  structure only -- no published checksum exists, see
+    //  EmiratiNationalIdPattern's doc comment).
+    // ──────────────────────────────────────────────
+
+    [Fact]
+    public void EmiratiNationalId_Accepts_TheCanonicalHyphenatedFormat()
+    {
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Text, Key = "eid", ValidatorKind = ValidatorKind.EmiratiNationalId,
+        };
+
+        var result = CreateHandler().Validate("784-1990-1234567-8", definition);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().Be("784-1990-1234567-8");
+    }
+
+    [Fact]
+    public void EmiratiNationalId_Rejects_AWrongCountryCodePrefix()
+    {
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Text, Key = "eid", ValidatorKind = ValidatorKind.EmiratiNationalId,
+        };
+        _localizer["customFields.values.emiratiNationalIdInvalid", Arg.Any<object>()]
+            .Returns("Not a valid Emirates ID");
+
+        // '783' instead of the fixed '784' country-code prefix.
+        var result = CreateHandler().Validate("783-1990-1234567-8", definition);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error!.Code.Should().Be(ErrorCodes.InvalidFormat);
+    }
+
     // TRAP 2 / fact sheet §4.5: JsonStringEnumConverter's AllowIntegerValues
     // defaults to true, so an out-of-range integer like `999` deserializes
     // cleanly onto a nullable ValidatorKind and reaches this method untouched.
@@ -335,8 +502,9 @@ public sealed class TextValueTypeHandlerTests
     // pattern lives on the one ValidatorPresets static class (see its own doc
     // comment), so touching any single preset forces the CLR to run every field
     // initializer in that class together. This test exercises Validate once per
-    // CURRENTLY DEFINED ValidatorKind member (all 13; today SwiftBic, Iban and
-    // Imei have real patterns, the other 10 hit the rejecting default) so that a
+    // CURRENTLY DEFINED ValidatorKind member (all 13; today SwiftBic, Iban, Imei,
+    // VehiclePlate, EgyptianNationalId, SaudiNationalId and EmiratiNationalId have
+    // real patterns, the other 6 hit the rejecting default) so that a
     // construction failure a future task introduces surfaces here as a test
     // failure instead of a production 500.
     [Fact]

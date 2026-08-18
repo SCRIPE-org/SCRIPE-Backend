@@ -42,6 +42,10 @@
       "swiftBicInvalid": "'{key}' is not a valid SWIFT/BIC code.",
       "ibanInvalid": "'{key}' is not a valid IBAN.",
       "imeiInvalid": "'{key}' is not a valid IMEI.",
+      "vehiclePlateInvalid": "'{key}' is not a valid vehicle plate.",
+      "egyptianNationalIdInvalid": "'{key}' is not a valid Egyptian National ID.",
+      "saudiNationalIdInvalid": "'{key}' is not a valid Saudi National ID.",
+      "emiratiNationalIdInvalid": "'{key}' is not a valid Emirates ID.",
       "validatorTimedOut": "'{key}' could not be validated in time."
     }
   }

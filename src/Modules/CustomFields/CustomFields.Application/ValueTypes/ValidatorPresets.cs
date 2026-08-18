@@ -215,4 +215,165 @@ public static class ValidatorPresets
 
         return sum % 10 == 0;
     }
+
+    /// <summary>
+    /// Ruling R11: a DELIBERATELY PERMISSIVE pattern -- ASCII letters and
+    /// digits plus space and hyphen, length 2-15, case-insensitive (both
+    /// cases are included directly in the character class rather than via
+    /// <see cref="RegexOptions.IgnoreCase"/>, keeping the RegexOptions set
+    /// below identical to every other preset in this table).
+    ///
+    /// D2 explicitly declines to specify a jurisdiction-specific plate
+    /// format, and there is no single format to specify: plate conventions
+    /// vary by country and even within one country (letters vs.
+    /// Arabic-numeral-only, separators, length). A wrong STRICT format is a
+    /// tenant-blocking bug with NO workaround -- unlike over-permissiveness
+    /// (which merely fails to catch a typo), over-strictness makes a
+    /// tenant's real, legitimate plate permanently unsaveable on this
+    /// field, with no escape hatch anywhere in this module.
+    ///
+    /// DO NOT "tighten" this into a jurisdiction-specific pattern without
+    /// re-opening ruling R11 first -- doing so quietly converts a cosmetic
+    /// validation gap into a hard outage for any tenant whose plate does
+    /// not happen to match the newly-invented format.
+    /// </summary>
+    public static readonly Regex VehiclePlatePattern = new(
+        @"^[A-Za-z0-9 \-]{2,15}$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture,
+        MatchTimeout);
+
+    /// <summary>R11's own stated ceiling for the deliberately permissive shape above.</summary>
+    public const int VehiclePlateMaxLength = 15;
+
+    /// <summary>
+    /// Egyptian National ID (الرقم القومي المصري), 14 digits, STRUCTURE
+    /// ONLY -- no checksum. Published civil-registry structure (consistent
+    /// across the Egyptian National Identity Card literature and multiple
+    /// independent decoder implementations):
+    ///   - digit 1: century indicator (2 = born 1900-1999, 3 = born 2000-2099)
+    ///   - digits 2-7: date of birth, YYMMDD
+    ///   - digits 8-9: governorate code
+    ///   - digits 10-13: serial number (its own last digit's parity encodes
+    ///     gender -- odd = male, even = female; not independently checked
+    ///     here, see below)
+    ///   - digit 14: a check digit
+    ///
+    /// Digit 14 IS documented to exist as a check digit, but the Egyptian
+    /// government has not published the algorithm that computes it -- every
+    /// source found is a reverse-engineered guess (including one claiming
+    /// "Luhn's algorithm"), not a confirmed government specification, and
+    /// different guesses disagree with each other. Per this task's explicit
+    /// instruction not to invent a checksum, this preset validates
+    /// STRUCTURE ONLY (century marker, calendar-plausible month/day, and
+    /// total length) and does NOT attempt to verify digit 14. An honest
+    /// structural-only validator is strictly better than a confidently
+    /// wrong checksum that would reject real Egyptian IDs.
+    ///
+    /// The governorate/serial/check-digit tail (digits 8-14) is
+    /// deliberately left as a plain 7-digit run rather than enumerating
+    /// known governorate codes: the exact valid code set is not
+    /// authoritatively available in this codebase (Core.Application's
+    /// CountryCurrencyMap is documented signup-UX-only, not a
+    /// civil-registry code table -- fact sheet §3/§4.3) and guessing at it
+    /// risks the same tenant-blocking failure the check-digit decision
+    /// above is trying to avoid.
+    /// </summary>
+    public static readonly Regex EgyptianNationalIdPattern = new(
+        @"^[23]\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])\d{7}$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture,
+        MatchTimeout);
+
+    /// <summary>The format's own fixed length -- always exactly 14 digits.</summary>
+    public const int EgyptianNationalIdMaxLength = 14;
+
+    /// <summary>
+    /// Saudi national ID / Iqama (resident ID) number: exactly 10 digits,
+    /// the first of which is '1' for a Saudi national or '2' for a
+    /// resident (Iqama holder) -- both are in scope for this one preset,
+    /// matching how Saudi government-facing forms treat the two as the
+    /// same 10-digit field shape. Structure and checksum confirmed against
+    /// multiple independent sources describing the same algorithm (an SAP
+    /// support knowledge article titled "National ID validation for Saudi
+    /// Arabia", Socure's national-ID validation documentation, and the
+    /// widely-ported alhazmy13/Saudi-ID-Validator library -- 15+ language
+    /// ports of the identical algorithm; its published JavaScript source
+    /// was read directly to pin the exact digit-index parity below rather
+    /// than trusting a paraphrase).
+    /// </summary>
+    public static readonly Regex SaudiNationalIdPattern = new(
+        @"^[12]\d{9}$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture,
+        MatchTimeout);
+
+    /// <summary>The format's own fixed length -- always exactly 10 digits.</summary>
+    public const int SaudiNationalIdMaxLength = 10;
+
+    /// <summary>
+    /// The Saudi ID/Iqama check-digit algorithm -- a Luhn-family checksum,
+    /// confirmed against <see cref="SaudiNationalIdPattern"/>'s cited
+    /// sources: walking the 10 digits LEFT to RIGHT (0-indexed), digits at
+    /// EVEN indices (0, 2, 4, 6, 8 -- the 1st, 3rd, 5th, 7th and 9th
+    /// digits) are doubled and, if the doubled value exceeds 9, its own two
+    /// digits are summed (equivalent to subtracting 9); digits at ODD
+    /// indices are added unmodified. The total must be a multiple of 10.
+    ///
+    /// This is mathematically the SAME Luhn algorithm as
+    /// <see cref="IsValidImeiChecksum"/> above -- doubling every second
+    /// digit counting from the digit immediately left of the rightmost
+    /// (check) digit -- just walked from the opposite end over 10 digits
+    /// instead of 15 (for an even-length number the two walks land on the
+    /// same set of positions); it is not a different or invented algorithm.
+    ///
+    /// Requires the input to already match <see cref="SaudiNationalIdPattern"/>
+    /// (10 ASCII digits), mirroring every other checksum in this file.
+    /// </summary>
+    public static bool IsValidSaudiNationalIdChecksum(string id)
+    {
+        var sum = 0;
+        for (var i = 0; i < id.Length; i++)
+        {
+            var digit = id[i] - '0';
+            if (i % 2 == 0)
+            {
+                digit *= 2;
+                if (digit > 9)
+                {
+                    digit -= 9;
+                }
+            }
+
+            sum += digit;
+        }
+
+        return sum % 10 == 0;
+    }
+
+    /// <summary>
+    /// UAE Emirates ID: "784-YYYY-XXXXXXX-C" -- 784 is the UAE's fixed ISO
+    /// 3166-1 numeric country-code prefix, YYYY a 4-digit year, XXXXXXX a
+    /// 7-digit sequence, and a single trailing check digit C (15 digits
+    /// total; 18 characters with the 3 conventional hyphens -- the shape
+    /// printed on the card itself and the one a tenant is most likely to
+    /// copy/paste). Hyphens are OPTIONAL here (each "-?" below), so the
+    /// bare 15-digit run is also accepted -- both denote the same number,
+    /// and rejecting the unpunctuated form would be exactly the kind of
+    /// unnecessary strictness R11 warns against for VehiclePlate.
+    ///
+    /// STRUCTURE ONLY -- no checksum. The UAE federal authority has not
+    /// published the check-digit algorithm; the most-cited independent
+    /// attempt (a GitHub gist explicitly built to test the Luhn algorithm
+    /// against real Emirates ID cards) states it was tested against too
+    /// small a sample to trust, and that the check digit "might not be
+    /// using the Luhn algorithm" or may use it over a truncated sequence --
+    /// i.e. even that attempt does not claim confidence. Implementing a
+    /// guessed checksum here would reject real Emirates IDs, the same
+    /// tenant-blocking failure this task was told to avoid.
+    /// </summary>
+    public static readonly Regex EmiratiNationalIdPattern = new(
+        @"^784-?\d{4}-?\d{7}-?\d$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture,
+        MatchTimeout);
+
+    /// <summary>The hyphenated display format's own length -- 15 digits + 3 separators.</summary>
+    public const int EmiratiNationalIdMaxLength = 18;
 }

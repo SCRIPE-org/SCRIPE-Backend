@@ -97,18 +97,13 @@ public sealed class ValidatorKindDispatchSymmetryTests
     /// set ALSO fails (either the direct dispatch-count check below, or the
     /// load-bearing cap/dispatch agreement check for non-exempt kinds).
     ///
-    /// Task 4 removes Iban and Imei (this task's own two presets) from what
-    /// was, after Task 3, an 12-member set containing every kind except
-    /// SwiftBic.
+    /// Task 4 removed Iban and Imei from what was, after Task 3, a
+    /// 12-member set containing every kind except SwiftBic. Task 5 removes
+    /// EgyptianNationalId, SaudiNationalId, EmiratiNationalId and
+    /// VehiclePlate in this same commit.
     /// </summary>
     private static readonly HashSet<ValidatorKind> NotYetShipped =
     [
-        // Task 5
-        ValidatorKind.EgyptianNationalId,
-        ValidatorKind.SaudiNationalId,
-        ValidatorKind.EmiratiNationalId,
-        ValidatorKind.VehiclePlate,
-
         // Task 6 (dispatch only -- see ParamShapeKinds above for the
         // permanent MaxLengthFor exemption these five also carry)
         ValidatorKind.NumericRange,

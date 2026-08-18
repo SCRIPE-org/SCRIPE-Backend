@@ -202,4 +202,178 @@ public sealed class ValidatorPresetsTests
     [InlineData("49015420323751X")] // a letter where only digits are allowed
     public void ImeiPattern_RejectsShapeInvalidExamples(string value) =>
         ValidatorPresets.ImeiPattern.IsMatch(value).Should().BeFalse();
+
+    // ──────────────────────────────────────────────
+    //  Wave 2 Step 2.5 Task 5 -- VehiclePlate (ruling R11: deliberately
+    //  permissive, no jurisdiction format, no checksum).
+    // ──────────────────────────────────────────────
+
+    [Fact]
+    public void VehiclePlatePattern_HasTheTimeoutWiredAtConstruction()
+    {
+        ValidatorPresets.VehiclePlatePattern.MatchTimeout.Should().Be(ValidatorPresets.MatchTimeout);
+        ValidatorPresets.VehiclePlatePattern.MatchTimeout.Should().NotBe(Regex.InfiniteMatchTimeout);
+    }
+
+    [Fact]
+    public void VehiclePlatePattern_DoesNotUseNonBacktracking() =>
+        ValidatorPresets.VehiclePlatePattern.Options.HasFlag(RegexOptions.NonBacktracking).Should().BeFalse();
+
+    [Fact]
+    public void VehiclePlateMaxLength_MatchesR11sStatedCeiling() =>
+        ValidatorPresets.VehiclePlateMaxLength.Should().Be(15);
+
+    [Theory]
+    [InlineData("AB")] // 2 chars -- the lower bound
+    [InlineData("ABC-1234")] // hyphen separator, mixed letters/digits
+    [InlineData("abc 1234")] // lower-case and a space -- case-insensitive, space allowed
+    [InlineData("123456789012345")] // 15 chars -- the upper bound
+    public void VehiclePlatePattern_AcceptsThePermissiveShape(string value) =>
+        ValidatorPresets.VehiclePlatePattern.IsMatch(value).Should().BeTrue();
+
+    [Theory]
+    [InlineData("A")] // 1 char -- below the 2-char minimum
+    [InlineData("1234567890123456")] // 16 chars -- over the 15-char maximum
+    [InlineData("AB#1234")] // '#' is outside the permitted alphanumeric+space+hyphen set
+    [InlineData("")] // empty -- never reaches Validate in production (IsEmpty gate), pinned here anyway
+    public void VehiclePlatePattern_RejectsOutOfShapeExamples(string value) =>
+        ValidatorPresets.VehiclePlatePattern.IsMatch(value).Should().BeFalse();
+
+    // ──────────────────────────────────────────────
+    //  Wave 2 Step 2.5 Task 5 -- EgyptianNationalId (14 digits, structure
+    //  only). No published checksum exists for digit 14 -- see the
+    //  preset's own doc comment for the sourcing behind that conclusion.
+    // ──────────────────────────────────────────────
+
+    [Fact]
+    public void EgyptianNationalIdPattern_HasTheTimeoutWiredAtConstruction()
+    {
+        ValidatorPresets.EgyptianNationalIdPattern.MatchTimeout.Should().Be(ValidatorPresets.MatchTimeout);
+        ValidatorPresets.EgyptianNationalIdPattern.MatchTimeout.Should().NotBe(Regex.InfiniteMatchTimeout);
+    }
+
+    [Fact]
+    public void EgyptianNationalIdPattern_DoesNotUseNonBacktracking() =>
+        ValidatorPresets.EgyptianNationalIdPattern.Options.HasFlag(RegexOptions.NonBacktracking).Should().BeFalse();
+
+    [Fact]
+    public void EgyptianNationalIdMaxLength_MatchesTheFixedFormatLength() =>
+        ValidatorPresets.EgyptianNationalIdMaxLength.Should().Be(14);
+
+    // A constructed example (no official published test vector exists for
+    // this format, unlike IBAN's Bundesbank sample) that follows the
+    // documented structure exactly: century digit 2 (born 1900s), YYMMDD =
+    // 900515 (15 May 1990), governorate 01, serial 1234, trailing digit 5
+    // (an unverified check digit under this preset's own structure-only
+    // design -- see EgyptianNationalIdPattern's doc comment).
+    [Fact]
+    public void EgyptianNationalIdPattern_AcceptsAStructurallyValidExample() =>
+        ValidatorPresets.EgyptianNationalIdPattern.IsMatch("29005150112345").Should().BeTrue();
+
+    [Theory]
+    [InlineData("59005150112345")] // century digit '5' -- neither 2 nor 3
+    [InlineData("29013150112345")] // month '13' -- no such month
+    [InlineData("29005321112345")] // day '32' -- no such day
+    [InlineData("2900515011234")] // 13 digits, one short of the fixed 14
+    public void EgyptianNationalIdPattern_RejectsStructurallyInvalidExamples(string value) =>
+        ValidatorPresets.EgyptianNationalIdPattern.IsMatch(value).Should().BeFalse();
+
+    // ──────────────────────────────────────────────
+    //  Wave 2 Step 2.5 Task 5 -- SaudiNationalId (10 digits, structure +
+    //  a real Luhn-family checksum -- confirmed against multiple
+    //  independent sources, see the preset's own doc comment).
+    // ──────────────────────────────────────────────
+
+    [Fact]
+    public void SaudiNationalIdPattern_HasTheTimeoutWiredAtConstruction()
+    {
+        ValidatorPresets.SaudiNationalIdPattern.MatchTimeout.Should().Be(ValidatorPresets.MatchTimeout);
+        ValidatorPresets.SaudiNationalIdPattern.MatchTimeout.Should().NotBe(Regex.InfiniteMatchTimeout);
+    }
+
+    [Fact]
+    public void SaudiNationalIdPattern_DoesNotUseNonBacktracking() =>
+        ValidatorPresets.SaudiNationalIdPattern.Options.HasFlag(RegexOptions.NonBacktracking).Should().BeFalse();
+
+    [Fact]
+    public void SaudiNationalIdMaxLength_MatchesTheFixedFormatLength() =>
+        ValidatorPresets.SaudiNationalIdMaxLength.Should().Be(10);
+
+    // A constructed example (hand-derived to satisfy the checksum -- see
+    // this task's report for the digit-by-digit derivation) for a Saudi
+    // national (leading digit '1'): prefix 123456789, check digit computed
+    // as 7 so the weighted sum is a multiple of 10.
+    [Fact]
+    public void SaudiNationalId_AConstructedValidCitizenExample_MatchesShapeAndChecksum()
+    {
+        const string id = "1234567897";
+
+        ValidatorPresets.SaudiNationalIdPattern.IsMatch(id).Should().BeTrue();
+        ValidatorPresets.IsValidSaudiNationalIdChecksum(id).Should().BeTrue();
+    }
+
+    // Same derivation, leading digit '2' (Iqama / resident), proving both
+    // legal lead digits are accepted by this one preset.
+    [Fact]
+    public void SaudiNationalId_AConstructedValidResidentExample_MatchesShapeAndChecksum()
+    {
+        const string id = "2345678904";
+
+        ValidatorPresets.SaudiNationalIdPattern.IsMatch(id).Should().BeTrue();
+        ValidatorPresets.IsValidSaudiNationalIdChecksum(id).Should().BeTrue();
+    }
+
+    // THE case a pattern-only implementation would wrongly accept: same
+    // 10-digit shape as the citizen example above, check digit 7 -> 0, so
+    // SaudiNationalIdPattern alone matches it -- only the checksum catches
+    // the wrong check digit.
+    [Fact]
+    public void SaudiNationalId_AShapeValidExampleWithWrongCheckDigit_FailsOnlyTheChecksum()
+    {
+        const string id = "1234567890";
+
+        ValidatorPresets.SaudiNationalIdPattern.IsMatch(id).Should().BeTrue();
+        ValidatorPresets.IsValidSaudiNationalIdChecksum(id).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("0234567897")] // leading digit '0' -- neither '1' nor '2'
+    [InlineData("123456789")] // 9 digits, one short of the fixed 10
+    [InlineData("12345678977")] // 11 digits, one too many
+    public void SaudiNationalIdPattern_RejectsShapeInvalidExamples(string value) =>
+        ValidatorPresets.SaudiNationalIdPattern.IsMatch(value).Should().BeFalse();
+
+    // ──────────────────────────────────────────────
+    //  Wave 2 Step 2.5 Task 5 -- EmiratiNationalId (784-YYYY-XXXXXXX-C,
+    //  structure only). No published checksum exists -- see the preset's
+    //  own doc comment for the sourcing behind that conclusion.
+    // ──────────────────────────────────────────────
+
+    [Fact]
+    public void EmiratiNationalIdPattern_HasTheTimeoutWiredAtConstruction()
+    {
+        ValidatorPresets.EmiratiNationalIdPattern.MatchTimeout.Should().Be(ValidatorPresets.MatchTimeout);
+        ValidatorPresets.EmiratiNationalIdPattern.MatchTimeout.Should().NotBe(Regex.InfiniteMatchTimeout);
+    }
+
+    [Fact]
+    public void EmiratiNationalIdPattern_DoesNotUseNonBacktracking() =>
+        ValidatorPresets.EmiratiNationalIdPattern.Options.HasFlag(RegexOptions.NonBacktracking).Should().BeFalse();
+
+    [Fact]
+    public void EmiratiNationalIdMaxLength_MatchesTheHyphenatedDisplayLength() =>
+        ValidatorPresets.EmiratiNationalIdMaxLength.Should().Be(18);
+
+    [Theory]
+    [InlineData("784-1990-1234567-8")] // the canonical hyphenated display format (18 chars)
+    [InlineData("784199012345678")] // the same number, unpunctuated (15 chars) -- also accepted
+    public void EmiratiNationalIdPattern_AcceptsStructurallyValidExamples(string value) =>
+        ValidatorPresets.EmiratiNationalIdPattern.IsMatch(value).Should().BeTrue();
+
+    [Theory]
+    [InlineData("783-1990-1234567-8")] // wrong country-code prefix -- not 784
+    [InlineData("784-199-1234567-8")] // year group only 3 digits
+    [InlineData("784-1990-123456-8")] // sequence group only 6 digits
+    public void EmiratiNationalIdPattern_RejectsStructurallyInvalidExamples(string value) =>
+        ValidatorPresets.EmiratiNationalIdPattern.IsMatch(value).Should().BeFalse();
 }
