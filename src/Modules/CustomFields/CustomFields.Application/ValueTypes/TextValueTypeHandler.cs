@@ -107,11 +107,11 @@ public sealed class TextValueTypeHandler : IValueTypeHandler
     /// itself: a 4000-char input must never reach an 11-char (or 34-char, for
     /// Iban) anchored pattern. `null` means "no cap beyond the global 4000-char
     /// guard already enforced above" -- true today for every kind except the
-    /// 7 pattern-driven presets Tasks 3-5 implement (SwiftBic 11, Iban 34,
-    /// Imei 15, VehiclePlate 15, EgyptianNationalId 14, SaudiNationalId 10,
-    /// EmiratiNationalId 18). Task 7 adds PostalCode (16); the 5 param-shape
-    /// presets need no cap here at all -- they're bounded by ValidatorParam's
-    /// own column length instead and bypass this timed-regex harness entirely.
+    /// 8 pattern-driven presets Tasks 3-5 and 7 implement (SwiftBic 11, Iban
+    /// 34, Imei 15, VehiclePlate 15, EgyptianNationalId 14, SaudiNationalId
+    /// 10, EmiratiNationalId 18, PostalCode 16); the 5 param-shape presets
+    /// need no cap here at all -- they're bounded by ValidatorParam's own
+    /// column length instead and bypass this timed-regex harness entirely.
     /// This switch and RunValidator below are pinned in lockstep by
     /// ValidatorKindDispatchSymmetryTests -- see that class's own doc comment.
     /// </summary>
@@ -124,20 +124,24 @@ public sealed class TextValueTypeHandler : IValueTypeHandler
         ValidatorKind.EgyptianNationalId => ValidatorPresets.EgyptianNationalIdMaxLength,
         ValidatorKind.SaudiNationalId => ValidatorPresets.SaudiNationalIdMaxLength,
         ValidatorKind.EmiratiNationalId => ValidatorPresets.EmiratiNationalIdMaxLength,
+        ValidatorKind.PostalCode => ValidatorPresets.PostalCodeMaxLength,
         _ => null,
     };
 
     /// <summary>
-    /// Exhaustive dispatch, now covering 12 of 13 kinds after Wave 2 Step 2.5
-    /// Task 6 added the five param-shape presets below (NumericRange,
-    /// LengthRange, OneOfList, WildcardContains, WildcardStartsWith -- fact
-    /// sheet §3: NONE of these five needs a regex; they parse
-    /// <see cref="CustomField.ValidatorParam"/> or compare it directly against
-    /// the submitted text, and bypass the timed pattern/checksum harness above
-    /// entirely, by design), on top of Task 5's VehiclePlate/EgyptianNationalId/
-    /// SaudiNationalId/EmiratiNationalId and Task 4's SwiftBic/Iban/Imei, plus a
-    /// REJECTING default, both required by S-1. Only PostalCode (Task 7) still
-    /// falls through to the default arm.
+    /// Exhaustive dispatch, now covering all 13 kinds after Wave 2 Step 2.5
+    /// Task 7 added PostalCode (ruling R9's country-keyed pattern lookup, see
+    /// RunPostalCode's own doc comment) on top of Task 6's five param-shape
+    /// presets below (NumericRange, LengthRange, OneOfList, WildcardContains,
+    /// WildcardStartsWith -- fact sheet §3: NONE of these five needs a regex;
+    /// they parse <see cref="CustomField.ValidatorParam"/> or compare it
+    /// directly against the submitted text, and bypass the timed
+    /// pattern/checksum harness above entirely, by design), Task 5's
+    /// VehiclePlate/EgyptianNationalId/SaudiNationalId/EmiratiNationalId and
+    /// Task 4's SwiftBic/Iban/Imei, plus a REJECTING default, required by
+    /// S-1. No kind falls through to the default arm anymore; it stays as a
+    /// permanent guard against a future 14th member reaching here unwired
+    /// (and against TRAP 2's out-of-range integer case below).
     ///
     /// TRAP 2 / fact sheet §4.5: ServiceExtensions.cs registers
     /// JsonStringEnumConverter with no arguments, so AllowIntegerValues defaults
@@ -200,6 +204,12 @@ public sealed class TextValueTypeHandler : IValueTypeHandler
         ValidatorKind.EmiratiNationalId => MatchPattern(
             ValidatorPresets.EmiratiNationalIdPattern, text, definition, kind,
             "customFields.values.emiratiNationalIdInvalid"),
+
+        // Wave 2 Step 2.5 Task 7 / ruling R9. Country-specific pattern chosen
+        // dynamically from ValidatorParam -- see RunPostalCode's own doc
+        // comment for the fail-closed contract on an unsupported/malformed
+        // stored country.
+        ValidatorKind.PostalCode => RunPostalCode(text, definition),
 
         // Wave 2 Step 2.5 Task 6 -- the five param-shape presets. None of them
         // touches MatchPattern/MatchPatternWithChecksum or ValidatorPresets'
@@ -292,6 +302,40 @@ public sealed class TextValueTypeHandler : IValueTypeHandler
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Wave 2 Step 2.5 Task 7 / ruling R9. Looks up the country-specific
+    /// pattern keyed by <see cref="CustomField.ValidatorParam"/> via
+    /// <see cref="ValidatorPresets.TryGetPostalCodePattern"/> -- the SAME
+    /// case-normalizing lookup ValidatorKindOwnership's definition-time gate
+    /// uses, so "eg" and "EG" are never a different code path here either --
+    /// then runs the resolved pattern through the same timed
+    /// <see cref="MatchPattern"/> harness every other pattern-driven preset
+    /// in this switch uses.
+    ///
+    /// R9's SECOND, independent gate, restated for this preset specifically:
+    /// even though ValidatorKindOwnership already rejects an unsupported
+    /// country at definition time, a stored ValidatorParam can still reach
+    /// here holding one anyway -- a direct DB edit, or a field created by an
+    /// older admin build that predates this gate (R7's own scenario). If the
+    /// lookup finds no pattern for the stored country, this FAILS CLOSED
+    /// (rejects the value) rather than treating "unrecognized country" as
+    /// "no validator attached" -- failing open here would violate S-1 the
+    /// same way a fall-through RunValidator default would. Never throws:
+    /// TryGetPostalCodePattern tolerates a null/blank/malformed param exactly
+    /// like any other Dictionary.TryGetValue caller.
+    /// </summary>
+    private Error? RunPostalCode(string text, CustomField definition)
+    {
+        if (!ValidatorPresets.TryGetPostalCodePattern(definition.ValidatorParam, out var pattern))
+        {
+            return Error.Validation(
+                ErrorCodes.InvalidFormat,
+                _l["customFields.values.postalCodeInvalid", new { key = definition.Key }]);
+        }
+
+        return MatchPattern(pattern!, text, definition, ValidatorKind.PostalCode, "customFields.values.postalCodeInvalid");
     }
 
     /// <summary>

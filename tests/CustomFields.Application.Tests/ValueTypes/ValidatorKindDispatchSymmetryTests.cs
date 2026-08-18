@@ -100,16 +100,17 @@ public sealed class ValidatorKindDispatchSymmetryTests
     /// Task 4 removed Iban and Imei from what was, after Task 3, a
     /// 12-member set containing every kind except SwiftBic. Task 5 removed
     /// EgyptianNationalId, SaudiNationalId, EmiratiNationalId and
-    /// VehiclePlate. Task 6 removes NumericRange, LengthRange, OneOfList,
-    /// WildcardContains and WildcardStartsWith in this same commit -- see
-    /// ParamShapeKinds above for their separate, PERMANENT MaxLengthFor
-    /// exemption, which does not shrink and is unaffected by this removal.
+    /// VehiclePlate. Task 6 removed NumericRange, LengthRange, OneOfList,
+    /// WildcardContains and WildcardStartsWith -- see ParamShapeKinds above
+    /// for their separate, PERMANENT MaxLengthFor exemption, which does not
+    /// shrink and was unaffected by that removal. Task 7 removed the final
+    /// entry, PostalCode, in this same commit -- this set is now EMPTY, and
+    /// stays that way: all 13 ValidatorKind members are dispatched and
+    /// capped. A future 14th member must be added here FIRST (its own
+    /// failing-test step) before it gets a real RunValidator case, exactly
+    /// as every kind before it was.
     /// </summary>
-    private static readonly HashSet<ValidatorKind> NotYetShipped =
-    [
-        // Task 7
-        ValidatorKind.PostalCode,
-    ];
+    private static readonly HashSet<ValidatorKind> NotYetShipped = [];
 
     public static IEnumerable<object[]> AllValidatorKinds() =>
         Enum.GetValues<ValidatorKind>().Select(kind => new object[] { kind });
@@ -208,14 +209,24 @@ public sealed class ValidatorKindDispatchSymmetryTests
 
     // Sanity/self-tests of the IsDispatched probe itself, against two known
     // control points: an already-shipped kind (Task 3's SwiftBic) and a
-    // deliberately-still-unshipped one. If these ever fail, the probe
-    // mechanism itself is broken, independent of any ValidatorKind member's
-    // own implementation.
+    // deliberately-undefined one. If these ever fail, the probe mechanism
+    // itself is broken, independent of any ValidatorKind member's own
+    // implementation.
+    //
+    // Task 7 shipped PostalCode, the last entry NotYetShipped ever held, so
+    // that set is now permanently empty (see its own doc comment) -- there is
+    // no longer any REAL ValidatorKind member this probe can point at for its
+    // negative control. TRAP 2's out-of-range-integer case ((ValidatorKind)999,
+    // the same value TextValueTypeHandlerTests.Validate_RejectsAnUnknownValidatorKind_FailingClosed
+    // and CustomFieldValidatorOwnershipDriftTests.Rejects_AnUndefinedValidatorKindInteger
+    // both use) still reaches RunValidator's rejecting default arm exactly the
+    // same way an unshipped kind used to, so it serves as the permanent
+    // negative control instead.
     [Fact]
     public void Probe_CorrectlyDetectsAnAlreadyShippedKindAsDispatched() =>
         IsDispatched(ValidatorKind.SwiftBic).Should().BeTrue();
 
     [Fact]
-    public void Probe_CorrectlyDetectsAnUnshippedKindAsNotDispatched() =>
-        IsDispatched(ValidatorKind.PostalCode).Should().BeFalse();
+    public void Probe_CorrectlyDetectsAnUndefinedKindAsNotDispatched() =>
+        IsDispatched((ValidatorKind)999).Should().BeFalse();
 }

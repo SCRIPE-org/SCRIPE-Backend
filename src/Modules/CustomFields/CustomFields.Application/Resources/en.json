@@ -22,6 +22,7 @@
     "validatorKindNotAllowed": "A validator can only be attached to a Text field, not '{valueType}'",
     "validatorParamRequired": "'{validatorKind}' requires a parameter",
     "validatorParamNotAllowed": "'{validatorKind}' does not accept a parameter",
+    "postalCodeCountryUnsupported": "'{country}' is not a supported PostalCode country. Supported countries: {supportedCountries}.",
     "unknownKey": "Unknown custom field key(s): {keys}.",
     "backfill": {
       "forbiddenNotSuperAdmin": "Only a platform Super Admin can perform this operation"
@@ -53,6 +54,7 @@
       "oneOfListInvalid": "'{key}' is not one of the allowed values.",
       "wildcardContainsInvalid": "'{key}' does not contain the required text.",
       "wildcardStartsWithInvalid": "'{key}' does not start with the required text.",
+      "postalCodeInvalid": "'{key}' is not a valid postal code for the configured country.",
       "validatorTimedOut": "'{key}' could not be validated in time."
     }
   }

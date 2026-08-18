@@ -491,4 +491,128 @@ public sealed class ValidatorPresetsTests
         act.Should().NotThrow();
         act().Should().BeFalse();
     }
+
+    // ──────────────────────────────────────────────
+    //  Wave 2 Step 2.5 Task 7 -- PostalCode + ruling R9's country set (EG, SA,
+    //  AE, US, GB, DE, FR, CA). TryGetPostalCodePattern is the ONE
+    //  case-normalizing lookup both ValidatorKindOwnership's definition-time
+    //  gate and TextValueTypeHandler.RunPostalCode's value-time dispatch
+    //  call -- tested directly here, exactly as CustomFieldOptionsParser's
+    //  shared logic is tested once rather than through every caller.
+    // ──────────────────────────────────────────────
+
+    [Fact]
+    public void SupportedPostalCodeCountries_MatchesRulingR9sEightCountries() =>
+        ValidatorPresets.SupportedPostalCodeCountries.Should().Equal(
+            "EG", "SA", "AE", "US", "GB", "DE", "FR", "CA");
+
+    [Fact]
+    public void SupportedPostalCodeCountriesDisplay_IsACommaJoinedList() =>
+        ValidatorPresets.SupportedPostalCodeCountriesDisplay.Should().Be("EG, SA, AE, US, GB, DE, FR, CA");
+
+    // TRAP 10 / TRAP 11, applied to all 8 country patterns at once rather than
+    // one test per pattern (as SwiftBic/Iban/Imei above do individually) --
+    // eight nearly-identical repeats of the same two assertions would add
+    // volume without adding coverage; iterating the same public surface every
+    // RunPostalCode call actually goes through (TryGetPostalCodePattern) means
+    // a future 9th country added to the dictionary is automatically covered
+    // too, the same "enumerate the real thing" discipline
+    // ValidatorKindDispatchSymmetryTests.AllValidatorKinds uses.
+    public static IEnumerable<object[]> AllSupportedPostalCodeCountries() =>
+        ValidatorPresets.SupportedPostalCodeCountries.Select(country => new object[] { country });
+
+    [Theory]
+    [MemberData(nameof(AllSupportedPostalCodeCountries))]
+    public void PostalCodePattern_HasTheTimeoutWiredAtConstruction_AndDoesNotUseNonBacktracking(string country)
+    {
+        ValidatorPresets.TryGetPostalCodePattern(country, out var pattern).Should().BeTrue();
+
+        pattern!.MatchTimeout.Should().Be(ValidatorPresets.MatchTimeout);
+        pattern.MatchTimeout.Should().NotBe(Regex.InfiniteMatchTimeout);
+        pattern.Options.HasFlag(RegexOptions.NonBacktracking).Should().BeFalse();
+    }
+
+    [Fact]
+    public void PostalCodeMaxLength_MatchesTheWidestSupportedNationalFormat() =>
+        ValidatorPresets.PostalCodeMaxLength.Should().Be(16);
+
+    // One real published valid example per supported country (R9's own
+    // requirement: 8 pairs). AE has no official format at all -- see
+    // PostalCodeUaePattern's own doc comment -- so its "valid" example is the
+    // conventional placeholder shape every UAE-facing form already expects,
+    // not a real published postal code (because none exists).
+    [Theory]
+    [InlineData("EG", "11511")] // Cairo
+    [InlineData("SA", "12345-6789")] // 5-digit base + National Address 4-digit extension
+    [InlineData("AE", "00000")] // no official format -- the conventional placeholder shape
+    [InlineData("US", "90210")] // Beverly Hills
+    [InlineData("GB", "SW1A 1AA")] // Westminster
+    [InlineData("DE", "10115")] // Berlin
+    [InlineData("FR", "75001")] // Paris
+    [InlineData("CA", "K1A 0B1")] // Ottawa
+    public void TryGetPostalCodePattern_AcceptsAValidExamplePerCountry(string country, string postalCode)
+    {
+        ValidatorPresets.TryGetPostalCodePattern(country, out var pattern).Should().BeTrue();
+        pattern!.IsMatch(postalCode).Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("EG", "1234")] // 4 digits, one short of the fixed 5
+    [InlineData("SA", "123456789")] // 9 digits with no hyphen -- not the "NNNNN-NNNN" shape
+    [InlineData("AE", "AB#123")] // '#' is outside the permitted ASCII-alphanumeric set
+    [InlineData("US", "123456")] // 6 digits, no hyphen -- neither valid ZIP shape
+    [InlineData("GB", "12345")] // all-digit -- a UK postcode's outward code always starts with a letter
+    [InlineData("DE", "1234")] // 4 digits, one short of the fixed 5
+    [InlineData("FR", "ABCDE")] // letters where only digits are allowed
+    [InlineData("CA", "D1A 1A1")] // 'D' is excluded from every position (OCR-confusable with '0')
+    public void TryGetPostalCodePattern_RejectsAnInvalidExamplePerCountry(string country, string postalCode)
+    {
+        ValidatorPresets.TryGetPostalCodePattern(country, out var pattern).Should().BeTrue();
+        pattern!.IsMatch(postalCode).Should().BeFalse();
+    }
+
+    // Canada Post's own published rule: W and Z are excluded from the FIRST
+    // position only (reserved for future expansion) but are legal everywhere
+    // else -- this is the one country whose excluded-letter rule is
+    // position-dependent, so it gets its own dedicated pin beyond the single
+    // valid/invalid pair above.
+    [Fact]
+    public void PostalCodeCanadaPattern_RejectsWAsTheFirstLetter_ButAcceptsItElsewhere()
+    {
+        ValidatorPresets.TryGetPostalCodePattern("CA", out var pattern).Should().BeTrue();
+
+        pattern!.IsMatch("W1A 1A1").Should().BeFalse();
+        pattern.IsMatch("K1W 1A1").Should().BeTrue();
+    }
+
+    // R9's own explicit requirement: "eg" and "EG" must take the identical
+    // code path, never two different branches.
+    [Fact]
+    public void TryGetPostalCodePattern_NormalizesCase_LowercaseCountryCodeResolvesTheSamePattern()
+    {
+        var lowercaseFound = ValidatorPresets.TryGetPostalCodePattern("eg", out var lowercasePattern);
+        var uppercaseFound = ValidatorPresets.TryGetPostalCodePattern("EG", out var uppercasePattern);
+
+        lowercaseFound.Should().BeTrue();
+        uppercaseFound.Should().BeTrue();
+        lowercasePattern.Should().BeSameAs(uppercasePattern);
+    }
+
+    // R9's value-time fail-closed contract: an unsupported-but-well-formed
+    // country, or any other malformed stored param, must never throw and must
+    // never resolve a pattern.
+    [Theory]
+    [InlineData("XX")] // well-formed (2 ASCII letters) but not one of the 8 supported countries
+    [InlineData("USA")] // 3 letters, not the 2-letter shape
+    [InlineData("1A")] // not letters at all
+    [InlineData("")]
+    [InlineData(null)]
+    public void TryGetPostalCodePattern_ReturnsFalse_ForAnUnsupportedOrMalformedCountry_WithoutThrowing(
+        string? country)
+    {
+        var act = () => ValidatorPresets.TryGetPostalCodePattern(country, out _);
+
+        act.Should().NotThrow();
+        act().Should().BeFalse();
+    }
 }

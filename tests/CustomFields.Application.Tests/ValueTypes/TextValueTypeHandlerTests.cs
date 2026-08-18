@@ -756,6 +756,121 @@ public sealed class TextValueTypeHandlerTests
         result.Error!.Code.Should().Be(ErrorCodes.InvalidFormat);
     }
 
+    // ──────────────────────────────────────────────
+    //  Wave 2 Step 2.5 Task 7 -- PostalCode + ruling R9's country set. The
+    //  per-country pattern SHAPE correctness (8 valid/invalid pairs) is
+    //  already pinned directly against ValidatorPresets.TryGetPostalCodePattern
+    //  in ValidatorPresetsTests -- these tests instead prove the full
+    //  Validate() dispatch wiring: MaxLengthFor's cap, RunValidator's
+    //  RunPostalCode case, and (the part unique to this preset) R9's SECOND
+    //  fail-closed gate at value-validation time for a country ValidatorKindOwnership's
+    //  definition-time gate would have rejected, but a direct DB edit or an
+    //  older admin build can still leave behind (R7's own scenario).
+    // ──────────────────────────────────────────────
+
+    [Theory]
+    [InlineData("EG", "11511")]
+    [InlineData("SA", "12345-6789")]
+    [InlineData("AE", "00000")]
+    [InlineData("US", "90210")]
+    [InlineData("GB", "SW1A 1AA")]
+    [InlineData("DE", "10115")]
+    [InlineData("FR", "75001")]
+    [InlineData("CA", "K1A 0B1")]
+    public void PostalCode_AcceptsAValidExample_ForEverySupportedCountry(string country, string postalCode)
+    {
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Text, Key = "postal", ValidatorKind = ValidatorKind.PostalCode,
+            ValidatorParam = country,
+        };
+
+        var result = CreateHandler().Validate(postalCode, definition);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().Be(postalCode);
+    }
+
+    [Fact]
+    public void PostalCode_Rejects_AnInvalidExampleForTheConfiguredCountry()
+    {
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Text, Key = "postal", ValidatorKind = ValidatorKind.PostalCode,
+            ValidatorParam = "EG",
+        };
+        _localizer["customFields.values.postalCodeInvalid", Arg.Any<object>()].Returns("Not a valid postal code");
+
+        // 4 digits -- one short of Egypt's fixed 5-digit shape.
+        var result = CreateHandler().Validate("1234", definition);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error!.Code.Should().Be(ErrorCodes.InvalidFormat);
+    }
+
+    // R9's own explicit requirement: "eg" and "EG" must not be a different
+    // code path -- proven here through the full Validate() pipeline, not just
+    // at the ValidatorPresets.TryGetPostalCodePattern unit level.
+    [Fact]
+    public void PostalCode_Accepts_ALowercaseCountryParam()
+    {
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Text, Key = "postal", ValidatorKind = ValidatorKind.PostalCode,
+            ValidatorParam = "eg",
+        };
+
+        var result = CreateHandler().Validate("11511", definition);
+
+        result.IsSuccess.Should().BeTrue();
+    }
+
+    // R9's SECOND, value-time fail-closed gate: "XX" is well-formed (two
+    // ASCII letters) -- ValidatorKindOwnership's definition-time gate would
+    // reject it -- but this simulates a stored row that gate never saw (a
+    // direct DB edit, or a field created by an older admin build). Must
+    // reject the VALUE without throwing, never silently treat an unrecognized
+    // country as "no validator attached" (that would fail open, violating
+    // S-1 exactly like an unhandled RunValidator default would).
+    [Fact]
+    public void PostalCode_RejectsWithoutThrowing_WhenTheStoredCountryIsUnsupported()
+    {
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Text, Key = "postal", ValidatorKind = ValidatorKind.PostalCode,
+            ValidatorParam = "XX",
+        };
+        _localizer["customFields.values.postalCodeInvalid", Arg.Any<object>()].Returns("Not a valid postal code");
+
+        var act = () => CreateHandler().Validate("11511", definition);
+
+        act.Should().NotThrow();
+        var result = act();
+        result.IsSuccess.Should().BeFalse();
+        result.Error!.Code.Should().Be(ErrorCodes.InvalidFormat);
+    }
+
+    // Same fail-closed contract, now for a stored param that is not even
+    // shaped like a country code at all (as opposed to "XX" above, which is
+    // well-formed but unsupported) -- both must be rejected the same way.
+    [Fact]
+    public void PostalCode_RejectsWithoutThrowing_WhenTheStoredParamIsMalformed()
+    {
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Text, Key = "postal", ValidatorKind = ValidatorKind.PostalCode,
+            ValidatorParam = "not-a-country",
+        };
+        _localizer["customFields.values.postalCodeInvalid", Arg.Any<object>()].Returns("Not a valid postal code");
+
+        var act = () => CreateHandler().Validate("11511", definition);
+
+        act.Should().NotThrow();
+        var result = act();
+        result.IsSuccess.Should().BeFalse();
+        result.Error!.Code.Should().Be(ErrorCodes.InvalidFormat);
+    }
+
     // TRAP 2 / fact sheet §4.5: JsonStringEnumConverter's AllowIntegerValues
     // defaults to true, so an out-of-range integer like `999` deserializes
     // cleanly onto a nullable ValidatorKind and reaches this method untouched.
@@ -837,17 +952,21 @@ public sealed class TextValueTypeHandlerTests
     // custom-field save, including fields with no validator at all. Every
     // pattern lives on the one ValidatorPresets static class (see its own doc
     // comment), so touching any single preset forces the CLR to run every field
-    // initializer in that class together. This test exercises Validate once per
-    // CURRENTLY DEFINED ValidatorKind member (all 13; today SwiftBic, Iban, Imei,
-    // VehiclePlate, EgyptianNationalId, SaudiNationalId, EmiratiNationalId,
-    // NumericRange, LengthRange, OneOfList, WildcardContains and
-    // WildcardStartsWith all dispatch to a real case -- the five Task 6 kinds
-    // touch no Regex field at all, so they can never contribute to the
-    // TypeInitializationException risk this test guards, but stay in the loop
-    // for the same "every currently-defined kind must run without throwing"
-    // guarantee; only PostalCode still hits the rejecting default) so that a
-    // construction failure a future task introduces surfaces here as a test
-    // failure instead of a production 500.
+    // initializer in that class together -- including PostalCode's 8
+    // country-keyed patterns, so SwiftBic's own case below already exercises
+    // the whole class's static constructor for this run of the loop. This
+    // test exercises Validate once per CURRENTLY DEFINED ValidatorKind member
+    // -- all 13 now dispatch to a real RunValidator case (SwiftBic, Iban,
+    // Imei, VehiclePlate, EgyptianNationalId, SaudiNationalId,
+    // EmiratiNationalId, PostalCode, NumericRange, LengthRange, OneOfList,
+    // WildcardContains, WildcardStartsWith). PostalCode's own case here never
+    // reaches a Regex.IsMatch call specifically (ValidatorParam is null/unset
+    // in this loop, so RunPostalCode's TryGetPostalCodePattern lookup fails
+    // closed before any pattern runs -- a validation Error, not a throw), but
+    // stays in the loop for the same "every currently-defined kind must run
+    // without throwing" guarantee, so that a construction failure a future
+    // task introduces surfaces here as a test failure instead of a
+    // production 500.
     [Fact]
     public void Validate_TouchesEveryValidatorKind_WithoutThrowing()
     {

@@ -22,6 +22,7 @@
     "validatorKindNotAllowed": "لا يمكن إرفاق أداة تحقق إلا بحقل نصي، وليس '{valueType}'",
     "validatorParamRequired": "'{validatorKind}' يتطلب معاملًا",
     "validatorParamNotAllowed": "'{validatorKind}' لا يقبل معاملًا",
+    "postalCodeCountryUnsupported": "'{country}' ليس بلدًا مدعومًا للرمز البريدي. البلدان المدعومة: {supportedCountries}.",
     "unknownKey": "مفاتيح حقول مخصصة غير معروفة: {keys}.",
     "backfill": {
       "forbiddenNotSuperAdmin": "فقط مسؤول المنصة العام يمكنه تنفيذ هذه العملية"
@@ -53,6 +54,7 @@
       "oneOfListInvalid": "'{key}' ليس من ضمن القيم المسموح بها.",
       "wildcardContainsInvalid": "'{key}' لا يحتوي على النص المطلوب.",
       "wildcardStartsWithInvalid": "'{key}' لا يبدأ بالنص المطلوب.",
+      "postalCodeInvalid": "'{key}' ليس رمزًا بريديًا صالحًا للبلد المُعدّ.",
       "validatorTimedOut": "تعذّر التحقق من '{key}' خلال الوقت المحدد."
     }
   }

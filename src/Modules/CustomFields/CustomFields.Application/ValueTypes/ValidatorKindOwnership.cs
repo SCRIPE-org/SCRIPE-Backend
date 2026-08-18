@@ -119,6 +119,51 @@ public static class ValidatorKindOwnership
                 l["customFields.validatorParamNotAllowed", new { validatorKind = kind }]);
         }
 
+        // Wave 2 Step 2.5 Task 7 / ruling R9 -- PostalCode's own SECOND
+        // definition-time gate, layered on top of the generic
+        // presence/absence check just above (which only proves a param
+        // exists at all, deliberately deferred here by Task 2 -- see that
+        // task's own report). A non-blank PostalCode param must ALSO be a
+        // country ValidatorPresets actually has a pattern for: v1 ships
+        // exactly ValidatorPresets.SupportedPostalCodeCountries (EG, SA, AE,
+        // US, GB, DE, FR, CA). Two components, both required: (1) exactly
+        // two ASCII letters -- mirrors GeoIpApplicationHelper.IsValidCountry's
+        // own shape check (length == 2, every character a letter), except
+        // ASCII-only (char.IsAsciiLetter, not GeoIpApplicationHelper's
+        // Unicode-aware char.IsLetter) because this task is explicit about
+        // "two ASCII letters", and a Unicode-letter check would wrongly
+        // accept non-ASCII letters no pattern here is keyed on; (2)
+        // membership in ValidatorPresets.TryGetPostalCodePattern -- the ONE
+        // country registry this preset uses (never
+        // Core.Application.Helpers.CountryCurrencyMap, which is documented
+        // signup-UX-only and would silently accept ~32 countries with no
+        // pattern -- see ValidatorPresets.SupportedPostalCodeCountries's own
+        // doc comment). Comparison is case-normalized inside
+        // TryGetPostalCodePattern (ToUpperInvariant), so "eg" and "EG" take
+        // the identical path through this gate, never two different
+        // branches. Both failure axes report the SAME message, naming the
+        // supported list, so an admin can self-correct regardless of which
+        // one they hit -- a malformed code and a well-formed-but-unsupported
+        // one both have exactly one fix: pick a country from that list.
+        if (kind == ValidatorKind.PostalCode && hasParam)
+        {
+            var country = validatorParam!.Trim();
+            var hasSupportedShape = country.Length == 2 && country.All(char.IsAsciiLetter);
+            var isSupported = hasSupportedShape && ValidatorPresets.TryGetPostalCodePattern(country, out _);
+
+            if (!isSupported)
+            {
+                return Error.Validation(
+                    ErrorCodes.InvalidFormat,
+                    l["customFields.postalCodeCountryUnsupported",
+                        new
+                        {
+                            country = validatorParam,
+                            supportedCountries = ValidatorPresets.SupportedPostalCodeCountriesDisplay,
+                        }]);
+            }
+        }
+
         return null;
     }
 }

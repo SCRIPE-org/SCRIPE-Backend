@@ -519,4 +519,221 @@ public static class ValidatorPresets
         value = null;
         return false;
     }
+
+    // ──────────────────────────────────────────────
+    //  Wave 2 Step 2.5 Task 7 -- PostalCode + ruling R9's country set.
+    // ──────────────────────────────────────────────
+
+    /// <summary>
+    /// Ruling R9: the closed set of countries PostalCode ships patterns for
+    /// in v1 -- EG, SA, AE (the three national-ID presets above already
+    /// establish these as this product's primary markets) plus US, GB, DE,
+    /// FR, CA (the highest-volume postal formats among the remaining
+    /// candidates). THIS is the one self-contained, explicit country
+    /// registry PostalCode uses. Deliberately NOT
+    /// Core.Application.Helpers.CountryCurrencyMap (a ~40-entry alpha-2-to-
+    /// Currency map documented at its own doc comment as signup-UX-only,
+    /// whose Resolve() falls back to USD for unknown input -- repurposing it
+    /// here would silently accept ~32 countries this preset has no pattern
+    /// for) and NOT GeoIpApplicationHelper.IsValidCountry (a private 2-letter
+    /// SHAPE check with no notion of which countries are actually
+    /// supported). There is no ISO 3166 registry anywhere in this codebase
+    /// (fact sheet §3 row 8) -- this list is it, for this one preset. Order
+    /// is R9's own stated order; ValidatorKindOwnership's definition-time
+    /// rejection message lists the supported countries in this order so an
+    /// admin sees a stable, predictable list every time.
+    /// </summary>
+    public static readonly IReadOnlyList<string> SupportedPostalCodeCountries =
+        ["EG", "SA", "AE", "US", "GB", "DE", "FR", "CA"];
+
+    /// <summary>
+    /// Comma-joined display form of <see cref="SupportedPostalCodeCountries"/>,
+    /// interpolated into ValidatorKindOwnership's definition-time rejection
+    /// message (R9: "reject unknown countries there with a clear error
+    /// naming the supported list", so the admin can self-correct).
+    /// </summary>
+    public static readonly string SupportedPostalCodeCountriesDisplay =
+        string.Join(", ", SupportedPostalCodeCountries);
+
+    /// <summary>
+    /// Egyptian postal code: exactly 5 digits, no separators. Published
+    /// structure (Egypt Post / multiple independent address-format guides,
+    /// cross-checked against the UPU's own Egypt addressing profile): the
+    /// first three digits identify the governorate, the last two the postal
+    /// district within it -- this preset validates the fixed 5-digit SHAPE
+    /// only, the same "no invented sub-structure" discipline
+    /// <see cref="EgyptianNationalIdPattern"/>'s own doc comment already
+    /// applies to that preset's governorate/serial digits.
+    /// </summary>
+    public static readonly Regex PostalCodeEgyptPattern = new(
+        @"^\d{5}$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture,
+        MatchTimeout);
+
+    /// <summary>
+    /// Saudi Arabian postal code: the 5-digit base code, optionally extended
+    /// with a hyphen and the 4-digit National Address "additional number" (a
+    /// business/PO-Box address commonly carries only the 5-digit form; a
+    /// street/villa address commonly carries the full 9-digit
+    /// "NNNNN-NNNN" form) -- both are legitimate, independently published
+    /// representations of the same underlying code, so both are accepted,
+    /// mirroring <see cref="EmiratiNationalIdPattern"/>'s own "accept both
+    /// the punctuated display form and the bare digit run" reasoning above.
+    /// </summary>
+    public static readonly Regex PostalCodeSaudiArabiaPattern = new(
+        @"^\d{5}(-\d{4})?$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture,
+        MatchTimeout);
+
+    /// <summary>
+    /// UAE "postal code" -- STRUCTURE DELIBERATELY PERMISSIVE, for a reason
+    /// none of the other seven countries in this table share: the UAE has NO
+    /// official postal/ZIP code system at all. Every independent
+    /// address-format source checked for this task agrees mail is addressed
+    /// by PO Box under a centralized per-emirate system, not by street-level
+    /// postal code, and that forms requiring a "postal code" field for a UAE
+    /// address are conventionally satisfied with a placeholder such as
+    /// "00000" -- there is no real format here to be strict about. The same
+    /// R11 reasoning <see cref="VehiclePlatePattern"/> uses applies with even
+    /// more force: inventing a plausible-looking strict pattern for a format
+    /// that provably does not exist would be a worse mistake than this
+    /// preset's own permissive shape -- it would reject the very
+    /// "00000"-style placeholder every UAE-facing form already expects.
+    /// Bounded ASCII alphanumeric, 1-10 characters (covers a bare PO Box
+    /// number or any conventional placeholder) rather than VehiclePlate's
+    /// letters+digits+space+hyphen set, since a "postal code" field is
+    /// conventionally alphanumeric-only on the forms that ask for one at
+    /// all. DO NOT "tighten" this into an invented strict format -- see
+    /// VehiclePlatePattern's own doc comment for why that exact mistake is a
+    /// tenant-blocking outage, not a cosmetic gap. AE stays in
+    /// <see cref="SupportedPostalCodeCountries"/> regardless (ruling R9 names
+    /// it explicitly, alongside EG/SA as the three primary-market countries
+    /// the national-ID presets already establish) -- omitting it would
+    /// deviate from R9, not honor it.
+    /// </summary>
+    public static readonly Regex PostalCodeUaePattern = new(
+        @"^[A-Za-z0-9]{1,10}$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture,
+        MatchTimeout);
+
+    /// <summary>
+    /// US ZIP code: the 5-digit base code, optionally extended with the
+    /// hyphenated 4-digit "ZIP+4" add-on (USPS's own published format).
+    /// Both forms are independently valid.
+    /// </summary>
+    public static readonly Regex PostalCodeUnitedStatesPattern = new(
+        @"^\d{5}(-\d{4})?$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture,
+        MatchTimeout);
+
+    /// <summary>
+    /// UK postcode: adapted from the UK government's own published
+    /// data-standards regex for postcode validation -- outward code 2-4
+    /// characters in one of four shapes (collapsed into the four
+    /// alternatives below: AN, ANN, ANA, AANA), a space, then the fixed
+    /// 3-character inward code (one digit followed by two letters) -- plus
+    /// the historic fixed special case "GIR 0AA" (the old National Girobank
+    /// code; still a technically valid postcode). Both letter-cases accepted
+    /// directly in the character classes (matching
+    /// <see cref="VehiclePlatePattern"/>'s convention, not
+    /// <see cref="SwiftBicPattern"/>'s exact-case one) -- unlike an
+    /// ISO-fixed code like SWIFT/BIC, a UK postcode typed in lower case is
+    /// still the same real postcode, not a differently spec'd value. The
+    /// space between outward and inward code is optional, matching how
+    /// postcodes are commonly typed without it.
+    /// </summary>
+    public static readonly Regex PostalCodeUnitedKingdomPattern = new(
+        @"^([Gg][Ii][Rr] 0[Aa]{2}|([A-Za-z][0-9]{1,2}|[A-Za-z][A-Ha-hJ-Yj-y][0-9]{1,2}|[A-Za-z][0-9][A-Za-z]|[A-Za-z][A-Ha-hJ-Yj-y][0-9][A-Za-z]?) ?[0-9][A-Za-z]{2})$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture,
+        MatchTimeout);
+
+    /// <summary>
+    /// German Postleitzahl: exactly 5 digits, no separators (Deutsche
+    /// Post's own published format -- unlike France below, a leading zero is
+    /// legitimate, e.g. Dresden-area codes begin with "01", so this is a
+    /// plain digit-shape check with no leading-digit restriction).
+    /// </summary>
+    public static readonly Regex PostalCodeGermanyPattern = new(
+        @"^\d{5}$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture,
+        MatchTimeout);
+
+    /// <summary>
+    /// French postal code: exactly 5 digits (La Poste's own published
+    /// format; the first two digits are the département number, including
+    /// the "97x"/"98x" overseas-territory prefixes -- still five digits
+    /// overall, so no separate sub-structure is needed here).
+    /// </summary>
+    public static readonly Regex PostalCodeFrancePattern = new(
+        @"^\d{5}$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture,
+        MatchTimeout);
+
+    /// <summary>
+    /// Canadian postal code: "A1A 1A1" -- letter, digit, letter, optional
+    /// space, digit, letter, digit. Canada Post's own published rule
+    /// excludes the letters D, F, I, O, Q and U from every position (avoids
+    /// OCR confusion with 0/1 and other letters) and additionally excludes W
+    /// and Z from the FIRST position only (reserved for future expansion) --
+    /// the two letter character classes below are deliberately different for
+    /// that reason: the first-position class omits D/F/I/O/Q/U/W/Z, the
+    /// second/third-position class omits only D/F/I/O/Q/U. Both letter-cases
+    /// accepted directly in the character classes, same convention as
+    /// <see cref="PostalCodeUnitedKingdomPattern"/> above and for the same
+    /// reason (a postal code typed in lower case is still the same real
+    /// code).
+    /// </summary>
+    public static readonly Regex PostalCodeCanadaPattern = new(
+        @"^[ABCEGHJKLMNPRSTVXYabceghjklmnprstvxy]\d[ABCEGHJKLMNPRSTVWXYZabceghjklmnprstvwxyz] ?\d[ABCEGHJKLMNPRSTVWXYZabceghjklmnprstvwxyz]\d$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture,
+        MatchTimeout);
+
+    /// <summary>
+    /// Fact sheet §4.2 / this task's own instruction: PostalCode's per-kind
+    /// length ceiling is 16, the widest of the 8 supported national formats
+    /// (Saudi Arabia's and the US's 9-digit "NNNNN-NNNN" forms, and the UAE
+    /// placeholder shape above, all top out at 10 characters; the UK and
+    /// Canada space-separated forms top out at 8 and 7 respectively) with
+    /// deliberate headroom, the same discipline every other capped preset in
+    /// this table follows.
+    /// </summary>
+    public const int PostalCodeMaxLength = 16;
+
+    /// <summary>
+    /// The one country-to-pattern registry PostalCode's value-time dispatch
+    /// reads. Declared AFTER every PostalCode*Pattern field above -- C#
+    /// initializes a type's static fields in textual declaration order, and
+    /// this dictionary literal reads each of those fields, so it must come
+    /// after all of them in this file.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, Regex> PostalCodePatternsByCountry =
+        new Dictionary<string, Regex>
+        {
+            ["EG"] = PostalCodeEgyptPattern,
+            ["SA"] = PostalCodeSaudiArabiaPattern,
+            ["AE"] = PostalCodeUaePattern,
+            ["US"] = PostalCodeUnitedStatesPattern,
+            ["GB"] = PostalCodeUnitedKingdomPattern,
+            ["DE"] = PostalCodeGermanyPattern,
+            ["FR"] = PostalCodeFrancePattern,
+            ["CA"] = PostalCodeCanadaPattern,
+        };
+
+    /// <summary>
+    /// The ONE case-normalizing lookup both ValidatorKindOwnership's
+    /// definition-time membership check and
+    /// TextValueTypeHandler.RunPostalCode's value-time dispatch call -- so
+    /// "eg" and "EG" are never two different code paths anywhere in this
+    /// preset (this task's own explicit requirement), and so the country
+    /// registry above is never hand-copied a second time. Trims incidental
+    /// whitespace and upper-invariant-cases before the lookup; tolerates a
+    /// null <paramref name="countryParam"/> exactly like any other
+    /// Dictionary.TryGetValue caller (never throws), which is what lets
+    /// TextValueTypeHandler.RunPostalCode fail closed on a null/blank/
+    /// unsupported STORED ValidatorParam (R7) without any extra guarding of
+    /// its own.
+    /// </summary>
+    public static bool TryGetPostalCodePattern(string? countryParam, out Regex? pattern) =>
+        PostalCodePatternsByCountry.TryGetValue(
+            (countryParam ?? string.Empty).Trim().ToUpperInvariant(), out pattern);
 }

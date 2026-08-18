@@ -76,6 +76,7 @@ public sealed class CustomFieldValidatorOwnershipDriftTests
         l["customFields.validatorKindNotAllowed", Arg.Any<object>()].Returns("Validator not allowed on this value type.");
         l["customFields.validatorParamRequired", Arg.Any<object>()].Returns("Validator param required.");
         l["customFields.validatorParamNotAllowed", Arg.Any<object>()].Returns("Validator param not allowed.");
+        l["customFields.postalCodeCountryUnsupported", Arg.Any<object>()].Returns("Unsupported PostalCode country.");
         return l;
     }
 
@@ -296,6 +297,83 @@ public sealed class CustomFieldValidatorOwnershipDriftTests
 
         var createResult = await RunCreateAsync(CustomFieldValueType.Text, null, kind, param, l, registry);
         var updateResult = await RunUpdateAsync(CustomFieldValueType.Text, null, kind, param, l, registry);
+
+        createResult.IsSuccess.Should().BeTrue();
+        updateResult.IsSuccess.Should().BeTrue();
+    }
+
+    // ──────────────────────────────────────────────
+    //  Wave 2 Step 2.5 Task 7 / ruling R9 -- PostalCode's own SECOND
+    //  definition-time gate (country membership), layered on top of the
+    //  generic presence/absence checks the theories above already cover.
+    //  Deliberately deferred by Task 2's own report ("R9's country whitelist
+    //  is explicitly T7's concern") -- these are the tests that close it.
+    // ──────────────────────────────────────────────
+
+    // "XX" is well-formed (exactly two ASCII letters) but is not one of the
+    // 8 countries ValidatorPresets actually has a pattern for. The rejection
+    // message must NAME the supported list so an admin can self-correct --
+    // asserted here by inspecting the localizer call's own arguments (the
+    // same reflection-based technique TextValueTypeHandlerTests uses to pin
+    // textTooLong's {key}/{max} interpolation), not just the mocked return
+    // string, since a mock's Returns(...) would pass even if the real handler
+    // never passed the list through at all.
+    [Fact]
+    public async Task Rejects_AnUnsupportedButWellFormedPostalCodeCountry_NamingTheSupportedList()
+    {
+        var l = BuildLocalizer();
+        var registry = BuildRegistry(l);
+
+        var createResult = await RunCreateAsync(CustomFieldValueType.Text, null, ValidatorKind.PostalCode, "XX", l, registry);
+        var updateResult = await RunUpdateAsync(CustomFieldValueType.Text, null, ValidatorKind.PostalCode, "XX", l, registry);
+
+        createResult.IsSuccess.Should().BeFalse();
+        updateResult.IsSuccess.Should().BeFalse();
+        createResult.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+        updateResult.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+
+        // Both Create and Update went through the gate, so the key was
+        // called twice, each time carrying "XX" and the full supported list.
+        _ = l.Received(2)["customFields.postalCodeCountryUnsupported",
+            Arg.Is<object>(a =>
+                (string)a.GetType().GetProperty("supportedCountries")!.GetValue(a)!
+                    == ValidatorPresets.SupportedPostalCodeCountriesDisplay &&
+                (string)a.GetType().GetProperty("country")!.GetValue(a)! == "XX")];
+    }
+
+    // Malformed SHAPE (not two ASCII letters at all), the OTHER axis of the
+    // same gate -- "USA" is three letters, not a country code shape.
+    [Theory]
+    [InlineData("USA")] // 3 letters, not the 2-letter shape
+    [InlineData("1A")] // not letters at all
+    [InlineData("E")] // 1 letter, one short of the 2-letter shape
+    public async Task Rejects_AMalformedShapePostalCodeCountry(string country)
+    {
+        var l = BuildLocalizer();
+        var registry = BuildRegistry(l);
+
+        var createResult = await RunCreateAsync(CustomFieldValueType.Text, null, ValidatorKind.PostalCode, country, l, registry);
+        var updateResult = await RunUpdateAsync(CustomFieldValueType.Text, null, ValidatorKind.PostalCode, country, l, registry);
+
+        createResult.IsSuccess.Should().BeFalse();
+        updateResult.IsSuccess.Should().BeFalse();
+        createResult.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+        updateResult.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+    }
+
+    // R9's own explicit requirement: an admin typing "eg" must work, and must
+    // not be a different code path from "EG" -- proven at the definition-time
+    // gate (TryGetPostalCodePattern's own unit tests in ValidatorPresetsTests,
+    // and TextValueTypeHandlerTests' value-time equivalent, cover the other
+    // two layers).
+    [Fact]
+    public async Task Accepts_ALowercaseSupportedPostalCodeCountry()
+    {
+        var l = BuildLocalizer();
+        var registry = BuildRegistry(l);
+
+        var createResult = await RunCreateAsync(CustomFieldValueType.Text, null, ValidatorKind.PostalCode, "eg", l, registry);
+        var updateResult = await RunUpdateAsync(CustomFieldValueType.Text, null, ValidatorKind.PostalCode, "eg", l, registry);
 
         createResult.IsSuccess.Should().BeTrue();
         updateResult.IsSuccess.Should().BeTrue();
