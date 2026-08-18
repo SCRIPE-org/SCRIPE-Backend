@@ -30,6 +30,12 @@ public sealed class EntityFieldValueConfiguration : IEntityTypeConfiguration<Ent
         // instead of VARCHAR2. Do not add a length here without re-reading R8 first.
         builder.Property(v => v.ValueLongText);
 
+        // Wave 3.3 Backend Task A (ruling R2): ISO 4217 alpha-3 codes are always exactly
+        // three letters -- tighter than ValueTimeZoneId's 100 above. HasMaxLength(3) is what
+        // routes this through DatabaseConventions.cs's Oracle string branch as VARCHAR2(3),
+        // not CLOB (same mechanism ValueTimeZoneId's comment above already documents).
+        builder.Property(v => v.ValueCurrencyCode).HasMaxLength(3);
+
         builder.Property(v => v.ConcurrencyStamp).IsConcurrencyToken();
 
         // NoAction, not Restrict: EntityFieldValues already has a cascade path to

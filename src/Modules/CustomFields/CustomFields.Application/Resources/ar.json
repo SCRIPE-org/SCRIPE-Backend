@@ -55,6 +55,8 @@
       "percentOutOfRange": "'{key}' يجب أن يكون بين {min} و{max}.",
       "ratingExpected": "'{key}' يتطلب رقمًا.",
       "ratingOutOfRange": "'{key}' يجب أن يكون رقمًا صحيحًا من {min} إلى {max}.",
+      "currencyAmountExpected": "'{key}' يتطلب مبلغًا رقميًا.",
+      "currencyCodeInvalid": "'{key}' يجب أن يحتوي على رمز عملة صالح مكوّن من 3 أحرف وفق معيار ISO 4217.",
       "unsupportedType": "نوع القيمة غير مدعوم لـ '{key}'.",
       "swiftBicInvalid": "'{key}' ليس رمز SWIFT/BIC صالحًا.",
       "ibanInvalid": "'{key}' ليس رقم IBAN صالحًا.",

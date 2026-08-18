@@ -55,6 +55,8 @@
       "percentOutOfRange": "'{key}' must be between {min} and {max}.",
       "ratingExpected": "'{key}' expects a number.",
       "ratingOutOfRange": "'{key}' must be a whole number from {min} to {max}.",
+      "currencyAmountExpected": "'{key}' expects a numeric amount.",
+      "currencyCodeInvalid": "'{key}' must have a valid 3-letter ISO 4217 currency code.",
       "unsupportedType": "Unsupported value type for '{key}'.",
       "swiftBicInvalid": "'{key}' is not a valid SWIFT/BIC code.",
       "ibanInvalid": "'{key}' is not a valid IBAN.",

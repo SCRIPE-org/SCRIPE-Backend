@@ -135,6 +135,11 @@ public sealed class ValueTypeHandlerDescriptorTests
             // "percent" concept -- see PercentValueTypeHandler's own doc
             // comment for why -- so no new line is needed for it here.
             "slider",
+            // Wave 3.3 Backend Task A: Currency also deliberately reuses
+            // "number" (already listed above), same reasoning as Percent's
+            // own entry immediately above -- see CurrencyValueTypeHandler's
+            // own doc comment for why no "currency" FieldConfigType is
+            // invented here. No new line needed for it either.
         };
 
     /// <summary>
@@ -200,6 +205,10 @@ public sealed class ValueTypeHandlerDescriptorTests
             // computed true here too.
             [CustomFieldValueType.Percent] = true,
             [CustomFieldValueType.Rating] = false,
+            // Wave 3.3 Backend Task A: Currency's amount renders through the
+            // same "number" input Number/Percent already do, so it has the
+            // same placeholder concept.
+            [CustomFieldValueType.Currency] = true,
         };
 
     /// <summary>
@@ -253,6 +262,10 @@ public sealed class ValueTypeHandlerDescriptorTests
             // numeric scalars, not options lists -- same as Number.
             [CustomFieldValueType.Percent] = false,
             [CustomFieldValueType.Rating] = false,
+            // Wave 3.3 Backend Task A: Currency is a two-piece scalar
+            // (amount + currency code), not an options list -- same as
+            // DateTime's own two-piece value.
+            [CustomFieldValueType.Currency] = false,
         };
 
     /// <summary>

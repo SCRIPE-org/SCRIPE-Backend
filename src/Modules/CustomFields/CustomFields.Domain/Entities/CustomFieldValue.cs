@@ -39,4 +39,9 @@ public class CustomFieldValue : AuditableEntity<Guid>, ITenantAwareEntity
     public DateOnly? ValueDateOnly { get; set; }   // Date (true calendar date)
     public string? ValueTimeZoneId { get; set; }   // DateTime's IANA zone id, per value
     public string? ValueLongText { get; set; }     // LongText, unbounded (CLOB on Oracle)
+
+    /// <summary>Wave 3.3 Backend Task A (ruling R2). Same reasoning as EntityFieldValue's own
+    /// doc comment on this column: both tables get it, because the read cutover is off in every
+    /// environment, so this table remains the live read source everywhere.</summary>
+    public string? ValueCurrencyCode { get; set; }  // Currency's ISO 4217 alpha-3 code, per value
 }

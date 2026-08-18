@@ -62,6 +62,16 @@ public class EntityFieldValue : AuditableEntity<Guid>, ITenantAwareEntity
     /// characters) is enforced in LongTextValueTypeHandler.Validate, not at the DB layer.</summary>
     public string? ValueLongText { get; set; }
 
+    /// <summary>Wave 3.3 Backend Task A (ruling R2): the ISO 4217 alpha-3 currency code paired
+    /// with ValueNumber for a Currency value -- a stored amount is meaningless without its unit,
+    /// so this column exists specifically because (unlike Phone's region, R3) the currency code
+    /// cannot be derived after the fact. HasMaxLength(3) in the configuration -- ISO 4217 codes
+    /// are always exactly three letters, tighter than ValueTimeZoneId's 100. Validated for shape
+    /// only (three uppercase ASCII letters) by CurrencyValueTypeHandler.Validate, following
+    /// CatalogPricing.Domain.PricingEngine.CurrencyPrecision.ValidateCurrencyCode's precedent
+    /// without a cross-module reference to it.</summary>
+    public string? ValueCurrencyCode { get; set; }
+
     /// <summary>Populated for a Select value instead of ValueText, per design spec §1 decision D5. Same module and DbContext, so a real FK is legal here.</summary>
     public Guid? ValueOptionId { get; set; }
     public FieldOption? ValueOptionNavigation { get; set; }

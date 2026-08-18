@@ -44,6 +44,26 @@ namespace CustomFields.Domain.Enums;
 /// quantity to derive it from, unlike MultiSelect's MaxSelections; 0 is
 /// rejected as invalid, not treated as "unrated" (see
 /// RatingValueTypeHandler's own doc comment).
+///
+/// Currency = 13 is Wave 3.3 Backend Task A's addition (pre-plan analysis
+/// rulings R1/R2). A two-piece value like DateTime: an amount in ValueNumber
+/// (decimal, R1 -- follows this codebase's own uniform billing convention
+/// (EditionPrice/PaymentTransaction/Invoice/commission entities, and
+/// CatalogPricing.Domain.PricingEngine.CurrencyPrecision's stated policy),
+/// NOT the design spec's literal minor-units-integer guidance) paired with a
+/// currency code in the new ValueCurrencyCode column (R2 -- the unit cannot
+/// be derived after the fact the way Phone's region can, unlike Wave 3.2's
+/// Phone which stayed a single ValueText column). Validation is shape-only:
+/// exactly three uppercase ASCII letters, following
+/// CurrencyPrecision.ValidateCurrencyCode's precedent without a cross-module
+/// reference to it (CustomFields.Application must not depend on
+/// CatalogPricing.Domain). Neither CountryCurrencyMap (country-to-currency,
+/// signup-UX-only, ~30 entries) nor Core.Domain.Enums.Currency (15 members,
+/// scoped to subscription pricing) is used as a currency registry -- no
+/// authoritative full ISO 4217 list exists in this repo, and none is
+/// invented here. See CurrencyValueTypeHandler's own doc comment for the
+/// IsEmpty ruling (empty only when BOTH amount and code are absent, mirroring
+/// DateTimeValueTypeHandler's own ruling for its own two-piece value).
 /// </summary>
 public enum CustomFieldValueType
 {
@@ -60,4 +80,5 @@ public enum CustomFieldValueType
     Phone = 10,
     Percent = 11,
     Rating = 12,
+    Currency = 13,
 }

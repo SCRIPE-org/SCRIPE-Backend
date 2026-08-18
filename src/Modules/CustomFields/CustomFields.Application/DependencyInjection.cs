@@ -85,6 +85,10 @@ public static class DependencyInjection
         // dependency, same Scoped rationale as every handler above.
         services.AddScoped<IValueTypeHandler, PercentValueTypeHandler>();
         services.AddScoped<IValueTypeHandler, RatingValueTypeHandler>();
+        // Wave 3.3 Backend Task A (rulings R1, R2). Only ILocalizer -- currency-code shape
+        // validation is a hand-rolled bounded check (IsValidCurrencyCode), not an injected
+        // service, same Scoped rationale as every handler above.
+        services.AddScoped<IValueTypeHandler, CurrencyValueTypeHandler>();
 
         return services;
     }

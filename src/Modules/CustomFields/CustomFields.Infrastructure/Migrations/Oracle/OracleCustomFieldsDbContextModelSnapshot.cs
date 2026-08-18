@@ -277,6 +277,11 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("VALUE_BOOLEAN");
 
+                    b.Property<string>("ValueCurrencyCode")
+                        .HasMaxLength(3)
+                        .HasColumnType("VARCHAR2(3)")
+                        .HasColumnName("VALUE_CURRENCY_CODE");
+
                     b.Property<DateTime?>("ValueDate")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("VALUE_DATE");
@@ -391,6 +396,11 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                     b.Property<bool?>("ValueBoolean")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("VALUE_BOOLEAN");
+
+                    b.Property<string>("ValueCurrencyCode")
+                        .HasMaxLength(3)
+                        .HasColumnType("VARCHAR2(3)")
+                        .HasColumnName("VALUE_CURRENCY_CODE");
 
                     b.Property<DateTime?>("ValueDate")
                         .HasColumnType("TIMESTAMP")

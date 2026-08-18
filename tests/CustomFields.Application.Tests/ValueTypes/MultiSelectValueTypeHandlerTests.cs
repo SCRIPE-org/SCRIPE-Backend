@@ -269,11 +269,11 @@ public sealed class MultiSelectValueTypeHandlerTests
     public void Write_ShouldSetTextColumnToNewlineJoinedLabels_AndNullEveryOtherColumn()
     {
         string? text = "sentinel"; decimal? number = 1; bool? boolean = true; DateTime? date = DateTime.UtcNow;
-        DateOnly? dateOnly = new(2020, 1, 1); string? timeZoneId = "sentinel"; string? longText = "sentinel";
+        DateOnly? dateOnly = new(2020, 1, 1); string? timeZoneId = "sentinel"; string? longText = "sentinel"; string? currencyCode = "sentinel";
 
         CreateHandler().Write(new List<string> { "Red", "Blue" }, new ValueColumnWriter(
             v => text = v, v => number = v, v => boolean = v, v => date = v,
-            v => dateOnly = v, v => timeZoneId = v, v => longText = v));
+            v => dateOnly = v, v => timeZoneId = v, v => longText = v, v => currencyCode = v));
 
         text.Should().Be("Red\nBlue");
         number.Should().BeNull();
@@ -282,6 +282,7 @@ public sealed class MultiSelectValueTypeHandlerTests
         dateOnly.Should().BeNull();
         timeZoneId.Should().BeNull();
         longText.Should().BeNull();
+        currencyCode.Should().Be("sentinel");
     }
 
     [Fact]
@@ -290,7 +291,7 @@ public sealed class MultiSelectValueTypeHandlerTests
         string? text = "sentinel";
 
         CreateHandler().Write(new List<string>(), new ValueColumnWriter(
-            v => text = v, _ => { }, _ => { }, _ => { }, _ => { }, _ => { }, _ => { }));
+            v => text = v, _ => { }, _ => { }, _ => { }, _ => { }, _ => { }, _ => { }, _ => { }));
 
         text.Should().BeNull();
     }
@@ -311,16 +312,16 @@ public sealed class MultiSelectValueTypeHandlerTests
 
     [Fact]
     public void Project_ShouldSplitValueTextBackIntoLabels_InStoredOrder() =>
-        CreateHandler().Project(new ValueColumnReader("Red\nGreen\nBlue", null, null, null, null, null, null))
+        CreateHandler().Project(new ValueColumnReader("Red\nGreen\nBlue", null, null, null, null, null, null, null))
             .Should().BeAssignableTo<IReadOnlyList<string>>().Which.Should().Equal("Red", "Green", "Blue");
 
     [Fact]
     public void Project_ShouldReturnNull_ForNullValueText() =>
-        CreateHandler().Project(new ValueColumnReader(null, null, null, null, null, null, null)).Should().BeNull();
+        CreateHandler().Project(new ValueColumnReader(null, null, null, null, null, null, null, null)).Should().BeNull();
 
     [Fact]
     public void Project_ShouldReturnNull_ForEmptyValueText() =>
-        CreateHandler().Project(new ValueColumnReader(string.Empty, null, null, null, null, null, null)).Should().BeNull();
+        CreateHandler().Project(new ValueColumnReader(string.Empty, null, null, null, null, null, null, null)).Should().BeNull();
 
     [Fact]
     public void Project_RoundTrips_WriteThenProject_ForTheSameLabelSet()
@@ -330,8 +331,8 @@ public sealed class MultiSelectValueTypeHandlerTests
         var labels = new List<string> { "Red", "Green", "Blue" };
 
         handler.Write(labels, new ValueColumnWriter(
-            v => text = v, _ => { }, _ => { }, _ => { }, _ => { }, _ => { }, _ => { }));
-        var projected = handler.Project(new ValueColumnReader(text, null, null, null, null, null, null));
+            v => text = v, _ => { }, _ => { }, _ => { }, _ => { }, _ => { }, _ => { }, _ => { }));
+        var projected = handler.Project(new ValueColumnReader(text, null, null, null, null, null, null, null));
 
         projected.Should().BeAssignableTo<IReadOnlyList<string>>().Which.Should().Equal(labels);
     }

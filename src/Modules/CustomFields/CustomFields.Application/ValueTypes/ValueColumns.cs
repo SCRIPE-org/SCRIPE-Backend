@@ -30,6 +30,20 @@ namespace CustomFields.Application.ValueTypes;
 /// of the five pre-3.1 handlers call them yet, matching R9's own words at the
 /// time: "the three unused ones simply go unwritten by the five existing
 /// handlers" -- still true until T5/T6/T7 (LongText/Date/DateTime) ship.
+///
+/// Wave 3.3 Backend Task A (ruling R2) adds the 8th accessor,
+/// SetValueCurrencyCode -- exactly the "Currency currency code" addition
+/// this doc comment forecast above. Same "required positional parameter,
+/// fails to compile if forgotten" contract as every prior column; every
+/// pre-existing test file constructing this record directly (the entire
+/// tests/CustomFields.Application.Tests/ValueTypes folder) needed a
+/// mechanical 8th-argument update for this reason, same as Task 2's own
+/// original widening did. Only CurrencyValueTypeHandler calls the new setter
+/// for real; every other handler leaves it unwritten, the same accepted gap
+/// this comment already documents above for
+/// ValueDateOnly/ValueTimeZoneId/ValueLongText's own pre-3.1 handlers -- see
+/// each of those Write tests' own "currencyCode stays sentinel/unchanged"
+/// assertion for the concrete, pinned proof of this.
 /// </summary>
 public sealed record ValueColumnWriter(
     Action<string?> SetValueText,
@@ -38,7 +52,8 @@ public sealed record ValueColumnWriter(
     Action<DateTime?> SetValueDate,
     Action<DateOnly?> SetValueDateOnly,
     Action<string?> SetValueTimeZoneId,
-    Action<string?> SetValueLongText);
+    Action<string?> SetValueLongText,
+    Action<string?> SetValueCurrencyCode);
 
 /// <summary>
 /// Read-side companion to <see cref="ValueColumnWriter"/>: the full
@@ -47,7 +62,9 @@ public sealed record ValueColumnWriter(
 /// read). Same widening reasoning, and the same "one column, one property,
 /// no signature change" extensibility contract, as ValueColumnWriter -- see
 /// its own doc comment. Widened from IValueTypeHandler.Project's original 4
-/// positional nullable parameters (Wave 2 Step 2.1).
+/// positional nullable parameters (Wave 2 Step 2.1). Wave 3.3 Backend Task A
+/// adds ValueCurrencyCode as the 8th property, mirroring ValueColumnWriter's
+/// own addition above.
 /// </summary>
 public sealed record ValueColumnReader(
     string? ValueText,
@@ -56,7 +73,8 @@ public sealed record ValueColumnReader(
     DateTime? ValueDate,
     DateOnly? ValueDateOnly,
     string? ValueTimeZoneId,
-    string? ValueLongText);
+    string? ValueLongText,
+    string? ValueCurrencyCode);
 
 /// <summary>
 /// Maps CustomFieldValue's and EntityFieldValue's own typed columns onto
@@ -69,6 +87,10 @@ public sealed record ValueColumnReader(
 /// ValueDateOnly/ValueTimeZoneId/ValueLongText to both entities; these four
 /// methods were the ONLY places that needed to change to start actually
 /// reading and writing them -- every Write/Project call site stayed untouched.
+/// Wave 3.3 Backend Task A (ruling R2) adds ValueCurrencyCode to both
+/// entities the same way -- both tables, not just EntityFieldValue, per R2's
+/// own reasoning: the read cutover is off in every environment, so
+/// CustomFieldValue remains the live read source everywhere.
 /// </summary>
 public static class ValueColumnMapping
 {
@@ -80,7 +102,9 @@ public static class ValueColumnMapping
         // Wave 3.1 Task 3 wires these three: the columns now exist on CustomFieldValue.
         SetValueDateOnly: v => row.ValueDateOnly = v,
         SetValueTimeZoneId: v => row.ValueTimeZoneId = v,
-        SetValueLongText: v => row.ValueLongText = v);
+        SetValueLongText: v => row.ValueLongText = v,
+        // Wave 3.3 Backend Task A (ruling R2): the column now exists on CustomFieldValue.
+        SetValueCurrencyCode: v => row.ValueCurrencyCode = v);
 
     public static ValueColumnWriter ToWriter(this EntityFieldValue value) => new(
         SetValueText: v => value.ValueText = v,
@@ -90,7 +114,9 @@ public static class ValueColumnMapping
         // Wave 3.1 Task 3 wires these three: the columns now exist on EntityFieldValue.
         SetValueDateOnly: v => value.ValueDateOnly = v,
         SetValueTimeZoneId: v => value.ValueTimeZoneId = v,
-        SetValueLongText: v => value.ValueLongText = v);
+        SetValueLongText: v => value.ValueLongText = v,
+        // Wave 3.3 Backend Task A (ruling R2): the column now exists on EntityFieldValue.
+        SetValueCurrencyCode: v => value.ValueCurrencyCode = v);
 
     public static ValueColumnReader ToReader(this CustomFieldValue value) => new(
         ValueText: value.ValueText,
@@ -100,7 +126,9 @@ public static class ValueColumnMapping
         // Wave 3.1 Task 3 wires these three: the columns now exist on CustomFieldValue.
         ValueDateOnly: value.ValueDateOnly,
         ValueTimeZoneId: value.ValueTimeZoneId,
-        ValueLongText: value.ValueLongText);
+        ValueLongText: value.ValueLongText,
+        // Wave 3.3 Backend Task A (ruling R2): the column now exists on CustomFieldValue.
+        ValueCurrencyCode: value.ValueCurrencyCode);
 
     public static ValueColumnReader ToReader(this EntityFieldValue value) => new(
         ValueText: value.ValueText,
@@ -110,5 +138,7 @@ public static class ValueColumnMapping
         // Wave 3.1 Task 3 wires these three: the columns now exist on EntityFieldValue.
         ValueDateOnly: value.ValueDateOnly,
         ValueTimeZoneId: value.ValueTimeZoneId,
-        ValueLongText: value.ValueLongText);
+        ValueLongText: value.ValueLongText,
+        // Wave 3.3 Backend Task A (ruling R2): the column now exists on EntityFieldValue.
+        ValueCurrencyCode: value.ValueCurrencyCode);
 }

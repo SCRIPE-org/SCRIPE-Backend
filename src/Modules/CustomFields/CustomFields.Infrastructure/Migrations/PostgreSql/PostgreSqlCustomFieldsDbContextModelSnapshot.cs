@@ -276,6 +276,11 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("boolean")
                         .HasColumnName("value_boolean");
 
+                    b.Property<string>("ValueCurrencyCode")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("value_currency_code");
+
                     b.Property<DateTime?>("ValueDate")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("value_date");
@@ -389,6 +394,11 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                     b.Property<bool?>("ValueBoolean")
                         .HasColumnType("boolean")
                         .HasColumnName("value_boolean");
+
+                    b.Property<string>("ValueCurrencyCode")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("value_currency_code");
 
                     b.Property<DateTime?>("ValueDate")
                         .HasColumnType("timestamp with time zone")

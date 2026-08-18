@@ -277,6 +277,11 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
                         .HasColumnType("bit")
                         .HasColumnName("ValueBoolean");
 
+                    b.Property<string>("ValueCurrencyCode")
+                        .HasMaxLength(3)
+                        .HasColumnType("nvarchar(3)")
+                        .HasColumnName("ValueCurrencyCode");
+
                     b.Property<DateTime?>("ValueDate")
                         .HasColumnType("datetime2")
                         .HasColumnName("ValueDate");
@@ -391,6 +396,11 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
                     b.Property<bool?>("ValueBoolean")
                         .HasColumnType("bit")
                         .HasColumnName("ValueBoolean");
+
+                    b.Property<string>("ValueCurrencyCode")
+                        .HasMaxLength(3)
+                        .HasColumnType("nvarchar(3)")
+                        .HasColumnName("ValueCurrencyCode");
 
                     b.Property<DateTime?>("ValueDate")
                         .HasColumnType("datetime2")

@@ -36,6 +36,12 @@ public class CustomFieldValueConfiguration : IEntityTypeConfiguration<CustomFiel
         // EntityFieldValueConfiguration's identical comment on why.
         builder.Property(e => e.ValueLongText);
 
+        // Wave 3.3 Backend Task A (ruling R2): same width as
+        // EntityFieldValueConfiguration's ValueCurrencyCode -- both tables get it, because the
+        // read cutover is off in every environment, so this table remains the live read source
+        // everywhere. ISO 4217 alpha-3 codes are always exactly three letters.
+        builder.Property(e => e.ValueCurrencyCode).HasMaxLength(3);
+
         // One row per (tenant, entity type, owner record, field definition).
         builder.HasIndex(e => new { e.TenantId, e.EntityTypeKey, e.OwnerEntityId, e.CustomFieldId })
             .IsUnique();

@@ -146,11 +146,11 @@ public sealed class PhoneValueTypeHandlerTests
     public void Write_ShouldSetTextColumnOnly()
     {
         string? text = null; decimal? number = 1; bool? boolean = true; DateTime? date = DateTime.UtcNow;
-        DateOnly? dateOnly = new(2020, 1, 1); string? timeZoneId = "sentinel"; string? longText = "sentinel";
+        DateOnly? dateOnly = new(2020, 1, 1); string? timeZoneId = "sentinel"; string? longText = "sentinel"; string? currencyCode = "sentinel";
 
         CreateHandler().Write("+12025551234", new ValueColumnWriter(
             v => text = v, v => number = v, v => boolean = v, v => date = v,
-            v => dateOnly = v, v => timeZoneId = v, v => longText = v));
+            v => dateOnly = v, v => timeZoneId = v, v => longText = v, v => currencyCode = v));
 
         text.Should().Be("+12025551234");
         number.Should().BeNull();
@@ -159,12 +159,13 @@ public sealed class PhoneValueTypeHandlerTests
         dateOnly.Should().BeNull();
         timeZoneId.Should().BeNull();
         longText.Should().BeNull();
+        currencyCode.Should().Be("sentinel");
     }
 
     [Fact]
     public void Project_ShouldReturnTextColumn()
     {
-        CreateHandler().Project(new ValueColumnReader("+12025551234", null, null, null, null, null, null))
+        CreateHandler().Project(new ValueColumnReader("+12025551234", null, null, null, null, null, null, null))
             .Should().Be("+12025551234");
     }
 
