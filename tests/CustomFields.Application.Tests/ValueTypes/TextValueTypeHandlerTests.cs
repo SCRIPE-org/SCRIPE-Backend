@@ -420,6 +420,342 @@ public sealed class TextValueTypeHandlerTests
         result.Error!.Code.Should().Be(ErrorCodes.InvalidFormat);
     }
 
+    // ──────────────────────────────────────────────
+    //  Wave 2 Step 2.5 Task 6 -- the five param-shape presets. NONE of these
+    //  touches the timed Regex harness (fact sheet §3) -- NumericRange/
+    //  LengthRange parse ValidatorParam directly; OneOfList/WildcardContains/
+    //  WildcardStartsWith compare it (or a list parsed from it) against the
+    //  submitted text. Every kind gets an accept case, a reject case, and --
+    //  per R7 -- a dedicated test proving a malformed STORED ValidatorParam
+    //  (the kind of state a direct DB edit or an older admin build can leave
+    //  behind, bypassing ValidatorKindOwnership's definition-time gate) fails
+    //  CLOSED at value-validation time without throwing.
+    // ──────────────────────────────────────────────
+
+    [Fact]
+    public void NumericRange_Accepts_AValueInsideTheRange()
+    {
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Text, Key = "n", ValidatorKind = ValidatorKind.NumericRange,
+            ValidatorParam = "1,10",
+        };
+
+        var result = CreateHandler().Validate("5", definition);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().Be("5");
+    }
+
+    [Fact]
+    public void NumericRange_Accepts_AnOpenEndedLowerBound()
+    {
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Text, Key = "n", ValidatorKind = ValidatorKind.NumericRange,
+            ValidatorParam = ",10",
+        };
+
+        var result = CreateHandler().Validate("-1000", definition);
+
+        result.IsSuccess.Should().BeTrue();
+    }
+
+    [Fact]
+    public void NumericRange_Rejects_AValueAboveTheMax()
+    {
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Text, Key = "n", ValidatorKind = ValidatorKind.NumericRange,
+            ValidatorParam = "1,10",
+        };
+        _localizer["customFields.values.numericRangeInvalid", Arg.Any<object>()].Returns("Out of range");
+
+        var result = CreateHandler().Validate("11", definition);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error!.Code.Should().Be(ErrorCodes.Range);
+    }
+
+    [Fact]
+    public void NumericRange_Rejects_ANonNumericSubmittedValue()
+    {
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Text, Key = "n", ValidatorKind = ValidatorKind.NumericRange,
+            ValidatorParam = "1,10",
+        };
+        _localizer["customFields.values.numericRangeInvalid", Arg.Any<object>()].Returns("Out of range");
+
+        var result = CreateHandler().Validate("not-a-number", definition);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error!.Code.Should().Be(ErrorCodes.Range);
+    }
+
+    // R7: "abc,def" is the brief's own example of a malformed STORED param.
+    // Reject the value; must not throw and must not silently pass.
+    [Fact]
+    public void NumericRange_RejectsWithoutThrowing_WhenTheStoredParamIsMalformed()
+    {
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Text, Key = "n", ValidatorKind = ValidatorKind.NumericRange,
+            ValidatorParam = "abc,def",
+        };
+        _localizer["customFields.values.numericRangeInvalid", Arg.Any<object>()].Returns("Out of range");
+
+        var act = () => CreateHandler().Validate("5", definition);
+
+        act.Should().NotThrow();
+        var result = act();
+        result.IsSuccess.Should().BeFalse();
+        result.Error!.Code.Should().Be(ErrorCodes.Range);
+    }
+
+    [Fact]
+    public void LengthRange_Accepts_AValueWithinTheLengthBounds()
+    {
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Text, Key = "l", ValidatorKind = ValidatorKind.LengthRange,
+            ValidatorParam = "2,5",
+        };
+
+        var result = CreateHandler().Validate("abc", definition);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().Be("abc");
+    }
+
+    [Fact]
+    public void LengthRange_Rejects_AValueLongerThanTheMax()
+    {
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Text, Key = "l", ValidatorKind = ValidatorKind.LengthRange,
+            ValidatorParam = "2,5",
+        };
+        _localizer["customFields.values.lengthRangeTooLong", Arg.Any<object>()].Returns("Too long");
+
+        var result = CreateHandler().Validate("abcdef", definition);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error!.Code.Should().Be(ErrorCodes.MaxLength);
+    }
+
+    [Fact]
+    public void LengthRange_Rejects_AValueShorterThanTheMin()
+    {
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Text, Key = "l", ValidatorKind = ValidatorKind.LengthRange,
+            ValidatorParam = "2,5",
+        };
+        _localizer["customFields.values.lengthRangeTooShort", Arg.Any<object>()].Returns("Too short");
+
+        var result = CreateHandler().Validate("a", definition);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error!.Code.Should().Be(ErrorCodes.MinLength);
+    }
+
+    // R7: same malformed-shape example, now for LengthRange -- its own
+    // dedicated fail-closed path (ErrorCodes.MaxLength + lengthRangeInvalid,
+    // see RunLengthRange's own doc comment for why it can't reuse
+    // lengthRangeTooShort/tooLong's messages here).
+    [Fact]
+    public void LengthRange_RejectsWithoutThrowing_WhenTheStoredParamIsMalformed()
+    {
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Text, Key = "l", ValidatorKind = ValidatorKind.LengthRange,
+            ValidatorParam = "abc,def",
+        };
+        _localizer["customFields.values.lengthRangeInvalid", Arg.Any<object>()].Returns("Misconfigured");
+
+        var act = () => CreateHandler().Validate("abc", definition);
+
+        act.Should().NotThrow();
+        var result = act();
+        result.IsSuccess.Should().BeFalse();
+        result.Error!.Code.Should().Be(ErrorCodes.MaxLength);
+    }
+
+    [Fact]
+    public void OneOfList_Accepts_AValueFromTheStoredList()
+    {
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Text, Key = "o", ValidatorKind = ValidatorKind.OneOfList,
+            ValidatorParam = "Red\nGreen\nBlue",
+        };
+
+        var result = CreateHandler().Validate("Green", definition);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().Be("Green");
+    }
+
+    [Fact]
+    public void OneOfList_Rejects_AValueNotInTheStoredList()
+    {
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Text, Key = "o", ValidatorKind = ValidatorKind.OneOfList,
+            ValidatorParam = "Red\nGreen\nBlue",
+        };
+        _localizer["customFields.values.oneOfListInvalid", Arg.Any<object>()].Returns("Not allowed");
+
+        var result = CreateHandler().Validate("Purple", definition);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error!.Code.Should().Be(ErrorCodes.InvalidFormat);
+    }
+
+    // R8: ordinal (case-sensitive) comparison, matching SelectValueTypeHandler's
+    // deliberate case-sensitivity -- "red" must NOT match a stored "Red".
+    [Fact]
+    public void OneOfList_Rejects_ACaseMismatch()
+    {
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Text, Key = "o", ValidatorKind = ValidatorKind.OneOfList,
+            ValidatorParam = "Red\nGreen\nBlue",
+        };
+        _localizer["customFields.values.oneOfListInvalid", Arg.Any<object>()].Returns("Not allowed");
+
+        var result = CreateHandler().Validate("red", definition);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error!.Code.Should().Be(ErrorCodes.InvalidFormat);
+    }
+
+    // R7: ParseOptions never throws -- a null/blank stored ValidatorParam (a
+    // direct DB edit bypassing the definition-time non-blank gate) parses to
+    // an EMPTY list, so every value is correctly rejected, never accepted and
+    // never a throw.
+    [Fact]
+    public void OneOfList_RejectsWithoutThrowing_WhenTheStoredParamIsNull()
+    {
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Text, Key = "o", ValidatorKind = ValidatorKind.OneOfList,
+            ValidatorParam = null,
+        };
+        _localizer["customFields.values.oneOfListInvalid", Arg.Any<object>()].Returns("Not allowed");
+
+        var act = () => CreateHandler().Validate("anything", definition);
+
+        act.Should().NotThrow();
+        var result = act();
+        result.IsSuccess.Should().BeFalse();
+        result.Error!.Code.Should().Be(ErrorCodes.InvalidFormat);
+    }
+
+    [Fact]
+    public void WildcardContains_Accepts_AValueContainingTheSubstring()
+    {
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Text, Key = "w", ValidatorKind = ValidatorKind.WildcardContains,
+            ValidatorParam = "foo",
+        };
+
+        var result = CreateHandler().Validate("xxfooxx", definition);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().Be("xxfooxx");
+    }
+
+    [Fact]
+    public void WildcardContains_Rejects_AValueNotContainingTheSubstring()
+    {
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Text, Key = "w", ValidatorKind = ValidatorKind.WildcardContains,
+            ValidatorParam = "foo",
+        };
+        _localizer["customFields.values.wildcardContainsInvalid", Arg.Any<object>()].Returns("Missing substring");
+
+        var result = CreateHandler().Validate("bar", definition);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error!.Code.Should().Be(ErrorCodes.InvalidFormat);
+    }
+
+    // R7: string.Contains(null) throws ArgumentNullException -- an HTTP 500
+    // (the calling handler's only catch filters DbUpdateException). Guarding
+    // explicitly turns a null stored param into an ordinary rejection instead.
+    [Fact]
+    public void WildcardContains_RejectsWithoutThrowing_WhenTheStoredParamIsNull()
+    {
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Text, Key = "w", ValidatorKind = ValidatorKind.WildcardContains,
+            ValidatorParam = null,
+        };
+        _localizer["customFields.values.wildcardContainsInvalid", Arg.Any<object>()].Returns("Missing substring");
+
+        var act = () => CreateHandler().Validate("anything", definition);
+
+        act.Should().NotThrow();
+        var result = act();
+        result.IsSuccess.Should().BeFalse();
+        result.Error!.Code.Should().Be(ErrorCodes.InvalidFormat);
+    }
+
+    [Fact]
+    public void WildcardStartsWith_Accepts_AValueStartingWithTheSubstring()
+    {
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Text, Key = "w", ValidatorKind = ValidatorKind.WildcardStartsWith,
+            ValidatorParam = "foo",
+        };
+
+        var result = CreateHandler().Validate("foobar", definition);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().Be("foobar");
+    }
+
+    [Fact]
+    public void WildcardStartsWith_Rejects_AValueNotStartingWithTheSubstring()
+    {
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Text, Key = "w", ValidatorKind = ValidatorKind.WildcardStartsWith,
+            ValidatorParam = "foo",
+        };
+        _localizer["customFields.values.wildcardStartsWithInvalid", Arg.Any<object>()].Returns("Wrong prefix");
+
+        var result = CreateHandler().Validate("barfoo", definition);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error!.Code.Should().Be(ErrorCodes.InvalidFormat);
+    }
+
+    // R7: string.StartsWith(null) also throws ArgumentNullException -- same
+    // guard, same reasoning as WildcardContains above.
+    [Fact]
+    public void WildcardStartsWith_RejectsWithoutThrowing_WhenTheStoredParamIsNull()
+    {
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Text, Key = "w", ValidatorKind = ValidatorKind.WildcardStartsWith,
+            ValidatorParam = null,
+        };
+        _localizer["customFields.values.wildcardStartsWithInvalid", Arg.Any<object>()].Returns("Wrong prefix");
+
+        var act = () => CreateHandler().Validate("anything", definition);
+
+        act.Should().NotThrow();
+        var result = act();
+        result.IsSuccess.Should().BeFalse();
+        result.Error!.Code.Should().Be(ErrorCodes.InvalidFormat);
+    }
+
     // TRAP 2 / fact sheet §4.5: JsonStringEnumConverter's AllowIntegerValues
     // defaults to true, so an out-of-range integer like `999` deserializes
     // cleanly onto a nullable ValidatorKind and reaches this method untouched.
@@ -503,8 +839,13 @@ public sealed class TextValueTypeHandlerTests
     // comment), so touching any single preset forces the CLR to run every field
     // initializer in that class together. This test exercises Validate once per
     // CURRENTLY DEFINED ValidatorKind member (all 13; today SwiftBic, Iban, Imei,
-    // VehiclePlate, EgyptianNationalId, SaudiNationalId and EmiratiNationalId have
-    // real patterns, the other 6 hit the rejecting default) so that a
+    // VehiclePlate, EgyptianNationalId, SaudiNationalId, EmiratiNationalId,
+    // NumericRange, LengthRange, OneOfList, WildcardContains and
+    // WildcardStartsWith all dispatch to a real case -- the five Task 6 kinds
+    // touch no Regex field at all, so they can never contribute to the
+    // TypeInitializationException risk this test guards, but stay in the loop
+    // for the same "every currently-defined kind must run without throwing"
+    // guarantee; only PostalCode still hits the rejecting default) so that a
     // construction failure a future task introduces surfaces here as a test
     // failure instead of a production 500.
     [Fact]

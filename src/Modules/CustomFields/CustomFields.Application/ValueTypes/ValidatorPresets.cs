@@ -376,4 +376,147 @@ public static class ValidatorPresets
 
     /// <summary>The hyphenated display format's own length -- 15 digits + 3 separators.</summary>
     public const int EmiratiNationalIdMaxLength = 18;
+
+    /// <summary>
+    /// NumberStyles shared by NumericRange's bound-parsing and its submitted-value
+    /// parsing (Wave 2 Step 2.5 Task 6). Deliberately excludes
+    /// <see cref="NumberStyles.AllowThousands"/>: that style treats ',' as a group
+    /// separator under <see cref="CultureInfo.InvariantCulture"/>, which would
+    /// collide with the ',' this preset's own ValidatorParam uses to separate
+    /// "{min},{max}" -- every value parsed with this style (both the two bound
+    /// halves and the submitted text) is read the same restrictive way on purpose,
+    /// so "1,234" is never ambiguous between "one thousand two hundred
+    /// thirty-four" and "not a number".
+    /// </summary>
+    private const NumberStyles NumericRangeStyles = NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint;
+
+    /// <summary>
+    /// Parses a <see cref="ValidatorKind.NumericRange"/> ValidatorParam of the
+    /// shape "{min},{max}", either side optionally blank for an open-ended bound
+    /// (ruling table, fact sheet §0 C1 row 9). Returns false -- NEVER throws --
+    /// for any param that does not match that shape: not exactly one comma, a
+    /// non-blank side that isn't a valid decimal, or a min greater than max. This
+    /// is the R7 fail-closed contract: a malformed STORED param (a direct DB edit,
+    /// or a field created by an older admin build) must reject the value at
+    /// validation time, not throw -- an uncaught exception here is an HTTP 500,
+    /// because SaveEntityCustomFieldValuesCommandHandler's only catch filters
+    /// DbUpdateException on UNIQUE/duplicate and lets anything else from this
+    /// validation loop escape to the global handler.
+    ///
+    /// Deliberately does NOT hard-fail on a null param: (null ?? "").Split(',')
+    /// yields a single empty element, so it falls out through the "not exactly 2
+    /// parts" branch below like any other malformed shape, rather than needing
+    /// its own null check.
+    /// </summary>
+    public static bool TryParseNumericRange(string? param, out decimal? min, out decimal? max)
+    {
+        min = null;
+        max = null;
+
+        var parts = (param ?? string.Empty).Split(',');
+        if (parts.Length != 2)
+        {
+            return false;
+        }
+
+        if (!TryParseOptionalDecimal(parts[0], out min) || !TryParseOptionalDecimal(parts[1], out max))
+        {
+            min = null;
+            max = null;
+            return false;
+        }
+
+        if (min is not null && max is not null && min > max)
+        {
+            min = null;
+            max = null;
+            return false;
+        }
+
+        return true;
+    }
+
+    private static bool TryParseOptionalDecimal(string part, out decimal? value)
+    {
+        var trimmed = part.Trim();
+        if (trimmed.Length == 0)
+        {
+            value = null;
+            return true;
+        }
+
+        if (decimal.TryParse(trimmed, NumericRangeStyles, CultureInfo.InvariantCulture, out var parsed))
+        {
+            value = parsed;
+            return true;
+        }
+
+        value = null;
+        return false;
+    }
+
+    /// <summary>
+    /// Parses a <see cref="ValidatorKind.NumericRange"/> submitted VALUE (not the
+    /// param) using the same restrictive <see cref="NumericRangeStyles"/> as the
+    /// bound halves above, for the same anti-ambiguity reason.
+    /// </summary>
+    public static bool TryParseNumericRangeValue(string text, out decimal value) =>
+        decimal.TryParse(text, NumericRangeStyles, CultureInfo.InvariantCulture, out value);
+
+    /// <summary>
+    /// Parses a <see cref="ValidatorKind.LengthRange"/> ValidatorParam of the
+    /// shape "{min},{max}" -- same two-part, optionally-blank-side shape as
+    /// <see cref="TryParseNumericRange"/>, but each side is a non-negative
+    /// CHARACTER COUNT (int), not a decimal. Same R7 fail-closed contract: never
+    /// throws, returns false for any param that isn't exactly two comma-separated
+    /// parts, has a non-blank side that isn't a non-negative integer (a negative
+    /// length bound is nonsensical and treated as malformed, not merely
+    /// "everything passes"), or has min greater than max.
+    /// </summary>
+    public static bool TryParseLengthRange(string? param, out int? min, out int? max)
+    {
+        min = null;
+        max = null;
+
+        var parts = (param ?? string.Empty).Split(',');
+        if (parts.Length != 2)
+        {
+            return false;
+        }
+
+        if (!TryParseOptionalNonNegativeInt(parts[0], out min) || !TryParseOptionalNonNegativeInt(parts[1], out max))
+        {
+            min = null;
+            max = null;
+            return false;
+        }
+
+        if (min is not null && max is not null && min > max)
+        {
+            min = null;
+            max = null;
+            return false;
+        }
+
+        return true;
+    }
+
+    private static bool TryParseOptionalNonNegativeInt(string part, out int? value)
+    {
+        var trimmed = part.Trim();
+        if (trimmed.Length == 0)
+        {
+            value = null;
+            return true;
+        }
+
+        if (int.TryParse(trimmed, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) && parsed >= 0)
+        {
+            value = parsed;
+            return true;
+        }
+
+        value = null;
+        return false;
+    }
 }

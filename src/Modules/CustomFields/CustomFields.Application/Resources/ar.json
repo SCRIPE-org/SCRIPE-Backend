@@ -46,6 +46,13 @@
       "egyptianNationalIdInvalid": "'{key}' ليس رقمًا قوميًا مصريًا صالحًا.",
       "saudiNationalIdInvalid": "'{key}' ليس رقم هوية وطنية سعودية صالحًا.",
       "emiratiNationalIdInvalid": "'{key}' ليس رقم هوية إماراتية صالحًا.",
+      "numericRangeInvalid": "'{key}' يجب أن يكون رقمًا ضمن النطاق المسموح به.",
+      "lengthRangeTooShort": "'{key}' يجب أن يكون على الأقل {min} حرف.",
+      "lengthRangeTooLong": "'{key}' يجب ألا يتجاوز {max} حرف.",
+      "lengthRangeInvalid": "تعذّر التحقق من '{key}' بسبب خطأ في إعداد قاعدة الطول.",
+      "oneOfListInvalid": "'{key}' ليس من ضمن القيم المسموح بها.",
+      "wildcardContainsInvalid": "'{key}' لا يحتوي على النص المطلوب.",
+      "wildcardStartsWithInvalid": "'{key}' لا يبدأ بالنص المطلوب.",
       "validatorTimedOut": "تعذّر التحقق من '{key}' خلال الوقت المحدد."
     }
   }

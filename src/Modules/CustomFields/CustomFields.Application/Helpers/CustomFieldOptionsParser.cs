@@ -10,8 +10,18 @@ namespace CustomFields.Application.Helpers;
 /// (Task 7's rewire retires this handler's own use), GetBulkEntityCustomFieldValuesQueryHandler
 /// and GetEntityCustomFieldValuesQueryHandler (Task 8's Project() rewire), and
 /// FieldDefinitionBundleBuilder.BuildOptions (Task 9's Options-ownership-duplication
-/// collapse). Do not add new call sites outside those two seams -- once Tasks 7-9
+/// collapse). Do not add new call sites outside those seams -- once Tasks 7-9
 /// land, every remaining caller should go through IValueTypeHandler.
+///
+/// Wave 2 Step 2.5 Task 6 (ruling R8) named a THIRD legitimate seam:
+/// TextValueTypeHandler.RunOneOfList (CustomFields.Application.ValueTypes) reuses
+/// ParseOptions to read a ValidatorKind.OneOfList field's ValidatorParam as the
+/// same newline-delimited allowed-value list shape Options already uses -- it is
+/// already inside the IValueTypeHandler seam (an IValueTypeHandler.Validate
+/// implementation calling this parser directly, exactly like SelectValueTypeHandler
+/// above), just a different handler and a different owning column. This is a
+/// deliberate, reviewed addition, not the kind of new call site the prohibition
+/// above warns against.
 ///
 /// Options is persisted verbatim with no normalization at write time
 /// (CreateCustomFieldCommandHandler), so a stored entry can carry incidental

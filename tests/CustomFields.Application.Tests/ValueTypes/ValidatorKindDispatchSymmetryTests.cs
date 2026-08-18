@@ -98,20 +98,15 @@ public sealed class ValidatorKindDispatchSymmetryTests
     /// load-bearing cap/dispatch agreement check for non-exempt kinds).
     ///
     /// Task 4 removed Iban and Imei from what was, after Task 3, a
-    /// 12-member set containing every kind except SwiftBic. Task 5 removes
+    /// 12-member set containing every kind except SwiftBic. Task 5 removed
     /// EgyptianNationalId, SaudiNationalId, EmiratiNationalId and
-    /// VehiclePlate in this same commit.
+    /// VehiclePlate. Task 6 removes NumericRange, LengthRange, OneOfList,
+    /// WildcardContains and WildcardStartsWith in this same commit -- see
+    /// ParamShapeKinds above for their separate, PERMANENT MaxLengthFor
+    /// exemption, which does not shrink and is unaffected by this removal.
     /// </summary>
     private static readonly HashSet<ValidatorKind> NotYetShipped =
     [
-        // Task 6 (dispatch only -- see ParamShapeKinds above for the
-        // permanent MaxLengthFor exemption these five also carry)
-        ValidatorKind.NumericRange,
-        ValidatorKind.LengthRange,
-        ValidatorKind.OneOfList,
-        ValidatorKind.WildcardContains,
-        ValidatorKind.WildcardStartsWith,
-
         // Task 7
         ValidatorKind.PostalCode,
     ];

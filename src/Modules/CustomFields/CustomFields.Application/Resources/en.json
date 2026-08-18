@@ -46,6 +46,13 @@
       "egyptianNationalIdInvalid": "'{key}' is not a valid Egyptian National ID.",
       "saudiNationalIdInvalid": "'{key}' is not a valid Saudi National ID.",
       "emiratiNationalIdInvalid": "'{key}' is not a valid Emirates ID.",
+      "numericRangeInvalid": "'{key}' must be a number within the allowed range.",
+      "lengthRangeTooShort": "'{key}' must be at least {min} characters.",
+      "lengthRangeTooLong": "'{key}' must not exceed {max} characters.",
+      "lengthRangeInvalid": "'{key}' could not be validated because its length rule is misconfigured.",
+      "oneOfListInvalid": "'{key}' is not one of the allowed values.",
+      "wildcardContainsInvalid": "'{key}' does not contain the required text.",
+      "wildcardStartsWithInvalid": "'{key}' does not start with the required text.",
       "validatorTimedOut": "'{key}' could not be validated in time."
     }
   }

@@ -1,6 +1,8 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using CustomFields.Application.Helpers;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using Microsoft.Extensions.Logging;
@@ -126,32 +128,41 @@ public sealed class TextValueTypeHandler : IValueTypeHandler
     };
 
     /// <summary>
-    /// Exhaustive dispatch, now covering 7 of 13 kinds after Wave 2 Step 2.5
-    /// Task 5 (VehiclePlate -- R11 deliberately permissive shape, no checksum;
-    /// EgyptianNationalId -- structure only, no published checksum exists;
-    /// SaudiNationalId -- structure + a Luhn-family checksum; EmiratiNationalId
-    /// -- structure only, no published checksum exists), on top of Task 4's
-    /// SwiftBic/Iban/Imei, plus a REJECTING default, both required by S-1.
+    /// Exhaustive dispatch, now covering 12 of 13 kinds after Wave 2 Step 2.5
+    /// Task 6 added the five param-shape presets below (NumericRange,
+    /// LengthRange, OneOfList, WildcardContains, WildcardStartsWith -- fact
+    /// sheet §3: NONE of these five needs a regex; they parse
+    /// <see cref="CustomField.ValidatorParam"/> or compare it directly against
+    /// the submitted text, and bypass the timed pattern/checksum harness above
+    /// entirely, by design), on top of Task 5's VehiclePlate/EgyptianNationalId/
+    /// SaudiNationalId/EmiratiNationalId and Task 4's SwiftBic/Iban/Imei, plus a
+    /// REJECTING default, both required by S-1. Only PostalCode (Task 7) still
+    /// falls through to the default arm.
     ///
     /// TRAP 2 / fact sheet §4.5: ServiceExtensions.cs registers
     /// JsonStringEnumConverter with no arguments, so AllowIntegerValues defaults
     /// to true -- an out-of-range integer like `999` deserializes cleanly onto a
-    /// nullable ValidatorKind and reaches here untouched. The 6 other members
-    /// that ARE legally definable today (ValidatorKindOwnership's Enum.IsDefined
-    /// gate allows all 13) but have no case below yet -- PostalCode,
-    /// NumericRange, LengthRange, OneOfList, WildcardContains, WildcardStartsWith,
-    /// shipped incrementally by Tasks 6-7 -- fall through to the SAME default arm.
-    /// A default that fell through to "no validator applied" would fail OPEN,
-    /// directly violating S-1, for BOTH populations. This is intentionally
-    /// conservative: a Text field whose ValidatorKind is legally attached but not
-    /// yet wired into this switch rejects every value until its task ships,
-    /// rather than silently accepting unvalidated data in the meantime.
+    /// nullable ValidatorKind and reaches here untouched. A default that fell
+    /// through to "no validator applied" would fail OPEN, directly violating
+    /// S-1. This is intentionally conservative: a Text field whose ValidatorKind
+    /// is legally attached but not yet wired into this switch rejects every
+    /// value until its task ships, rather than silently accepting unvalidated
+    /// data in the meantime.
+    ///
+    /// R7 (all five Task 6 arms): a malformed STORED ValidatorParam -- e.g.
+    /// "abc,def" for NumericRange, or a null/blank param left behind by a
+    /// direct DB edit or an older admin build that bypassed
+    /// ValidatorKindOwnership's definition-time non-blank gate -- must FAIL
+    /// CLOSED (reject the value) and must NEVER throw. Each of the five helper
+    /// methods below documents its own specific guard against this.
     ///
     /// This switch and MaxLengthFor above are pinned in lockstep by
     /// ValidatorKindDispatchSymmetryTests (tests/.../ValueTypes) -- a kind
     /// dispatched here without a MaxLengthFor cap (or vice versa, for the 8
     /// pattern-driven kinds) fails that test regardless of whether either
-    /// switch's own allowlist was updated.
+    /// switch's own allowlist was updated. The five Task 6 kinds are the
+    /// PERMANENT param-shape exemption from that cap (ParamShapeKinds in the
+    /// test class), asserted there explicitly rather than silently excluded.
     /// </summary>
     private Error? RunValidator(ValidatorKind kind, string text, CustomField definition) => kind switch
     {
@@ -189,6 +200,16 @@ public sealed class TextValueTypeHandler : IValueTypeHandler
         ValidatorKind.EmiratiNationalId => MatchPattern(
             ValidatorPresets.EmiratiNationalIdPattern, text, definition, kind,
             "customFields.values.emiratiNationalIdInvalid"),
+
+        // Wave 2 Step 2.5 Task 6 -- the five param-shape presets. None of them
+        // touches MatchPattern/MatchPatternWithChecksum or ValidatorPresets'
+        // timed Regex fields; see each helper's own doc comment for its R7
+        // fail-closed guard against a malformed stored ValidatorParam.
+        ValidatorKind.NumericRange => RunNumericRange(text, definition),
+        ValidatorKind.LengthRange => RunLengthRange(text, definition),
+        ValidatorKind.OneOfList => RunOneOfList(text, definition),
+        ValidatorKind.WildcardContains => RunWildcardContains(text, definition),
+        ValidatorKind.WildcardStartsWith => RunWildcardStartsWith(text, definition),
 
         _ => Error.Validation(
             ErrorCodes.InvalidFormat,
@@ -268,6 +289,182 @@ public sealed class TextValueTypeHandler : IValueTypeHandler
         if (!shapeMatches || !checksum(text))
         {
             return Error.Validation(ErrorCodes.InvalidFormat, _l[failureMessageKey, new { key = definition.Key }]);
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Wave 2 Step 2.5 Task 6. Parses ValidatorParam as "{min},{max}" (either
+    /// side optionally blank for an open-ended bound) via
+    /// <see cref="ValidatorPresets.TryParseNumericRange"/> and checks the
+    /// submitted text against it. No regex, no timeout -- this bypasses
+    /// MatchPattern/MatchPatternWithChecksum and every timed Regex field in
+    /// ValidatorPresets entirely (fact sheet §3: NumericRange needs no pattern
+    /// at all).
+    ///
+    /// R7 fail-closed, three distinct ways, all reported identically (same
+    /// reasoning as MatchPatternWithChecksum collapsing shape/checksum failures
+    /// into one message -- from outside these are all "not a valid number in
+    /// the allowed range" to the tenant): (1) TryParseNumericRange returns false
+    /// for a malformed STORED param (e.g. "abc,def", or a null/blank param left
+    /// by a direct DB edit bypassing ValidatorKindOwnership's definition-time
+    /// gate) -- never throws; (2) the submitted text itself isn't a parseable
+    /// number -- there is no number to range-check, so this rejects rather than
+    /// silently passing; (3) a successfully parsed value that is simply outside
+    /// the (successfully parsed) bounds. Written as three sequential guard
+    /// clauses (never a chained `&&`/`||` across separately-cached booleans)
+    /// so each `out var` stays provably assigned wherever it is read next.
+    /// </summary>
+    private Error? RunNumericRange(string text, CustomField definition)
+    {
+        if (!ValidatorPresets.TryParseNumericRange(definition.ValidatorParam, out var min, out var max))
+        {
+            return NumericRangeError(definition);
+        }
+
+        if (!ValidatorPresets.TryParseNumericRangeValue(text, out var value))
+        {
+            return NumericRangeError(definition);
+        }
+
+        if ((min is { } lo && value < lo) || (max is { } hi && value > hi))
+        {
+            return NumericRangeError(definition);
+        }
+
+        return null;
+    }
+
+    private Error NumericRangeError(CustomField definition) =>
+        Error.Validation(ErrorCodes.Range, _l["customFields.values.numericRangeInvalid", new { key = definition.Key }]);
+
+    /// <summary>
+    /// Wave 2 Step 2.5 Task 6. Parses ValidatorParam as "{min},{max}" CHARACTER
+    /// counts (either side optionally blank) via
+    /// <see cref="ValidatorPresets.TryParseLengthRange"/> and checks the
+    /// submitted text's Length against it. No regex, no timeout, same
+    /// bypass-the-harness reasoning as <see cref="RunNumericRange"/>.
+    ///
+    /// Provider caveat (same one TextValueTypeHandler's own class doc comment
+    /// already states for the global 4000-char cap): this is a CHARACTER count,
+    /// not a database guard -- Oracle's VARCHAR2 is byte-semantic here (no
+    /// NLS_LENGTH_SEMANTICS=CHAR anywhere in this codebase), so this check does
+    /// not by itself prevent ORA-12899 on multi-byte text. That is an accepted,
+    /// already-documented gap this preset inherits, not a new one.
+    ///
+    /// R7 fail-closed: a malformed STORED param (bad shape, a non-numeric or
+    /// negative bound, or min greater than max -- see TryParseLengthRange) uses
+    /// ErrorCodes.MaxLength with its OWN dedicated message
+    /// (lengthRangeInvalid), never the tooShort/tooLong messages below, because
+    /// those interpolate a {min}/{max} value this path does not have. The two
+    /// legitimate breaches use the two error codes the task specifies: MaxLength
+    /// when the value is too long, MinLength when it is too short.
+    /// </summary>
+    private Error? RunLengthRange(string text, CustomField definition)
+    {
+        if (!ValidatorPresets.TryParseLengthRange(definition.ValidatorParam, out var min, out var max))
+        {
+            return Error.Validation(
+                ErrorCodes.MaxLength,
+                _l["customFields.values.lengthRangeInvalid", new { key = definition.Key }]);
+        }
+
+        if (max is { } maxLen && text.Length > maxLen)
+        {
+            return Error.Validation(
+                ErrorCodes.MaxLength,
+                _l["customFields.values.lengthRangeTooLong", new { key = definition.Key, max = maxLen }]);
+        }
+
+        if (min is { } minLen && text.Length < minLen)
+        {
+            return Error.Validation(
+                ErrorCodes.MinLength,
+                _l["customFields.values.lengthRangeTooShort", new { key = definition.Key, min = minLen }]);
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Wave 2 Step 2.5 Task 6 / ruling R8 -- the ONE genuine code reuse across
+    /// all 13 presets (fact sheet §3). Delegates to
+    /// <see cref="CustomFieldOptionsParser.ParseOptions"/>, the same
+    /// newline-delimited parser SelectValueTypeHandler.Validate uses for
+    /// definition.Options, rather than re-implementing the split. Comparison is
+    /// StringComparer.Ordinal, matching SelectValueTypeHandler.cs's deliberate
+    /// case-sensitivity (options/list entries are tenant-authored literal
+    /// strings; two entries differing only by case are a legitimate distinct
+    /// pair, so folding case here would make them collide) -- diverging from
+    /// that convention would be a visible inconsistency between two
+    /// near-identical features in one module. Unlike SelectValueTypeHandler,
+    /// the submitted text is NOT trimmed before comparison here, matching every
+    /// other kind in this switch (none of them trims `text`).
+    ///
+    /// R7 fail-closed, with no special-casing needed: ParseOptions never throws
+    /// for any input, including null -- `(null ?? "").Split(...)` -- so a
+    /// malformed/blank STORED ValidatorParam (a direct DB edit bypassing
+    /// ValidatorKindOwnership's definition-time non-blank gate) parses to an
+    /// EMPTY options array, and `Contains` on an empty array is simply always
+    /// false. The fail-closed behaviour falls out of the existing parser's own
+    /// contract; nothing extra to guard here.
+    /// </summary>
+    private Error? RunOneOfList(string text, CustomField definition)
+    {
+        var allowed = CustomFieldOptionsParser.ParseOptions(definition.ValidatorParam);
+        if (!allowed.Contains(text, StringComparer.Ordinal))
+        {
+            return Error.Validation(
+                ErrorCodes.InvalidFormat,
+                _l["customFields.values.oneOfListInvalid", new { key = definition.Key }]);
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Wave 2 Step 2.5 Task 6. Plain <see cref="string.Contains(string, StringComparison)"/>,
+    /// StringComparison.Ordinal -- no regex, no timeout, bypasses the harness
+    /// entirely (fact sheet §3).
+    ///
+    /// R7 fail-closed: ValidatorKindOwnership's definition-time gate guarantees
+    /// a non-blank param when a field is FIRST saved through the normal admin
+    /// path, but a direct DB edit or an older admin build can still leave
+    /// ValidatorParam null on an existing row. `text.Contains(null)` throws
+    /// ArgumentNullException -- an HTTP 500, since the calling handler's only
+    /// catch filters DbUpdateException on UNIQUE/duplicate. Guarding explicitly
+    /// with IsNullOrEmpty before calling Contains turns that into the same
+    /// ordinary validation rejection as a genuine substring mismatch, never a
+    /// throw.
+    /// </summary>
+    private Error? RunWildcardContains(string text, CustomField definition)
+    {
+        var param = definition.ValidatorParam;
+        if (string.IsNullOrEmpty(param) || !text.Contains(param, StringComparison.Ordinal))
+        {
+            return Error.Validation(
+                ErrorCodes.InvalidFormat,
+                _l["customFields.values.wildcardContainsInvalid", new { key = definition.Key }]);
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Wave 2 Step 2.5 Task 6. Plain <see cref="string.StartsWith(string, StringComparison)"/>,
+    /// StringComparison.Ordinal -- same shape and same R7 null-param guard as
+    /// <see cref="RunWildcardContains"/> (string.StartsWith(null) also throws
+    /// ArgumentNullException), for the identical reason.
+    /// </summary>
+    private Error? RunWildcardStartsWith(string text, CustomField definition)
+    {
+        var param = definition.ValidatorParam;
+        if (string.IsNullOrEmpty(param) || !text.StartsWith(param, StringComparison.Ordinal))
+        {
+            return Error.Validation(
+                ErrorCodes.InvalidFormat,
+                _l["customFields.values.wildcardStartsWithInvalid", new { key = definition.Key }]);
         }
 
         return null;

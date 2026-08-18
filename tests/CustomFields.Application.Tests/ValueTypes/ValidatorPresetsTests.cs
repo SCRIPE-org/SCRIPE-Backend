@@ -376,4 +376,119 @@ public sealed class ValidatorPresetsTests
     [InlineData("784-1990-123456-8")] // sequence group only 6 digits
     public void EmiratiNationalIdPattern_RejectsStructurallyInvalidExamples(string value) =>
         ValidatorPresets.EmiratiNationalIdPattern.IsMatch(value).Should().BeFalse();
+
+    // ──────────────────────────────────────────────
+    //  Wave 2 Step 2.5 Task 6 -- NumericRange and LengthRange parsing (fact
+    //  sheet §3: neither needs a regex; these are pure string/number-parsing
+    //  functions, tested directly rather than through TextValueTypeHandler.
+    //  R7 is the throughline: every malformed-shape case below must return
+    //  false, NEVER throw.
+    // ──────────────────────────────────────────────
+
+    [Theory]
+    [InlineData("1,10")] // both bounds present
+    [InlineData(",10")] // open-ended below
+    [InlineData("1,")] // open-ended above
+    [InlineData("-5.5,5.5")] // negative lower bound, decimals -- a legitimate range
+    [InlineData(" 1 , 10 ")] // incidental whitespace around each half, trimmed away
+    public void TryParseNumericRange_AcceptsWellFormedParams(string param) =>
+        ValidatorPresets.TryParseNumericRange(param, out _, out _).Should().BeTrue();
+
+    [Fact]
+    public void TryParseNumericRange_ReadsBothBoundsCorrectly()
+    {
+        var ok = ValidatorPresets.TryParseNumericRange("1,10", out var min, out var max);
+
+        ok.Should().BeTrue();
+        min.Should().Be(1m);
+        max.Should().Be(10m);
+    }
+
+    [Fact]
+    public void TryParseNumericRange_OpenEndedSide_ParsesAsNull()
+    {
+        var ok = ValidatorPresets.TryParseNumericRange(",10", out var min, out var max);
+
+        ok.Should().BeTrue();
+        min.Should().BeNull();
+        max.Should().Be(10m);
+    }
+
+    // R7 -- THE brief's own example: a malformed STORED param, e.g. from a
+    // direct DB edit or an older admin build. Must return false, never throw.
+    [Theory]
+    [InlineData("abc,def")] // non-numeric on both sides -- the brief's own example
+    [InlineData("abc,10")] // non-numeric lower bound only
+    [InlineData("1,def")] // non-numeric upper bound only
+    [InlineData("5")] // no comma at all -- not the "{min},{max}" shape
+    [InlineData("1,2,3")] // too many commas
+    [InlineData("10,1")] // min greater than max -- a logically incoherent range
+    [InlineData("")] // blank -- ValidatorKindOwnership's gate normally prevents this at definition time, but a direct DB edit can still leave it
+    [InlineData(null)] // null -- same reasoning as blank
+    [InlineData("1,000,000")] // embedded thousands separators collide with the "{min},{max}" delimiter itself
+    public void TryParseNumericRange_RejectsMalformedParams_WithoutThrowing(string? param)
+    {
+        var act = () => ValidatorPresets.TryParseNumericRange(param, out _, out _);
+
+        act.Should().NotThrow();
+        act().Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("5")]
+    [InlineData("-3.25")]
+    [InlineData("0")]
+    public void TryParseNumericRangeValue_AcceptsWellFormedNumbers(string text) =>
+        ValidatorPresets.TryParseNumericRangeValue(text, out _).Should().BeTrue();
+
+    [Theory]
+    [InlineData("abc")]
+    [InlineData("")]
+    [InlineData("1,234")] // thousands separator -- deliberately not allowed, see NumericRangeStyles' own doc comment
+    public void TryParseNumericRangeValue_RejectsNonNumericText_WithoutThrowing(string text)
+    {
+        var act = () => ValidatorPresets.TryParseNumericRangeValue(text, out _);
+
+        act.Should().NotThrow();
+        act().Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("2,5")]
+    [InlineData(",5")]
+    [InlineData("2,")]
+    [InlineData("0,0")] // both bounds zero -- degenerate but well-formed
+    public void TryParseLengthRange_AcceptsWellFormedParams(string param) =>
+        ValidatorPresets.TryParseLengthRange(param, out _, out _).Should().BeTrue();
+
+    [Fact]
+    public void TryParseLengthRange_ReadsBothBoundsCorrectly()
+    {
+        var ok = ValidatorPresets.TryParseLengthRange("2,5", out var min, out var max);
+
+        ok.Should().BeTrue();
+        min.Should().Be(2);
+        max.Should().Be(5);
+    }
+
+    // R7, LengthRange's own malformed-shape cases -- same fail-closed contract
+    // as NumericRange above, plus a length-specific one (a negative character
+    // count is nonsensical, not merely an unusual open-ended bound).
+    [Theory]
+    [InlineData("abc,def")]
+    [InlineData("5")]
+    [InlineData("2,5,8")]
+    [InlineData("5,2")] // min greater than max
+    [InlineData("-1,5")] // negative lower bound -- nonsensical for a character count
+    [InlineData("2,-5")] // negative upper bound
+    [InlineData("2.5,5")] // a fractional character count is not a valid length bound
+    [InlineData("")]
+    [InlineData(null)]
+    public void TryParseLengthRange_RejectsMalformedParams_WithoutThrowing(string? param)
+    {
+        var act = () => ValidatorPresets.TryParseLengthRange(param, out _, out _);
+
+        act.Should().NotThrow();
+        act().Should().BeFalse();
+    }
 }
