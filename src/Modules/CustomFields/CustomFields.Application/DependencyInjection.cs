@@ -39,7 +39,17 @@ public static class DependencyInjection
         // direction for a dependency it captures per request.
         services.AddScoped<IValueTypeHandlerRegistry, ValueTypeHandlerRegistry>();
 
-        // Individual IValueTypeHandler registrations added by Tasks 2-6:
+        // Individual IValueTypeHandler registrations added by Tasks 2-6.
+        // TextValueTypeHandler also gained an ILogger<TextValueTypeHandler>
+        // constructor parameter in Wave 2 Step 2.5 Task 3 (R12), so fail-closed
+        // ValidatorKind regex timeouts are observable (LogWarning). No
+        // registration line changes for that: AddScoped resolves the
+        // constructor's parameters from the container, and ASP.NET Core's
+        // generic host registers the open ILogger<> generic itself -- see the
+        // Scoped-lifetime note above (TRAP 13, Wave 2 Step 2.5 fact sheet): a
+        // Scoped class depending on the framework's ILogger<T> is not a captive
+        // dependency, since ILogger<T> outliving its Scoped consumer is the safe
+        // direction, unlike the ILocalizer case this comment block exists for.
         services.AddScoped<IValueTypeHandler, TextValueTypeHandler>();
         services.AddScoped<IValueTypeHandler, NumberValueTypeHandler>();
         services.AddScoped<IValueTypeHandler, BooleanValueTypeHandler>();

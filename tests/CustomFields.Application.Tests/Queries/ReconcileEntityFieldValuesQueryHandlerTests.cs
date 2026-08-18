@@ -4,6 +4,7 @@ using Core.Application.Localization;
 using CustomFields.Application.Queries;
 using CustomFields.Application.Tests.Commands;
 using CustomFields.Application.ValueTypes;
+using Microsoft.Extensions.Logging.Abstractions;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
@@ -39,7 +40,7 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
     private readonly IValueTypeHandlerRegistry _registry = new ValueTypeHandlerRegistry(
         new IValueTypeHandler[]
         {
-            new TextValueTypeHandler(Substitute.For<ILocalizer>()),
+            new TextValueTypeHandler(Substitute.For<ILocalizer>(), NullLogger<TextValueTypeHandler>.Instance),
             new NumberValueTypeHandler(Substitute.For<ILocalizer>()),
             new BooleanValueTypeHandler(Substitute.For<ILocalizer>()),
             new DateValueTypeHandler(Substitute.For<ILocalizer>()),

@@ -5,6 +5,7 @@ using CustomFields.Application.Abstractions;
 using CustomFields.Application.Commands;
 using CustomFields.Application.Services;
 using CustomFields.Application.ValueTypes;
+using Microsoft.Extensions.Logging.Abstractions;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
 using FluentAssertions;
@@ -38,7 +39,7 @@ public sealed class CustomFieldOptionsOwnershipDriftTests
     private static IValueTypeHandlerRegistry BuildRegistry(ILocalizer l) =>
         new ValueTypeHandlerRegistry(new IValueTypeHandler[]
         {
-            new TextValueTypeHandler(l),
+            new TextValueTypeHandler(l, NullLogger<TextValueTypeHandler>.Instance),
             new NumberValueTypeHandler(l),
             new BooleanValueTypeHandler(l),
             new DateValueTypeHandler(l),

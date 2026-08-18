@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Core.Application.Localization;
 using CustomFields.Application.ValueTypes;
+using Microsoft.Extensions.Logging.Abstractions;
 using CustomFields.Domain.Enums;
 
 namespace CustomFields.Application.Tests.ValueTypes;
@@ -30,7 +31,7 @@ public sealed class ValueTypeHandlerDescriptorTests
         var localizer = Substitute.For<ILocalizer>();
         return new IValueTypeHandler[]
         {
-            new TextValueTypeHandler(localizer),
+            new TextValueTypeHandler(localizer, NullLogger<TextValueTypeHandler>.Instance),
             new NumberValueTypeHandler(localizer),
             new BooleanValueTypeHandler(localizer),
             new DateValueTypeHandler(localizer),

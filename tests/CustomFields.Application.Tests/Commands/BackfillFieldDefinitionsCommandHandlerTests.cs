@@ -37,7 +37,7 @@ public sealed class BackfillFieldDefinitionsCommandHandlerTests
     {
         _registry = new ValueTypeHandlerRegistry(new IValueTypeHandler[]
         {
-            new TextValueTypeHandler(_l),
+            new TextValueTypeHandler(_l, NullLogger<TextValueTypeHandler>.Instance),
             new NumberValueTypeHandler(_l),
             new BooleanValueTypeHandler(_l),
             new DateValueTypeHandler(_l),

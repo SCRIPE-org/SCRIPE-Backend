@@ -8,6 +8,7 @@ using NSubstitute.ExceptionExtensions;
 using CustomFields.Application.Commands;
 using CustomFields.Application.Services;
 using CustomFields.Application.ValueTypes;
+using Microsoft.Extensions.Logging.Abstractions;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
@@ -47,7 +48,7 @@ public sealed class CreateCustomFieldCommandHandlerTests
 
         _registry = new ValueTypeHandlerRegistry(new IValueTypeHandler[]
         {
-            new TextValueTypeHandler(_l),
+            new TextValueTypeHandler(_l, NullLogger<TextValueTypeHandler>.Instance),
             new NumberValueTypeHandler(_l),
             new BooleanValueTypeHandler(_l),
             new DateValueTypeHandler(_l),

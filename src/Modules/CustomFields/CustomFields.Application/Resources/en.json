@@ -38,7 +38,9 @@
       "textTooLong": "'{key}' must not exceed {max} characters.",
       "booleanExpected": "'{key}' expects a boolean.",
       "dateExpected": "'{key}' expects a date.",
-      "unsupportedType": "Unsupported value type for '{key}'."
+      "unsupportedType": "Unsupported value type for '{key}'.",
+      "swiftBicInvalid": "'{key}' is not a valid SWIFT/BIC code.",
+      "validatorTimedOut": "'{key}' could not be validated in time."
     }
   }
 }

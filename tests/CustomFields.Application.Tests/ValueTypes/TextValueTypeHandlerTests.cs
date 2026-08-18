@@ -3,13 +3,14 @@ using Core.Application.Localization;
 using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace CustomFields.Application.Tests.ValueTypes;
 
 public sealed class TextValueTypeHandlerTests
 {
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
-    private TextValueTypeHandler CreateHandler() => new(_localizer);
+    private TextValueTypeHandler CreateHandler() => new(_localizer, NullLogger<TextValueTypeHandler>.Instance);
 
     [Fact]
     public void Type_ShouldBeText() =>
@@ -85,6 +86,161 @@ public sealed class TextValueTypeHandlerTests
             Arg.Is<object>(a =>
                 (string)a.GetType().GetProperty("key")!.GetValue(a)! == "bio" &&
                 (int)a.GetType().GetProperty("max")!.GetValue(a)! == 4000)];
+    }
+
+    // ──────────────────────────────────────────────
+    //  Wave 2 Step 2.5 Task 3 -- the ValidatorKind dispatch harness, proven by
+    //  SwiftBic (ISO 9362, pure regex, no checksum, no jurisdiction judgment).
+    // ──────────────────────────────────────────────
+
+    [Fact]
+    public void SwiftBic_Accepts_AValid8CharacterCode()
+    {
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Text, Key = "swift", ValidatorKind = ValidatorKind.SwiftBic,
+        };
+
+        var result = CreateHandler().Validate("DEUTDEFF", definition);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().Be("DEUTDEFF");
+    }
+
+    [Fact]
+    public void SwiftBic_Accepts_AValid11CharacterCode()
+    {
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Text, Key = "swift", ValidatorKind = ValidatorKind.SwiftBic,
+        };
+
+        var result = CreateHandler().Validate("DEUTDEFF500", definition);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().Be("DEUTDEFF500");
+    }
+
+    [Fact]
+    public void SwiftBic_Rejects_AMalformedCode()
+    {
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Text, Key = "swift", ValidatorKind = ValidatorKind.SwiftBic,
+        };
+        _localizer["customFields.values.swiftBicInvalid", Arg.Any<object>()].Returns("Not a valid SWIFT/BIC code");
+
+        // Starts with a digit -- 8 characters (under both the 11-char per-kind cap
+        // and the global 4000 cap), so this exercises the pattern match itself,
+        // not either length guard.
+        var result = CreateHandler().Validate("1EUTDEFF", definition);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error!.Code.Should().Be(ErrorCodes.InvalidFormat);
+    }
+
+    // TRAP 2 / fact sheet §4.5: JsonStringEnumConverter's AllowIntegerValues
+    // defaults to true, so an out-of-range integer like `999` deserializes
+    // cleanly onto a nullable ValidatorKind and reaches this method untouched.
+    // A switch with no default, or a default that fell through to "no validator
+    // applied," would fail OPEN, violating S-1 -- the default arm must reject.
+    [Fact]
+    public void Validate_RejectsAnUnknownValidatorKind_FailingClosed()
+    {
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Text, Key = "field", ValidatorKind = (ValidatorKind)999,
+        };
+        _localizer["customFields.unsupportedValidatorKind", Arg.Any<object>()].Returns("Not supported");
+
+        var result = CreateHandler().Validate("anything", definition);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error!.Code.Should().Be(ErrorCodes.InvalidFormat);
+        result.Error!.Type.Should().Be(ErrorType.Validation);
+    }
+
+    // Regression on the pre-existing guard: a value that is BOTH over the global
+    // 4000-char cap AND has a validator attached must still be rejected by the
+    // global cap (ErrorCodes.MaxLength, {max}=4000) -- proving the existing check
+    // still runs FIRST and is not bypassed or replaced by the new dispatch.
+    // SwiftBic's own per-kind cap is 11, so if the dispatch ran first (or the
+    // global check were dropped) this would surface as a different error
+    // (InvalidFormat from the length mismatch, or a different {max}) instead.
+    [Fact]
+    public void Validate_StillEnforcesTheGlobal4000Cap_First()
+    {
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Text, Key = "swift", ValidatorKind = ValidatorKind.SwiftBic,
+        };
+        _localizer["customFields.values.textTooLong", Arg.Any<object>()].Returns("Too long");
+        var value = new string('A', 4001);
+
+        var result = CreateHandler().Validate(value, definition);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error!.Code.Should().Be(ErrorCodes.MaxLength);
+        _ = _localizer.Received(1)["customFields.values.textTooLong",
+            Arg.Is<object>(a => (int)a.GetType().GetProperty("max")!.GetValue(a)! == 4000)];
+    }
+
+    // TRAP 9: SaveEntityCustomFieldValuesCommandHandler gates the call to
+    // Validate behind `if (!handler.IsEmpty(scalar))`, and IsEmpty (see
+    // IsEmpty_ShouldBeTrue_ForNullOrWhitespace below) returns true for
+    // whitespace -- so in production this method is NEVER invoked with a blank
+    // scalar. A Text field with a validator attached therefore silently accepts
+    // "   " unless IsRequired is ALSO set on the definition; that is IsRequired's
+    // job, not this method's, and this test does not "fix" that here. What it
+    // documents instead is that Validate itself supplies no independent
+    // emptiness guard: called directly on whitespace (which production code
+    // never does), it runs the attached validator like any other input and
+    // correctly reports a format failure, not some special "was empty" outcome
+    // -- the real boundary is enforced entirely by the caller's IsEmpty gate,
+    // one layer above this method.
+    [Fact]
+    public void Validate_IsNotCalledForWhitespace()
+    {
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Text, Key = "swift", ValidatorKind = ValidatorKind.SwiftBic,
+        };
+        _localizer["customFields.values.swiftBicInvalid", Arg.Any<object>()].Returns("Not a valid SWIFT/BIC code");
+
+        var result = CreateHandler().Validate("   ", definition);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error!.Code.Should().Be(ErrorCodes.InvalidFormat);
+    }
+
+    // TRAP 10: a pattern that fails to construct (bad syntax, or an incompatible
+    // RegexOptions.NonBacktracking pairing) throws ArgumentException at
+    // static-field init, surfacing as TypeInitializationException on first
+    // resolution of TextValueTypeHandler -- an opaque HTTP 500 on EVERY
+    // custom-field save, including fields with no validator at all. Every
+    // pattern lives on the one ValidatorPresets static class (see its own doc
+    // comment), so touching any single preset forces the CLR to run every field
+    // initializer in that class together. This test exercises Validate once per
+    // CURRENTLY DEFINED ValidatorKind member (all 13; today only SwiftBic has a
+    // real pattern, the other 12 hit the rejecting default) so that a
+    // construction failure a future task introduces surfaces here as a test
+    // failure instead of a production 500.
+    [Fact]
+    public void Validate_TouchesEveryValidatorKind_WithoutThrowing()
+    {
+        var handler = CreateHandler();
+
+        foreach (var kind in Enum.GetValues<ValidatorKind>())
+        {
+            var definition = new CustomField
+            {
+                ValueType = CustomFieldValueType.Text, Key = "k", ValidatorKind = kind,
+            };
+
+            var act = () => handler.Validate("ABCDEFGH", definition);
+
+            act.Should().NotThrow();
+        }
     }
 
     [Fact]

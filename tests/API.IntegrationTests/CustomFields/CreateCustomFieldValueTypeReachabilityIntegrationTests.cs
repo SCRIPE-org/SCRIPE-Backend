@@ -8,6 +8,7 @@ using CustomFields.Application.Commands;
 using CustomFields.Application.DTOs;
 using CustomFields.Application.Services;
 using CustomFields.Application.ValueTypes;
+using Microsoft.Extensions.Logging.Abstractions;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
 using CustomFields.Infrastructure.Persistence;
@@ -137,7 +138,7 @@ public sealed class CreateCustomFieldValueTypeReachabilityIntegrationTests : Bas
         var localizer = new PassthroughLocalizer();
         return new ValueTypeHandlerRegistry(new IValueTypeHandler[]
         {
-            new TextValueTypeHandler(localizer),
+            new TextValueTypeHandler(localizer, NullLogger<TextValueTypeHandler>.Instance),
             new NumberValueTypeHandler(localizer),
             new BooleanValueTypeHandler(localizer),
             new DateValueTypeHandler(localizer),

@@ -5,6 +5,7 @@ using Core.Application.Localization;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Queries;
 using CustomFields.Application.ValueTypes;
+using Microsoft.Extensions.Logging.Abstractions;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
 using FluentAssertions;
@@ -62,7 +63,7 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandlerTests
     {
         _registry = new ValueTypeHandlerRegistry(new IValueTypeHandler[]
         {
-            new TextValueTypeHandler(_l),
+            new TextValueTypeHandler(_l, NullLogger<TextValueTypeHandler>.Instance),
             new NumberValueTypeHandler(_l),
             new BooleanValueTypeHandler(_l),
             new DateValueTypeHandler(_l),
@@ -617,7 +618,7 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandlerTests
         // corrupt data.
         var gapRegistry = new ValueTypeHandlerRegistry(new IValueTypeHandler[]
         {
-            new TextValueTypeHandler(_l),
+            new TextValueTypeHandler(_l, NullLogger<TextValueTypeHandler>.Instance),
             new NumberValueTypeHandler(_l),
             new DateValueTypeHandler(_l),
             new SelectValueTypeHandler(_l),

@@ -38,7 +38,9 @@
       "textTooLong": "'{key}' يجب ألا يتجاوز {max} حرف.",
       "booleanExpected": "'{key}' يتطلب قيمة منطقية (صواب أو خطأ).",
       "dateExpected": "'{key}' يتطلب تاريخًا صحيحًا.",
-      "unsupportedType": "نوع القيمة غير مدعوم لـ '{key}'."
+      "unsupportedType": "نوع القيمة غير مدعوم لـ '{key}'.",
+      "swiftBicInvalid": "'{key}' ليس رمز SWIFT/BIC صالحًا.",
+      "validatorTimedOut": "تعذّر التحقق من '{key}' خلال الوقت المحدد."
     }
   }
 }

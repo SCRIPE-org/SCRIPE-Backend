@@ -410,7 +410,7 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
         var localizer = new PassthroughLocalizer();
         return new ValueTypeHandlerRegistry(new IValueTypeHandler[]
         {
-            new TextValueTypeHandler(localizer),
+            new TextValueTypeHandler(localizer, NullLogger<TextValueTypeHandler>.Instance),
             new NumberValueTypeHandler(localizer),
             new BooleanValueTypeHandler(localizer),
             new DateValueTypeHandler(localizer),
