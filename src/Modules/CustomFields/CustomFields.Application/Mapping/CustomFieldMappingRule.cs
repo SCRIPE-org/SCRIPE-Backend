@@ -51,7 +51,9 @@ public sealed class CustomFieldMappingRule : IDeclaredObjectMappingRule
                 entity.SortOrder,
                 entity.IsActive,
                 entity.CreatedAt,
-                entity.ModifiedAt);
+                entity.ModifiedAt,
+                entity.ValidatorKind,
+                entity.ValidatorParam);
         }
 
         if (destinationType == typeof(CustomFieldListResponse))

@@ -26,7 +26,14 @@ public sealed record CreateCustomFieldCommand(
     // never trust it on its own, it arrives from the client. Defaults false
     // so every pre-existing call site (tests included) keeps today's ambient
     // "no tenant context => global" behavior unchanged.
-    bool IsGlobal = false
+    bool IsGlobal = false,
+    // Wave 2 Step 2.5: which closed validator (if any) this Text field's
+    // values are checked against, and its per-kind parameter. Appended at
+    // the tail with a default so every pre-existing positional call site
+    // keeps compiling unchanged (same convention IsGlobal established
+    // above).
+    ValidatorKind? ValidatorKind = null,
+    string? ValidatorParam = null
 ) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
     public string RequiredFeatureName => "CustomFields.Enabled";
@@ -36,6 +43,10 @@ public sealed record CreateCustomFieldCommand(
 /// <summary>
 /// Update the display/behaviour metadata of an existing custom field.
 /// The entity-type key and machine key are immutable once created.
+/// Deliberately carries no ValueType -- the handler's validator gate must
+/// read the persisted entity's ValueType, never a client-supplied one
+/// (Wave 2 Step 2.5 Task 2; the edit form's hidden valueType field exists
+/// only to drive the client's own isVisible logic).
 /// </summary>
 public sealed record UpdateCustomFieldCommand(
     string Id,
@@ -46,7 +57,11 @@ public sealed record UpdateCustomFieldCommand(
     bool IsRequired,
     string? Options,
     int SortOrder,
-    bool IsActive
+    bool IsActive,
+    // Wave 2 Step 2.5: appended at the tail with a default so every
+    // pre-existing positional call site keeps compiling unchanged.
+    ValidatorKind? ValidatorKind = null,
+    string? ValidatorParam = null
 ) : ICommand, IInvalidatesCache, IRequireFeature
 {
     public string RequiredFeatureName => "CustomFields.Enabled";

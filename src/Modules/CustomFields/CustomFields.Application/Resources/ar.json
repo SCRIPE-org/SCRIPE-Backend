@@ -18,6 +18,10 @@
     "globalRequiresSuperAdmin": "فقط مسؤول المنصة العام يمكنه إنشاء حقل مخصص عام",
     "optionsRequired": "الخيارات مطلوبة لحقول الاختيار",
     "optionsNotAllowed": "الخيارات مسموح بها فقط لحقول الاختيار",
+    "unsupportedValidatorKind": "'{validatorKind}' ليس نوع تحقّق مدعومًا",
+    "validatorKindNotAllowed": "لا يمكن إرفاق أداة تحقق إلا بحقل نصي، وليس '{valueType}'",
+    "validatorParamRequired": "'{validatorKind}' يتطلب معاملًا",
+    "validatorParamNotAllowed": "'{validatorKind}' لا يقبل معاملًا",
     "unknownKey": "مفاتيح حقول مخصصة غير معروفة: {keys}.",
     "backfill": {
       "forbiddenNotSuperAdmin": "فقط مسؤول المنصة العام يمكنه تنفيذ هذه العملية"

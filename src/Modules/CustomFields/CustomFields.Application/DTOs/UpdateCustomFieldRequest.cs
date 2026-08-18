@@ -1,10 +1,14 @@
 using System.ComponentModel.DataAnnotations;
+using CustomFields.Domain.Enums;
 
 namespace CustomFields.Application.DTOs;
 
 /// <summary>
 /// Request DTO for updating a custom-field definition.
 /// EntityTypeKey and Key are immutable and therefore not accepted here.
+/// Deliberately carries no ValueType either -- Update's validator gate reads
+/// the persisted entity's ValueType, never a client-supplied one (Wave 2
+/// Step 2.5 Task 2).
 /// </summary>
 public sealed record UpdateCustomFieldRequest(
     [Required][MaxLength(200)] string LabelEn,
@@ -14,5 +18,9 @@ public sealed record UpdateCustomFieldRequest(
     bool IsRequired,
     [MaxLength(4000)] string? Options,
     int SortOrder,
-    bool? IsActive
+    bool? IsActive,
+    // Wave 2 Step 2.5: appended at the tail with a default so every
+    // pre-existing positional call site keeps compiling unchanged.
+    ValidatorKind? ValidatorKind = null,
+    [MaxLength(4000)] string? ValidatorParam = null
 );

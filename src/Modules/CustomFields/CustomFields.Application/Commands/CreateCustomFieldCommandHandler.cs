@@ -140,6 +140,16 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
             return optionsError;
         }
 
+        // Wave 2 Step 2.5 Task 2 (D4): a validator may only be attached to a
+        // Text field, and only a member of the closed ValidatorKind enum.
+        // Create reads request.ValueType -- there is no persisted entity yet.
+        var validatorError = ValidatorKindOwnership.ValidateValidator(
+            request.ValueType, request.ValidatorKind, request.ValidatorParam, _l);
+        if (validatorError is not null)
+        {
+            return validatorError;
+        }
+
         // Uniqueness is scoped per (tenant, entity-type, key) — tenant applied by the DbContext filter.
         if (await _repository.KeyExistsAsync(request.EntityTypeKey, request.Key, null, ct))
         {
@@ -165,6 +175,12 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
             // a future non-boolean options-owning type. Now both share the same
             // registry-driven SelectOptionsOwnership.OwnsOptions check.
             Options = _registry.OwnsOptions(request.ValueType) ? request.Options : null,
+            // R4: coerce "" -> null server-side before persistence (Oracle already
+            // coerces "" to NULL on write -- IsNullOrWhiteSpace above in the gate,
+            // and this normalization, keep the invariant true identically on all
+            // three providers instead of only holding on two of them).
+            ValidatorKind = request.ValidatorKind,
+            ValidatorParam = string.IsNullOrWhiteSpace(request.ValidatorParam) ? null : request.ValidatorParam,
             SortOrder = request.SortOrder,
             IsActive = true,
             // The bundle builder copies this into FieldVersion.PublishedAtUtc below, and it

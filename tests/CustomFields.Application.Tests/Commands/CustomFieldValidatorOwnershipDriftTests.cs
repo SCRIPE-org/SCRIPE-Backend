@@ -1,0 +1,302 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using CustomFields.Application.Abstractions;
+using CustomFields.Application.Commands;
+using CustomFields.Application.Services;
+using CustomFields.Application.ValueTypes;
+using CustomFields.Domain.Enums;
+using CustomFields.Domain.Interfaces;
+using FluentAssertions;
+using NSubstitute;
+
+namespace CustomFields.Application.Tests.Commands;
+
+using Entity = CustomFields.Domain.Entities.CustomField;
+
+/// <summary>
+/// Wave 2 Step 2.5 Task 2: pins the ONE shared ValidatorKindOwnership gate
+/// (sibling to CustomFieldOptionsOwnershipDriftTests / SelectOptionsOwnership)
+/// that both CreateCustomFieldCommandHandler and UpdateCustomFieldCommandHandler
+/// call before persisting CustomField.ValidatorKind/ValidatorParam.
+///
+/// The load-bearing case is <see cref="Update_ReadsValueTypeFromTheEntity_NotTheRequest"/>:
+/// UpdateCustomFieldCommand carries no ValueType property at all, precisely so
+/// the handler cannot trust a client-supplied value type for this decision --
+/// it must read the already-loaded entity.ValueType instead. A handler that
+/// (incorrectly) assumed "this is the validator gate, so treat every Update as
+/// a Text field" would fail this test, because the fixture below updates a
+/// Number field.
+/// </summary>
+public sealed class CustomFieldValidatorOwnershipDriftTests
+{
+    private const string EntityTypeKey = "party.person";
+    private const string FieldKey = "shirt_size";
+
+    // The 7 fixed-format members -- must NEVER carry a ValidatorParam.
+    public static readonly TheoryData<ValidatorKind> NonParameterizedKinds = new()
+    {
+        ValidatorKind.Iban,
+        ValidatorKind.EgyptianNationalId,
+        ValidatorKind.SaudiNationalId,
+        ValidatorKind.EmiratiNationalId,
+        ValidatorKind.Imei,
+        ValidatorKind.SwiftBic,
+        ValidatorKind.VehiclePlate,
+    };
+
+    // The 6 parameterized members -- MUST carry a non-blank ValidatorParam.
+    public static readonly TheoryData<ValidatorKind> ParameterizedKinds = new()
+    {
+        ValidatorKind.PostalCode,
+        ValidatorKind.NumericRange,
+        ValidatorKind.LengthRange,
+        ValidatorKind.OneOfList,
+        ValidatorKind.WildcardContains,
+        ValidatorKind.WildcardStartsWith,
+    };
+
+    private static IValueTypeHandlerRegistry BuildRegistry(ILocalizer l) =>
+        new ValueTypeHandlerRegistry(new IValueTypeHandler[]
+        {
+            new TextValueTypeHandler(l),
+            new NumberValueTypeHandler(l),
+            new BooleanValueTypeHandler(l),
+            new DateValueTypeHandler(l),
+            new SelectValueTypeHandler(l),
+        });
+
+    private static ILocalizer BuildLocalizer()
+    {
+        var l = Substitute.For<ILocalizer>();
+        l["customFields.optionsRequired"].Returns("Options are required for a Select field.");
+        l["customFields.optionsNotAllowed"].Returns("Options are not allowed for a non-Select field.");
+        l["customFields.unsupportedValidatorKind", Arg.Any<object>()].Returns("Unsupported validator kind.");
+        l["customFields.validatorKindNotAllowed", Arg.Any<object>()].Returns("Validator not allowed on this value type.");
+        l["customFields.validatorParamRequired", Arg.Any<object>()].Returns("Validator param required.");
+        l["customFields.validatorParamNotAllowed", Arg.Any<object>()].Returns("Validator param not allowed.");
+        return l;
+    }
+
+    private static async Task<Result<string>> RunCreateAsync(
+        CustomFieldValueType valueType,
+        string? options,
+        ValidatorKind? validatorKind,
+        string? validatorParam,
+        ILocalizer l,
+        IValueTypeHandlerRegistry registry)
+    {
+        var entityTypes = Substitute.For<IEntityTypeRegistry>();
+        entityTypes.IsRegistered(EntityTypeKey).Returns(true);
+        var currentUser = Substitute.For<ICurrentUser>();
+        currentUser.TenantId.Returns(Guid.NewGuid());
+        // Unlimited (-1) so the quota check (which runs BEFORE the validator
+        // check in Handle) never short-circuits before the check this test
+        // exists to pin -- same convention CustomFieldOptionsOwnershipDriftTests uses.
+        var featureChecker = Substitute.For<IFeatureChecker>();
+        featureChecker.GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(-1);
+
+        var handler = new CreateCustomFieldCommandHandler(
+            Substitute.For<ICustomFieldRepository>(),
+            Substitute.For<IIdEncryptionService>(),
+            Substitute.For<ICustomFieldsUnitOfWork>(),
+            entityTypes,
+            currentUser,
+            l,
+            featureChecker,
+            Substitute.For<IFieldDefinitionRepository>(),
+            Substitute.For<IFieldVersionRepository>(),
+            Substitute.For<IFieldOptionRepository>(),
+            // Real builder (not a substitute): the accept-path theory cases
+            // below reach this call, and an unconfigured
+            // Substitute<...>.Build(...) would return null and throw
+            // NullReferenceException before the handler ever gets to return a
+            // Result.
+            new FieldDefinitionBundleBuilder(registry),
+            registry);
+
+        var command = new CreateCustomFieldCommand(
+            EntityTypeKey, FieldKey, "Shirt Size", null, null, null, valueType, false, options, 0, false,
+            validatorKind, validatorParam);
+
+        return await handler.Handle(command, CancellationToken.None);
+    }
+
+    private static async Task<Result> RunUpdateAsync(
+        CustomFieldValueType valueType,
+        string? options,
+        ValidatorKind? validatorKind,
+        string? validatorParam,
+        ILocalizer l,
+        IValueTypeHandlerRegistry registry)
+    {
+        var repository = Substitute.For<ICustomFieldRepository>();
+        var existingId = Guid.NewGuid();
+        var existingEntity = new Entity
+        {
+            Id = existingId,
+            EntityTypeKey = EntityTypeKey,
+            Key = FieldKey,
+            LabelEn = "Shirt Size",
+            ValueType = valueType,
+        };
+        var idEncryption = Substitute.For<IIdEncryptionService>();
+        idEncryption.TryDecrypt("encrypted-id").Returns(existingId);
+        repository.GetByIdAsync(existingId, Arg.Any<CancellationToken>()).Returns(existingEntity);
+
+        var handler = new UpdateCustomFieldCommandHandler(
+            repository,
+            Substitute.For<IFieldDefinitionRepository>(),
+            Substitute.For<IFieldVersionRepository>(),
+            Substitute.For<IFieldOptionRepository>(),
+            idEncryption,
+            Substitute.For<ICustomFieldsUnitOfWork>(),
+            Substitute.For<ICurrentUser>(),
+            l,
+            registry);
+
+        // Deliberately: UpdateCustomFieldCommand has NO ValueType parameter.
+        // The handler must derive the value type it gates against from the
+        // entity loaded via repository.GetByIdAsync above, not from anything
+        // on this command.
+        var command = new UpdateCustomFieldCommand(
+            "encrypted-id", "Shirt Size", null, null, null, false, options, 0, true,
+            validatorKind, validatorParam);
+
+        return await handler.Handle(command, CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task Rejects_AnUndefinedValidatorKindInteger()
+    {
+        var l = BuildLocalizer();
+        var registry = BuildRegistry(l);
+        // TRAP 2: JsonStringEnumConverter is registered with AllowIntegerValues
+        // defaulting true, so an out-of-range integer like this deserializes
+        // cleanly onto the nullable ValidatorKind and reaches the handler
+        // untouched. There is no registry for ValidatorKind (unlike
+        // CustomFieldValueType), so the gate must reject it with Enum.IsDefined,
+        // not a TryGet-a-handler pattern.
+        var undefinedKind = (ValidatorKind)999;
+
+        var createResult = await RunCreateAsync(CustomFieldValueType.Text, null, undefinedKind, null, l, registry);
+        var updateResult = await RunUpdateAsync(CustomFieldValueType.Text, null, undefinedKind, null, l, registry);
+
+        createResult.IsSuccess.Should().BeFalse();
+        updateResult.IsSuccess.Should().BeFalse();
+        createResult.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+        updateResult.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+    }
+
+    [Theory]
+    [InlineData(CustomFieldValueType.Number, null)]
+    [InlineData(CustomFieldValueType.Boolean, null)]
+    [InlineData(CustomFieldValueType.Date, null)]
+    [InlineData(CustomFieldValueType.Select, "Small\nMedium")]
+    public async Task Rejects_AValidatorOnANonTextValueType(CustomFieldValueType valueType, string? options)
+    {
+        var l = BuildLocalizer();
+        var registry = BuildRegistry(l);
+
+        // D4: validators are Text-only. Iban is a real, defined, non-parameterized
+        // kind -- this proves the value-type gate rejects it on its own, independent
+        // of membership/param checks.
+        var createResult = await RunCreateAsync(valueType, options, ValidatorKind.Iban, null, l, registry);
+        var updateResult = await RunUpdateAsync(valueType, options, ValidatorKind.Iban, null, l, registry);
+
+        createResult.IsSuccess.Should().BeFalse();
+        updateResult.IsSuccess.Should().BeFalse();
+        createResult.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+        updateResult.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+    }
+
+    /// <summary>
+    /// TRAP 3, the load-bearing case: UpdateCustomFieldCommand carries no
+    /// ValueType at all. This fixture updates an existing Number field while
+    /// requesting a Text-only validator -- if the handler ever hardcoded
+    /// CustomFieldValueType.Text (or otherwise ignored the persisted entity)
+    /// instead of reading entity.ValueType, this would wrongly succeed.
+    /// </summary>
+    [Fact]
+    public async Task Update_ReadsValueTypeFromTheEntity_NotTheRequest()
+    {
+        var l = BuildLocalizer();
+        var registry = BuildRegistry(l);
+
+        var updateResult = await RunUpdateAsync(
+            CustomFieldValueType.Number, null, ValidatorKind.Iban, null, l, registry);
+
+        updateResult.IsSuccess.Should().BeFalse();
+        updateResult.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+    }
+
+    [Theory]
+    [MemberData(nameof(NonParameterizedKinds))]
+    public async Task Rejects_AParamOnANonParameterizedKind(ValidatorKind kind)
+    {
+        var l = BuildLocalizer();
+        var registry = BuildRegistry(l);
+
+        var createResult = await RunCreateAsync(CustomFieldValueType.Text, null, kind, "unexpected-param", l, registry);
+        var updateResult = await RunUpdateAsync(CustomFieldValueType.Text, null, kind, "unexpected-param", l, registry);
+
+        createResult.IsSuccess.Should().BeFalse();
+        updateResult.IsSuccess.Should().BeFalse();
+        createResult.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+        updateResult.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+    }
+
+    [Theory]
+    [MemberData(nameof(ParameterizedKinds))]
+    public async Task Rejects_AMissingParamOnAParameterizedKind(ValidatorKind kind)
+    {
+        var l = BuildLocalizer();
+        var registry = BuildRegistry(l);
+
+        // Whitespace-only, not just null -- TRAP 5: the gate must use
+        // IsNullOrWhiteSpace, and this theory proves it does.
+        var createResult = await RunCreateAsync(CustomFieldValueType.Text, null, kind, "   ", l, registry);
+        var updateResult = await RunUpdateAsync(CustomFieldValueType.Text, null, kind, "   ", l, registry);
+
+        createResult.IsSuccess.Should().BeFalse();
+        updateResult.IsSuccess.Should().BeFalse();
+        createResult.Error.Code.Should().Be(ErrorCodes.Required);
+        updateResult.Error.Code.Should().Be(ErrorCodes.Required);
+    }
+
+    [Theory]
+    [InlineData(CustomFieldValueType.Text, null)]
+    [InlineData(CustomFieldValueType.Number, null)]
+    [InlineData(CustomFieldValueType.Boolean, null)]
+    [InlineData(CustomFieldValueType.Date, null)]
+    [InlineData(CustomFieldValueType.Select, "Small\nMedium")]
+    public async Task Accepts_ANullValidatorOnAnyValueType(CustomFieldValueType valueType, string? options)
+    {
+        var l = BuildLocalizer();
+        var registry = BuildRegistry(l);
+
+        var createResult = await RunCreateAsync(valueType, options, null, null, l, registry);
+        var updateResult = await RunUpdateAsync(valueType, options, null, null, l, registry);
+
+        createResult.IsSuccess.Should().BeTrue();
+        updateResult.IsSuccess.Should().BeTrue();
+    }
+
+    [Theory]
+    // A legally-configured parameterized kind, with its param present, must
+    // also succeed -- proves the theories above aren't vacuously true by
+    // rejecting everything regardless of input.
+    [InlineData(ValidatorKind.NumericRange, "1,10")]
+    [InlineData(ValidatorKind.Iban, null)]
+    public async Task Accepts_ACorrectlyConfiguredValidatorOnATextField(ValidatorKind kind, string? param)
+    {
+        var l = BuildLocalizer();
+        var registry = BuildRegistry(l);
+
+        var createResult = await RunCreateAsync(CustomFieldValueType.Text, null, kind, param, l, registry);
+        var updateResult = await RunUpdateAsync(CustomFieldValueType.Text, null, kind, param, l, registry);
+
+        createResult.IsSuccess.Should().BeTrue();
+        updateResult.IsSuccess.Should().BeTrue();
+    }
+}

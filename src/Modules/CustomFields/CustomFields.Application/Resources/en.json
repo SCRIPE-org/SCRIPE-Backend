@@ -18,6 +18,10 @@
     "globalRequiresSuperAdmin": "Only a platform Super Admin can create a global custom field",
     "optionsRequired": "Options are required for Select fields",
     "optionsNotAllowed": "Options are only allowed for Select fields",
+    "unsupportedValidatorKind": "'{validatorKind}' is not a supported validator kind",
+    "validatorKindNotAllowed": "A validator can only be attached to a Text field, not '{valueType}'",
+    "validatorParamRequired": "'{validatorKind}' requires a parameter",
+    "validatorParamNotAllowed": "'{validatorKind}' does not accept a parameter",
     "unknownKey": "Unknown custom field key(s): {keys}.",
     "backfill": {
       "forbiddenNotSuperAdmin": "Only a platform Super Admin can perform this operation"

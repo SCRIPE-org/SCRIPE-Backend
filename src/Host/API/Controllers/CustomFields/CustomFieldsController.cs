@@ -107,7 +107,9 @@ public class CustomFieldsController : ControllerBase
         request.IsRequired,
         request.Options,
         request.SortOrder,
-        request.IsGlobal
+        request.IsGlobal,
+        request.ValidatorKind,
+        request.ValidatorParam
         );
 
         var result = await _mediator.Send(command, ct);
@@ -140,7 +142,9 @@ public class CustomFieldsController : ControllerBase
         request.IsRequired,
         request.Options,
         request.SortOrder,
-        request.IsActive ?? true
+        request.IsActive ?? true,
+        request.ValidatorKind,
+        request.ValidatorParam
         );
 
         var result = await _mediator.Send(command, ct);

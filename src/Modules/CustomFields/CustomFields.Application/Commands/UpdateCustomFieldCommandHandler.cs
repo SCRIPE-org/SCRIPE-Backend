@@ -91,6 +91,19 @@ public sealed class UpdateCustomFieldCommandHandler : IRequestHandler<UpdateCust
             return optionsError;
         }
 
+        // Wave 2 Step 2.5 Task 2 (D4, TRAP 3): MUST read entity.ValueType, never
+        // a client-supplied one -- UpdateCustomFieldCommand carries no ValueType
+        // property at all for exactly this reason. The edit form's hidden
+        // valueType field exists only to drive the client's own isVisible
+        // logic; trusting it here would let an admin attach a validator to a
+        // Number field by editing a hidden input.
+        var validatorError = ValidatorKindOwnership.ValidateValidator(
+            entity.ValueType, request.ValidatorKind, request.ValidatorParam, _l);
+        if (validatorError is not null)
+        {
+            return validatorError;
+        }
+
         entity.LabelEn = request.LabelEn;
         entity.LabelAr = request.LabelAr;
         entity.PlaceholderEn = request.PlaceholderEn;
@@ -103,6 +116,10 @@ public sealed class UpdateCustomFieldCommandHandler : IRequestHandler<UpdateCust
         // non-boolean options-owning type. Now both share the same registry-driven
         // SelectOptionsOwnership.OwnsOptions check.
         entity.Options = _registry.OwnsOptions(entity.ValueType) ? request.Options : null;
+        // R4: coerce "" -> null server-side before persistence -- same
+        // provider-parity reasoning as CreateCustomFieldCommandHandler.
+        entity.ValidatorKind = request.ValidatorKind;
+        entity.ValidatorParam = string.IsNullOrWhiteSpace(request.ValidatorParam) ? null : request.ValidatorParam;
         entity.SortOrder = request.SortOrder;
         entity.IsActive = request.IsActive;
 
