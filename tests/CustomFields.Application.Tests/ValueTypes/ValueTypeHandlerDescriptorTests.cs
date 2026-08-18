@@ -140,6 +140,27 @@ public sealed class ValueTypeHandlerDescriptorTests
             // own entry immediately above -- see CurrencyValueTypeHandler's
             // own doc comment for why no "currency" FieldConfigType is
             // invented here. No new line needed for it either.
+            //
+            // Wave 3.3 Backend Task B: Duration also deliberately reuses
+            // "number" (already listed above) -- see
+            // DurationValueTypeHandler's own doc comment. No new line needed
+            // for it either.
+            //
+            // Time's real, honest FieldConfig mapping -- generic-form.tsx
+            // (SCRIPE-Frontend) already declares a "time" member in its
+            // FieldConfig["type"] union (R6), even though nothing routes to
+            // it correctly yet (GenericForm sends it through DatePicker via
+            // an "as any" cast, and DatePicker's own type prop has no "time"
+            // branch). See TimeValueTypeHandler's own doc comment for why
+            // declaring "time" honestly here is still correct, with the real
+            // rendering fix left to this wave's own Frontend batch.
+            "time",
+            // Color's real, honest FieldConfig mapping -- generic-form.tsx
+            // (SCRIPE-Frontend) already declares a "color" member too, also
+            // not yet wired to anything beyond a bare native
+            // <input type="color">. See ColorValueTypeHandler's own doc
+            // comment.
+            "color",
         };
 
     /// <summary>
@@ -209,6 +230,16 @@ public sealed class ValueTypeHandlerDescriptorTests
             // same "number" input Number/Percent already do, so it has the
             // same placeholder concept.
             [CustomFieldValueType.Currency] = true,
+            // Wave 3.3 Backend Task B: Duration renders through the same
+            // "number" input too, so it has a placeholder. Time and Color do
+            // NOT -- matching Date/DateTime's own precedent (native temporal
+            // controls have no placeholder concept in this codebase's
+            // convention) and Rating's own precedent (a picker-style control
+            // that never had a text-entry placeholder to begin with). See
+            // each handler's own doc comment.
+            [CustomFieldValueType.Duration] = true,
+            [CustomFieldValueType.Time] = false,
+            [CustomFieldValueType.Color] = false,
         };
 
     /// <summary>
@@ -266,6 +297,12 @@ public sealed class ValueTypeHandlerDescriptorTests
             // (amount + currency code), not an options list -- same as
             // DateTime's own two-piece value.
             [CustomFieldValueType.Currency] = false,
+            // Wave 3.3 Backend Task B: Duration, Time and Color are all
+            // plain single-column scalars, none of them owns an options
+            // list -- same as Number/Text/LongText.
+            [CustomFieldValueType.Duration] = false,
+            [CustomFieldValueType.Time] = false,
+            [CustomFieldValueType.Color] = false,
         };
 
     /// <summary>

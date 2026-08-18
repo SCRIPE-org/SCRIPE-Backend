@@ -64,6 +64,29 @@ namespace CustomFields.Domain.Enums;
 /// invented here. See CurrencyValueTypeHandler's own doc comment for the
 /// IsEmpty ruling (empty only when BOTH amount and code are absent, mirroring
 /// DateTimeValueTypeHandler's own ruling for its own two-piece value).
+///
+/// Duration = 14, Time = 15 and Color = 16 are Wave 3.3 Backend Task B's
+/// addition (pre-plan analysis rulings R4/R3/R5) -- the batch grouped by "no
+/// migration": all three reuse an existing column with zero new DDL, unlike
+/// Task A's Currency. Duration stores MINUTES (not seconds, not an ISO 8601
+/// duration string) as a plain decimal in ValueNumber, following this
+/// codebase's own repeated minutes convention
+/// (OperatingPolicy.SetupBufferMinutes/CleanupBufferMinutes,
+/// ResourceRentalOffering.MinDurationMinutes/MaxDurationMinutes) rather than
+/// the design spec's literal ISO 8601 guidance, since no ISO 8601 duration
+/// parser exists anywhere in this backend. Time stores canonical zero-padded
+/// "HH:mm:ss" TEXT in ValueText -- deliberately NOT TimeOnly, because
+/// TimeOnly is already shipped on OperatingPolicy.OpensAt/ClosesAt and
+/// already maps to a lexical NVARCHAR2(48) string on Oracle (no TimeOnly
+/// branch in DatabaseConventions.cs); adding one there would be a
+/// non-additive change against an already-shipped, live Oracle table, well
+/// outside this "zero new DDL" batch. Color stores a hex string in
+/// ValueText, validated against the fixed, anchored, code-owned pattern
+/// `^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$`, normalised to lowercase (matching
+/// SCRIPE-Frontend's own ColorPickerField.tsx swatch-literal convention). See
+/// each handler's own doc comment (DurationValueTypeHandler,
+/// TimeValueTypeHandler, ColorValueTypeHandler) for the full reasoning behind
+/// each of these three storage/canonicalisation decisions.
 /// </summary>
 public enum CustomFieldValueType
 {
@@ -81,4 +104,7 @@ public enum CustomFieldValueType
     Percent = 11,
     Rating = 12,
     Currency = 13,
+    Duration = 14,
+    Time = 15,
+    Color = 16,
 }

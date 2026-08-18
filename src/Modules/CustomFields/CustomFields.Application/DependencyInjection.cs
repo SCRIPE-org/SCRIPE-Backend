@@ -89,6 +89,13 @@ public static class DependencyInjection
         // validation is a hand-rolled bounded check (IsValidCurrencyCode), not an injected
         // service, same Scoped rationale as every handler above.
         services.AddScoped<IValueTypeHandler, CurrencyValueTypeHandler>();
+        // Wave 3.3 Backend Task B (rulings R3, R4, R5). Only ILocalizer for all three --
+        // Duration/Time/Color all validate via a hand-rolled bounded check
+        // (TryToDecimal+range, TryParseCanonical, TryNormalize respectively), no
+        // additional injected dependency, same Scoped rationale as every handler above.
+        services.AddScoped<IValueTypeHandler, DurationValueTypeHandler>();
+        services.AddScoped<IValueTypeHandler, TimeValueTypeHandler>();
+        services.AddScoped<IValueTypeHandler, ColorValueTypeHandler>();
 
         return services;
     }
