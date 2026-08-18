@@ -55,6 +55,11 @@ public static class DependencyInjection
         services.AddScoped<IValueTypeHandler, BooleanValueTypeHandler>();
         services.AddScoped<IValueTypeHandler, DateValueTypeHandler>();
         services.AddScoped<IValueTypeHandler, SelectValueTypeHandler>();
+        // Wave 3.1 Task 5 (ruling R8). No new dependency shape: LongTextValueTypeHandler
+        // needs only ILocalizer (no ILogger -- it has no regex to time out), so it
+        // shares TextValueTypeHandler's Scoped rationale above without needing a
+        // new registration line for anything else.
+        services.AddScoped<IValueTypeHandler, LongTextValueTypeHandler>();
 
         return services;
     }

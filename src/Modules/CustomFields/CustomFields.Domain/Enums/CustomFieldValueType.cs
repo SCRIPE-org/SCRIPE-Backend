@@ -5,6 +5,15 @@ namespace CustomFields.Domain.Enums;
 /// typed columns on CustomFieldValue (one populated per row, selected by this
 /// enum), not as an untyped JSON blob -- see
 /// reports/SCRIPE_CustomFields_Platform_Capability_Design_2026-08-10.md §4 (D1).
+///
+/// Members are assigned EXPLICIT integer values because they are persisted as
+/// plain `integer` columns (no DDL, see the Wave 3.1 migration's item 5) --
+/// the underlying int is durable data, not just an in-memory ordinal, so a
+/// member's number must never be reassigned or reused once shipped. New
+/// members always take the next free value; nothing already shipped is
+/// renumbered. LongText = 5 is Wave 3.1 Task 5's addition (ruling R8);
+/// MultiSelect/DateTime/Date-as-true-date follow in later Wave 3.1 tasks and
+/// will take 6/7/8 in whatever order they land.
 /// </summary>
 public enum CustomFieldValueType
 {
@@ -13,4 +22,5 @@ public enum CustomFieldValueType
     Boolean = 2,
     Date = 3,
     Select = 4,
+    LongText = 5,
 }

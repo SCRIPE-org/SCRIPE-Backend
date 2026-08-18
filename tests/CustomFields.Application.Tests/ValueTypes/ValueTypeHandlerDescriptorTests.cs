@@ -96,7 +96,18 @@ public sealed class ValueTypeHandlerDescriptorTests
     /// to this check entirely.
     /// </summary>
     private static readonly string[] KnownFieldConfigTypes =
-        { "text", "number", "switch", "date", "select" };
+        {
+            "text", "number", "switch", "date", "select",
+            // Wave 3.1 Task 5: LongText's real, honest FieldConfig mapping --
+            // generic-form.tsx (SCRIPE-Frontend) already has a "textarea"
+            // branch, so this is not a new frontend concept, only the first
+            // CustomFields value type to point at it. Deliberately NOT "text":
+            // that would silently ship a wrong Descriptor (LongText is not a
+            // single-line control) for the sake of avoiding this one-line
+            // addition -- see the FieldConfigType-gate failure this type's own
+            // Task 5 report records as evidence the gate caught exactly this.
+            "textarea",
+        };
 
     /// <summary>
     /// Ground truth for HasPlaceholder, per value type. Unlike HasOptions
@@ -129,6 +140,9 @@ public sealed class ValueTypeHandlerDescriptorTests
             [CustomFieldValueType.Boolean] = false,
             [CustomFieldValueType.Date] = false,
             [CustomFieldValueType.Select] = true,
+            // Wave 3.1 Task 5: LongText is a free-text control same as Text --
+            // it needs a placeholder just as much as Text does.
+            [CustomFieldValueType.LongText] = true,
         };
 
     /// <summary>
@@ -158,6 +172,8 @@ public sealed class ValueTypeHandlerDescriptorTests
             [CustomFieldValueType.Boolean] = false,
             [CustomFieldValueType.Date] = false,
             [CustomFieldValueType.Select] = true,
+            // Wave 3.1 Task 5: LongText never owns an Options list -- same as Text.
+            [CustomFieldValueType.LongText] = false,
         };
 
     /// <summary>
