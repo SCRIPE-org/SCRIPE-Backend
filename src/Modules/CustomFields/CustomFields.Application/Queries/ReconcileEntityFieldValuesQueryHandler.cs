@@ -2,7 +2,9 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using CustomFields.Application.Helpers;
 using CustomFields.Application.ValueTypes;
+using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -36,6 +38,29 @@ namespace CustomFields.Application.Queries;
 /// FieldVersion.ValueType lookup by FieldVersionId, reusing Task 2's
 /// GetByDefinitionIdsAsync-style bulk pattern").
 /// </para>
+///
+/// <para>
+/// Wave 3.1 Task 9 (ruling R4). Two gaps closed, both flagged by Tasks 6/7/8's
+/// own reports as things this handler could not yet see:
+/// <list type="bullet">
+/// <item>Gap A -- <c>scalarsMatch</c> only ever compared the original four
+/// columns. Task 3 added three more (<c>ValueDateOnly</c>,
+/// <c>ValueTimeZoneId</c>, <c>ValueLongText</c>) to both tables; drift in any
+/// of them was invisible.</item>
+/// <item>Gap B -- MultiSelect (Task 8) is this module's first one-to-many
+/// value type. Every check above compares PARENT rows only and knows nothing
+/// about <see cref="EntityFieldValueOption"/> child rows, so a MultiSelect
+/// value that lost, gained, or reordered a selection in the dual-write would
+/// report a perfectly Clean verdict.</item>
+/// </list>
+/// <see cref="IEntityFieldValueOptionRepository"/> is added purely to close
+/// Gap B; it is read the same way every other repository in this handler is
+/// (<c>AsNoTrackingIgnoreFilters</c>, bulk, no scoping filter applied at the
+/// query level) -- this is a cross-tenant diagnostic report, not a
+/// tenant-scoped read, so the repository's own
+/// <c>GetByEntityFieldValueIdsAsync</c> (built for the tenant-scoped, tracked
+/// save path) is deliberately NOT used here.
+/// </para>
 /// </summary>
 public sealed class ReconcileEntityFieldValuesQueryHandler
     : IRequestHandler<ReconcileEntityFieldValuesQuery, Result<ReconciliationReport>>
@@ -44,6 +69,7 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
     private readonly IEntityFieldValueRepository _entityFieldValues;
     private readonly IFieldOptionRepository _fieldOptions;
     private readonly IFieldVersionRepository _fieldVersions;
+    private readonly IEntityFieldValueOptionRepository _entityFieldValueOptions;
     private readonly IValueTypeHandlerRegistry _registry;
     private readonly IEntityTypeRegistry _entityTypes;
     private readonly ILocalizer _l;
@@ -53,6 +79,7 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
         IEntityFieldValueRepository entityFieldValues,
         IFieldOptionRepository fieldOptions,
         IFieldVersionRepository fieldVersions,
+        IEntityFieldValueOptionRepository entityFieldValueOptions,
         IValueTypeHandlerRegistry registry,
         IEntityTypeRegistry entityTypes,
         ILocalizer localizer)
@@ -61,6 +88,7 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
         _entityFieldValues = entityFieldValues;
         _fieldOptions = fieldOptions;
         _fieldVersions = fieldVersions;
+        _entityFieldValueOptions = entityFieldValueOptions;
         _registry = registry;
         _entityTypes = entityTypes;
         _l = localizer;
@@ -163,15 +191,39 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
         var targetOptionLabels = (await _fieldOptions.AsNoTrackingIgnoreFilters().ToListAsync(ct))
             .ToDictionary(o => o.Id, o => o.LabelEn);
 
+        // Wave 3.1 Task 9 (ruling R4, Gap B): every EntityFieldValueOption child
+        // row, bulk-loaded and grouped by its parent EntityFieldValue.Id -- same
+        // "load everything, join in memory" shape this handler already uses for
+        // FieldOption above (this is a cross-tenant diagnostic, not a
+        // tenant-scoped read, so there is no cheaper pre-filter available: the
+        // child rows carry no EntityTypeKey of their own to filter by before the
+        // per-pair loop resolves their parent). Ordered by SortOrder ascending
+        // within each group -- EntityFieldValueOption.SortOrder is the order the
+        // user SELECTED in (see that entity's own doc comment), which is the
+        // same order MultiSelectValueTypeHandler.Write serialises into ValueText
+        // (R5) -- NOT FieldOption's own admin-authored SortOrder, a different
+        // column on a different entity.
+        var childOptionsByParentId = (await _entityFieldValueOptions.AsNoTrackingIgnoreFilters().ToListAsync(ct))
+            .GroupBy(o => o.EntityFieldValueId)
+            .ToDictionary(g => g.Key, g => g.OrderBy(o => o.SortOrder).ToList());
+
         var selectWithNonBlankSource = 0;
         var selectWithResolvedOptionId = 0;
         var labelMismatches = new List<Guid>();
         var scalarMismatches = new List<Guid>();
         var joinKeyMismatches = new List<Guid>();
+        var multiSelectChildLabelMismatches = new List<Guid>();
+        var multiSelectChildTenantMismatches = new List<Guid>();
 
         foreach (var source in sourceValues.Where(v => targetById.ContainsKey(v.Id)))
         {
             var target = targetById[source.Id];
+
+            // Resolved once per row and shared by every classification below --
+            // the version-STAMPED type off FieldVersion, never CustomField's own
+            // current ValueType (this handler's deliberate, already-reviewed
+            // convention from Step 1.4, see this class's own doc comment).
+            var hasValueType = valueTypeByVersionId.TryGetValue(target.FieldVersionId, out var valueType);
 
             // A target row with a non-null ValueOptionId is unambiguously a
             // resolved Select value regardless of ValueType lookup success;
@@ -183,27 +235,67 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
             // (SelectOptionsOwnership.OwnsOptions) replaces this handler's own hardcoded
             // `valueType == CustomFieldValueType.Select` comparison. D31 preserved: the
             // registry lookup is keyed by `valueType`, resolved from valueTypeByVersionId
-            // above -- the version-STAMPED type off FieldVersion, never CustomField's own
-            // current ValueType (this handler's deliberate, already-reviewed convention
-            // from Step 1.4, see this class's own doc comment).
-            var isSelect = target.ValueOptionId is not null
-                || (valueTypeByVersionId.TryGetValue(target.FieldVersionId, out var valueType)
-                    && _registry.OwnsOptions(valueType));
+            // above.
+            //
+            // NOTE (Wave 3.1 Task 9): MultiSelect also has HasOptions: true (Task 8), so
+            // isSelect is ALSO true for MultiSelect rows -- unchanged, deliberate D34
+            // behaviour, not a Task 9 regression. target.ValueOptionId is never set for
+            // MultiSelect (child rows carry the multiplicity instead), so a MultiSelect
+            // row always falls through the `target.ValueOptionId is { } optionId` branch
+            // below without ever being counted as "resolved" -- a real, pre-existing
+            // dilution of SelectValuesWithNonBlankSource/ValueOptionIdNonNullRate for
+            // MultiSelect volume. Left as-is: that figure is a measured baseline (D15),
+            // never gated, and fixing its semantics for a second options-owning type is
+            // a separate, non-blocking finding -- not touched here to keep this task's
+            // diff to what R4 actually asks for (see this task's own report).
+            var isSelect = target.ValueOptionId is not null || (hasValueType && _registry.OwnsOptions(valueType));
 
-            // Wave 1 Step 1.4 (D23): full scalar-equality shadow-diff across all 4
-            // scalar columns. Step 1.4 final-review Fix 3: this now runs for EVERY
-            // row, including Select -- the live cutover read (ExtractScalar) reads
-            // Select's scalar straight from ValueText, so a drift in target.ValueText
-            // while target.ValueOptionId still happens to resolve to a matching label
-            // would otherwise be invisible to this report. For a Select row only
-            // ValueText is ever populated on either side, so ValueNumber/
-            // ValueBoolean/ValueDate trivially match null == null -- harmless. The
-            // pre-existing Select-only label round-trip check below is an ADDITIONAL,
-            // separate signal and is unchanged.
+            var isMultiSelect = hasValueType && valueType == CustomFieldValueType.MultiSelect;
+
+            // Wave 1 Step 1.4 (D23): full scalar-equality shadow-diff, widened in Wave
+            // 3.1 Task 9 (Gap A) from the original 4 columns to all 7 -- Task 3 added
+            // ValueDateOnly/ValueTimeZoneId/ValueLongText to both tables (R6/R7/R8) and
+            // nothing compared them until now. Step 1.4 final-review Fix 3: this runs
+            // for EVERY row, including Select -- the live cutover read (ExtractScalar)
+            // reads Select's scalar straight from ValueText, so a drift in
+            // target.ValueText while target.ValueOptionId still happens to resolve to a
+            // matching label would otherwise be invisible to this report. For any row
+            // whose type doesn't own a given column, that column trivially matches
+            // null == null on both sides -- harmless, same reasoning the pre-existing 4
+            // columns already relied on. The pre-existing Select-only label round-trip
+            // check below, and the MultiSelect child-row checks further down, are
+            // ADDITIONAL, separate signals.
+            //
+            // Date transition-window decision (Task 6, ruling R6): an existing Date row
+            // legitimately has ValueDate populated and ValueDateOnly null until the
+            // separate, re-runnable data-move command runs. That is NOT drift: dual-write
+            // always writes both tables identically (Write() is called once per table
+            // with the same validatedScalar), so an un-migrated row has ValueDateOnly ==
+            // null on BOTH sides and ValueDate == <the same residue> on BOTH sides -- a
+            // plain `==` on each column already reports "match" for that case, with no
+            // special-casing needed. A comparison that instead flagged "ValueDateOnly is
+            // null while the row's definition is Date-typed" as its OWN failure --
+            // treating not-yet-migrated as drift, per-side, regardless of source/target
+            // agreement -- would Block the verdict on virtually every Date row in every
+            // environment (the move command has not run anywhere yet, per Task 6's own
+            // report), which is exactly the "worse than no check" failure this task was
+            // warned against. The one real risk window is narrower and self-healing: the
+            // move command runs its two tables as independent passes within one run
+            // (Task 6), so a report pulled mid-run could observe one table converted and
+            // the other not yet -- a genuine cross-table difference, correctly flagged as
+            // a (transient) scalar mismatch by plain `==`, and it clears itself once that
+            // run completes or is re-run. This fails in the conservative direction (a
+            // temporary false Blocked during an active, monitored migration run, never a
+            // false Clean), matching this handler's own established risk posture
+            // elsewhere (see the isEmpty/C2 comment above on "false negative, never a
+            // false positive").
             var scalarsMatch = source.ValueText == target.ValueText
                 && source.ValueNumber == target.ValueNumber
                 && source.ValueBoolean == target.ValueBoolean
-                && source.ValueDate == target.ValueDate;
+                && source.ValueDate == target.ValueDate
+                && source.ValueDateOnly == target.ValueDateOnly
+                && source.ValueTimeZoneId == target.ValueTimeZoneId
+                && source.ValueLongText == target.ValueLongText;
 
             if (!scalarsMatch)
             {
@@ -226,6 +318,56 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
             if (!joinKeysMatch)
             {
                 joinKeyMismatches.Add(source.Id);
+            }
+
+            // Wave 3.1 Task 9 (ruling R4, Gap B): for a MultiSelect target row, the
+            // child rows (EntityFieldValueOption) are the truth (R5) -- ValueText is
+            // only the parity carrier. RowSetParity/scalarsMatch above can both be
+            // perfectly green while the child table itself lost, gained, or reordered
+            // a selection (e.g. a bug in the option-write seam that writes ValueText
+            // correctly but mis-diffs the child rows), so this is checked
+            // independently and unconditionally for every MultiSelect pair, never
+            // short-circuited by the isSelect/blank-source continue below.
+            if (isMultiSelect)
+            {
+                var children = childOptionsByParentId.TryGetValue(target.Id, out var childList)
+                    ? childList
+                    : new List<EntityFieldValueOption>();
+
+                // R1's TenantId-mirrors-parent assertion: a child row's TenantId must
+                // equal its parent's exactly, never independently -- BaseDbContext.
+                // ApplyTenantFilters finds its filter target by reflection on a
+                // property literally named "TenantId", so a drifted child TenantId
+                // silently makes that option invisible under the wrong tenant scope
+                // (or visible under the wrong one) rather than merely stale.
+                if (children.Any(c => c.TenantId != target.TenantId))
+                {
+                    multiSelectChildTenantMismatches.Add(source.Id);
+                }
+
+                // Child rows resolved to labels via the SAME bulk FieldOption lookup
+                // the pre-existing Select label check already uses (targetOptionLabels),
+                // ordered by SortOrder (user-selection order, matches Write's own
+                // serialisation order) -- compared as an ORDERED sequence against the
+                // source ValueText split on R5's delimiter (CustomFieldOptionsParser,
+                // the same parser MultiSelectValueTypeHandler.Project reuses). Sequence,
+                // not set: R5 requires byte-identical serialisation order, so a genuine
+                // reorder between the child rows and ValueText is real drift, not noise.
+                // An unresolvable FieldOptionId (missing from targetOptionLabels) maps to
+                // an empty string rather than being silently skipped -- unlike the
+                // pre-existing Select label check's own TryGetValue-and-skip shape, this
+                // is a deliberately stricter default for a brand-new check: it can never
+                // match a real (non-empty) source label, so it always surfaces as a
+                // mismatch rather than silently passing.
+                var sourceLabels = CustomFieldOptionsParser.ParseOptions(source.ValueText);
+                var childLabels = children
+                    .Select(c => targetOptionLabels.TryGetValue(c.FieldOptionId, out var label) ? label : string.Empty)
+                    .ToArray();
+
+                if (!childLabels.SequenceEqual(sourceLabels, StringComparer.Ordinal))
+                {
+                    multiSelectChildLabelMismatches.Add(source.Id);
+                }
             }
 
             if (!isSelect || string.IsNullOrWhiteSpace(source.ValueText))
@@ -348,6 +490,18 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
         // drift from this count alone.)
         if (labelMismatches.Count > 0)
             blockingReasons.Add($"{labelMismatches.Count} label round-trip mismatch(es).");
+        // Wave 3.1 Task 9 (ruling R4, Gap B): both new MultiSelect child-row checks
+        // gate, following the exact same fix-round-2/R3 precedent that promoted
+        // LabelRoundTripMismatches above from a measured figure to a blocking
+        // condition. Neither is a "measured baseline" the way ValueOptionIdNonNullRate
+        // is (D15) -- both are genuine drift counts with no architecturally-expected
+        // non-zero floor, so leaving either ungated at the last gate before an
+        // irreversible drop would recreate the exact false-green shape this report has
+        // already been fixed for twice.
+        if (multiSelectChildLabelMismatches.Count > 0)
+            blockingReasons.Add($"{multiSelectChildLabelMismatches.Count} MultiSelect child-row label mismatch(es).");
+        if (multiSelectChildTenantMismatches.Count > 0)
+            blockingReasons.Add($"{multiSelectChildTenantMismatches.Count} MultiSelect child-row tenant mismatch(es).");
 
         var verdict =
             !isScoped ? DropReadinessVerdict.NotAssessable
@@ -382,6 +536,10 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
             ScalarMismatchSourceIds: scalarMismatches,
             JoinKeyMismatches: joinKeyMismatches.Count,
             JoinKeyMismatchSourceIds: joinKeyMismatches,
+            MultiSelectChildLabelMismatches: multiSelectChildLabelMismatches.Count,
+            MultiSelectChildLabelMismatchSourceIds: multiSelectChildLabelMismatches,
+            MultiSelectChildTenantMismatches: multiSelectChildTenantMismatches.Count,
+            MultiSelectChildTenantMismatchSourceIds: multiSelectChildTenantMismatches,
             Verdict: verdict,
             BlockingReasons: blockingReasons);
     }

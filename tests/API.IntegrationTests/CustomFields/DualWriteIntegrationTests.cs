@@ -443,6 +443,7 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
             new EntityFieldValueRepository(context),
             new FieldOptionRepository(context),
             new FieldVersionRepository(context),
+            new EntityFieldValueOptionRepository(context),
             BuildValueTypeHandlerRegistry(),
             new FakeEntityTypeRegistry(),
             new PassthroughLocalizer());

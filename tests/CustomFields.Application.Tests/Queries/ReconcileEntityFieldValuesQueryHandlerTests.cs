@@ -29,6 +29,7 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
     private readonly IEntityFieldValueRepository _entityFieldValues = Substitute.For<IEntityFieldValueRepository>();
     private readonly IFieldOptionRepository _fieldOptions = Substitute.For<IFieldOptionRepository>();
     private readonly IFieldVersionRepository _fieldVersions = Substitute.For<IFieldVersionRepository>();
+    private readonly IEntityFieldValueOptionRepository _entityFieldValueOptions = Substitute.For<IEntityFieldValueOptionRepository>();
     private readonly IEntityTypeRegistry _entityTypes = Substitute.For<IEntityTypeRegistry>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
 
@@ -37,6 +38,10 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
     // FieldDefinitionBundleBuilderTests already use -- mocking
     // _registry.OwnsOptions(...) would just re-assert "the handler calls what I
     // told it to call" and defeat the point of this rewire's own test coverage.
+    // Wave 3.1 Task 9: MultiSelectValueTypeHandler added so isSelect's real,
+    // production behaviour for a MultiSelect row (HasOptions: true, Task 8) is
+    // exercised here too, not just isMultiSelect's own independent
+    // valueType == CustomFieldValueType.MultiSelect check.
     private readonly IValueTypeHandlerRegistry _registry = new ValueTypeHandlerRegistry(
         new IValueTypeHandler[]
         {
@@ -45,6 +50,7 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
             new BooleanValueTypeHandler(Substitute.For<ILocalizer>()),
             new DateValueTypeHandler(Substitute.For<ILocalizer>()),
             new SelectValueTypeHandler(Substitute.For<ILocalizer>()),
+            new MultiSelectValueTypeHandler(Substitute.For<ILocalizer>()),
         });
 
     private readonly ReconcileEntityFieldValuesQueryHandler _handler;
@@ -52,7 +58,8 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
     public ReconcileEntityFieldValuesQueryHandlerTests()
     {
         _handler = new ReconcileEntityFieldValuesQueryHandler(
-            _customFieldValues, _entityFieldValues, _fieldOptions, _fieldVersions, _registry, _entityTypes, _l);
+            _customFieldValues, _entityFieldValues, _fieldOptions, _fieldVersions, _entityFieldValueOptions,
+            _registry, _entityTypes, _l);
 
         // Safe empty defaults so a test that only cares about one side of the
         // comparison doesn't have to wire up every repository explicitly.
@@ -62,6 +69,8 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
             .Returns(new TestAsyncEnumerable<EntityFieldValue>(new List<EntityFieldValue>()));
         _fieldOptions.AsNoTrackingIgnoreFilters()
             .Returns(new TestAsyncEnumerable<FieldOption>(new List<FieldOption>()));
+        _entityFieldValueOptions.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<EntityFieldValueOption>(new List<EntityFieldValueOption>()));
         _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new List<FieldVersion>());
     }
@@ -73,7 +82,10 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         string entityTypeKey = "party.person",
         decimal? valueNumber = null,
         bool? valueBoolean = null,
-        DateTime? valueDate = null) =>
+        DateTime? valueDate = null,
+        DateOnly? valueDateOnly = null,
+        string? valueTimeZoneId = null,
+        string? valueLongText = null) =>
         new()
         {
             Id = id,
@@ -84,6 +96,9 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
             ValueNumber = valueNumber,
             ValueBoolean = valueBoolean,
             ValueDate = valueDate,
+            ValueDateOnly = valueDateOnly,
+            ValueTimeZoneId = valueTimeZoneId,
+            ValueLongText = valueLongText,
         };
 
     private static EntityFieldValue TargetValue(
@@ -95,7 +110,10 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         string entityTypeKey = "party.person",
         decimal? valueNumber = null,
         bool? valueBoolean = null,
-        DateTime? valueDate = null) =>
+        DateTime? valueDate = null,
+        DateOnly? valueDateOnly = null,
+        string? valueTimeZoneId = null,
+        string? valueLongText = null) =>
         new()
         {
             Id = id,
@@ -108,6 +126,9 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
             ValueNumber = valueNumber,
             ValueBoolean = valueBoolean,
             ValueDate = valueDate,
+            ValueDateOnly = valueDateOnly,
+            ValueTimeZoneId = valueTimeZoneId,
+            ValueLongText = valueLongText,
         };
 
     private static FieldVersion Version(
@@ -127,6 +148,25 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
             FieldVersionId = versionId,
             Key = "opt",
             LabelEn = labelEn,
+        };
+
+    // Wave 3.1 Task 9: one EntityFieldValueOption child row. tenantId defaults to
+    // the SAME value as the parent in every test that doesn't specifically probe
+    // the tenant-mirror check, via the caller passing target.TenantId explicitly --
+    // there is no implicit "inherit from parent" here, matching the entity's own
+    // doc comment ("mirrors the parent... written from the parent, never
+    // independently") being a WRITE-time guarantee the reconciliation check exists
+    // specifically to verify, not something this test helper should silently
+    // enforce for it.
+    private static EntityFieldValueOption ChildOption(
+        Guid entityFieldValueId, Guid fieldOptionId, int sortOrder, Guid? tenantId) =>
+        new()
+        {
+            EntityFieldValueId = entityFieldValueId,
+            FieldOptionId = fieldOptionId,
+            SortOrder = sortOrder,
+            TenantId = tenantId,
+            OptionLabelSnapshot = "snapshot",
         };
 
     [Fact]
@@ -1087,5 +1127,429 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         result.Value.LabelRoundTripMismatches.Should().Be(1);
         result.Value.Verdict.Should().Be(DropReadinessVerdict.Blocked);
         result.Value.BlockingReasons.Should().Contain(r => r.Contains("label", StringComparison.OrdinalIgnoreCase));
+    }
+
+    // --- Wave 3.1 Task 9 (ruling R4): Gap A -- scalarsMatch widened to all 7 ---
+    // columns (ValueDateOnly/ValueTimeZoneId/ValueLongText added, R6/R7/R8) -----
+
+    [Fact]
+    public async Task Handle_ShouldReportScalarMismatch_WhenValueDateOnlyDiffersBetweenShapes()
+    {
+        var definitionId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        var valueId = Guid.NewGuid();
+
+        var source = SourceValue(valueId, definitionId, valueDateOnly: new DateOnly(2026, 1, 1));
+        var target = TargetValue(valueId, definitionId, versionId, valueDateOnly: new DateOnly(2026, 1, 2));
+
+        _customFieldValues.AsNoTrackingIgnoreFilters().Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
+        _entityFieldValues.AsNoTrackingIgnoreFilters().Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion> { Version(versionId, definitionId, CustomFieldValueType.Date) });
+
+        var result = await _handler.Handle(new ReconcileEntityFieldValuesQuery(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.ScalarMismatches.Should().Be(1);
+        result.Value.ScalarMismatchSourceIds.Should().ContainSingle().Which.Should().Be(valueId);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReportScalarMismatch_WhenValueTimeZoneIdDiffersBetweenShapes()
+    {
+        var definitionId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        var valueId = Guid.NewGuid();
+        var instant = new DateTime(2026, 1, 1, 10, 0, 0, DateTimeKind.Utc);
+
+        var source = SourceValue(valueId, definitionId, valueDate: instant, valueTimeZoneId: "Africa/Cairo");
+        var target = TargetValue(valueId, definitionId, versionId, valueDate: instant, valueTimeZoneId: "America/New_York");
+
+        _customFieldValues.AsNoTrackingIgnoreFilters().Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
+        _entityFieldValues.AsNoTrackingIgnoreFilters().Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion> { Version(versionId, definitionId, CustomFieldValueType.DateTime) });
+
+        var result = await _handler.Handle(new ReconcileEntityFieldValuesQuery(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.ScalarMismatches.Should().Be(1);
+        result.Value.ScalarMismatchSourceIds.Should().ContainSingle().Which.Should().Be(valueId);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReportScalarMismatch_WhenValueLongTextDiffersBetweenShapes()
+    {
+        var definitionId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        var valueId = Guid.NewGuid();
+
+        var source = SourceValue(valueId, definitionId, valueLongText: "the original long text");
+        var target = TargetValue(valueId, definitionId, versionId, valueLongText: "a drifted long text");
+
+        _customFieldValues.AsNoTrackingIgnoreFilters().Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
+        _entityFieldValues.AsNoTrackingIgnoreFilters().Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion> { Version(versionId, definitionId, CustomFieldValueType.LongText) });
+
+        var result = await _handler.Handle(new ReconcileEntityFieldValuesQuery(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.ScalarMismatches.Should().Be(1);
+        result.Value.ScalarMismatchSourceIds.Should().ContainSingle().Which.Should().Be(valueId);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReportNoScalarMismatch_WhenDateTimeAndLongTextValuesGenuinelyMatchAcrossShapes()
+    {
+        // Positive control for the widened comparison: genuinely-equal values on
+        // all 3 new columns must NOT be flagged, the same way the pre-existing
+        // Handle_ShouldReportNoScalarMismatch_WhenAllValueTypesMatchAcrossShapes
+        // test proves for the original 4.
+        var definitionId = Guid.NewGuid();
+        var dateTimeVersionId = Guid.NewGuid();
+        var longTextVersionId = Guid.NewGuid();
+        var dateTimeId = Guid.NewGuid();
+        var longTextId = Guid.NewGuid();
+        var instant = new DateTime(2026, 3, 1, 8, 30, 0, DateTimeKind.Utc);
+
+        var sources = new List<CustomFieldValue>
+        {
+            SourceValue(dateTimeId, definitionId, valueDate: instant, valueTimeZoneId: "Africa/Cairo"),
+            SourceValue(longTextId, definitionId, valueLongText: "identical long text"),
+        };
+        var targets = new List<EntityFieldValue>
+        {
+            TargetValue(dateTimeId, definitionId, dateTimeVersionId, valueDate: instant, valueTimeZoneId: "Africa/Cairo"),
+            TargetValue(longTextId, definitionId, longTextVersionId, valueLongText: "identical long text"),
+        };
+
+        _customFieldValues.AsNoTrackingIgnoreFilters().Returns(new TestAsyncEnumerable<CustomFieldValue>(sources));
+        _entityFieldValues.AsNoTrackingIgnoreFilters().Returns(new TestAsyncEnumerable<EntityFieldValue>(targets));
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion>
+            {
+                Version(dateTimeVersionId, definitionId, CustomFieldValueType.DateTime),
+                Version(longTextVersionId, definitionId, CustomFieldValueType.LongText),
+            });
+
+        var result = await _handler.Handle(new ReconcileEntityFieldValuesQuery(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.ScalarMismatches.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReportNoScalarMismatch_ForAnUnmigratedDateRow_WhenBothShapesShareNullValueDateOnlyAndMatchingValueDateResidue()
+    {
+        // The Date transition-window decision (Task 6, ruling R6), pinned: an
+        // existing Date row that the separate, re-runnable data-move command has
+        // not reached yet has ValueDateOnly null and ValueDate populated on BOTH
+        // tables -- dual-write always writes both tables identically -- so this is
+        // the expected transitional state, NOT drift, and must not block. A
+        // regression that instead flagged "ValueDateOnly is null" as its own
+        // per-side failure (rather than a genuine cross-table `==` comparison)
+        // would report a mismatch here and Block the verdict on virtually every
+        // Date row in every environment.
+        var definitionId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        var valueId = Guid.NewGuid();
+        var residue = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
+        var source = SourceValue(valueId, definitionId, valueDate: residue, valueDateOnly: null);
+        var target = TargetValue(valueId, definitionId, versionId, valueDate: residue, valueDateOnly: null);
+
+        _customFieldValues.AsNoTrackingIgnoreFilters().Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
+        _entityFieldValues.AsNoTrackingIgnoreFilters().Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion> { Version(versionId, definitionId, CustomFieldValueType.Date) });
+
+        var result = await _handler.Handle(new ReconcileEntityFieldValuesQuery(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.ScalarMismatches.Should().Be(0);
+        result.Value.ScalarMismatchSourceIds.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReportScalarMismatch_ForADateRow_WhenTheDataMoveCommandHasConvertedOnlyOneShape()
+    {
+        // Contrast case for the test above: the ONE real risk window R6/Task 6
+        // names -- the data-move command processes CustomFieldValue and
+        // EntityFieldValue as two independent passes within a single run, so a
+        // report pulled mid-run (or against a permanently-failed partial run) can
+        // observe one table converted and the other not. That is a genuine
+        // cross-table difference and must be caught, not waved through as
+        // "transitional" -- the transitional-state exemption only covers the
+        // SYMMETRIC (both-null) case pinned above.
+        var definitionId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        var valueId = Guid.NewGuid();
+        var residue = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
+        // Source not yet moved; target already converted by an in-flight run.
+        var source = SourceValue(valueId, definitionId, valueDate: residue, valueDateOnly: null);
+        var target = TargetValue(valueId, definitionId, versionId, valueDate: residue, valueDateOnly: new DateOnly(2026, 1, 1));
+
+        _customFieldValues.AsNoTrackingIgnoreFilters().Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
+        _entityFieldValues.AsNoTrackingIgnoreFilters().Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion> { Version(versionId, definitionId, CustomFieldValueType.Date) });
+
+        var result = await _handler.Handle(new ReconcileEntityFieldValuesQuery(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.ScalarMismatches.Should().Be(1);
+        result.Value.ScalarMismatchSourceIds.Should().ContainSingle().Which.Should().Be(valueId);
+    }
+
+    // --- Wave 3.1 Task 9 (ruling R4): Gap B -- MultiSelect child-row coverage ---
+
+    [Fact]
+    public async Task Handle_ShouldReportMultiSelectChildLabelMismatch_WhenAChildRowIsMissingForASelectedLabel()
+    {
+        var definitionId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        var valueId = Guid.NewGuid();
+        var redOptionId = Guid.NewGuid();
+        var blueOptionId = Guid.NewGuid();
+
+        var source = SourceValue(valueId, definitionId, valueText: "Red\nBlue");
+        var target = TargetValue(valueId, definitionId, versionId, valueText: "Red\nBlue");
+        // The dual-write lost "Blue" -- only the "Red" child row was created.
+        var childRed = ChildOption(valueId, redOptionId, sortOrder: 0, tenantId: target.TenantId);
+
+        _customFieldValues.AsNoTrackingIgnoreFilters().Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
+        _entityFieldValues.AsNoTrackingIgnoreFilters().Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
+        _entityFieldValueOptions.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<EntityFieldValueOption>(new[] { childRed }));
+        _fieldOptions.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<FieldOption>(new[]
+            {
+                Option(redOptionId, versionId, "Red"),
+                Option(blueOptionId, versionId, "Blue"),
+            }));
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion> { Version(versionId, definitionId, CustomFieldValueType.MultiSelect) });
+
+        var result = await _handler.Handle(new ReconcileEntityFieldValuesQuery(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.MultiSelectChildLabelMismatches.Should().Be(1);
+        result.Value.MultiSelectChildLabelMismatchSourceIds.Should().ContainSingle().Which.Should().Be(valueId);
+        result.Value.MultiSelectChildTenantMismatches.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReportNoMultiSelectChildLabelMismatch_WhenChildRowsExactlyMatchSourceValueTextInOrder()
+    {
+        var definitionId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        var valueId = Guid.NewGuid();
+        var redOptionId = Guid.NewGuid();
+        var blueOptionId = Guid.NewGuid();
+
+        var source = SourceValue(valueId, definitionId, valueText: "Red\nBlue");
+        var target = TargetValue(valueId, definitionId, versionId, valueText: "Red\nBlue");
+        var childRed = ChildOption(valueId, redOptionId, sortOrder: 0, tenantId: target.TenantId);
+        var childBlue = ChildOption(valueId, blueOptionId, sortOrder: 1, tenantId: target.TenantId);
+
+        _customFieldValues.AsNoTrackingIgnoreFilters().Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
+        _entityFieldValues.AsNoTrackingIgnoreFilters().Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
+        _entityFieldValueOptions.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<EntityFieldValueOption>(new[] { childRed, childBlue }));
+        _fieldOptions.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<FieldOption>(new[]
+            {
+                Option(redOptionId, versionId, "Red"),
+                Option(blueOptionId, versionId, "Blue"),
+            }));
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion> { Version(versionId, definitionId, CustomFieldValueType.MultiSelect) });
+
+        var result = await _handler.Handle(new ReconcileEntityFieldValuesQuery(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.MultiSelectChildLabelMismatches.Should().Be(0);
+        result.Value.MultiSelectChildTenantMismatches.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReportMultiSelectChildLabelMismatch_WhenChildRowOrderDiffersFromSourceValueTextOrder()
+    {
+        // Same SET of options as the source ValueText, wrong ORDER -- R5 requires
+        // byte-identical serialisation order, so a reorder between the child rows
+        // and ValueText is real drift, not noise a set-based comparison would miss.
+        var definitionId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        var valueId = Guid.NewGuid();
+        var redOptionId = Guid.NewGuid();
+        var blueOptionId = Guid.NewGuid();
+
+        var source = SourceValue(valueId, definitionId, valueText: "Red\nBlue");
+        var target = TargetValue(valueId, definitionId, versionId, valueText: "Red\nBlue");
+        // Child rows carry Blue first, Red second -- the reverse of ValueText's order.
+        var childBlue = ChildOption(valueId, blueOptionId, sortOrder: 0, tenantId: target.TenantId);
+        var childRed = ChildOption(valueId, redOptionId, sortOrder: 1, tenantId: target.TenantId);
+
+        _customFieldValues.AsNoTrackingIgnoreFilters().Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
+        _entityFieldValues.AsNoTrackingIgnoreFilters().Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
+        _entityFieldValueOptions.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<EntityFieldValueOption>(new[] { childBlue, childRed }));
+        _fieldOptions.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<FieldOption>(new[]
+            {
+                Option(redOptionId, versionId, "Red"),
+                Option(blueOptionId, versionId, "Blue"),
+            }));
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion> { Version(versionId, definitionId, CustomFieldValueType.MultiSelect) });
+
+        var result = await _handler.Handle(new ReconcileEntityFieldValuesQuery(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.MultiSelectChildLabelMismatches.Should().Be(1);
+        result.Value.MultiSelectChildLabelMismatchSourceIds.Should().ContainSingle().Which.Should().Be(valueId);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReportMultiSelectChildTenantMismatch_WhenAChildRowsTenantIdDriftsFromItsParent()
+    {
+        var definitionId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        var valueId = Guid.NewGuid();
+        var redOptionId = Guid.NewGuid();
+        var blueOptionId = Guid.NewGuid();
+        var parentTenantId = Guid.NewGuid();
+        var driftedTenantId = Guid.NewGuid();
+
+        var source = SourceValue(valueId, definitionId, valueText: "Red\nBlue");
+        var target = TargetValue(valueId, definitionId, versionId, valueText: "Red\nBlue");
+        target.TenantId = parentTenantId;
+        // The label/order round-trip is otherwise perfect -- only the child row's
+        // OWN TenantId has drifted from its parent's, closing the gap R1 names.
+        var childRed = ChildOption(valueId, redOptionId, sortOrder: 0, tenantId: driftedTenantId);
+        var childBlue = ChildOption(valueId, blueOptionId, sortOrder: 1, tenantId: parentTenantId);
+
+        _customFieldValues.AsNoTrackingIgnoreFilters().Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
+        _entityFieldValues.AsNoTrackingIgnoreFilters().Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
+        _entityFieldValueOptions.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<EntityFieldValueOption>(new[] { childRed, childBlue }));
+        _fieldOptions.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<FieldOption>(new[]
+            {
+                Option(redOptionId, versionId, "Red"),
+                Option(blueOptionId, versionId, "Blue"),
+            }));
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion> { Version(versionId, definitionId, CustomFieldValueType.MultiSelect) });
+
+        var result = await _handler.Handle(new ReconcileEntityFieldValuesQuery(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.MultiSelectChildTenantMismatches.Should().Be(1);
+        result.Value.MultiSelectChildTenantMismatchSourceIds.Should().ContainSingle().Which.Should().Be(valueId);
+        // Isolates the tenant-mirror check as the sole cause -- the label/order
+        // round-trip itself is unaffected by a child row's TenantId.
+        result.Value.MultiSelectChildLabelMismatches.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Verdict_IsBlocked_WhenMultiSelectChildLabelMismatchExists_EvenThoughEveryOtherConditionPasses()
+    {
+        const string entityTypeKey = "party.person";
+        _entityTypes.Get(entityTypeKey)
+            .Returns(new EntityTypeItem(entityTypeKey, "Party", "Person", "شخص", "party-people"));
+
+        var tenantId = Guid.NewGuid();
+        var definitionId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        var valueId = Guid.NewGuid();
+        var ownerEntityId = Guid.NewGuid();
+        var redOptionId = Guid.NewGuid();
+        var blueOptionId = Guid.NewGuid();
+
+        var source = SourceValue(valueId, definitionId, valueText: "Red\nBlue", entityTypeKey: entityTypeKey);
+        source.TenantId = tenantId;
+        source.OwnerEntityId = ownerEntityId;
+        var target = TargetValue(valueId, definitionId, versionId, valueText: "Red\nBlue", entityTypeKey: entityTypeKey);
+        target.TenantId = tenantId;
+        target.OwnerEntityId = ownerEntityId;
+        // "Blue" lost from the child table even though ValueText still carries it.
+        var childRed = ChildOption(valueId, redOptionId, sortOrder: 0, tenantId: tenantId);
+
+        _customFieldValues.AsNoTrackingIgnoreFilters().Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
+        _entityFieldValues.AsNoTrackingIgnoreFilters().Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
+        _entityFieldValueOptions.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<EntityFieldValueOption>(new[] { childRed }));
+        _fieldOptions.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<FieldOption>(new[]
+            {
+                Option(redOptionId, versionId, "Red"),
+                Option(blueOptionId, versionId, "Blue"),
+            }));
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion> { Version(versionId, definitionId, CustomFieldValueType.MultiSelect) });
+
+        var result = await _handler.Handle(
+            new ReconcileEntityFieldValuesQuery(EntityTypeKey: entityTypeKey, TenantId: tenantId), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        // Every OTHER condition genuinely clean (ValueText matches on both sides,
+        // so RowSetParity/ScalarMismatches/JoinKeyMismatches all pass) -- isolates
+        // the child-row label check as the sole cause of the non-Clean verdict.
+        result.Value.RowSetParity.Should().BeTrue();
+        result.Value.ScalarMismatches.Should().Be(0);
+        result.Value.SourceValuesExcludedNoDefinitionTwin.Should().Be(0);
+        result.Value.JoinKeyMismatches.Should().Be(0);
+        result.Value.MultiSelectChildLabelMismatches.Should().Be(1);
+        result.Value.Verdict.Should().Be(DropReadinessVerdict.Blocked);
+        result.Value.BlockingReasons.Should().Contain(r => r.Contains("MultiSelect", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task Verdict_IsBlocked_WhenMultiSelectChildTenantMismatchExists_EvenThoughEveryOtherConditionPasses()
+    {
+        const string entityTypeKey = "party.person";
+        _entityTypes.Get(entityTypeKey)
+            .Returns(new EntityTypeItem(entityTypeKey, "Party", "Person", "شخص", "party-people"));
+
+        var tenantId = Guid.NewGuid();
+        var driftedTenantId = Guid.NewGuid();
+        var definitionId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        var valueId = Guid.NewGuid();
+        var ownerEntityId = Guid.NewGuid();
+        var redOptionId = Guid.NewGuid();
+
+        var source = SourceValue(valueId, definitionId, valueText: "Red", entityTypeKey: entityTypeKey);
+        source.TenantId = tenantId;
+        source.OwnerEntityId = ownerEntityId;
+        var target = TargetValue(valueId, definitionId, versionId, valueText: "Red", entityTypeKey: entityTypeKey);
+        target.TenantId = tenantId;
+        target.OwnerEntityId = ownerEntityId;
+        var childRed = ChildOption(valueId, redOptionId, sortOrder: 0, tenantId: driftedTenantId);
+
+        _customFieldValues.AsNoTrackingIgnoreFilters().Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
+        _entityFieldValues.AsNoTrackingIgnoreFilters().Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
+        _entityFieldValueOptions.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<EntityFieldValueOption>(new[] { childRed }));
+        _fieldOptions.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<FieldOption>(new[] { Option(redOptionId, versionId, "Red") }));
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion> { Version(versionId, definitionId, CustomFieldValueType.MultiSelect) });
+
+        var result = await _handler.Handle(
+            new ReconcileEntityFieldValuesQuery(EntityTypeKey: entityTypeKey, TenantId: tenantId), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.RowSetParity.Should().BeTrue();
+        result.Value.ScalarMismatches.Should().Be(0);
+        result.Value.SourceValuesExcludedNoDefinitionTwin.Should().Be(0);
+        result.Value.JoinKeyMismatches.Should().Be(0);
+        result.Value.MultiSelectChildLabelMismatches.Should().Be(0);
+        result.Value.MultiSelectChildTenantMismatches.Should().Be(1);
+        result.Value.Verdict.Should().Be(DropReadinessVerdict.Blocked);
+        result.Value.BlockingReasons.Should().Contain(r => r.Contains("tenant", StringComparison.OrdinalIgnoreCase));
     }
 }

@@ -45,6 +45,17 @@ namespace CustomFields.Application.Queries;
 /// one tenant's readiness. Omitted/null preserves the exact prior (global)
 /// behavior; no existing caller is affected.
 /// </para>
+///
+/// <para>
+/// Wave 3.1 Task 9 (ruling R4, closing two gaps Wave 3.1 Tasks 6/7/8 flagged in
+/// their own reports): the scalar-equality shadow-diff described above widens
+/// from 4 columns to all 7 (adding <c>ValueDateOnly</c>, <c>ValueTimeZoneId</c>,
+/// <c>ValueLongText</c> -- Wave 3.1's new columns, R6/R7/R8), and the report
+/// gains a second axis entirely: MultiSelect's child rows
+/// (<c>EntityFieldValueOption</c>, Wave 3.1 Task 3/8, R1/R5) were invisible to
+/// every prior check, which compared parent rows only. See the handler for the
+/// full reasoning on both.
+/// </para>
 /// </summary>
 public sealed record ReconcileEntityFieldValuesQuery(string? EntityTypeKey = null, Guid? TenantId = null)
     : IQuery<Result<ReconciliationReport>>;
@@ -96,12 +107,38 @@ public sealed record ReconciliationReport(
     IReadOnlyList<Guid> ScalarMismatchSourceIds,
     int JoinKeyMismatches,
     IReadOnlyList<Guid> JoinKeyMismatchSourceIds,
+    // Wave 3.1 Task 9 (ruling R4): MultiSelect's child rows
+    // (EntityFieldValueOption) are the truth for a MultiSelect value (R5) --
+    // the parent row's ValueText is only the parity carrier. This is the
+    // ordered label sequence the child rows resolve to (via the same
+    // FieldOption.LabelEn lookup the pre-existing Select label check already
+    // uses) compared against the source CustomFieldValue.ValueText, split on
+    // R5's delimiter. A mismatch here means the parent-row checks above
+    // (RowSetParity, ScalarMismatches) can be perfectly green while a
+    // MultiSelect value actually lost, gained, or reordered a selection in the
+    // dual-write -- exactly the false-green gap Task 8's report flagged.
+    int MultiSelectChildLabelMismatches,
+    IReadOnlyList<Guid> MultiSelectChildLabelMismatchSourceIds,
+    // Wave 3.1 Task 9 (ruling R4, closing the gap R1 names): every
+    // EntityFieldValueOption.TenantId must mirror its parent EntityFieldValue's
+    // TenantId exactly -- BaseDbContext.ApplyTenantFilters finds its filter
+    // target by reflection on a property literally named "TenantId", so a
+    // drifted child TenantId is a silent cross-tenant visibility bug (the
+    // option becomes invisible while its parent is visible, or vice versa),
+    // not merely stale data. Reported as its own category, separate from the
+    // label check above, because the two are orthogonal failure classes (a
+    // label mismatch says the SET of selections drifted; a tenant mismatch
+    // says a correctly-selected option is invisible to the wrong tenant scope)
+    // and an operator needs to know which one they're looking at.
+    int MultiSelectChildTenantMismatches,
+    IReadOnlyList<Guid> MultiSelectChildTenantMismatchSourceIds,
     // Wave 1 Step 1.3 closure (Task 4): the interpretation layer over the gated
-    // conditions above (five as of fix round 3: RowSetParity, ScalarMismatches,
-    // SourceValuesExcludedNoDefinitionTwin, JoinKeyMismatches, and
-    // LabelRoundTripMismatches -- ValueOptionIdNonNullRate deliberately stays
-    // ungated, ruling D15). Clean is a statement about THIS SCOPE ONLY -- it is
-    // never a system-wide green light, and an unscoped or empty report can
+    // conditions above (seven as of Wave 3.1 Task 9: RowSetParity,
+    // ScalarMismatches, SourceValuesExcludedNoDefinitionTwin, JoinKeyMismatches,
+    // LabelRoundTripMismatches, MultiSelectChildLabelMismatches, and
+    // MultiSelectChildTenantMismatches -- ValueOptionIdNonNullRate deliberately
+    // stays ungated, ruling D15). Clean is a statement about THIS SCOPE ONLY --
+    // it is never a system-wide green light, and an unscoped or empty report can
     // never produce it (see DropReadinessVerdict's own doc comment and R3 in
     // reports/SCRIPE_CustomFields_Wave1_Closure_Feasibility_Ruling.md).
     DropReadinessVerdict Verdict,
