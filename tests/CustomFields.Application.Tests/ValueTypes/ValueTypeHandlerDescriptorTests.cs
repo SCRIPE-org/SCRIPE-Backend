@@ -46,22 +46,35 @@ namespace CustomFields.Application.Tests.ValueTypes;
 /// 3.1 shipped DateTime (<c>HasPlaceholder: false</c>, not Boolean/Date) or
 /// MultiSelect (<c>HasOptions: true</c>, not Select), because both formulas
 /// hardcode an exhaustive exception list by enum identity rather than by any
-/// independently-verifiable capability. Both are rewritten below:
-/// <see cref="Descriptor_HasOptions_ShouldAgreeWith_SelectOptionsOwnership_ForEveryHandler"/>
-/// ties the presentation Descriptor to <see cref="SelectOptionsOwnership.OwnsOptions"/>
-/// -- the REAL persistence-time enforcement rule, a genuinely independent
-/// production capability signal, not a hardcoded type name in this test
-/// (exactly what <see cref="ValueTypeDescriptor"/>'s own doc comment on
-/// <c>HasOptions</c> already calls for: "Both must agree per type ...
-/// neither is implemented in terms of the other"). HasPlaceholder has no
-/// equivalent independent backend signal anywhere in this module (it is
-/// pure UI-presentation data -- the only other mirror of it,
-/// NO_PLACEHOLDER_VALUE_TYPES, lives in the frontend registry, unreachable
-/// from here), so <see cref="ExpectedHasPlaceholder"/> stays hand-authored
-/// ground truth -- but is now checked for completeness against the enum
-/// FIRST, so a forgotten entry fails by naming the missing member instead of
-/// silently computing the wrong default the old exclusion formula would
-/// have produced.
+/// independently-verifiable capability. Both are rewritten below as
+/// hand-authored expectation tables checked for completeness against the
+/// enum FIRST, so a forgotten entry fails by naming the missing member
+/// instead of silently computing the wrong default the old exclusion
+/// formula would have produced:
+/// <see cref="Descriptor_HasOptions_ShouldMatchTheRecordedExpectation_ForEveryEnumMember"/>
+/// checks <see cref="ExpectedHasOptions"/>, and
+/// <see cref="Descriptor_HasPlaceholder_ShouldMatchTheRecordedExpectation_ForEveryEnumMember"/>
+/// checks <see cref="ExpectedHasPlaceholder"/>.
+///
+/// HasOptions originally (Task 1) compared the presentation Descriptor
+/// against <see cref="SelectOptionsOwnership.OwnsOptions"/> -- at the time a
+/// genuinely independent persistence-time signal, since <c>OwnsOptions</c>
+/// was <c>handler is SelectValueTypeHandler</c>, a concrete-class identity
+/// check unrelated to the Descriptor. Wave 3.1 Task 4 (ruling R9.5)
+/// correctly replaced that concrete-class check with
+/// <c>handler?.Descriptor.HasOptions == true</c> -- the right design, since
+/// a future options-owning type now only has to declare
+/// <c>HasOptions: true</c> on its own Descriptor to be recognized, with no
+/// edit needed in <c>SelectOptionsOwnership</c>. That change, however, made
+/// <c>OwnsOptions</c> derive directly FROM the Descriptor it was being
+/// compared against, so the Task 1 comparison degenerated into
+/// <c>Descriptor.HasOptions == Descriptor.HasOptions</c> -- true by
+/// construction, unable to fail for any handler resolved from this file's
+/// real DI container. HasOptions is therefore now in exactly the position
+/// HasPlaceholder was already in: it has no independent backend signal to
+/// check itself against, so <see cref="ExpectedHasOptions"/> is
+/// deliberately hand-authored ground truth, same as
+/// <see cref="ExpectedHasPlaceholder"/>, and for the same reason.
 /// </summary>
 public sealed class ValueTypeHandlerDescriptorTests
 {
@@ -113,6 +126,35 @@ public sealed class ValueTypeHandlerDescriptorTests
         {
             [CustomFieldValueType.Text] = true,
             [CustomFieldValueType.Number] = true,
+            [CustomFieldValueType.Boolean] = false,
+            [CustomFieldValueType.Date] = false,
+            [CustomFieldValueType.Select] = true,
+        };
+
+    /// <summary>
+    /// Ground truth for HasOptions, per value type. Wave 3.1 Task 4 (ruling
+    /// R9.5) rewrote <see cref="SelectOptionsOwnership.OwnsOptions"/> to
+    /// derive directly from <c>handler.Descriptor.HasOptions</c> --
+    /// <c>registry.TryGet(type, out var handler) &amp;&amp;
+    /// handler?.Descriptor.HasOptions == true</c> -- instead of the
+    /// concrete-class identity check (<c>handler is
+    /// SelectValueTypeHandler</c>) it replaced. That was the correct design
+    /// change (a future options-owning type only has to declare
+    /// <c>HasOptions: true</c> on its own Descriptor, recognized here
+    /// automatically), but it means HasOptions no longer has an independent
+    /// backend signal to compare itself against: OwnsOptions IS
+    /// Descriptor.HasOptions now, by construction, for any handler resolved
+    /// from the same container. HasOptions is therefore in exactly the
+    /// position <see cref="ExpectedHasPlaceholder"/> is already in --
+    /// hand-authored ground truth, checked for completeness against the enum
+    /// FIRST so a forgotten entry fails by naming the missing member, not by
+    /// silently comparing a value to itself.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<CustomFieldValueType, bool> ExpectedHasOptions =
+        new Dictionary<CustomFieldValueType, bool>
+        {
+            [CustomFieldValueType.Text] = false,
+            [CustomFieldValueType.Number] = false,
             [CustomFieldValueType.Boolean] = false,
             [CustomFieldValueType.Date] = false,
             [CustomFieldValueType.Select] = true,
@@ -237,35 +279,41 @@ public sealed class ValueTypeHandlerDescriptorTests
     }
 
     /// <summary>
-    /// CAPABILITY-driven (R10), not identity-driven: ties the presentation
-    /// Descriptor's HasOptions to <see cref="SelectOptionsOwnership.OwnsOptions"/>
-    /// -- the real rule <c>ValidateOptionsOwnership</c> enforces at
-    /// definition-creation time -- resolved from the SAME real DI container
-    /// as <c>AllHandlers()</c>, instead of a hardcoded
-    /// <c>handler.Type == CustomFieldValueType.Select</c> comparison. The two
-    /// are deliberately maintained as separate implementations (see
-    /// ValueTypeDescriptor.HasOptions's own doc comment: "Both must agree
-    /// per type ... neither is implemented in terms of the other"), so
-    /// nothing else in the codebase would catch them silently disagreeing --
-    /// this is that check. Not vacuous: it fails for any handler whose
-    /// Descriptor claims an options-ownership capability the real
-    /// enforcement rule doesn't grant, or vice versa, regardless of which
-    /// CustomFieldValueType is involved.
+    /// CAPABILITY-driven (R10): completeness against the enum is checked
+    /// FIRST and independently (see <see cref="ExpectedHasOptions"/>'s own
+    /// doc comment), so a type with no recorded expectation fails by naming
+    /// the missing member. This replaces a prior version of this test that
+    /// compared <c>handler.Descriptor.HasOptions</c> against
+    /// <c>SelectOptionsOwnership.OwnsOptions</c> -- since Wave 3.1 Task 4,
+    /// <c>OwnsOptions</c> derives directly from
+    /// <c>handler.Descriptor.HasOptions</c> (see that method's own doc
+    /// comment), so that comparison had degenerated into
+    /// <c>Descriptor.HasOptions == Descriptor.HasOptions</c> and could not
+    /// fail for any handler resolved from this file's real DI container.
+    /// This table is the real check now: it fails for any handler whose
+    /// HasOptions doesn't match the deliberately-recorded expectation for
+    /// its type.
     /// </summary>
-    [Fact]
-    public void Descriptor_HasOptions_ShouldAgreeWith_SelectOptionsOwnership_ForEveryHandler()
+    [Theory]
+    [MemberData(nameof(AllValueTypes))]
+    public void Descriptor_HasOptions_ShouldMatchTheRecordedExpectation_ForEveryEnumMember(
+        CustomFieldValueType type)
     {
-        foreach (var handler in AllHandlers())
-        {
-            var ownsOptions = Registry.OwnsOptions(handler.Type);
+        ExpectedHasOptions.Should().ContainKey(
+            type,
+            $"CustomFieldValueType.{type} has no recorded HasOptions expectation in this test's " +
+            "ExpectedHasOptions table -- add one (see that field's own doc comment) before this type " +
+            "can ship");
 
-            handler.Descriptor.HasOptions.Should().Be(
-                ownsOptions,
-                $"{handler.Type}'s ValueTypeDescriptor.HasOptions must agree with " +
-                "SelectOptionsOwnership.OwnsOptions for the same type -- they are deliberately separate " +
-                "implementations of the same options-ownership fact, so a disagreement here is a real bug " +
-                "nothing else would catch");
-        }
+        var handler = AllHandlers().SingleOrDefault(h => h.Type == type);
+        handler.Should().NotBeNull(
+            $"CustomFieldValueType.{type} must have a registered handler (see " +
+            $"{nameof(Descriptor_ShouldHaveExactlyOneRegisteredHandler_PerEnumMember)}) before its " +
+            "HasOptions can be checked");
+
+        handler!.Descriptor.HasOptions.Should().Be(
+            ExpectedHasOptions[type],
+            $"{type}'s ValueTypeDescriptor.HasOptions must match this test's recorded expectation");
     }
 
     /// <summary>

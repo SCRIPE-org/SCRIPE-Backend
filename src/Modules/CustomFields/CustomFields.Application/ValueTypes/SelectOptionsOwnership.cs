@@ -69,15 +69,18 @@ public static class SelectOptionsOwnership
     /// CustomField.Options shape, not FieldOption/FieldVersion.ConfigJson),
     /// and will extend to MultiSelect the moment Task 8 registers its
     /// handler with `HasOptions: true` -- no edit required in this file.
-    /// This is also what ties ValueTypeDescriptor.HasOptions (the
-    /// presentation-side fact) to this method (the persistence-side
-    /// enforcement) into one real implementation instead of two
-    /// independently-hand-maintained facts that could silently disagree --
-    /// see ValueTypeDescriptor.HasOptions's own doc comment ("both must
-    /// agree per type") and ValueTypeHandlerDescriptorTests.
-    /// Descriptor_HasOptions_ShouldAgreeWith_SelectOptionsOwnership_ForEveryHandler,
-    /// which now pins the two as definitionally equal rather than merely
-    /// coincidentally equal.
+    /// This method now DERIVES its answer from ValueTypeDescriptor.HasOptions
+    /// rather than maintaining a separate fact that happens to agree with
+    /// it -- ValueTypeDescriptor.HasOptions is the single source of truth
+    /// for options-ownership, and this method is just that same fact read
+    /// through the registry for persistence-side callers. There is
+    /// therefore nothing left for a test to compare this method against;
+    /// see ValueTypeDescriptor.HasOptions's own doc comment, and
+    /// ValueTypeHandlerDescriptorTests.
+    /// Descriptor_HasOptions_ShouldMatchTheRecordedExpectation_ForEveryEnumMember,
+    /// which is the real check -- a hand-authored expectation table, the
+    /// same shape as that file's HasPlaceholder check, since HasOptions no
+    /// longer has an independent backend signal to verify itself against.
     /// Returns false (never throws) for a type with no registered handler at
     /// all -- same "degrade gracefully, don't 500" posture Task 7/8 already
     /// established for TryGet call sites in this module.

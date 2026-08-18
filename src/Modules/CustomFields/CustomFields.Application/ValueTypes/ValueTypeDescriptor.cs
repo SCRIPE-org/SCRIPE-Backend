@@ -47,12 +47,20 @@ namespace CustomFields.Application.ValueTypes;
 /// mirrors NO_PLACEHOLDER_VALUE_TYPES inverted).
 /// </param>
 /// <param name="HasOptions">
-/// Whether this type owns an Options list (true only for Select). Distinct
-/// from, but consistent with, SelectOptionsOwnership.OwnsOptions -- that
-/// helper answers the same question for backend validation/write logic;
-/// this field answers it for frontend presentation. Both must agree per
-/// type, but neither is implemented in terms of the other, since one lives
-/// in the handler contract and the other in registry extension methods.
+/// Whether this type owns an Options list (true only for Select today).
+/// This field IS the single source of truth for options-ownership:
+/// SelectOptionsOwnership.OwnsOptions (the backend validation/write-side
+/// signal) derives its answer directly from this value
+/// (`handler?.Descriptor.HasOptions == true`) rather than maintaining a
+/// separate fact of its own (Wave 3.1 Task 4, ruling R9.5 -- it previously
+/// used a `handler is SelectValueTypeHandler` concrete-class identity check
+/// instead, a genuinely independent signal that Task 4 correctly replaced
+/// because it rejected every options-owning type except Select by
+/// construction). Because OwnsOptions is now defined in terms of this
+/// field, there is no independent backend signal left to check this value
+/// against -- ValueTypeHandlerDescriptorTests' ExpectedHasOptions table is
+/// deliberately hand-authored ground truth for that reason, the same
+/// position HasPlaceholder is already in.
 /// </param>
 /// <param name="FieldConfigType">
 /// The frontend FieldConfig["type"] this value type maps to for editing
