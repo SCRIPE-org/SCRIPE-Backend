@@ -43,23 +43,47 @@ namespace CustomFields.Application.ValueTypes;
 ///
 /// Goes through IValueTypeHandlerRegistry.TryGet, not a bare enum
 /// comparison against CustomField.ValueType -- so a future options-bearing
-/// type (e.g. Wave 3.1's MultiSelect) only has to extend the type-check in
-/// OwnsOptions below, in this ONE place, instead of every call site across
-/// the module needing its own copy re-discovered and re-duplicated the way
-/// this task's own predecessor duplication was.
+/// type (e.g. Wave 3.1's MultiSelect) needs NO edit to this file at all.
+/// Wave 3.1 Task 4 (ruling R9.5, pre-plan analysis §1.3/R9) replaced the
+/// original `handler is SelectValueTypeHandler` concrete-class identity
+/// test below with a CAPABILITY signal -- `handler.Descriptor.HasOptions`
+/// -- because the identity test rejected every options-owning type except
+/// Select by construction: with MultiSelect's enum member and handler added
+/// (Task 8) but this file unchanged, ValidateOptionsOwnership below would
+/// have rejected every MultiSelect definition at creation with
+/// "customFields.optionsNotAllowed", before MultiSelect's own handler ever
+/// ran. Under the capability signal, a future options-owning type only has
+/// to declare `HasOptions: true` on its own ValueTypeDescriptor -- the same
+/// place every handler already declares its presentation metadata -- and is
+/// recognized here automatically, instead of every call site (or this one)
+/// needing its own copy re-discovered and re-duplicated the way this task's
+/// own predecessor duplication was.
 /// </summary>
 public static class SelectOptionsOwnership
 {
     /// <summary>
-    /// True only for the value type(s) whose handler owns an Options string --
-    /// trivially Select today (D30: the legality gate reads the legacy
-    /// CustomField.Options shape, not FieldOption/FieldVersion.ConfigJson).
+    /// True for any value type whose handler declares
+    /// <see cref="ValueTypeDescriptor.HasOptions"/> -- a CAPABILITY signal,
+    /// not a concrete-class identity test (Wave 3.1 Task 4, ruling R9.5).
+    /// Trivially Select today (D30: the legality gate reads the legacy
+    /// CustomField.Options shape, not FieldOption/FieldVersion.ConfigJson),
+    /// and will extend to MultiSelect the moment Task 8 registers its
+    /// handler with `HasOptions: true` -- no edit required in this file.
+    /// This is also what ties ValueTypeDescriptor.HasOptions (the
+    /// presentation-side fact) to this method (the persistence-side
+    /// enforcement) into one real implementation instead of two
+    /// independently-hand-maintained facts that could silently disagree --
+    /// see ValueTypeDescriptor.HasOptions's own doc comment ("both must
+    /// agree per type") and ValueTypeHandlerDescriptorTests.
+    /// Descriptor_HasOptions_ShouldAgreeWith_SelectOptionsOwnership_ForEveryHandler,
+    /// which now pins the two as definitionally equal rather than merely
+    /// coincidentally equal.
     /// Returns false (never throws) for a type with no registered handler at
     /// all -- same "degrade gracefully, don't 500" posture Task 7/8 already
     /// established for TryGet call sites in this module.
     /// </summary>
     public static bool OwnsOptions(this IValueTypeHandlerRegistry registry, CustomFieldValueType type) =>
-        registry.TryGet(type, out var handler) && handler is SelectValueTypeHandler;
+        registry.TryGet(type, out var handler) && handler?.Descriptor.HasOptions == true;
 
     /// <summary>
     /// The ONE shared "Select must carry Options, every other type must not"
