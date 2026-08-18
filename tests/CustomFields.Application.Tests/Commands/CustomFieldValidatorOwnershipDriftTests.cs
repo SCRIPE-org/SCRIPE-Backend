@@ -78,6 +78,8 @@ public sealed class CustomFieldValidatorOwnershipDriftTests
         l["customFields.validatorParamNotAllowed", Arg.Any<object>()].Returns("Validator param not allowed.");
         l["customFields.postalCodeCountryUnsupported", Arg.Any<object>()].Returns("Unsupported PostalCode country.");
         l["customFields.postalCodeCountryUaeUnsupported"].Returns("The UAE has no national postal-code system.");
+        l["customFields.validatorRangeParamInvalid", Arg.Any<object>()].Returns("Malformed range parameter.");
+        l["customFields.validatorRangeParamHasNoBound", Arg.Any<object>()].Returns("Range parameter sets no bound.");
         return l;
     }
 
@@ -425,6 +427,161 @@ public sealed class CustomFieldValidatorOwnershipDriftTests
 
         var createResult = await RunCreateAsync(CustomFieldValueType.Text, null, ValidatorKind.PostalCode, "eg", l, registry);
         var updateResult = await RunUpdateAsync(CustomFieldValueType.Text, null, ValidatorKind.PostalCode, "eg", l, registry);
+
+        createResult.IsSuccess.Should().BeTrue();
+        updateResult.IsSuccess.Should().BeTrue();
+    }
+
+    // --------------------------------------------------------------
+    //  Step 2.5 fix round, finding I-2 -- the OTHER half of Task 2's disclosed
+    //  carry-forward. T2's report deferred "per-kind param SHAPE validation
+    //  (PostalCode country whitelist, NumericRange parseability)" to T6/T7.
+    //  T7 closed the PostalCode half above; the range half was never closed
+    //  and no later task's report mentioned it again.
+    //
+    //  Without these gates the definition-time check only proved the param was
+    //  non-blank, which produced two distinct live defects reachable through
+    //  the ordinary admin form:
+    //
+    //  (1) A malformed param (e.g. "abc,def") saved cleanly and then rejected
+    //      100% of submitted values at value time with a generic message. The
+    //      field became permanently unsaveable for every end user, and the
+    //      admin who misconfigured it was never told anything was wrong at the
+    //      moment they could still fix it. R7's fail-closed value-time
+    //      behaviour was correct throughout -- the error simply surfaced to the
+    //      wrong person at the wrong time.
+    //
+    //  (2) A degenerate param of "," parsed SUCCESSFULLY (both sides blank is
+    //      a legal "unbounded on this side" per TryParseLengthRange), leaving
+    //      LengthRange with neither bound set -- a guard that cannot fail,
+    //      accepting every value while an admin believes a length constraint
+    //      is enforced. That is the same "false confidence" failure mode the
+    //      AE PostalCode correction (R9) already rejected once in this step.
+    //
+    //  Both gates call the SAME TryParse* functions the value-time runners
+    //  use (ValidatorPresets.TryParseNumericRange / TryParseLengthRange, pure
+    //  and never-throwing), so definition time and value time cannot disagree
+    //  about what a well-formed param is.
+    // --------------------------------------------------------------
+
+    public static readonly TheoryData<ValidatorKind, string> MalformedRangeParams = new()
+    {
+        // Neither side parses.
+        { ValidatorKind.NumericRange, "abc,def" },
+        { ValidatorKind.LengthRange, "abc,def" },
+        // One side parses, the other does not.
+        { ValidatorKind.NumericRange, "1,def" },
+        { ValidatorKind.LengthRange, "1,def" },
+        // Not two comma-separated parts at all.
+        { ValidatorKind.NumericRange, "5" },
+        { ValidatorKind.LengthRange, "5" },
+        { ValidatorKind.NumericRange, "1,2,3" },
+        { ValidatorKind.LengthRange, "1,2,3" },
+        // Inverted bounds -- a min greater than the max can never match.
+        { ValidatorKind.NumericRange, "9,1" },
+        { ValidatorKind.LengthRange, "10,2" },
+        // A negative CHARACTER count is nonsensical (LengthRange only).
+        { ValidatorKind.LengthRange, "-3,10" },
+    };
+
+    [Theory]
+    [MemberData(nameof(MalformedRangeParams))]
+    public async Task Rejects_AMalformedRangeParamAtDefinitionTime(ValidatorKind kind, string param)
+    {
+        var l = BuildLocalizer();
+        var registry = BuildRegistry(l);
+
+        var createResult = await RunCreateAsync(CustomFieldValueType.Text, null, kind, param, l, registry);
+        var updateResult = await RunUpdateAsync(CustomFieldValueType.Text, null, kind, param, l, registry);
+
+        createResult.IsSuccess.Should().BeFalse();
+        updateResult.IsSuccess.Should().BeFalse();
+        createResult.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+        updateResult.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+    }
+
+    // The degenerate case: "," is well-FORMED (TryParse* returns true) but
+    // sets no bound at all. Asserted separately from the malformed theory
+    // above precisely because the parser accepts it -- a gate written only as
+    // "TryParse must succeed" would let this straight through.
+    [Theory]
+    [InlineData(ValidatorKind.NumericRange, ",")]
+    [InlineData(ValidatorKind.LengthRange, ",")]
+    [InlineData(ValidatorKind.NumericRange, " , ")]
+    [InlineData(ValidatorKind.LengthRange, " , ")]
+    public async Task Rejects_ARangeParamThatSetsNeitherBound(ValidatorKind kind, string param)
+    {
+        var l = BuildLocalizer();
+        var registry = BuildRegistry(l);
+
+        // Proves the premise rather than assuming it: this param really does
+        // parse, so the rejection below can only come from the no-bound gate.
+        if (kind == ValidatorKind.LengthRange)
+        {
+            ValidatorPresets.TryParseLengthRange(param, out var lengthMin, out var lengthMax).Should().BeTrue();
+            lengthMin.Should().BeNull();
+            lengthMax.Should().BeNull();
+        }
+        else
+        {
+            ValidatorPresets.TryParseNumericRange(param, out var numericMin, out var numericMax).Should().BeTrue();
+            numericMin.Should().BeNull();
+            numericMax.Should().BeNull();
+        }
+
+        var createResult = await RunCreateAsync(CustomFieldValueType.Text, null, kind, param, l, registry);
+        var updateResult = await RunUpdateAsync(CustomFieldValueType.Text, null, kind, param, l, registry);
+
+        createResult.IsSuccess.Should().BeFalse();
+        updateResult.IsSuccess.Should().BeFalse();
+        createResult.Error.Code.Should().Be(ErrorCodes.Required);
+        updateResult.Error.Code.Should().Be(ErrorCodes.Required);
+    }
+
+    // The inverse of the two theories above -- proves the new gates are not
+    // vacuously rejecting every range param. One-sided bounds are legitimate
+    // and must keep working (that is the whole point of TryParse*'s
+    // optionally-blank sides).
+    [Theory]
+    [InlineData(ValidatorKind.NumericRange, "1,10")]
+    [InlineData(ValidatorKind.NumericRange, "1,")]
+    [InlineData(ValidatorKind.NumericRange, ",10")]
+    [InlineData(ValidatorKind.NumericRange, "-5,5")]
+    [InlineData(ValidatorKind.NumericRange, "1.5,2.5")]
+    [InlineData(ValidatorKind.NumericRange, "3,3")]
+    [InlineData(ValidatorKind.LengthRange, "2,15")]
+    [InlineData(ValidatorKind.LengthRange, "2,")]
+    [InlineData(ValidatorKind.LengthRange, ",15")]
+    [InlineData(ValidatorKind.LengthRange, "0,1")]
+    [InlineData(ValidatorKind.LengthRange, "4,4")]
+    public async Task Accepts_AWellFormedRangeParamWithAtLeastOneBound(ValidatorKind kind, string param)
+    {
+        var l = BuildLocalizer();
+        var registry = BuildRegistry(l);
+
+        var createResult = await RunCreateAsync(CustomFieldValueType.Text, null, kind, param, l, registry);
+        var updateResult = await RunUpdateAsync(CustomFieldValueType.Text, null, kind, param, l, registry);
+
+        createResult.IsSuccess.Should().BeTrue();
+        updateResult.IsSuccess.Should().BeTrue();
+    }
+
+    // The new range gates must not leak onto the other four parameterized
+    // kinds -- OneOfList/WildcardContains/WildcardStartsWith params are
+    // free-form text that legitimately contains (or is entirely made of)
+    // commas, and PostalCode keeps its own country gate.
+    [Theory]
+    [InlineData(ValidatorKind.OneOfList, "abc,def")]
+    [InlineData(ValidatorKind.OneOfList, ",")]
+    [InlineData(ValidatorKind.WildcardContains, "abc,def")]
+    [InlineData(ValidatorKind.WildcardStartsWith, ",")]
+    public async Task Accepts_ACommaShapedParamOnANonRangeKind(ValidatorKind kind, string param)
+    {
+        var l = BuildLocalizer();
+        var registry = BuildRegistry(l);
+
+        var createResult = await RunCreateAsync(CustomFieldValueType.Text, null, kind, param, l, registry);
+        var updateResult = await RunUpdateAsync(CustomFieldValueType.Text, null, kind, param, l, registry);
 
         createResult.IsSuccess.Should().BeTrue();
         updateResult.IsSuccess.Should().BeTrue();

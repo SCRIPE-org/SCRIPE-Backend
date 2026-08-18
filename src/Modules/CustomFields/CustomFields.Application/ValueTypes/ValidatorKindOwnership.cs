@@ -193,6 +193,67 @@ public static class ValidatorKindOwnership
             }
         }
 
+        // Step 2.5 fix round, finding I-2 -- the SECOND half of Task 2's
+        // disclosed carry-forward ("per-kind param SHAPE validation
+        // (PostalCode country whitelist, NumericRange parseability) deferred
+        // to T6/T7"). T7 closed the PostalCode half directly above; this
+        // closes the range half, which was silently dropped between tasks.
+        //
+        // The generic presence check further up only proves a param exists at
+        // all. Without the two checks below, an admin could save
+        // NumericRange/"abc,def" -- accepted here, then rejecting 100% of
+        // submitted values at value time with a generic message, leaving the
+        // field permanently unsaveable for every end user and giving the one
+        // person who could fix it no signal at all at configuration time. The
+        // value-time behaviour was never wrong (R7 fail-closed holds); the
+        // error simply surfaced to the wrong person at the wrong time.
+        //
+        // Deliberately reuses the SAME never-throwing pure parsers the
+        // value-time runners call (TextValueTypeHandler.RunNumericRange /
+        // RunLengthRange), so definition time and value time cannot drift
+        // apart on what counts as a well-formed param -- the same "one shared
+        // helper, never a hand-copy" discipline this whole class exists for.
+        if (kind is ValidatorKind.NumericRange or ValidatorKind.LengthRange && hasParam)
+        {
+            bool parsed;
+            bool hasAnyBound;
+
+            if (kind == ValidatorKind.NumericRange)
+            {
+                parsed = ValidatorPresets.TryParseNumericRange(validatorParam, out var min, out var max);
+                hasAnyBound = min is not null || max is not null;
+            }
+            else
+            {
+                parsed = ValidatorPresets.TryParseLengthRange(validatorParam, out var min, out var max);
+                hasAnyBound = min is not null || max is not null;
+            }
+
+            if (!parsed)
+            {
+                return Error.Validation(
+                    ErrorCodes.InvalidFormat,
+                    l["customFields.validatorRangeParamInvalid",
+                        new { validatorKind = kind, validatorParam }]);
+            }
+
+            // A param of "," parses SUCCESSFULLY -- both sides blank is the
+            // parsers' legal "unbounded on this side" form, and one blank side
+            // is a legitimate one-sided range. Both sides blank is not: it
+            // leaves LengthRange accepting every value (a guard that cannot
+            // fail) and NumericRange asserting only "is a number", while the
+            // admin who configured it believes a range is enforced. That false
+            // confidence is the same failure mode R9's AE correction rejected
+            // earlier in this step, so reject it here rather than shipping a
+            // validator that cannot say no.
+            if (!hasAnyBound)
+            {
+                return Error.Validation(
+                    ErrorCodes.Required,
+                    l["customFields.validatorRangeParamHasNoBound", new { validatorKind = kind }]);
+            }
+        }
+
         return null;
     }
 }
