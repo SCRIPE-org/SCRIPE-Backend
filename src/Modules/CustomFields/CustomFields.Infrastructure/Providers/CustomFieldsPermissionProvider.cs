@@ -118,5 +118,16 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 RequiredModule: "CustomFields",
                 PlatformOnly: true
             ),
+            new(
+                Resource: "custom-fields",
+                Action: "move-date-values",
+                DescriptionEn: "Run the one-shot, re-runnable Date value data move for CustomFields (Wave 3.1 Task 6) -- converts existing Date rows' UTC-timestamp residue into a true calendar date on both CustomFieldValue and EntityFieldValue. SuperAdmin-only; re-checked server-side regardless of this permission.",
+                DescriptionAr: "تشغيل عملية نقل بيانات قيم التاريخ القابلة لإعادة التشغيل لـ CustomFields (الموجة 3.1 المهمة 6) -- تحوّل بقايا الطابع الزمني UTC في سجلات Date الحالية إلى تاريخ تقويمي حقيقي على كل من CustomFieldValue و EntityFieldValue. للمشرف الخارق فقط، ويُعاد التحقق من ذلك من جهة الخادم.",
+                NameEn: "Move CustomFields Date Values",
+                NameAr: "نقل قيم التاريخ في CustomFields",
+                Category: "CustomFields Management",
+                RequiredModule: "CustomFields",
+                PlatformOnly: true
+            ),
         }.AsReadOnly();
 }

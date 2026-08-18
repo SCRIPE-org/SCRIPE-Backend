@@ -132,4 +132,25 @@ public class CustomFieldsOpsController : ControllerBase
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
+
+    /// <summary>
+    /// One-shot, re-runnable data move for the Date value type's transition
+    /// from a UTC timestamp to a true calendar date (Wave 3.1 Task 6, ruling
+    /// R6). Converts existing CustomFieldValue and EntityFieldValue rows'
+    /// ValueDate residue into ValueDateOnly; ValueDate itself is left
+    /// untouched (the rollback safety net). SuperAdmin-only; re-checked in
+    /// the handler, not just via this permission. Paged and safe to call
+    /// more than once or to interrupt -- see
+    /// MoveDateValuesToDateOnlyCommandHandler's own doc comment.
+    /// </summary>
+    [HttpPost("move-date-values")]
+    [PermissionRequired("custom-fields.move-date-values")]
+    [ProducesResponseType(typeof(MoveDateValuesToDateOnlyResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> MoveDateValuesToDateOnly(CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(new MoveDateValuesToDateOnlyCommand(), ct);
+
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
 }

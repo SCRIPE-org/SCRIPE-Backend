@@ -388,8 +388,13 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldStoreDateValue_OnTheDateColumn()
+    public async Task Handle_ShouldStoreDateValue_OnTheDateOnlyColumn()
     {
+        // Wave 3.1 Task 6 (ruling R6): Date now writes ValueDateOnly, not
+        // ValueDate -- ValueDate is DateTime's column now (Task 7). A fresh
+        // Date save must leave ValueDate null, not just leave ValueDateOnly
+        // populated -- see DateValueTypeHandlerTests's own Write test for
+        // the handler-level version of this same assertion.
         _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
             .Returns(new List<Entity> { DateField() });
         _values.GetByOwnerAsync("party.person", OwnerId, Arg.Any<CancellationToken>())
@@ -401,8 +406,8 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
         result.IsSuccess.Should().BeTrue();
         await _values.Received(1).AddAsync(
             Arg.Is<ValueEntity>(v =>
-                v.ValueDate == new DateTime(2025, 6, 15, 0, 0, 0, DateTimeKind.Utc) &&
-                v.ValueDate!.Value.Kind == DateTimeKind.Utc),
+                v.ValueDateOnly == new DateOnly(2025, 6, 15) &&
+                v.ValueDate == null),
             Arg.Any<CancellationToken>());
     }
 
