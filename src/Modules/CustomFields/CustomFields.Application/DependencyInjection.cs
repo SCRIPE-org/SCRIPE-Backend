@@ -71,6 +71,13 @@ public static class DependencyInjection
         // EntityFieldValueOption table (that write happens in
         // SaveEntityCustomFieldValuesCommandHandler's own option-write seam, R9.2).
         services.AddScoped<IValueTypeHandler, MultiSelectValueTypeHandler>();
+        // Wave 3.2 Tier B Batch 1 (rulings R1, R3, R4). Only ILocalizer for all
+        // three -- Email/Url/Phone validate via structural parsing (MailAddress,
+        // Uri.TryCreate, hand-rolled E.164 grammar) with no additional injected
+        // dependency, same Scoped rationale as every handler above.
+        services.AddScoped<IValueTypeHandler, EmailValueTypeHandler>();
+        services.AddScoped<IValueTypeHandler, UrlValueTypeHandler>();
+        services.AddScoped<IValueTypeHandler, PhoneValueTypeHandler>();
 
         return services;
     }

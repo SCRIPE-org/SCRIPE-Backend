@@ -119,6 +119,13 @@ public sealed class ValueTypeHandlerDescriptorTests
             // core union widening), same "reuse a real frontend concept"
             // precedent as "textarea"/"datetime" above.
             "multi-select",
+            // Wave 3.2 Tier B Batch 1: Email/Url/Phone's real, honest
+            // FieldConfig mappings -- generic-form.tsx (SCRIPE-Frontend)
+            // already has "email"/"url"/"tel" branches (R6), same "reuse a
+            // real frontend concept" precedent as every entry above.
+            "email",
+            "url",
+            "tel",
         };
 
     /// <summary>
@@ -166,6 +173,12 @@ public sealed class ValueTypeHandlerDescriptorTests
             // GenericSelect component it renders through already shows one in
             // multi mode (generic-select.tsx's isMultiSelect ternary).
             [CustomFieldValueType.MultiSelect] = true,
+            // Wave 3.2 Tier B Batch 1: Email/Url/Phone are all plain single-line
+            // text inputs (email/url/tel HTML input types) -- same placeholder
+            // concept as Text/Number/Select.
+            [CustomFieldValueType.Email] = true,
+            [CustomFieldValueType.Url] = true,
+            [CustomFieldValueType.Phone] = true,
         };
 
     /// <summary>
@@ -209,6 +222,12 @@ public sealed class ValueTypeHandlerDescriptorTests
             // get right with no further edit to SelectOptionsOwnership.cs -- see
             // this task's own report for confirmation.
             [CustomFieldValueType.MultiSelect] = true,
+            // Wave 3.2 Tier B Batch 1: none of Email/Url/Phone owns an Options
+            // list -- all three are free-form (structurally validated) scalar
+            // input, same as Text/LongText.
+            [CustomFieldValueType.Email] = false,
+            [CustomFieldValueType.Url] = false,
+            [CustomFieldValueType.Phone] = false,
         };
 
     /// <summary>

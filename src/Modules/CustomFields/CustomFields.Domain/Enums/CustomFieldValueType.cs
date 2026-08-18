@@ -22,6 +22,17 @@ namespace CustomFields.Domain.Enums;
 /// EntityFieldValueOption table (Task 3). ValueText on both tables carries
 /// the selected options' labels, newline-delimited, as the dual-write parity
 /// carrier and D12 label fallback -- see MultiSelectValueTypeHandler.
+///
+/// Email = 8, Url = 9 and Phone = 10 are Wave 3.2 Tier B Batch 1's addition
+/// (pre-plan analysis rulings R1/R3/R4) -- all three are plain ValueText
+/// scalars validated by structural PARSING (MailAddress, Uri.TryCreate plus a
+/// scheme allowlist, and hand-rolled E.164 grammar respectively), never by
+/// regex, and none of them widens ValidatorKindOwnership's Text-only gate
+/// (R1: these are value TYPES, not ValidatorKind presets). Phone stores
+/// canonical E.164 in ValueText only -- no region column, no new NuGet
+/// dependency (R3); see PhoneValueTypeHandler's own doc comment for why
+/// ValueColumns.cs's forward-looking "Phone region code" comment was NOT
+/// acted on this wave.
 /// </summary>
 public enum CustomFieldValueType
 {
@@ -33,4 +44,7 @@ public enum CustomFieldValueType
     LongText = 5,
     DateTime = 6,
     MultiSelect = 7,
+    Email = 8,
+    Url = 9,
+    Phone = 10,
 }
