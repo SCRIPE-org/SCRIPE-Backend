@@ -23,6 +23,7 @@
     "validatorParamRequired": "'{validatorKind}' يتطلب معاملًا",
     "validatorParamNotAllowed": "'{validatorKind}' لا يقبل معاملًا",
     "postalCodeCountryUnsupported": "'{country}' ليس بلدًا مدعومًا للرمز البريدي. البلدان المدعومة: {supportedCountries}.",
+    "postalCodeCountryUaeUnsupported": "لا يوجد للإمارات العربية المتحدة نظام رمز بريدي وطني، لذا لا يوجد ما يمكن للتحقق من الرمز البريدي التحقق منه بخصوص 'AE'. اترك هذا الحقل دون أداة تحقق بدلاً من ذلك.",
     "unknownKey": "مفاتيح حقول مخصصة غير معروفة: {keys}.",
     "backfill": {
       "forbiddenNotSuperAdmin": "فقط مسؤول المنصة العام يمكنه تنفيذ هذه العملية"

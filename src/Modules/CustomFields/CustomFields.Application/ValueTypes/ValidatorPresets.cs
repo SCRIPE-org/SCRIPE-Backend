@@ -525,26 +525,42 @@ public static class ValidatorPresets
     // ──────────────────────────────────────────────
 
     /// <summary>
-    /// Ruling R9: the closed set of countries PostalCode ships patterns for
-    /// in v1 -- EG, SA, AE (the three national-ID presets above already
-    /// establish these as this product's primary markets) plus US, GB, DE,
+    /// Ruling R9 (CORRECTED post-implementation -- see below): the closed
+    /// set of countries PostalCode ships patterns for in v1 -- EG, SA (two
+    /// of the three national-ID presets' primary markets) plus US, GB, DE,
     /// FR, CA (the highest-volume postal formats among the remaining
-    /// candidates). THIS is the one self-contained, explicit country
-    /// registry PostalCode uses. Deliberately NOT
-    /// Core.Application.Helpers.CountryCurrencyMap (a ~40-entry alpha-2-to-
-    /// Currency map documented at its own doc comment as signup-UX-only,
-    /// whose Resolve() falls back to USD for unknown input -- repurposing it
-    /// here would silently accept ~32 countries this preset has no pattern
-    /// for) and NOT GeoIpApplicationHelper.IsValidCountry (a private 2-letter
-    /// SHAPE check with no notion of which countries are actually
-    /// supported). There is no ISO 3166 registry anywhere in this codebase
-    /// (fact sheet §3 row 8) -- this list is it, for this one preset. Order
-    /// is R9's own stated order; ValidatorKindOwnership's definition-time
-    /// rejection message lists the supported countries in this order so an
-    /// admin sees a stable, predictable list every time.
+    /// candidates). SEVEN countries, not eight. THIS is the one
+    /// self-contained, explicit country registry PostalCode uses.
+    /// Deliberately NOT Core.Application.Helpers.CountryCurrencyMap (a
+    /// ~40-entry alpha-2-to-Currency map documented at its own doc comment
+    /// as signup-UX-only, whose Resolve() falls back to USD for unknown
+    /// input -- repurposing it here would silently accept ~32 countries this
+    /// preset has no pattern for) and NOT GeoIpApplicationHelper.IsValidCountry
+    /// (a private 2-letter SHAPE check with no notion of which countries are
+    /// actually supported). There is no ISO 3166 registry anywhere in this
+    /// codebase (fact sheet §3 row 8) -- this list is it, for this one
+    /// preset. Order is R9's own stated order; ValidatorKindOwnership's
+    /// definition-time rejection message lists the supported countries in
+    /// this order so an admin sees a stable, predictable list every time.
+    ///
+    /// AE CORRECTION: R9's original ruling named EG, SA, AE, US, GB, DE, FR,
+    /// CA -- eight countries, AE included because the three national-ID
+    /// presets establish EG/SA/AE as this product's primary markets. That
+    /// was wrong for AE specifically: the UAE has no national postal-code
+    /// system at all (confirmed against multiple independent address-format
+    /// sources), so there was never a real format to validate, loosely or
+    /// otherwise -- unlike VehiclePlate (R11), where a real thing is being
+    /// validated permissively because jurisdictions genuinely vary, PostalCode
+    /// for AE would have validated NOTHING while implying to an admin that it
+    /// validated something. That false confidence is worse than the option
+    /// not existing, so AE was dropped from this set post-implementation (its
+    /// pattern, dictionary entry and tests removed) and now gets its own
+    /// named rejection at the definition-time gate instead -- see
+    /// ValidatorKindOwnership's PostalCode block for the explanatory message
+    /// UAE admins actually see.
     /// </summary>
     public static readonly IReadOnlyList<string> SupportedPostalCodeCountries =
-        ["EG", "SA", "AE", "US", "GB", "DE", "FR", "CA"];
+        ["EG", "SA", "US", "GB", "DE", "FR", "CA"];
 
     /// <summary>
     /// Comma-joined display form of <see cref="SupportedPostalCodeCountries"/>,
@@ -585,36 +601,21 @@ public static class ValidatorPresets
         RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture,
         MatchTimeout);
 
-    /// <summary>
-    /// UAE "postal code" -- STRUCTURE DELIBERATELY PERMISSIVE, for a reason
-    /// none of the other seven countries in this table share: the UAE has NO
-    /// official postal/ZIP code system at all. Every independent
-    /// address-format source checked for this task agrees mail is addressed
-    /// by PO Box under a centralized per-emirate system, not by street-level
-    /// postal code, and that forms requiring a "postal code" field for a UAE
-    /// address are conventionally satisfied with a placeholder such as
-    /// "00000" -- there is no real format here to be strict about. The same
-    /// R11 reasoning <see cref="VehiclePlatePattern"/> uses applies with even
-    /// more force: inventing a plausible-looking strict pattern for a format
-    /// that provably does not exist would be a worse mistake than this
-    /// preset's own permissive shape -- it would reject the very
-    /// "00000"-style placeholder every UAE-facing form already expects.
-    /// Bounded ASCII alphanumeric, 1-10 characters (covers a bare PO Box
-    /// number or any conventional placeholder) rather than VehiclePlate's
-    /// letters+digits+space+hyphen set, since a "postal code" field is
-    /// conventionally alphanumeric-only on the forms that ask for one at
-    /// all. DO NOT "tighten" this into an invented strict format -- see
-    /// VehiclePlatePattern's own doc comment for why that exact mistake is a
-    /// tenant-blocking outage, not a cosmetic gap. AE stays in
-    /// <see cref="SupportedPostalCodeCountries"/> regardless (ruling R9 names
-    /// it explicitly, alongside EG/SA as the three primary-market countries
-    /// the national-ID presets already establish) -- omitting it would
-    /// deviate from R9, not honor it.
-    /// </summary>
-    public static readonly Regex PostalCodeUaePattern = new(
-        @"^[A-Za-z0-9]{1,10}$",
-        RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture,
-        MatchTimeout);
+    // AE is DELIBERATELY ABSENT from this table -- not an oversight. The UAE
+    // has no national postal-code system at all (confirmed against multiple
+    // independent address-format sources), so there is no format here,
+    // loose or strict, to validate against. An earlier version of this
+    // preset shipped a deliberately-permissive placeholder pattern for AE
+    // (mirroring VehiclePlatePattern's R11 reasoning), but that reasoning
+    // does not actually transfer: VehiclePlate validates a real thing
+    // permissively because plate formats genuinely vary by jurisdiction; AE
+    // PostalCode would validate NOTHING while an admin who enabled it
+    // believes they enabled something -- false confidence, which is worse
+    // than the validator not existing. See SupportedPostalCodeCountries's
+    // own "AE CORRECTION" note and ValidatorKindOwnership's PostalCode gate,
+    // which now rejects AE by name with an explanation an admin can act on
+    // (leave the field unvalidated) rather than folding it into the generic
+    // unsupported-country message.
 
     /// <summary>
     /// US ZIP code: the 5-digit base code, optionally extended with the
@@ -690,12 +691,12 @@ public static class ValidatorPresets
 
     /// <summary>
     /// Fact sheet §4.2 / this task's own instruction: PostalCode's per-kind
-    /// length ceiling is 16, the widest of the 8 supported national formats
-    /// (Saudi Arabia's and the US's 9-digit "NNNNN-NNNN" forms, and the UAE
-    /// placeholder shape above, all top out at 10 characters; the UK and
-    /// Canada space-separated forms top out at 8 and 7 respectively) with
-    /// deliberate headroom, the same discipline every other capped preset in
-    /// this table follows.
+    /// length ceiling is 16, the widest of the 7 supported national formats
+    /// (Saudi Arabia's and the US's 9-digit "NNNNN-NNNN" forms top out at 10
+    /// characters; the UK and Canada space-separated forms top out at 8 and
+    /// 7 respectively) with deliberate headroom, the same discipline every
+    /// other capped preset in this table follows. Unaffected by AE's removal
+    /// (see the "AE CORRECTION" note above) -- AE was never the widest entry.
     /// </summary>
     public const int PostalCodeMaxLength = 16;
 
@@ -704,14 +705,15 @@ public static class ValidatorPresets
     /// reads. Declared AFTER every PostalCode*Pattern field above -- C#
     /// initializes a type's static fields in textual declaration order, and
     /// this dictionary literal reads each of those fields, so it must come
-    /// after all of them in this file.
+    /// after all of them in this file. Deliberately has no "AE" entry -- see
+    /// the "AE is DELIBERATELY ABSENT" comment above
+    /// <see cref="PostalCodeUnitedStatesPattern"/>.
     /// </summary>
     private static readonly IReadOnlyDictionary<string, Regex> PostalCodePatternsByCountry =
         new Dictionary<string, Regex>
         {
             ["EG"] = PostalCodeEgyptPattern,
             ["SA"] = PostalCodeSaudiArabiaPattern,
-            ["AE"] = PostalCodeUaePattern,
             ["US"] = PostalCodeUnitedStatesPattern,
             ["GB"] = PostalCodeUnitedKingdomPattern,
             ["DE"] = PostalCodeGermanyPattern,

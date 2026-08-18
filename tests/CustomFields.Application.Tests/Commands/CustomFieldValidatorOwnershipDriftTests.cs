@@ -77,6 +77,7 @@ public sealed class CustomFieldValidatorOwnershipDriftTests
         l["customFields.validatorParamRequired", Arg.Any<object>()].Returns("Validator param required.");
         l["customFields.validatorParamNotAllowed", Arg.Any<object>()].Returns("Validator param not allowed.");
         l["customFields.postalCodeCountryUnsupported", Arg.Any<object>()].Returns("Unsupported PostalCode country.");
+        l["customFields.postalCodeCountryUaeUnsupported"].Returns("The UAE has no national postal-code system.");
         return l;
     }
 
@@ -311,7 +312,7 @@ public sealed class CustomFieldValidatorOwnershipDriftTests
     // ──────────────────────────────────────────────
 
     // "XX" is well-formed (exactly two ASCII letters) but is not one of the
-    // 8 countries ValidatorPresets actually has a pattern for. The rejection
+    // 7 countries ValidatorPresets actually has a pattern for. The rejection
     // message must NAME the supported list so an admin can self-correct --
     // asserted here by inspecting the localizer call's own arguments (the
     // same reflection-based technique TextValueTypeHandlerTests uses to pin
@@ -339,6 +340,56 @@ public sealed class CustomFieldValidatorOwnershipDriftTests
                 (string)a.GetType().GetProperty("supportedCountries")!.GetValue(a)!
                     == ValidatorPresets.SupportedPostalCodeCountriesDisplay &&
                 (string)a.GetType().GetProperty("country")!.GetValue(a)! == "XX")];
+    }
+
+    // AE gets its OWN dedicated rejection, distinct from the generic
+    // unsupported-country one above -- corrected post-implementation after
+    // the coordinator flagged that R9's original eight-country list wrongly
+    // included AE (the UAE has no national postal-code system at all). "XX"
+    // is a typo an admin can fix by picking a real code off the list; "AE" is
+    // a reasonable request with no valid answer, so it earns an explanation
+    // rather than being folded into "not on our list" -- an admin who reads
+    // "AE isn't supported, pick one of these seven" would reasonably keep
+    // guessing; one who reads "the UAE has no postal-code system, leave this
+    // field unvalidated" stops and does the right thing. Asserted the same
+    // reflection-based way as the "XX" test above, against the DIFFERENT
+    // localizer key (no {supportedCountries}/{country} interpolation on this
+    // one -- the message is a fixed explanation, not a templated list).
+    [Fact]
+    public async Task Rejects_TheUaeCountryCode_WithAnExplanatoryMessage()
+    {
+        var l = BuildLocalizer();
+        var registry = BuildRegistry(l);
+
+        var createResult = await RunCreateAsync(CustomFieldValueType.Text, null, ValidatorKind.PostalCode, "AE", l, registry);
+        var updateResult = await RunUpdateAsync(CustomFieldValueType.Text, null, ValidatorKind.PostalCode, "AE", l, registry);
+
+        createResult.IsSuccess.Should().BeFalse();
+        updateResult.IsSuccess.Should().BeFalse();
+        createResult.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+        updateResult.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+
+        // The DEDICATED key, never the generic postalCodeCountryUnsupported
+        // one -- proves AE takes its own distinct branch through the gate,
+        // not just a lucky match against the generic message's wording.
+        _ = l.Received(2)["customFields.postalCodeCountryUaeUnsupported"];
+        _ = l.DidNotReceive()["customFields.postalCodeCountryUnsupported", Arg.Any<object>()];
+    }
+
+    // Lowercase "ae" must take the identical branch as "AE" -- the AE check
+    // is a case-insensitive equality, not a raw string comparison, so this
+    // pins that explicitly rather than trusting it by construction.
+    [Fact]
+    public async Task Rejects_TheLowercaseUaeCountryCode_TheSameWay()
+    {
+        var l = BuildLocalizer();
+        var registry = BuildRegistry(l);
+
+        var createResult = await RunCreateAsync(CustomFieldValueType.Text, null, ValidatorKind.PostalCode, "ae", l, registry);
+
+        createResult.IsSuccess.Should().BeFalse();
+        createResult.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+        _ = l.Received(1)["customFields.postalCodeCountryUaeUnsupported"];
     }
 
     // Malformed SHAPE (not two ASCII letters at all), the OTHER axis of the

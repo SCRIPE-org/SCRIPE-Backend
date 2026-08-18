@@ -493,29 +493,56 @@ public sealed class ValidatorPresetsTests
     }
 
     // ──────────────────────────────────────────────
-    //  Wave 2 Step 2.5 Task 7 -- PostalCode + ruling R9's country set (EG, SA,
-    //  AE, US, GB, DE, FR, CA). TryGetPostalCodePattern is the ONE
-    //  case-normalizing lookup both ValidatorKindOwnership's definition-time
-    //  gate and TextValueTypeHandler.RunPostalCode's value-time dispatch
-    //  call -- tested directly here, exactly as CustomFieldOptionsParser's
-    //  shared logic is tested once rather than through every caller.
+    //  Wave 2 Step 2.5 Task 7 -- PostalCode + ruling R9's country set, EG, SA,
+    //  US, GB, DE, FR, CA -- SEVEN countries, corrected post-implementation
+    //  from an original eight that wrongly included AE. The UAE has no
+    //  national postal-code system at all (confirmed against multiple
+    //  independent address-format sources), so there was never a real format
+    //  to validate against, loosely or otherwise -- unlike VehiclePlate
+    //  (R11), which is permissive because plate formats genuinely vary by
+    //  jurisdiction, an AE PostalCode pattern would validate NOTHING while an
+    //  admin who enabled it believed they enabled something. AE is therefore
+    //  absent from ValidatorPresets.SupportedPostalCodeCountries and gets its
+    //  own dedicated, differently-worded rejection at the definition-time
+    //  gate instead (see ValidatorKindOwnership's PostalCode block and
+    //  CustomFieldValidatorOwnershipDriftTests.Rejects_TheUaeCountryCode_WithAnExplanatoryMessage).
+    //  TryGetPostalCodePattern is the ONE case-normalizing lookup both
+    //  ValidatorKindOwnership's definition-time gate and
+    //  TextValueTypeHandler.RunPostalCode's value-time dispatch call --
+    //  tested directly here, exactly as CustomFieldOptionsParser's shared
+    //  logic is tested once rather than through every caller.
     // ──────────────────────────────────────────────
 
     [Fact]
-    public void SupportedPostalCodeCountries_MatchesRulingR9sEightCountries() =>
+    public void SupportedPostalCodeCountries_MatchesRulingR9sSevenCountries() =>
         ValidatorPresets.SupportedPostalCodeCountries.Should().Equal(
-            "EG", "SA", "AE", "US", "GB", "DE", "FR", "CA");
+            "EG", "SA", "US", "GB", "DE", "FR", "CA");
 
     [Fact]
     public void SupportedPostalCodeCountriesDisplay_IsACommaJoinedList() =>
-        ValidatorPresets.SupportedPostalCodeCountriesDisplay.Should().Be("EG, SA, AE, US, GB, DE, FR, CA");
+        ValidatorPresets.SupportedPostalCodeCountriesDisplay.Should().Be("EG, SA, US, GB, DE, FR, CA");
 
-    // TRAP 10 / TRAP 11, applied to all 8 country patterns at once rather than
+    // AE was dropped from the country registry entirely (not merely
+    // unsupported the way an arbitrary unrecognized code like "XX" is) --
+    // pinned here at the ValidatorPresets level, distinct from
+    // ValidatorKindOwnership's own dedicated AE rejection message, since this
+    // is the lower-level fact ("no pattern exists for AE") that message is
+    // built on top of.
+    [Fact]
+    public void TryGetPostalCodePattern_ReturnsFalse_ForAe_WithoutThrowing()
+    {
+        var act = () => ValidatorPresets.TryGetPostalCodePattern("AE", out _);
+
+        act.Should().NotThrow();
+        act().Should().BeFalse();
+    }
+
+    // TRAP 10 / TRAP 11, applied to all 7 country patterns at once rather than
     // one test per pattern (as SwiftBic/Iban/Imei above do individually) --
-    // eight nearly-identical repeats of the same two assertions would add
+    // seven nearly-identical repeats of the same two assertions would add
     // volume without adding coverage; iterating the same public surface every
     // RunPostalCode call actually goes through (TryGetPostalCodePattern) means
-    // a future 9th country added to the dictionary is automatically covered
+    // a future 8th country added to the dictionary is automatically covered
     // too, the same "enumerate the real thing" discipline
     // ValidatorKindDispatchSymmetryTests.AllValidatorKinds uses.
     public static IEnumerable<object[]> AllSupportedPostalCodeCountries() =>
@@ -537,14 +564,10 @@ public sealed class ValidatorPresetsTests
         ValidatorPresets.PostalCodeMaxLength.Should().Be(16);
 
     // One real published valid example per supported country (R9's own
-    // requirement: 8 pairs). AE has no official format at all -- see
-    // PostalCodeUaePattern's own doc comment -- so its "valid" example is the
-    // conventional placeholder shape every UAE-facing form already expects,
-    // not a real published postal code (because none exists).
+    // requirement, now 7 pairs after AE's removal).
     [Theory]
     [InlineData("EG", "11511")] // Cairo
     [InlineData("SA", "12345-6789")] // 5-digit base + National Address 4-digit extension
-    [InlineData("AE", "00000")] // no official format -- the conventional placeholder shape
     [InlineData("US", "90210")] // Beverly Hills
     [InlineData("GB", "SW1A 1AA")] // Westminster
     [InlineData("DE", "10115")] // Berlin
@@ -559,7 +582,6 @@ public sealed class ValidatorPresetsTests
     [Theory]
     [InlineData("EG", "1234")] // 4 digits, one short of the fixed 5
     [InlineData("SA", "123456789")] // 9 digits with no hyphen -- not the "NNNNN-NNNN" shape
-    [InlineData("AE", "AB#123")] // '#' is outside the permitted ASCII-alphanumeric set
     [InlineData("US", "123456")] // 6 digits, no hyphen -- neither valid ZIP shape
     [InlineData("GB", "12345")] // all-digit -- a UK postcode's outward code always starts with a letter
     [InlineData("DE", "1234")] // 4 digits, one short of the fixed 5
@@ -600,9 +622,12 @@ public sealed class ValidatorPresetsTests
 
     // R9's value-time fail-closed contract: an unsupported-but-well-formed
     // country, or any other malformed stored param, must never throw and must
-    // never resolve a pattern.
+    // never resolve a pattern. "AE" itself is pinned separately above
+    // (TryGetPostalCodePattern_ReturnsFalse_ForAe_WithoutThrowing) since it
+    // deserves its own name in a test failure message, not to be buried in
+    // this generic theory.
     [Theory]
-    [InlineData("XX")] // well-formed (2 ASCII letters) but not one of the 8 supported countries
+    [InlineData("XX")] // well-formed (2 ASCII letters) but not one of the 7 supported countries
     [InlineData("USA")] // 3 letters, not the 2-letter shape
     [InlineData("1A")] // not letters at all
     [InlineData("")]

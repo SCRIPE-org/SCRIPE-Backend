@@ -757,21 +757,27 @@ public sealed class TextValueTypeHandlerTests
     }
 
     // ──────────────────────────────────────────────
-    //  Wave 2 Step 2.5 Task 7 -- PostalCode + ruling R9's country set. The
-    //  per-country pattern SHAPE correctness (8 valid/invalid pairs) is
-    //  already pinned directly against ValidatorPresets.TryGetPostalCodePattern
-    //  in ValidatorPresetsTests -- these tests instead prove the full
-    //  Validate() dispatch wiring: MaxLengthFor's cap, RunValidator's
-    //  RunPostalCode case, and (the part unique to this preset) R9's SECOND
-    //  fail-closed gate at value-validation time for a country ValidatorKindOwnership's
+    //  Wave 2 Step 2.5 Task 7 -- PostalCode + ruling R9's country set, EG,
+    //  SA, US, GB, DE, FR, CA -- SEVEN countries, corrected post-implementation
+    //  from an original eight that wrongly included AE (the UAE has no
+    //  national postal-code system at all -- see
+    //  ValidatorPresets.SupportedPostalCodeCountries's own "AE CORRECTION"
+    //  note). The per-country pattern SHAPE correctness (7 valid/invalid
+    //  pairs) is already pinned directly against
+    //  ValidatorPresets.TryGetPostalCodePattern in ValidatorPresetsTests --
+    //  these tests instead prove the full Validate() dispatch wiring:
+    //  MaxLengthFor's cap, RunValidator's RunPostalCode case, and (the part
+    //  unique to this preset) R9's SECOND fail-closed gate at
+    //  value-validation time for a country ValidatorKindOwnership's
     //  definition-time gate would have rejected, but a direct DB edit or an
-    //  older admin build can still leave behind (R7's own scenario).
+    //  older admin build can still leave behind (R7's own scenario) -- AE
+    //  included, since a row created before this correction shipped could
+    //  still have ValidatorParam = "AE" sitting in the database.
     // ──────────────────────────────────────────────
 
     [Theory]
     [InlineData("EG", "11511")]
     [InlineData("SA", "12345-6789")]
-    [InlineData("AE", "00000")]
     [InlineData("US", "90210")]
     [InlineData("GB", "SW1A 1AA")]
     [InlineData("DE", "10115")]
@@ -831,14 +837,25 @@ public sealed class TextValueTypeHandlerTests
     // direct DB edit, or a field created by an older admin build). Must
     // reject the VALUE without throwing, never silently treat an unrecognized
     // country as "no validator attached" (that would fail open, violating
-    // S-1 exactly like an unhandled RunValidator default would).
-    [Fact]
-    public void PostalCode_RejectsWithoutThrowing_WhenTheStoredCountryIsUnsupported()
+    // S-1 exactly like an unhandled RunValidator default would). "AE" is
+    // included deliberately: it is well-formed and was even ACCEPTED by an
+    // earlier build of this gate before the post-implementation correction
+    // that dropped it (see ValidatorPresets.SupportedPostalCodeCountries's
+    // own "AE CORRECTION" note) -- a row saved during that window is exactly
+    // the kind of pre-existing state this fail-closed path exists to catch.
+    // Value time does NOT give AE the dedicated explanatory message the
+    // definition-time gate does; it fails the same generic closed way as any
+    // other unresolvable country, which is the correct, sufficient behaviour
+    // here -- the explanatory UX is a definition-time admin concern.
+    [Theory]
+    [InlineData("XX")]
+    [InlineData("AE")]
+    public void PostalCode_RejectsWithoutThrowing_WhenTheStoredCountryIsUnsupported(string country)
     {
         var definition = new CustomField
         {
             ValueType = CustomFieldValueType.Text, Key = "postal", ValidatorKind = ValidatorKind.PostalCode,
-            ValidatorParam = "XX",
+            ValidatorParam = country,
         };
         _localizer["customFields.values.postalCodeInvalid", Arg.Any<object>()].Returns("Not a valid postal code");
 

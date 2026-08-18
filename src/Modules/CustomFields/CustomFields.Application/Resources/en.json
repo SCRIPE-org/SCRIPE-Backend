@@ -23,6 +23,7 @@
     "validatorParamRequired": "'{validatorKind}' requires a parameter",
     "validatorParamNotAllowed": "'{validatorKind}' does not accept a parameter",
     "postalCodeCountryUnsupported": "'{country}' is not a supported PostalCode country. Supported countries: {supportedCountries}.",
+    "postalCodeCountryUaeUnsupported": "The UAE has no national postal-code system, so PostalCode has nothing to validate against 'AE'. Leave this field without a validator instead.",
     "unknownKey": "Unknown custom field key(s): {keys}.",
     "backfill": {
       "forbiddenNotSuperAdmin": "Only a platform Super Admin can perform this operation"

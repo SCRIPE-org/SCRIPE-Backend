@@ -119,35 +119,64 @@ public static class ValidatorKindOwnership
                 l["customFields.validatorParamNotAllowed", new { validatorKind = kind }]);
         }
 
-        // Wave 2 Step 2.5 Task 7 / ruling R9 -- PostalCode's own SECOND
-        // definition-time gate, layered on top of the generic
+        // Wave 2 Step 2.5 Task 7 / ruling R9 (CORRECTED post-implementation
+        // to 7 countries, AE dropped -- see
+        // ValidatorPresets.SupportedPostalCodeCountries's own "AE
+        // CORRECTION" note for the full reasoning) -- PostalCode's own
+        // SECOND definition-time gate, layered on top of the generic
         // presence/absence check just above (which only proves a param
         // exists at all, deliberately deferred here by Task 2 -- see that
         // task's own report). A non-blank PostalCode param must ALSO be a
         // country ValidatorPresets actually has a pattern for: v1 ships
-        // exactly ValidatorPresets.SupportedPostalCodeCountries (EG, SA, AE,
-        // US, GB, DE, FR, CA). Two components, both required: (1) exactly
-        // two ASCII letters -- mirrors GeoIpApplicationHelper.IsValidCountry's
-        // own shape check (length == 2, every character a letter), except
-        // ASCII-only (char.IsAsciiLetter, not GeoIpApplicationHelper's
-        // Unicode-aware char.IsLetter) because this task is explicit about
-        // "two ASCII letters", and a Unicode-letter check would wrongly
-        // accept non-ASCII letters no pattern here is keyed on; (2)
-        // membership in ValidatorPresets.TryGetPostalCodePattern -- the ONE
-        // country registry this preset uses (never
+        // exactly ValidatorPresets.SupportedPostalCodeCountries (EG, SA, US,
+        // GB, DE, FR, CA -- seven, not eight). Three checks, in order:
+        //
+        // (1) AE gets its OWN dedicated rejection, checked FIRST and
+        // reported with a DIFFERENT message than the generic one below. "XX"
+        // is a typo an admin can fix by picking a real code off the list;
+        // "AE" is a reasonable request that has no valid answer at all -- the
+        // UAE has no national postal-code system, so there is nothing for
+        // PostalCode to validate against it. The generic "not supported,
+        // pick from EG/SA/US/GB/DE/FR/CA" message would technically still be
+        // true for AE, but doesn't say WHY, and invites the admin to keep
+        // guessing at country codes instead of leaving the field
+        // unvalidated (which is the actually-correct fix here). Checked via
+        // a dedicated case-insensitive equality, not through
+        // ValidatorPresets.TryGetPostalCodePattern, since AE was
+        // deliberately never added to that dictionary.
+        //
+        // (2) Shape: exactly two ASCII letters -- mirrors
+        // GeoIpApplicationHelper.IsValidCountry's own shape check (length ==
+        // 2, every character a letter), except ASCII-only
+        // (char.IsAsciiLetter, not GeoIpApplicationHelper's Unicode-aware
+        // char.IsLetter) because this task is explicit about "two ASCII
+        // letters", and a Unicode-letter check would wrongly accept
+        // non-ASCII letters no pattern here is keyed on.
+        //
+        // (3) Membership in ValidatorPresets.TryGetPostalCodePattern -- the
+        // ONE country registry this preset uses (never
         // Core.Application.Helpers.CountryCurrencyMap, which is documented
         // signup-UX-only and would silently accept ~32 countries with no
         // pattern -- see ValidatorPresets.SupportedPostalCodeCountries's own
         // doc comment). Comparison is case-normalized inside
         // TryGetPostalCodePattern (ToUpperInvariant), so "eg" and "EG" take
         // the identical path through this gate, never two different
-        // branches. Both failure axes report the SAME message, naming the
-        // supported list, so an admin can self-correct regardless of which
-        // one they hit -- a malformed code and a well-formed-but-unsupported
-        // one both have exactly one fix: pick a country from that list.
+        // branches. Checks (2) and (3) together report ONE message naming
+        // the supported list, so an admin can self-correct regardless of
+        // which one they hit -- a malformed code and a well-formed-but-
+        // unsupported one both have exactly one fix: pick a country from
+        // that list.
         if (kind == ValidatorKind.PostalCode && hasParam)
         {
             var country = validatorParam!.Trim();
+
+            if (string.Equals(country, "AE", StringComparison.OrdinalIgnoreCase))
+            {
+                return Error.Validation(
+                    ErrorCodes.InvalidFormat,
+                    l["customFields.postalCodeCountryUaeUnsupported"]);
+            }
+
             var hasSupportedShape = country.Length == 2 && country.All(char.IsAsciiLetter);
             var isSupported = hasSupportedShape && ValidatorPresets.TryGetPostalCodePattern(country, out _);
 
