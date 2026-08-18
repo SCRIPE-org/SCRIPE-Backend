@@ -102,46 +102,65 @@ public sealed class TextValueTypeHandler : IValueTypeHandler
     /// <summary>
     /// Per-kind length ceiling, checked BEFORE that kind's pattern ever runs
     /// (ordering step 2 of 4 in fact sheet §4.2) -- grounded in the format spec
-    /// itself: a 4000-char input must never reach an 11-char anchored pattern.
-    /// `null` means "no cap beyond the global 4000-char guard already enforced
-    /// above" -- true today for every kind except SwiftBic, the only one this
-    /// task implements. Tasks 4-7 add their own entries as they land (fact sheet
-    /// §4.2: IBAN 34, IMEI 15, EG/SA/AE national IDs 14/10/18, PostalCode 16;
-    /// VehiclePlate's cap is NOT ESTABLISHED yet, bundled with that preset's own
-    /// task; the 5 param-shape presets need no cap here at all -- they're bounded
-    /// by ValidatorParam's own column length instead and bypass this timed-regex
-    /// harness entirely).
+    /// itself: a 4000-char input must never reach an 11-char (or 34-char, for
+    /// Iban) anchored pattern. `null` means "no cap beyond the global 4000-char
+    /// guard already enforced above" -- true today for every kind except
+    /// SwiftBic (11), Iban (34) and Imei (15), the three this task and Task 3
+    /// implement. Tasks 5-7 add their own entries as they land (fact sheet §4.2:
+    /// EG/SA/AE national IDs 14/10/18, PostalCode 16; VehiclePlate's cap is NOT
+    /// ESTABLISHED yet, bundled with that preset's own task; the 5 param-shape
+    /// presets need no cap here at all -- they're bounded by ValidatorParam's
+    /// own column length instead and bypass this timed-regex harness entirely).
+    /// This switch and RunValidator below are pinned in lockstep by
+    /// ValidatorKindDispatchSymmetryTests -- see that class's own doc comment.
     /// </summary>
     private static int? MaxLengthFor(ValidatorKind kind) => kind switch
     {
         ValidatorKind.SwiftBic => ValidatorPresets.SwiftBicMaxLength,
+        ValidatorKind.Iban => ValidatorPresets.IbanMaxLength,
+        ValidatorKind.Imei => ValidatorPresets.ImeiMaxLength,
         _ => null,
     };
 
     /// <summary>
-    /// Exhaustive dispatch to the one preset this task proves end-to-end
-    /// (SwiftBic -- ISO 9362, pure regex, no checksum, no jurisdiction judgment)
+    /// Exhaustive dispatch, now covering 3 of 13 kinds after Wave 2 Step 2.5
+    /// Task 4 (SwiftBic -- ISO 9362, pure regex, no checksum; Iban -- ISO
+    /// 13616 shape + mod-97 checksum; Imei -- 15-digit shape + Luhn checksum)
     /// plus a REJECTING default, both required by S-1.
     ///
     /// TRAP 2 / fact sheet §4.5: ServiceExtensions.cs registers
     /// JsonStringEnumConverter with no arguments, so AllowIntegerValues defaults
     /// to true -- an out-of-range integer like `999` deserializes cleanly onto a
-    /// nullable ValidatorKind and reaches here untouched. The 12 other members
+    /// nullable ValidatorKind and reaches here untouched. The 10 other members
     /// that ARE legally definable today (ValidatorKindOwnership's Enum.IsDefined
-    /// gate allows all 13) but have no case below yet -- Iban, EgyptianNationalId,
-    /// SaudiNationalId, EmiratiNationalId, Imei, VehiclePlate, PostalCode,
+    /// gate allows all 13) but have no case below yet -- EgyptianNationalId,
+    /// SaudiNationalId, EmiratiNationalId, VehiclePlate, PostalCode,
     /// NumericRange, LengthRange, OneOfList, WildcardContains, WildcardStartsWith,
-    /// shipped incrementally by Tasks 4-7 -- fall through to the SAME default arm.
+    /// shipped incrementally by Tasks 5-7 -- fall through to the SAME default arm.
     /// A default that fell through to "no validator applied" would fail OPEN,
     /// directly violating S-1, for BOTH populations. This is intentionally
     /// conservative: a Text field whose ValidatorKind is legally attached but not
     /// yet wired into this switch rejects every value until its task ships,
     /// rather than silently accepting unvalidated data in the meantime.
+    ///
+    /// This switch and MaxLengthFor above are pinned in lockstep by
+    /// ValidatorKindDispatchSymmetryTests (tests/.../ValueTypes) -- a kind
+    /// dispatched here without a MaxLengthFor cap (or vice versa, for the 8
+    /// pattern-driven kinds) fails that test regardless of whether either
+    /// switch's own allowlist was updated.
     /// </summary>
     private Error? RunValidator(ValidatorKind kind, string text, CustomField definition) => kind switch
     {
         ValidatorKind.SwiftBic => MatchPattern(
             ValidatorPresets.SwiftBicPattern, text, definition, kind, "customFields.values.swiftBicInvalid"),
+
+        ValidatorKind.Iban => MatchPatternWithChecksum(
+            ValidatorPresets.IbanPattern, ValidatorPresets.IsValidIbanChecksum, text, definition, kind,
+            "customFields.values.ibanInvalid"),
+
+        ValidatorKind.Imei => MatchPatternWithChecksum(
+            ValidatorPresets.ImeiPattern, ValidatorPresets.IsValidImeiChecksum, text, definition, kind,
+            "customFields.values.imeiInvalid"),
 
         _ => Error.Validation(
             ErrorCodes.InvalidFormat,
@@ -172,24 +191,82 @@ public sealed class TextValueTypeHandler : IValueTypeHandler
         }
         catch (RegexMatchTimeoutException ex)
         {
-            // TRAP 14 / R12: a timeout and a genuinely malformed value are both
-            // reported to the client identically (422, ErrorCodes.InvalidFormat)
-            // -- fail-closed means they must be indistinguishable from the
-            // outside, by design. Logged at Warning so on-call has a
-            // server-side signal a client-facing 422 alone can never give: a
-            // tenant with a permanently unsaveable field because a pattern is
-            // timing out on legitimate input, not because their input is
-            // actually malformed. Same "expected but noteworthy" convention as
-            // SaveEntityCustomFieldValuesCommandHandler's own D17 unique-
-            // constraint LogWarning.
-            _logger.LogWarning(
-                ex,
-                "Validator pattern match timed out for field {FieldKey} (validator kind {ValidatorKind})",
-                definition.Key, kind);
-            return Error.Validation(
-                ErrorCodes.InvalidFormat,
-                _l["customFields.values.validatorTimedOut", new { key = definition.Key }]);
+            return TimedOutError(ex, definition, kind);
         }
+    }
+
+    /// <summary>
+    /// Wave 2 Step 2.5 Task 4: the same fail-closed shape as
+    /// <see cref="MatchPattern"/>, extended with a SECOND gate -- a checksum
+    /// function only reached once the shape pattern has already matched. This
+    /// is what Iban and Imei both need and SwiftBic does not: a pattern alone
+    /// accepts a well-formed-looking value with a wrong check digit, which is
+    /// exactly the case each preset's own tests pin (a real published valid
+    /// example, a shape-valid example with a wrong check digit, and a
+    /// shape-invalid example -- three distinct failure shapes because a
+    /// pattern-only implementation would wrongly accept the second one).
+    ///
+    /// Ordering is load-bearing: the checksum functions in ValidatorPresets
+    /// assume their input already matches the paired shape pattern (IBAN's
+    /// indexes the first 4 characters unconditionally; IMEI's assumes exactly
+    /// 15 ASCII digits) -- calling either checksum before the shape pattern
+    /// has confirmed that shape would be a caller bug, not merely redundant.
+    /// The shape pattern is still the ONLY part that can time out (fact sheet
+    /// TRAP 11) -- the checksum functions are plain bounded loops over an
+    /// already-length-capped string, no backtracking of any kind possible.
+    ///
+    /// Both outcomes (shape mismatch, or shape match with a failing checksum)
+    /// deliberately return the SAME failureMessageKey -- from outside, "not
+    /// shaped like an IBAN" and "shaped like an IBAN with the wrong check
+    /// digit" are the same class of error for the tenant to fix, and fail-
+    /// closed already means a timeout and a malformed value are
+    /// indistinguishable to the client (TRAP 14); splitting this one further
+    /// would add a distinction with no actionable difference.
+    /// </summary>
+    private Error? MatchPatternWithChecksum(
+        Regex shapePattern, Func<string, bool> checksum, string text, CustomField definition,
+        ValidatorKind kind, string failureMessageKey)
+    {
+        bool shapeMatches;
+        try
+        {
+            shapeMatches = shapePattern.IsMatch(text);
+        }
+        catch (RegexMatchTimeoutException ex)
+        {
+            return TimedOutError(ex, definition, kind);
+        }
+
+        if (!shapeMatches || !checksum(text))
+        {
+            return Error.Validation(ErrorCodes.InvalidFormat, _l[failureMessageKey, new { key = definition.Key }]);
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Shared by <see cref="MatchPattern"/> and
+    /// <see cref="MatchPatternWithChecksum"/>: a timeout and a genuinely
+    /// malformed value are both reported to the client identically (422,
+    /// ErrorCodes.InvalidFormat) -- fail-closed means they must be
+    /// indistinguishable from the outside, by design (TRAP 14 / R12). Logged
+    /// at Warning so on-call has a server-side signal a client-facing 422
+    /// alone can never give: a tenant with a permanently unsaveable field
+    /// because a pattern is timing out on legitimate input, not because their
+    /// input is actually malformed. Same "expected but noteworthy" convention
+    /// as SaveEntityCustomFieldValuesCommandHandler's own D17 unique-
+    /// constraint LogWarning.
+    /// </summary>
+    private Error TimedOutError(RegexMatchTimeoutException ex, CustomField definition, ValidatorKind kind)
+    {
+        _logger.LogWarning(
+            ex,
+            "Validator pattern match timed out for field {FieldKey} (validator kind {ValidatorKind})",
+            definition.Key, kind);
+        return Error.Validation(
+            ErrorCodes.InvalidFormat,
+            _l["customFields.values.validatorTimedOut", new { key = definition.Key }]);
     }
 
     public void Write(object? validatedScalar, Action<string?> setText, Action<decimal?> setNumber,

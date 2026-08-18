@@ -40,6 +40,8 @@
       "dateExpected": "'{key}' expects a date.",
       "unsupportedType": "Unsupported value type for '{key}'.",
       "swiftBicInvalid": "'{key}' is not a valid SWIFT/BIC code.",
+      "ibanInvalid": "'{key}' is not a valid IBAN.",
+      "imeiInvalid": "'{key}' is not a valid IMEI.",
       "validatorTimedOut": "'{key}' could not be validated in time."
     }
   }

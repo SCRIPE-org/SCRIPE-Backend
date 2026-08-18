@@ -139,6 +139,120 @@ public sealed class TextValueTypeHandlerTests
         result.Error!.Code.Should().Be(ErrorCodes.InvalidFormat);
     }
 
+    // ──────────────────────────────────────────────
+    //  Wave 2 Step 2.5 Task 4 -- Iban (ISO 13616 shape + mod-97 checksum).
+    //  Three cases, because they fail differently: a real published valid
+    //  example; a shape-valid example with a WRONG check digit (the case a
+    //  pattern-only implementation would wrongly accept -- this is what
+    //  actually proves the checksum runs); and a shape-invalid example.
+    // ──────────────────────────────────────────────
+
+    [Fact]
+    public void Iban_Accepts_ARealPublishedValidExample()
+    {
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Text, Key = "iban", ValidatorKind = ValidatorKind.Iban,
+        };
+
+        // The Deutsche Bundesbank's own canonical sample IBAN, quoted
+        // verbatim across ISO 13616 documentation and Wikipedia's IBAN
+        // article.
+        var result = CreateHandler().Validate("DE89370400440532013000", definition);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().Be("DE89370400440532013000");
+    }
+
+    [Fact]
+    public void Iban_Rejects_AShapeValidExampleWithAWrongCheckDigit()
+    {
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Text, Key = "iban", ValidatorKind = ValidatorKind.Iban,
+        };
+        _localizer["customFields.values.ibanInvalid", Arg.Any<object>()].Returns("Not a valid IBAN");
+
+        // Same length and shape as the valid example above -- check digits
+        // 89 -> 88. IbanPattern alone would accept this; only the mod-97
+        // checksum catches it.
+        var result = CreateHandler().Validate("DE88370400440532013000", definition);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error!.Code.Should().Be(ErrorCodes.InvalidFormat);
+    }
+
+    [Fact]
+    public void Iban_Rejects_AShapeInvalidExample()
+    {
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Text, Key = "iban", ValidatorKind = ValidatorKind.Iban,
+        };
+        _localizer["customFields.values.ibanInvalid", Arg.Any<object>()].Returns("Not a valid IBAN");
+
+        // BBAN portion is only 7 characters, short of the 11-character
+        // minimum -- rejected on shape before any checksum is attempted.
+        var result = CreateHandler().Validate("DE891234567", definition);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error!.Code.Should().Be(ErrorCodes.InvalidFormat);
+    }
+
+    // ──────────────────────────────────────────────
+    //  Wave 2 Step 2.5 Task 4 -- Imei (15-digit shape + Luhn checksum). Same
+    //  three-case shape as Iban above, and for the same reason.
+    // ──────────────────────────────────────────────
+
+    [Fact]
+    public void Imei_Accepts_ARealPublishedValidExample()
+    {
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Text, Key = "imei", ValidatorKind = ValidatorKind.Imei,
+        };
+
+        // Wikipedia's own worked example for the Luhn algorithm article.
+        var result = CreateHandler().Validate("490154203237518", definition);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().Be("490154203237518");
+    }
+
+    [Fact]
+    public void Imei_Rejects_AShapeValidExampleWithAWrongCheckDigit()
+    {
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Text, Key = "imei", ValidatorKind = ValidatorKind.Imei,
+        };
+        _localizer["customFields.values.imeiInvalid", Arg.Any<object>()].Returns("Not a valid IMEI");
+
+        // Same 15-digit shape as the valid example above -- check digit
+        // 8 -> 9. ImeiPattern alone would accept this; only Luhn catches it.
+        var result = CreateHandler().Validate("490154203237519", definition);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error!.Code.Should().Be(ErrorCodes.InvalidFormat);
+    }
+
+    [Fact]
+    public void Imei_Rejects_AShapeInvalidExample()
+    {
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Text, Key = "imei", ValidatorKind = ValidatorKind.Imei,
+        };
+        _localizer["customFields.values.imeiInvalid", Arg.Any<object>()].Returns("Not a valid IMEI");
+
+        // 14 digits -- one short of the fixed 15-digit length. Rejected on
+        // shape before any checksum is attempted.
+        var result = CreateHandler().Validate("49015420323751", definition);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error!.Code.Should().Be(ErrorCodes.InvalidFormat);
+    }
+
     // TRAP 2 / fact sheet §4.5: JsonStringEnumConverter's AllowIntegerValues
     // defaults to true, so an out-of-range integer like `999` deserializes
     // cleanly onto a nullable ValidatorKind and reaches this method untouched.
@@ -221,8 +335,8 @@ public sealed class TextValueTypeHandlerTests
     // pattern lives on the one ValidatorPresets static class (see its own doc
     // comment), so touching any single preset forces the CLR to run every field
     // initializer in that class together. This test exercises Validate once per
-    // CURRENTLY DEFINED ValidatorKind member (all 13; today only SwiftBic has a
-    // real pattern, the other 12 hit the rejecting default) so that a
+    // CURRENTLY DEFINED ValidatorKind member (all 13; today SwiftBic, Iban and
+    // Imei have real patterns, the other 10 hit the rejecting default) so that a
     // construction failure a future task introduces surfaces here as a test
     // failure instead of a production 500.
     [Fact]

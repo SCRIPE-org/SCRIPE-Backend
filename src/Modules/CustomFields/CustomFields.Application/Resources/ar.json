@@ -40,6 +40,8 @@
       "dateExpected": "'{key}' يتطلب تاريخًا صحيحًا.",
       "unsupportedType": "نوع القيمة غير مدعوم لـ '{key}'.",
       "swiftBicInvalid": "'{key}' ليس رمز SWIFT/BIC صالحًا.",
+      "ibanInvalid": "'{key}' ليس رقم IBAN صالحًا.",
+      "imeiInvalid": "'{key}' ليس رقم IMEI صالحًا.",
       "validatorTimedOut": "تعذّر التحقق من '{key}' خلال الوقت المحدد."
     }
   }
