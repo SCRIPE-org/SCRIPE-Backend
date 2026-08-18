@@ -40,6 +40,14 @@ public class CustomFieldConfiguration : IEntityTypeConfiguration<CustomField>
         builder.Property(e => e.Options)
             .HasMaxLength(4000);
 
+        // Wave 2 Step 2.5 (ruling D1): a narrow nullable column pair on the still-live
+        // CustomField table, mirroring how Options already works for Select. Deliberately
+        // NOT mirrored onto FieldDefinition/FieldVersion -- ConfigJson is forbidden by D1,
+        // and this makes ValidatorKind/ValidatorParam the module's first unmirrored
+        // CustomField columns. Must be carried forward if Step 1.5 Part B drops these.
+        builder.Property(e => e.ValidatorKind);                     // nullable: no IsRequired(), no HasConversion -- house pattern is int (matches ValueType above)
+        builder.Property(e => e.ValidatorParam).HasMaxLength(4000); // R1: load-bearing -- Oracle emits CLOB above 4000 or when null (DatabaseConventions.cs), invisible on the other two providers
+
         // A machine key is unique per tenant + entity type. TenantId is included so
         // the same key can exist in different tenants (null tenant = system-level).
         builder.HasIndex(e => new { e.TenantId, e.EntityTypeKey, e.Key })

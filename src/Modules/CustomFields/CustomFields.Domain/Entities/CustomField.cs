@@ -39,6 +39,19 @@ public class CustomField : AuditableEntity<Guid>, ITenantAwareEntity
     /// <summary>Allowed options for Select fields, stored as a newline-separated list (null otherwise).</summary>
     public string? Options { get; set; }
 
+    /// <summary>Which closed validator (if any) a Text field's values are checked against
+    /// (Wave 2 Step 2.5, ruling D1). Deliberately NOT mirrored onto FieldDefinition/FieldVersion
+    /// -- D1 forbids FieldVersion.ConfigJson (that would pull deferred Wave 3 config-schema work
+    /// forward out of sequence), and FieldVersion has no validator-shaped member today. This is
+    /// the module's first unmirrored CustomField column pair; it must be carried forward
+    /// explicitly if/when Step 1.5 Part B drops these columns from CustomField.</summary>
+    public ValidatorKind? ValidatorKind { get; set; }
+
+    /// <summary>Per-kind parameter for the 6 parameterized ValidatorKind members (null for the
+    /// 7 fixed-format ones and whenever ValidatorKind is null). Same unmirrored-column caveat
+    /// as ValidatorKind above.</summary>
+    public string? ValidatorParam { get; set; }
+
     public int SortOrder { get; set; }
     // IsActive is inherited from Entity<Guid> (defaults to true); do not redeclare (would shadow the base).
 }

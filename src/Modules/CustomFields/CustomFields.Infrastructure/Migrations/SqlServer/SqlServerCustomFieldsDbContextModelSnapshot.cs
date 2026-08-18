@@ -187,6 +187,15 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("TenantId");
 
+                    b.Property<int?>("ValidatorKind")
+                        .HasColumnType("int")
+                        .HasColumnName("ValidatorKind");
+
+                    b.Property<string>("ValidatorParam")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)")
+                        .HasColumnName("ValidatorParam");
+
                     b.Property<int>("ValueType")
                         .HasColumnType("int")
                         .HasColumnName("ValueType");

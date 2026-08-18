@@ -187,6 +187,15 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("TENANT_ID");
 
+                    b.Property<int?>("ValidatorKind")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("VALIDATOR_KIND");
+
+                    b.Property<string>("ValidatorParam")
+                        .HasMaxLength(4000)
+                        .HasColumnType("VARCHAR2(4000)")
+                        .HasColumnName("VALIDATOR_PARAM");
+
                     b.Property<int>("ValueType")
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("VALUE_TYPE");

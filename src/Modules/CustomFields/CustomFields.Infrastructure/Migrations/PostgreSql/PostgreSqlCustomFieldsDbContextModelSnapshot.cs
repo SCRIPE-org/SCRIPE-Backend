@@ -187,6 +187,15 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
 
+                    b.Property<int?>("ValidatorKind")
+                        .HasColumnType("integer")
+                        .HasColumnName("validator_kind");
+
+                    b.Property<string>("ValidatorParam")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("validator_param");
+
                     b.Property<int>("ValueType")
                         .HasColumnType("integer")
                         .HasColumnName("value_type");
