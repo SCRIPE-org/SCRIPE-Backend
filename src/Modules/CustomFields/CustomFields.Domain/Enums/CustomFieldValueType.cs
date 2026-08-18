@@ -33,6 +33,17 @@ namespace CustomFields.Domain.Enums;
 /// dependency (R3); see PhoneValueTypeHandler's own doc comment for why
 /// ValueColumns.cs's forward-looking "Phone region code" comment was NOT
 /// acted on this wave.
+///
+/// Percent = 11 and Rating = 12 are Wave 3.2 Tier B Batch 2's addition (ruling
+/// R2, PD-2). Both are plain ValueNumber scalars validated by a range check
+/// layered on NumberValueTypeHandler's own TryToDecimal parse -- no new
+/// column, no new Parse implementation. Percent stores 0-100 in ValueNumber
+/// (PD-2, locked upstream), decimals allowed. Rating stores a whole number
+/// 1-5 in ValueNumber -- 5 is a hardcoded handler constant
+/// (RatingValueTypeHandler.MaxRating), a product judgment with no in-repo
+/// quantity to derive it from, unlike MultiSelect's MaxSelections; 0 is
+/// rejected as invalid, not treated as "unrated" (see
+/// RatingValueTypeHandler's own doc comment).
 /// </summary>
 public enum CustomFieldValueType
 {
@@ -47,4 +58,6 @@ public enum CustomFieldValueType
     Email = 8,
     Url = 9,
     Phone = 10,
+    Percent = 11,
+    Rating = 12,
 }

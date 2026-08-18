@@ -126,6 +126,15 @@ public sealed class ValueTypeHandlerDescriptorTests
             "email",
             "url",
             "tel",
+            // Wave 3.2 Tier B Batch 2: Rating's real, honest FieldConfig
+            // mapping -- generic-form.tsx (SCRIPE-Frontend) already has a
+            // "slider" branch wired to the existing Slider component (R6),
+            // same "reuse a real frontend concept" precedent as every entry
+            // above. Percent deliberately reuses "number" (already listed
+            // above from Number's own entry) rather than adding a new
+            // "percent" concept -- see PercentValueTypeHandler's own doc
+            // comment for why -- so no new line is needed for it here.
+            "slider",
         };
 
     /// <summary>
@@ -179,6 +188,18 @@ public sealed class ValueTypeHandlerDescriptorTests
             [CustomFieldValueType.Email] = true,
             [CustomFieldValueType.Url] = true,
             [CustomFieldValueType.Phone] = true,
+            // Wave 3.2 Tier B Batch 2: Percent renders through the same
+            // "number" input Number already does, so it has the same
+            // placeholder concept. Rating does NOT -- verified directly
+            // against generic-form.tsx's "slider"/"range" branch: it passes
+            // the Slider component value/min/max/step with no placeholder
+            // prop anywhere, and core/ui/slider.tsx (a Radix drag control)
+            // has no placeholder concept at all. This is the same case
+            // DateTime's own entry above exists to catch: the old identity
+            // formula (`Type is not Boolean/Date`) would have wrongly
+            // computed true here too.
+            [CustomFieldValueType.Percent] = true,
+            [CustomFieldValueType.Rating] = false,
         };
 
     /// <summary>
@@ -228,6 +249,10 @@ public sealed class ValueTypeHandlerDescriptorTests
             [CustomFieldValueType.Email] = false,
             [CustomFieldValueType.Url] = false,
             [CustomFieldValueType.Phone] = false,
+            // Wave 3.2 Tier B Batch 2: Percent and Rating are both bounded
+            // numeric scalars, not options lists -- same as Number.
+            [CustomFieldValueType.Percent] = false,
+            [CustomFieldValueType.Rating] = false,
         };
 
     /// <summary>

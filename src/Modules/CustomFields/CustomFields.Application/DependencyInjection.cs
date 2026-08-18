@@ -78,6 +78,13 @@ public static class DependencyInjection
         services.AddScoped<IValueTypeHandler, EmailValueTypeHandler>();
         services.AddScoped<IValueTypeHandler, UrlValueTypeHandler>();
         services.AddScoped<IValueTypeHandler, PhoneValueTypeHandler>();
+        // Wave 3.2 Tier B Batch 2 (ruling R2, PD-2). Only ILocalizer for both --
+        // Percent/Rating validate via a range check layered on the same
+        // TryToDecimal parse NumberValueTypeHandler already uses (duplicated, not
+        // shared -- see each handler's own doc comment), no additional injected
+        // dependency, same Scoped rationale as every handler above.
+        services.AddScoped<IValueTypeHandler, PercentValueTypeHandler>();
+        services.AddScoped<IValueTypeHandler, RatingValueTypeHandler>();
 
         return services;
     }
