@@ -1,4 +1,5 @@
 using CustomFields.Application.VisibilityRules;
+using CustomFields.Domain.Enums;
 using FluentAssertions;
 
 namespace CustomFields.Application.Tests.VisibilityRules;
@@ -424,6 +425,47 @@ public sealed class FieldVisibilityEvaluatorTests
             Values(("status", "active")));
 
         result.HiddenFieldKeys.Contains("reason").Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(FieldVisibilityRuleType.Permission)]
+    [InlineData(FieldVisibilityRuleType.Role)]
+    public void Evaluate_ShouldHideAndExplain_ForARuleTypeThisWaveDoesNotEvaluate(
+        FieldVisibilityRuleType ruleType)
+    {
+        // Ruling R1 refuses these at creation, but that refusal is application-layer only -- RuleType
+        // carries no CHECK constraint -- so a hand-inserted or future-version row can still arrive.
+        // The payload here is a perfectly VALID Context expression that WOULD be satisfied, so this
+        // test fails if the rule type is ignored rather than honoured.
+        var rule = new FieldVisibilityRuleInput(
+            "reason",
+            """{"version":1,"visibleWhen":{"fieldKey":"status","operator":"equals","value":"active"}}""",
+            0,
+            Guid.NewGuid(),
+            ruleType);
+
+        var result = _sut.Evaluate([rule], Values(("status", "active")));
+
+        result.HiddenFieldKeys.Should().BeEquivalentTo(["reason"]);
+        // Names the real cause. Reporting this as "could not be read" would be true but send an
+        // operator hunting a JSON syntax error that is not there.
+        result.Diagnostics.Single().Reason.Should().Contain("field-level security");
+    }
+
+    [Fact]
+    public void Evaluate_ShouldDefaultToContext_SoExistingCallersNeedNoChange()
+    {
+        // The RuleType parameter is optional with a Context default: every caller in this wave loads
+        // real rows and passes the stored type, but the default keeps the record constructible in tests
+        // and by future callers without silently opting them into "not evaluated here".
+        var rule = new FieldVisibilityRuleInput(
+            "reason",
+            """{"version":1,"visibleWhen":{"fieldKey":"status","operator":"equals","value":"active"}}""",
+            0,
+            Guid.NewGuid());
+
+        rule.RuleType.Should().Be(FieldVisibilityRuleType.Context);
+        _sut.Evaluate([rule], Values(("status", "active"))).HiddenFieldKeys.Should().BeEmpty();
     }
 
     [Fact]

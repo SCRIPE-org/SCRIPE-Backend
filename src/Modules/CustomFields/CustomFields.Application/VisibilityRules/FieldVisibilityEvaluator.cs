@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Globalization;
 using System.Text.Json;
+using CustomFields.Domain.Enums;
 
 namespace CustomFields.Application.VisibilityRules;
 
@@ -33,6 +34,22 @@ public sealed class FieldVisibilityEvaluator : IFieldVisibilityEvaluator
         // documented as diagnostic-only).
         foreach (var rule in rules.OrderBy(r => r.Priority).ThenBy(r => r.RuleId))
         {
+            // A Permission or Role row reaching here means the R1 creation guard was bypassed (it is
+            // application-layer only -- RuleType carries no CHECK constraint). HIDE rather than ignore,
+            // for the same reason a malformed payload hides: an administrator authored the row, and
+            // showing the field would silently defeat a rule someone wrote. The diagnostic names the
+            // real cause instead of misreporting it as an unreadable expression.
+            if (rule.RuleType != FieldVisibilityRuleType.Context)
+            {
+                hidden.Add(rule.TargetFieldKey);
+                diagnostics.Add(new FieldVisibilityDiagnostic(
+                    rule.TargetFieldKey,
+                    rule.RuleId,
+                    $"rule type '{rule.RuleType}' is not evaluated here — per-caller visibility is "
+                    + "governed by field-level security, not by visibility rules"));
+                continue;
+            }
+
             if (!FieldVisibilityExpression.TryParse(rule.ExpressionJson, out var expression, out var reason))
             {
                 // Hide, do not skip. See the interface's malformed-rule policy.

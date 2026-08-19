@@ -65,6 +65,7 @@ public static class DependencyInjection
         services.AddScoped<IFieldOptionRepository, FieldOptionRepository>();
         // Wave 5 row 5.2: FieldGroup's first read/write path.
         services.AddScoped<IFieldGroupRepository, FieldGroupRepository>();
+        services.AddScoped<IFieldVisibilityRuleRepository, FieldVisibilityRuleRepository>();
         // Wave 3.1 Task 8: the MultiSelect child table's first reader/writer.
         services.AddScoped<IEntityFieldValueOptionRepository, EntityFieldValueOptionRepository>();
 

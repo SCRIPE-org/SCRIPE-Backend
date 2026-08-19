@@ -1,20 +1,32 @@
+using CustomFields.Domain.Enums;
+
 namespace CustomFields.Application.VisibilityRules;
 
 /// <summary>
-/// One <c>Context</c> visibility rule, flattened to what evaluation actually needs — Wave 5 row 5.3.
+/// One visibility rule, flattened to what evaluation actually needs — Wave 5 row 5.3.
 /// </summary>
 /// <param name="TargetFieldKey">The <c>CustomField.Key</c> this rule governs the visibility of.</param>
-/// <param name="ExpressionJson">The raw stored payload. Parsed here rather than by the caller so a
-/// malformed rule is handled in exactly one place, with one policy.</param>
+/// <param name="ExpressionJson">The raw stored payload. Parsed by the evaluator rather than by the
+/// caller so a malformed rule is handled in exactly one place, with one policy.</param>
 /// <param name="Priority">Evaluation order for determinism and diagnostics only — it does NOT select a
 /// winner. See <see cref="IFieldVisibilityEvaluator"/> for the combination rule.</param>
 /// <param name="RuleId">Reported in diagnostics so an operator can find the offending row. Never
 /// returned to a caller who is not configuring rules.</param>
+/// <param name="RuleType">
+/// Carried so a non-<c>Context</c> row gets an accurate diagnostic instead of an inaccurate one.
+///
+/// Ruling R1 refuses <c>Permission</c> and <c>Role</c> rules at creation, because per-caller hiding is
+/// field-level security's job. But that refusal is application-layer only — <c>RuleType</c> has no CHECK
+/// constraint — so a hand-inserted or future-version row can still arrive here. Such a row would fail to
+/// parse as a Context expression and be reported as "could not be read", which is true but useless.
+/// Reporting the actual reason costs one field.
+/// </param>
 public sealed record FieldVisibilityRuleInput(
     string TargetFieldKey,
     string ExpressionJson,
     int Priority,
-    Guid RuleId);
+    Guid RuleId,
+    FieldVisibilityRuleType RuleType = FieldVisibilityRuleType.Context);
 
 /// <summary>Why one field ended up hidden, or why a rule could not be evaluated.</summary>
 /// <param name="FieldKey">The target field.</param>
