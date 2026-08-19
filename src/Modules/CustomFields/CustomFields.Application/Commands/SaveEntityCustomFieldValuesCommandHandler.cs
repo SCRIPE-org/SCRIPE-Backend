@@ -35,6 +35,7 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
     private readonly IEntityFieldValueOptionRepository _entityFieldValueOptions;
     private readonly IValueTypeHandlerRegistry _registry;
     private readonly ILogger<SaveEntityCustomFieldValuesCommandHandler> _logger;
+    private readonly ICustomFieldRestrictionResolver _restrictions;
 
     public SaveEntityCustomFieldValuesCommandHandler(
         ICustomFieldRepository definitions,
@@ -50,7 +51,8 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
         IEntityFieldValueRepository entityFieldValues,
         IEntityFieldValueOptionRepository entityFieldValueOptions,
         IValueTypeHandlerRegistry registry,
-        ILogger<SaveEntityCustomFieldValuesCommandHandler> logger)
+        ILogger<SaveEntityCustomFieldValuesCommandHandler> logger,
+        ICustomFieldRestrictionResolver restrictions)
     {
         _definitions = definitions;
         _values = values;
@@ -66,6 +68,7 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
         _entityFieldValueOptions = entityFieldValueOptions;
         _registry = registry;
         _logger = logger;
+        _restrictions = restrictions;
     }
 
     public async Task<Result> Handle(SaveEntityCustomFieldValuesCommand request, CancellationToken ct)
@@ -116,6 +119,47 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
                 _l["customFields.unknownKey", new { keys = string.Join(", ", unknownKeys) }]);
+        }
+
+        // ── Tier 1 field-level security, write side (pre-plan ruling R5) ──────
+        //
+        // Resolved ONCE for the whole request, keyed on the owner entity type's own
+        // permission resource -- never on "custom-fields". See
+        // ICustomFieldRestrictionResolver for why this is a handler-level control and
+        // not a middleware one.
+        var restrictedKeys = _restrictions.GetRestrictedKeys(entityType.PermissionResource);
+
+        // An EXPLICIT write to a restricted key is rejected, and the whole request
+        // fails. Two deliberate choices here:
+        //
+        //  1. REJECT, not silently strip. Dropping the key would tell the client its
+        //     save applied as submitted while one field was quietly discarded -- the
+        //     worst of the three options, because nothing surfaces the divergence.
+        //  2. The keys ARE named in the message. This does disclose that a field with
+        //     that key exists on this entity type, to a caller who guessed it -- a
+        //     weak enumeration oracle, accepted deliberately: the caller had to know
+        //     the exact machine key to reach here, field keys are business metadata
+        //     rather than data, and an API integration built when its role held wider
+        //     permissions cannot be fixed against an unnamed error. The VALUE is never
+        //     echoed, which is the part that actually matters.
+        //
+        // Placed after the unknown-key check so a typo is reported as a typo, and
+        // before every mutation below so the rejection is atomic -- consistent with
+        // the reorder handler's two-pass shape.
+        if (restrictedKeys.Count > 0)
+        {
+            var restrictedIncomingKeys = request
+                .Values.Keys.Where(restrictedKeys.Contains)
+                .ToList();
+            if (restrictedIncomingKeys.Count > 0)
+            {
+                return Error.Forbidden(
+                    ErrorCodes.Forbidden,
+                    _l[
+                        "customFields.values.forbiddenRestrictedFields",
+                        new { keys = string.Join(", ", restrictedIncomingKeys) }
+                    ]);
+            }
         }
 
         // D13/C4: every definition SHOULD have a FieldVersion twin by now
@@ -183,6 +227,37 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
 
         foreach (var definition in definitions)
         {
+            // THE CASE THIS WHOLE SLICE EXISTS FOR (pre-plan ruling R5).
+            //
+            // This request body is a FULL REPLACE: a key absent from it clears that
+            // definition's stored value. A caller who may not READ this field never
+            // received it, so their client necessarily omits it -- and without this
+            // skip, the omission would destroy a value they were never allowed to see.
+            // No attacker, no interaction, no warning. That is why the write side had
+            // to land before the read filter, not after it.
+            //
+            // `continue` before the registry lookup and before the required check, both
+            // deliberate:
+            //
+            //  - before the registry lookup, so a corrupt ValueType on a field the
+            //    caller cannot see does not fail their save with an error naming a
+            //    field they have never heard of;
+            //  - before the required check, because that check treats an omitted value
+            //    as a violation. Firing it here would make the record permanently
+            //    unsavable for this caller: the value it demands is precisely the one
+            //    they are forbidden to supply. Skipping instead means a restricted
+            //    REQUIRED field with no stored value can pass, which is a completeness
+            //    hole -- closed at CONFIGURATION time by ruling R6 (a required field
+            //    may not be restricted, guarded on both mutation paths), never at save
+            //    time. An unsavable record is the worse failure of the two.
+            //
+            // An explicit write to a restricted key never reaches here: it was
+            // rejected above, before any mutation.
+            if (restrictedKeys.Contains(definition.Key))
+            {
+                continue;
+            }
+
             // TryGet (not Get): every CustomFieldValueType member has a registered
             // handler today (verified by DI registration + ValueTypeHandlerRegistryTests),
             // so a miss here is unreachable via any real enum value -- but it IS

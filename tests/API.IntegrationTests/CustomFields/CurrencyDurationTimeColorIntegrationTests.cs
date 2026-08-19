@@ -621,7 +621,8 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
             new EntityFieldValueRepository(context),
             new EntityFieldValueOptionRepository(context),
             BuildValueTypeHandlerRegistry(),
-            NullLogger<SaveEntityCustomFieldValuesCommandHandler>.Instance);
+            NullLogger<SaveEntityCustomFieldValuesCommandHandler>.Instance,
+            new CustomFieldRestrictionResolver(currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance));
     }
 
     /// <summary>

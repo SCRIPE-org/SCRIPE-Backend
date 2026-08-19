@@ -41,6 +41,7 @@
     "values": {
       "forbiddenView": "لا تملك الإذن لعرض قيم الحقول المخصصة لهذا النوع من السجلات",
       "forbiddenUpdate": "لا تملك الإذن لتحديث قيم الحقول المخصصة لهذا النوع من السجلات",
+      "forbiddenRestrictedFields": "لا يسمح دورك بتغيير هذه الحقول المخصصة: {keys}. لم يتم حفظ السجل.",
       "invalidOwnerId": "معرّف السجل غير صالح",
       "tooManyOwnerIds": "لا يمكن طلب القيم لأكثر من {max} سجل دفعة واحدة",
       "recordNotFound": "سجل {entityType} غير موجود",

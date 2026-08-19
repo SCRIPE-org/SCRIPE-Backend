@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using CustomFields.Application.Services;
 using FluentAssertions;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 
 namespace CustomFields.Application.Tests.Services;
@@ -42,7 +43,10 @@ public sealed class CustomFieldRestrictionResolverTests
         _currentUser.IsSystemProtectedAdmin.Returns(isSystemProtectedAdmin);
         _currentUser
             .RestrictedFields.Returns(restrictedFields ?? new Dictionary<string, List<string>>());
-        return new CustomFieldRestrictionResolver(_currentUser);
+        return new CustomFieldRestrictionResolver(
+            _currentUser,
+            NullLogger<CustomFieldRestrictionResolver>.Instance
+        );
     }
 
     [Fact]
@@ -134,6 +138,31 @@ public sealed class CustomFieldRestrictionResolverTests
         );
 
         resolver.GetRestrictedKeys(resource!).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void GetRestrictedKeys_ShouldBeEmpty_WhenTheConfigurationIsUnavailable()
+    {
+        // Reachable, not theoretical: CurrentUserService returns the permission cache's
+        // result directly (`_cachedRestrictedFields ??= _permissionCache…` with no
+        // null-coalesce), so a cache failure surfaces as null rather than as an exception.
+        //
+        // Pinned as "no restrictions" on purpose, matching the shipped response middleware,
+        // which reads the same property and applies nothing. The two tiers must agree: one
+        // failing closed while the other failed open would hide a field on one surface and
+        // show it on another during the same outage. The resolver logs a warning so the
+        // state is observable rather than silent. Whether the PRODUCT should fail closed on
+        // a cache outage is an availability decision above this class's pay grade, recorded
+        // in SCRIPE_FieldLevelSecurity_Write_Path_Finding.md.
+        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.RestrictedFields.Returns((IReadOnlyDictionary<string, List<string>>)null!);
+        var resolver = new CustomFieldRestrictionResolver(
+            _currentUser,
+            NullLogger<CustomFieldRestrictionResolver>.Instance
+        );
+
+        resolver.GetRestrictedKeys(HostResource).Should().BeEmpty();
+        resolver.IsRestricted(HostResource, "salary").Should().BeFalse();
     }
 
     [Fact]

@@ -41,6 +41,7 @@
     "values": {
       "forbiddenView": "You do not have permission to view custom field values for this record type",
       "forbiddenUpdate": "You do not have permission to update custom field values for this record type",
+      "forbiddenRestrictedFields": "Your role is not allowed to change these custom fields: {keys}. The record was not saved.",
       "invalidOwnerId": "The record id is invalid",
       "tooManyOwnerIds": "Cannot request values for more than {max} records at once",
       "recordNotFound": "{entityType} record not found",

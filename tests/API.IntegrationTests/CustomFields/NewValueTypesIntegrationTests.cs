@@ -713,7 +713,8 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
             new EntityFieldValueRepository(context),
             new EntityFieldValueOptionRepository(context),
             BuildValueTypeHandlerRegistry(),
-            NullLogger<SaveEntityCustomFieldValuesCommandHandler>.Instance);
+            NullLogger<SaveEntityCustomFieldValuesCommandHandler>.Instance,
+            new CustomFieldRestrictionResolver(currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance));
     }
 
     private static ReconcileEntityFieldValuesQueryHandler BuildReconcileHandler(PostgreSqlCustomFieldsDbContext context)

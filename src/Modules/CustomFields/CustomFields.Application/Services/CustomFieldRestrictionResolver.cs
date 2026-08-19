@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using CustomFields.Application.Abstractions;
+using Microsoft.Extensions.Logging;
 
 namespace CustomFields.Application.Services;
 
@@ -19,10 +20,15 @@ public sealed class CustomFieldRestrictionResolver : ICustomFieldRestrictionReso
     );
 
     private readonly ICurrentUser _currentUser;
+    private readonly ILogger<CustomFieldRestrictionResolver> _logger;
 
-    public CustomFieldRestrictionResolver(ICurrentUser currentUser)
+    public CustomFieldRestrictionResolver(
+        ICurrentUser currentUser,
+        ILogger<CustomFieldRestrictionResolver> logger
+    )
     {
         _currentUser = currentUser;
+        _logger = logger;
     }
 
     public IReadOnlySet<string> GetRestrictedKeys(string permissionResource)
@@ -49,7 +55,34 @@ public sealed class CustomFieldRestrictionResolver : ICustomFieldRestrictionReso
             return Empty;
         }
 
-        if (!_currentUser.RestrictedFields.TryGetValue(permissionResource, out var fields))
+        // CurrentUserService returns the cache's result directly, so a permission-cache
+        // failure surfaces here as NULL rather than as an exception -- reachable, not
+        // theoretical (`_cachedRestrictedFields ??= _permissionCache...` with no
+        // null-coalesce on the result).
+        //
+        // Treated as "no restrictions", matching the shipped response middleware
+        // exactly: it reads the same property and applies nothing when it is empty. The
+        // two tiers MUST agree, because a resolver that failed closed while the
+        // middleware failed open would hide fields on one surface and show them on
+        // another during the same outage.
+        //
+        // Logged rather than swallowed, because the honest description of this state is
+        // "field-level security is not being enforced right now" and that must be
+        // observable. Whether the product should instead fail CLOSED on a cache outage
+        // is a product-wide availability decision, not one a feature slice may take --
+        // recorded in SCRIPE_FieldLevelSecurity_Write_Path_Finding.md.
+        var configured = _currentUser.RestrictedFields;
+        if (configured is null)
+        {
+            _logger.LogWarning(
+                "FLS: restricted-field configuration was unavailable for resource {Resource}; "
+                    + "no custom-field restriction is being applied to this request",
+                permissionResource
+            );
+            return Empty;
+        }
+
+        if (!configured.TryGetValue(permissionResource, out var fields))
         {
             return Empty;
         }

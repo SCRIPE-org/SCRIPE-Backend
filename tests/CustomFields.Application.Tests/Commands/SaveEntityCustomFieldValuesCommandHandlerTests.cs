@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Commands;
+using CustomFields.Application.Services;
 using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
@@ -61,7 +62,8 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
         _handler = new SaveEntityCustomFieldValuesCommandHandler(
             _definitions, _values, _entityTypes, _existence, _currentUser, _idEncryption, _unitOfWork, _l,
             _fieldVersions, _fieldOptions, _entityFieldValues, _entityFieldValueOptions, _registry,
-            NullLogger<SaveEntityCustomFieldValuesCommandHandler>.Instance);
+            NullLogger<SaveEntityCustomFieldValuesCommandHandler>.Instance,
+            new CustomFieldRestrictionResolver(_currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance));
 
         _entityTypes.Get("party.person").Returns(
             new EntityTypeItem("party.person", "PartyKernel", "Party Person", "الشخص", "party-people"));
@@ -1269,5 +1271,154 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
         result.IsSuccess.Should().BeTrue();
         await _entityFieldValueOptions.DidNotReceive().AddAsync(Arg.Any<EntityFieldValueOption>(), Arg.Any<CancellationToken>());
         _entityFieldValueOptions.DidNotReceive().Delete(Arg.Any<EntityFieldValueOption>());
+    }
+
+    // -- Tier 1 field-level security, write side (pre-plan ruling R5) -----------
+    //
+    // The first case below is the ONE the whole slice exists for, and it is the pre-plan's
+    // named exit gate. This request body is a full replace, so an omitted key clears the
+    // stored value -- and a caller who may not READ a field never receives it, so their
+    // client necessarily omits it. Without the skip, simply saving the record destroys a
+    // value the caller was never allowed to see: no attacker, no interaction, no warning.
+    // Compare Handle_ShouldClearExistingRowInPlace_WhenFieldOmittedAndNotRequired above,
+    // which asserts exactly that erasure for an UNRESTRICTED field and must keep passing.
+
+    /// <summary>Configures the caller's restricted-field set for the host resource.</summary>
+    private void RestrictFields(params string[] keys) =>
+        _currentUser.RestrictedFields.Returns(
+            new Dictionary<string, List<string>> { ["party-people"] = keys.ToList() });
+
+    [Fact]
+    public async Task Handle_ShouldPreserveARestrictedValue_WhenOmittedBecauseTheCallerCannotSeeIt()
+    {
+        var existing = new ValueEntity { Id = Guid.NewGuid(), CustomFieldId = FieldId, ValueText = "S" };
+        _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .Returns(new List<Entity> { TextField(required: false) });
+        _values.GetByOwnerAsync("party.person", OwnerId, Arg.Any<CancellationToken>())
+            .Returns(new List<ValueEntity> { existing });
+        RestrictFields("shirt_size");
+
+        var result = await _handler.Handle(Command(new()), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        // NOT null. This is the assertion that fails if the skip is removed.
+        existing.ValueText.Should().Be("S");
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReject_WhenTheBodyExplicitlyWritesARestrictedKey()
+    {
+        var existing = new ValueEntity { Id = Guid.NewGuid(), CustomFieldId = FieldId, ValueText = "S" };
+        _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .Returns(new List<Entity> { TextField(required: false) });
+        _values.GetByOwnerAsync("party.person", OwnerId, Arg.Any<CancellationToken>())
+            .Returns(new List<ValueEntity> { existing });
+        RestrictFields("shirt_size");
+
+        var result = await _handler.Handle(
+            Command(new() { ["shirt_size"] = "L" }), CancellationToken.None);
+
+        // Rejected, not silently stripped: a stripped key would report success while one
+        // field was quietly discarded, and nothing would surface the divergence.
+        result.IsFailure.Should().BeTrue();
+        result.Error.Type.Should().Be(ErrorType.Forbidden);
+        // Atomic: the rejection happens before any mutation, so the stored value is
+        // untouched and nothing is persisted.
+        existing.ValueText.Should().Be("S");
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldRejectARestrictedKey_EvenWhenItsValueMatchesWhatIsStored()
+    {
+        var existing = new ValueEntity { Id = Guid.NewGuid(), CustomFieldId = FieldId, ValueText = "S" };
+        _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .Returns(new List<Entity> { TextField(required: false) });
+        _values.GetByOwnerAsync("party.person", OwnerId, Arg.Any<CancellationToken>())
+            .Returns(new List<ValueEntity> { existing });
+        RestrictFields("shirt_size");
+
+        // A no-op write is still a write the caller is not permitted to make, and
+        // permitting it would leak: a caller could binary-search the stored value by
+        // observing which submissions are accepted.
+        var result = await _handler.Handle(
+            Command(new() { ["shirt_size"] = "S" }), CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Type.Should().Be(ErrorType.Forbidden);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldStillClearAnUnrestrictedField_WhenADifferentFieldIsRestricted()
+    {
+        var restrictedId = Guid.NewGuid();
+        var openId = Guid.NewGuid();
+        var restrictedRow = new ValueEntity { Id = Guid.NewGuid(), CustomFieldId = restrictedId, ValueText = "secret" };
+        var openRow = new ValueEntity { Id = Guid.NewGuid(), CustomFieldId = openId, ValueText = "public" };
+        _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .Returns(new List<Entity>
+            {
+                new()
+                {
+                    Id = restrictedId, EntityTypeKey = "party.person", Key = "salary",
+                    LabelEn = "Salary", ValueType = CustomFieldValueType.Text, IsActive = true,
+                },
+                new()
+                {
+                    Id = openId, EntityTypeKey = "party.person", Key = "nickname",
+                    LabelEn = "Nickname", ValueType = CustomFieldValueType.Text, IsActive = true,
+                },
+            });
+        _values.GetByOwnerAsync("party.person", OwnerId, Arg.Any<CancellationToken>())
+            .Returns(new List<ValueEntity> { restrictedRow, openRow });
+        RestrictFields("salary");
+
+        var result = await _handler.Handle(Command(new()), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        // The skip is scoped to the restricted key alone. Full-replace semantics still
+        // apply to everything else -- a blanket "skip the loop" would silently turn every
+        // save into a partial update for every field on the entity type.
+        restrictedRow.ValueText.Should().Be("secret");
+        openRow.ValueText.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldNotDemandARequiredFieldTheCallerIsNotAllowedToSee()
+    {
+        var existing = new ValueEntity { Id = Guid.NewGuid(), CustomFieldId = FieldId, ValueText = "S" };
+        _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .Returns(new List<Entity> { TextField(required: true) });
+        _values.GetByOwnerAsync("party.person", OwnerId, Arg.Any<CancellationToken>())
+            .Returns(new List<ValueEntity> { existing });
+        RestrictFields("shirt_size");
+
+        var result = await _handler.Handle(Command(new()), CancellationToken.None);
+
+        // Without the skip preceding the required check, this is a 422 naming a field the
+        // user cannot see and cannot supply -- the record becomes permanently unsavable for
+        // this caller. Configuring required + restricted at all is forbidden by ruling R6
+        // at configuration time; this is the runtime backstop, and it must not be a dead end.
+        result.IsSuccess.Should().BeTrue();
+        existing.ValueText.Should().Be("S");
+    }
+
+    [Fact]
+    public async Task Handle_ShouldBehaveNormally_WhenNoFieldIsRestricted()
+    {
+        var existing = new ValueEntity { Id = Guid.NewGuid(), CustomFieldId = FieldId, ValueText = "S" };
+        _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .Returns(new List<Entity> { TextField(required: false) });
+        _values.GetByOwnerAsync("party.person", OwnerId, Arg.Any<CancellationToken>())
+            .Returns(new List<ValueEntity> { existing });
+        RestrictFields("some_other_field");
+
+        var result = await _handler.Handle(
+            Command(new() { ["shirt_size"] = "L" }), CancellationToken.None);
+
+        // A restriction on an unrelated key must not affect this field at all -- neither
+        // blocking the write nor skipping it.
+        result.IsSuccess.Should().BeTrue();
+        existing.ValueText.Should().Be("L");
     }
 }
