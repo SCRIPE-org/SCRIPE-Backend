@@ -123,6 +123,7 @@ public static class DependencyInjection
         // dependency-free so its answer cannot vary with the caller (ruling R1), while all the
         // I/O lives here.
         services.AddScoped<IFieldVisibilityRuleLoader, FieldVisibilityRuleLoader>();
+        services.AddScoped<IFieldVisibilityRuleValidator, FieldVisibilityRuleValidator>();
 
         return services;
     }

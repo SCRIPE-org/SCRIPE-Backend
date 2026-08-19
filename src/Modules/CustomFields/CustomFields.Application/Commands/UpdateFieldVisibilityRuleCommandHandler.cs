@@ -1,0 +1,120 @@
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using CustomFields.Application.Abstractions;
+using CustomFields.Application.VisibilityRules;
+using CustomFields.Domain.Interfaces;
+
+namespace CustomFields.Application.Commands;
+
+/// <summary>
+/// Handler for <see cref="UpdateFieldVisibilityRuleCommand"/> — Wave 5 row 5.3.
+///
+/// Runs the SAME validator as the create path. That is the load-bearing part of this handler: Tier 1's
+/// ruling R6 records that a guard on only one mutation path is bypassable by ordering the edits, and
+/// every guard here describes a configuration that must never exist regardless of how it was reached.
+/// </summary>
+public sealed class UpdateFieldVisibilityRuleCommandHandler
+    : IRequestHandler<UpdateFieldVisibilityRuleCommand, Result>
+{
+    private readonly IFieldVisibilityRuleRepository _rules;
+    private readonly IFieldVersionRepository _fieldVersions;
+    private readonly ICustomFieldRepository _definitions;
+    private readonly IFieldVisibilityRuleValidator _validator;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly ICustomFieldsUnitOfWork _unitOfWork;
+    private readonly ICurrentUser _currentUser;
+    private readonly ILocalizer _l;
+
+    public UpdateFieldVisibilityRuleCommandHandler(
+        IFieldVisibilityRuleRepository rules,
+        IFieldVersionRepository fieldVersions,
+        ICustomFieldRepository definitions,
+        IFieldVisibilityRuleValidator validator,
+        IIdEncryptionService idEncryption,
+        ICustomFieldsUnitOfWork unitOfWork,
+        ICurrentUser currentUser,
+        ILocalizer localizer)
+    {
+        _rules = rules;
+        _fieldVersions = fieldVersions;
+        _definitions = definitions;
+        _validator = validator;
+        _idEncryption = idEncryption;
+        _unitOfWork = unitOfWork;
+        _currentUser = currentUser;
+        _l = localizer;
+    }
+
+    public async Task<Result> Handle(UpdateFieldVisibilityRuleCommand request, CancellationToken ct)
+    {
+        var decrypted = _idEncryption.TryDecrypt(request.Id);
+        if (decrypted is null || decrypted == Guid.Empty)
+        {
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("fieldVisibilityRule") }]);
+        }
+
+        var rule = await _rules.GetByIdAsync(decrypted.Value, ct);
+        if (rule is null)
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("fieldVisibilityRule"));
+        }
+
+        // Ownership guard, same shape and same NotFound-not-Forbidden reasoning as every other mutation
+        // in this module: a tenant principal must not edit a platform-owned rule or another tenant's,
+        // and the response must not leak that the row exists.
+        if (_currentUser.TenantId.HasValue && rule.TenantId != _currentUser.TenantId)
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("fieldVisibilityRule"));
+        }
+
+        // The rule's TARGET is resolved from the row, never taken from the request -- retargeting is
+        // deliberately not an update (see the command's doc comment). Resolved via the version, which is
+        // the only link the row has to a definition.
+        var target = await ResolveTargetAsync(rule.FieldVersionId, ct);
+        if (target is null)
+        {
+            // The version or its definition is gone. Rules outlive their field for the soft-delete
+            // retention window, so this is reachable -- and it must not be treated as "no constraints
+            // apply". Refused, because a rule whose target cannot be identified cannot be validated.
+            return Error.Conflict(
+                ErrorCodes.OperationConflict,
+                _l["customFields.visibilityRules.targetUnresolvable"]);
+        }
+
+        var error = await _validator.ValidateAsync(
+            rule.RuleType, target, request.ExpressionJson, excludeRuleId: rule.Id, ct);
+        if (error is not null)
+        {
+            return error;
+        }
+
+        rule.ExpressionJson = request.ExpressionJson;
+        rule.Priority = request.Priority;
+        rule.ConcurrencyStamp = Guid.NewGuid();
+
+        _rules.Update(rule);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Resolves the definition a rule governs, from the version the rule is stored against.
+    ///
+    /// Two hops, and the second one relies on a CONVENTION rather than a foreign key:
+    /// <c>FieldVersion.FieldDefinitionId</c> equals the source <c>CustomField.Id</c> verbatim (ruling
+    /// D2), so no join is needed -- but nothing in the schema enforces it, which is why it is stated
+    /// here instead of assumed. Both lookups go through the filtered repository helpers, so a rule on
+    /// another tenant's version resolves to null rather than leaking its target.
+    /// </summary>
+    private async Task<CustomFields.Domain.Entities.CustomField?> ResolveTargetAsync(
+        Guid fieldVersionId, CancellationToken ct)
+    {
+        var version = await _fieldVersions.GetByIdAsync(fieldVersionId, ct);
+        return version is null ? null : await _definitions.GetByIdAsync(version.FieldDefinitionId, ct);
+    }
+}

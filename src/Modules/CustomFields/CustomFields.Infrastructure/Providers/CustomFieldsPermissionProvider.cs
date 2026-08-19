@@ -181,5 +181,47 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 Category: "CustomFields Management",
                 RequiredModule: "CustomFields"
             ),
+
+            // -- Field Visibility Rules (Wave 5 row 5.3) --
+            new(
+                Resource: "custom-field-visibility-rules",
+                Action: "view",
+                DescriptionEn: "View the visibility rules configured on custom fields.",
+                DescriptionAr: "عرض قواعد الإظهار المهيأة على الحقول المخصصة.",
+                NameEn: "View Visibility Rules",
+                NameAr: "عرض قواعد الإظهار",
+                Category: "CustomFields Management",
+                RequiredModule: "CustomFields"
+            ),
+            new(
+                Resource: "custom-field-visibility-rules",
+                Action: "create",
+                DescriptionEn: "Create visibility rules that hide a custom field on records where it does not apply.",
+                DescriptionAr: "إنشاء قواعد إظهار تخفي حقلاً مخصصاً على السجلات التي لا ينطبق عليها.",
+                NameEn: "Create Visibility Rule",
+                NameAr: "إنشاء قاعدة إظهار",
+                Category: "CustomFields Management",
+                RequiredModule: "CustomFields"
+            ),
+            new(
+                Resource: "custom-field-visibility-rules",
+                Action: "update",
+                DescriptionEn: "Modify existing visibility rules.",
+                DescriptionAr: "تعديل قواعد الإظهار الحالية.",
+                NameEn: "Update Visibility Rule",
+                NameAr: "تعديل قاعدة الإظهار",
+                Category: "CustomFields Management",
+                RequiredModule: "CustomFields"
+            ),
+            new(
+                Resource: "custom-field-visibility-rules",
+                Action: "delete",
+                DescriptionEn: "Delete visibility rules, making the field unconditionally visible again.",
+                DescriptionAr: "حذف قواعد الإظهار، مما يجعل الحقل مرئياً دون شروط.",
+                NameEn: "Delete Visibility Rule",
+                NameAr: "حذف قاعدة الإظهار",
+                Category: "CustomFields Management",
+                RequiredModule: "CustomFields"
+            ),
         }.AsReadOnly();
 }

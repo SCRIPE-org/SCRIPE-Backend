@@ -88,6 +88,19 @@
       "wildcardStartsWithInvalid": "'{key}' does not start with the required text.",
       "postalCodeInvalid": "'{key}' is not a valid postal code for the configured country.",
       "validatorTimedOut": "'{key}' could not be validated in time."
+    },
+    "visibilityRules": {
+      "onlyContextSupported": "Only data-driven visibility rules are supported here. To control who can see a field, use field-level security on the role or user group instead.",
+      "invalidExpression": "The visibility rule could not be read: {reason}.",
+      "selfReference": "A visibility rule for \"{key}\" cannot depend on \"{key}\" itself.",
+      "targetIsRequired": "\"{key}\" is a required field, so it cannot be hidden by a visibility rule. Make the field optional first.",
+      "unknownOperand": "There is no active custom field called \"{key}\" on this record type to base the rule on.",
+      "operandIsRestricted": "\"{key}\" is restricted by field-level security, so it cannot be used as a rule condition.",
+      "operandIsItselfRuled": "\"{key}\" is itself controlled by a visibility rule, so it cannot be used as a rule condition. Rules cannot be chained.",
+      "targetIsAnOperand": "\"{key}\" is used as the condition of another visibility rule, so it cannot be hidden by one. Rules cannot be chained.",
+      "tooManyRules": "\"{key}\" already has the maximum of {max} visibility rules.",
+      "noPublishedVersion": "\"{key}\" has no published field version yet, so a visibility rule cannot be attached to it. Run the field-definition backfill for this environment first.",
+      "targetUnresolvable": "The field this visibility rule belongs to can no longer be found, so the rule cannot be edited. Delete it instead."
     }
   }
 }
