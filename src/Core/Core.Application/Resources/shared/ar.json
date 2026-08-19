@@ -280,6 +280,7 @@
       },
       "admin": {
             "cannotImpersonateInactive": "لا يمكن انتحال شخصية مشرف غير نشط",
+            "cannotImpersonateHigherPrivilege": "لا يمكنك انتحال صفة مشرف يملك صلاحيات لا تملكها أنت. اطلب ذلك من مدير المنصة إذا كنت بحاجة إليه.",
             "cannotDeactivateProtected": "لا يمكن تعطيل المشرف المحمي",
             "canOnlyChangeOwnPassword": "يمكنك تغيير كلمة المرور الخاصة بك فقط"
       },

@@ -280,6 +280,7 @@
       },
       "admin": {
             "cannotImpersonateInactive": "Cannot impersonate an inactive admin",
+            "cannotImpersonateHigherPrivilege": "You cannot impersonate an administrator who has access you do not have yourself. Ask a platform administrator if you need this.",
             "cannotDeactivateProtected": "Cannot deactivate a protected admin",
             "canOnlyChangeOwnPassword": "You can only change your own password"
       },
