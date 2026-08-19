@@ -9,6 +9,7 @@ using CustomFields.Application.Commands;
 using CustomFields.Application.DTOs;
 using CustomFields.Application.Services;
 using CustomFields.Application.ValueTypes;
+using CustomFields.Application.VisibilityRules;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
 using CustomFields.Infrastructure.Persistence;
@@ -457,7 +458,9 @@ public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
             new EntityFieldValueOptionRepository(context),
             BuildValueTypeHandlerRegistry(),
             NullLogger<SaveEntityCustomFieldValuesCommandHandler>.Instance,
-            new CustomFieldRestrictionResolver(currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance));
+            new CustomFieldRestrictionResolver(currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance),
+            new FieldVisibilityRuleRepository(context),
+            new FieldVisibilityEvaluator());
     }
 
     /// <summary>

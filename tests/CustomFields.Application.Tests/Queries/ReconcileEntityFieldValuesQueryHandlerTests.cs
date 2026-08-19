@@ -31,6 +31,7 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
     private readonly IFieldVersionRepository _fieldVersions = Substitute.For<IFieldVersionRepository>();
     private readonly IEntityFieldValueOptionRepository _entityFieldValueOptions = Substitute.For<IEntityFieldValueOptionRepository>();
     private readonly IEntityTypeRegistry _entityTypes = Substitute.For<IEntityTypeRegistry>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
 
     // Wave 2 Step 2.1 Task 10: real registry + real handlers (not mocked), same
@@ -57,9 +58,14 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
 
     public ReconcileEntityFieldValuesQueryHandlerTests()
     {
+        // The reconcile handler is now gated on IsSuperAdmin. Granted here so every test below keeps
+        // exercising the RECONCILIATION REPORT, which is what this file is for; the gate itself needs
+        // its own tests alongside whatever change introduced it.
+        _currentUser.IsSuperAdmin.Returns(true);
+
         _handler = new ReconcileEntityFieldValuesQueryHandler(
             _customFieldValues, _entityFieldValues, _fieldOptions, _fieldVersions, _entityFieldValueOptions,
-            _registry, _entityTypes, _l);
+            _registry, _entityTypes, _currentUser, _l);
 
         // Safe empty defaults so a test that only cares about one side of the
         // comparison doesn't have to wire up every repository explicitly.

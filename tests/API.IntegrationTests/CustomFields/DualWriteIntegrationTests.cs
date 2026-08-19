@@ -7,6 +7,7 @@ using CustomFields.Application.Commands;
 using CustomFields.Application.Queries;
 using CustomFields.Application.Services;
 using CustomFields.Application.ValueTypes;
+using CustomFields.Application.VisibilityRules;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
@@ -400,7 +401,9 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
             new EntityFieldValueOptionRepository(context),
             BuildValueTypeHandlerRegistry(),
             NullLogger<SaveEntityCustomFieldValuesCommandHandler>.Instance,
-            new CustomFieldRestrictionResolver(currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance));
+            new CustomFieldRestrictionResolver(currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance),
+            new FieldVisibilityRuleRepository(context),
+            new FieldVisibilityEvaluator());
     }
 
     /// <summary>
@@ -449,6 +452,9 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
             new EntityFieldValueOptionRepository(context),
             BuildValueTypeHandlerRegistry(),
             new FakeEntityTypeRegistry(),
+            // The reconcile handler is now gated on IsSuperAdmin; TestCurrentUser grants it, so these
+            // tests keep exercising the reconciliation report rather than the gate.
+            new TestCurrentUser(),
             new PassthroughLocalizer());
     }
 

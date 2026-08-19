@@ -6,6 +6,7 @@ using CustomFields.Application.Abstractions;
 using CustomFields.Application.Commands;
 using CustomFields.Application.Services;
 using CustomFields.Application.ValueTypes;
+using CustomFields.Application.VisibilityRules;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
@@ -41,6 +42,8 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
     // inline switch statements. Mocking _registry.Get(...).Validate(...) would just
     // re-assert "the handler calls what I told it to call" and defeat that purpose.
     private readonly IValueTypeHandlerRegistry _registry;
+    private readonly IFieldVisibilityRuleRepository _visibilityRules =
+        Substitute.For<IFieldVisibilityRuleRepository>();
     private readonly SaveEntityCustomFieldValuesCommandHandler _handler;
 
     private static readonly Guid TenantId = Guid.NewGuid();
@@ -63,7 +66,12 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
             _definitions, _values, _entityTypes, _existence, _currentUser, _idEncryption, _unitOfWork, _l,
             _fieldVersions, _fieldOptions, _entityFieldValues, _entityFieldValueOptions, _registry,
             NullLogger<SaveEntityCustomFieldValuesCommandHandler>.Instance,
-            new CustomFieldRestrictionResolver(_currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance));
+            new CustomFieldRestrictionResolver(_currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance),
+            _visibilityRules,
+            // The REAL evaluator, not a substitute: it is a pure function with no dependencies, so
+            // substituting it would only let these tests pass against a fiction. The rules it is fed
+            // are what the tests control.
+            new FieldVisibilityEvaluator());
 
         _entityTypes.Get("party.person").Returns(
             new EntityTypeItem("party.person", "PartyKernel", "Party Person", "الشخص", "party-people"));

@@ -4,6 +4,7 @@ using Core.Application.Localization;
 using AstraFlow.Mediator;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.ValueTypes;
+using CustomFields.Application.VisibilityRules;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
@@ -36,6 +37,8 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
     private readonly IValueTypeHandlerRegistry _registry;
     private readonly ILogger<SaveEntityCustomFieldValuesCommandHandler> _logger;
     private readonly ICustomFieldRestrictionResolver _restrictions;
+    private readonly IFieldVisibilityRuleRepository _visibilityRules;
+    private readonly IFieldVisibilityEvaluator _visibility;
 
     public SaveEntityCustomFieldValuesCommandHandler(
         ICustomFieldRepository definitions,
@@ -52,7 +55,9 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
         IEntityFieldValueOptionRepository entityFieldValueOptions,
         IValueTypeHandlerRegistry registry,
         ILogger<SaveEntityCustomFieldValuesCommandHandler> logger,
-        ICustomFieldRestrictionResolver restrictions)
+        ICustomFieldRestrictionResolver restrictions,
+        IFieldVisibilityRuleRepository visibilityRules,
+        IFieldVisibilityEvaluator visibility)
     {
         _definitions = definitions;
         _values = values;
@@ -69,6 +74,8 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
         _registry = registry;
         _logger = logger;
         _restrictions = restrictions;
+        _visibilityRules = visibilityRules;
+        _visibility = visibility;
     }
 
     public async Task<Result> Handle(SaveEntityCustomFieldValuesCommand request, CancellationToken ct)
@@ -225,6 +232,17 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
             .GroupBy(o => o.EntityFieldValueId)
             .ToDictionary(g => g.Key, g => g.ToList());
 
+        // -- Wave 5 row 5.3: visibility rules, write side (pre-plan rulings R3/R3a/R4/R5) --------
+        //
+        // Resolved in a PRE-PASS, before the loop, and that is a correctness requirement rather
+        // than tidiness. A rule's condition reads a SIBLING field's value, and `row` below is the
+        // tracked `existingByFieldId` entry that this loop mutates IN PLACE. Definitions iterate in
+        // `OrderBy(SortOrder).ThenBy(Key)`, so evaluating inline would read an operand that had
+        // already been overwritten whenever the operand sorts earlier than its target -- making the
+        // outcome depend on admin-chosen sort order.
+        var hiddenKeys = await ResolveRuleHiddenKeysAsync(
+            definitions, versionsByDefinitionId, existingByFieldId, request, ct);
+
         foreach (var definition in definitions)
         {
             // THE CASE THIS WHOLE SLICE EXISTS FOR (pre-plan ruling R5).
@@ -304,6 +322,49 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
                 return Error.Validation(
                     ErrorCodes.Required,
                     _l["customFields.values.required", new { key = definition.Key }]);
+            }
+
+            // -- Wave 5 row 5.3 (rulings R4/R5/R6): hidden by a Context visibility rule ----------
+            //
+            // The field does not apply to this record in its post-save state, so it leaves the
+            // full-replace set ENTIRELY: absent, explicit null, or an explicit value all preserve
+            // whatever is already stored. `continue` here bypasses every write statement below for
+            // this definition, exactly as the restricted-key skip above does.
+            //
+            // PRESERVING ONLY ON ABSENCE WOULD LOSE DATA, which is why the check is unconditional.
+            // The frontend's own payload builder sends an explicit `null` for any rendered-but-empty
+            // field, and `hasIncomingValue` is a plain key-presence test -- so an explicit null IS
+            // an incoming value and would otherwise fall through and clear the row. Any client that
+            // renders a hidden field, including one written before this wave or one that ignores the
+            // hidden flag, would destroy the value this feature exists to preserve.
+            //
+            // AN EXPLICIT WRITE IS IGNORED HERE, NOT REJECTED -- deliberately diverging from the
+            // restricted-key handling above, which 403s the whole request. Field-level security is a
+            // security boundary and must fail loudly; a visibility rule is PRESENTATION, and a rule
+            // that can fail an otherwise-valid save turns a display preference into an outage for
+            // every client that submits its whole form model. Logged at Debug so the divergence is
+            // recoverable from logs without breaking the save.
+            //
+            // PLACED AFTER THE REQUIRED CHECK, which is the opposite of where the restricted skip
+            // sits, and the asymmetry is deliberate. Tier 1 skips restricted keys BEFORE that check
+            // because a restricted required field is reachable in principle and failing there would
+            // make the record permanently unsavable. Here the combination is unreachable by
+            // construction -- ruling R6 refuses a rule on a required field AND refuses making a rule
+            // target required -- so leaving the check in front means a configuration bug that
+            // defeated both guards surfaces loudly instead of being silently preserved.
+            if (hiddenKeys.Contains(definition.Key))
+            {
+                if (hasIncomingValue)
+                {
+                    _logger.LogDebug(
+                        "Visibility rules: ignored a submitted value for custom field {FieldKey} on "
+                            + "{EntityTypeKey}; the field is hidden for this record's current state "
+                            + "and its stored value is preserved unchanged.",
+                        definition.Key,
+                        request.EntityTypeKey);
+                }
+
+                continue;
             }
 
             if (!hasIncomingValue && !existingByFieldId.ContainsKey(definition.Id))
@@ -540,4 +601,137 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
             }
         }
     }
+
+    /// <summary>
+    /// Resolves which custom-field keys are hidden by a <c>Context</c> visibility rule for THIS record
+    /// in the state this save is about to leave it in -- Wave 5 row 5.3, pre-plan rulings R3/R3a.
+    ///
+    /// EVALUATED AGAINST THE POST-MERGE STATE
+    /// -------------------------------------
+    /// Each field's value is the REQUEST's value where the key is present, and the STORED value where
+    /// it is absent. Never "absent means empty".
+    ///
+    /// Both halves matter. Using stored values only would hide a field whose controlling operand this
+    /// same request is turning on, discarding a value the user legitimately submitted alongside it.
+    /// Treating an absent key as empty would flip visibility for exactly the callers whose restricted
+    /// fields the read path omits -- they never receive the field, so their client cannot echo it --
+    /// making a presentation outcome depend on the caller, which is the confusion ruling R1 exists to
+    /// prevent.
+    ///
+    /// RELIES ON RULING R3a, WHICH IS ENFORCED AT CONFIGURATION TIME
+    /// -----------------------------------------------------------
+    /// A single pass is only CORRECT because no rule's operand may itself be a rule target. If an
+    /// operand could be hidden, it would be skipped by the loop, so its post-merge value would diverge
+    /// from the value actually committed, and a dependent field's visibility would be decided against a
+    /// record state that never existed and never will. Acyclicity is NOT sufficient to prevent that --
+    /// a two-edge chain on a perfectly acyclic rule graph reproduces it. The worked counterexample is
+    /// R3a in reports/SCRIPE_CustomFields_Wave5_Row5.3_VisibilityRules_Pre_Plan_Analysis.md.
+    ///
+    /// THE PRE-SAVE HALF COMES FROM CustomFieldValue, NOT EntityFieldValue
+    /// -----------------------------------------------------------------
+    /// `existingByFieldId` is the same source this handler treats as pre-save truth everywhere else.
+    /// The READ path switches to EntityFieldValue behind the cutover flag while this handler never
+    /// does, so sourcing the pre-pass from the read shape could evaluate against state this save is
+    /// not about to write.
+    /// </summary>
+    private async Task<IReadOnlySet<string>> ResolveRuleHiddenKeysAsync(
+        IReadOnlyList<CustomField> definitions,
+        IReadOnlyDictionary<Guid, CustomFields.Domain.Entities.FieldVersion> versionsByDefinitionId,
+        IReadOnlyDictionary<Guid, CustomFieldValue> existingByFieldId,
+        SaveEntityCustomFieldValuesCommand request,
+        CancellationToken ct)
+    {
+        // A definition with no Published FieldVersion twin can carry no rules -- ruling R2a refuses
+        // rule creation for exactly that case, so this is not a silent fail-open. Costs one indexed
+        // lookup against the (FieldVersionId, Priority) index, skipped entirely when nothing matches.
+        var versionIds = versionsByDefinitionId.Values.Select(v => v.Id).ToList();
+        var rules = await _visibilityRules.GetByVersionIdsAsync(versionIds, ct);
+        if (rules.Count == 0)
+        {
+            return FieldVisibilityResult.NothingHidden.HiddenFieldKeys;
+        }
+
+        // A rule is stored against a FieldVersion; the evaluator, the value payload and Tier 1's
+        // restrictions all speak CustomField.Key. This is the only place that translation happens.
+        var keyByVersionId = new Dictionary<Guid, string>();
+        var definitionsById = definitions.ToDictionary(d => d.Id);
+        foreach (var (definitionId, version) in versionsByDefinitionId)
+        {
+            if (definitionsById.TryGetValue(definitionId, out var owner))
+            {
+                keyByVersionId[version.Id] = owner.Key;
+            }
+        }
+
+        // OrdinalIgnoreCase, pinned by ruling R16. Three different key comparisons coexist in this
+        // module -- the definition lookup above is Ordinal, Tier 1's restriction sets are
+        // OrdinalIgnoreCase, and the database uniqueness check is provider-collation-dependent. The
+        // evaluator requires this one so that a field's restriction status and its use as a rule
+        // operand resolve identically.
+        var postMergeValues = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
+        foreach (var definition in definitions)
+        {
+            if (!_registry.TryGet(definition.ValueType, out var handler) || handler is null)
+            {
+                // A corrupt persisted ValueType. Left ABSENT rather than defaulted, so it never
+                // satisfies an equality or ordering comparison. The main loop reports it as a clean
+                // validation error for the specific field; this pre-pass must not turn it into a
+                // wrong visibility answer first.
+                continue;
+            }
+
+            if (request.Values.TryGetValue(definition.Key, out var raw))
+            {
+                var (extracted, wasExtractable) = handler.Parse(raw);
+                // An unparseable submitted shape is left absent for the same reason: the main loop
+                // rejects it properly a few lines later, and guessing here could only produce a
+                // visibility decision the request never asked for.
+                postMergeValues[definition.Key] = wasExtractable ? extracted : null;
+            }
+            else if (existingByFieldId.TryGetValue(definition.Id, out var storedRow))
+            {
+                postMergeValues[definition.Key] = handler.Project(storedRow.ToReader());
+            }
+            else
+            {
+                postMergeValues[definition.Key] = null;
+            }
+        }
+
+        var inputs = new List<FieldVisibilityRuleInput>(rules.Count);
+        foreach (var rule in rules)
+        {
+            // A rule whose version is not in this entity type's set cannot be mapped to a target key.
+            // Unreachable via the lookup above (the ids came from these definitions), but a rule with
+            // no resolvable target must never be allowed to hide an unrelated field.
+            if (!keyByVersionId.TryGetValue(rule.FieldVersionId, out var targetKey))
+            {
+                continue;
+            }
+
+            inputs.Add(new FieldVisibilityRuleInput(
+                targetKey, rule.ExpressionJson, rule.Priority, rule.Id, rule.RuleType));
+        }
+
+        var result = _visibility.Evaluate(inputs, postMergeValues);
+
+        // Logged as its own category, distinct from the restricted-field skip (ruling R14): a
+        // restricted skip means "this caller may not see this field", a hidden skip means "this field
+        // does not apply to this record right now". Collapsing them would make the one question an
+        // operator actually asks -- why was my value not saved -- unanswerable from logs. The
+        // diagnostics carry field keys and rule ids only, never a record value.
+        foreach (var diagnostic in result.Diagnostics)
+        {
+            _logger.LogDebug(
+                "Visibility rules: custom field {FieldKey} on {EntityTypeKey} is hidden for this "
+                    + "record by rule {RuleId} -- {Reason}",
+                diagnostic.FieldKey,
+                request.EntityTypeKey,
+                diagnostic.RuleId,
+                diagnostic.Reason);
+        }
+
+        return result.HiddenFieldKeys;
+    }
+
 }
