@@ -1,4 +1,5 @@
 using System.Reflection;
+using Core.Application.Abstractions;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Services;
 using CustomFields.Application.ValueTypes;
@@ -105,6 +106,7 @@ public static class DependencyInjection
         // that is not a captive-dependency nuisance like the ILocalizer case above, it is
         // one admin's field restrictions silently applied to every other admin.
         services.AddScoped<ICustomFieldRestrictionResolver, CustomFieldRestrictionResolver>();
+        services.AddScoped<ICustomFieldRequiredFieldsQuery, CustomFieldRequiredFieldsQueryService>();
 
         return services;
     }

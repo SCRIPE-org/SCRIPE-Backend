@@ -97,7 +97,8 @@ public sealed class CustomFieldsMalformedIdTests
         var fieldGroups = Substitute.For<IFieldGroupRepository>();
         var handler = new UpdateCustomFieldCommandHandler(
             repository, fieldDefinitions, fieldVersions, fieldOptions, _realIdEncryption, unitOfWork, currentUser,
-            localizer, registry, fieldGroups);
+            localizer, registry, fieldGroups, Substitute.For<IEntityTypeRegistry>(),
+            Substitute.For<IFieldRestrictionQuery>());
         var command = new UpdateCustomFieldCommand(MalformedId, "Label", null, null, null, false, null, 0, true);
 
         var act = async () => await handler.Handle(command, CancellationToken.None);

@@ -84,7 +84,8 @@ public sealed class CustomFieldOptionsOwnershipDriftTests
             // ever gets to return a Result.
             new FieldDefinitionBundleBuilder(registry),
             registry,
-            Substitute.For<IFieldGroupRepository>());
+            Substitute.For<IFieldGroupRepository>(),
+            Substitute.For<IFieldRestrictionQuery>());
 
         var command = new CreateCustomFieldCommand(
             EntityTypeKey, FieldKey, "Shirt Size", null, null, null, valueType, false, options, 0, false);
@@ -119,7 +120,9 @@ public sealed class CustomFieldOptionsOwnershipDriftTests
             Substitute.For<ICurrentUser>(),
             l,
             registry,
-            Substitute.For<IFieldGroupRepository>());
+            Substitute.For<IFieldGroupRepository>(),
+            Substitute.For<IEntityTypeRegistry>(),
+            Substitute.For<IFieldRestrictionQuery>());
 
         var command = new UpdateCustomFieldCommand(
             "encrypted-id", "Shirt Size", null, null, null, false, options, 0, true);

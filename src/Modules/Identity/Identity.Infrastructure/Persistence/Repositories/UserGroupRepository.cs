@@ -501,4 +501,31 @@ public class UserGroupRepository : Repository<UserGroup, Guid>, IUserGroupReposi
 
         return count;
     }
+
+    /// <inheritdoc />
+    public async Task<List<UserGroupRestriction>> GetActiveRestrictionsByResourceAsync(
+        string permissionResource,
+        CancellationToken ct = default
+    )
+    {
+        var context = (IdentityDbContext)Context;
+
+        // PermissionCode may be stored bare ("employees") or dotted ("employees.view") --
+        // both shapes exist in this table, so both are matched. No global IsDeleted filter
+        // exists in this codebase (Oracle boolean-filter limitation), so the row and its
+        // group are filtered explicitly, same as GetActiveWithRestrictedFieldsByResourceAsync's
+        // role-side counterpart.
+        var resourceLower = permissionResource.ToLower();
+        var dottedPrefix = resourceLower + ".";
+        return await context
+            .UserGroupRestrictions.Where(r =>
+                !r.IsDeleted
+                && !r.UserGroup.IsDeleted
+                && (
+                    r.PermissionCode.ToLower() == resourceLower
+                    || r.PermissionCode.ToLower().StartsWith(dottedPrefix)
+                )
+            )
+            .ToListAsync(ct);
+    }
 }

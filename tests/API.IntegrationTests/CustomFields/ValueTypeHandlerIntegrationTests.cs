@@ -415,7 +415,8 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
             new FieldOptionRepository(context),
             new FieldDefinitionBundleBuilder(registry),
             registry,
-            new FieldGroupRepository(context));
+            new FieldGroupRepository(context),
+            new FakeFieldRestrictionQuery());
     }
 
     private static UpdateCustomFieldCommandHandler BuildUpdateHandler(
@@ -431,7 +432,9 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
             currentUser,
             new PassthroughLocalizer(),
             BuildValueTypeHandlerRegistry(),
-            new FieldGroupRepository(context));
+            new FieldGroupRepository(context),
+            new FakeEntityTypeRegistry(),
+            new FakeFieldRestrictionQuery());
     }
 
     private static SaveEntityCustomFieldValuesCommandHandler BuildSaveHandler(
@@ -608,6 +611,18 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
         public EntityTypeItem? Get(string key) => key == PartyPerson.Key ? PartyPerson : null;
 
         public IReadOnlyList<EntityTypeItem> GetAll() => new[] { PartyPerson };
+    }
+
+    private sealed class FakeFieldRestrictionQuery : IFieldRestrictionQuery
+    {
+        // Always empty: none of the tests in this file exercise Tier 1 ruling R6's
+        // required-vs-restricted guard (CreateCustomFieldCommandHandler /
+        // UpdateCustomFieldCommandHandler), including the cases here that DO
+        // construct a command with IsRequired: true -- those must keep succeeding,
+        // which "nothing is restricted anywhere" is the correct default for.
+        public Task<IReadOnlySet<string>> GetFieldsRestrictedByAnyoneAsync(
+            string permissionResource, CancellationToken ct) =>
+            Task.FromResult<IReadOnlySet<string>>(new HashSet<string>());
     }
 
     /// <summary>Unlimited for every tenant/feature -- matches the other 3 files' own

@@ -33,6 +33,8 @@ public sealed class UpdateCustomFieldCommandHandlerTests
     // own registry-driven Options-ownership check.
     private readonly IValueTypeHandlerRegistry _registry;
     private readonly IFieldGroupRepository _fieldGroups = Substitute.For<IFieldGroupRepository>();
+    private readonly IEntityTypeRegistry _entityTypes = Substitute.For<IEntityTypeRegistry>();
+    private readonly IFieldRestrictionQuery _fieldRestrictions = Substitute.For<IFieldRestrictionQuery>();
 
     private readonly UpdateCustomFieldCommandHandler _handler;
 
@@ -48,7 +50,8 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         });
 
         _handler = new UpdateCustomFieldCommandHandler(
-            _repository, _fieldDefinitions, _fieldVersions, _fieldOptions, _idEncryption, _unitOfWork, _currentUser, _l, _registry, _fieldGroups);
+            _repository, _fieldDefinitions, _fieldVersions, _fieldOptions, _idEncryption, _unitOfWork, _currentUser, _l, _registry, _fieldGroups,
+            _entityTypes, _fieldRestrictions);
     }
 
     private static UpdateCustomFieldCommand Command(string? options = null) =>
@@ -1122,5 +1125,106 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         customField.LabelEn.Should().Be("New Label");
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
         _fieldDefinitions.DidNotReceiveWithAnyArgs().Update(default!);
+    }
+
+    // -- Tier 1 field-level security, ruling R6, the UPDATE half (slice 4) ------
+    //
+    // Same reasoning as CreateCustomFieldCommandHandlerTests' equivalent block, and it
+    // must be pinned here too: guarding create alone would leave the identical
+    // unsavable-record combination reachable by restricting the field first and marking
+    // it required on a later edit.
+
+    private Entity ExistingField(bool required = false) => new()
+    {
+        Id = Guid.NewGuid(),
+        TenantId = _tenantId,
+        EntityTypeKey = "party.person",
+        Key = "shirt_size",
+        LabelEn = "Old Label",
+        ValueType = CustomFieldValueType.Text,
+        IsRequired = required,
+    };
+
+    [Fact]
+    public async Task Handle_ShouldReject_WhenTheEditWouldMakeTheFieldRequiredAndItIsAlreadyRestrictedElsewhere()
+    {
+        var existing = ExistingField(required: false);
+        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(existing.Id);
+        _repository.GetByIdAsync(existing.Id, Arg.Any<CancellationToken>()).Returns(existing);
+        _currentUser.TenantId.Returns(_tenantId);
+        _entityTypes.Get("party.person")
+            .Returns(new EntityTypeItem("party.person", "PartyKernel", "Person", "شخص", "party-people"));
+        _fieldRestrictions.GetFieldsRestrictedByAnyoneAsync("party-people", Arg.Any<CancellationToken>())
+            .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "shirt_size" });
+
+        var command = new UpdateCustomFieldCommand(
+            _idEncryption.Encrypt(existing.Id), "New Label", null, null, null, true, null, 5, false);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+        // Rejected before any mutation -- the label edit bundled into the same request
+        // must not partially apply.
+        existing.LabelEn.Should().Be("Old Label");
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldSucceed_WhenMakingItRequired_AndNothingRestrictsThisKey()
+    {
+        var existing = ExistingField(required: false);
+        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(existing.Id);
+        _repository.GetByIdAsync(existing.Id, Arg.Any<CancellationToken>()).Returns(existing);
+        _currentUser.TenantId.Returns(_tenantId);
+        _entityTypes.Get("party.person")
+            .Returns(new EntityTypeItem("party.person", "PartyKernel", "Person", "شخص", "party-people"));
+        _fieldRestrictions.GetFieldsRestrictedByAnyoneAsync("party-people", Arg.Any<CancellationToken>())
+            .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "some_other_field" });
+
+        var command = new UpdateCustomFieldCommand(
+            _idEncryption.Encrypt(existing.Id), "New Label", null, null, null, true, null, 5, false);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        existing.IsRequired.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldNotCheckRestrictions_WhenTheEditLeavesTheFieldNotRequired()
+    {
+        var existing = ExistingField(required: false);
+        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(existing.Id);
+        _repository.GetByIdAsync(existing.Id, Arg.Any<CancellationToken>()).Returns(existing);
+        _currentUser.TenantId.Returns(_tenantId);
+
+        var command = new UpdateCustomFieldCommand(
+            _idEncryption.Encrypt(existing.Id), "New Label", null, null, null, false, null, 5, false);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        await _fieldRestrictions.DidNotReceiveWithAnyArgs()
+            .GetFieldsRestrictedByAnyoneAsync(default!, default);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldSkipTheCheck_WhenTheEntityTypeResourceCannotBeResolved()
+    {
+        var existing = ExistingField(required: false);
+        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(existing.Id);
+        _repository.GetByIdAsync(existing.Id, Arg.Any<CancellationToken>()).Returns(existing);
+        _currentUser.TenantId.Returns(_tenantId);
+        _entityTypes.Get("party.person").Returns((EntityTypeItem?)null);
+
+        var command = new UpdateCustomFieldCommand(
+            _idEncryption.Encrypt(existing.Id), "New Label", null, null, null, true, null, 5, false);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        await _fieldRestrictions.DidNotReceiveWithAnyArgs()
+            .GetFieldsRestrictedByAnyoneAsync(default!, default);
     }
 }

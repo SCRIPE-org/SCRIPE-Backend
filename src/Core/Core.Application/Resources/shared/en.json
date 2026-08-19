@@ -286,6 +286,9 @@
       "userGroup": {
             "tenantRequired": "You must belong to a tenant to perform this operation"
       },
+      "fieldRestriction": {
+            "requiredFieldCannotBeRestricted": "Cannot restrict field '{field}': it is currently marked as required. Make it optional first, or choose a different field."
+      },
       "identityProvider": {
             "slugAlreadyExists": "A provider with this slug already exists",
             "authorityNotConfigured": "Authority URL is not configured",

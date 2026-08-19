@@ -32,6 +32,7 @@ public sealed class CreateCustomFieldCommandHandlerTests
     private readonly IFieldOptionRepository _fieldOptions = Substitute.For<IFieldOptionRepository>();
     private readonly IFieldDefinitionBundleBuilder _bundleBuilder = Substitute.For<IFieldDefinitionBundleBuilder>();
     private readonly IFieldGroupRepository _fieldGroups = Substitute.For<IFieldGroupRepository>();
+    private readonly IFieldRestrictionQuery _fieldRestrictions = Substitute.For<IFieldRestrictionQuery>();
 
     // Wave 2 Step 2.1 Task 9: real registry + real handlers (not mocked) -- same
     // "construct directly" convention GetEntityCustomFieldValuesQueryHandlerTests/
@@ -64,7 +65,8 @@ public sealed class CreateCustomFieldCommandHandlerTests
 
         _handler = new CreateCustomFieldCommandHandler(
             _repository, _idEncryption, _unitOfWork, _entityTypes, _currentUser, _l, _featureChecker,
-            _fieldDefinitions, _fieldVersions, _fieldOptions, _bundleBuilder, _registry, _fieldGroups);
+            _fieldDefinitions, _fieldVersions, _fieldOptions, _bundleBuilder, _registry, _fieldGroups,
+            _fieldRestrictions);
     }
 
     private static CreateCustomFieldCommand ValidCommand(
@@ -471,5 +473,86 @@ public sealed class CreateCustomFieldCommandHandlerTests
 
         result.IsSuccess.Should().BeTrue();
         captured!.FieldGroupId.Should().Be(groupId);
+    }
+
+    // -- Tier 1 field-level security, ruling R6, the CREATE half (slice 4) ------
+    //
+    // A required field with no stored value can never satisfy a caller restricted from
+    // supplying it -- SaveEntityCustomFieldValuesCommandHandler's required check has no
+    // branch that treats "restricted" as "satisfied". These cases pin the config-time
+    // guard that exists to prevent that combination from ever being created.
+
+    [Fact]
+    public async Task Handle_ShouldReject_WhenTheNewFieldWouldBeRequiredAndIsAlreadyRestrictedElsewhere()
+    {
+        var command = ValidCommand() with { IsRequired = true };
+        _entityTypes.IsRegistered("party.person").Returns(true);
+        _entityTypes.Get("party.person")
+            .Returns(new EntityTypeItem("party.person", "PartyKernel", "Person", "شخص", "party-people"));
+        _repository.KeyExistsAsync("party.person", "shirt_size", null, Arg.Any<CancellationToken>())
+            .Returns(false);
+        _fieldRestrictions.GetFieldsRestrictedByAnyoneAsync("party-people", Arg.Any<CancellationToken>())
+            .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "shirt_size" });
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldSucceed_WhenRequiredAndNothingRestrictsThisKey()
+    {
+        var command = ValidCommand() with { IsRequired = true };
+        _entityTypes.IsRegistered("party.person").Returns(true);
+        _entityTypes.Get("party.person")
+            .Returns(new EntityTypeItem("party.person", "PartyKernel", "Person", "شخص", "party-people"));
+        _repository.KeyExistsAsync("party.person", "shirt_size", null, Arg.Any<CancellationToken>())
+            .Returns(false);
+        _fieldRestrictions.GetFieldsRestrictedByAnyoneAsync("party-people", Arg.Any<CancellationToken>())
+            .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "some_other_field" });
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldNotCheckRestrictions_WhenTheFieldIsNotRequired()
+    {
+        var command = ValidCommand() with { IsRequired = false };
+        _entityTypes.IsRegistered("party.person").Returns(true);
+        _entityTypes.Get("party.person")
+            .Returns(new EntityTypeItem("party.person", "PartyKernel", "Person", "شخص", "party-people"));
+        _repository.KeyExistsAsync("party.person", "shirt_size", null, Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        // An optional field can be restricted freely -- there is nothing to guard, and
+        // the cross-module round trip should not even fire.
+        await _fieldRestrictions.DidNotReceiveWithAnyArgs()
+            .GetFieldsRestrictedByAnyoneAsync(default!, default);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldSkipTheCheck_WhenTheEntityTypeResourceCannotBeResolved()
+    {
+        // This guard must never itself become a reason a legitimate create cannot
+        // proceed -- an unresolvable resource fails open on the CHECK, not on the
+        // create.
+        var command = ValidCommand() with { IsRequired = true };
+        _entityTypes.IsRegistered("party.person").Returns(true);
+        _entityTypes.Get("party.person").Returns((EntityTypeItem?)null);
+        _repository.KeyExistsAsync("party.person", "shirt_size", null, Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        await _fieldRestrictions.DidNotReceiveWithAnyArgs()
+            .GetFieldsRestrictedByAnyoneAsync(default!, default);
     }
 }

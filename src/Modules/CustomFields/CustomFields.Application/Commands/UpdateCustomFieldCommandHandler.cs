@@ -28,6 +28,8 @@ public sealed class UpdateCustomFieldCommandHandler : IRequestHandler<UpdateCust
     private readonly ILocalizer _l;
     private readonly IValueTypeHandlerRegistry _registry;
     private readonly IFieldGroupRepository _fieldGroups;
+    private readonly IEntityTypeRegistry _entityTypes;
+    private readonly IFieldRestrictionQuery _fieldRestrictions;
 
     public UpdateCustomFieldCommandHandler(
         ICustomFieldRepository repository,
@@ -39,7 +41,9 @@ public sealed class UpdateCustomFieldCommandHandler : IRequestHandler<UpdateCust
         ICurrentUser currentUser,
         ILocalizer localizer,
         IValueTypeHandlerRegistry registry,
-        IFieldGroupRepository fieldGroups)
+        IFieldGroupRepository fieldGroups,
+        IEntityTypeRegistry entityTypes,
+        IFieldRestrictionQuery fieldRestrictions)
     {
         _repository = repository;
         _fieldDefinitions = fieldDefinitions;
@@ -51,6 +55,8 @@ public sealed class UpdateCustomFieldCommandHandler : IRequestHandler<UpdateCust
         _l = localizer;
         _registry = registry;
         _fieldGroups = fieldGroups;
+        _entityTypes = entityTypes;
+        _fieldRestrictions = fieldRestrictions;
     }
 
     public async Task<Result> Handle(UpdateCustomFieldCommand request, CancellationToken ct)
@@ -162,6 +168,28 @@ public sealed class UpdateCustomFieldCommandHandler : IRequestHandler<UpdateCust
         {
             return Error.Conflict(
                 ErrorCodes.OperationConflict, _l["customFields.groups.fieldGroupRequiresDefinition"]);
+        }
+
+        // Tier 1 field-level security, ruling R6, the UPDATE half of the guard -- same
+        // reasoning as CreateCustomFieldCommandHandler's, and it must sit on THIS path
+        // too: guarding create alone would leave the identical unsavable-record
+        // combination reachable simply by restricting the field first and marking it
+        // required afterward, on an edit. Checked before any mutation below, so a
+        // rejected request leaves the definition untouched.
+        if (request.IsRequired)
+        {
+            var resource = _entityTypes.Get(entity.EntityTypeKey)?.PermissionResource;
+            if (resource is not null)
+            {
+                var restrictedElsewhere = await _fieldRestrictions.GetFieldsRestrictedByAnyoneAsync(
+                    resource, ct);
+                if (restrictedElsewhere.Contains(entity.Key))
+                {
+                    return Error.Validation(
+                        ErrorCodes.ValidationFailed,
+                        _l["customFields.requiredFieldIsRestricted", new { key = entity.Key }]);
+                }
+            }
         }
 
         entity.LabelEn = request.LabelEn;

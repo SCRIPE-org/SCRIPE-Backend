@@ -29,6 +29,9 @@ public static class DependencyInjection
         services.AddSingleton<IEntityTypeCatalog, IdentityEntityTypeCatalog>();
         services.AddScoped<IEntityExistenceChecker, IdentityEntityExistenceChecker>();
 
+        // ── Tier 1 field-level security (cross-module, R6) ──────────────────────
+        services.AddScoped<IFieldRestrictionQuery, FieldRestrictionQueryService>();
+
         // ── AstraFlow Projections ──────────────────────────────────────────────
         // Registered as scoped so they can be injected into query handlers.
         services.AddScoped<PermissionListProjection>();

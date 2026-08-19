@@ -119,7 +119,8 @@ public sealed class CustomFieldValidatorOwnershipDriftTests
             // Result.
             new FieldDefinitionBundleBuilder(registry),
             registry,
-            Substitute.For<IFieldGroupRepository>());
+            Substitute.For<IFieldGroupRepository>(),
+            Substitute.For<IFieldRestrictionQuery>());
 
         var command = new CreateCustomFieldCommand(
             EntityTypeKey, FieldKey, "Shirt Size", null, null, null, valueType, false, options, 0, false,
@@ -160,7 +161,9 @@ public sealed class CustomFieldValidatorOwnershipDriftTests
             Substitute.For<ICurrentUser>(),
             l,
             registry,
-            Substitute.For<IFieldGroupRepository>());
+            Substitute.For<IFieldGroupRepository>(),
+            Substitute.For<IEntityTypeRegistry>(),
+            Substitute.For<IFieldRestrictionQuery>());
 
         // Deliberately: UpdateCustomFieldCommand has NO ValueType parameter.
         // The handler must derive the value type it gates against from the

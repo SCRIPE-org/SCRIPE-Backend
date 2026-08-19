@@ -15,6 +15,7 @@
   "customFields": {
     "unknownEntityType": "'{key}' ليس نوع كيان مُسجّل",
     "unsupportedValueType": "'{valueType}' ليس نوع قيمة مدعومًا",
+    "requiredFieldIsRestricted": "لا يمكن جعل '{key}' إلزاميًا: هذا الحقل مقيّد حاليًا لدور واحد أو أكثر أو مجموعة واحدة أو أكثر. أزل القيد أولاً، أو اترك الحقل اختياريًا.",
     "globalRequiresSuperAdmin": "فقط مسؤول المنصة العام يمكنه إنشاء حقل مخصص عام",
     "optionsRequired": "الخيارات مطلوبة لحقول الاختيار",
     "optionsNotAllowed": "الخيارات مسموح بها فقط لحقول الاختيار",

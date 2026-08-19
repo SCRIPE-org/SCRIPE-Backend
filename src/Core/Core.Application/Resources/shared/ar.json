@@ -286,6 +286,9 @@
       "userGroup": {
             "tenantRequired": "يجب أن تنتمي إلى مستأجر لتنفيذ هذه العملية"
       },
+      "fieldRestriction": {
+            "requiredFieldCannotBeRestricted": "لا يمكن تقييد الحقل '{field}': هذا الحقل مُعلَّم حاليًا كإلزامي. اجعله اختياريًا أولاً، أو اختر حقلاً آخر."
+      },
       "identityProvider": {
             "slugAlreadyExists": "يوجد موفر هوية بهذا المعرّف بالفعل",
             "authorityNotConfigured": "رابط السلطة غير مكوّن",

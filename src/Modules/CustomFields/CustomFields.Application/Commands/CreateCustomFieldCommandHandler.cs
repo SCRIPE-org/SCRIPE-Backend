@@ -33,6 +33,7 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
     private readonly IFieldDefinitionBundleBuilder _bundleBuilder;
     private readonly IValueTypeHandlerRegistry _registry;
     private readonly IFieldGroupRepository _fieldGroups;
+    private readonly IFieldRestrictionQuery _fieldRestrictions;
 
     public CreateCustomFieldCommandHandler(
         ICustomFieldRepository repository,
@@ -47,7 +48,8 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
         IFieldOptionRepository fieldOptions,
         IFieldDefinitionBundleBuilder bundleBuilder,
         IValueTypeHandlerRegistry registry,
-        IFieldGroupRepository fieldGroups)
+        IFieldGroupRepository fieldGroups,
+        IFieldRestrictionQuery fieldRestrictions)
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -62,6 +64,7 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
         _bundleBuilder = bundleBuilder;
         _registry = registry;
         _fieldGroups = fieldGroups;
+        _fieldRestrictions = fieldRestrictions;
     }
 
     public async Task<Result<string>> Handle(CreateCustomFieldCommand request, CancellationToken ct)
@@ -157,6 +160,37 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
         if (await _repository.KeyExistsAsync(request.EntityTypeKey, request.Key, null, ct))
         {
             return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("customField"));
+        }
+
+        // Tier 1 field-level security, ruling R6, the CREATE half of the guard. A
+        // required field with no stored value can never satisfy a caller who is
+        // restricted from supplying it -- SaveEntityCustomFieldValuesCommandHandler's
+        // required check has no branch that treats "restricted" as "satisfied". This is
+        // the config-time backstop for a combination that would otherwise only surface
+        // as an unsavable record the first time the wrong caller tries to save one.
+        //
+        // Only checked when IsRequired is true: an optional field can be restricted
+        // freely, so there is nothing to guard on the other value of this flag.
+        //
+        // Resolved via _entityTypes.Get, not the IsRegistered check above -- IsRegistered
+        // only proves the key exists, Get is needed for PermissionResource. A resource
+        // that fails to resolve here skips the check rather than blocking the create:
+        // this guard exists to prevent a specific unsavable-record shape, and it must
+        // never itself become a reason a legitimate create cannot proceed.
+        if (request.IsRequired)
+        {
+            var resource = _entityTypes.Get(request.EntityTypeKey)?.PermissionResource;
+            if (resource is not null)
+            {
+                var restrictedElsewhere = await _fieldRestrictions.GetFieldsRestrictedByAnyoneAsync(
+                    resource, ct);
+                if (restrictedElsewhere.Contains(request.Key))
+                {
+                    return Error.Validation(
+                        ErrorCodes.ValidationFailed,
+                        _l["customFields.requiredFieldIsRestricted", new { key = request.Key }]);
+                }
+            }
         }
 
         // Wave 5 row 5.2: optional group assignment. FieldGroupId lives ONLY on
