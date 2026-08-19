@@ -82,6 +82,11 @@ public class CustomFieldsOpsController : ControllerBase
     /// <paramref name="tenantId"/> scope, since the cutover flag itself is
     /// per-tenant -- a global report proves nothing about any one tenant's
     /// readiness. Omitting tenantId preserves the exact prior (global) behavior.
+    /// SuperAdmin-only; re-checked in the handler, not just via this permission
+    /// -- same idiom as every other endpoint on this controller (this handler
+    /// was the one gap: it read cross-tenant rows under only a PlatformOnly
+    /// permission check, which admits any TenantId=null platform admin, not
+    /// just the true super admin).
     /// </summary>
     [HttpGet("reconcile-values")]
     [PermissionRequired("custom-fields.reconcile-values")]

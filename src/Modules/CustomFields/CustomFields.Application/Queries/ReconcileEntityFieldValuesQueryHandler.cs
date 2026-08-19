@@ -72,6 +72,7 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
     private readonly IEntityFieldValueOptionRepository _entityFieldValueOptions;
     private readonly IValueTypeHandlerRegistry _registry;
     private readonly IEntityTypeRegistry _entityTypes;
+    private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
     public ReconcileEntityFieldValuesQueryHandler(
@@ -82,6 +83,7 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
         IEntityFieldValueOptionRepository entityFieldValueOptions,
         IValueTypeHandlerRegistry registry,
         IEntityTypeRegistry entityTypes,
+        ICurrentUser currentUser,
         ILocalizer localizer)
     {
         _customFieldValues = customFieldValues;
@@ -91,12 +93,28 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
         _entityFieldValueOptions = entityFieldValueOptions;
         _registry = registry;
         _entityTypes = entityTypes;
+        _currentUser = currentUser;
         _l = localizer;
     }
 
     public async Task<Result<ReconciliationReport>> Handle(
         ReconcileEntityFieldValuesQuery request, CancellationToken ct)
     {
+        // Defense in depth, same idiom as every other handler on this ops
+        // controller (e.g. BackfillEntityFieldValuesCommandHandler): the
+        // endpoint is [PermissionRequired] + [AdminOnly], and the permission
+        // itself is PlatformOnly (PermissionAuthorizationHandler re-checks
+        // that server-side too) -- but PlatformOnly only proves "caller has
+        // no tenantId claim", not "caller is the platform Super Admin". A
+        // TenantId=null platform admin who is not IsProtected/IsSuperAdmin's
+        // true holder could otherwise be handed this permission on a lesser
+        // platform role and read this cross-tenant report, contradicting
+        // this endpoint's own permission description ("SuperAdmin-only").
+        if (!_currentUser.IsSuperAdmin)
+        {
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["customFields.backfill.forbiddenNotSuperAdmin"]);
+        }
+
         // Step 1.4 final-review Fix 1 (Problem B): a typo'd/unregistered
         // entityTypeKey previously fell straight through to an empty
         // 0/0/RowSetParity:true report -- a perfect green for an entity type
