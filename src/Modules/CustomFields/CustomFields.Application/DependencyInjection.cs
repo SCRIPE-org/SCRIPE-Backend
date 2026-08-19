@@ -1,4 +1,6 @@
 using System.Reflection;
+using CustomFields.Application.Abstractions;
+using CustomFields.Application.Services;
 using CustomFields.Application.ValueTypes;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -96,6 +98,13 @@ public static class DependencyInjection
         services.AddScoped<IValueTypeHandler, DurationValueTypeHandler>();
         services.AddScoped<IValueTypeHandler, TimeValueTypeHandler>();
         services.AddScoped<IValueTypeHandler, ColorValueTypeHandler>();
+
+        // Tier 1 field-level security (pre-plan ruling R1). Scoped, and necessarily so:
+        // it reads ICurrentUser, which is per-request by definition. A Singleton here
+        // would pin the first caller's restricted-field set for the process lifetime --
+        // that is not a captive-dependency nuisance like the ILocalizer case above, it is
+        // one admin's field restrictions silently applied to every other admin.
+        services.AddScoped<ICustomFieldRestrictionResolver, CustomFieldRestrictionResolver>();
 
         return services;
     }
