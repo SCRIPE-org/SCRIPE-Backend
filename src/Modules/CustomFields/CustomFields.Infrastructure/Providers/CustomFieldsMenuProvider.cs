@@ -6,7 +6,9 @@ namespace CustomFields.Infrastructure.Providers;
 /// CustomFields module menu provider.
 ///
 /// MERGED INTO ADMIN WORKSPACE (was a standalone "custom-fields" workspace with
-/// a single menu item). Now contributes a "CustomFields" group to the shared
+/// a single menu item). As of Wave 5 row 5.3's follow-up it contributes FOUR
+/// children -- Fields, Field Groups, Entity Types, Value Types -- because rows
+/// 5.2/5.4/5.5 shipped those pages without ever adding their navigation. Now contributes a "CustomFields" group to the shared
 /// "admin" workspace, positioned near the System Settings group.
 /// The WorkspaceSeeder de-duplicates Workspace metadata by Key — it groups all
 /// providers by Key and keeps only the FIRST-registered one's fields (see
@@ -58,9 +60,40 @@ public sealed class CustomFieldsMenuProvider : IModuleMenuProvider
                 FeatureFlag: "CustomFields.Access",
                 Children: new List<MenuItemDefinition>
                 {
-                    new(Slug: "custom-fields", NameEn: "CustomFields",
-                        NameAr: "الحقول المخصصة",
+                    // Renamed from "CustomFields" to "Fields": the group above is already called
+                    // CustomFields, so the old name rendered as "CustomFields > CustomFields". The
+                    // seeder syncs by Slug, so this updates the label of the existing row rather than
+                    // creating a second one -- and it leaves any admin-set override alone.
+                    new(Slug: "custom-fields", NameEn: "Fields",
+                        NameAr: "الحقول",
                         Route: "/custom-fields", Icon: "FormInput", SortOrder: 1,
+                        Resource: "custom-fields"),
+
+                    // ── Wave 5 rows 5.2, 5.4 and 5.5 shipped these three PAGES but never their menu
+                    // entries, so they were reachable only through buttons on the Fields screen --
+                    // undiscoverable, unbookmarkable from the nav, and invisible to the command
+                    // palette. Added here as real siblings.
+                    //
+                    // Each carries the resource that actually gates its data, NOT a blanket
+                    // "custom-fields": GetMyMenuQueryHandler hides an item whose resource the caller
+                    // lacks, so an over-broad resource would advertise a page that then 403s, and an
+                    // under-broad one would hide a page the caller can legitimately use.
+                    new(Slug: "custom-field-groups", NameEn: "Field Groups",
+                        NameAr: "مجموعات الحقول",
+                        Route: "/custom-fields/field-groups", Icon: "Group", SortOrder: 2,
+                        Resource: "custom-field-groups"),
+
+                    // Entity types and value types are both READ-ONLY catalogs served by the
+                    // custom-fields endpoints (value types has no backend at all -- it is a static
+                    // catalog), so "custom-fields" is the resource that genuinely gates them.
+                    new(Slug: "custom-field-entity-types", NameEn: "Entity Types",
+                        NameAr: "أنواع السجلات",
+                        Route: "/custom-fields/entity-types", Icon: "Boxes", SortOrder: 3,
+                        Resource: "custom-fields"),
+
+                    new(Slug: "custom-field-value-types", NameEn: "Value Types",
+                        NameAr: "أنواع القيم",
+                        Route: "/custom-fields/value-types", Icon: "ListTree", SortOrder: 4,
                         Resource: "custom-fields"),
                 }.AsReadOnly()
             ),
