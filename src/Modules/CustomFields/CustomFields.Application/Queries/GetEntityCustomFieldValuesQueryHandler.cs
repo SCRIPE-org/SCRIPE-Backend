@@ -35,6 +35,7 @@ public sealed class GetEntityCustomFieldValuesQueryHandler
     private readonly IOptions<CustomFieldsCutoverOptions> _cutoverOptions;
     private readonly IEnumerable<IModuleFeatureProvider> _featureProviders;
     private readonly IValueTypeHandlerRegistry _registry;
+    private readonly ICustomFieldRestrictionResolver _restrictions;
 
     public GetEntityCustomFieldValuesQueryHandler(
         ICustomFieldRepository definitions,
@@ -48,7 +49,8 @@ public sealed class GetEntityCustomFieldValuesQueryHandler
         IFeatureChecker featureChecker,
         IOptions<CustomFieldsCutoverOptions> cutoverOptions,
         IEnumerable<IModuleFeatureProvider> featureProviders,
-        IValueTypeHandlerRegistry registry)
+        IValueTypeHandlerRegistry registry,
+        ICustomFieldRestrictionResolver restrictions)
     {
         _definitions = definitions;
         _values = values;
@@ -62,6 +64,7 @@ public sealed class GetEntityCustomFieldValuesQueryHandler
         _cutoverOptions = cutoverOptions;
         _featureProviders = featureProviders;
         _registry = registry;
+        _restrictions = restrictions;
     }
 
     /// <summary>
@@ -126,7 +129,28 @@ public sealed class GetEntityCustomFieldValuesQueryHandler
             ownerId = decrypted.Value;
         }
 
-        var definitions = await _definitions.GetActiveByEntityTypeAsync(request.EntityTypeKey, ct);
+        var allDefinitions = await _definitions.GetActiveByEntityTypeAsync(request.EntityTypeKey, ct);
+
+        // ── Tier 1 field-level security, read side (pre-plan rulings R1, R2, R3) ──
+        //
+        // THIS shape is why enforcement cannot live in the response middleware. The
+        // middleware nulls JSON properties BY NAME, and this query returns a LIST of
+        // EntityCustomFieldValueResponse where the field's key is a property VALUE
+        // (`Key`) and the datum sits under `Value`. No property is named after the field,
+        // so the only matchable name is `Value` itself -- restricting which would null
+        // every field's value on the entity type. The table-shaped sibling query happens
+        // to be addressable that way; this one is structurally not.
+        //
+        // The entry is omitted rather than value-nulled, so the form does not render a
+        // control for a field the caller may not see. That is also what makes the write
+        // path safe: an omitted definition is one the client never learns about, and the
+        // save handler skips restricted keys rather than treating their absence as a
+        // clear (slice 2).
+        var restrictedKeys = _restrictions.GetRestrictedKeys(entityType.PermissionResource);
+        IReadOnlyList<CustomField> definitions =
+            restrictedKeys.Count == 0
+                ? allDefinitions
+                : allDefinitions.Where(d => !restrictedKeys.Contains(d.Key)).ToList();
 
         // Grouped, not a bare ToDictionary: the global tenant filter surfaces both a
         // tenant-scoped row and a global (TenantId == null) row for the same

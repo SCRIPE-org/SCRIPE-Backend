@@ -5,6 +5,7 @@ using Core.Application.Localization;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Queries;
 using CustomFields.Application.ValueTypes;
+using CustomFields.Application.Services;
 using Microsoft.Extensions.Logging.Abstractions;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
@@ -74,7 +75,9 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
         });
         _handler = new GetEntityCustomFieldValuesQueryHandler(
             _definitions, _values, _entityFieldValues, _entityTypes, _existence, _currentUser, _idEncryption, _l,
-            _featureChecker, Options.Create(_cutoverOptions), new[] { _featureProvider }, _registry);
+            _featureChecker, Options.Create(_cutoverOptions), new[] { _featureProvider }, _registry,
+            new CustomFieldRestrictionResolver(
+                _currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance));
     }
 
     private static EntityTypeItem PartyPersonType() =>
@@ -583,7 +586,9 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
         });
         var handler = new GetEntityCustomFieldValuesQueryHandler(
             _definitions, _values, _entityFieldValues, _entityTypes, _existence, _currentUser, _idEncryption, _l,
-            _featureChecker, Options.Create(_cutoverOptions), new[] { _featureProvider }, gapRegistry);
+            _featureChecker, Options.Create(_cutoverOptions), new[] { _featureProvider }, gapRegistry,
+            new CustomFieldRestrictionResolver(
+                _currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance));
 
         var ownerId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
@@ -613,5 +618,93 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().ContainSingle();
         result.Value[0].Value.Should().BeNull();
+    }
+
+    // -- Tier 1 field-level security, read side (pre-plan rulings R1, R2, R3) ----
+    //
+    // This is the shape the response middleware structurally cannot filter: the query
+    // returns a LIST where the field's key is a property VALUE (Key) and the datum sits
+    // under Value, so no JSON property is named after the field. Enforcement is in the
+    // handler, and these cases are what prove it.
+
+    /// <summary>Configures the caller's restricted-field set for the host resource.</summary>
+    private void RestrictFields(params string[] keys) =>
+        _currentUser.RestrictedFields.Returns(
+            new Dictionary<string, List<string>> { ["party-people"] = keys.ToList() });
+
+    private void TwoDefinitions()
+    {
+        _entityTypes.Get("party.person").Returns(PartyPersonType());
+        _currentUser.HasPermission("party-people.view").Returns(true);
+        _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .Returns(new List<Entity>
+            {
+                new() { Id = Guid.NewGuid(), EntityTypeKey = "party.person", Key = "salary",
+                        LabelEn = "Salary", ValueType = CustomFieldValueType.Text, IsActive = true },
+                new() { Id = Guid.NewGuid(), EntityTypeKey = "party.person", Key = "nickname",
+                        LabelEn = "Nickname", ValueType = CustomFieldValueType.Text, IsActive = true },
+            });
+        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-field-id");
+    }
+
+    [Fact]
+    public async Task Handle_ShouldOmitARestrictedDefinitionEntirely()
+    {
+        TwoDefinitions();
+        RestrictFields("salary");
+
+        var result = await _handler.Handle(
+            new GetEntityCustomFieldValuesQuery("party.person", null), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        // Omitted, not value-nulled: a labelled entry with a null Value would announce
+        // the field's existence, render a control on the form for a field the caller may
+        // not see, and be indistinguishable from "no value set".
+        result.Value.Select(v => v.Key).Should().BeEquivalentTo("nickname");
+        result.Value.Should().NotContain(v => v.Key == "salary");
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnEverything_WhenNothingIsRestricted()
+    {
+        TwoDefinitions();
+
+        var result = await _handler.Handle(
+            new GetEntityCustomFieldValuesQuery("party.person", null), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Select(v => v.Key).Should().BeEquivalentTo("salary", "nickname");
+    }
+
+    [Fact]
+    public async Task Handle_ShouldIgnoreARestrictionBelongingToAnotherResource()
+    {
+        TwoDefinitions();
+        // Restrictions are keyed by resource. A restriction recorded against `admins`
+        // must not reach party.person -- the read-around this whole slice closes ran the
+        // other way, and over-applying would be just as wrong.
+        _currentUser.RestrictedFields.Returns(
+            new Dictionary<string, List<string>> { ["admins"] = new() { "salary" } });
+
+        var result = await _handler.Handle(
+            new GetEntityCustomFieldValuesQuery("party.person", null), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Select(v => v.Key).Should().BeEquivalentTo("salary", "nickname");
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnEmpty_WhenEveryDefinitionIsRestricted()
+    {
+        TwoDefinitions();
+        RestrictFields("salary", "nickname");
+
+        var result = await _handler.Handle(
+            new GetEntityCustomFieldValuesQuery("party.person", null), CancellationToken.None);
+
+        // An empty list, not an error: "you may see none of this entity type's custom
+        // fields" is a valid configuration, and the form simply renders no custom section.
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().BeEmpty();
     }
 }

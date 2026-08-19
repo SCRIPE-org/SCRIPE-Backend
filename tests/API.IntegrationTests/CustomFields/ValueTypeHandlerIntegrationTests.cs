@@ -470,7 +470,9 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
             new FakeFeatureChecker(),
             Options.Create(new CustomFieldsCutoverOptions()), // Enabled defaults to false -- old shape
             Array.Empty<IModuleFeatureProvider>(),
-            BuildValueTypeHandlerRegistry());
+            BuildValueTypeHandlerRegistry(),
+            new CustomFieldRestrictionResolver(
+                currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance));
     }
 
     private static GetBulkEntityCustomFieldValuesQueryHandler BuildBulkGetHandler(
@@ -488,7 +490,9 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
             new FakeFeatureChecker(),
             Options.Create(new CustomFieldsCutoverOptions()), // Enabled defaults to false -- old shape
             Array.Empty<IModuleFeatureProvider>(),
-            BuildValueTypeHandlerRegistry());
+            BuildValueTypeHandlerRegistry(),
+            new CustomFieldRestrictionResolver(
+                currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance));
     }
 
     /// <summary>

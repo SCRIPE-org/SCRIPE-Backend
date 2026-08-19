@@ -43,6 +43,7 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandler
     private readonly IOptions<CustomFieldsCutoverOptions> _cutoverOptions;
     private readonly IEnumerable<IModuleFeatureProvider> _featureProviders;
     private readonly IValueTypeHandlerRegistry _registry;
+    private readonly ICustomFieldRestrictionResolver _restrictions;
 
     public GetBulkEntityCustomFieldValuesQueryHandler(
         ICustomFieldRepository definitions,
@@ -56,7 +57,8 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandler
         IFeatureChecker featureChecker,
         IOptions<CustomFieldsCutoverOptions> cutoverOptions,
         IEnumerable<IModuleFeatureProvider> featureProviders,
-        IValueTypeHandlerRegistry registry)
+        IValueTypeHandlerRegistry registry,
+        ICustomFieldRestrictionResolver restrictions)
     {
         _definitions = definitions;
         _values = values;
@@ -70,6 +72,7 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandler
         _cutoverOptions = cutoverOptions;
         _featureProviders = featureProviders;
         _registry = registry;
+        _restrictions = restrictions;
     }
 
     /// <summary>
@@ -109,7 +112,32 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandler
                 _l["customFields.values.tooManyOwnerIds", new { max = MaxOwnerIds }]);
         }
 
-        var definitions = await _definitions.GetActiveByEntityTypeAsync(request.EntityTypeKey, ct);
+        var allDefinitions = await _definitions.GetActiveByEntityTypeAsync(request.EntityTypeKey, ct);
+
+        // ── Tier 1 field-level security, read side (pre-plan rulings R1, R2, R3) ──
+        //
+        // A restricted definition is OMITTED here, once, and every use below therefore
+        // sees only the visible set: the `Columns` header list, both per-owner value
+        // loops, and the empty short-circuit. Filtering in one place rather than at each
+        // use is the point -- a column present whose key is missing from the value map
+        // (or the reverse) is exactly the drift that produces a blank column an operator
+        // cannot explain.
+        //
+        // Omitted, not nulled: this mirrors what the shipped mechanism does for a
+        // screen's static fields (the column disappears), and a labelled column of
+        // blanks would both announce the field's existence and be indistinguishable
+        // from "no value set". The caller cannot tell a restricted field from one that
+        // does not exist, which is the correct trade and the existing behaviour.
+        //
+        // This shape is also addressable by the response middleware, since the field key
+        // IS a JSON property name here -- but the form-shaped sibling query is not, so
+        // enforcement lives in the handlers for both. See ICustomFieldRestrictionResolver.
+        var restrictedKeys = _restrictions.GetRestrictedKeys(entityType.PermissionResource);
+        IReadOnlyList<CustomField> definitions =
+            restrictedKeys.Count == 0
+                ? allDefinitions
+                : allDefinitions.Where(d => !restrictedKeys.Contains(d.Key)).ToList();
+
         if (request.OwnerIds.Count == 0 || definitions.Count == 0)
         {
             // No columns to show, or nothing to show them for -- skip the

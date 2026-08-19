@@ -5,6 +5,7 @@ using Core.Application.Localization;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Queries;
 using CustomFields.Application.ValueTypes;
+using CustomFields.Application.Services;
 using Microsoft.Extensions.Logging.Abstractions;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
@@ -76,7 +77,9 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandlerTests
         });
         _handler = new GetBulkEntityCustomFieldValuesQueryHandler(
             _definitions, _values, _entityFieldValues, _entityTypes, _existence, _currentUser, _idEncryption, _l,
-            _featureChecker, Options.Create(_cutoverOptions), new[] { _featureProvider }, _registry);
+            _featureChecker, Options.Create(_cutoverOptions), new[] { _featureProvider }, _registry,
+            new CustomFieldRestrictionResolver(
+                _currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance));
     }
 
     private static EntityTypeItem PartyPersonType() =>
@@ -625,7 +628,9 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandlerTests
         });
         var handler = new GetBulkEntityCustomFieldValuesQueryHandler(
             _definitions, _values, _entityFieldValues, _entityTypes, _existence, _currentUser, _idEncryption, _l,
-            _featureChecker, Options.Create(_cutoverOptions), new[] { _featureProvider }, gapRegistry);
+            _featureChecker, Options.Create(_cutoverOptions), new[] { _featureProvider }, gapRegistry,
+            new CustomFieldRestrictionResolver(
+                _currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance));
 
         var ownerId1 = Guid.NewGuid();
         var ownerId2 = Guid.NewGuid();
@@ -659,5 +664,81 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandlerTests
         result.IsSuccess.Should().BeTrue();
         result.Value.ValuesByOwnerId["enc-1"]["is_active"].Should().BeNull();
         result.Value.ValuesByOwnerId["enc-2"]["is_active"].Should().BeNull();
+    }
+
+    // -- Tier 1 field-level security, read side (pre-plan rulings R1, R2, R3) ----
+    //
+    // The table shape has TWO places a restricted field could leak from -- the Columns
+    // header list and each owner's value map -- and they are filtered from one source, so
+    // the pair can never disagree. Both are asserted separately below, because a column
+    // whose key is missing from the values (or the reverse) is exactly the drift that
+    // produces a blank column nobody can explain.
+
+    /// <summary>Configures the caller's restricted-field set for the host resource.</summary>
+    private void RestrictFields(params string[] keys) =>
+        _currentUser.RestrictedFields.Returns(
+            new Dictionary<string, List<string>> { ["party-people"] = keys.ToList() });
+
+    [Fact]
+    public async Task Handle_ShouldOmitARestrictedFieldFromBothColumnsAndValues()
+    {
+        var ownerGuid = Guid.NewGuid();
+        _entityTypes.Get("party.person").Returns(PartyPersonType());
+        _currentUser.HasPermission("party-people.view").Returns(true);
+        var salaryId = Guid.NewGuid();
+        var nicknameId = Guid.NewGuid();
+        _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .Returns(new List<Entity>
+            {
+                new() { Id = salaryId, EntityTypeKey = "party.person", Key = "salary",
+                        LabelEn = "Salary", ValueType = CustomFieldValueType.Text, IsActive = true },
+                new() { Id = nicknameId, EntityTypeKey = "party.person", Key = "nickname",
+                        LabelEn = "Nickname", ValueType = CustomFieldValueType.Text, IsActive = true },
+            });
+        _idEncryption.TryDecrypt("owner-1").Returns(ownerGuid);
+        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-field-id");
+        _existence.ExistsBatchAsync("party.person", Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(new HashSet<Guid> { ownerGuid });
+        _values.GetByOwnersAsync("party.person", Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<ValueEntity>
+            {
+                new() { Id = Guid.NewGuid(), CustomFieldId = salaryId, OwnerEntityId = ownerGuid, ValueText = "99000" },
+                new() { Id = Guid.NewGuid(), CustomFieldId = nicknameId, OwnerEntityId = ownerGuid, ValueText = "Sef" },
+            });
+        RestrictFields("salary");
+
+        var result = await _handler.Handle(
+            new GetBulkEntityCustomFieldValuesQuery("party.person", ["owner-1"]), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Columns.Select(c => c.Key).Should().BeEquivalentTo("nickname");
+        var row = result.Value.ValuesByOwnerId["owner-1"];
+        // The value map must not carry the key at all -- not the key with a null value.
+        row.Should().NotContainKey("salary");
+        row["nickname"].Should().Be("Sef");
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnNoColumnsAtAll_WhenEveryFieldIsRestricted()
+    {
+        _entityTypes.Get("party.person").Returns(PartyPersonType());
+        _currentUser.HasPermission("party-people.view").Returns(true);
+        _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .Returns(new List<Entity>
+            {
+                new() { Id = Guid.NewGuid(), EntityTypeKey = "party.person", Key = "salary",
+                        LabelEn = "Salary", ValueType = CustomFieldValueType.Text, IsActive = true },
+            });
+        RestrictFields("salary");
+
+        var result = await _handler.Handle(
+            new GetBulkEntityCustomFieldValuesQuery("party.person", ["owner-1"]), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Columns.Should().BeEmpty();
+        result.Value.ValuesByOwnerId.Should().BeEmpty();
+        // Filtering before the short-circuit means the decrypt/existence/value round trip
+        // is skipped entirely when there is nothing the caller may see.
+        await _values.DidNotReceiveWithAnyArgs().GetByOwnersAsync(default!, default!, default);
     }
 }
