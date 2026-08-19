@@ -8,11 +8,15 @@ namespace CustomFields.Domain.Entities;
 /// "Contact Details" group and a "Compliance" group on the same Person form.
 /// Purely a display/ordering concern: grouping a field is optional
 /// (FieldDefinition.FieldGroupId is nullable) and has no effect on
-/// validation, storage, or the values API. This wave (design spec §8, Step
-/// 1.1 Expand) creates this table and the optional FK from FieldDefinition
-/// so a later wave (the Field Groups & Layout admin page, design spec §7)
-/// doesn't need its own migration -- nothing reads or writes FieldGroup rows
-/// yet.
+/// validation, storage, or the values API. The table and the optional FK
+/// from FieldDefinition were created in Wave 1.1 (design spec §8, Step 1.1
+/// Expand) precisely so Wave 5 row 5.2 (Field Groups & Layout, design spec
+/// §7) would need no migration of its own -- and it did not: this entity now
+/// has its first read/write path (CreateFieldGroupCommandHandler,
+/// UpdateFieldGroupCommandHandler, DeleteFieldGroupCommandHandler,
+/// ReorderFieldGroupsCommandHandler, GetFieldGroupsQueryHandler, and
+/// FieldGroupsController). FieldDefinition.FieldGroupId is written from
+/// CreateCustomFieldCommandHandler and UpdateCustomFieldCommandHandler.
 /// </summary>
 public class FieldGroup : AuditableEntity<Guid>, ITenantAwareEntity
 {

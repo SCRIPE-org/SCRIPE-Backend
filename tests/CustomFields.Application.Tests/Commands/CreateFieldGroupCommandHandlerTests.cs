@@ -35,7 +35,13 @@ public sealed class CreateFieldGroupCommandHandlerTests
         var tenantId = Guid.NewGuid();
         _entityTypes.IsRegistered("party.person").Returns(true);
         _currentUser.TenantId.Returns(tenantId);
-        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
+        // Fix round 1 (T-4): Encrypt is stubbed for a SPECIFIC guid, not Arg.Any -- an
+        // unconfigured NSubstitute call (e.g. the handler encrypting some other/default
+        // guid) now returns null instead of the same fixed string every guid would have
+        // produced, so result.Value.Should().Be(...) below actually pins which id was
+        // encrypted, not merely that encryption happened at all.
+        Guid? encryptedGuidArg = null;
+        _idEncryption.Encrypt(Arg.Do<Guid>(g => encryptedGuidArg = g)).Returns("encrypted-id");
 
         FieldGroup? captured = null;
         await _repository.AddAsync(Arg.Do<FieldGroup>(g => captured = g), Arg.Any<CancellationToken>());
@@ -47,6 +53,7 @@ public sealed class CreateFieldGroupCommandHandlerTests
         captured.Should().NotBeNull();
         captured!.TenantId.Should().Be(tenantId);
         captured.LabelEn.Should().Be("Contact Details");
+        encryptedGuidArg.Should().Be(captured.Id, "the returned id must be the CREATED entity's own id");
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 

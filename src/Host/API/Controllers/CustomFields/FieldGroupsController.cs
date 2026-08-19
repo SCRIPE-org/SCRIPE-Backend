@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Common;
@@ -44,7 +45,7 @@ public class FieldGroupsController : ControllerBase
     [PermissionRequired("custom-field-groups.view")]
     [ProducesResponseType(typeof(IReadOnlyList<FieldGroupResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetFieldGroups(
-        [FromQuery] string entityTypeKey,
+        [FromQuery][Required] string entityTypeKey,
         CancellationToken ct = default)
     {
         var query = new GetFieldGroupsQuery(entityTypeKey);

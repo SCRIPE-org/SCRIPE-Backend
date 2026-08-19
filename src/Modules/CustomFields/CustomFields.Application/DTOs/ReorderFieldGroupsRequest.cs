@@ -8,7 +8,12 @@ namespace CustomFields.Application.DTOs;
 /// comment for the house pattern this follows.
 /// </summary>
 public sealed record ReorderFieldGroupsRequest(
-    [Required] IReadOnlyList<ReorderFieldGroupItemRequest> Items
+    // Fix round 1 (M-1): capped at the model-binding boundary, matching
+    // ReorderFieldGroupsCommandHandler.MaxReorderItems -- the handler enforces the same cap
+    // independently (with a localized message) since a command handler can also be reached
+    // directly by a caller that bypasses model-validation attributes (e.g. from a test or a
+    // future in-process caller), not only through this HTTP request DTO.
+    [Required][MaxLength(100)] IReadOnlyList<ReorderFieldGroupItemRequest> Items
 );
 
 /// <summary>One field group's new position within a reorder request.</summary>

@@ -21,7 +21,7 @@ public sealed record CreateFieldGroupCommand(
 ) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
     public string RequiredFeatureName => "CustomFields.Enabled";
-    public string[] CachePrefixesToInvalidate => ["CustomFields:", "FieldGroups:"];
+    public string[] CachePrefixesToInvalidate => ["CustomFields:"];
 }
 
 /// <summary>
@@ -36,7 +36,7 @@ public sealed record UpdateFieldGroupCommand(
 ) : ICommand, IInvalidatesCache, IRequireFeature
 {
     public string RequiredFeatureName => "CustomFields.Enabled";
-    public string[] CachePrefixesToInvalidate => ["CustomFields:", "FieldGroups:"];
+    public string[] CachePrefixesToInvalidate => ["CustomFields:"];
 }
 
 /// <summary>
@@ -49,7 +49,7 @@ public sealed record UpdateFieldGroupCommand(
 public sealed record DeleteFieldGroupCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
 {
     public string RequiredFeatureName => "CustomFields.Enabled";
-    public string[] CachePrefixesToInvalidate => ["CustomFields:", "FieldGroups:"];
+    public string[] CachePrefixesToInvalidate => ["CustomFields:"];
 }
 
 /// <summary>
@@ -65,7 +65,7 @@ public sealed record ReorderFieldGroupsCommand(IReadOnlyList<FieldGroupReorderIt
     : ICommand, IInvalidatesCache, IRequireFeature
 {
     public string RequiredFeatureName => "CustomFields.Enabled";
-    public string[] CachePrefixesToInvalidate => ["CustomFields:", "FieldGroups:"];
+    public string[] CachePrefixesToInvalidate => ["CustomFields:"];
 }
 
 /// <summary>One field group's new position. Id is the encrypted external id, same

@@ -69,7 +69,13 @@ public sealed class CreateFieldGroupCommandHandler : IRequestHandler<CreateField
             LabelAr = request.LabelAr,
             SortOrder = request.SortOrder,
             ConcurrencyStamp = Guid.NewGuid(),
-            CreatedAt = DateTime.UtcNow,
+            // Fix round 1 (M-8): no explicit CreatedAt -- HandleAuditableEntities
+            // (BaseDbContext) always overwrites it with a fresh DateTime.UtcNow on
+            // EntityState.Added at SaveChangesAsync time. CreateCustomFieldCommandHandler
+            // sets it explicitly for a real reason (FieldDefinitionBundleBuilder.Build reads
+            // CustomField.CreatedAt BEFORE save, to stamp FieldVersion.PublishedAtUtc);
+            // FieldGroup has no such pre-save reader, so there is nothing here that needs the
+            // value before the interceptor stamps it anyway.
         };
 
         await _repository.AddAsync(entity, ct);

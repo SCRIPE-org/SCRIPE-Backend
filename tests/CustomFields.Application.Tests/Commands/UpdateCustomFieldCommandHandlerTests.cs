@@ -1047,4 +1047,80 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
+
+    // Fix round 1 (I-2, T-5): a caller-supplied FieldGroupId has nowhere to be stored when
+    // no FieldDefinition twin exists yet (CustomField itself carries no such column) -- the
+    // handler must fail loudly rather than silently succeed with 204 having persisted
+    // nothing the caller asked for. Both twin-is-null branches are covered: group supplied
+    // (must error, nothing saved) and group omitted (must still succeed exactly as before,
+    // since every OTHER field in this path is copied from `entity`, which is unaffected by
+    // the twin's absence).
+
+    [Fact]
+    public async Task Handle_ShouldReturnConflict_WhenFieldGroupIdSuppliedButNoTwinExists()
+    {
+        var customField = new Entity
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            EntityTypeKey = "party.person",
+            Key = "shirt_size",
+            LabelEn = "Old Label",
+            ValueType = CustomFieldValueType.Text,
+        };
+        var groupId = Guid.NewGuid();
+        var group = new FieldGroup { Id = groupId, TenantId = _tenantId, EntityTypeKey = "party.person" };
+
+        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(customField.Id);
+        _repository.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(customField);
+        _currentUser.TenantId.Returns(_tenantId);
+        _idEncryption.TryDecrypt("encrypted-group-id").Returns(groupId);
+        _fieldGroups.GetByIdAsync(groupId, Arg.Any<CancellationToken>()).Returns(group);
+        // No twin configured -- GetByIdAsync on _fieldDefinitions returns null (NSubstitute default).
+
+        var command = new UpdateCustomFieldCommand(
+            _idEncryption.Encrypt(customField.Id), "New Label", null, null, null, false, null, 5, false,
+            FieldGroupId: "encrypted-group-id");
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.OperationConflict);
+        // Nothing was persisted -- the caller must be able to trust that a failed request
+        // never silently drops the group assignment it explicitly asked for.
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        customField.LabelEn.Should().Be("Old Label"); // unchanged in memory too
+    }
+
+    [Fact]
+    public async Task Handle_ShouldSucceed_WhenFieldGroupIdOmittedAndNoTwinExists()
+    {
+        // Regression guard for the pre-existing silent-skip convention: omitting FieldGroupId
+        // entirely must still behave exactly as it did before this fix round -- a twin-less
+        // field's OTHER edits (label, etc.) succeed even though nothing mirrors to a twin.
+        var customField = new Entity
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            EntityTypeKey = "party.person",
+            Key = "shirt_size",
+            LabelEn = "Old Label",
+            ValueType = CustomFieldValueType.Text,
+        };
+
+        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(customField.Id);
+        _repository.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(customField);
+        _currentUser.TenantId.Returns(_tenantId);
+        // No twin configured, and no FieldGroupId supplied.
+
+        var command = new UpdateCustomFieldCommand(
+            _idEncryption.Encrypt(customField.Id), "New Label", null, null, null, false, null, 5, false);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        customField.LabelEn.Should().Be("New Label");
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        _fieldDefinitions.DidNotReceiveWithAnyArgs().Update(default!);
+    }
 }

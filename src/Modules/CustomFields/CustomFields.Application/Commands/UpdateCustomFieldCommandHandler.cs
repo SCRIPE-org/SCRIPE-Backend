@@ -145,6 +145,25 @@ public sealed class UpdateCustomFieldCommandHandler : IRequestHandler<UpdateCust
             resolvedFieldGroupId = group.Id;
         }
 
+        // Wave 5 row 5.2 fix round 1 (I-2): the group assignment is written onto the
+        // FieldDefinition twin below, never onto `entity` (CustomField has no such
+        // column) -- so a field with no twin yet has nowhere to store an explicitly
+        // supplied group. The pre-existing twin-absent skip is fine for every OTHER
+        // field in this handler, because those are copied FROM `entity`, so silently
+        // not mirroring them loses nothing the caller can observe (the CustomField
+        // row itself still holds the authoritative value). FieldGroupId is different:
+        // it is not stored anywhere on `entity`, so if the caller explicitly asked for
+        // a group and no twin exists to hold it, staying silent and returning 204
+        // would tell the caller "assigned" when nothing was actually persisted.
+        // Checked here, before any mutation, so this fails the whole request cleanly
+        // instead of the caller discovering the group never took on a later read.
+        var twin = await _fieldDefinitions.GetByIdAsync(id, ct);
+        if (twin is null && !string.IsNullOrEmpty(request.FieldGroupId))
+        {
+            return Error.Conflict(
+                ErrorCodes.OperationConflict, _l["customFields.groups.fieldGroupRequiresDefinition"]);
+        }
+
         entity.LabelEn = request.LabelEn;
         entity.LabelAr = request.LabelAr;
         entity.PlaceholderEn = request.PlaceholderEn;
@@ -166,9 +185,10 @@ public sealed class UpdateCustomFieldCommandHandler : IRequestHandler<UpdateCust
 
         // Wave 1 Step 1.5 Part A (D25): mirror every edit above into the
         // FieldDefinition twin in the SAME SaveChangesAsync call. A field
-        // that predates any backfill (no twin yet) is skipped silently --
-        // same convention Step 1.4's delete-twin fix established.
-        var twin = await _fieldDefinitions.GetByIdAsync(id, ct);
+        // that predates any backfill (no twin yet) is skipped silently for
+        // every field copied FROM `entity` -- same convention Step 1.4's
+        // delete-twin fix established. (`twin` was already fetched above, before
+        // any mutation, so the FieldGroupId precondition could be checked first.)
         if (twin is not null)
         {
             twin.LabelEn = entity.LabelEn;

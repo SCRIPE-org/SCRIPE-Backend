@@ -29,7 +29,11 @@
     "unknownKey": "Unknown custom field key(s): {keys}.",
     "groups": {
       "globalRequiresSuperAdmin": "Only a platform Super Admin can create a global field group",
-      "entityTypeMismatch": "The selected field group belongs to a different entity type"
+      "entityTypeMismatch": "The selected field group belongs to a different entity type",
+      "fieldGroupRequiresDefinition": "This custom field has no definition record yet, so it cannot be assigned to a field group. Run the definitions backfill first, then try again.",
+      "duplicateIdInReorder": "The same field group appears more than once in the reorder list",
+      "entityTypeMismatchInReorder": "All field groups in one reorder request must belong to the same entity type",
+      "tooManyReorderItems": "Cannot reorder more than {max} field groups at once"
     },
     "backfill": {
       "forbiddenNotSuperAdmin": "Only a platform Super Admin can perform this operation"

@@ -131,5 +131,11 @@ public sealed class DeleteFieldGroupCommandHandlerTests
 
         result.IsSuccess.Should().BeTrue();
         _fieldDefinitions.DidNotReceiveWithAnyArgs().Update(default!);
+        // Fix round 1 (T-3): pins that the sweep ITSELF ran (queried for members) even
+        // though it found none -- without this, deleting the whole sweep call would still
+        // pass this test identically, since an empty member list produces no Update calls
+        // either way.
+        await _fieldDefinitions.Received(1).GetByFieldGroupIdIgnoringTenantAsync(
+            decryptedGuid, Arg.Any<CancellationToken>());
     }
 }

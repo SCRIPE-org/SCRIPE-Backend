@@ -98,6 +98,13 @@ public sealed class GetCustomFieldByIdQueryHandlerTests
     [Fact]
     public async Task Handle_ShouldLeaveFieldGroupIdNull_WhenTwinIsUngrouped()
     {
+        // Fix round 1 (T-2): the mapped response already defaults FieldGroupId to null, so
+        // asserting only that would stay green even if the entire supplemental-twin block
+        // were deleted. Two extra assertions disambiguate "the block ran and correctly did
+        // nothing" from "the block does not exist": the twin lookup itself must have run
+        // (Received), and Encrypt must never be called for a null FieldGroupId
+        // (DidNotReceive) -- a broken implementation that skipped the `is { } groupId`
+        // guard and encrypted a default/empty guid unconditionally would fail this.
         var query = new GetCustomFieldByIdQuery("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
         var existingEntity = new Entity { Id = decryptedGuid };
@@ -115,6 +122,33 @@ public sealed class GetCustomFieldByIdQueryHandlerTests
 
         result.IsSuccess.Should().BeTrue();
         result.Value!.FieldGroupId.Should().BeNull();
+        await _fieldDefinitions.Received(1).GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>());
+        _idEncryption.DidNotReceive().Encrypt(Arg.Any<Guid>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldLeaveFieldGroupIdNull_WhenNoTwinExists()
+    {
+        // Fix round 1 (T-5): the handler's own comment calls out "a field that predates any
+        // backfill (no twin yet)" as a supported case -- this pins it explicitly rather than
+        // relying on an unconfigured NSubstitute default to happen to return null.
+        var query = new GetCustomFieldByIdQuery("encrypted-id");
+        var decryptedGuid = Guid.NewGuid();
+        var existingEntity = new Entity { Id = decryptedGuid };
+        var mappedResponse = new CustomFieldResponse(
+            query.Id, "party.person", "shirt_size", "Shirt Size", null, null, null,
+            CustomFieldValueType.Text, false, null, 0, true, DateTime.UtcNow, null);
+
+        _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
+        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _mapper.Map<CustomFieldResponse>(existingEntity).Returns(mappedResponse);
+        _fieldDefinitions.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((FieldDefinition?)null);
+
+        var result = await _handler.Handle(query, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value!.FieldGroupId.Should().BeNull();
+        _idEncryption.DidNotReceive().Encrypt(Arg.Any<Guid>());
     }
 
     [Fact]

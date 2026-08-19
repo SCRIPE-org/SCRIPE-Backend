@@ -1,3 +1,6 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
 using AstraFlow.Mapper;
 using FluentAssertions;
 using NSubstitute;
@@ -12,11 +15,18 @@ public sealed class GetFieldGroupsQueryHandlerTests
 {
     private readonly IFieldGroupRepository _repository = Substitute.For<IFieldGroupRepository>();
     private readonly IMapper _mapper = Substitute.For<IMapper>();
+    private readonly IEntityTypeRegistry _entityTypes = Substitute.For<IEntityTypeRegistry>();
+    private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly GetFieldGroupsQueryHandler _handler;
 
     public GetFieldGroupsQueryHandlerTests()
     {
-        _handler = new GetFieldGroupsQueryHandler(_repository, _mapper);
+        // Every existing test targets "party.person" as a registered key -- default it here
+        // (fix round 1, M-6's new registry check) so only the new negative tests need to
+        // override it.
+        _entityTypes.IsRegistered("party.person").Returns(true);
+
+        _handler = new GetFieldGroupsQueryHandler(_repository, _mapper, _entityTypes, _l);
     }
 
     [Fact]
@@ -44,14 +54,52 @@ public sealed class GetFieldGroupsQueryHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnEmptyList_WhenNoGroupsExistForTheEntityType()
     {
+        // Fix round 1 (T-1): the mapper substitute is configured to pass through whatever
+        // list it is handed, rather than unconditionally returning empty for Arg.Any --
+        // so this proves the empty result actually came FROM the repository/mapper pipeline,
+        // not from the mock's own hardcoded return value. A handler that ignored the
+        // repository entirely (e.g. always returning a hardcoded empty list without ever
+        // calling GetByEntityTypeAsync) fails the Received assertion below.
         var query = new GetFieldGroupsQuery("party.person");
         _repository.GetByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
             .Returns(new List<FieldGroup>());
-        _mapper.Map<List<FieldGroupResponse>>(Arg.Any<List<FieldGroup>>()).Returns(new List<FieldGroupResponse>());
+        _mapper.Map<List<FieldGroupResponse>>(Arg.Any<List<FieldGroup>>())
+            .Returns(ci => ci.Arg<List<FieldGroup>>().Select(g => new FieldGroupResponse(
+                g.Id.ToString(), g.EntityTypeKey, g.LabelEn, g.LabelAr, g.SortOrder, g.TenantId is null)).ToList());
 
         var result = await _handler.Handle(query, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().BeEmpty();
+        await _repository.Received(1).GetByEntityTypeAsync("party.person", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnValidation_WhenEntityTypeNotRegistered()
+    {
+        // Fix round 1 (M-6): matches CreateFieldGroupCommandHandler's own registry gate --
+        // a bogus/unregistered key must fail loudly (400), not silently return an empty 200.
+        var query = new GetFieldGroupsQuery("not.a.real.type");
+        _entityTypes.IsRegistered("not.a.real.type").Returns(false);
+
+        var result = await _handler.Handle(query, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+        await _repository.DidNotReceive().GetByEntityTypeAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnValidation_WhenEntityTypeKeyIsEmpty()
+    {
+        // Covers the "omitted query parameter" case: an empty/whitespace key is never a
+        // registered entity type, so it fails the same registry gate as a bogus one.
+        var query = new GetFieldGroupsQuery("");
+
+        var result = await _handler.Handle(query, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+        await _repository.DidNotReceive().GetByEntityTypeAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 }
