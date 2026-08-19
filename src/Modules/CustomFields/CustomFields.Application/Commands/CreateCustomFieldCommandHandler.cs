@@ -256,6 +256,9 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
             // a future non-boolean options-owning type. Now both share the same
             // registry-driven SelectOptionsOwnership.OwnsOptions check.
             Options = _registry.OwnsOptions(request.ValueType) ? request.Options : null,
+            // Gated on the SAME ownership check as Options: a type that owns no options must not carry
+            // orphan Arabic labels either, or an edit that later flips the type would resurrect them.
+            OptionsAr = _registry.OwnsOptions(request.ValueType) ? request.OptionsAr : null,
             // R4: coerce "" -> null server-side before persistence (Oracle already
             // coerces "" to NULL on write -- IsNullOrWhiteSpace above in the gate,
             // and this normalization, keep the invariant true identically on all

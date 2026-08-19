@@ -70,8 +70,10 @@ public sealed class CreateCustomFieldCommandHandlerTests
     }
 
     private static CreateCustomFieldCommand ValidCommand(
-        CustomFieldValueType type = CustomFieldValueType.Text, string? options = null, bool isGlobal = false) =>
-        new("party.person", "shirt_size", "Shirt Size", "مقاس القميص", null, null, type, false, options, 0, isGlobal);
+        CustomFieldValueType type = CustomFieldValueType.Text, string? options = null, bool isGlobal = false,
+        string? optionsAr = null) =>
+        new("party.person", "shirt_size", "Shirt Size", "مقاس القميص", null, null, type, false, options, 0,
+            isGlobal, OptionsAr: optionsAr);
 
     [Fact]
     public async Task Handle_ShouldReturnEncryptedId_WhenCreatedSuccessfully()
@@ -555,4 +557,41 @@ public sealed class CreateCustomFieldCommandHandlerTests
         await _fieldRestrictions.DidNotReceiveWithAnyArgs()
             .GetFieldsRestrictedByAnyoneAsync(default!, default);
     }
+
+    [Fact]
+    public async Task Handle_ShouldPersistArabicOptions_ForATypeThatOwnsOptions()
+    {
+        _entityTypes.IsRegistered("party.person").Returns(true);
+        _repository.KeyExistsAsync("party.person", "shirt_size", null, Arg.Any<CancellationToken>())
+            .Returns(false);
+        _currentUser.TenantId.Returns(Guid.NewGuid());
+        Entity? captured = null;
+        await _repository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());
+
+        await _handler.Handle(
+            ValidCommand(CustomFieldValueType.Select, options: "Small\nLarge", optionsAr: "صغير\nكبير"),
+            CancellationToken.None);
+
+        captured!.OptionsAr.Should().Be("صغير\nكبير");
+    }
+
+    [Fact]
+    public async Task Handle_ShouldNullArabicOptions_ForATypeThatOwnsNoOptions()
+    {
+        // Gated on the SAME ownership check as Options. Without it, a Text field would carry orphan
+        // Arabic labels that resurface the moment someone flips its type to Select -- options nobody
+        // configured, in a language the English list has no counterpart for.
+        _entityTypes.IsRegistered("party.person").Returns(true);
+        _repository.KeyExistsAsync("party.person", "shirt_size", null, Arg.Any<CancellationToken>())
+            .Returns(false);
+        _currentUser.TenantId.Returns(Guid.NewGuid());
+        Entity? captured = null;
+        await _repository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());
+
+        await _handler.Handle(
+            ValidCommand(CustomFieldValueType.Text, optionsAr: "صغير\nكبير"), CancellationToken.None);
+
+        captured!.OptionsAr.Should().BeNull();
+    }
+
 }

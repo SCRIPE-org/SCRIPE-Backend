@@ -264,6 +264,7 @@ public sealed class UpdateCustomFieldCommandHandler : IRequestHandler<UpdateCust
         // non-boolean options-owning type. Now both share the same registry-driven
         // SelectOptionsOwnership.OwnsOptions check.
         entity.Options = _registry.OwnsOptions(entity.ValueType) ? request.Options : null;
+        entity.OptionsAr = _registry.OwnsOptions(entity.ValueType) ? request.OptionsAr : null;
         // R4: coerce "" -> null server-side before persistence -- same
         // provider-parity reasoning as CreateCustomFieldCommandHandler.
         entity.ValidatorKind = request.ValidatorKind;
@@ -331,7 +332,7 @@ public sealed class UpdateCustomFieldCommandHandler : IRequestHandler<UpdateCust
                 // (SelectOptionsOwnership.OwnsOptions), replacing the hardcoded
                 // `== CustomFieldValueType.Select` this gate used to compare directly.
                 var desiredOptions = _registry.OwnsOptions(entity.ValueType)
-                    ? FieldDefinitionBundleBuilder.BuildOptions(entity.Options, publishedVersion.Id, entity.TenantId)
+                    ? FieldDefinitionBundleBuilder.BuildOptions(entity.Options, publishedVersion.Id, entity.TenantId, entity.OptionsAr)
                     : (IReadOnlyList<FieldOption>)Array.Empty<FieldOption>();
 
                 var liveByKey = existingOptions.ToDictionary(o => o.Key, StringComparer.Ordinal);

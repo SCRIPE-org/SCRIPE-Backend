@@ -40,6 +40,12 @@ public class CustomFieldConfiguration : IEntityTypeConfiguration<CustomField>
         builder.Property(e => e.Options)
             .HasMaxLength(4000);
 
+        // Same cap as Options: the two are positionally aligned lists of the same length, so a
+        // different limit would let the Arabic list be truncated at a different entry than its English
+        // counterpart -- silently misaligning every option after the cut.
+        builder.Property(e => e.OptionsAr)
+            .HasMaxLength(4000);
+
         // Wave 2 Step 2.5 (ruling D1): a narrow nullable column pair on the still-live
         // CustomField table, mirroring how Options already works for Select. Deliberately
         // NOT mirrored onto FieldDefinition/FieldVersion -- ConfigJson is forbidden by D1,

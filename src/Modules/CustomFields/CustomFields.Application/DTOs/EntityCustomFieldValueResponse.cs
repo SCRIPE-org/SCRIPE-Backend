@@ -49,6 +49,16 @@ public sealed record EntityCustomFieldValueResponse(
     CustomFieldValueType ValueType,
     bool IsRequired,
     string[]? Options,
+    /// <summary>
+    /// Arabic option labels, positionally aligned with <c>Options</c> — entry N here labels entry N
+    /// there. Null when the field has no Arabic translations at all; individual entries may be
+    /// missing when only some options are translated, and those fall back to English.
+    ///
+    /// Deliberately a PARALLEL array rather than a list of pairs: the submitted VALUE of a Select is
+    /// its English label (that is what the write-side validator matches against, and what is stored),
+    /// so the English list must stay exactly as it is. Arabic is presentation layered on top.
+    /// </summary>
+    string[]? OptionsAr,
     int SortOrder,
     object? Value,
     /// <summary>

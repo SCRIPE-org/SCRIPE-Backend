@@ -32,9 +32,11 @@ public sealed class FieldDefinitionBundleBuilderTests
     private readonly FieldDefinitionBundleBuilder _builder = new(Registry);
 
     private static CustomField Field(
-        CustomFieldValueType type, string? options = null, Guid? id = null, Guid? tenantId = null) =>
+        CustomFieldValueType type, string? options = null, Guid? id = null, Guid? tenantId = null,
+        string? optionsAr = null) =>
         new()
         {
+            OptionsAr = optionsAr,
             Id = id ?? Guid.NewGuid(),
             TenantId = tenantId,
             EntityTypeKey = "party.person",
@@ -139,4 +141,83 @@ public sealed class FieldDefinitionBundleBuilderTests
 
         bundle.Definition.IsActive.Should().BeTrue();
     }
+
+    // ── Bilingual options ───────────────────────────────────────────────────────────────────────
+    //
+    // FieldOption.LabelAr existed since Wave 1 with NOTHING ever writing to it -- the builder
+    // hardcoded null. These pin the column that finally populates it.
+
+    [Fact]
+    public void Build_ShouldPopulateArabicLabelsPositionally()
+    {
+        var field = Field(
+            CustomFieldValueType.Select,
+            options: "Small\nMedium\nLarge",
+            optionsAr: "صغير\nمتوسط\nكبير");
+
+        var bundle = _builder.Build(field);
+
+        bundle.Options.Should().HaveCount(3);
+        bundle.Options[0].LabelEn.Should().Be("Small");
+        bundle.Options[0].LabelAr.Should().Be("صغير");
+        bundle.Options[2].LabelEn.Should().Be("Large");
+        bundle.Options[2].LabelAr.Should().Be("كبير");
+    }
+
+    [Fact]
+    public void Build_ShouldLeaveArabicNull_ForOptionsBeyondTheTranslatedList()
+    {
+        // A partially translated field is legal and must not throw or misalign: entries past the end
+        // of the Arabic list simply have none, and fall back to English at render time.
+        var field = Field(
+            CustomFieldValueType.Select,
+            options: "Small\nMedium\nLarge",
+            optionsAr: "صغير");
+
+        var bundle = _builder.Build(field);
+
+        bundle.Options[0].LabelAr.Should().Be("صغير");
+        bundle.Options[1].LabelAr.Should().BeNull();
+        bundle.Options[2].LabelAr.Should().BeNull();
+    }
+
+    [Fact]
+    public void Build_ShouldLeaveEveryArabicLabelNull_WhenNoTranslationsExist()
+    {
+        // The pre-existing shape: every field created before this column existed. Nothing changes for
+        // it, which is the whole point of a nullable parallel column rather than reshaping Options.
+        var bundle = _builder.Build(Field(CustomFieldValueType.Select, options: "Small\nMedium"));
+
+        bundle.Options.Should().OnlyContain(o => o.LabelAr == null);
+        bundle.Options.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public void Build_ShouldIgnoreArabicOptions_ForATypeThatOwnsNoOptions()
+    {
+        // Guarded by the same ownership check as Options itself, so a Text field carrying stray
+        // Arabic labels produces no options at all rather than orphan rows that would resurface if
+        // the type were later flipped to Select.
+        var bundle = _builder.Build(
+            Field(CustomFieldValueType.Text, options: "a\nb", optionsAr: "أ\nب"));
+
+        bundle.Options.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Build_ShouldTrimArabicLabels_TheSameWayEnglishOnesAre()
+    {
+        // Both lists go through the same parser, which trims -- so a stored list with incidental
+        // whitespace cannot make the two lists disagree about how many entries there are.
+        var field = Field(
+            CustomFieldValueType.Select,
+            options: "Small \n Medium",
+            optionsAr: " صغير \n متوسط ");
+
+        var bundle = _builder.Build(field);
+
+        bundle.Options[0].LabelAr.Should().Be("صغير");
+        bundle.Options[1].LabelAr.Should().Be("متوسط");
+    }
+
 }

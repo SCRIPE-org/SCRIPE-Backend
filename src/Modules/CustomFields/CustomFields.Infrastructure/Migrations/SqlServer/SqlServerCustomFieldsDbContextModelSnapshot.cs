@@ -169,6 +169,11 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(4000)")
                         .HasColumnName("Options");
 
+                    b.Property<string>("OptionsAr")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)")
+                        .HasColumnName("OptionsAr");
+
                     b.Property<string>("PlaceholderAr")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)")

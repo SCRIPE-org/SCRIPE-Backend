@@ -329,6 +329,11 @@ public sealed class GetEntityCustomFieldValuesQueryHandler
         var options = _registry.OwnsOptions(definition.ValueType)
             ? CustomFieldOptionsParser.ParseOptions(definition.Options)
             : null;
+        // Derived by the SAME parser from the SAME ownership gate, so the two lists cannot drift out
+        // of positional alignment.
+        var optionsAr = _registry.OwnsOptions(definition.ValueType)
+            ? CustomFieldOptionsParser.ParseOptions(definition.OptionsAr)
+            : null;
 
         return new EntityCustomFieldValueResponse(
             _idEncryption.Encrypt(definition.Id),
@@ -340,6 +345,7 @@ public sealed class GetEntityCustomFieldValuesQueryHandler
             definition.ValueType,
             definition.IsRequired,
             options,
+            optionsAr,
             definition.SortOrder,
             // NULLED when hidden, which is the server-side control. The client's own evaluation of the
             // rules below is a rendering hint layered on top, never the boundary -- exactly the

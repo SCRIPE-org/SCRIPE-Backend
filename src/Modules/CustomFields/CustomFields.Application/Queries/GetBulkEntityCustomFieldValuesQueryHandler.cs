@@ -330,6 +330,12 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandler
         _registry.OwnsOptions(definition.ValueType)
             ? CustomFieldOptionsParser.ParseOptions(definition.Options)
             : null,
+        // Same ownership gate and the same parser, so the two lists are derived identically and stay
+        // positionally aligned. A field with no Arabic translations yields an empty array rather than
+        // a ragged one.
+        _registry.OwnsOptions(definition.ValueType)
+            ? CustomFieldOptionsParser.ParseOptions(definition.OptionsAr)
+            : null,
         definition.SortOrder);
 
     // TryGet (not Get): the response for this whole batch (up to MaxOwnerIds = 100

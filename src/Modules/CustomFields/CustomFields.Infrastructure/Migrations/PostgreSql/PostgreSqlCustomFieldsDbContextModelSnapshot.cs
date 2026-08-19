@@ -169,6 +169,11 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(4000)")
                         .HasColumnName("options");
 
+                    b.Property<string>("OptionsAr")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("options_ar");
+
                     b.Property<string>("PlaceholderAr")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")

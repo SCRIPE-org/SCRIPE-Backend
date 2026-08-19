@@ -39,7 +39,11 @@ public sealed record CreateCustomFieldCommand(
     // positional call site keeps compiling unchanged (same convention IsGlobal/
     // ValidatorKind established above). See CreateCustomFieldCommandHandler's own
     // comment for where this is persisted and why.
-    string? FieldGroupId = null
+    string? FieldGroupId = null,
+    // Wave 5 follow-up: Arabic labels for the same options, newline-separated and POSITIONALLY
+    // ALIGNED with Options. Appended at the tail with a default, the same convention every other
+    // additive parameter on this command uses, so no existing positional call site changes.
+    string? OptionsAr = null
 ) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
     public string RequiredFeatureName => "CustomFields.Enabled";
@@ -70,7 +74,11 @@ public sealed record UpdateCustomFieldCommand(
     string? ValidatorParam = null,
     // Wave 5 row 5.2: optional group re-assignment, encrypted FieldGroup id (null =
     // ungrouped). Same tail-append convention as Create's.
-    string? FieldGroupId = null
+    string? FieldGroupId = null,
+    // Wave 5 follow-up: Arabic labels for the same options, newline-separated and POSITIONALLY
+    // ALIGNED with Options. Appended at the tail with a default, the same convention every other
+    // additive parameter on this command uses, so no existing positional call site changes.
+    string? OptionsAr = null
 ) : ICommand, IInvalidatesCache, IRequireFeature
 {
     public string RequiredFeatureName => "CustomFields.Enabled";

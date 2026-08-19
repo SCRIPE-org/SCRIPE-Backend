@@ -37,7 +37,7 @@ public sealed class GetCustomFieldByIdQueryHandlerTests
         var existingEntity = new Entity { Id = decryptedGuid };
         var expectedResponse = new CustomFieldResponse(
             query.Id, "party.person", "shirt_size", "Shirt Size", null, null, null,
-            CustomFieldValueType.Text, false, null, 0, true, DateTime.UtcNow, null);
+            CustomFieldValueType.Text, false, null, null, 0, true, DateTime.UtcNow, null);
 
         _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
@@ -81,7 +81,7 @@ public sealed class GetCustomFieldByIdQueryHandlerTests
         var twin = new FieldDefinition { Id = decryptedGuid, FieldGroupId = groupId };
         var mappedResponse = new CustomFieldResponse(
             query.Id, "party.person", "shirt_size", "Shirt Size", null, null, null,
-            CustomFieldValueType.Text, false, null, 0, true, DateTime.UtcNow, null);
+            CustomFieldValueType.Text, false, null, null, 0, true, DateTime.UtcNow, null);
 
         _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
@@ -111,7 +111,7 @@ public sealed class GetCustomFieldByIdQueryHandlerTests
         var twin = new FieldDefinition { Id = decryptedGuid, FieldGroupId = null };
         var mappedResponse = new CustomFieldResponse(
             query.Id, "party.person", "shirt_size", "Shirt Size", null, null, null,
-            CustomFieldValueType.Text, false, null, 0, true, DateTime.UtcNow, null);
+            CustomFieldValueType.Text, false, null, null, 0, true, DateTime.UtcNow, null);
 
         _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
@@ -137,7 +137,7 @@ public sealed class GetCustomFieldByIdQueryHandlerTests
         var existingEntity = new Entity { Id = decryptedGuid };
         var mappedResponse = new CustomFieldResponse(
             query.Id, "party.person", "shirt_size", "Shirt Size", null, null, null,
-            CustomFieldValueType.Text, false, null, 0, true, DateTime.UtcNow, null);
+            CustomFieldValueType.Text, false, null, null, 0, true, DateTime.UtcNow, null);
 
         _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);

@@ -99,7 +99,7 @@ public sealed class FieldDefinitionBundleBuilder : IFieldDefinitionBundleBuilder
         };
 
         var options = _registry.OwnsOptions(source.ValueType)
-            ? BuildOptions(source.Options, version.Id, source.TenantId)
+            ? BuildOptions(source.Options, version.Id, source.TenantId, source.OptionsAr)
             : new List<FieldOption>();
 
         return new FieldDefinitionBundle(definition, version, options);
@@ -115,9 +115,13 @@ public sealed class FieldDefinitionBundleBuilder : IFieldDefinitionBundleBuilder
     /// effects.
     /// </summary>
     public static IReadOnlyList<FieldOption> BuildOptions(
-        string? optionsString, Guid fieldVersionId, Guid? tenantId)
+        string? optionsString, Guid fieldVersionId, Guid? tenantId, string? optionsArString = null)
     {
         var options = new List<FieldOption>();
+        // Positionally aligned with the English list. A shorter or absent Arabic list is legal --
+        // an untranslated option simply gets a null LabelAr and falls back to English at render time,
+        // so a tenant can translate some options and not others.
+        var arabicLabels = CustomFieldOptionsParser.ParseOptions(optionsArString);
 
         // Reuses the EXACT parser the live write path validates
         // submitted values against -- no duplicated parsing logic.
@@ -136,7 +140,9 @@ public sealed class FieldDefinitionBundleBuilder : IFieldDefinitionBundleBuilder
                 FieldVersionId = fieldVersionId,
                 Key = $"opt-{i + 1}",
                 LabelEn = labels[i],
-                LabelAr = null,
+                // Was hardcoded null since Wave 1. This is what actually populates it -- the column
+                // existed the whole time with nothing ever writing to it.
+                LabelAr = i < arabicLabels.Length ? arabicLabels[i] : null,
                 Color = null,
                 IconKey = null,
                 SortOrder = i,

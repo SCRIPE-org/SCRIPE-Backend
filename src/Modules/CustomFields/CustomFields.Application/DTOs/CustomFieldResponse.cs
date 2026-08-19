@@ -16,6 +16,12 @@ public sealed record CustomFieldResponse(
     CustomFieldValueType ValueType,
     bool IsRequired,
     string? Options,
+    /// <summary>
+    /// Arabic option labels, positionally aligned with <c>Options</c>. Returned for the same reason
+    /// <c>Options</c> is: an edit form has to read back exactly what it wrote, or a round trip loses
+    /// the translations.
+    /// </summary>
+    string? OptionsAr,
     int SortOrder,
     bool IsActive,
     DateTime CreatedAt,

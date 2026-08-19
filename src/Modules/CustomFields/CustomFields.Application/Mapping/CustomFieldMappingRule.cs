@@ -48,6 +48,7 @@ public sealed class CustomFieldMappingRule : IDeclaredObjectMappingRule
                 entity.ValueType,
                 entity.IsRequired,
                 entity.Options,
+                entity.OptionsAr,
                 entity.SortOrder,
                 entity.IsActive,
                 entity.CreatedAt,

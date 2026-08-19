@@ -39,6 +39,29 @@ public class CustomField : AuditableEntity<Guid>, ITenantAwareEntity
     /// <summary>Allowed options for Select fields, stored as a newline-separated list (null otherwise).</summary>
     public string? Options { get; set; }
 
+    /// <summary>
+    /// Arabic labels for the same options, newline-separated and POSITIONALLY ALIGNED with
+    /// <see cref="Options"/> -- entry N here is the Arabic label for entry N there.
+    ///
+    /// WHY A PARALLEL COLUMN RATHER THAN RESHAPING Options
+    /// ---------------------------------------------------
+    /// Options is a live production column read by five call sites and by the write-side validator,
+    /// and its exact text is the contract a client round-trips (see CustomFieldOptionsParser's own
+    /// doc comment: the read and write paths must derive the identical list or a client can be
+    /// rejected for submitting what GET returned). Reshaping it into JSON would rewrite every stored
+    /// row and every parser at once. A parallel nullable column is additive: existing rows have null
+    /// here and behave exactly as before.
+    ///
+    /// POSITIONAL, matching how FieldOption already keys options (`opt-1`, `opt-2`, ... assigned by
+    /// position in FieldDefinitionBundleBuilder.BuildOptions) -- so this introduces no new alignment
+    /// concept, it reuses the one the module already relies on.
+    ///
+    /// A SHORTER OR ABSENT LIST IS LEGAL. An option with no Arabic label falls back to its English
+    /// one at render time, so a tenant can translate some options and not others, and a field created
+    /// before this column existed keeps working untouched.
+    /// </summary>
+    public string? OptionsAr { get; set; }
+
     /// <summary>Which closed validator (if any) a Text field's values are checked against
     /// (Wave 2 Step 2.5, ruling D1). Deliberately NOT mirrored onto FieldDefinition/FieldVersion
     /// -- D1 forbids FieldVersion.ConfigJson (that would pull deferred Wave 3 config-schema work

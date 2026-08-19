@@ -25,5 +25,10 @@ public sealed record CreateCustomFieldRequest(
     ValidatorKind? ValidatorKind = null,
     [MaxLength(4000)] string? ValidatorParam = null,
     // Wave 5 row 5.2: optional group assignment, encrypted FieldGroup id.
-    string? FieldGroupId = null
+    string? FieldGroupId = null,
+    /// <summary>
+    /// Arabic labels for the same options, newline-separated and positionally aligned with
+    /// <c>Options</c>. Optional and may be shorter — an untranslated option falls back to English.
+    /// </summary>
+    [MaxLength(4000)] string? OptionsAr = null
 );
