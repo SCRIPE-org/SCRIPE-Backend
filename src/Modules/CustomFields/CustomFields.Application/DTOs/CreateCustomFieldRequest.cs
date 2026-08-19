@@ -23,5 +23,7 @@ public sealed record CreateCustomFieldRequest(
     // every pre-existing positional call site keeps compiling unchanged
     // (same convention IsGlobal established above).
     ValidatorKind? ValidatorKind = null,
-    [MaxLength(4000)] string? ValidatorParam = null
+    [MaxLength(4000)] string? ValidatorParam = null,
+    // Wave 5 row 5.2: optional group assignment, encrypted FieldGroup id.
+    string? FieldGroupId = null
 );

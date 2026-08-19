@@ -31,6 +31,7 @@ public sealed class CreateCustomFieldCommandHandlerTests
     private readonly IFieldVersionRepository _fieldVersions = Substitute.For<IFieldVersionRepository>();
     private readonly IFieldOptionRepository _fieldOptions = Substitute.For<IFieldOptionRepository>();
     private readonly IFieldDefinitionBundleBuilder _bundleBuilder = Substitute.For<IFieldDefinitionBundleBuilder>();
+    private readonly IFieldGroupRepository _fieldGroups = Substitute.For<IFieldGroupRepository>();
 
     // Wave 2 Step 2.1 Task 9: real registry + real handlers (not mocked) -- same
     // "construct directly" convention GetEntityCustomFieldValuesQueryHandlerTests/
@@ -63,7 +64,7 @@ public sealed class CreateCustomFieldCommandHandlerTests
 
         _handler = new CreateCustomFieldCommandHandler(
             _repository, _idEncryption, _unitOfWork, _entityTypes, _currentUser, _l, _featureChecker,
-            _fieldDefinitions, _fieldVersions, _fieldOptions, _bundleBuilder, _registry);
+            _fieldDefinitions, _fieldVersions, _fieldOptions, _bundleBuilder, _registry, _fieldGroups);
     }
 
     private static CreateCustomFieldCommand ValidCommand(
@@ -375,5 +376,100 @@ public sealed class CreateCustomFieldCommandHandlerTests
         await _fieldDefinitions.Received(1).AddAsync(Arg.Any<FieldDefinition>(), Arg.Any<CancellationToken>());
         await _fieldVersions.Received(1).AddAsync(Arg.Any<FieldVersion>(), Arg.Any<CancellationToken>());
         await _fieldOptions.Received(2).AddAsync(Arg.Any<FieldOption>(), Arg.Any<CancellationToken>());
+    }
+
+    // Wave 5 row 5.2: FieldGroupId lives ONLY on the FieldDefinition twin (CustomField
+    // has no such column) -- these tests prove the group is resolved, validated, and
+    // written onto bundle.Definition, overriding FieldDefinitionBundleBuilder's own
+    // hardcoded `FieldGroupId = null`.
+    [Fact]
+    public async Task Handle_ShouldSetTwinFieldGroupId_WhenFieldGroupIdIsValid()
+    {
+        var tenantId = Guid.NewGuid();
+        var groupId = Guid.NewGuid();
+        var group = new FieldGroup { Id = groupId, TenantId = tenantId, EntityTypeKey = "party.person" };
+        var command = ValidCommand() with { FieldGroupId = "encrypted-group-id" };
+
+        _entityTypes.IsRegistered("party.person").Returns(true);
+        _repository.KeyExistsAsync("party.person", "shirt_size", null, Arg.Any<CancellationToken>()).Returns(false);
+        _currentUser.TenantId.Returns(tenantId);
+        _idEncryption.TryDecrypt("encrypted-group-id").Returns(groupId);
+        _fieldGroups.GetByIdAsync(groupId, Arg.Any<CancellationToken>()).Returns(group);
+
+        FieldDefinition? captured = null;
+        await _fieldDefinitions.AddAsync(Arg.Do<FieldDefinition>(d => captured = d), Arg.Any<CancellationToken>());
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        captured.Should().NotBeNull();
+        captured!.FieldGroupId.Should().Be(groupId);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnNotFound_WhenFieldGroupBelongsToAnotherTenant()
+    {
+        var tenantId = Guid.NewGuid();
+        var otherTenantId = Guid.NewGuid();
+        var groupId = Guid.NewGuid();
+        var group = new FieldGroup { Id = groupId, TenantId = otherTenantId, EntityTypeKey = "party.person" };
+        var command = ValidCommand() with { FieldGroupId = "encrypted-group-id" };
+
+        _entityTypes.IsRegistered("party.person").Returns(true);
+        _currentUser.TenantId.Returns(tenantId);
+        _idEncryption.TryDecrypt("encrypted-group-id").Returns(groupId);
+        _fieldGroups.GetByIdAsync(groupId, Arg.Any<CancellationToken>()).Returns(group);
+        _l.NotFound(Arg.Any<string>()).Returns("Not found");
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnValidation_WhenFieldGroupEntityTypeDoesNotMatch()
+    {
+        var tenantId = Guid.NewGuid();
+        var groupId = Guid.NewGuid();
+        var group = new FieldGroup { Id = groupId, TenantId = tenantId, EntityTypeKey = "party.organization" };
+        var command = ValidCommand() with { FieldGroupId = "encrypted-group-id" };
+
+        _entityTypes.IsRegistered("party.person").Returns(true);
+        _currentUser.TenantId.Returns(tenantId);
+        _idEncryption.TryDecrypt("encrypted-group-id").Returns(groupId);
+        _fieldGroups.GetByIdAsync(groupId, Arg.Any<CancellationToken>()).Returns(group);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldAllowGlobalFieldGroup_RegardlessOfFieldTenant()
+    {
+        // A platform-owned (TenantId == null) group is inherited by every tenant --
+        // a tenant-scoped field must be assignable into it.
+        var tenantId = Guid.NewGuid();
+        var groupId = Guid.NewGuid();
+        var globalGroup = new FieldGroup { Id = groupId, TenantId = null, EntityTypeKey = "party.person" };
+        var command = ValidCommand() with { FieldGroupId = "encrypted-group-id" };
+
+        _entityTypes.IsRegistered("party.person").Returns(true);
+        _repository.KeyExistsAsync("party.person", "shirt_size", null, Arg.Any<CancellationToken>()).Returns(false);
+        _currentUser.TenantId.Returns(tenantId);
+        _idEncryption.TryDecrypt("encrypted-group-id").Returns(groupId);
+        _fieldGroups.GetByIdAsync(groupId, Arg.Any<CancellationToken>()).Returns(globalGroup);
+
+        FieldDefinition? captured = null;
+        await _fieldDefinitions.AddAsync(Arg.Do<FieldDefinition>(d => captured = d), Arg.Any<CancellationToken>());
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        captured!.FieldGroupId.Should().Be(groupId);
     }
 }

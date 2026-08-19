@@ -27,6 +27,10 @@
     "validatorRangeParamInvalid": "'{validatorParam}' is not a valid parameter for '{validatorKind}'. Give two comma-separated bounds such as 1,100 — either side may be left blank for an open-ended range, and the lower bound must not exceed the upper one.",
     "validatorRangeParamHasNoBound": "'{validatorKind}' needs at least one bound. A parameter with both sides blank would accept every value, which is the same as attaching no validator at all.",
     "unknownKey": "Unknown custom field key(s): {keys}.",
+    "groups": {
+      "globalRequiresSuperAdmin": "Only a platform Super Admin can create a global field group",
+      "entityTypeMismatch": "The selected field group belongs to a different entity type"
+    },
     "backfill": {
       "forbiddenNotSuperAdmin": "Only a platform Super Admin can perform this operation"
     },

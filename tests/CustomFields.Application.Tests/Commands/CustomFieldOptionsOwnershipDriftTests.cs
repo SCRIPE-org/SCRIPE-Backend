@@ -83,7 +83,8 @@ public sealed class CustomFieldOptionsOwnershipDriftTests
             // would return null and NullReferenceException before the handler
             // ever gets to return a Result.
             new FieldDefinitionBundleBuilder(registry),
-            registry);
+            registry,
+            Substitute.For<IFieldGroupRepository>());
 
         var command = new CreateCustomFieldCommand(
             EntityTypeKey, FieldKey, "Shirt Size", null, null, null, valueType, false, options, 0, false);
@@ -117,7 +118,8 @@ public sealed class CustomFieldOptionsOwnershipDriftTests
             Substitute.For<ICustomFieldsUnitOfWork>(),
             Substitute.For<ICurrentUser>(),
             l,
-            registry);
+            registry,
+            Substitute.For<IFieldGroupRepository>());
 
         var command = new UpdateCustomFieldCommand(
             "encrypted-id", "Shirt Size", null, null, null, false, options, 0, true);

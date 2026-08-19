@@ -28,4 +28,16 @@ public class FieldDefinitionRepository : Repository<FieldDefinition, Guid>, IFie
             .Where(d => ids.Contains(d.Id))
             .ToListAsync(ct);
     }
+
+    public async Task<IReadOnlyList<FieldDefinition>> GetByFieldGroupIdIgnoringTenantAsync(
+        Guid fieldGroupId, CancellationToken ct = default)
+    {
+        // Tracked (not AsNoTrackingIgnoreFilters) -- DeleteFieldGroupCommandHandler mutates
+        // FieldGroupId on every row this returns and calls Update() against the SAME
+        // repository/DbContext in the SAME SaveChangesAsync call, same shape as every other
+        // handler in this module that loads-then-mutates-then-Update()s within one request.
+        return await AsQueryableIgnoreFilters()
+            .Where(d => d.FieldGroupId == fieldGroupId)
+            .ToListAsync(ct);
+    }
 }

@@ -22,5 +22,7 @@ public sealed record UpdateCustomFieldRequest(
     // Wave 2 Step 2.5: appended at the tail with a default so every
     // pre-existing positional call site keeps compiling unchanged.
     ValidatorKind? ValidatorKind = null,
-    [MaxLength(4000)] string? ValidatorParam = null
+    [MaxLength(4000)] string? ValidatorParam = null,
+    // Wave 5 row 5.2: optional group re-assignment, encrypted FieldGroup id.
+    string? FieldGroupId = null
 );

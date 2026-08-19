@@ -64,7 +64,8 @@ public sealed class CustomFieldsMalformedIdTests
         var localizer = Substitute.For<ILocalizer>();
         localizer["entity.invalidId", Arg.Any<object>()].Returns("Invalid id");
 
-        var handler = new GetCustomFieldByIdQueryHandler(repository, _realIdEncryption, mapper, localizer);
+        var fieldDefinitions = Substitute.For<IFieldDefinitionRepository>();
+        var handler = new GetCustomFieldByIdQueryHandler(repository, fieldDefinitions, _realIdEncryption, mapper, localizer);
         var query = new GetCustomFieldByIdQuery(MalformedId);
 
         // Act: must not throw. A throw here means the handler still calls the
@@ -93,9 +94,10 @@ public sealed class CustomFieldsMalformedIdTests
         // handler's registry-driven Options-ownership check runs.
         var registry = Substitute.For<IValueTypeHandlerRegistry>();
 
+        var fieldGroups = Substitute.For<IFieldGroupRepository>();
         var handler = new UpdateCustomFieldCommandHandler(
             repository, fieldDefinitions, fieldVersions, fieldOptions, _realIdEncryption, unitOfWork, currentUser,
-            localizer, registry);
+            localizer, registry, fieldGroups);
         var command = new UpdateCustomFieldCommand(MalformedId, "Label", null, null, null, false, null, 0, true);
 
         var act = async () => await handler.Handle(command, CancellationToken.None);

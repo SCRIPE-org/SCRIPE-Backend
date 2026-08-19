@@ -25,5 +25,17 @@ public sealed record CustomFieldResponse(
     // carried on CustomFieldListResponse (R3) -- that response is
     // deliberately form-population-free.
     ValidatorKind? ValidatorKind = null,
-    string? ValidatorParam = null
+    string? ValidatorParam = null,
+    // Wave 5 row 5.2: encrypted FieldGroup id, null when ungrouped. Lives on
+    // FieldDefinition, not CustomField (see UpdateCustomFieldCommandHandler's own
+    // comment) -- GetCustomFieldByIdQueryHandler patches this in via a supplemental
+    // twin lookup after the CustomFieldMappingRule mapping runs, since the mapping
+    // rule itself only ever sees the CustomField entity. Deliberately required here:
+    // UpdateCustomFieldCommand uses full-replace semantics for every field (same as
+    // LabelAr/Options/ValidatorKind above), so an edit form MUST be able to read the
+    // current group back to resubmit it unchanged -- without this, any edit made
+    // through a form that doesn't yet manage groups would silently clear the
+    // assignment. Not carried on CustomFieldListResponse, same "form-population-only"
+    // precedent ValidatorKind/ValidatorParam already established there (R3).
+    string? FieldGroupId = null
 );

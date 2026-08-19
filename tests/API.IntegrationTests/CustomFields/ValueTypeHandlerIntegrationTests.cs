@@ -414,7 +414,8 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
             new FieldVersionRepository(context),
             new FieldOptionRepository(context),
             new FieldDefinitionBundleBuilder(registry),
-            registry);
+            registry,
+            new FieldGroupRepository(context));
     }
 
     private static UpdateCustomFieldCommandHandler BuildUpdateHandler(
@@ -429,7 +430,8 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
             new CustomFieldsUnitOfWork(context),
             currentUser,
             new PassthroughLocalizer(),
-            BuildValueTypeHandlerRegistry());
+            BuildValueTypeHandlerRegistry(),
+            new FieldGroupRepository(context));
     }
 
     private static SaveEntityCustomFieldValuesCommandHandler BuildSaveHandler(

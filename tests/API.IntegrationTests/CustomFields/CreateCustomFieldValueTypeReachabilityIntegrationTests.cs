@@ -130,7 +130,8 @@ public sealed class CreateCustomFieldValueTypeReachabilityIntegrationTests : Bas
             new FieldVersionRepository(context),
             new FieldOptionRepository(context),
             new FieldDefinitionBundleBuilder(registry),
-            registry);
+            registry,
+            new FieldGroupRepository(context));
     }
 
     private static IValueTypeHandlerRegistry BuildValueTypeHandlerRegistry()

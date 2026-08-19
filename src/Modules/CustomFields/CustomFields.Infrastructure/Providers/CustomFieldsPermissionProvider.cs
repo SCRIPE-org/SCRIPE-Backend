@@ -129,5 +129,57 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 RequiredModule: "CustomFields",
                 PlatformOnly: true
             ),
+
+            // ── Field Group Management (Wave 5 row 5.2) ──
+            new(
+                Resource: "custom-field-groups",
+                Action: "view",
+                DescriptionEn: "View the list of field groups and their basic information.",
+                DescriptionAr: "عرض قائمة مجموعات الحقول ومعلوماتها الأساسية.",
+                NameEn: "View Field Groups",
+                NameAr: "عرض مجموعات الحقول",
+                Category: "CustomFields Management",
+                RequiredModule: "CustomFields"
+            ),
+            new(
+                Resource: "custom-field-groups",
+                Action: "create",
+                DescriptionEn: "Create new field groups.",
+                DescriptionAr: "إنشاء مجموعات حقول جديدة.",
+                NameEn: "Create Field Group",
+                NameAr: "إنشاء مجموعة حقول",
+                Category: "CustomFields Management",
+                RequiredModule: "CustomFields"
+            ),
+            new(
+                Resource: "custom-field-groups",
+                Action: "update",
+                DescriptionEn: "Modify existing field group details.",
+                DescriptionAr: "تعديل تفاصيل مجموعة الحقول الحالية.",
+                NameEn: "Update Field Group",
+                NameAr: "تعديل مجموعة الحقول",
+                Category: "CustomFields Management",
+                RequiredModule: "CustomFields"
+            ),
+            new(
+                Resource: "custom-field-groups",
+                Action: "delete",
+                DescriptionEn: "Delete a field group (soft delete). Fields in the group are ungrouped, never blocked or cascade-deleted.",
+                DescriptionAr: "حذف مجموعة حقول (حذف مؤقت). تصبح الحقول في المجموعة بلا مجموعة، دون حظر أو حذف تسلسلي.",
+                NameEn: "Delete Field Group",
+                NameAr: "حذف مجموعة الحقول",
+                Category: "CustomFields Management",
+                RequiredModule: "CustomFields"
+            ),
+            new(
+                Resource: "custom-field-groups",
+                Action: "reorder",
+                DescriptionEn: "Reorder field groups within an entity type.",
+                DescriptionAr: "إعادة ترتيب مجموعات الحقول ضمن نوع الكيان.",
+                NameEn: "Reorder Field Groups",
+                NameAr: "إعادة ترتيب مجموعات الحقول",
+                Category: "CustomFields Management",
+                RequiredModule: "CustomFields"
+            ),
         }.AsReadOnly();
 }

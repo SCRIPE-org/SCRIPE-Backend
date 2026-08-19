@@ -616,7 +616,8 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
             new FieldVersionRepository(context),
             new FieldOptionRepository(context),
             new FieldDefinitionBundleBuilder(registry),
-            registry);
+            registry,
+            new FieldGroupRepository(context));
     }
 
     private static SaveEntityCustomFieldValuesCommandHandler BuildSaveHandler(

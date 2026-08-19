@@ -27,6 +27,7 @@ public sealed class UpdateCustomFieldCommandHandler : IRequestHandler<UpdateCust
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
     private readonly IValueTypeHandlerRegistry _registry;
+    private readonly IFieldGroupRepository _fieldGroups;
 
     public UpdateCustomFieldCommandHandler(
         ICustomFieldRepository repository,
@@ -37,7 +38,8 @@ public sealed class UpdateCustomFieldCommandHandler : IRequestHandler<UpdateCust
         ICustomFieldsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         ILocalizer localizer,
-        IValueTypeHandlerRegistry registry)
+        IValueTypeHandlerRegistry registry,
+        IFieldGroupRepository fieldGroups)
     {
         _repository = repository;
         _fieldDefinitions = fieldDefinitions;
@@ -48,6 +50,7 @@ public sealed class UpdateCustomFieldCommandHandler : IRequestHandler<UpdateCust
         _currentUser = currentUser;
         _l = localizer;
         _registry = registry;
+        _fieldGroups = fieldGroups;
     }
 
     public async Task<Result> Handle(UpdateCustomFieldCommand request, CancellationToken ct)
@@ -104,6 +107,44 @@ public sealed class UpdateCustomFieldCommandHandler : IRequestHandler<UpdateCust
             return validatorError;
         }
 
+        // Wave 5 row 5.2: optional group re-assignment. FieldGroupId lives ONLY on
+        // FieldDefinition, never on CustomField -- see CreateCustomFieldCommandHandler's
+        // matching comment for the full "why". Resolved/validated here (before any
+        // mutation, same as every other validation in this handler) but only actually
+        // written onto the twin below, inside the `if (twin is not null)` mirror block.
+        Guid? resolvedFieldGroupId = null;
+        if (!string.IsNullOrEmpty(request.FieldGroupId))
+        {
+            var decryptedGroupId = _idEncryption.TryDecrypt(request.FieldGroupId);
+            if (decryptedGroupId is null || decryptedGroupId == Guid.Empty)
+            {
+                return Error.NotFound(
+                    ErrorCodes.InvalidId,
+                    _l["entity.invalidId", new { entity = _l.Entity("fieldGroup") }]);
+            }
+
+            var group = await _fieldGroups.GetByIdAsync(decryptedGroupId.Value, ct);
+            if (group is null || group.IsDeleted)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("fieldGroup"));
+            }
+
+            // Same cross-tenant posture as the ownership guard above: a field may only be
+            // assigned into its OWN tenant's private group or a platform-owned
+            // (TenantId == null) group inherited by every tenant.
+            if (group.TenantId.HasValue && group.TenantId != entity.TenantId)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("fieldGroup"));
+            }
+
+            if (group.EntityTypeKey != entity.EntityTypeKey)
+            {
+                return Error.Validation(ErrorCodes.InvalidFormat, _l["customFields.groups.entityTypeMismatch"]);
+            }
+
+            resolvedFieldGroupId = group.Id;
+        }
+
         entity.LabelEn = request.LabelEn;
         entity.LabelAr = request.LabelAr;
         entity.PlaceholderEn = request.PlaceholderEn;
@@ -135,6 +176,10 @@ public sealed class UpdateCustomFieldCommandHandler : IRequestHandler<UpdateCust
             twin.IsRequired = entity.IsRequired;
             twin.SortOrder = entity.SortOrder;
             twin.IsActive = entity.IsActive; // D27: own column, never mapped onto Status
+            // Wave 5 row 5.2: full-replace semantics, same as every other field in this
+            // mirror block -- a request with no FieldGroupId clears the assignment
+            // (resolvedFieldGroupId is null), it does not leave the existing one alone.
+            twin.FieldGroupId = resolvedFieldGroupId;
             _fieldDefinitions.Update(twin);
 
             var versions = await _fieldVersions.GetByDefinitionIdsAsync(new[] { twin.Id }, ct);

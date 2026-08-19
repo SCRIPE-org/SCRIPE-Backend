@@ -600,7 +600,8 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
             new FieldVersionRepository(context),
             new FieldOptionRepository(context),
             new FieldDefinitionBundleBuilder(registry),
-            registry);
+            registry,
+            new FieldGroupRepository(context));
     }
 
     private static SaveEntityCustomFieldValuesCommandHandler BuildSaveHandler(

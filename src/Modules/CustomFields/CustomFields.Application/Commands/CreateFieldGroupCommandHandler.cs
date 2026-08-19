@@ -1,0 +1,80 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using AstraFlow.Mediator;
+using CustomFields.Application.Abstractions;
+using CustomFields.Domain.Interfaces;
+
+namespace CustomFields.Application.Commands;
+
+using Entity = CustomFields.Domain.Entities.FieldGroup;
+
+/// <summary>
+/// Handler for <see cref="CreateFieldGroupCommand"/>. FieldGroup's first write path
+/// (Wave 5 row 5.2) -- validates the target entity-type key against the cross-module
+/// registry and re-checks IsGlobal server-side, same shape as
+/// CreateCustomFieldCommandHandler.
+/// </summary>
+public sealed class CreateFieldGroupCommandHandler : IRequestHandler<CreateFieldGroupCommand, Result<string>>
+{
+    private readonly IFieldGroupRepository _repository;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly ICustomFieldsUnitOfWork _unitOfWork;
+    private readonly IEntityTypeRegistry _entityTypes;
+    private readonly ICurrentUser _currentUser;
+    private readonly ILocalizer _l;
+
+    public CreateFieldGroupCommandHandler(
+        IFieldGroupRepository repository,
+        IIdEncryptionService idEncryption,
+        ICustomFieldsUnitOfWork unitOfWork,
+        IEntityTypeRegistry entityTypes,
+        ICurrentUser currentUser,
+        ILocalizer localizer)
+    {
+        _repository = repository;
+        _idEncryption = idEncryption;
+        _unitOfWork = unitOfWork;
+        _entityTypes = entityTypes;
+        _currentUser = currentUser;
+        _l = localizer;
+    }
+
+    public async Task<Result<string>> Handle(CreateFieldGroupCommand request, CancellationToken ct)
+    {
+        if (!_entityTypes.IsRegistered(request.EntityTypeKey))
+        {
+            return Error.Validation(
+                ErrorCodes.InvalidFormat,
+                _l["customFields.unknownEntityType", new { key = request.EntityTypeKey }]);
+        }
+
+        // IsGlobal is a client-supplied override -- re-check server-side authority before
+        // honoring it, exact same guard CreateCustomFieldCommandHandler uses. A tenant-scoped
+        // caller sending IsGlobal=true is either a stale UI or a deliberate attempt to leak a
+        // group into every other tenant.
+        if (request.IsGlobal && !_currentUser.IsSuperAdmin)
+        {
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["customFields.groups.globalRequiresSuperAdmin"]);
+        }
+
+        var resolvedTenantId = request.IsGlobal ? null : _currentUser.TenantId;
+
+        var entity = new Entity
+        {
+            Id = Guid.NewGuid(),
+            TenantId = resolvedTenantId,
+            EntityTypeKey = request.EntityTypeKey,
+            LabelEn = request.LabelEn,
+            LabelAr = request.LabelAr,
+            SortOrder = request.SortOrder,
+            ConcurrencyStamp = Guid.NewGuid(),
+            CreatedAt = DateTime.UtcNow,
+        };
+
+        await _repository.AddAsync(entity, ct);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return _idEncryption.Encrypt(entity.Id);
+    }
+}

@@ -32,6 +32,7 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
     private readonly IFieldOptionRepository _fieldOptions;
     private readonly IFieldDefinitionBundleBuilder _bundleBuilder;
     private readonly IValueTypeHandlerRegistry _registry;
+    private readonly IFieldGroupRepository _fieldGroups;
 
     public CreateCustomFieldCommandHandler(
         ICustomFieldRepository repository,
@@ -45,7 +46,8 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
         IFieldVersionRepository fieldVersions,
         IFieldOptionRepository fieldOptions,
         IFieldDefinitionBundleBuilder bundleBuilder,
-        IValueTypeHandlerRegistry registry)
+        IValueTypeHandlerRegistry registry,
+        IFieldGroupRepository fieldGroups)
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -59,6 +61,7 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
         _fieldOptions = fieldOptions;
         _bundleBuilder = bundleBuilder;
         _registry = registry;
+        _fieldGroups = fieldGroups;
     }
 
     public async Task<Result<string>> Handle(CreateCustomFieldCommand request, CancellationToken ct)
@@ -156,6 +159,50 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
             return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("customField"));
         }
 
+        // Wave 5 row 5.2: optional group assignment. FieldGroupId lives ONLY on
+        // FieldDefinition (already a real column, added ahead of time in Wave 1.1
+        // precisely so this wave needs no migration) — CustomField itself has no such
+        // column, so this value is never stored on `entity` below, only on the
+        // FieldDefinition twin further down. See CreateFieldGroupCommandHandler's
+        // module and this handler's own doc comment for the full "why" (R13 precedent
+        // ran the other direction: ValidatorKind/ValidatorParam live only on
+        // CustomField because FieldVersion had nothing to mirror them onto; here it is
+        // the reverse — FieldDefinition already has the column and CustomField does
+        // not, so the unmirrored side is CustomField instead).
+        Guid? resolvedFieldGroupId = null;
+        if (!string.IsNullOrEmpty(request.FieldGroupId))
+        {
+            var decryptedGroupId = _idEncryption.TryDecrypt(request.FieldGroupId);
+            if (decryptedGroupId is null || decryptedGroupId == Guid.Empty)
+            {
+                return Error.NotFound(
+                    ErrorCodes.InvalidId,
+                    _l["entity.invalidId", new { entity = _l.Entity("fieldGroup") }]);
+            }
+
+            var group = await _fieldGroups.GetByIdAsync(decryptedGroupId.Value, ct);
+            if (group is null || group.IsDeleted)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("fieldGroup"));
+            }
+
+            // Same cross-tenant posture as the IsGlobal gate above: a field may only be
+            // assigned into its OWN tenant's private group or a platform-owned
+            // (TenantId == null) group inherited by every tenant — never another
+            // tenant's private group. Treated as NotFound to avoid leaking existence.
+            if (group.TenantId.HasValue && group.TenantId != resolvedTenantId)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("fieldGroup"));
+            }
+
+            if (group.EntityTypeKey != request.EntityTypeKey)
+            {
+                return Error.Validation(ErrorCodes.InvalidFormat, _l["customFields.groups.entityTypeMismatch"]);
+            }
+
+            resolvedFieldGroupId = group.Id;
+        }
+
         var entity = new Entity
         {
             Id = Guid.NewGuid(),
@@ -204,6 +251,12 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
         // after Step 1.3 ships, and Step 1.3's own dual-write exists
         // precisely to prevent that gap from ever opening.
         var bundle = _bundleBuilder.Build(entity);
+        // FieldDefinitionBundleBuilder.Build hardcodes FieldGroupId = null (it has no
+        // knowledge of groups) -- this is the one place that overrides it post-build,
+        // rather than threading a group id through the builder's shared, generic
+        // construction path used by every other caller (BackfillFieldDefinitionsCommandHandler
+        // included) that has no group concept at all.
+        bundle.Definition.FieldGroupId = resolvedFieldGroupId;
         await _fieldDefinitions.AddAsync(bundle.Definition, ct);
         await _fieldVersions.AddAsync(bundle.Version, ct);
         foreach (var option in bundle.Options)

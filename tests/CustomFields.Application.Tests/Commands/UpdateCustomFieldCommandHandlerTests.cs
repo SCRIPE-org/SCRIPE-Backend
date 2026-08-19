@@ -32,6 +32,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
     // GetEntityCustomFieldValuesQueryHandlerTests already use for this handler's
     // own registry-driven Options-ownership check.
     private readonly IValueTypeHandlerRegistry _registry;
+    private readonly IFieldGroupRepository _fieldGroups = Substitute.For<IFieldGroupRepository>();
 
     private readonly UpdateCustomFieldCommandHandler _handler;
 
@@ -47,7 +48,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         });
 
         _handler = new UpdateCustomFieldCommandHandler(
-            _repository, _fieldDefinitions, _fieldVersions, _fieldOptions, _idEncryption, _unitOfWork, _currentUser, _l, _registry);
+            _repository, _fieldDefinitions, _fieldVersions, _fieldOptions, _idEncryption, _unitOfWork, _currentUser, _l, _registry, _fieldGroups);
     }
 
     private static UpdateCustomFieldCommand Command(string? options = null) =>
@@ -891,5 +892,159 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         await _fieldOptions.Received(1).GetByVersionIdsAsync(
             Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(newerVersion.Id) && !ids.Contains(olderVersion.Id)),
             Arg.Any<CancellationToken>());
+    }
+
+    // Wave 5 row 5.2: FieldGroupId lives ONLY on the FieldDefinition twin. Update uses
+    // full-replace semantics for every field on this command -- these tests pin that
+    // FieldGroupId follows the same rule: a request with no FieldGroupId CLEARS the
+    // assignment (does not leave it alone), same as LabelAr/Options/ValidatorKind.
+
+    [Fact]
+    public async Task Handle_ShouldSetTwinFieldGroupId_WhenFieldGroupIdIsValid()
+    {
+        var customField = new Entity
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            EntityTypeKey = "party.person",
+            Key = "shirt_size",
+            LabelEn = "Old Label",
+            ValueType = CustomFieldValueType.Text,
+        };
+        var twin = new FieldDefinition
+        {
+            Id = customField.Id,
+            TenantId = _tenantId,
+            EntityTypeKey = customField.EntityTypeKey,
+            StableKey = customField.Key,
+            LabelEn = customField.LabelEn,
+            Status = FieldDefinitionStatus.Published,
+        };
+        var groupId = Guid.NewGuid();
+        var group = new FieldGroup { Id = groupId, TenantId = _tenantId, EntityTypeKey = "party.person" };
+
+        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(customField.Id);
+        _repository.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(customField);
+        _fieldDefinitions.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(twin);
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion>());
+        _currentUser.TenantId.Returns(_tenantId);
+        _idEncryption.TryDecrypt("encrypted-group-id").Returns(groupId);
+        _fieldGroups.GetByIdAsync(groupId, Arg.Any<CancellationToken>()).Returns(group);
+
+        var command = new UpdateCustomFieldCommand(
+            _idEncryption.Encrypt(customField.Id), "New Label", null, null, null, false, null, 5, false,
+            FieldGroupId: "encrypted-group-id");
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        twin.FieldGroupId.Should().Be(groupId);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldClearTwinFieldGroupId_WhenRequestOmitsFieldGroupId()
+    {
+        // Full-replace semantics: a twin that was previously grouped must be ungrouped
+        // by an update that doesn't resend the group id -- same as every other field.
+        var customField = new Entity
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            EntityTypeKey = "party.person",
+            Key = "shirt_size",
+            LabelEn = "Old Label",
+            ValueType = CustomFieldValueType.Text,
+        };
+        var twin = new FieldDefinition
+        {
+            Id = customField.Id,
+            TenantId = _tenantId,
+            EntityTypeKey = customField.EntityTypeKey,
+            StableKey = customField.Key,
+            LabelEn = customField.LabelEn,
+            Status = FieldDefinitionStatus.Published,
+            FieldGroupId = Guid.NewGuid(),
+        };
+
+        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(customField.Id);
+        _repository.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(customField);
+        _fieldDefinitions.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(twin);
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion>());
+        _currentUser.TenantId.Returns(_tenantId);
+
+        var command = new UpdateCustomFieldCommand(
+            _idEncryption.Encrypt(customField.Id), "New Label", null, null, null, false, null, 5, false);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        twin.FieldGroupId.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnNotFound_WhenFieldGroupBelongsToAnotherTenant()
+    {
+        var customField = new Entity
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            EntityTypeKey = "party.person",
+            Key = "shirt_size",
+            LabelEn = "Old Label",
+            ValueType = CustomFieldValueType.Text,
+        };
+        var groupId = Guid.NewGuid();
+        var otherTenantGroup = new FieldGroup { Id = groupId, TenantId = Guid.NewGuid(), EntityTypeKey = "party.person" };
+
+        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(customField.Id);
+        _repository.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(customField);
+        _currentUser.TenantId.Returns(_tenantId);
+        _idEncryption.TryDecrypt("encrypted-group-id").Returns(groupId);
+        _fieldGroups.GetByIdAsync(groupId, Arg.Any<CancellationToken>()).Returns(otherTenantGroup);
+        _l.NotFound(Arg.Any<string>()).Returns("Not found");
+
+        var command = new UpdateCustomFieldCommand(
+            _idEncryption.Encrypt(customField.Id), "New Label", null, null, null, false, null, 5, false,
+            FieldGroupId: "encrypted-group-id");
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnValidation_WhenFieldGroupEntityTypeDoesNotMatch()
+    {
+        var customField = new Entity
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            EntityTypeKey = "party.person",
+            Key = "shirt_size",
+            LabelEn = "Old Label",
+            ValueType = CustomFieldValueType.Text,
+        };
+        var groupId = Guid.NewGuid();
+        var wrongTypeGroup = new FieldGroup { Id = groupId, TenantId = _tenantId, EntityTypeKey = "party.organization" };
+
+        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(customField.Id);
+        _repository.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(customField);
+        _currentUser.TenantId.Returns(_tenantId);
+        _idEncryption.TryDecrypt("encrypted-group-id").Returns(groupId);
+        _fieldGroups.GetByIdAsync(groupId, Arg.Any<CancellationToken>()).Returns(wrongTypeGroup);
+
+        var command = new UpdateCustomFieldCommand(
+            _idEncryption.Encrypt(customField.Id), "New Label", null, null, null, false, null, 5, false,
+            FieldGroupId: "encrypted-group-id");
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

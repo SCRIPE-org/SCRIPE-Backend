@@ -17,6 +17,7 @@ using Entity = CustomFields.Domain.Entities.CustomField;
 public sealed class GetCustomFieldByIdQueryHandlerTests
 {
     private readonly ICustomFieldRepository _repository = Substitute.For<ICustomFieldRepository>();
+    private readonly IFieldDefinitionRepository _fieldDefinitions = Substitute.For<IFieldDefinitionRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IMapper _mapper = Substitute.For<IMapper>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
@@ -24,7 +25,7 @@ public sealed class GetCustomFieldByIdQueryHandlerTests
 
     public GetCustomFieldByIdQueryHandlerTests()
     {
-        _handler = new GetCustomFieldByIdQueryHandler(_repository, _idEncryption, _mapper, _l);
+        _handler = new GetCustomFieldByIdQueryHandler(_repository, _fieldDefinitions, _idEncryption, _mapper, _l);
     }
 
     [Fact]
@@ -63,6 +64,57 @@ public sealed class GetCustomFieldByIdQueryHandlerTests
         // Assert
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldPatchInEncryptedFieldGroupId_WhenTwinHasAGroup()
+    {
+        // Wave 5 row 5.2: FieldGroupId lives on the FieldDefinition twin, not
+        // CustomField -- proves the supplemental twin lookup actually reaches the
+        // response. Without this, an edit form round-tripping UpdateCustomFieldCommand's
+        // full-replace semantics would silently clear every field's group on its next
+        // unrelated edit.
+        var query = new GetCustomFieldByIdQuery("encrypted-id");
+        var decryptedGuid = Guid.NewGuid();
+        var groupId = Guid.NewGuid();
+        var existingEntity = new Entity { Id = decryptedGuid };
+        var twin = new FieldDefinition { Id = decryptedGuid, FieldGroupId = groupId };
+        var mappedResponse = new CustomFieldResponse(
+            query.Id, "party.person", "shirt_size", "Shirt Size", null, null, null,
+            CustomFieldValueType.Text, false, null, 0, true, DateTime.UtcNow, null);
+
+        _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
+        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _mapper.Map<CustomFieldResponse>(existingEntity).Returns(mappedResponse);
+        _fieldDefinitions.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(twin);
+        _idEncryption.Encrypt(groupId).Returns("encrypted-group-id");
+
+        var result = await _handler.Handle(query, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value!.FieldGroupId.Should().Be("encrypted-group-id");
+    }
+
+    [Fact]
+    public async Task Handle_ShouldLeaveFieldGroupIdNull_WhenTwinIsUngrouped()
+    {
+        var query = new GetCustomFieldByIdQuery("encrypted-id");
+        var decryptedGuid = Guid.NewGuid();
+        var existingEntity = new Entity { Id = decryptedGuid };
+        var twin = new FieldDefinition { Id = decryptedGuid, FieldGroupId = null };
+        var mappedResponse = new CustomFieldResponse(
+            query.Id, "party.person", "shirt_size", "Shirt Size", null, null, null,
+            CustomFieldValueType.Text, false, null, 0, true, DateTime.UtcNow, null);
+
+        _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
+        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _mapper.Map<CustomFieldResponse>(existingEntity).Returns(mappedResponse);
+        _fieldDefinitions.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(twin);
+
+        var result = await _handler.Handle(query, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value!.FieldGroupId.Should().BeNull();
     }
 
     [Fact]
