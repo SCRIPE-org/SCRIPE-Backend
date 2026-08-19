@@ -42,8 +42,8 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
     // inline switch statements. Mocking _registry.Get(...).Validate(...) would just
     // re-assert "the handler calls what I told it to call" and defeat that purpose.
     private readonly IValueTypeHandlerRegistry _registry;
-    private readonly IFieldVisibilityRuleRepository _visibilityRules =
-        Substitute.For<IFieldVisibilityRuleRepository>();
+    private readonly IFieldVisibilityRuleLoader _visibilityRules =
+        Substitute.For<IFieldVisibilityRuleLoader>();
     private readonly SaveEntityCustomFieldValuesCommandHandler _handler;
 
     private static readonly Guid TenantId = Guid.NewGuid();

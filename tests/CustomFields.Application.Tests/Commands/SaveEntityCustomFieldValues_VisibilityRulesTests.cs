@@ -78,7 +78,9 @@ public sealed class SaveEntityCustomFieldValues_VisibilityRulesTests
             NullLogger<SaveEntityCustomFieldValuesCommandHandler>.Instance,
             new CustomFieldRestrictionResolver(
                 _currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance),
-            _rules,
+            // The REAL loader over the substituted repositories, so these tests still exercise
+            // the FieldVersion -> CustomField.Key translation rather than mocking it away.
+            new FieldVisibilityRuleLoader(_fieldVersions, _rules),
             // The REAL evaluator. It is a pure function, so substituting it would make every
             // assertion below a statement about the mock rather than about the behaviour.
             new FieldVisibilityEvaluator());
@@ -375,8 +377,12 @@ public sealed class SaveEntityCustomFieldValues_VisibilityRulesTests
         result.IsSuccess.Should().BeTrue();
         // Visible, omitted, therefore cleared -- the pre-wave behaviour.
         reason.ValueText.Should().BeNull();
-        await _rules.Received(1).GetByVersionIdsAsync(
-            Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 0), Arg.Any<CancellationToken>());
+        // Not merely called with an empty set -- NEVER CALLED. The loader short-circuits as soon as no
+        // definition has a Published version, so a twin-less entity type costs zero rule queries. Safe
+        // because ruling R2a refuses rule creation for a twin-less field, making "no version" a
+        // provable "no rules can exist" rather than an assumption.
+        await _rules.DidNotReceive().GetByVersionIdsAsync(
+            Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

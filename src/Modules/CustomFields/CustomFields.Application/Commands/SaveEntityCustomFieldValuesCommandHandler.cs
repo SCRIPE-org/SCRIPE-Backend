@@ -37,7 +37,7 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
     private readonly IValueTypeHandlerRegistry _registry;
     private readonly ILogger<SaveEntityCustomFieldValuesCommandHandler> _logger;
     private readonly ICustomFieldRestrictionResolver _restrictions;
-    private readonly IFieldVisibilityRuleRepository _visibilityRules;
+    private readonly IFieldVisibilityRuleLoader _visibilityRules;
     private readonly IFieldVisibilityEvaluator _visibility;
 
     public SaveEntityCustomFieldValuesCommandHandler(
@@ -56,7 +56,7 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
         IValueTypeHandlerRegistry registry,
         ILogger<SaveEntityCustomFieldValuesCommandHandler> logger,
         ICustomFieldRestrictionResolver restrictions,
-        IFieldVisibilityRuleRepository visibilityRules,
+        IFieldVisibilityRuleLoader visibilityRules,
         IFieldVisibilityEvaluator visibility)
     {
         _definitions = definitions;
@@ -641,26 +641,14 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
         SaveEntityCustomFieldValuesCommand request,
         CancellationToken ct)
     {
-        // A definition with no Published FieldVersion twin can carry no rules -- ruling R2a refuses
-        // rule creation for exactly that case, so this is not a silent fail-open. Costs one indexed
-        // lookup against the (FieldVersionId, Priority) index, skipped entirely when nothing matches.
-        var versionIds = versionsByDefinitionId.Values.Select(v => v.Id).ToList();
-        var rules = await _visibilityRules.GetByVersionIdsAsync(versionIds, ct);
-        if (rules.Count == 0)
+        // The version map this handler already built is passed straight through, so the shared loader
+        // costs no second query here. Returns empty when no definition has a Published FieldVersion
+        // twin, which is a provable "no rules can exist" rather than a fail-open -- ruling R2a refuses
+        // rule creation for a twin-less field.
+        var inputs = await _visibilityRules.LoadAsync(definitions, versionsByDefinitionId, ct);
+        if (inputs.Count == 0)
         {
             return FieldVisibilityResult.NothingHidden.HiddenFieldKeys;
-        }
-
-        // A rule is stored against a FieldVersion; the evaluator, the value payload and Tier 1's
-        // restrictions all speak CustomField.Key. This is the only place that translation happens.
-        var keyByVersionId = new Dictionary<Guid, string>();
-        var definitionsById = definitions.ToDictionary(d => d.Id);
-        foreach (var (definitionId, version) in versionsByDefinitionId)
-        {
-            if (definitionsById.TryGetValue(definitionId, out var owner))
-            {
-                keyByVersionId[version.Id] = owner.Key;
-            }
         }
 
         // OrdinalIgnoreCase, pinned by ruling R16. Three different key comparisons coexist in this
@@ -696,21 +684,6 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
             {
                 postMergeValues[definition.Key] = null;
             }
-        }
-
-        var inputs = new List<FieldVisibilityRuleInput>(rules.Count);
-        foreach (var rule in rules)
-        {
-            // A rule whose version is not in this entity type's set cannot be mapped to a target key.
-            // Unreachable via the lookup above (the ids came from these definitions), but a rule with
-            // no resolvable target must never be allowed to hide an unrelated field.
-            if (!keyByVersionId.TryGetValue(rule.FieldVersionId, out var targetKey))
-            {
-                continue;
-            }
-
-            inputs.Add(new FieldVisibilityRuleInput(
-                targetKey, rule.ExpressionJson, rule.Priority, rule.Id, rule.RuleType));
         }
 
         var result = _visibility.Evaluate(inputs, postMergeValues);

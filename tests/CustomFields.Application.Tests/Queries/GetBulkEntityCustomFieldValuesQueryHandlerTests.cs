@@ -5,6 +5,7 @@ using Core.Application.Localization;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Queries;
 using CustomFields.Application.ValueTypes;
+using CustomFields.Application.VisibilityRules;
 using CustomFields.Application.Services;
 using Microsoft.Extensions.Logging.Abstractions;
 using CustomFields.Domain.Enums;
@@ -22,6 +23,10 @@ using EntityValueEntity = CustomFields.Domain.Entities.EntityFieldValue;
 public sealed class GetBulkEntityCustomFieldValuesQueryHandlerTests
 {
     private readonly ICustomFieldRepository _definitions = Substitute.For<ICustomFieldRepository>();
+    // Defaults to no rules (NSubstitute returns an empty list), so every pre-existing test
+    // in this file runs in the same no-visibility-rules state it always did.
+    private readonly IFieldVisibilityRuleLoader _visibilityRules =
+        Substitute.For<IFieldVisibilityRuleLoader>();
     private readonly ICustomFieldValueRepository _values = Substitute.For<ICustomFieldValueRepository>();
     private readonly IEntityFieldValueRepository _entityFieldValues = Substitute.For<IEntityFieldValueRepository>();
     private readonly IEntityTypeRegistry _entityTypes = Substitute.For<IEntityTypeRegistry>();
@@ -79,7 +84,11 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandlerTests
             _definitions, _values, _entityFieldValues, _entityTypes, _existence, _currentUser, _idEncryption, _l,
             _featureChecker, Options.Create(_cutoverOptions), new[] { _featureProvider }, _registry,
             new CustomFieldRestrictionResolver(
-                _currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance));
+                _currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance),
+            _visibilityRules,
+            // The REAL evaluator: a pure function, so substituting it would make these
+            // assertions statements about a mock rather than about behaviour.
+            new FieldVisibilityEvaluator());
     }
 
     private static EntityTypeItem PartyPersonType() =>
@@ -630,7 +639,11 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandlerTests
             _definitions, _values, _entityFieldValues, _entityTypes, _existence, _currentUser, _idEncryption, _l,
             _featureChecker, Options.Create(_cutoverOptions), new[] { _featureProvider }, gapRegistry,
             new CustomFieldRestrictionResolver(
-                _currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance));
+                _currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance),
+            _visibilityRules,
+            // The REAL evaluator: a pure function, so substituting it would make these
+            // assertions statements about a mock rather than about behaviour.
+            new FieldVisibilityEvaluator());
 
         var ownerId1 = Guid.NewGuid();
         var ownerId2 = Guid.NewGuid();
@@ -741,4 +754,146 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandlerTests
         // is skipped entirely when there is nothing the caller may see.
         await _values.DidNotReceiveWithAnyArgs().GetByOwnersAsync(default!, default!, default);
     }
+
+    // ── Wave 5 row 5.3: visibility rules, read side, PER RECORD ─────────────────────────────────
+
+    private static readonly Guid BulkStatusId = Guid.Parse("bbbbbbbb-0000-0000-0000-000000000001");
+    private static readonly Guid BulkReasonId = Guid.Parse("bbbbbbbb-0000-0000-0000-000000000002");
+    private static readonly Guid OwnerA = Guid.Parse("bbbbbbbb-0000-0000-0000-00000000000a");
+    private static readonly Guid OwnerB = Guid.Parse("bbbbbbbb-0000-0000-0000-00000000000b");
+
+    /// <summary>
+    /// Two owners of the same entity type with DIFFERENT status values, so one record's "reason" is
+    /// hidden and the other's is not. That difference is the whole point: visibility varies per row
+    /// while a column exists once per result set.
+    /// </summary>
+    private void TwoOwnersDifferingByStatus()
+    {
+        _entityTypes.Get("party.person").Returns(PartyPersonType());
+        _currentUser.HasPermission("party-people.view").Returns(true);
+        _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .Returns(new List<Entity>
+            {
+                new() { Id = BulkStatusId, EntityTypeKey = "party.person", Key = "status",
+                        LabelEn = "Status", ValueType = CustomFieldValueType.Text, IsActive = true },
+                new() { Id = BulkReasonId, EntityTypeKey = "party.person", Key = "reason",
+                        LabelEn = "Termination Reason", ValueType = CustomFieldValueType.Text,
+                        IsActive = true },
+            });
+        _idEncryption.TryDecrypt("owner-a").Returns(OwnerA);
+        _idEncryption.TryDecrypt("owner-b").Returns(OwnerB);
+        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-field-id");
+        _existence.ExistsBatchAsync(
+                "party.person", Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<Guid?>(),
+                Arg.Any<CancellationToken>())
+            .Returns(new HashSet<Guid> { OwnerA, OwnerB });
+        _values.GetByOwnersAsync("party.person", Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<ValueEntity>
+            {
+                // A is terminated -> reason visible.
+                new() { Id = Guid.NewGuid(), CustomFieldId = BulkStatusId, OwnerEntityId = OwnerA,
+                        ValueText = "terminated" },
+                new() { Id = Guid.NewGuid(), CustomFieldId = BulkReasonId, OwnerEntityId = OwnerA,
+                        ValueText = "redundancy" },
+                // B is active -> reason hidden, even though a value is stored.
+                new() { Id = Guid.NewGuid(), CustomFieldId = BulkStatusId, OwnerEntityId = OwnerB,
+                        ValueText = "active" },
+                new() { Id = Guid.NewGuid(), CustomFieldId = BulkReasonId, OwnerEntityId = OwnerB,
+                        ValueText = "resigned" },
+            });
+    }
+
+    private void BulkReasonVisibleWhenStatusEquals(string comparand) =>
+        _visibilityRules
+            .LoadAsync(
+                Arg.Any<IReadOnlyList<Entity>>(),
+                Arg.Any<IReadOnlyDictionary<Guid, CustomFields.Domain.Entities.FieldVersion>?>(),
+                Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVisibilityRuleInput>
+            {
+                new(
+                    "reason",
+                    "{\"version\":1,\"visibleWhen\":{\"fieldKey\":\"status\",\"operator\":\"equals\","
+                        + "\"value\":\"" + comparand + "\"}}",
+                    0,
+                    Guid.NewGuid()),
+            });
+
+    private static GetBulkEntityCustomFieldValuesQuery TwoOwnerQuery() =>
+        new("party.person", new List<string> { "owner-a", "owner-b" });
+
+    [Fact]
+    public async Task Handle_ShouldHidePerRecord_NotPerResultSet()
+    {
+        TwoOwnersDifferingByStatus();
+        BulkReasonVisibleWhenStatusEquals("terminated");
+
+        var result = await _handler.Handle(TwoOwnerQuery(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        // Same field, same request, opposite outcomes -- which is exactly why this cannot be expressed
+        // by dropping a column.
+        result.Value.ValuesByOwnerId["owner-a"]["reason"].Should().Be("redundancy");
+        result.Value.ValuesByOwnerId["owner-b"]["reason"].Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldKeepTheColumn_EvenWhenHiddenForEveryRow()
+    {
+        TwoOwnersDifferingByStatus();
+        // Nobody satisfies this, so "reason" is hidden for every row.
+        BulkReasonVisibleWhenStatusEquals("no-such-status");
+
+        var result = await _handler.Handle(TwoOwnerQuery(), CancellationToken.None);
+
+        // The column survives. Dropping it would hide the field for every record because it happened
+        // to be hidden for all of them in THIS page -- a different statement entirely, and one that
+        // would flicker as the page changes.
+        result.Value.Columns.Select(c => c.Key).Should().Contain("reason");
+        // And the invariant every-definition-has-an-entry-per-owner is preserved.
+        result.Value.ValuesByOwnerId["owner-a"].Should().ContainKey("reason");
+        result.Value.ValuesByOwnerId["owner-b"].Should().ContainKey("reason");
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReportHiddenKeysPerOwner()
+    {
+        TwoOwnersDifferingByStatus();
+        BulkReasonVisibleWhenStatusEquals("terminated");
+
+        var result = await _handler.Handle(TwoOwnerQuery(), CancellationToken.None);
+
+        result.Value.HiddenKeysByOwnerId.Should().NotBeNull();
+        result.Value.HiddenKeysByOwnerId!.Should().NotContainKey("owner-a");
+        result.Value.HiddenKeysByOwnerId["owner-b"].Should().BeEquivalentTo(new[] { "reason" });
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReportNoHiddenChannel_WhenNoRulesExist()
+    {
+        // Inert when the feature is unused -- the state every pre-existing test in this file runs in.
+        TwoOwnersDifferingByStatus();
+
+        var result = await _handler.Handle(TwoOwnerQuery(), CancellationToken.None);
+
+        result.Value.HiddenKeysByOwnerId.Should().BeNull();
+        result.Value.ValuesByOwnerId["owner-b"]["reason"].Should().Be("resigned");
+    }
+
+    [Fact]
+    public async Task Handle_ShouldLoadRulesOnce_NotOncePerOwner()
+    {
+        // Rules are configuration and do not vary per record; only the outcome does. Loading per owner
+        // would multiply a database round trip by the page size (up to 100).
+        TwoOwnersDifferingByStatus();
+        BulkReasonVisibleWhenStatusEquals("terminated");
+
+        await _handler.Handle(TwoOwnerQuery(), CancellationToken.None);
+
+        await _visibilityRules.Received(1).LoadAsync(
+            Arg.Any<IReadOnlyList<Entity>>(),
+            Arg.Any<IReadOnlyDictionary<Guid, CustomFields.Domain.Entities.FieldVersion>?>(),
+            Arg.Any<CancellationToken>());
+    }
+
 }

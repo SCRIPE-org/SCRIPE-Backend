@@ -641,7 +641,8 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
             BuildValueTypeHandlerRegistry(),
             NullLogger<SaveEntityCustomFieldValuesCommandHandler>.Instance,
             new CustomFieldRestrictionResolver(currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance),
-            new FieldVisibilityRuleRepository(context),
+            new FieldVisibilityRuleLoader(
+                new FieldVersionRepository(context), new FieldVisibilityRuleRepository(context)),
             new FieldVisibilityEvaluator());
     }
 

@@ -1,6 +1,36 @@
+using System.Text.Json;
 using CustomFields.Domain.Enums;
 
 namespace CustomFields.Application.DTOs;
+
+/// <summary>
+/// One <c>Context</c> visibility rule, shipped to the client so a form can re-evaluate visibility
+/// live as the user types -- Wave 5 row 5.3, ruling R10.
+///
+/// WHY THE RULE TRAVELS, AND NOT JUST AN EVALUATED FLAG
+/// ---------------------------------------------------
+/// This is forced, not a preference. The create-form request carries no owner id, so the server loads
+/// no values and every sibling is null -- meaning every conditional field evaluates to hidden and
+/// would STAY hidden forever, because the server cannot re-evaluate as the user fills the form. So the
+/// client needs the rule itself.
+///
+/// The client's evaluation is RENDERING ONLY. The server still nulls hidden values on read and
+/// preserves them on save; this is the same defence-in-depth relationship Tier 1's client-side column
+/// filtering has to its server-side filter.
+///
+/// The rule's TARGET is implicit: it is the field whose response carries this rule.
+/// </summary>
+/// <param name="OperandFieldKey">The <c>Key</c> of the field whose value is compared.</param>
+/// <param name="Operator">The comparison, in the wire vocabulary (<c>equals</c>, <c>in</c>, ...).</param>
+/// <param name="Value">The comparand, or null for the zero-arity operators.</param>
+/// <param name="Priority">Evaluation order, for determinism only. It does not select a winner:
+/// a field is visible only if EVERY rule on it is satisfied.</param>
+public sealed record FieldVisibilityRuleDescriptor(
+    string OperandFieldKey,
+    string Operator,
+    JsonElement? Value,
+    int Priority
+);
 
 /// <summary>
 /// One entity type's custom-field definition merged with its stored value (if any)
@@ -20,5 +50,22 @@ public sealed record EntityCustomFieldValueResponse(
     bool IsRequired,
     string[]? Options,
     int SortOrder,
-    object? Value
+    object? Value,
+    /// <summary>
+    /// True when a visibility rule hides this field for THIS record's current state, in which case
+    /// <c>Value</c> is null regardless of what is stored. Wave 5 row 5.3.
+    ///
+    /// The field is reported rather than omitted -- unlike a field-level-security restriction, which
+    /// IS omitted. The distinction is deliberate: a restricted field is one the caller may never see,
+    /// so the client must not learn it exists; a hidden field is one the caller may see whenever the
+    /// record's own data makes it applicable, so the client needs to know about it in order to reveal
+    /// it when the operand changes.
+    /// </summary>
+    bool IsHidden = false,
+    /// <summary>
+    /// Every rule governing this field, so the client can re-evaluate live. Empty when the field has
+    /// no rules. See <see cref="FieldVisibilityRuleDescriptor"/> for why the rules travel rather than
+    /// only their evaluated outcome.
+    /// </summary>
+    IReadOnlyList<FieldVisibilityRuleDescriptor>? VisibilityRules = null
 );

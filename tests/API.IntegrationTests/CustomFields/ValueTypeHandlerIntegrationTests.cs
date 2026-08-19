@@ -457,7 +457,8 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
             BuildValueTypeHandlerRegistry(),
             NullLogger<SaveEntityCustomFieldValuesCommandHandler>.Instance,
             new CustomFieldRestrictionResolver(currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance),
-            new FieldVisibilityRuleRepository(context),
+            new FieldVisibilityRuleLoader(
+                new FieldVersionRepository(context), new FieldVisibilityRuleRepository(context)),
             new FieldVisibilityEvaluator());
     }
 
@@ -478,7 +479,10 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
             Array.Empty<IModuleFeatureProvider>(),
             BuildValueTypeHandlerRegistry(),
             new CustomFieldRestrictionResolver(
-                currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance));
+                currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance),
+            new FieldVisibilityRuleLoader(
+                new FieldVersionRepository(context), new FieldVisibilityRuleRepository(context)),
+            new FieldVisibilityEvaluator());
     }
 
     private static GetBulkEntityCustomFieldValuesQueryHandler BuildBulkGetHandler(
@@ -498,7 +502,10 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
             Array.Empty<IModuleFeatureProvider>(),
             BuildValueTypeHandlerRegistry(),
             new CustomFieldRestrictionResolver(
-                currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance));
+                currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance),
+            new FieldVisibilityRuleLoader(
+                new FieldVersionRepository(context), new FieldVisibilityRuleRepository(context)),
+            new FieldVisibilityEvaluator());
     }
 
     /// <summary>

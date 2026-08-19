@@ -5,6 +5,7 @@ using Core.Application.Localization;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Queries;
 using CustomFields.Application.ValueTypes;
+using CustomFields.Application.VisibilityRules;
 using CustomFields.Application.Services;
 using Microsoft.Extensions.Logging.Abstractions;
 using CustomFields.Domain.Enums;
@@ -22,6 +23,10 @@ using EntityValueEntity = CustomFields.Domain.Entities.EntityFieldValue;
 public sealed class GetEntityCustomFieldValuesQueryHandlerTests
 {
     private readonly ICustomFieldRepository _definitions = Substitute.For<ICustomFieldRepository>();
+    // Defaults to no rules (NSubstitute returns an empty list), so every pre-existing test
+    // in this file runs in the same no-visibility-rules state it always did.
+    private readonly IFieldVisibilityRuleLoader _visibilityRules =
+        Substitute.For<IFieldVisibilityRuleLoader>();
     private readonly ICustomFieldValueRepository _values = Substitute.For<ICustomFieldValueRepository>();
     private readonly IEntityFieldValueRepository _entityFieldValues = Substitute.For<IEntityFieldValueRepository>();
     private readonly IEntityTypeRegistry _entityTypes = Substitute.For<IEntityTypeRegistry>();
@@ -77,7 +82,11 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
             _definitions, _values, _entityFieldValues, _entityTypes, _existence, _currentUser, _idEncryption, _l,
             _featureChecker, Options.Create(_cutoverOptions), new[] { _featureProvider }, _registry,
             new CustomFieldRestrictionResolver(
-                _currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance));
+                _currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance),
+            _visibilityRules,
+            // The REAL evaluator: a pure function, so substituting it would make these
+            // assertions statements about a mock rather than about behaviour.
+            new FieldVisibilityEvaluator());
     }
 
     private static EntityTypeItem PartyPersonType() =>
@@ -588,7 +597,11 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
             _definitions, _values, _entityFieldValues, _entityTypes, _existence, _currentUser, _idEncryption, _l,
             _featureChecker, Options.Create(_cutoverOptions), new[] { _featureProvider }, gapRegistry,
             new CustomFieldRestrictionResolver(
-                _currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance));
+                _currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance),
+            _visibilityRules,
+            // The REAL evaluator: a pure function, so substituting it would make these
+            // assertions statements about a mock rather than about behaviour.
+            new FieldVisibilityEvaluator());
 
         var ownerId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
@@ -707,4 +720,178 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().BeEmpty();
     }
+
+    // ── Wave 5 row 5.3: visibility rules, read side ─────────────────────────────────────────────
+
+    private static readonly Guid StatusId = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000001");
+    private static readonly Guid ReasonId = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000002");
+    private static readonly Guid RuleOwnerId = Guid.Parse("aaaaaaaa-0000-0000-0000-0000000000ff");
+
+    /// <summary>"status" (operand) and "reason" (rule target), with an owner record that exists.</summary>
+    private void StatusAndReason(string? storedStatus, string? storedReason)
+    {
+        _entityTypes.Get("party.person").Returns(PartyPersonType());
+        _currentUser.HasPermission("party-people.view").Returns(true);
+        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-field-id");
+        _idEncryption.TryDecrypt("enc-owner").Returns(RuleOwnerId);
+        _existence.ExistsAsync("party.person", RuleOwnerId, Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(true);
+        _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .Returns(new List<Entity>
+            {
+                new() { Id = StatusId, EntityTypeKey = "party.person", Key = "status",
+                        LabelEn = "Status", ValueType = CustomFieldValueType.Text, IsActive = true },
+                new() { Id = ReasonId, EntityTypeKey = "party.person", Key = "reason",
+                        LabelEn = "Termination Reason", ValueType = CustomFieldValueType.Text,
+                        IsActive = true },
+            });
+        _values.GetByOwnerAsync("party.person", RuleOwnerId, Arg.Any<CancellationToken>())
+            .Returns(new List<ValueEntity>
+            {
+                new() { Id = Guid.NewGuid(), CustomFieldId = StatusId, ValueText = storedStatus },
+                new() { Id = Guid.NewGuid(), CustomFieldId = ReasonId, ValueText = storedReason },
+            });
+    }
+
+    /// <summary>A rule making "reason" visible only when "status" equals the given value.</summary>
+    private void ReasonVisibleWhenStatusEquals(string comparand) =>
+        _visibilityRules
+            .LoadAsync(
+                Arg.Any<IReadOnlyList<Entity>>(),
+                Arg.Any<IReadOnlyDictionary<Guid, CustomFields.Domain.Entities.FieldVersion>?>(),
+                Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVisibilityRuleInput>
+            {
+                new(
+                    "reason",
+                    "{\"version\":1,\"visibleWhen\":{\"fieldKey\":\"status\",\"operator\":\"equals\","
+                        + "\"value\":\"" + comparand + "\"}}",
+                    0,
+                    Guid.NewGuid()),
+            });
+
+    [Fact]
+    public async Task Handle_ShouldNullTheValueAndFlagIt_WhenARuleHidesTheField()
+    {
+        StatusAndReason(storedStatus: "active", storedReason: "resigned");
+        ReasonVisibleWhenStatusEquals("terminated");
+
+        var result = await _handler.Handle(
+            new GetEntityCustomFieldValuesQuery("party.person", "enc-owner"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        var reason = result.Value.Single(v => v.Key == "reason");
+        // NULLED, not omitted. A restricted field is omitted because the caller may never see it; a
+        // hidden field is one the caller may see as soon as the record's data makes it applicable, so
+        // the client has to know it exists in order to reveal it.
+        reason.Value.Should().BeNull();
+        reason.IsHidden.Should().BeTrue();
+        result.Value.Select(v => v.Key).Should().Contain("reason");
+    }
+
+    [Fact]
+    public async Task Handle_ShouldLeaveTheValueIntact_WhenTheRuleIsSatisfied()
+    {
+        StatusAndReason(storedStatus: "terminated", storedReason: "resigned");
+        ReasonVisibleWhenStatusEquals("terminated");
+
+        var result = await _handler.Handle(
+            new GetEntityCustomFieldValuesQuery("party.person", "enc-owner"), CancellationToken.None);
+
+        var reason = result.Value.Single(v => v.Key == "reason");
+        reason.Value.Should().Be("resigned");
+        reason.IsHidden.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldShipTheRulesToTheClient_SoAFormCanReEvaluateLive()
+    {
+        StatusAndReason(storedStatus: "active", storedReason: "resigned");
+        ReasonVisibleWhenStatusEquals("terminated");
+
+        var result = await _handler.Handle(
+            new GetEntityCustomFieldValuesQuery("party.person", "enc-owner"), CancellationToken.None);
+
+        var reason = result.Value.Single(v => v.Key == "reason");
+        reason.VisibilityRules.Should().NotBeNull();
+        var rule = reason.VisibilityRules!.Single();
+        rule.OperandFieldKey.Should().Be("status");
+        rule.Operator.Should().Be("equals");
+        rule.Value!.Value.GetString().Should().Be("terminated");
+        // The operand carries no rules of its own.
+        result.Value.Single(v => v.Key == "status").VisibilityRules.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldStillShipTheRules_OnTheCreateFormWhereEverySiblingIsNull()
+    {
+        // THE CASE THAT FORCES THE CONTRACT. With no owner id the handler loads no values, so every
+        // sibling is null and the conditional field evaluates to hidden. Without the rules travelling,
+        // it would stay hidden forever -- the server cannot re-evaluate as the user types.
+        StatusAndReason(storedStatus: null, storedReason: null);
+        ReasonVisibleWhenStatusEquals("terminated");
+
+        var result = await _handler.Handle(
+            new GetEntityCustomFieldValuesQuery("party.person", null), CancellationToken.None);
+
+        var reason = result.Value.Single(v => v.Key == "reason");
+        reason.IsHidden.Should().BeTrue();
+        reason.VisibilityRules!.Single().OperandFieldKey.Should().Be("status");
+    }
+
+    [Fact]
+    public async Task Handle_ShouldHideButShipNoDescriptor_ForAMalformedRule()
+    {
+        StatusAndReason(storedStatus: "active", storedReason: "resigned");
+        _visibilityRules
+            .LoadAsync(
+                Arg.Any<IReadOnlyList<Entity>>(),
+                Arg.Any<IReadOnlyDictionary<Guid, CustomFields.Domain.Entities.FieldVersion>?>(),
+                Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVisibilityRuleInput>
+            {
+                new("reason", "{ not json", 0, Guid.NewGuid()),
+            });
+
+        var result = await _handler.Handle(
+            new GetEntityCustomFieldValuesQuery("party.person", "enc-owner"), CancellationToken.None);
+
+        var reason = result.Value.Single(v => v.Key == "reason");
+        // Hidden server-side, and NO descriptor: shipping an unreadable expression would only let the
+        // client reach a different conclusion from the same broken data.
+        reason.IsHidden.Should().BeTrue();
+        reason.Value.Should().BeNull();
+        reason.VisibilityRules.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReportNeitherHiddenNorRules_WhenNoRulesExist()
+    {
+        // The state every pre-existing test in this file runs in. Pins that the additions are inert
+        // when the feature is unused.
+        StatusAndReason(storedStatus: "active", storedReason: "resigned");
+
+        var result = await _handler.Handle(
+            new GetEntityCustomFieldValuesQuery("party.person", "enc-owner"), CancellationToken.None);
+
+        result.Value.Should().OnlyContain(v => !v.IsHidden && v.VisibilityRules == null);
+        result.Value.Single(v => v.Key == "reason").Value.Should().Be("resigned");
+    }
+
+    [Fact]
+    public async Task Handle_ShouldOmitARestrictedFieldEvenWhenItIsAlsoARuleTarget()
+    {
+        // The two controls are independent and restriction wins on the read side: omitted entirely,
+        // never merely flagged hidden.
+        StatusAndReason(storedStatus: "active", storedReason: "resigned");
+        ReasonVisibleWhenStatusEquals("terminated");
+        RestrictFields("reason");
+
+        var result = await _handler.Handle(
+            new GetEntityCustomFieldValuesQuery("party.person", "enc-owner"), CancellationToken.None);
+
+        result.Value.Should().NotContain(v => v.Key == "reason");
+        result.Value.Select(v => v.Key).Should().BeEquivalentTo("status");
+    }
+
 }

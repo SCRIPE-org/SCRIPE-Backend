@@ -350,7 +350,10 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
             new[] { new FakeCanaryModuleFeatureProvider() },
             BuildValueTypeHandlerRegistry(),
             new CustomFieldRestrictionResolver(
-                currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance));
+                currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance),
+            new FieldVisibilityRuleLoader(
+                new FieldVersionRepository(context), new FieldVisibilityRuleRepository(context)),
+            new FieldVisibilityEvaluator());
     }
 
     private static GetBulkEntityCustomFieldValuesQueryHandler BuildBulkGetHandler(
@@ -373,7 +376,10 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
             new[] { new FakeCanaryModuleFeatureProvider() },
             BuildValueTypeHandlerRegistry(),
             new CustomFieldRestrictionResolver(
-                currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance));
+                currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance),
+            new FieldVisibilityRuleLoader(
+                new FieldVersionRepository(context), new FieldVisibilityRuleRepository(context)),
+            new FieldVisibilityEvaluator());
     }
 
     private static DeleteCustomFieldCommandHandler BuildDeleteHandler(
@@ -445,7 +451,8 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
             BuildValueTypeHandlerRegistry(),
             NullLogger<SaveEntityCustomFieldValuesCommandHandler>.Instance,
             new CustomFieldRestrictionResolver(currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance),
-            new FieldVisibilityRuleRepository(context),
+            new FieldVisibilityRuleLoader(
+                new FieldVersionRepository(context), new FieldVisibilityRuleRepository(context)),
             new FieldVisibilityEvaluator());
     }
 

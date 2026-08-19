@@ -7,6 +7,7 @@ using CustomFields.Application.Abstractions;
 using CustomFields.Application.DTOs;
 using CustomFields.Application.Helpers;
 using CustomFields.Application.ValueTypes;
+using CustomFields.Application.VisibilityRules;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
@@ -36,6 +37,8 @@ public sealed class GetEntityCustomFieldValuesQueryHandler
     private readonly IEnumerable<IModuleFeatureProvider> _featureProviders;
     private readonly IValueTypeHandlerRegistry _registry;
     private readonly ICustomFieldRestrictionResolver _restrictions;
+    private readonly IFieldVisibilityRuleLoader _visibilityRules;
+    private readonly IFieldVisibilityEvaluator _visibility;
 
     public GetEntityCustomFieldValuesQueryHandler(
         ICustomFieldRepository definitions,
@@ -50,7 +53,9 @@ public sealed class GetEntityCustomFieldValuesQueryHandler
         IOptions<CustomFieldsCutoverOptions> cutoverOptions,
         IEnumerable<IModuleFeatureProvider> featureProviders,
         IValueTypeHandlerRegistry registry,
-        ICustomFieldRestrictionResolver restrictions)
+        ICustomFieldRestrictionResolver restrictions,
+        IFieldVisibilityRuleLoader visibilityRules,
+        IFieldVisibilityEvaluator visibility)
     {
         _definitions = definitions;
         _values = values;
@@ -65,6 +70,8 @@ public sealed class GetEntityCustomFieldValuesQueryHandler
         _featureProviders = featureProviders;
         _registry = registry;
         _restrictions = restrictions;
+        _visibilityRules = visibilityRules;
+        _visibility = visibility;
     }
 
     /// <summary>
@@ -201,13 +208,93 @@ public sealed class GetEntityCustomFieldValuesQueryHandler
             }
         }
 
-        var response = definitions
-            .Select(def => useCutover
-                ? ToResponse(def, entityValuesByFieldId.GetValueOrDefault(def.Id))
-                : ToResponse(def, valuesByFieldId.GetValueOrDefault(def.Id)))
-            .ToList();
+        // -- Wave 5 row 5.3: visibility rules, read side (ruling R10) ----------------------------
+        //
+        // Values are projected FIRST, into one map, because a rule reads a SIBLING field's value --
+        // so the whole record has to exist in comparable form before any field's visibility can be
+        // decided. Then evaluate once. Then build the responses.
+        var scalarByDefinitionId = new Dictionary<Guid, object?>();
+        // OrdinalIgnoreCase as ruling R16 pins, matching the evaluator's contract and Tier 1's
+        // restriction sets.
+        var valuesByKey = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
+        foreach (var definition in definitions)
+        {
+            var scalar = useCutover
+                ? ProjectScalar(definition, entityValuesByFieldId.GetValueOrDefault(definition.Id))
+                : ProjectScalar(definition, valuesByFieldId.GetValueOrDefault(definition.Id));
+            scalarByDefinitionId[definition.Id] = scalar;
+            valuesByKey[definition.Key] = scalar;
+        }
 
-        return response;
+        // The RESTRICTION-FILTERED definition set, deliberately. A rule whose operand the caller may
+        // not read is refused at configuration time (ruling R7), so filtering cannot change any rule's
+        // outcome -- while evaluating over the UNFILTERED set would let the presence of a dependent
+        // field disclose a restricted operand's value, an inference channel on the boundary Tier 1
+        // exists to hold.
+        var ruleInputs = await _visibilityRules.LoadAsync(definitions, null, ct);
+        var visibility = ruleInputs.Count == 0
+            ? FieldVisibilityResult.NothingHidden
+            : _visibility.Evaluate(ruleInputs, valuesByKey);
+
+        // WHEN THERE IS NO OWNER (the create-form shape) every value above is null, so every
+        // conditional field evaluates to hidden. That is correct for an empty record -- and it is
+        // exactly why the rules themselves travel in the response: the server cannot re-evaluate as
+        // the user types, so the client does it, and reveals the field the moment its operand is
+        // filled. See FieldVisibilityRuleDescriptor.
+        var descriptorsByKey = BuildDescriptorsByTargetKey(ruleInputs);
+
+        return definitions
+            .Select(definition => BuildResponse(
+                definition,
+                scalarByDefinitionId.GetValueOrDefault(definition.Id),
+                visibility.HiddenFieldKeys.Contains(definition.Key),
+                descriptorsByKey.GetValueOrDefault(definition.Key)))
+            .ToList();
+    }
+
+    /// <summary>
+    /// Groups the loaded rules by target field, as the client-facing descriptor shape.
+    ///
+    /// A rule that cannot be PARSED contributes no descriptor, on purpose. The evaluator has already
+    /// hidden its target server-side (a malformed rule hides, it does not get ignored), and shipping an
+    /// unreadable expression to the client would only let it draw a different conclusion from the same
+    /// broken data. The field stays hidden and the operator sees the reason in the logs.
+    /// </summary>
+    private static Dictionary<string, IReadOnlyList<FieldVisibilityRuleDescriptor>>
+        BuildDescriptorsByTargetKey(IReadOnlyList<FieldVisibilityRuleInput> ruleInputs)
+    {
+        var byKey = new Dictionary<string, IReadOnlyList<FieldVisibilityRuleDescriptor>>(
+            StringComparer.OrdinalIgnoreCase);
+
+        foreach (var input in ruleInputs)
+        {
+            if (input.RuleType != CustomFields.Domain.Enums.FieldVisibilityRuleType.Context)
+            {
+                continue;
+            }
+
+            if (!FieldVisibilityExpression.TryParse(input.ExpressionJson, out var expression, out _))
+            {
+                continue;
+            }
+
+            var descriptor = new FieldVisibilityRuleDescriptor(
+                expression!.VisibleWhen.FieldKey,
+                FieldVisibilityExpression.ToWireOperator(expression.VisibleWhen.Operator),
+                expression.VisibleWhen.Value,
+                input.Priority);
+
+            if (byKey.TryGetValue(input.TargetFieldKey, out var existing))
+            {
+                ((List<FieldVisibilityRuleDescriptor>)existing).Add(descriptor);
+            }
+            else
+            {
+                byKey[input.TargetFieldKey] = new List<FieldVisibilityRuleDescriptor> { descriptor };
+            }
+        }
+
+        return byKey;
     }
 
     // TryGet (not Get): a GET has no user input to reject on an unmapped ValueType --
@@ -217,25 +304,21 @@ public sealed class GetEntityCustomFieldValuesQueryHandler
     // Falling back to null instead reproduces CustomFieldScalarExtractor's deleted
     // `_ => null` default arm exactly -- true zero-behavior-change, not just
     // "faithful port that happens to change this one edge case" (task-8 review Item 1).
-    private EntityCustomFieldValueResponse ToResponse(CustomField definition, CustomFieldValue? value)
-    {
-        object? scalar = value is not null && _registry.TryGet(definition.ValueType, out var handler) && handler is not null
+    private object? ProjectScalar(CustomField definition, CustomFieldValue? value) =>
+        value is not null && _registry.TryGet(definition.ValueType, out var handler) && handler is not null
             ? handler.Project(value.ToReader())
             : null;
 
-        return BuildResponse(definition, scalar);
-    }
-
-    private EntityCustomFieldValueResponse ToResponse(CustomField definition, EntityFieldValue? value)
-    {
-        object? scalar = value is not null && _registry.TryGet(definition.ValueType, out var handler) && handler is not null
+    private object? ProjectScalar(CustomField definition, EntityFieldValue? value) =>
+        value is not null && _registry.TryGet(definition.ValueType, out var handler) && handler is not null
             ? handler.Project(value.ToReader())
             : null;
 
-        return BuildResponse(definition, scalar);
-    }
-
-    private EntityCustomFieldValueResponse BuildResponse(CustomField definition, object? scalar)
+    private EntityCustomFieldValueResponse BuildResponse(
+        CustomField definition,
+        object? scalar,
+        bool isHidden,
+        IReadOnlyList<FieldVisibilityRuleDescriptor>? rules)
     {
         // D18: options list ALWAYS from CustomField.Options, regardless of which
         // shape the scalar came from -- FieldOption rows go stale on any post-creation
@@ -258,6 +341,11 @@ public sealed class GetEntityCustomFieldValuesQueryHandler
             definition.IsRequired,
             options,
             definition.SortOrder,
-            scalar);
+            // NULLED when hidden, which is the server-side control. The client's own evaluation of the
+            // rules below is a rendering hint layered on top, never the boundary -- exactly the
+            // relationship Tier 1's client-side column filtering has to its server-side filter.
+            isHidden ? null : scalar,
+            isHidden,
+            rules);
     }
 }

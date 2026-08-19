@@ -7,6 +7,7 @@ using CustomFields.Application.Abstractions;
 using CustomFields.Application.DTOs;
 using CustomFields.Application.Helpers;
 using CustomFields.Application.ValueTypes;
+using CustomFields.Application.VisibilityRules;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
@@ -44,6 +45,8 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandler
     private readonly IEnumerable<IModuleFeatureProvider> _featureProviders;
     private readonly IValueTypeHandlerRegistry _registry;
     private readonly ICustomFieldRestrictionResolver _restrictions;
+    private readonly IFieldVisibilityRuleLoader _visibilityRules;
+    private readonly IFieldVisibilityEvaluator _visibility;
 
     public GetBulkEntityCustomFieldValuesQueryHandler(
         ICustomFieldRepository definitions,
@@ -58,7 +61,9 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandler
         IOptions<CustomFieldsCutoverOptions> cutoverOptions,
         IEnumerable<IModuleFeatureProvider> featureProviders,
         IValueTypeHandlerRegistry registry,
-        ICustomFieldRestrictionResolver restrictions)
+        ICustomFieldRestrictionResolver restrictions,
+        IFieldVisibilityRuleLoader visibilityRules,
+        IFieldVisibilityEvaluator visibility)
     {
         _definitions = definitions;
         _values = values;
@@ -73,6 +78,8 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandler
         _featureProviders = featureProviders;
         _registry = registry;
         _restrictions = restrictions;
+        _visibilityRules = visibilityRules;
+        _visibility = visibility;
     }
 
     /// <summary>
@@ -229,7 +236,20 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandler
             }
         }
 
+        // -- Wave 5 row 5.3: visibility rules, read side, PER RECORD (ruling R10) ----------------
+        //
+        // Loaded ONCE, outside the owner loop: rules are configuration and do not vary per record --
+        // only their OUTCOME does. Evaluation itself is CPU-only, so per-record cost is a comparison
+        // per rule, not a query.
+        //
+        // The restriction-FILTERED definition set, for the same reason as the single-owner handler: a
+        // rule whose operand the caller cannot read is refused at configuration time (ruling R7), so
+        // filtering cannot change an outcome, while using the unfiltered set would turn the presence
+        // of a dependent field into an oracle for a restricted operand's value.
+        var ruleInputs = await _visibilityRules.LoadAsync(definitions, null, ct);
+
         var response = new Dictionary<string, IReadOnlyDictionary<string, object?>>();
+        var hiddenByOwnerId = new Dictionary<string, IReadOnlySet<string>>();
         foreach (var ownerId in verifiedIds)
         {
             var rawId = idsByGuid[ownerId];
@@ -254,10 +274,48 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandler
                 }
             }
 
+            if (ruleInputs.Count > 0)
+            {
+                // A SEPARATE case-insensitive view rather than making `byKey` itself
+                // OrdinalIgnoreCase. The evaluator's contract requires case-insensitive lookup
+                // (ruling R16), but `byKey` is a response payload whose keys come from the database,
+                // where Key uniqueness is provider-collation-dependent -- so two definitions CAN
+                // differ only by case, and an OrdinalIgnoreCase dictionary would throw building it.
+                // Indexer assignment into this view overwrites instead, which degrades one contrived
+                // pair rather than failing the whole request.
+                var comparable = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
+                foreach (var pair in byKey)
+                {
+                    comparable[pair.Key] = pair.Value;
+                }
+
+                var visibility = _visibility.Evaluate(ruleInputs, comparable);
+                if (visibility.HiddenFieldKeys.Count > 0)
+                {
+                    foreach (var definition in definitions)
+                    {
+                        if (visibility.HiddenFieldKeys.Contains(definition.Key))
+                        {
+                            // The server-side control: the cell comes back empty. The parallel
+                            // hidden-key channel below only tells the client WHY.
+                            byKey[definition.Key] = null;
+                        }
+                    }
+
+                    hiddenByOwnerId[rawId] = visibility.HiddenFieldKeys;
+                }
+            }
+
             response[rawId] = byKey;
         }
 
-        return new BulkEntityCustomFieldValuesResponse(definitions.Select(ToColumn).ToList(), response);
+        // Columns are deliberately NOT rule-filtered: a column exists once per result set while
+        // visibility varies per row, so dropping one would hide the field for every record because it
+        // was hidden for one. Every surviving definition keeps its column and its per-owner entry.
+        return new BulkEntityCustomFieldValuesResponse(
+            definitions.Select(ToColumn).ToList(),
+            response,
+            hiddenByOwnerId.Count == 0 ? null : hiddenByOwnerId);
     }
 
     // Wave 2 Step 2.1 Task 9: registry-driven Options-ownership check

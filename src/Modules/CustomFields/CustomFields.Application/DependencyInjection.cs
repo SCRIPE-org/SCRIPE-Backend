@@ -118,6 +118,12 @@ public static class DependencyInjection
         // dependency that fails at startup instead of quietly leaking a caller-dependent answer.
         services.AddSingleton<IFieldVisibilityEvaluator, FieldVisibilityEvaluator>();
 
+        // Scoped, unlike the evaluator above: it holds repositories, which hold the
+        // per-request DbContext. The two are separated on purpose -- the evaluator stays
+        // dependency-free so its answer cannot vary with the caller (ruling R1), while all the
+        // I/O lives here.
+        services.AddScoped<IFieldVisibilityRuleLoader, FieldVisibilityRuleLoader>();
+
         return services;
     }
 
