@@ -3,6 +3,7 @@ using Core.Application.Abstractions;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Services;
 using CustomFields.Application.ValueTypes;
+using CustomFields.Application.VisibilityRules;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace CustomFields.Application;
@@ -107,6 +108,15 @@ public static class DependencyInjection
         // one admin's field restrictions silently applied to every other admin.
         services.AddScoped<ICustomFieldRestrictionResolver, CustomFieldRestrictionResolver>();
         services.AddScoped<ICustomFieldRequiredFieldsQuery, CustomFieldRequiredFieldsQueryService>();
+
+        // Wave 5 row 5.3 visibility rules. SINGLETON, and deliberately so -- the contrast with
+        // the restriction resolver directly above is the point. That one must be Scoped because it
+        // reads ICurrentUser; this one has no dependencies at all and MUST NOT acquire any, because
+        // a Context rule's outcome must not vary with the caller (ruling R1: per-caller hiding is
+        // field-level security's job). Registering it Singleton makes that a structural fact rather
+        // than a convention -- a future edit that injects ICurrentUser here becomes a captive
+        // dependency that fails at startup instead of quietly leaking a caller-dependent answer.
+        services.AddSingleton<IFieldVisibilityEvaluator, FieldVisibilityEvaluator>();
 
         return services;
     }
