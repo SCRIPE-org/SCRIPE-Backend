@@ -4,6 +4,7 @@
     <RunAnalyzersDuringBuild>true</RunAnalyzersDuringBuild>
     <RunAnalyzersDuringLiveAnalysis>true</RunAnalyzersDuringLiveAnalysis>
     <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+    <ProduceReferenceAssembly>false</ProduceReferenceAssembly>
     <NoWarn>$(NoWarn);8631</NoWarn>
   </PropertyGroup>
   <ItemGroup>
