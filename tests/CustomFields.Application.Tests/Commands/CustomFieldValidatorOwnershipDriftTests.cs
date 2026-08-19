@@ -3,6 +3,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Commands;
+using CustomFields.Application.VisibilityRules;
 using CustomFields.Application.Services;
 using CustomFields.Application.ValueTypes;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -163,7 +164,8 @@ public sealed class CustomFieldValidatorOwnershipDriftTests
             registry,
             Substitute.For<IFieldGroupRepository>(),
             Substitute.For<IEntityTypeRegistry>(),
-            Substitute.For<IFieldRestrictionQuery>());
+            Substitute.For<IFieldRestrictionQuery>(),
+            Substitute.For<IFieldVisibilityRuleLoader>());
 
         // Deliberately: UpdateCustomFieldCommand has NO ValueType parameter.
         // The handler must derive the value type it gates against from the

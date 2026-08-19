@@ -5,6 +5,7 @@ using AstraFlow.Mediator;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Services;
 using CustomFields.Application.ValueTypes;
+using CustomFields.Application.VisibilityRules;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
@@ -30,6 +31,7 @@ public sealed class UpdateCustomFieldCommandHandler : IRequestHandler<UpdateCust
     private readonly IFieldGroupRepository _fieldGroups;
     private readonly IEntityTypeRegistry _entityTypes;
     private readonly IFieldRestrictionQuery _fieldRestrictions;
+    private readonly IFieldVisibilityRuleLoader _visibilityRules;
 
     public UpdateCustomFieldCommandHandler(
         ICustomFieldRepository repository,
@@ -43,7 +45,8 @@ public sealed class UpdateCustomFieldCommandHandler : IRequestHandler<UpdateCust
         IValueTypeHandlerRegistry registry,
         IFieldGroupRepository fieldGroups,
         IEntityTypeRegistry entityTypes,
-        IFieldRestrictionQuery fieldRestrictions)
+        IFieldRestrictionQuery fieldRestrictions,
+        IFieldVisibilityRuleLoader visibilityRules)
     {
         _repository = repository;
         _fieldDefinitions = fieldDefinitions;
@@ -57,6 +60,7 @@ public sealed class UpdateCustomFieldCommandHandler : IRequestHandler<UpdateCust
         _fieldGroups = fieldGroups;
         _entityTypes = entityTypes;
         _fieldRestrictions = fieldRestrictions;
+        _visibilityRules = visibilityRules;
     }
 
     public async Task<Result> Handle(UpdateCustomFieldCommand request, CancellationToken ct)
@@ -196,6 +200,62 @@ public sealed class UpdateCustomFieldCommandHandler : IRequestHandler<UpdateCust
         entity.LabelAr = request.LabelAr;
         entity.PlaceholderEn = request.PlaceholderEn;
         entity.PlaceholderAr = request.PlaceholderAr;
+        // ── Wave 5 row 5.3 reverse guards (rulings R6 direction 2, and R15) ─────────────────────
+        //
+        // Both directions of an invariant have to be guarded or the invariant is bypassable by ordering
+        // the edits -- which is exactly what Tier 1's ruling R6 comment says about its own pair. Slice 5
+        // refuses creating a rule that conflicts with a field's flags; these refuse changing the flags
+        // to conflict with an existing rule.
+        //
+        // Loaded once, and only when one of the two flags is actually moving in the dangerous direction:
+        // an edit that leaves IsRequired false and IsActive true costs no rule query at all.
+        var becomingRequired = request.IsRequired && !entity.IsRequired;
+        var becomingInactive = !request.IsActive && entity.IsActive;
+        if (becomingRequired || becomingInactive)
+        {
+            var siblings = await _repository.GetActiveByEntityTypeAsync(entity.EntityTypeKey, ct);
+            var rules = await _visibilityRules.LoadAsync(siblings, null, ct);
+
+            // R6, the reverse half. A required field that a rule can hide is a record the save path
+            // demands a value for and the client cannot supply -- permanently unsavable. Slice 5 refuses
+            // the rule-first order; this refuses the flag-first order.
+            if (becomingRequired
+                && rules.Any(r => string.Equals(
+                    r.TargetFieldKey, entity.Key, StringComparison.OrdinalIgnoreCase)))
+            {
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    _l["customFields.visibilityRules.cannotRequireRuledField", new { key = entity.Key }]);
+            }
+
+            // R15, and this was the gap in the original analysis. Deactivating a field removes it from
+            // the definition set on BOTH the read and write paths, so a rule whose OPERAND is
+            // deactivated can no longer resolve a value -- and an unresolvable operand never satisfies a
+            // comparison, which silently hides every field depending on it.
+            //
+            // Deactivation is a one-flag, reversible, everyday admin action -- far likelier than
+            // deletion, and the tolerant behaviour is invisible until a user reports a missing field
+            // with no way to connect it to a checkbox someone toggled. So it is refused, naming the
+            // dependent fields.
+            if (becomingInactive)
+            {
+                var dependents = rules
+                    .Where(r => FieldVisibilityExpression.TryParse(r.ExpressionJson, out var expression, out _)
+                        && string.Equals(
+                            expression!.VisibleWhen.FieldKey, entity.Key, StringComparison.OrdinalIgnoreCase))
+                    .Select(r => r.TargetFieldKey)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+                if (dependents.Count > 0)
+                {
+                    return Error.Validation(
+                        ErrorCodes.ValidationFailed,
+                        _l["customFields.visibilityRules.operandStillInUse",
+                            new { key = entity.Key, fields = string.Join(", ", dependents) }]);
+                }
+            }
+        }
+
         entity.IsRequired = request.IsRequired;
         // Wave 2 Step 2.1 Task 10 (L1, carried forward from Task 9's review): this
         // persistence decision is a SEPARATE concern from the validation gate above

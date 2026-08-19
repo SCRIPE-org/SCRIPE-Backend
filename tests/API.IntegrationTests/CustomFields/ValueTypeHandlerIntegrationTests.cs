@@ -435,7 +435,9 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
             BuildValueTypeHandlerRegistry(),
             new FieldGroupRepository(context),
             new FakeEntityTypeRegistry(),
-            new FakeFieldRestrictionQuery());
+            new FakeFieldRestrictionQuery(),
+            new FieldVisibilityRuleLoader(
+                new FieldVersionRepository(context), new FieldVisibilityRuleRepository(context)));
     }
 
     private static SaveEntityCustomFieldValuesCommandHandler BuildSaveHandler(

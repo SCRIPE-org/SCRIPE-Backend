@@ -6,6 +6,7 @@ using AstraFlow.Mapper;
 using NSubstitute;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Commands;
+using CustomFields.Application.VisibilityRules;
 using CustomFields.Application.Queries;
 using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Interfaces;
@@ -98,7 +99,8 @@ public sealed class CustomFieldsMalformedIdTests
         var handler = new UpdateCustomFieldCommandHandler(
             repository, fieldDefinitions, fieldVersions, fieldOptions, _realIdEncryption, unitOfWork, currentUser,
             localizer, registry, fieldGroups, Substitute.For<IEntityTypeRegistry>(),
-            Substitute.For<IFieldRestrictionQuery>());
+            Substitute.For<IFieldRestrictionQuery>(),
+            Substitute.For<IFieldVisibilityRuleLoader>());
         var command = new UpdateCustomFieldCommand(MalformedId, "Label", null, null, null, false, null, 0, true);
 
         var act = async () => await handler.Handle(command, CancellationToken.None);

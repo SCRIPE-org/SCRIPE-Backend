@@ -3,6 +3,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Commands;
+using CustomFields.Application.VisibilityRules;
 using CustomFields.Application.Services;
 using CustomFields.Application.ValueTypes;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -122,7 +123,8 @@ public sealed class CustomFieldOptionsOwnershipDriftTests
             registry,
             Substitute.For<IFieldGroupRepository>(),
             Substitute.For<IEntityTypeRegistry>(),
-            Substitute.For<IFieldRestrictionQuery>());
+            Substitute.For<IFieldRestrictionQuery>(),
+            Substitute.For<IFieldVisibilityRuleLoader>());
 
         var command = new UpdateCustomFieldCommand(
             "encrypted-id", "Shirt Size", null, null, null, false, options, 0, true);

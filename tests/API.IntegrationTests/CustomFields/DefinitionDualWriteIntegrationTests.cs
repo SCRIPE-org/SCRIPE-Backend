@@ -4,6 +4,7 @@ using Core.Application.Localization;
 using Core.Infrastructure.Database;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Commands;
+using CustomFields.Application.VisibilityRules;
 using CustomFields.Application.Services;
 using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
@@ -420,7 +421,9 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
             BuildValueTypeHandlerRegistry(),
             new FieldGroupRepository(context),
             new FakeEntityTypeRegistry(),
-            new FakeFieldRestrictionQuery());
+            new FakeFieldRestrictionQuery(),
+            new FieldVisibilityRuleLoader(
+                new FieldVersionRepository(context), new FieldVisibilityRuleRepository(context)));
     }
 
     /// <summary>

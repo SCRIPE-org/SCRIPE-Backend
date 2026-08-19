@@ -100,7 +100,9 @@
       "targetIsAnOperand": "\"{key}\" is used as the condition of another visibility rule, so it cannot be hidden by one. Rules cannot be chained.",
       "tooManyRules": "\"{key}\" already has the maximum of {max} visibility rules.",
       "noPublishedVersion": "\"{key}\" has no published field version yet, so a visibility rule cannot be attached to it. Run the field-definition backfill for this environment first.",
-      "targetUnresolvable": "The field this visibility rule belongs to can no longer be found, so the rule cannot be edited. Delete it instead."
+      "targetUnresolvable": "The field this visibility rule belongs to can no longer be found, so the rule cannot be edited. Delete it instead.",
+      "cannotRequireRuledField": "\"{key}\" is hidden by a visibility rule on some records, so it cannot be made required. Remove the rule first.",
+      "operandStillInUse": "\"{key}\" is used as the condition of a visibility rule on {fields}, so it cannot be deactivated. Remove those rules first."
     }
   }
 }

@@ -4,6 +4,7 @@ using Core.Application.Localization;
 using FluentAssertions;
 using NSubstitute;
 using CustomFields.Application.Commands;
+using CustomFields.Application.VisibilityRules;
 using CustomFields.Application.ValueTypes;
 using Microsoft.Extensions.Logging.Abstractions;
 using CustomFields.Domain.Entities;
@@ -35,6 +36,10 @@ public sealed class UpdateCustomFieldCommandHandlerTests
     private readonly IFieldGroupRepository _fieldGroups = Substitute.For<IFieldGroupRepository>();
     private readonly IEntityTypeRegistry _entityTypes = Substitute.For<IEntityTypeRegistry>();
     private readonly IFieldRestrictionQuery _fieldRestrictions = Substitute.For<IFieldRestrictionQuery>();
+    // Defaults to no rules (NSubstitute yields an empty list), so every pre-existing test in this
+    // file runs in the same no-visibility-rules state it always did.
+    private readonly IFieldVisibilityRuleLoader _visibilityRules =
+        Substitute.For<IFieldVisibilityRuleLoader>();
 
     private readonly UpdateCustomFieldCommandHandler _handler;
 
@@ -51,7 +56,8 @@ public sealed class UpdateCustomFieldCommandHandlerTests
 
         _handler = new UpdateCustomFieldCommandHandler(
             _repository, _fieldDefinitions, _fieldVersions, _fieldOptions, _idEncryption, _unitOfWork, _currentUser, _l, _registry, _fieldGroups,
-            _entityTypes, _fieldRestrictions);
+            _entityTypes, _fieldRestrictions,
+            _visibilityRules);
     }
 
     private static UpdateCustomFieldCommand Command(string? options = null) =>
@@ -1227,4 +1233,121 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         await _fieldRestrictions.DidNotReceiveWithAnyArgs()
             .GetFieldsRestrictedByAnyoneAsync(default!, default);
     }
+
+    // ── Wave 5 row 5.3 reverse guards (rulings R6 direction 2, and R15) ─────────────────────────
+    //
+    // Both directions of an invariant must be guarded or it is bypassable by ordering the edits, which
+    // is what Tier 1's own R6 comment says about its pair. Slice 5 refuses creating a rule that
+    // conflicts with a field's flags; these refuse changing the flags to conflict with a rule.
+
+    private static readonly Guid ReverseFieldId = Guid.Parse("ffffffff-0000-0000-0000-000000000001");
+
+    private Entity ArrangeField(bool isRequired = false, bool isActive = true, string key = "reason")
+    {
+        var field = new Entity
+        {
+            Id = ReverseFieldId, TenantId = _tenantId, EntityTypeKey = "party.person", Key = key,
+            LabelEn = "Reason", ValueType = CustomFieldValueType.Text,
+            IsRequired = isRequired, IsActive = isActive,
+        };
+        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(field.Id);
+        _repository.GetByIdAsync(field.Id, Arg.Any<CancellationToken>()).Returns(field);
+        _repository.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .Returns(new List<Entity> { field });
+        _currentUser.TenantId.Returns(_tenantId);
+        return field;
+    }
+
+    private void ArrangeRules(params (string Target, string Operand)[] rules) =>
+        _visibilityRules.LoadAsync(
+                Arg.Any<IReadOnlyList<Entity>>(),
+                Arg.Any<IReadOnlyDictionary<Guid, FieldVersion>?>(),
+                Arg.Any<CancellationToken>())
+            .Returns(rules.Select(r => new FieldVisibilityRuleInput(
+                r.Target,
+                "{\"version\":1,\"visibleWhen\":{\"fieldKey\":\"" + r.Operand
+                    + "\",\"operator\":\"equals\",\"value\":\"x\"}}",
+                0,
+                Guid.NewGuid())).ToList());
+
+    private UpdateCustomFieldCommand ReverseCommand(bool isRequired, bool isActive) =>
+        new("enc", "Reason", null, null, null, isRequired, null, 0, isActive);
+
+    [Fact]
+    public async Task Handle_ShouldRefuseMakingARuleTargetRequired()
+    {
+        // R6 reverse. A required field a rule can hide is a record the save path demands a value for and
+        // the client cannot supply -- permanently unsavable. Slice 5 refuses the rule-first order; this
+        // is the flag-first order.
+        var field = ArrangeField(isRequired: false);
+        ArrangeRules((Target: "reason", Operand: "status"));
+
+        var result = await _handler.Handle(ReverseCommand(isRequired: true, isActive: true), CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error!.Type.Should().Be(ErrorType.Validation);
+        field.IsRequired.Should().BeFalse();
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldAllowMakingAFieldRequired_WhenNoRuleTargetsIt()
+    {
+        ArrangeField(isRequired: false);
+        ArrangeRules((Target: "other_field", Operand: "status"));
+
+        var result = await _handler.Handle(ReverseCommand(isRequired: true, isActive: true), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldRefuseDeactivatingAFieldUsedAsARuleCondition()
+    {
+        // RULING R15, and this was the gap in the original analysis. Deactivating a field removes it from
+        // the definition set on BOTH paths, so a rule whose operand is deactivated can no longer resolve
+        // a value -- and an unresolvable operand never satisfies a comparison, silently hiding every
+        // field that depends on it. Deactivation is a one-flag, reversible, everyday admin action, far
+        // likelier than deletion, and the tolerant behaviour is invisible until a user reports a missing
+        // field nobody can connect to a checkbox.
+        var field = ArrangeField(key: "status", isActive: true);
+        ArrangeRules((Target: "reason", Operand: "status"));
+
+        var result = await _handler.Handle(
+            ReverseCommand(isRequired: false, isActive: false), CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        field.IsActive.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldAllowDeactivating_WhenNoRuleDependsOnTheField()
+    {
+        ArrangeField(key: "status", isActive: true);
+        ArrangeRules((Target: "reason", Operand: "region"));
+
+        var result = await _handler.Handle(
+            ReverseCommand(isRequired: false, isActive: false), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldNotQueryRules_WhenNeitherFlagMovesDangerously()
+    {
+        // The guard is gated on the flags actually CHANGING in the risky direction, so an ordinary label
+        // edit costs no rule query. Also proves the gate is on the transition rather than the value: a
+        // field that is already required stays editable.
+        ArrangeField(isRequired: true, isActive: true);
+
+        var result = await _handler.Handle(
+            ReverseCommand(isRequired: true, isActive: true), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        await _visibilityRules.DidNotReceive().LoadAsync(
+            Arg.Any<IReadOnlyList<Entity>>(),
+            Arg.Any<IReadOnlyDictionary<Guid, FieldVersion>?>(),
+            Arg.Any<CancellationToken>());
+    }
+
 }
