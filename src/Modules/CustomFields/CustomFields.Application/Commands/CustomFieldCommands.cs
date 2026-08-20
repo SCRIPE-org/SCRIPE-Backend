@@ -43,7 +43,14 @@ public sealed record CreateCustomFieldCommand(
     // Wave 5 follow-up: Arabic labels for the same options, newline-separated and POSITIONALLY
     // ALIGNED with Options. Appended at the tail with a default, the same convention every other
     // additive parameter on this command uses, so no existing positional call site changes.
-    string? OptionsAr = null
+    string? OptionsAr = null,
+    // Wave 6 ruling R10: the classification write path. Appended at the tail with defaults, same
+    // convention every other additive parameter here uses. IsExportable defaults TRUE -- the twin
+    // landing column was hardcoded false, so an exporter honouring it would have found no columns
+    // at all, which is the defect R10 identified. Neither flag is a security boundary: field-level
+    // security and the tenant scope are what keep a value the caller may not read out of an export.
+    FieldSensitivity Sensitivity = FieldSensitivity.None,
+    bool IsExportable = true
 ) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
     public string RequiredFeatureName => "CustomFields.Enabled";
@@ -78,7 +85,14 @@ public sealed record UpdateCustomFieldCommand(
     // Wave 5 follow-up: Arabic labels for the same options, newline-separated and POSITIONALLY
     // ALIGNED with Options. Appended at the tail with a default, the same convention every other
     // additive parameter on this command uses, so no existing positional call site changes.
-    string? OptionsAr = null
+    string? OptionsAr = null,
+    // Wave 6 ruling R10: the classification write path. Appended at the tail with defaults, same
+    // convention every other additive parameter here uses. IsExportable defaults TRUE -- the twin
+    // landing column was hardcoded false, so an exporter honouring it would have found no columns
+    // at all, which is the defect R10 identified. Neither flag is a security boundary: field-level
+    // security and the tenant scope are what keep a value the caller may not read out of an export.
+    FieldSensitivity Sensitivity = FieldSensitivity.None,
+    bool IsExportable = true
 ) : ICommand, IInvalidatesCache, IRequireFeature
 {
     public string RequiredFeatureName => "CustomFields.Enabled";

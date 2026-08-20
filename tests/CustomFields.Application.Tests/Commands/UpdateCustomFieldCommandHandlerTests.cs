@@ -1350,4 +1350,105 @@ public sealed class UpdateCustomFieldCommandHandlerTests
             Arg.Any<CancellationToken>());
     }
 
+
+    // -- Wave 6 ruling R10: the classification write path ---------------------------------------
+
+    private static UpdateCustomFieldCommand ClassificationCommand(
+        string encryptedId, FieldSensitivity sensitivity, bool isExportable) =>
+        new(encryptedId, "Label", null, null, null, false, null, 0, true,
+            Sensitivity: sensitivity, IsExportable: isExportable);
+
+    [Fact]
+    public async Task Handle_ShouldPersistTheRequestedClassificationOnTheLiveRow()
+    {
+        var id = Guid.NewGuid();
+        var entity = new Entity
+        {
+            Id = id,
+            TenantId = _tenantId,
+            EntityTypeKey = "party.person",
+            Key = "medical_note",
+            ValueType = CustomFieldValueType.Text,
+            Sensitivity = FieldSensitivity.None,
+            IsExportable = true,
+        };
+        _idEncryption.TryDecrypt("enc").Returns(id);
+        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(entity);
+        _currentUser.TenantId.Returns(_tenantId);
+
+        var result = await _handler.Handle(
+            ClassificationCommand("enc", FieldSensitivity.Restricted, false), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        entity.Sensitivity.Should().Be(FieldSensitivity.Restricted);
+        entity.IsExportable.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldMirrorTheClassificationOntoTheTwin()
+    {
+        // A classification that applied only to the live row would make the exporter's answer depend
+        // on which of the two tables it happened to read -- and the twin is the one the definition
+        // model is migrating toward.
+        var id = Guid.NewGuid();
+        var entity = new Entity
+        {
+            Id = id,
+            TenantId = _tenantId,
+            EntityTypeKey = "party.person",
+            Key = "medical_note",
+            ValueType = CustomFieldValueType.Text,
+        };
+        var twin = new FieldDefinition
+        {
+            Id = id,
+            TenantId = _tenantId,
+            EntityTypeKey = "party.person",
+            StableKey = "medical_note",
+            LabelEn = "Medical note",
+            Sensitivity = FieldSensitivity.None,
+            IsExportable = true,
+        };
+        _idEncryption.TryDecrypt("enc").Returns(id);
+        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(entity);
+        _fieldDefinitions.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(twin);
+        _currentUser.TenantId.Returns(_tenantId);
+
+        var result = await _handler.Handle(
+            ClassificationCommand("enc", FieldSensitivity.Confidential, false), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        twin.Sensitivity.Should().Be(FieldSensitivity.Confidential);
+        twin.IsExportable.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReplaceTheClassification_NotMergeIt()
+    {
+        // Full-replace semantics, like every other property on this command. Asserted in the
+        // direction that loses information: a field an admin had marked Restricted and
+        // non-exportable must come back to None/true when the request says so, or an edit form
+        // could never undo a classification.
+        var id = Guid.NewGuid();
+        var entity = new Entity
+        {
+            Id = id,
+            TenantId = _tenantId,
+            EntityTypeKey = "party.person",
+            Key = "medical_note",
+            ValueType = CustomFieldValueType.Text,
+            Sensitivity = FieldSensitivity.Restricted,
+            IsExportable = false,
+        };
+        _idEncryption.TryDecrypt("enc").Returns(id);
+        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(entity);
+        _currentUser.TenantId.Returns(_tenantId);
+
+        await _handler.Handle(
+            ClassificationCommand("enc", FieldSensitivity.None, true), CancellationToken.None);
+
+        entity.Sensitivity.Should().Be(FieldSensitivity.None);
+        entity.IsExportable.Should().BeTrue();
+    }
+
 }

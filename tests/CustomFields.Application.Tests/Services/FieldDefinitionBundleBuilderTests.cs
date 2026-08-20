@@ -220,4 +220,56 @@ public sealed class FieldDefinitionBundleBuilderTests
         bundle.Options[1].LabelAr.Should().Be("متوسط");
     }
 
+
+    // -- Wave 6 ruling R10: classification copied from the source, not hardcoded ----------------
+    //
+    // These two columns were pinned to false/None here with nothing able to set them, which meant
+    // an exporter honouring IsExportable would have found ZERO exportable columns. That is the
+    // whole defect R10 identified, so the copy is pinned rather than assumed.
+
+    [Fact]
+    public void Build_ShouldCopyIsExportableFromTheSource()
+    {
+        var field = Field(CustomFieldValueType.Text);
+        field.IsExportable = false;
+
+        _builder.Build(field).Definition.IsExportable.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Build_ShouldCopyIsExportableTrueFromTheSource()
+    {
+        // The default, and the one that matters: hardcoding false here is what made the exporter
+        // emit nothing, and a test asserting only the false case would pass with it hardcoded.
+        var field = Field(CustomFieldValueType.Text);
+        field.IsExportable = true;
+
+        _builder.Build(field).Definition.IsExportable.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(FieldSensitivity.None)]
+    [InlineData(FieldSensitivity.Internal)]
+    [InlineData(FieldSensitivity.Confidential)]
+    [InlineData(FieldSensitivity.Restricted)]
+    public void Build_ShouldCopyEverySensitivityLevelFromTheSource(FieldSensitivity level)
+    {
+        // Every level, not just one: a mutation pinning this to a single constant passes a
+        // single-value test.
+        var field = Field(CustomFieldValueType.Text);
+        field.Sensitivity = level;
+
+        _builder.Build(field).Definition.Sensitivity.Should().Be(level);
+    }
+
+    [Fact]
+    public void Build_ShouldStillHardcodeIsSearchableFalse()
+    {
+        // Deliberately NOT wired to a source column. Nothing reads IsSearchable -- its only consumer
+        // would be row 6.1's projection, which is blocked on the cross-module query contract. Adding
+        // a write path for a flag no code reads would create exactly the inert column R10 catalogued
+        // four of, so this pins the decision rather than leaving it to look like an oversight.
+        _builder.Build(Field(CustomFieldValueType.Text)).Definition.IsSearchable.Should().BeFalse();
+    }
+
 }

@@ -46,6 +46,19 @@ public class CustomFieldConfiguration : IEntityTypeConfiguration<CustomField>
         builder.Property(e => e.OptionsAr)
             .HasMaxLength(4000);
 
+        // Wave 6 ruling R10: the classification write path. Both are mapped explicitly rather than
+        // left to convention so the defaults are visible at the schema level -- IsExportable defaults
+        // TRUE (see the entity's own doc comment for why false would reproduce the very defect R10
+        // found), Sensitivity defaults to None. Stored as the enum's int, matching how the twin
+        // landing column on FieldDefinition already stores it.
+        builder.Property(e => e.Sensitivity)
+            .IsRequired()
+            .HasDefaultValue(CustomFields.Domain.Enums.FieldSensitivity.None);
+
+        builder.Property(e => e.IsExportable)
+            .IsRequired()
+            .HasDefaultValue(true);
+
         // Wave 2 Step 2.5 (ruling D1): a narrow nullable column pair on the still-live
         // CustomField table, mirroring how Options already works for Select. Deliberately
         // NOT mirrored onto FieldDefinition/FieldVersion -- ConfigJson is forbidden by D1,

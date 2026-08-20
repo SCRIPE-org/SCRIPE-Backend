@@ -130,6 +130,12 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
                         .HasColumnType("bit")
                         .HasColumnName("IsDeleted");
 
+                    b.Property<bool>("IsExportable")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true)
+                        .HasColumnName("IsExportable");
+
                     b.Property<bool>("IsRequired")
                         .HasColumnType("bit")
                         .HasColumnName("IsRequired");
@@ -183,6 +189,12 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)")
                         .HasColumnName("PlaceholderEn");
+
+                    b.Property<int>("Sensitivity")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0)
+                        .HasColumnName("Sensitivity");
 
                     b.Property<int>("SortOrder")
                         .HasColumnType("int")

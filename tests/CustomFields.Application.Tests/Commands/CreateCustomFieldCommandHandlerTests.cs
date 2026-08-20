@@ -594,4 +594,70 @@ public sealed class CreateCustomFieldCommandHandlerTests
         captured!.OptionsAr.Should().BeNull();
     }
 
+
+    // -- Wave 6 ruling R10: the classification write path ---------------------------------------
+
+    /// <summary>
+    /// The arrangement every other test in this file performs inline, plus the capture of the entity
+    /// actually handed to the repository.
+    /// </summary>
+    private async Task<Entity> CreateAndCaptureAsync(CreateCustomFieldCommand command)
+    {
+        _entityTypes.IsRegistered(command.EntityTypeKey).Returns(true);
+        _repository.KeyExistsAsync(
+                command.EntityTypeKey, command.Key, null, Arg.Any<CancellationToken>())
+            .Returns(false);
+        _currentUser.TenantId.Returns(Guid.NewGuid());
+        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+        result.IsFailure.Should().BeFalse(
+            "the arrangement must reach AddAsync, or the capture below asserts nothing");
+
+        return (Entity)_repository
+            .ReceivedCalls()
+            .Where(c => c.GetMethodInfo().Name == nameof(ICustomFieldRepository.AddAsync))
+            .Select(c => c.GetArguments()[0]!)
+            .Single();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldPersistTheRequestedClassification()
+    {
+        var captured = await CreateAndCaptureAsync(new CreateCustomFieldCommand(
+            "party.person", "medical_note", "Medical note", null, null, null,
+            CustomFieldValueType.Text, false, null, 0,
+            Sensitivity: FieldSensitivity.Restricted, IsExportable: false));
+
+        captured.Sensitivity.Should().Be(FieldSensitivity.Restricted);
+        captured.IsExportable.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldDefaultToExportableAndUnclassified_WhenTheClientSendsNeither()
+    {
+        // The default is load-bearing: the FieldDefinition twin column was hardcoded false, which is
+        // why an exporter honouring it would have emitted zero columns.
+        var captured = await CreateAndCaptureAsync(new CreateCustomFieldCommand(
+            "party.person", "shirt_size", "Shirt size", null, null, null,
+            CustomFieldValueType.Text, false, null, 0));
+
+        captured.IsExportable.Should().BeTrue();
+        captured.Sensitivity.Should().Be(FieldSensitivity.None);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldClassifyEveryValueType_NotJustOptionOwningOnes()
+    {
+        // Unlike Options, classification is not gated on value-type ownership -- a Boolean can be
+        // Restricted just as a Text can. Gating it would silently discard the setting for most types.
+        var captured = await CreateAndCaptureAsync(new CreateCustomFieldCommand(
+            "party.person", "is_minor", "Is minor", null, null, null,
+            CustomFieldValueType.Boolean, false, null, 0,
+            Sensitivity: FieldSensitivity.Confidential, IsExportable: false));
+
+        captured.Sensitivity.Should().Be(FieldSensitivity.Confidential);
+        captured.IsExportable.Should().BeFalse();
+    }
+
 }

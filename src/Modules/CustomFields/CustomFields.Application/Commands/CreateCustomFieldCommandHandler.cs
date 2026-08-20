@@ -267,6 +267,12 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
             ValidatorParam = string.IsNullOrWhiteSpace(request.ValidatorParam) ? null : request.ValidatorParam,
             SortOrder = request.SortOrder,
             IsActive = true,
+            // Wave 6 ruling R10: the classification write path. Both are copied through to the
+            // FieldDefinition twin by the bundle builder below, which used to hardcode them --
+            // IsExportable to false, which would have made an exporter honouring it emit zero
+            // columns. Not gated on anything: classification applies to every value type.
+            Sensitivity = request.Sensitivity,
+            IsExportable = request.IsExportable,
             // The bundle builder copies this into FieldVersion.PublishedAtUtc below, and it
             // must read a real timestamp: HandleAuditableEntities (BaseDbContext) only stamps
             // CreatedAt for EntityState.Added entities inside SaveChangesAsync, which runs

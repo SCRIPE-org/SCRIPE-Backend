@@ -43,5 +43,19 @@ public sealed record CustomFieldResponse(
     // through a form that doesn't yet manage groups would silently clear the
     // assignment. Not carried on CustomFieldListResponse, same "form-population-only"
     // precedent ValidatorKind/ValidatorParam already established there (R3).
-    string? FieldGroupId = null
+    string? FieldGroupId = null,
+    /// <summary>
+    /// Data classification (Wave 6 ruling R10). Returned for the same full-replace reason
+    /// <c>FieldGroupId</c> is: <c>UpdateCustomFieldCommand</c> replaces every property, so an edit
+    /// form that cannot read the current value back would silently reset it to <c>None</c> on any
+    /// unrelated save.
+    /// </summary>
+    FieldSensitivity Sensitivity = FieldSensitivity.None,
+    /// <summary>
+    /// Whether this field appears in exports (capability C08). Same full-replace reasoning as
+    /// <c>Sensitivity</c> — and here the silent reset would be worse, because the default is
+    /// <c>true</c>: a form that could not read this back would silently re-enable export on a field
+    /// an admin had deliberately excluded.
+    /// </summary>
+    bool IsExportable = true
 );

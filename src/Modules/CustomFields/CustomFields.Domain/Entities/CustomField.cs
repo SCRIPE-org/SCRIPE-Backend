@@ -76,5 +76,45 @@ public class CustomField : AuditableEntity<Guid>, ITenantAwareEntity
     public string? ValidatorParam { get; set; }
 
     public int SortOrder { get; set; }
+    /// <summary>
+    /// Data classification for this field's values (Wave 6 row 6.3/6.4, ruling R10).
+    ///
+    /// <para>
+    /// A CURATION AND DISCLOSURE-CONTROL label, not the access-control mechanism. Field-level
+    /// security -- the per-role/group restricted-field set resolved by
+    /// <c>ICustomFieldRestrictionResolver</c> -- is what actually decides who may read a value.
+    /// Sensitivity says how the value should be TREATED once someone may read it: whether an export
+    /// marks it, whether a bulk download is expected to carry it.
+    /// </para>
+    ///
+    /// <para>
+    /// The twin column on <c>FieldDefinition</c> shipped in Wave 1 as a landing column and was
+    /// hardcoded to <c>None</c> by the bundle builder, settable through no DTO. This is the source
+    /// column that finally makes it writable.
+    /// </para>
+    /// </summary>
+    public FieldSensitivity Sensitivity { get; set; } = FieldSensitivity.None;
+
+    /// <summary>
+    /// Whether this field appears in exports (design spec capability C08; Wave 6 ruling R10).
+    ///
+    /// <para>
+    /// <b>Defaults to true, and that default is deliberate.</b> The twin landing column on
+    /// <c>FieldDefinition</c> was hardcoded <c>false</c>, which meant an exporter honouring it would
+    /// have exported ZERO columns -- the defect ruling R10 identified. Defaulting to false here would
+    /// reproduce it exactly, and would make an admin tick a box per field before an export produced
+    /// anything.
+    /// </para>
+    ///
+    /// <para>
+    /// <b>This is not a security boundary and must never be used as one.</b> Turning it off is
+    /// curation -- "this field is noise in a spreadsheet" -- not authorization. What keeps a value out
+    /// of an export the caller may not see is field-level security and the tenant scope, both applied
+    /// independently of this flag. An implementer who treats a false here as "protected" has
+    /// misplaced the control.
+    /// </para>
+    /// </summary>
+    public bool IsExportable { get; set; } = true;
+
     // IsActive is inherited from Entity<Guid> (defaults to true); do not redeclare (would shadow the base).
 }

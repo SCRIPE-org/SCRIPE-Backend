@@ -54,7 +54,16 @@ public sealed class CustomFieldMappingRule : IDeclaredObjectMappingRule
                 entity.CreatedAt,
                 entity.ModifiedAt,
                 entity.ValidatorKind,
-                entity.ValidatorParam);
+                entity.ValidatorParam,
+                // FieldGroupId is deliberately skipped here and patched in by
+                // GetCustomFieldByIdQueryHandler: it lives on the FieldDefinition twin, and this
+                // rule only ever sees the CustomField entity. Named explicitly so the two below do
+                // not look like the same case -- they DO live on this entity, and defaulting them
+                // would return Sensitivity=None and IsExportable=true for every field regardless of
+                // what is stored, which an edit form would then write back as truth.
+                FieldGroupId: null,
+                Sensitivity: entity.Sensitivity,
+                IsExportable: entity.IsExportable);
         }
 
         if (destinationType == typeof(CustomFieldListResponse))

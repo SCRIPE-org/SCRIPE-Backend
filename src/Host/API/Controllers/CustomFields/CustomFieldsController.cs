@@ -110,7 +110,15 @@ public class CustomFieldsController : ControllerBase
         request.IsGlobal,
         request.ValidatorKind,
         request.ValidatorParam,
-        request.FieldGroupId
+        request.FieldGroupId,
+        // OptionsAr was added to the request DTO and the command in the Wave 5 bilingual-options
+        // change but never forwarded here, so Arabic option labels were silently dropped. The
+        // trailing-optional-parameter convention is what hid it: adding the parameter compiled
+        // everywhere, so nothing pointed at this call site. CustomFieldsControllerMappingTests now
+        // pins every request property against its command counterpart by reflection.
+        request.OptionsAr,
+        request.Sensitivity,
+        request.IsExportable
         );
 
         var result = await _mediator.Send(command, ct);
@@ -146,7 +154,11 @@ public class CustomFieldsController : ControllerBase
         request.IsActive ?? true,
         request.ValidatorKind,
         request.ValidatorParam,
-        request.FieldGroupId
+        request.FieldGroupId,
+        // Same dropped-parameter bug as the create path above; same fix.
+        request.OptionsAr,
+        request.Sensitivity,
+        request.IsExportable
         );
 
         var result = await _mediator.Send(command, ct);

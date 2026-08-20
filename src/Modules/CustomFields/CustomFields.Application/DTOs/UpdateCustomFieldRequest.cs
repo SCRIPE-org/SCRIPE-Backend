@@ -29,5 +29,26 @@ public sealed record UpdateCustomFieldRequest(
     /// Arabic labels for the same options, newline-separated and positionally aligned with
     /// <c>Options</c>. Optional and may be shorter — an untranslated option falls back to English.
     /// </summary>
-    [MaxLength(4000)] string? OptionsAr = null
+    [MaxLength(4000)] string? OptionsAr = null,
+    /// <summary>
+    /// Data classification for this field's values (Wave 6 ruling R10).
+    ///
+    /// <para>
+    /// A curation and disclosure-control label, NOT the access-control mechanism -- field-level
+    /// security is what decides who may read a value. See <c>CustomField.Sensitivity</c>.
+    /// </para>
+    /// </summary>
+    FieldSensitivity Sensitivity = FieldSensitivity.None,
+    /// <summary>
+    /// Whether this field appears in exports (capability C08). Defaults to <b>true</b>: the twin
+    /// landing column was hardcoded false, which meant an exporter honouring it would have exported
+    /// zero columns.
+    ///
+    /// <para>
+    /// Not a security boundary. Turning it off is curation, not authorization -- what keeps a value
+    /// out of an export the caller may not see is field-level security and the tenant scope, applied
+    /// independently of this flag.
+    /// </para>
+    /// </summary>
+    bool IsExportable = true
 );

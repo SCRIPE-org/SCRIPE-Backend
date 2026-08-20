@@ -270,6 +270,11 @@ public sealed class UpdateCustomFieldCommandHandler : IRequestHandler<UpdateCust
         entity.ValidatorKind = request.ValidatorKind;
         entity.ValidatorParam = string.IsNullOrWhiteSpace(request.ValidatorParam) ? null : request.ValidatorParam;
         entity.SortOrder = request.SortOrder;
+        // Wave 6 ruling R10. Mirrored onto the twin in the block below, like every other definition
+        // property -- a classification that applied only to the live row and not to its twin would
+        // make the exporter's answer depend on which table it happened to read.
+        entity.Sensitivity = request.Sensitivity;
+        entity.IsExportable = request.IsExportable;
         entity.IsActive = request.IsActive;
 
         // Wave 1 Step 1.5 Part A (D25): mirror every edit above into the
@@ -285,6 +290,8 @@ public sealed class UpdateCustomFieldCommandHandler : IRequestHandler<UpdateCust
             twin.IsRequired = entity.IsRequired;
             twin.SortOrder = entity.SortOrder;
             twin.IsActive = entity.IsActive; // D27: own column, never mapped onto Status
+            twin.Sensitivity = entity.Sensitivity;
+            twin.IsExportable = entity.IsExportable;
             // Wave 5 row 5.2: full-replace semantics, same as every other field in this
             // mirror block -- a request with no FieldGroupId clears the assignment
             // (resolvedFieldGroupId is null), it does not leave the existing one alone.

@@ -130,6 +130,12 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("IS_DELETED");
 
+                    b.Property<bool>("IsExportable")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(1)")
+                        .HasDefaultValue(true)
+                        .HasColumnName("IS_EXPORTABLE");
+
                     b.Property<bool>("IsRequired")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("IS_REQUIRED");
@@ -183,6 +189,12 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                         .HasMaxLength(200)
                         .HasColumnType("VARCHAR2(200)")
                         .HasColumnName("PLACEHOLDER_EN");
+
+                    b.Property<int>("Sensitivity")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(10)")
+                        .HasDefaultValue(0)
+                        .HasColumnName("SENSITIVITY");
 
                     b.Property<int>("SortOrder")
                         .HasColumnType("NUMBER(10)")

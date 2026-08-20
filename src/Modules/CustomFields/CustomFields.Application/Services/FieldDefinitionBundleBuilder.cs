@@ -65,9 +65,17 @@ public sealed class FieldDefinitionBundleBuilder : IFieldDefinitionBundleBuilder
             LabelAr = source.LabelAr,
             IsRequired = source.IsRequired,
             IsActive = source.IsActive,
+            // Wave 6 ruling R10: copied from the source, not hardcoded. These two were landing
+            // columns pinned to false/None with nothing able to set them, which meant an exporter
+            // honouring IsExportable would export ZERO columns. IsSearchable stays hardcoded
+            // deliberately -- see this method's own note below.
+            IsExportable = source.IsExportable,
+            Sensitivity = source.Sensitivity,
+            // Still hardcoded, and deliberately so: nothing reads IsSearchable. Its only consumer
+            // would be row 6.1's projection, which is blocked on the cross-module query contract.
+            // Adding a write path for a flag no code reads would create exactly the inert column
+            // ruling R10 catalogued four of.
             IsSearchable = false,
-            IsExportable = false,
-            Sensitivity = FieldSensitivity.None,
             SortOrder = source.SortOrder,
             FieldGroupId = null,
             Status = FieldDefinitionStatus.Published,
