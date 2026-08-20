@@ -2,6 +2,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
+using Core.Application.Features.Html;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Microsoft.Extensions.Logging;
@@ -152,11 +153,11 @@ public sealed class SendBulkEmailCommandHandler
         }
 
         // Sanitize HTML
-        body = EmailHtmlSanitizer.Sanitize(body);
+        body = HtmlAllowlistSanitizer.SanitizeEmail(body);
 
         if (!string.IsNullOrWhiteSpace(request.SignatureHtml))
         {
-            var sanitizedSignature = EmailHtmlSanitizer.Sanitize(request.SignatureHtml);
+            var sanitizedSignature = HtmlAllowlistSanitizer.SanitizeEmail(request.SignatureHtml);
             body +=
                 $"<div style='margin-top:24px;border-top:1px solid #e2e8f0;padding-top:16px'>{sanitizedSignature}</div>";
         }

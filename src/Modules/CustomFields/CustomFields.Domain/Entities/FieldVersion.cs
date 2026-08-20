@@ -12,9 +12,13 @@ namespace CustomFields.Domain.Entities;
 /// SCRIPE_Ultimate_Master_Blueprint.md Appendix A.12's FieldVersion contract
 /// and copies the "mutable parent + immutable versioned children, exactly
 /// one Published at a time" shape already proven in this codebase by
-/// Entitlements.Domain.Entities.TenantPlan / TenantPlanVersion. This wave
-/// (design spec §8, Step 1.1 Expand) creates this table only -- nothing
-/// reads or writes it yet.
+/// Entitlements.Domain.Entities.TenantPlan / TenantPlanVersion.
+///
+/// STATUS (corrected 2026-08-20): this table is LIVE. The original comment
+/// here said "nothing reads or writes it yet", which was true when the
+/// Expand migration shipped and has been stale since. Versions are created
+/// and read by the create/update handlers, the visibility-rule loader, the
+/// value save path and the schema export.
 /// </summary>
 public class FieldVersion : AuditableEntity<Guid>, ITenantAwareEntity
 {

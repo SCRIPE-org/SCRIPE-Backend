@@ -28,6 +28,9 @@
     <PackageReference Include="FluentValidation" Version="12.0.0" />
     <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="12.0.0" />
     <PackageReference Include="Scriban" Version="7.2.5" />
+    <!-- Allowlist HTML sanitizer (AngleSharp-backed). Replaces the regex denylist that used to
+         guard email bodies. See HtmlAllowlistSanitizer for why a denylist is the wrong shape. -->
+    <PackageReference Include="HtmlSanitizer" Version="9.2.995" />
   </ItemGroup>
 
 </Project>
