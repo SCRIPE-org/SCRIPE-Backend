@@ -152,6 +152,17 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 RequiredModule: "CustomFields"
             ),
 
+            new(
+                Resource: "custom-fields",
+                Action: "export",
+                DescriptionEn: "Export custom-field DEFINITIONS as a spreadsheet -- what fields exist, of what type, with what configuration. Does not include stored values. Fields the caller is restricted from seeing are omitted from the file.",
+                DescriptionAr: "تصدير تعريفات الحقول المخصصة كملف Excel -- ما هي الحقول الموجودة وأنواعها وإعداداتها. لا يشمل القيم المخزّنة. الحقول المقيّدة للمتصل مُستبعدة من الملف.",
+                NameEn: "Export CustomField Definitions",
+                NameAr: "تصدير تعريفات الحقول المخصصة",
+                Category: "CustomFields Management",
+                RequiredModule: "CustomFields"
+            ),
+
             // ── Field Group Management (Wave 5 row 5.2) ──
             new(
                 Resource: "custom-field-groups",

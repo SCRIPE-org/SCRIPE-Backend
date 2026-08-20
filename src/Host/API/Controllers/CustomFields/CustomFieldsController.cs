@@ -196,6 +196,36 @@ public class CustomFieldsController : ControllerBase
     }
 
     /// <summary>
+    /// Exports custom-field DEFINITIONS as an XLSX workbook (Wave 6 row 6.4).
+    ///
+    /// <para>
+    /// Definitions only -- what fields exist, of what type, with what configuration. Stored VALUES are
+    /// not included; that export is blocked on the per-record read-authorization prerequisite.
+    /// </para>
+    ///
+    /// <para>
+    /// Fields the caller is restricted from seeing are omitted from the file. That filtering happens
+    /// in the handler on purpose: the response-projection middleware only rewrites JSON bodies, so no
+    /// file response in this product receives field-level security from it.
+    /// </para>
+    /// </summary>
+    [HttpGet("export")]
+    [PermissionRequired("custom-fields.export")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> ExportCustomFieldDefinitions(
+        [FromQuery] string? entityTypeKey = null,
+        CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(
+            new ExportCustomFieldDefinitionsQuery(entityTypeKey), ct);
+
+        return result.IsSuccess
+            ? File(result.Value.Data, result.Value.ContentType, result.Value.FileName)
+            : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
     /// How much data one custom field is carrying, and what deleting it would cost
     /// (Wave 6 row 6.3).
     ///

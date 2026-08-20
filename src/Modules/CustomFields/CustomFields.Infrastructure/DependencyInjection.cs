@@ -103,6 +103,12 @@ public static class DependencyInjection
         services.AddSingleton<IModuleMenuProvider, CustomFieldsMenuProvider>();
         services.AddSingleton<IModuleFeatureProvider, CustomFieldsFeatureProvider>();
 
+        // Wave 6 row 6.4. Scoped rather than Singleton only for consistency with its neighbours --
+        // the writer is stateless and holds no dependencies. It lives in Infrastructure because
+        // ClosedXML is an infrastructure concern; the Application layer sees only the interface.
+        services.AddScoped<CustomFields.Application.Abstractions.ICustomFieldDefinitionExportService,
+            Services.CustomFieldDefinitionExportService>();
+
         // Finding F-5: CustomFields registered NO DSR participant, so a data-subject access request
         // returned nothing from custom fields and an erasure request left every value row intact --
         // while the DSR machinery reported success. DsrModuleExecution is keyed by module name, so
