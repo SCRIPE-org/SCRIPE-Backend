@@ -170,4 +170,42 @@ public class CustomFieldsController : ControllerBase
 
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
+
+    /// <summary>
+    /// The change history of one custom field: who created, edited, deactivated, deleted or restored
+    /// the definition, its versions, its options and its visibility rules (Wave 6 row 6.6).
+    ///
+    /// <para>
+    /// A soft-deleted field still answers here — "who deleted this?" is the question this endpoint
+    /// most exists for, so unlike every other route on this controller a deleted definition is not a
+    /// 404.
+    /// </para>
+    ///
+    /// <para>
+    /// Values are never included. The history covers definitions only; a custom field's stored
+    /// values are read through the values endpoints, under their own field-restriction and
+    /// visibility-rule checks.
+    /// </para>
+    ///
+    /// <para>
+    /// Returns 403 for a platform-owned field unless the caller is a platform Super Admin, and 500
+    /// with <c>SYSTEM_MODULE_DEPENDENCY_UNAVAILABLE</c> when this service is deployed without the
+    /// module that hosts the audit store — in which case no history was captured either.
+    /// </para>
+    /// </summary>
+    [HttpGet("{id}/history")]
+    [PermissionRequired("custom-fields.view-history")]
+    [ProducesResponseType(typeof(FieldHistoryResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetCustomFieldHistory(
+        string id,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 25,
+        CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(new GetFieldHistoryQuery(id, page, pageSize), ct);
+
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
 }

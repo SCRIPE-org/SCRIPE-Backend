@@ -52,4 +52,33 @@ public interface IFieldVisibilityRuleRepository : IRepository<FieldVisibilityRul
     Task<IReadOnlyList<FieldVisibilityRule>> GetByVersionIdAsync(
         Guid fieldVersionId,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Ids of every visibility rule targeting the given versions, including soft-deleted ones
+    /// (Wave 6 row 6.6).
+    ///
+    /// <para>
+    /// Ids only, and soft-deleted rows INCLUDED — a change history has to be able to show the row
+    /// that was removed, which is exactly the row every base-repository helper filters out. Nothing
+    /// but the ids is needed: the audit trail already holds what changed, so materialising the
+    /// entities would be wasted work.
+    /// </para>
+    ///
+    /// <para>
+    /// The tenant query filter is deliberately LEFT ON, unlike the sibling
+    /// <c>GetByVersionIdsAsync</c>/<c>GetByDefinitionIdsAsync</c> reads that call
+    /// <c>AsNoTrackingIgnoreFilters()</c>. Those serve platform-wide backfills; this serves a
+    /// caller-supplied id on a read path.
+    /// </para>
+    ///
+    /// <para>
+    /// This is the one descendant type that IS soft-deleted in normal operation —
+    /// <c>DeleteFieldVisibilityRuleCommandHandler</c> sets the flags rather than removing the row —
+    /// so without this method "who removed the rule that was hiding this field?" has no answer.
+    /// </para>
+    /// </summary>
+    Task<IReadOnlyList<Guid>> GetIdsByVersionIdsIncludingDeletedAsync(
+        IReadOnlyCollection<Guid> fieldVersionIds,
+        CancellationToken ct = default);
+
 }

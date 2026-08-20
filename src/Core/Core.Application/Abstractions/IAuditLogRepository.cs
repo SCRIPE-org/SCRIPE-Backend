@@ -166,6 +166,33 @@ public sealed class AuditLogFilter
     public string? EventType { get; init; }
     public string? Username { get; init; }
     public string? EntityType { get; init; }
+
+    /// <summary>
+    /// Restricts results to these entity types. Use instead of <see cref="EntityType"/> when one
+    /// logical record's history spans several entity types -- a custom-field definition, for
+    /// instance, is audited across CustomField, FieldDefinition, FieldVersion and FieldOption rows.
+    /// Applied in addition to <see cref="EntityType"/>, not instead of it, so both may be set.
+    /// An EMPTY list is treated as "match nothing", not as "no filter" -- a caller that resolved a
+    /// set and found it empty must not silently receive every row.
+    /// </summary>
+    public IReadOnlyList<string>? EntityTypes { get; init; }
+
+    /// <summary>
+    /// Restricts results to these entity ids.
+    ///
+    /// <para>
+    /// <c>AuditLog.EntityId</c> is a plain <c>Guid.ToString()</c> -- see
+    /// <c>AuditableEntityInterceptor.GetEntityId</c>, which reflects the Id property and calls
+    /// <c>ToString()</c> with no encryption. The column's own doc comment claims an "encrypted
+    /// format"; that comment is wrong, and an implementer who believes it will conclude this filter
+    /// is impossible. Ids are compared as strings for exactly that reason: the column is a string,
+    /// and casting it in SQL would defeat any index on it.
+    /// </para>
+    ///
+    /// An EMPTY list is treated as "match nothing", for the same reason as
+    /// <see cref="EntityTypes"/>.
+    /// </summary>
+    public IReadOnlyList<string>? EntityIds { get; init; }
     public string? Search { get; init; }
     public string? CorrelationId { get; init; }
     public DateTime? DateFrom { get; init; }

@@ -130,6 +130,17 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 PlatformOnly: true
             ),
 
+            new(
+                Resource: "custom-fields",
+                Action: "view-history",
+                DescriptionEn: "View a custom field's change history -- who created, edited, deactivated or deleted the definition and its options. Scoped: the tenants whose changes are visible follow this permission's own data scope. Platform-owned fields are Super Admin only.",
+                DescriptionAr: "عرض سجل تغييرات الحقل المخصص -- من أنشأ التعريف وخياراته أو عدّلها أو أوقفها أو حذفها. مُحدَّد النطاق: تتبع المؤسسات التي تظهر تغييراتها نطاق بيانات هذا الإذن. الحقول المملوكة للمنصة متاحة لمشرف المنصة الخارق فقط.",
+                NameEn: "View CustomField History",
+                NameAr: "عرض سجل تغييرات الحقل المخصص",
+                Category: "CustomFields Management",
+                RequiredModule: "CustomFields"
+            ),
+
             // ── Field Group Management (Wave 5 row 5.2) ──
             new(
                 Resource: "custom-field-groups",

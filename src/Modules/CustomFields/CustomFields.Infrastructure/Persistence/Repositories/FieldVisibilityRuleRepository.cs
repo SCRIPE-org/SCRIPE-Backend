@@ -53,4 +53,22 @@ public class FieldVisibilityRuleRepository
             .ThenBy(r => r.Id)
             .ToListAsync(ct);
     }
+
+    public async Task<IReadOnlyList<Guid>> GetIdsByVersionIdsIncludingDeletedAsync(
+        IReadOnlyCollection<Guid> fieldVersionIds, CancellationToken ct = default)
+    {
+        if (fieldVersionIds.Count == 0)
+        {
+            return Array.Empty<Guid>();
+        }
+
+        // DbSet directly: every base helper appends !IsDeleted, which is what this skips.
+        // IgnoreQueryFilters is NOT called, so the tenant filter still applies -- the same R2c
+        // reasoning that keeps GetByVersionIdsAsync off AsNoTrackingIgnoreFilters().
+        return await DbSet.AsNoTracking()
+            .Where(r => fieldVersionIds.Contains(r.FieldVersionId))
+            .Select(r => r.Id)
+            .ToListAsync(ct);
+    }
+
 }

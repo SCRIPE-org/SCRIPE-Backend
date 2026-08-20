@@ -116,4 +116,13 @@ public class CustomFieldRepository : Repository<Entity, Guid>, ICustomFieldRepos
             .Select(e => e.Id)
             .ToListAsync(ct);
     }
+
+    public async Task<Entity?> GetByIdIncludingDeletedAsync(
+        Guid id, CancellationToken ct = default)
+    {
+        // DbSet directly, NOT AsNoTracking() -- that helper appends its own !IsDeleted exclusion,
+        // which is precisely what this method exists to skip. IgnoreQueryFilters is NOT called, so
+        // the tenant filter still applies.
+        return await DbSet.AsNoTracking().FirstOrDefaultAsync(e => e.Id == id, ct);
+    }
 }

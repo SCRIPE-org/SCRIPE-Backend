@@ -63,4 +63,24 @@ public interface ICustomFieldRepository : IRepository<Entity, Guid>
     /// delete-twin dual-write shipped.
     /// </summary>
     Task<IReadOnlyList<Guid>> GetAllDeletedIdsIgnoringTenantAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// One definition by id INCLUDING a soft-deleted one, still tenant-scoped (Wave 6 row 6.6).
+    ///
+    /// <para>
+    /// Every helper on the base repository — <c>GetByIdAsync</c> included — filters
+    /// <c>!IsDeleted</c>, so a soft-deleted definition is unreachable through all of them. That
+    /// makes the single most important question a change history exists to answer — <i>who deleted
+    /// this field, and when?</i> — impossible to ask, because resolving the field 404s before the
+    /// history is ever queried.
+    /// </para>
+    ///
+    /// <para>
+    /// The tenant query filter is deliberately LEFT ON, unlike
+    /// <see cref="GetAllLiveIgnoringTenantAsync"/>. This is a caller-supplied id on a read path, not
+    /// a platform sweep: dropping the tenant filter here would let any tenant resolve any other
+    /// tenant's deleted definition by id.
+    /// </para>
+    /// </summary>
+    Task<Entity?> GetByIdIncludingDeletedAsync(Guid id, CancellationToken ct = default);
 }
