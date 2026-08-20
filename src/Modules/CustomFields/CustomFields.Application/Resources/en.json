@@ -107,6 +107,9 @@
     "history": {
       "auditUnavailable": "Change history is not available in this deployment: the CustomFields service is running without the Identity module, which hosts the audit store. Entity-change auditing is also skipped while it is absent, so no history was recorded for this period. Add \"Identity\" to this server role's Architecture:ServerRoles configuration, or run the monolith.",
       "platformFieldSuperAdminOnly": "This field is platform-owned. Its change history records platform activity, so only a platform Super Admin can view it."
+    },
+    "usage": {
+      "deleteWouldDestroyValues": "\"{key}\" still holds {values} stored value(s) across {entityTypes} record type(s). Deleting it will destroy them once the retention window passes. Re-send the delete with force enabled to proceed."
     }
   }
 }

@@ -125,6 +125,13 @@ public static class DependencyInjection
         services.AddScoped<IFieldVisibilityRuleLoader, FieldVisibilityRuleLoader>();
         services.AddScoped<IFieldVisibilityRuleValidator, FieldVisibilityRuleValidator>();
 
+        // Wave 6 row 6.3. Scoped, necessarily: it holds two repositories, which hold the per-request
+        // DbContext. Shared between the usage query and the delete gate so the number an admin was
+        // shown before confirming is the number the server refuses on -- two count implementations
+        // would eventually disagree, and the refusal message would then describe data neither table
+        // holds.
+        services.AddScoped<IFieldUsageProbe, FieldUsageProbe>();
+
         return services;
     }
 

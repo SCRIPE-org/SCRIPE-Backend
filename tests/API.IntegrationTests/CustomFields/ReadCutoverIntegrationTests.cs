@@ -391,6 +391,12 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
             new FakeIdEncryptionService(),
             new CustomFieldsUnitOfWork(context),
             currentUser,
+            // Wave 6 row 6.3's deletion gate, wired to the REAL probe against this test's real
+            // context -- not a substitute. These tests delete definitions that genuinely hold values
+            // in Postgres, so a stubbed probe would report zero and quietly skip the very gate the
+            // production path now runs.
+            new FieldUsageProbe(
+                new EntityFieldValueRepository(context), new CustomFieldValueRepository(context)),
             new PassthroughLocalizer());
     }
 

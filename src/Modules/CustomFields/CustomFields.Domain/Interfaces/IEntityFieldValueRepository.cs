@@ -48,4 +48,61 @@ public interface IEntityFieldValueRepository : IRepository<Entity, Guid>
     /// row whose id already appears here.
     /// </summary>
     Task<IReadOnlyList<Guid>> GetAllIdsIgnoringTenantAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// How many values one definition holds, broken down by the owner entity type they hang off
+    /// (Wave 6 row 6.3). Tenant-scoped by the DbContext global filter.
+    ///
+    /// <para>
+    /// Soft-deleted value rows are EXCLUDED. A deleted value is not "in use" — counting it would
+    /// make the deletion gate refuse a delete that would destroy nothing.
+    /// </para>
+    /// </summary>
+    Task<IReadOnlyList<FieldUsageByEntityType>> CountByEntityTypeForDefinitionAsync(
+        Guid fieldDefinitionId,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// The same breakdown across EVERY tenant (Wave 6 row 6.3).
+    ///
+    /// <para>
+    /// <b>Only correct to call for a platform-owned definition</b> — one whose own
+    /// <c>TenantId</c> is null. Such a definition is inherited by every tenant, so its VALUES belong
+    /// to tenants while the definition belongs to nobody: a tenant-scoped count returns roughly zero
+    /// while thousands of rows exist. Without this, the deletion gate would wave through the single
+    /// most destructive delete the product offers.
+    /// </para>
+    ///
+    /// <para>
+    /// Deliberately a separate method rather than a <c>bool ignoreTenantFilter</c> parameter on the
+    /// one above. A boolean can be passed a variable; a distinctly-named method cannot, so every
+    /// cross-tenant call site is greppable.
+    /// </para>
+    /// </summary>
+    Task<IReadOnlyList<FieldUsageByEntityType>> CountByEntityTypeForDefinitionIgnoringTenantAsync(
+        Guid fieldDefinitionId,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// How many distinct tenants hold a value for one definition, across every tenant
+    /// (Wave 6 row 6.3).
+    ///
+    /// <para>
+    /// A COUNT, never the tenant ids. An impact decision needs to know the blast radius; naming the
+    /// tenants would be a cross-tenant disclosure that no caller of this needs. Counting
+    /// cross-tenant and displaying cross-tenant are separate decisions, and only the first is taken
+    /// here.
+    /// </para>
+    /// </summary>
+    Task<int> CountDistinctTenantsForDefinitionIgnoringTenantAsync(
+        Guid fieldDefinitionId,
+        CancellationToken ct = default);
+
 }
+
+/// <summary>
+/// Value count for one definition within one owner entity type (Wave 6 row 6.3).
+/// </summary>
+/// <param name="EntityTypeKey">The owner entity type, e.g. "staff".</param>
+/// <param name="Count">Live (not soft-deleted) value rows.</param>
+public sealed record FieldUsageByEntityType(string EntityTypeKey, int Count);

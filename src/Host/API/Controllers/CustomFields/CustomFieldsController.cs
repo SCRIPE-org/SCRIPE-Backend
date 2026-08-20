@@ -155,20 +155,60 @@ public class CustomFieldsController : ControllerBase
     }
 
     /// <summary>
-    /// Delete a customField (soft delete)
+    /// Delete a customField (soft delete).
+    ///
+    /// <para>
+    /// Refuses with 409 <c>ENTITY_HAS_DEPENDENT_CHILDREN</c> when the definition still holds stored
+    /// values, naming how many and across how many record types (Wave 6 row 6.3). Pass
+    /// <c>force=true</c> to proceed anyway. The delete is soft, but the retention job purges the
+    /// values by database cascade once the window passes, so the refusal exists to turn a silent,
+    /// delayed data loss into a question. It is a data-integrity confirmation, not a privilege check
+    /// -- anyone who may delete the field may force it.
+    /// </para>
     /// </summary>
     [HttpDelete("{id}")]
     [PermissionRequired("custom-fields.delete")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> DeleteCustomField(string id, CancellationToken ct =
-          default)
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> DeleteCustomField(
+        string id,
+        [FromQuery] bool force = false,
+        CancellationToken ct = default)
     {
-        var command = new DeleteCustomFieldCommand(id);
+        var command = new DeleteCustomFieldCommand(id, force);
         var result = await _mediator.Send(command, ct);
 
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
+    /// How much data one custom field is carrying, and what deleting it would cost
+    /// (Wave 6 row 6.3).
+    ///
+    /// <para>
+    /// <c>isPlatformWideScope</c> says whether the counts span every organisation or only the
+    /// caller's own. For a platform-owned field the two differ by orders of magnitude and nothing
+    /// about the numbers reveals which was returned, so a client must label them from that flag
+    /// rather than assume.
+    /// </para>
+    ///
+    /// <para>
+    /// Gate a delete-confirmation dialog on <c>wouldDestroyDataOnDelete</c> rather than re-deriving
+    /// the condition from the counts -- that flag and the server's own refusal are decided by the
+    /// same expression, so they cannot disagree.
+    /// </para>
+    /// </summary>
+    [HttpGet("{id}/usage")]
+    [PermissionRequired("custom-fields.view-usage")]
+    [ProducesResponseType(typeof(FieldUsageResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetCustomFieldUsage(string id, CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(new GetFieldUsageQuery(id), ct);
+
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>

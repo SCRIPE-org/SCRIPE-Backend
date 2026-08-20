@@ -122,7 +122,11 @@ public sealed class CustomFieldsMalformedIdTests
         localizer["entity.invalidId", Arg.Any<object>()].Returns("Invalid id");
 
         var handler = new DeleteCustomFieldCommandHandler(
-            repository, fieldDefinitions, _realIdEncryption, unitOfWork, currentUser, localizer);
+            repository, fieldDefinitions, _realIdEncryption, unitOfWork, currentUser,
+            // Wave 6 row 6.3's usage probe. Left unconfigured deliberately: a malformed id
+            // fails before the deletion gate is reached, so a substitute that would throw if
+            // called is the honest stand-in -- it proves the id check runs first.
+            Substitute.For<CustomFields.Application.Services.IFieldUsageProbe>(), localizer);
         var command = new DeleteCustomFieldCommand(MalformedId);
 
         var act = async () => await handler.Handle(command, CancellationToken.None);

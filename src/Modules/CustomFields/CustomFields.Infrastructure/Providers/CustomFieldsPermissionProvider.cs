@@ -141,6 +141,17 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 RequiredModule: "CustomFields"
             ),
 
+            new(
+                Resource: "custom-fields",
+                Action: "view-usage",
+                DescriptionEn: "View how much data a custom field is carrying and what deleting it would cost -- value counts per record type, option count, and which other fields' visibility depends on it. For a platform-owned field, only a platform Super Admin sees the cross-organisation totals.",
+                DescriptionAr: "عرض حجم البيانات التي يحملها الحقل المخصص وتكلفة حذفه -- عدد القيم لكل نوع سجل، وعدد الخيارات، والحقول الأخرى التي يعتمد ظهورها عليه. للحقول المملوكة للمنصة، لا يرى الإجماليات عبر المؤسسات إلا مشرف المنصة الخارق.",
+                NameEn: "View CustomField Usage",
+                NameAr: "عرض استخدام الحقل المخصص",
+                Category: "CustomFields Management",
+                RequiredModule: "CustomFields"
+            ),
+
             // ── Field Group Management (Wave 5 row 5.2) ──
             new(
                 Resource: "custom-field-groups",

@@ -88,7 +88,31 @@ public sealed record UpdateCustomFieldCommand(
 /// <summary>
 /// Delete a custom field definition (soft delete).
 /// </summary>
-public sealed record DeleteCustomFieldCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
+/// <param name="Id">The field's encrypted id.</param>
+/// <param name="Force">
+/// Proceed even though the definition still holds values (Wave 6 row 6.3).
+///
+/// <para>
+/// Default false, and the refusal it enables is a deliberate behaviour change to an existing
+/// endpoint. The delete is soft, but the retention job purges the values by database cascade once
+/// the window passes — so an accidental delete of a field holding thousands of values is a delayed
+/// data-loss event with no warning at the moment of the click. Refusing by default converts that
+/// into a question.
+/// </para>
+///
+/// <para>
+/// A data-integrity confirmation, NOT a privilege check: it does not ask whether the caller is
+/// allowed to destroy the data, only whether they know they are about to. Anyone who may delete the
+/// field may also force it. Framing it as a privilege check would ship a guard nothing in this
+/// codebase can currently prove, since no integration test exercises the authorization pipeline.
+/// </para>
+///
+/// <para>
+/// Trailing optional parameter, so every existing positional call site still compiles.
+/// </para>
+/// </param>
+public sealed record DeleteCustomFieldCommand(string Id, bool Force = false)
+    : ICommand, IInvalidatesCache, IRequireFeature
 {
     public string RequiredFeatureName => "CustomFields.Enabled";
     public string[] CachePrefixesToInvalidate => ["CustomFields:"];

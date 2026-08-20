@@ -37,4 +37,50 @@ public class EntityFieldValueRepository : Repository<Entity, Guid>, IEntityField
             .Select(v => v.Id)
             .ToListAsync(ct);
     }
+
+    public Task<IReadOnlyList<FieldUsageByEntityType>> CountByEntityTypeForDefinitionAsync(
+        Guid fieldDefinitionId, CancellationToken ct = default) =>
+        // AsNoTracking() carries the base helper's !IsDeleted exclusion AND the global tenant
+        // filter, which is exactly what a tenant-scoped usage count wants.
+        CountByEntityTypeAsync(AsNoTracking(), fieldDefinitionId, ct);
+
+    public Task<IReadOnlyList<FieldUsageByEntityType>> CountByEntityTypeForDefinitionIgnoringTenantAsync(
+        Guid fieldDefinitionId, CancellationToken ct = default) =>
+        // AsNoTrackingIgnoreFilters() drops the tenant filter and keeps !IsDeleted. Correct ONLY
+        // for a platform-owned definition, whose values belong to tenants while the definition
+        // belongs to none -- see the interface doc for why a tenant-scoped count is wrong there.
+        CountByEntityTypeAsync(AsNoTrackingIgnoreFilters(), fieldDefinitionId, ct);
+
+    private static async Task<IReadOnlyList<FieldUsageByEntityType>> CountByEntityTypeAsync(
+        IQueryable<Entity> source, Guid fieldDefinitionId, CancellationToken ct)
+    {
+        // Grouped into an anonymous type first, then mapped in memory -- the same shape
+        // AuditLogRepository's aggregates use, because Oracle's provider translates that and does
+        // not translate a GroupBy projecting straight into a record constructor.
+        var rows = await source
+            .Where(v => v.FieldDefinitionId == fieldDefinitionId)
+            .GroupBy(v => v.EntityTypeKey)
+            .Select(g => new { EntityTypeKey = g.Key, Count = g.Count() })
+            .ToListAsync(ct);
+
+        return rows
+            .Select(r => new FieldUsageByEntityType(r.EntityTypeKey, r.Count))
+            .OrderByDescending(r => r.Count)
+            .ThenBy(r => r.EntityTypeKey, StringComparer.Ordinal)
+            .ToArray();
+    }
+
+    public async Task<int> CountDistinctTenantsForDefinitionIgnoringTenantAsync(
+        Guid fieldDefinitionId, CancellationToken ct = default)
+    {
+        // Distinct TENANT IDS counted, never returned. Null tenant ids are excluded rather than
+        // counted as a tenant -- a null-tenant value row belongs to the platform, not to an
+        // organisation, so including it would overstate how many tenants a delete would affect.
+        return await AsNoTrackingIgnoreFilters()
+            .Where(v => v.FieldDefinitionId == fieldDefinitionId && v.TenantId != null)
+            .Select(v => v.TenantId)
+            .Distinct()
+            .CountAsync(ct);
+    }
+
 }

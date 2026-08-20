@@ -4,12 +4,29 @@ using Core.Application.Localization;
 using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using CustomFields.Application.Abstractions;
+using CustomFields.Application.Services;
 using CustomFields.Domain.Interfaces;
 
 namespace CustomFields.Application.Commands;
 
 /// <summary>
-/// Handler for DeleteCustomFieldCommand
+/// Handler for DeleteCustomFieldCommand.
+///
+/// GATED DELETION, AS A DATA-INTEGRITY REFUSAL (Wave 6 row 6.3)
+/// ------------------------------------------------------------
+/// A delete that would destroy stored values is refused unless the caller passes <c>Force</c>. The
+/// delete itself is soft, which is exactly why the guard is needed: the retention job purges the
+/// values by database cascade once the window passes, so an accidental delete is a data-loss event
+/// that shows no symptom at the moment it happens and cannot be undone by the time it does.
+///
+/// It is NOT an authorization gate. Anyone who may delete the field may force it. The distinction
+/// matters because "gated" invites the other reading, and an authorization framing would ship a
+/// guard nothing here can prove -- no integration test in any module exercises the ASP.NET
+/// authorization pipeline.
+///
+/// The counts quoted in the refusal come from the same <see cref="IFieldUsageProbe"/> the usage
+/// endpoint reports, so the number an admin was shown before confirming is the number the server
+/// refused on.
 /// </summary>
 public sealed class DeleteCustomFieldCommandHandler : IRequestHandler<DeleteCustomFieldCommand, Result>
 {
@@ -18,6 +35,7 @@ public sealed class DeleteCustomFieldCommandHandler : IRequestHandler<DeleteCust
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICustomFieldsUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
+    private readonly IFieldUsageProbe _usage;
     private readonly ILocalizer _l;
 
     public DeleteCustomFieldCommandHandler(
@@ -26,6 +44,7 @@ public sealed class DeleteCustomFieldCommandHandler : IRequestHandler<DeleteCust
         IIdEncryptionService idEncryption,
         ICustomFieldsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
+        IFieldUsageProbe usage,
         ILocalizer localizer)
     {
         _repository = repository;
@@ -33,6 +52,7 @@ public sealed class DeleteCustomFieldCommandHandler : IRequestHandler<DeleteCust
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
+        _usage = usage;
         _l = localizer;
     }
 
@@ -61,6 +81,31 @@ public sealed class DeleteCustomFieldCommandHandler : IRequestHandler<DeleteCust
         if (_currentUser.TenantId.HasValue && entity.TenantId != _currentUser.TenantId)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customField"));
+        }
+
+        if (!request.Force)
+        {
+            // Cross-tenant for a platform-owned definition, and only reachable by a Super Admin: the
+            // ownership guard directly above refuses any tenant principal on a field it does not own,
+            // so a platform field can only get here with TenantId == null on the caller. That matters
+            // because a platform field's VALUES belong to tenants -- a caller-scoped count would
+            // return roughly zero while thousands of rows exist, and the gate would wave through the
+            // most destructive delete the product offers.
+            var snapshot = entity.TenantId is null
+                ? await _usage.ProbePlatformWideAsync(entity, ct)
+                : await _usage.ProbeCallerScopedAsync(entity, ct);
+
+            if (snapshot.HasValues)
+            {
+                return Error.Conflict(
+                    ErrorCodes.HasDependentChildren,
+                    _l["customFields.usage.deleteWouldDestroyValues", new
+                    {
+                        key = entity.Key,
+                        values = snapshot.TotalValueCount + snapshot.LegacyValueCount,
+                        entityTypes = snapshot.ByEntityType.Count,
+                    }]);
+            }
         }
 
         _repository.Delete(entity);
