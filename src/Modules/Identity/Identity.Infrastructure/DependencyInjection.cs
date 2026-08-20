@@ -311,6 +311,14 @@ public static class DependencyInjection
         services.AddScoped<IAutoRegisteredJob>(sp =>
             sp.GetRequiredService<AuthSessionCleanupJob>());
 
+        // Finding F-3: IAuditLogRepository.ArchiveOldRecordsAsync and PurgeExpiredArchivesAsync were
+        // both implemented and NEITHER had a caller anywhere in src/, so the audit archival tier
+        // existed only on paper and audit rows accumulated without bound. Registered here rather than
+        // in Core because IAuditLogRepository needs IAuditDbContext, which only this module provides.
+        services.AddScoped<AuditArchivalJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<AuditArchivalJob>());
+
         // Self-Service Signup Session jobs (Phase 3)
         services.AddScoped<SignupSessionCleanupJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>

@@ -103,6 +103,15 @@ public static class DependencyInjection
         services.AddSingleton<IModuleMenuProvider, CustomFieldsMenuProvider>();
         services.AddSingleton<IModuleFeatureProvider, CustomFieldsFeatureProvider>();
 
+        // Finding F-5: CustomFields registered NO DSR participant, so a data-subject access request
+        // returned nothing from custom fields and an erasure request left every value row intact --
+        // while the DSR machinery reported success. DsrModuleExecution is keyed by module name, so
+        // adding a participant is idempotent per module and needs no change to the orchestrator.
+        services.AddScoped<Core.Application.Abstractions.Compliance.IUserDataProvider,
+            Compliance.CustomFieldsUserDataProvider>();
+        services.AddScoped<Core.Application.Abstractions.Compliance.IUserDataAnonymizer,
+            Compliance.CustomFieldsUserDataAnonymizer>();
+
         return services;
     }
 }

@@ -45,25 +45,49 @@ public class RetentionEnforcementJob(
             {
                 int totalProcessed = 0;
                 var allSuccessful = true;
+                // Tracked separately from success: a policy naming a category NO module implements is
+                // not a failure of any anonymizer, it is a misconfigured (or unimplemented) policy --
+                // and it used to record a green execution having done nothing, forever, with no signal.
+                var handledByAnyModule = false;
+                var declineReasons = new List<string>();
 
                 foreach (var anonymizer in anonymizers)
                 {
                     try
                     {
-                        var processed = await anonymizer.EnforceRetentionPolicyAsync(
+                        var outcome = await anonymizer.EnforceRetentionPolicyAsync(
                             policyTenantId,
                             policy.Category.ToString(),
                             policy.RetentionDays,
                             policy.ExpiryAction,
                             ct);
 
-                        totalProcessed += processed;
+                        if (outcome.Handled)
+                        {
+                            handledByAnyModule = true;
+                            totalProcessed += outcome.RecordsProcessed;
+                        }
+                        else if (outcome.NotHandledReason is { Length: > 0 } reason)
+                        {
+                            declineReasons.Add($"{anonymizer.ModuleName}: {reason}");
+                        }
                     }
                     catch (Exception ex)
                     {
                         allSuccessful = false;
                         logger.LogError(ex, "[{JobId}] Anonymizer {ModuleName} failed on policy {PolicyId}", JobId, anonymizer.ModuleName, policy.Id);
                     }
+                }
+
+                if (!handledByAnyModule && allSuccessful)
+                {
+                    // Recorded as UNSUCCESSFUL on purpose. The job ran fine; the policy is
+                    // unenforceable, which is the thing an operator needs to see. Reporting success
+                    // here is what let two dead category branches survive unnoticed.
+                    allSuccessful = false;
+                    logger.LogWarning(
+                        "[{JobId}] Policy {PolicyId} names category '{Category}', which no registered module enforces. Declines: {Declines}",
+                        JobId, policy.Id, policy.Category, string.Join(" | ", declineReasons));
                 }
 
                 execution.IsSuccessful = allSuccessful;
@@ -74,7 +98,10 @@ public class RetentionEnforcementJob(
 
                 if (!allSuccessful)
                 {
-                    execution.ErrorMessage = "One or more anonymizers failed to execute the policy.";
+                    execution.ErrorMessage = handledByAnyModule
+                        ? "One or more anonymizers failed to execute the policy."
+                        : $"No registered module enforces retention category '{policy.Category}'."
+                          + (declineReasons.Count > 0 ? " " + string.Join(" | ", declineReasons) : string.Empty);
                 }
 
                 logger.LogInformation(

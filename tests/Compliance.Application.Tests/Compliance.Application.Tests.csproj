@@ -18,12 +18,22 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Same in-memory provider CustomFields.Application.Tests uses, so the REAL EF
+         configurations and the ambient tenant filter are exercised rather than mocked. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.2" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Core\Core.Application\Core.Application.csproj" />
     <ProjectReference Include="..\..\src\Modules\Compliance\Compliance.Application\Compliance.Application.csproj" />
+    <!-- Wave 6 findings F-1/F-2: the retention anonymizer and the enforcement job both live in
+         Infrastructure, and both carried defects that only a behavioural test can catch.
+         Identity.Application.Tests already references its own Infrastructure for the same reason. -->
+    <ProjectReference Include="..\..\src\Modules\Compliance\Compliance.Infrastructure\Compliance.Infrastructure.csproj" />
     <ProjectReference Include="..\TestCommon\TestCommon.csproj" />
   </ItemGroup>
 
