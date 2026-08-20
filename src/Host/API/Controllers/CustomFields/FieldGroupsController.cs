@@ -68,6 +68,10 @@ public class FieldGroupsController : ControllerBase
     {
         var command = new CreateFieldGroupCommand(
             request.EntityTypeKey,
+            // Wave 6 row 6.5. Positional, matching the command -- and the reason
+            // CustomFieldsControllerCommandMappingTests exists is that a mapping like this one
+            // previously dropped a parameter silently.
+            request.StableKey,
             request.LabelEn,
             request.LabelAr,
             request.SortOrder,

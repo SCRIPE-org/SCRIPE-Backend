@@ -837,6 +837,12 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
                         .HasColumnType("int")
                         .HasColumnName("SortOrder");
 
+                    b.Property<string>("StableKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("StableKey");
+
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("TenantId");

@@ -58,6 +58,18 @@ public sealed class CreateFieldGroupCommandHandler : IRequestHandler<CreateField
             return Error.Forbidden(ErrorCodes.Forbidden, _l["customFields.groups.globalRequiresSuperAdmin"]);
         }
 
+        // Wave 6 row 6.5. The APPLICATION-LEVEL guard, and for platform-global groups it is the ONLY
+        // one: TenantId is nullable, so the unique index on (TenantId, EntityTypeKey, StableKey) is
+        // auto-filtered to non-null on SqlServer and Oracle and NULL-distinct on PostgreSql. Two
+        // platform groups could otherwise share a key on every provider without the database
+        // objecting -- and a schema export would then have two rows claiming the same identity.
+        if (await _repository.StableKeyExistsAsync(request.EntityTypeKey, request.StableKey, null, ct))
+        {
+            return Error.Conflict(
+                ErrorCodes.Unique,
+                _l["customFields.groups.stableKeyExists", new { key = request.StableKey }]);
+        }
+
         var resolvedTenantId = request.IsGlobal ? null : _currentUser.TenantId;
 
         var entity = new Entity
@@ -65,6 +77,7 @@ public sealed class CreateFieldGroupCommandHandler : IRequestHandler<CreateField
             Id = Guid.NewGuid(),
             TenantId = resolvedTenantId,
             EntityTypeKey = request.EntityTypeKey,
+            StableKey = request.StableKey,
             LabelEn = request.LabelEn,
             LabelAr = request.LabelAr,
             SortOrder = request.SortOrder,

@@ -39,7 +39,7 @@ public sealed class GetFieldGroupsQueryHandlerTests
         };
         var mapped = new List<FieldGroupResponse>
         {
-            new("encrypted-id", "party.person", "Group A", null, 0, false),
+            new("encrypted-id", "party.person", "group_a", "Group A", null, 0, false),
         };
 
         _repository.GetByEntityTypeAsync("party.person", Arg.Any<CancellationToken>()).Returns(groups);
@@ -65,7 +65,8 @@ public sealed class GetFieldGroupsQueryHandlerTests
             .Returns(new List<FieldGroup>());
         _mapper.Map<List<FieldGroupResponse>>(Arg.Any<List<FieldGroup>>())
             .Returns(ci => ci.Arg<List<FieldGroup>>().Select(g => new FieldGroupResponse(
-                g.Id.ToString(), g.EntityTypeKey, g.LabelEn, g.LabelAr, g.SortOrder, g.TenantId is null)).ToList());
+                g.Id.ToString(), g.EntityTypeKey, g.StableKey, g.LabelEn, g.LabelAr, g.SortOrder,
+                g.TenantId is null)).ToList());
 
         var result = await _handler.Handle(query, CancellationToken.None);
 

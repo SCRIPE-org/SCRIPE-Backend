@@ -833,6 +833,12 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("integer")
                         .HasColumnName("sort_order");
 
+                    b.Property<string>("StableKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("stable_key");
+
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");

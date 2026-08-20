@@ -226,6 +226,40 @@ public class CustomFieldsController : ControllerBase
     }
 
     /// <summary>
+    /// Exports a portable custom-field schema as JSON (Wave 6 row 6.5).
+    ///
+    /// <para>
+    /// Every identifier in the bundle is a NATURAL key -- <c>(entityTypeKey, key)</c> for a definition,
+    /// <c>(entityTypeKey, stableKey)</c> for a group. No Guids and no encrypted ids: both are
+    /// per-environment, and an encrypted id is not even stable within one, so a bundle carrying either
+    /// would import as a pile of unrelated new rows.
+    /// </para>
+    ///
+    /// <para>
+    /// Contains no values, no tenant identifiers and no timestamps. It describes shape, so two exports
+    /// of the same schema are byte-identical and can be diffed.
+    /// </para>
+    ///
+    /// <para>
+    /// Fields the caller is restricted from seeing are omitted, applied in the handler for the same
+    /// reason the spreadsheet export does it: the response-projection middleware only rewrites JSON
+    /// bodies it recognises as a normal payload, and a schema bundle must not become a read-around.
+    /// </para>
+    /// </summary>
+    [HttpGet("schema")]
+    [PermissionRequired("custom-fields.export")]
+    [ProducesResponseType(typeof(SchemaBundle), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> ExportSchema(
+        [FromQuery] string? entityTypeKey = null,
+        CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(new ExportSchemaQuery(entityTypeKey), ct);
+
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
     /// How much data one custom field is carrying, and what deleting it would cost
     /// (Wave 6 row 6.3).
     ///

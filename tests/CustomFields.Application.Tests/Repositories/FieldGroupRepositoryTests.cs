@@ -19,26 +19,31 @@ public class FieldGroupRepositoryTests
         var globalGroup = new FieldGroup
         {
             Id = Guid.NewGuid(), TenantId = null, EntityTypeKey = "party.person",
+            StableKey = "g1",
             LabelEn = "Compliance", SortOrder = 1,
         };
         var ownGroupA = new FieldGroup
         {
             Id = Guid.NewGuid(), TenantId = TenantId, EntityTypeKey = "party.person",
+            StableKey = "g2",
             LabelEn = "Zeta", SortOrder = 0,
         };
         var ownGroupB = new FieldGroup
         {
             Id = Guid.NewGuid(), TenantId = TenantId, EntityTypeKey = "party.person",
+            StableKey = "g3",
             LabelEn = "Alpha", SortOrder = 0,
         };
         var otherTenantGroup = new FieldGroup
         {
             Id = Guid.NewGuid(), TenantId = OtherTenantId, EntityTypeKey = "party.person",
+            StableKey = "g4",
             LabelEn = "Hidden", SortOrder = 0,
         };
         var otherEntityTypeGroup = new FieldGroup
         {
             Id = Guid.NewGuid(), TenantId = TenantId, EntityTypeKey = "party.organization",
+            StableKey = "g5",
             LabelEn = "WrongType", SortOrder = 0,
         };
         await repo.AddAsync(globalGroup);
@@ -66,7 +71,8 @@ public class FieldGroupRepositoryTests
         var repo = new FieldGroupRepository(context);
         var group = new FieldGroup
         {
-            Id = Guid.NewGuid(), TenantId = TenantId, EntityTypeKey = "party.person", LabelEn = "Group",
+            Id = Guid.NewGuid(), TenantId = TenantId, EntityTypeKey = "party.person",
+            StableKey = "g6", LabelEn = "Group",
         };
         await repo.AddAsync(group);
         await context.SaveChangesAsync();

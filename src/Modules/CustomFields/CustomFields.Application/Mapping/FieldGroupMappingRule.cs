@@ -39,6 +39,7 @@ public sealed class FieldGroupMappingRule : IDeclaredObjectMappingRule
             return new FieldGroupResponse(
                 _ids.Encrypt(entity.Id),
                 entity.EntityTypeKey,
+                entity.StableKey,
                 entity.LabelEn,
                 entity.LabelAr,
                 entity.SortOrder,

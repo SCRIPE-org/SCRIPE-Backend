@@ -163,6 +163,18 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 RequiredModule: "CustomFields"
             ),
 
+            new(
+                Resource: "custom-fields",
+                Action: "backfill-field-group-keys",
+                DescriptionEn: "Run the one-shot backfill that gives every field group a stable machine key (Wave 6 row 6.5). Must run before the migration that adds the unique index. SuperAdmin-only; re-checked server-side regardless of this permission.",
+                DescriptionAr: "تشغيل ترحيل لمرة واحدة يمنح كل مجموعة حقول مفتاحاً ثابتاً (الموجة 6 الصف 6.5). للمشرف الخارق فقط، ويُعاد التحقق من جهة الخادم.",
+                NameEn: "Backfill Field Group Keys",
+                NameAr: "ترحيل مفاتيح مجموعات الحقول",
+                Category: "CustomFields Management",
+                RequiredModule: "CustomFields",
+                PlatformOnly: true
+            ),
+
             // ── Field Group Management (Wave 5 row 5.2) ──
             new(
                 Resource: "custom-field-groups",

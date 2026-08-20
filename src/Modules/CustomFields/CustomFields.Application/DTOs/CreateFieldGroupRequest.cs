@@ -7,6 +7,15 @@ namespace CustomFields.Application.DTOs;
 /// </summary>
 public sealed record CreateFieldGroupRequest(
     [Required][MaxLength(100)] string EntityTypeKey,
+    /// <summary>
+    /// Immutable machine key, unique per (tenant, entity type) — the group's portable identity
+    /// (Wave 6 row 6.5). Same grammar as <c>CreateCustomFieldRequest.Key</c>, so an import can
+    /// sanitize both with one rule.
+    ///
+    /// Absent from <c>UpdateFieldGroupRequest</c> on purpose: a re-import matches on this value, so a
+    /// rename would silently turn an update into a create against a previously exported bundle.
+    /// </summary>
+    [Required][MaxLength(100)][RegularExpression("^[a-z][a-z0-9_]*$")] string StableKey,
     [Required][MaxLength(200)] string LabelEn,
     [MaxLength(200)] string? LabelAr,
     int SortOrder,

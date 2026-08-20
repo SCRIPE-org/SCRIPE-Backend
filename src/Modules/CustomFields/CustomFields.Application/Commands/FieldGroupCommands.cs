@@ -10,6 +10,10 @@ namespace CustomFields.Application.Commands;
 /// </summary>
 public sealed record CreateFieldGroupCommand(
     string EntityTypeKey,
+    // Wave 6 row 6.5. Positioned second, matching the request DTO, because this command has no
+    // trailing-optional convention to preserve -- every parameter is required and the only existing
+    // optional (IsGlobal) stays last.
+    string StableKey,
     string LabelEn,
     string? LabelAr,
     int SortOrder,

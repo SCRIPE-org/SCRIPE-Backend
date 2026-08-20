@@ -34,7 +34,8 @@
       "fieldGroupRequiresDefinition": "This custom field has no definition record yet, so it cannot be assigned to a field group. Run the definitions backfill first, then try again.",
       "duplicateIdInReorder": "The same field group appears more than once in the reorder list",
       "entityTypeMismatchInReorder": "All field groups in one reorder request must belong to the same entity type",
-      "tooManyReorderItems": "Cannot reorder more than {max} field groups at once"
+      "tooManyReorderItems": "Cannot reorder more than {max} field groups at once",
+      "stableKeyExists": "A field group with the key '{key}' already exists for this entity type."
     },
     "backfill": {
       "forbiddenNotSuperAdmin": "Only a platform Super Admin can perform this operation"

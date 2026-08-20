@@ -158,4 +158,30 @@ public class CustomFieldsOpsController : ControllerBase
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
+    /// <summary>
+    /// One-shot, re-runnable backfill of <c>FieldGroup.StableKey</c> (Wave 6 row 6.5).
+    ///
+    /// <para>
+    /// Must be run in every environment BEFORE the contract migration that adds the unique index on
+    /// (TenantId, EntityTypeKey, StableKey). Every pre-existing group carries the column's
+    /// empty-string default until this runs, so the index would reject the second row in any scope.
+    /// </para>
+    ///
+    /// <para>
+    /// Safe to call more than once -- rows that already have a key are skipped, and the ordering is
+    /// deterministic so an interrupted run resumed later assigns the same keys it would have the first
+    /// time. SuperAdmin-only, re-checked in the handler regardless of this permission.
+    /// </para>
+    /// </summary>
+    [HttpPost("backfill-field-group-keys")]
+    [PermissionRequired("custom-fields.backfill-field-group-keys")]
+    [ProducesResponseType(typeof(FieldGroupStableKeyBackfillResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> BackfillFieldGroupStableKeys(CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(new BackfillFieldGroupStableKeysCommand(), ct);
+
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
 }
