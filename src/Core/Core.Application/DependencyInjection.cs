@@ -231,6 +231,14 @@ public static class ApplicationServiceExtensions
         // Modules self-register their checker(s) via AddScoped<IEntityExistenceChecker, ...>().
         services.AddScoped<IEntityExistenceRegistry, EntityExistenceRegistry>();
 
+        // ── Entity-Lookup Registry (one page of another module's rows, for a picker) ──
+        // Scoped for the same reason as the existence registry above: each module's
+        // IEntityLookupProvider reads through its own per-request DbContext. Unlike that
+        // registry this one DENIES rather than returning an empty page when a key is
+        // unregistered, unprovided, or unpermitted -- an empty picker is a false statement.
+        // Modules self-register via AddScoped<IEntityLookupProvider, ...>().
+        services.AddScoped<IEntityLookupRegistry, EntityLookupRegistry>();
+
         // ── Domain Event Publisher ─────────────────────────────────────────────
         services.AddScoped<Events.IDomainEventPublisher, Events.ScripeDomainEventPublisher>();
 
