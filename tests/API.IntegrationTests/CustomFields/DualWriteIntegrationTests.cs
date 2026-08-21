@@ -17,6 +17,7 @@ using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using TestCommon.Authorization;
 
 namespace API.IntegrationTests.CustomFields;
 
@@ -46,7 +47,7 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
     public async Task Create_ShouldPersistCustomFieldFieldDefinitionFieldVersionAndOptions_InOneTransaction()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var beforeUtc = DateTime.UtcNow;
 
         Guid fieldId;
@@ -94,7 +95,7 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
     public async Task Save_ShouldPersistCustomFieldValueAndEntityFieldValue_WithTheSameId()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
         var fieldId = await CreateFieldAsync(
@@ -129,7 +130,7 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
     public async Task Save_ShouldPopulateValueTextButLeaveValueOptionIdNull_ForAnUnmatchedSelectLabel()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
         var fieldId = await CreateFieldAsync(
@@ -171,7 +172,7 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
     public async Task Save_ShouldReturnConflictNotThrow_WhenTwoConcurrentFirstSavesRaceForTheSameOwnerAndField()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
         var fieldId = await CreateFieldAsync(
@@ -228,7 +229,7 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
     public async Task Backfill_ShouldBeIdempotent_CreatingZeroNewRowsOnTheSecondRun()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
         var fieldId = await CreateFieldAsync(
@@ -270,7 +271,7 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
     public async Task Reconcile_ShouldReportRowSetParityFalse_ForADeliberatelySeededDrift()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
         var fieldId = await CreateFieldAsync(
@@ -453,9 +454,11 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
             new EntityFieldValueOptionRepository(context),
             BuildValueTypeHandlerRegistry(),
             new FakeEntityTypeRegistry(),
-            // The reconcile handler is now gated on IsSuperAdmin; TestCurrentUser grants it, so these
-            // tests keep exercising the reconciliation report rather than the gate.
-            new TestCurrentUser(),
+            // The reconcile handler is gated on IsSuperAdmin; PlatformMaintenanceUser is the
+            // one caller in this file that holds the role, so these tests keep exercising the
+            // reconciliation report rather than the gate. The gate itself is covered by
+            // Authorization/CustomFieldsSuperAdminGateTests.
+            PlatformMaintenanceUser(null),
             new PassthroughLocalizer());
     }
 
@@ -476,6 +479,28 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
         return services.BuildServiceProvider().GetRequiredService<IServiceScopeFactory>();
     }
 
+    /// <summary>
+    /// The caller the create/save tests run as. Grants exactly <c>party-people.update</c>,
+    /// the one permission SaveEntityCustomFieldValuesCommandHandler checks.
+    /// CreateCustomFieldCommandHandler needs nothing (IsGlobal is false in every command here).
+    /// </summary>
+    private static FakeCurrentUser ValuesEditor(Guid? tenantId) =>
+        FakeCurrentUser.Authenticated()
+            .WithUsername("dual-write-integration-test")
+            .ForTenant(tenantId)
+            .WithPermissions("party-people.update");
+
+    /// <summary>
+    /// The elevated caller the backfill and reconciliation tests run as.
+    /// BackfillEntityFieldValuesCommandHandler and ReconcileEntityFieldValuesQueryHandler both
+    /// refuse a non-Super-Admin outright. Note it holds no <c>party-people.update</c>: those
+    /// tests never call Save, so granting it would be authority the scenario does not use.
+    /// </summary>
+    private static FakeCurrentUser PlatformMaintenanceUser(Guid? tenantId) =>
+        FakeCurrentUser.SuperAdmin()
+            .WithUsername("dual-write-integration-test")
+            .ForTenant(tenantId);
+
     private PostgreSqlCustomFieldsDbContext CreateCustomFieldsContext(Guid? tenantId)
     {
         var options = new DbContextOptionsBuilder<PostgreSqlCustomFieldsDbContext>()
@@ -485,7 +510,7 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
         return new PostgreSqlCustomFieldsDbContext(
             options,
             new DatabaseOptions { Provider = "PostgreSql", ConnectionString = Factory.ConnectionString },
-            new TestCurrentUser(tenantId));
+            ValuesEditor(tenantId));
     }
 
     // ------------------------------------------------------------------
@@ -494,32 +519,6 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
     // directory) for every abstraction beyond ICurrentUser/ILocalizer that the
     // four live handlers under test now also depend on.
     // ------------------------------------------------------------------
-
-    private sealed class TestCurrentUser(Guid? tenantId = null) : ICurrentUser
-    {
-        public Guid? Id { get; } = Guid.Parse("88888888-8888-8888-8888-888888888888");
-        public string? Username => "dual-write-integration-test";
-        public bool IsAuthenticated => true;
-        public bool IsAdmin => true;
-        public bool IsSuperAdmin => true;
-        public bool IsSystemProtectedAdmin => false;
-        public Guid? TenantId => tenantId;
-        public Guid? ClaimTenantId => tenantId;
-        public string? TenantHierarchyPath => null;
-        public bool IncludeChildTenants => false;
-        public Guid? ContextTenantId => null;
-        public IEnumerable<string> Roles => Array.Empty<string>();
-        public IEnumerable<string> Permissions => Array.Empty<string>();
-        public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } = new Dictionary<string, List<string>>();
-        public IReadOnlyDictionary<string, string> PermissionScopes { get; } = new Dictionary<string, string>();
-        public string? IpAddress => null;
-        public string? UserAgent => null;
-        public bool HasPermission(string permission) => true;
-        public bool HasPermissionForTenant(string permission, Guid? targetTenantId) => true;
-        public bool CanAccessTenant(Guid? targetTenantId) => true;
-        public bool HasRole(string role) => false;
-        public string? GetClaim(string claimType) => null;
-    }
 
     private sealed class PassthroughLocalizer : ILocalizer
     {

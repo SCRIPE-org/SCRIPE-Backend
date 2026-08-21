@@ -20,6 +20,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
+using TestCommon.Authorization;
 
 namespace API.IntegrationTests.CustomFields;
 
@@ -108,7 +109,7 @@ public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
     public async Task CreateThenReadBack_ShouldRoundTripValidatorKindAndValidatorParam_ThroughARealDatabase()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
 
         Result<string> createResult;
         await using (var createContext = CreateCustomFieldsContext(tenantId))
@@ -252,7 +253,7 @@ public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
     public async Task SaveValues_ShouldReturn422_ThroughTheRealHttpPipeline_NotA500_WhenTheAttachedValidatorRejectsTheSubmittedValue()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
         // Setup: create a Text field with SwiftBic attached (Task 3's own proof-of-concept
@@ -343,12 +344,12 @@ public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
 
     private CustomFieldsController BuildCustomFieldsController(Guid tenantId)
     {
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var sender = new RealHandlerSender(() => CreateCustomFieldsContext(tenantId), currentUser);
         return new CustomFieldsController(sender);
     }
 
-    private CustomFieldValuesController BuildCustomFieldValuesController(Guid tenantId, TestCurrentUser currentUser)
+    private CustomFieldValuesController BuildCustomFieldValuesController(Guid tenantId, FakeCurrentUser currentUser)
     {
         var sender = new RealHandlerSender(() => CreateCustomFieldsContext(tenantId), currentUser);
         return new CustomFieldValuesController(sender);
@@ -482,6 +483,17 @@ public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
         });
     }
 
+    /// <summary>
+    /// The caller these tests run as. Grants exactly <c>party-people.update</c>, the one
+    /// permission SaveEntityCustomFieldValuesCommandHandler checks.
+    /// CreateCustomFieldCommandHandler needs nothing (IsGlobal is false in every command here).
+    /// </summary>
+    private static FakeCurrentUser ValuesEditor(Guid? tenantId) =>
+        FakeCurrentUser.Authenticated()
+            .WithUsername("validator-kind-integration-test")
+            .ForTenant(tenantId)
+            .WithPermissions("party-people.update");
+
     private PostgreSqlCustomFieldsDbContext CreateCustomFieldsContext(Guid? tenantId)
     {
         var options = new DbContextOptionsBuilder<PostgreSqlCustomFieldsDbContext>()
@@ -491,7 +503,7 @@ public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
         return new PostgreSqlCustomFieldsDbContext(
             options,
             new DatabaseOptions { Provider = "PostgreSql", ConnectionString = Factory.ConnectionString },
-            new TestCurrentUser(tenantId));
+            ValuesEditor(tenantId));
     }
 
     // ------------------------------------------------------------------
@@ -499,32 +511,6 @@ public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
     // directory) for every abstraction the handlers under test depend on. Duplicated here
     // rather than shared, per ValueTypeHandlerIntegrationTests.cs' own documented convention.
     // ------------------------------------------------------------------
-
-    private sealed class TestCurrentUser(Guid? tenantId = null) : ICurrentUser
-    {
-        public Guid? Id { get; } = Guid.Parse("77777777-7777-7777-7777-777777777777");
-        public string? Username => "validator-kind-integration-test";
-        public bool IsAuthenticated => true;
-        public bool IsAdmin => true;
-        public bool IsSuperAdmin => true;
-        public bool IsSystemProtectedAdmin => false;
-        public Guid? TenantId => tenantId;
-        public Guid? ClaimTenantId => tenantId;
-        public string? TenantHierarchyPath => null;
-        public bool IncludeChildTenants => false;
-        public Guid? ContextTenantId => null;
-        public IEnumerable<string> Roles => Array.Empty<string>();
-        public IEnumerable<string> Permissions => Array.Empty<string>();
-        public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } = new Dictionary<string, List<string>>();
-        public IReadOnlyDictionary<string, string> PermissionScopes { get; } = new Dictionary<string, string>();
-        public string? IpAddress => null;
-        public string? UserAgent => null;
-        public bool HasPermission(string permission) => true;
-        public bool HasPermissionForTenant(string permission, Guid? targetTenantId) => true;
-        public bool CanAccessTenant(Guid? targetTenantId) => true;
-        public bool HasRole(string role) => false;
-        public string? GetClaim(string claimType) => null;
-    }
 
     /// <summary>
     /// Returns the raw i18n key verbatim (never a translated/interpolated string) -- this is

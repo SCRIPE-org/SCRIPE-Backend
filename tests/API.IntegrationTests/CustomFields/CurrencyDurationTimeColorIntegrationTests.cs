@@ -21,6 +21,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
+using TestCommon.Authorization;
 
 namespace API.IntegrationTests.CustomFields;
 
@@ -114,7 +115,7 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
     public async Task Save_ShouldRoundTripCurrency_AmountAndCode_OnBothCustomFieldValueAndEntityFieldValue()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
         var fieldId = await CreateFieldAsync(tenantId, currentUser, "contract_value", "Contract Value", CustomFieldValueType.Currency);
@@ -158,7 +159,7 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
     public async Task Save_ShouldStoreCurrencyAmount_AsARawDecimal_NotAsMinorUnits()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
         var fieldId = await CreateFieldAsync(tenantId, currentUser, "invoice_total", "Invoice Total", CustomFieldValueType.Currency);
@@ -193,7 +194,7 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
     public async Task SaveValues_ShouldReturn422_ThroughTheRealHttpPipeline_WhenCurrencyAmountIsPresentButCodeIsMissing()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
         await CreateFieldAsync(tenantId, currentUser, "half_blank_amount", "Amount Only", CustomFieldValueType.Currency);
@@ -215,7 +216,7 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
     public async Task SaveValues_ShouldReturn422_ThroughTheRealHttpPipeline_WhenCurrencyCodeIsPresentButAmountIsMissing()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
         await CreateFieldAsync(tenantId, currentUser, "half_blank_code", "Code Only", CustomFieldValueType.Currency);
@@ -243,7 +244,7 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
     public async Task Save_ShouldNormalizeUnpaddedTime_ToZeroPaddedCanonicalForm_OnBothTables()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
         var fieldId = await CreateFieldAsync(tenantId, currentUser, "kickoff_time", "Kickoff Time", CustomFieldValueType.Time);
@@ -261,7 +262,7 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
     public async Task Save_ShouldConvergeOnTheIdenticalStoredString_ForUnpaddedAndPaddedSubmissionsOfTheSameTime()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var unpaddedOwnerId = Guid.NewGuid();
         var paddedOwnerId = Guid.NewGuid();
 
@@ -292,7 +293,7 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
     public async Task Save_ShouldPreserveLexicalOrdering_ForSeveralTimeValues_UnderAPlainStringOrderBy()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
 
         // Four owners, saved in a deliberately NON-chronological order -- if zero-padded
         // HH:mm:ss did not sort correctly as plain text, this ordering would come back wrong.
@@ -339,7 +340,7 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
     public async Task SaveValues_ShouldReturn422_ThroughTheRealHttpPipeline_NotA500_ForMalformedTimeInput(string malformedTime)
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
         await CreateFieldAsync(tenantId, currentUser, "malformed_time", "Time", CustomFieldValueType.Time);
@@ -363,7 +364,7 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
     public async Task Save_ShouldStoreDuration_AsMinutes_WithFractionalPrecisionPreserved()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
         // 1.5 minutes = 90 seconds -- the exact fractional-precision claim R4 makes: decimal
@@ -389,7 +390,7 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
     public async Task SaveValues_ShouldReturn422_ThroughTheRealHttpPipeline_NotA500_WhenDurationIsNegative()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
         await CreateFieldAsync(tenantId, currentUser, "negative_duration", "Duration", CustomFieldValueType.Duration);
@@ -412,7 +413,7 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
     public async Task Save_ShouldNormalizeUppercaseColor_ToLowercase_OnBothTables()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
         var fieldId = await CreateFieldAsync(tenantId, currentUser, "brand_color", "Brand Color", CustomFieldValueType.Color);
@@ -432,7 +433,7 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
     public async Task Save_ShouldAcceptBothTheShorthandAndFullHexColorForms_AsTwoDistinctLegalShapes(string submittedColor)
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
         var fieldId = await CreateFieldAsync(tenantId, currentUser, "accent_color", "Accent Color", CustomFieldValueType.Color);
@@ -456,7 +457,7 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
     public async Task SaveValues_ShouldReturn422_ThroughTheRealHttpPipeline_NotA500_ForMalformedHexColor(string malformedColor)
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
         await CreateFieldAsync(tenantId, currentUser, "malformed_color", "Color", CustomFieldValueType.Color);
@@ -661,6 +662,18 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
         });
     }
 
+    /// <summary>
+    /// The caller these tests run as. Grants exactly <c>party-people.update</c>, the one
+    /// permission SaveEntityCustomFieldValuesCommandHandler checks for this file's entity
+    /// type. CreateCustomFieldCommandHandler needs nothing here because every command is
+    /// built with IsGlobal false.
+    /// </summary>
+    private static FakeCurrentUser ValuesEditor(Guid? tenantId) =>
+        FakeCurrentUser.Authenticated()
+            .WithUsername("currency-duration-time-color-integration-test")
+            .ForTenant(tenantId)
+            .WithPermissions("party-people.update");
+
     private PostgreSqlCustomFieldsDbContext CreateCustomFieldsContext(Guid? tenantId)
     {
         var options = new DbContextOptionsBuilder<PostgreSqlCustomFieldsDbContext>()
@@ -670,7 +683,7 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
         return new PostgreSqlCustomFieldsDbContext(
             options,
             new DatabaseOptions { Provider = "PostgreSql", ConnectionString = Factory.ConnectionString },
-            new TestCurrentUser(tenantId));
+            ValuesEditor(tenantId));
     }
 
     // ------------------------------------------------------------------
@@ -678,32 +691,6 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
     // directory) for every abstraction the handlers under test depend on. Duplicated here rather
     // than shared, per ValueTypeHandlerIntegrationTests.cs' own documented convention.
     // ------------------------------------------------------------------
-
-    private sealed class TestCurrentUser(Guid? tenantId = null) : ICurrentUser
-    {
-        public Guid? Id { get; } = Guid.Parse("99999999-9999-9999-9999-999999999999");
-        public string? Username => "currency-duration-time-color-integration-test";
-        public bool IsAuthenticated => true;
-        public bool IsAdmin => true;
-        public bool IsSuperAdmin => true;
-        public bool IsSystemProtectedAdmin => false;
-        public Guid? TenantId => tenantId;
-        public Guid? ClaimTenantId => tenantId;
-        public string? TenantHierarchyPath => null;
-        public bool IncludeChildTenants => false;
-        public Guid? ContextTenantId => null;
-        public IEnumerable<string> Roles => Array.Empty<string>();
-        public IEnumerable<string> Permissions => Array.Empty<string>();
-        public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } = new Dictionary<string, List<string>>();
-        public IReadOnlyDictionary<string, string> PermissionScopes { get; } = new Dictionary<string, string>();
-        public string? IpAddress => null;
-        public string? UserAgent => null;
-        public bool HasPermission(string permission) => true;
-        public bool HasPermissionForTenant(string permission, Guid? targetTenantId) => true;
-        public bool CanAccessTenant(Guid? targetTenantId) => true;
-        public bool HasRole(string role) => false;
-        public string? GetClaim(string claimType) => null;
-    }
 
     private sealed class PassthroughLocalizer : ILocalizer
     {

@@ -19,6 +19,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Xunit;
+using TestCommon.Authorization;
 
 namespace API.IntegrationTests.CustomFields;
 
@@ -92,7 +93,7 @@ public sealed class CreateCustomFieldValueTypeReachabilityIntegrationTests : Bas
             OutOfRangeValueTypeJson, jsonOptions.JsonSerializerOptions)!;
 
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ReachabilityUser(tenantId);
 
         await using var context = CreateCustomFieldsContext(tenantId);
         var handler = BuildCreateHandler(context, currentUser);
@@ -148,6 +149,17 @@ public sealed class CreateCustomFieldValueTypeReachabilityIntegrationTests : Bas
         });
     }
 
+    /// <summary>
+    /// The caller these tests run as. Grants nothing, and nothing is needed:
+    /// CreateCustomFieldCommandHandler's only authorization gate guards IsGlobal, and every
+    /// command here is built from a JSON payload that omits isGlobal (so it defaults false).
+    /// The value-type check this file exists to prove also runs ahead of that gate.
+    /// </summary>
+    private static FakeCurrentUser ReachabilityUser(Guid? tenantId) =>
+        FakeCurrentUser.Authenticated()
+            .WithUsername("value-type-reachability-integration-test")
+            .ForTenant(tenantId);
+
     private PostgreSqlCustomFieldsDbContext CreateCustomFieldsContext(Guid? tenantId)
     {
         var options = new DbContextOptionsBuilder<PostgreSqlCustomFieldsDbContext>()
@@ -157,7 +169,7 @@ public sealed class CreateCustomFieldValueTypeReachabilityIntegrationTests : Bas
         return new PostgreSqlCustomFieldsDbContext(
             options,
             new DatabaseOptions { Provider = "PostgreSql", ConnectionString = Factory.ConnectionString },
-            new TestCurrentUser(tenantId));
+            ReachabilityUser(tenantId));
     }
 
     // ------------------------------------------------------------------
@@ -165,32 +177,6 @@ public sealed class CreateCustomFieldValueTypeReachabilityIntegrationTests : Bas
     // other file in this directory (each file duplicates its own copies rather than
     // sharing, per ValueTypeHandlerIntegrationTests.cs' own class doc comment).
     // ------------------------------------------------------------------
-
-    private sealed class TestCurrentUser(Guid? tenantId = null) : ICurrentUser
-    {
-        public Guid? Id { get; } = Guid.Parse("66666666-6666-6666-6666-666666666666");
-        public string? Username => "value-type-reachability-integration-test";
-        public bool IsAuthenticated => true;
-        public bool IsAdmin => true;
-        public bool IsSuperAdmin => true;
-        public bool IsSystemProtectedAdmin => false;
-        public Guid? TenantId => tenantId;
-        public Guid? ClaimTenantId => tenantId;
-        public string? TenantHierarchyPath => null;
-        public bool IncludeChildTenants => false;
-        public Guid? ContextTenantId => null;
-        public IEnumerable<string> Roles => Array.Empty<string>();
-        public IEnumerable<string> Permissions => Array.Empty<string>();
-        public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } = new Dictionary<string, List<string>>();
-        public IReadOnlyDictionary<string, string> PermissionScopes { get; } = new Dictionary<string, string>();
-        public string? IpAddress => null;
-        public string? UserAgent => null;
-        public bool HasPermission(string permission) => true;
-        public bool HasPermissionForTenant(string permission, Guid? targetTenantId) => true;
-        public bool CanAccessTenant(Guid? targetTenantId) => true;
-        public bool HasRole(string role) => false;
-        public string? GetClaim(string claimType) => null;
-    }
 
     private sealed class PassthroughLocalizer : ILocalizer
     {

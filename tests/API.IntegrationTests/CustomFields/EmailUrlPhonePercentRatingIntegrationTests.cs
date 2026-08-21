@@ -21,6 +21,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
+using TestCommon.Authorization;
 
 namespace API.IntegrationTests.CustomFields;
 
@@ -114,7 +115,7 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
     public async Task Save_ShouldRoundTripEmail_PreservingExactCase_OnBothCustomFieldValueAndEntityFieldValue()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
         // Mixed case, deliberately: EmailValueTypeHandler.Validate stores exactly as submitted
@@ -143,7 +144,7 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
     public async Task Save_ShouldRoundTripRating_OnBothCustomFieldValueAndEntityFieldValue()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
         var fieldId = await CreateFieldAsync(tenantId, currentUser, "satisfaction_rating", "Satisfaction", CustomFieldValueType.Rating);
@@ -161,7 +162,7 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
     public async Task Save_ShouldRoundTripPercent_WithAFractionalValue_OnBothCustomFieldValueAndEntityFieldValue()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
         // 42.5, not a whole number -- Batch 2's own decision that Percent, unlike Rating,
@@ -188,7 +189,7 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
     public async Task Save_ShouldStorePercent_AsTheRawTypedNumber_NotAsAZeroToOneFraction()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
         var fieldId = await CreateFieldAsync(tenantId, currentUser, "discount_percent", "Discount", CustomFieldValueType.Percent);
@@ -225,7 +226,7 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
     public async Task SaveValues_ShouldReturn422_ThroughTheRealHttpPipeline_ForEveryDangerousUrlScheme(string dangerousUrl)
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
         // Each of these parses successfully as a syntactically valid absolute URI (Uri.TryCreate
@@ -250,7 +251,7 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
     public async Task SaveValues_ShouldReturn422_ThroughTheRealHttpPipeline_ForUrlSchemesThatAreMerelyNotAllowed_ProvingAnAllowlistNotADenylist(string notAllowedUrl)
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
         // Neither ftp: nor mailto: is dangerous in the XSS sense the four schemes above are --
@@ -275,7 +276,7 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
     public async Task Save_ShouldSucceed_ForBothHttpAndHttpsUrlSchemes_AndRoundTripExactly(string allowedUrl)
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
         // Over-restricting Url to https-only (the way WebhookUrlPolicy is, deliberately, for a
@@ -306,7 +307,7 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
     public async Task SaveValues_ShouldReturn422_ThroughTheRealHttpPipeline_NotA500_ForFractionalAndOutOfRangeRatings(string invalidRating)
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
         await CreateFieldAsync(tenantId, currentUser, "quality_rating", "Quality", CustomFieldValueType.Rating);
@@ -328,7 +329,7 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
     public async Task Save_ShouldSucceed_WhenRatingIsExplicitlySubmittedAsNull_TreatedAsUnrated_DistinctFromZero()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
         // "Unrated" is owned exclusively by IsEmpty (R2) -- a null scalar makes IsEmpty return
@@ -355,7 +356,7 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
     public async Task SaveValues_ShouldReturn422_ThroughTheRealHttpPipeline_NotA500_WhenPercentIsOutOfRange()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
         await CreateFieldAsync(tenantId, currentUser, "over_range_percent", "Over-Range Percent", CustomFieldValueType.Percent);
@@ -383,7 +384,7 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
     public async Task Save_ShouldRoundTripPhone_ForAShapeValidE164Number_OnBothCustomFieldValueAndEntityFieldValue()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
         // A plausible Egyptian mobile number in E.164: leading +, first digit 2 (1-9), 12 digits
@@ -409,7 +410,7 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
     public async Task SaveValues_ShouldReturn422_ThroughTheRealHttpPipeline_NotA500_ForMalformedE164PhoneShapes(string malformedPhone)
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
         await CreateFieldAsync(tenantId, currentUser, "malformed_phone", "Phone", CustomFieldValueType.Phone);
@@ -427,7 +428,7 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
     public async Task Save_ShouldAccept_AShapeValidButAlmostCertainlyUnassignedPhoneNumber_TheDeliberateR3Gap()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
         // "+10000000000" -- PhoneValueTypeHandler's own class doc comment's example: 11 digits,
@@ -471,7 +472,7 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
     public async Task SaveValues_ShouldReturn422_ThroughTheRealHttpPipeline_NotA500_ForMalformedOrDisplayNameWrappedEmails(string invalidEmail)
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
         await CreateFieldAsync(tenantId, currentUser, "invalid_email", "Email", CustomFieldValueType.Email);
@@ -673,6 +674,18 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
         });
     }
 
+    /// <summary>
+    /// The caller these tests run as. Grants exactly <c>party-people.update</c>, the one
+    /// permission SaveEntityCustomFieldValuesCommandHandler checks for this file's entity
+    /// type. CreateCustomFieldCommandHandler needs nothing here because every command is
+    /// built with IsGlobal false.
+    /// </summary>
+    private static FakeCurrentUser ValuesEditor(Guid? tenantId) =>
+        FakeCurrentUser.Authenticated()
+            .WithUsername("email-url-phone-percent-rating-integration-test")
+            .ForTenant(tenantId)
+            .WithPermissions("party-people.update");
+
     private PostgreSqlCustomFieldsDbContext CreateCustomFieldsContext(Guid? tenantId)
     {
         var options = new DbContextOptionsBuilder<PostgreSqlCustomFieldsDbContext>()
@@ -682,7 +695,7 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
         return new PostgreSqlCustomFieldsDbContext(
             options,
             new DatabaseOptions { Provider = "PostgreSql", ConnectionString = Factory.ConnectionString },
-            new TestCurrentUser(tenantId));
+            ValuesEditor(tenantId));
     }
 
     // ------------------------------------------------------------------
@@ -690,32 +703,6 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
     // directory) for every abstraction the handlers under test depend on. Duplicated here rather
     // than shared, per ValueTypeHandlerIntegrationTests.cs' own documented convention.
     // ------------------------------------------------------------------
-
-    private sealed class TestCurrentUser(Guid? tenantId = null) : ICurrentUser
-    {
-        public Guid? Id { get; } = Guid.Parse("55555555-5555-5555-5555-555555555555");
-        public string? Username => "email-url-phone-percent-rating-integration-test";
-        public bool IsAuthenticated => true;
-        public bool IsAdmin => true;
-        public bool IsSuperAdmin => true;
-        public bool IsSystemProtectedAdmin => false;
-        public Guid? TenantId => tenantId;
-        public Guid? ClaimTenantId => tenantId;
-        public string? TenantHierarchyPath => null;
-        public bool IncludeChildTenants => false;
-        public Guid? ContextTenantId => null;
-        public IEnumerable<string> Roles => Array.Empty<string>();
-        public IEnumerable<string> Permissions => Array.Empty<string>();
-        public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } = new Dictionary<string, List<string>>();
-        public IReadOnlyDictionary<string, string> PermissionScopes { get; } = new Dictionary<string, string>();
-        public string? IpAddress => null;
-        public string? UserAgent => null;
-        public bool HasPermission(string permission) => true;
-        public bool HasPermissionForTenant(string permission, Guid? targetTenantId) => true;
-        public bool CanAccessTenant(Guid? targetTenantId) => true;
-        public bool HasRole(string role) => false;
-        public string? GetClaim(string claimType) => null;
-    }
 
     private sealed class PassthroughLocalizer : ILocalizer
     {

@@ -19,6 +19,7 @@ using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using TestCommon.Authorization;
 
 namespace API.IntegrationTests.CustomFields;
 
@@ -83,7 +84,7 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
     public async Task Save_ThenGet_ShouldRoundTripTextValue()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
         await CreateFieldAsync(tenantId, currentUser, "notes", "Notes", CustomFieldValueType.Text);
@@ -97,7 +98,7 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
     public async Task Save_ThenGet_ShouldRoundTripNumberValue()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
         await CreateFieldAsync(tenantId, currentUser, "jersey_number", "Jersey Number", CustomFieldValueType.Number);
@@ -111,7 +112,7 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
     public async Task Save_ThenGet_ShouldRoundTripBooleanValue()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
         await CreateFieldAsync(tenantId, currentUser, "is_captain", "Is Captain", CustomFieldValueType.Boolean);
@@ -125,7 +126,7 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
     public async Task Save_ThenGet_ShouldRoundTripDateValue()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
         var joinedOn = new DateTime(2026, 3, 10, 0, 0, 0, DateTimeKind.Utc);
 
@@ -142,7 +143,7 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
     public async Task Save_ThenGet_ShouldRoundTripSelectValue()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
         await CreateFieldAsync(
@@ -165,7 +166,7 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
     public async Task SaveThenGetBulk_ShouldRoundTripAllFiveValueTypes_ForOneOwner_AndReturnNullsForAnUnsavedOwner()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerWithValues = Guid.NewGuid();
         var ownerWithNoValues = Guid.NewGuid();
         var joinedOn = new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc);
@@ -222,7 +223,7 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
     public async Task CreateAndUpdate_ShouldRejectTheSameInvalidSelectOptionsPayload_Identically()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
 
         // Case 1: a Select field submitted with no Options at all. Create must reject
         // with Required/optionsRequired; the identical submission through Update
@@ -301,7 +302,7 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
     public async Task Save_ThenGet_ShouldRoundTripBlankStringAsClearedNull_ForANonRequiredField()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
         await CreateFieldAsync(tenantId, currentUser, "shirt_size", "Shirt Size", CustomFieldValueType.Text);
@@ -530,6 +531,18 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
         });
     }
 
+    /// <summary>
+    /// The caller these tests run as. Grants exactly the two value permissions this file's
+    /// handlers check for <c>party.person</c>: <c>party-people.view</c> for the single and
+    /// bulk read handlers, <c>party-people.update</c> for the save handler. Create and Update
+    /// need nothing at handler level.
+    /// </summary>
+    private static FakeCurrentUser ValuesEditor(Guid? tenantId) =>
+        FakeCurrentUser.Authenticated()
+            .WithUsername("value-type-handler-integration-test")
+            .ForTenant(tenantId)
+            .WithPermissions("party-people.view", "party-people.update");
+
     private PostgreSqlCustomFieldsDbContext CreateCustomFieldsContext(Guid? tenantId)
     {
         var options = new DbContextOptionsBuilder<PostgreSqlCustomFieldsDbContext>()
@@ -539,39 +552,13 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
         return new PostgreSqlCustomFieldsDbContext(
             options,
             new DatabaseOptions { Provider = "PostgreSql", ConnectionString = Factory.ConnectionString },
-            new TestCurrentUser(tenantId));
+            ValuesEditor(tenantId));
     }
 
     // ------------------------------------------------------------------
     // Hand-written fakes (never NSubstitute -- same convention as every other file in
     // this directory) for every abstraction the handlers under test depend on.
     // ------------------------------------------------------------------
-
-    private sealed class TestCurrentUser(Guid? tenantId = null) : ICurrentUser
-    {
-        public Guid? Id { get; } = Guid.Parse("55555555-5555-5555-5555-555555555555");
-        public string? Username => "value-type-handler-integration-test";
-        public bool IsAuthenticated => true;
-        public bool IsAdmin => true;
-        public bool IsSuperAdmin => true;
-        public bool IsSystemProtectedAdmin => false;
-        public Guid? TenantId => tenantId;
-        public Guid? ClaimTenantId => tenantId;
-        public string? TenantHierarchyPath => null;
-        public bool IncludeChildTenants => false;
-        public Guid? ContextTenantId => null;
-        public IEnumerable<string> Roles => Array.Empty<string>();
-        public IEnumerable<string> Permissions => Array.Empty<string>();
-        public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } = new Dictionary<string, List<string>>();
-        public IReadOnlyDictionary<string, string> PermissionScopes { get; } = new Dictionary<string, string>();
-        public string? IpAddress => null;
-        public string? UserAgent => null;
-        public bool HasPermission(string permission) => true;
-        public bool HasPermissionForTenant(string permission, Guid? targetTenantId) => true;
-        public bool CanAccessTenant(Guid? targetTenantId) => true;
-        public bool HasRole(string role) => false;
-        public string? GetClaim(string claimType) => null;
-    }
 
     private sealed class PassthroughLocalizer : ILocalizer
     {
