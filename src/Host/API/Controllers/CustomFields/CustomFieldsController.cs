@@ -4,7 +4,9 @@ using Core.Application.Common;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
 using CustomFields.Application.Commands;
+using CustomFields.Domain.Enums;
 using CustomFields.Application.DTOs;
+using CustomFields.Application.TypeChange;
 using CustomFields.Application.Queries;
 using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
@@ -246,6 +248,74 @@ public class CustomFieldsController : ControllerBase
     /// bodies it recognises as a normal payload, and a schema bundle must not become a read-around.
     /// </para>
     /// </summary>
+    /// <summary>
+    /// Changes a field's value type, converting every stored value (Wave 6 row 6.2).
+    ///
+    /// <para>
+    /// Two-phase and refuses rather than partially converting. The handler first walks every value
+    /// writing nothing; if one row cannot convert, the whole change is refused and the offending rows
+    /// are returned identified by their OWNER record, which is the only thing an admin can open. Only a
+    /// completely clean check proceeds to write.
+    /// </para>
+    ///
+    /// <para>
+    /// Returns 200 for a refusal as well as for a success — the response carries <c>applied</c>, and a
+    /// refusal is a reported outcome the caller acts on, not a request error. A conversion classified
+    /// as lossy needs <c>confirmDataLoss</c>; one classified as impossible is refused outright and no
+    /// flag overrides it.
+    /// </para>
+    ///
+    /// <para>
+    /// SuperAdmin only, re-checked in the handler. The response carries a <c>jobRunId</c> which is the
+    /// ONLY way to roll the change back — there is no way to list or discover runs, so a caller either
+    /// keeps the handle from the operation they performed or cannot undo it.
+    /// </para>
+    /// </summary>
+    [HttpPost("{id}/change-type")]
+    [PermissionRequired("custom-fields.update")]
+    [ProducesResponseType(typeof(ChangeFieldTypeResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> ChangeFieldType(
+        string id,
+        [FromBody] ChangeFieldTypeRequest request,
+        CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(
+            new ChangeFieldTypeCommand(id, request.TargetType, request.ConfirmDataLoss), ct);
+
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
+    /// Undoes one type-change run, restoring every value it converted.
+    ///
+    /// <para>
+    /// Reports partial failure rather than success: a value row deleted since the change, or a snapshot
+    /// that cannot be read, is counted and returned. A rollback that silently skipped either would tell
+    /// an operator their data was restored while leaving converted values in place.
+    /// </para>
+    ///
+    /// <para>
+    /// 404 when no restorable snapshots exist, and deliberately indistinguishable from an expired
+    /// retention window — telling a caller which it was would confirm that a given run id once existed.
+    /// </para>
+    /// </summary>
+    [HttpPost("change-type/{jobRunId:guid}/rollback")]
+    [PermissionRequired("custom-fields.update")]
+    [ProducesResponseType(typeof(RollbackFieldTypeChangeResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RollbackFieldTypeChange(
+        Guid jobRunId,
+        CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(new RollbackFieldTypeChangeCommand(jobRunId), ct);
+
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
     [HttpGet("schema")]
     [PermissionRequired("custom-fields.export")]
     [ProducesResponseType(typeof(SchemaBundle), StatusCodes.Status200OK)]
@@ -325,3 +395,15 @@ public class CustomFieldsController : ControllerBase
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }
+
+/// <summary>
+/// Body for <c>POST /custom-fields/{id}/change-type</c>.
+/// </summary>
+/// <param name="TargetType">The value type to change the field to.</param>
+/// <param name="ConfirmDataLoss">
+/// Required when the conversion is classified as lossy. Has no effect on a conversion classified as
+/// impossible — those are refused outright, and there is deliberately no flag that overrides them.
+/// </param>
+public sealed record ChangeFieldTypeRequest(
+    CustomFieldValueType TargetType,
+    bool ConfirmDataLoss = false);
