@@ -1,4 +1,5 @@
 using Core.Application.Common;
+using Core.Application.Localization;
 
 namespace Core.Application.Abstractions;
 
@@ -63,6 +64,28 @@ public interface IEntityLookupProvider
     /// page 2 of a paged picker return rows the caller already saw on page 1.
     /// </summary>
     Task<PagedResult<EntityLookupItem>> SearchAsync(EntityLookupRequest request, CancellationToken ct);
+
+    /// <summary>
+    /// The single row behind an id a picker already stored, projected exactly as
+    /// <see cref="SearchAsync"/> would have projected it — so a reference renders the same label the
+    /// user picked it by.
+    ///
+    /// <para>
+    /// MUST read through the same repository <see cref="SearchAsync"/> does, for the same reason: the
+    /// ambient tenant filter and the soft-delete filter have to apply identically, or a row that the
+    /// picker refuses to offer would still resolve to a name once someone held its id. A provider
+    /// that reaches around its repository here reintroduces exactly the leak the paged path is
+    /// careful to avoid, and does it on the quieter path where nobody is looking.
+    /// </para>
+    ///
+    /// <para>
+    /// Returns null when the row does not resolve — deleted, soft-deleted, or belonging to another
+    /// tenant. Those three are deliberately one answer, not three: see
+    /// <see cref="IEntityLookupRegistry.ResolveAsync"/> for why that particular merge is the one that
+    /// must survive, and which distinction is allowed to be visible.
+    /// </para>
+    /// </summary>
+    Task<EntityLookupItem?> ResolveAsync(string entityTypeKey, Guid entityId, CancellationToken ct);
 }
 
 /// <summary>
@@ -96,6 +119,49 @@ public interface IEntityLookupProvider
 public interface IEntityLookupRegistry
 {
     Task<Result<PagedResult<EntityLookupItem>>> SearchAsync(EntityLookupRequest request, CancellationToken ct);
+
+    /// <summary>
+    /// Resolves ONE already-stored reference to the row it points at, through the identical four
+    /// gates <see cref="SearchAsync"/> runs: registered type, the target type's own
+    /// <c>{PermissionResource}.view</c>, a live provider, and the owning module's tenant- and
+    /// soft-delete-filtered repository. Nothing about this being a "display-only" read relaxes any of
+    /// them — a display name is data belonging to the target module, and the fact that the caller
+    /// already holds the id is not a permission.
+    ///
+    /// <para>
+    /// WHAT THE FAILURES DISTINGUISH, and why this differs from
+    /// <see cref="IEntityReadAuthorizer.CanReadAsync"/>'s flat false. That method answers about an
+    /// id the CALLER NAMED, so distinguishing its denial reasons would turn it into an existence
+    /// oracle for other tenants' rows, and it therefore collapses all four into false. Here the
+    /// reasons are surfaced as distinct <see cref="Error"/> codes, with one merge preserved:
+    /// </para>
+    ///
+    /// <list type="bullet">
+    ///   <item><see cref="ErrorCodes.UnknownEntityType"/> — the key is not registered. A deployment
+    ///         or configuration fact about this installation, revealing nothing about any row.</item>
+    ///   <item><see cref="ErrorCodes.Forbidden"/> — the caller lacks the target type's view
+    ///         permission. Self-knowable: it describes the caller's own role, not the target's
+    ///         existence, and the caller learns nothing they could not learn by reading their own
+    ///         permission set.</item>
+    ///   <item><see cref="ErrorCodes.ModuleDependencyUnavailable"/> — no provider is composed into
+    ///         this host. Again a deployment fact, and one an operator has to be able to see.</item>
+    ///   <item><see cref="ErrorCodes.NotFound"/> — THE MERGED ONE. Deleted, soft-deleted, and
+    ///         belonging to another tenant are one indistinguishable answer, exactly as
+    ///         <see cref="EntityReadDenialReason.NotFoundOrForeignTenant"/> already merges them.
+    ///         This is the merge that matters: splitting it is what would let a caller probe whether
+    ///         a given id exists in someone else's tenant.</item>
+    /// </list>
+    ///
+    /// <para>
+    /// So a caller CAN tell "you may not see this type" apart from "this record is gone", and CANNOT
+    /// tell "gone" apart from "someone else's". That is the intended line. The first distinction is
+    /// the one an operator needs — a reference rendering as a dash is a role misconfiguration or a
+    /// deleted record, and those have opposite fixes — and it costs nothing, because a caller
+    /// holding the target type's view permission can already enumerate every row of that type in
+    /// their own tenant through <see cref="SearchAsync"/>.
+    /// </para>
+    /// </summary>
+    Task<Result<EntityLookupItem>> ResolveAsync(string entityTypeKey, Guid entityId, CancellationToken ct);
 
     /// <summary>
     /// The entity types that are actually selectable for the current caller right now: registered,

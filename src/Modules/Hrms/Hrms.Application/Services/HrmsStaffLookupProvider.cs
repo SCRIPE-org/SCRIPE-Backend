@@ -63,6 +63,49 @@ public sealed class HrmsStaffLookupProvider(IStaffMemberRepository staffMembers)
     }
 
     /// <summary>
+    /// The by-id companion to <see cref="SearchAsync"/>, added so a stored reference can render the
+    /// same label the user picked it by.
+    ///
+    /// <para>
+    /// Reads through <see cref="IStaffMemberRepository.GetByIdAsync"/> -- the base
+    /// <c>IReadRepository</c> method, which goes through the same tenant-filtered, soft-delete-filtered
+    /// DbSet <c>GetPagedAsync</c> above does. No <c>IgnoreQueryFilters</c>, no second context, no raw
+    /// SQL: a staff member the picker would refuse to offer must not become nameable just because
+    /// someone holds their id. That equivalence is the whole reason this method exists here rather
+    /// than in the referencing module.
+    /// </para>
+    ///
+    /// <para>
+    /// PROJECTED THROUGH THE SAME TWO HELPERS as the paged path -- <see cref="BuildDisplayName"/> and
+    /// the same JobTitle-not-Email secondary. A second projection written here would be free to drift
+    /// wider than the picker's, and the direction it would drift is toward more PII, since a
+    /// single-row read always looks like it can afford one more field.
+    /// </para>
+    /// </summary>
+    public async Task<EntityLookupItem?> ResolveAsync(
+        string entityTypeKey, Guid entityId, CancellationToken ct)
+    {
+        if (!string.Equals(entityTypeKey, StaffMemberKey, StringComparison.OrdinalIgnoreCase))
+        {
+            // Same fail-closed guard as SearchAsync's, for the same reason.
+            return null;
+        }
+
+        var staff = await staffMembers.GetByIdAsync(entityId, ct);
+
+        // Null covers deleted, soft-deleted, and another tenant's row indistinguishably -- the
+        // repository's own filters make those three the same observation from in here, which is
+        // exactly what IEntityLookupRegistry.ResolveAsync's contract requires.
+        return staff is null
+            ? null
+            : new EntityLookupItem(
+                staff.Id,
+                BuildDisplayName(staff.FirstName, staff.LastName, staff.Id),
+                staff.JobTitle,
+                IsActive: true);
+    }
+
+    /// <summary>
     /// Never returns blank. A row whose name columns are somehow both empty still has to be
     /// selectable and distinguishable, so it falls back to the id rather than rendering as an
     /// unclickable-looking gap in the list.

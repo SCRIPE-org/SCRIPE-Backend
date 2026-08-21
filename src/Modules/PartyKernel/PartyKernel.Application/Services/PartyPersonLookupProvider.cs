@@ -56,6 +56,37 @@ public sealed class PartyPersonLookupProvider(IPartyPersonRepository people) : I
     }
 
     /// <summary>
+    /// The by-id companion to <see cref="SearchAsync"/> -- see <c>HrmsStaffLookupProvider.ResolveAsync</c>
+    /// for the shared reasoning: same repository, same filters, same projection, so a row the picker
+    /// declines to offer cannot be named through a reference instead.
+    ///
+    /// <para>
+    /// The no-secondary-line decision this class documents above applies here unchanged, and matters
+    /// MORE on this path than on the paged one. A single-row read is exactly where someone would be
+    /// tempted to add DateOfBirth "just to disambiguate" -- which would publish a date of birth, and
+    /// implicitly whether the person is a minor, to every holder of <c>party-people.view</c>.
+    /// </para>
+    /// </summary>
+    public async Task<EntityLookupItem?> ResolveAsync(
+        string entityTypeKey, Guid entityId, CancellationToken ct)
+    {
+        if (!string.Equals(entityTypeKey, PartyPersonKey, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var person = await people.GetByIdAsync(entityId, ct);
+
+        return person is null
+            ? null
+            : new EntityLookupItem(
+                person.Id,
+                BuildDisplayName(person.FirstName, person.LastName, person.Id),
+                Secondary: null,
+                IsActive: true);
+    }
+
+    /// <summary>
     /// Never returns blank — see <c>HrmsStaffLookupProvider</c> for why a row with no usable name
     /// falls back to its id instead of rendering as a gap.
     /// </summary>

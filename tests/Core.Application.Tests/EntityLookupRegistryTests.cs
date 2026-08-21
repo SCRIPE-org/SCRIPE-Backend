@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Services;
@@ -46,7 +46,11 @@ public class EntityLookupRegistryTests
         var result = await registry.SearchAsync(Request("not.a.registered.key"), default);
 
         result.IsSuccess.Should().BeFalse();
-        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        // UnknownEntityType, not the generic NotFound this asserted before Wave 4. The two paths now
+        // share one gate method, and ResolveAsync's contract turns on a caller being able to tell
+        // "no such entity type in this deployment" from "no such row" -- so the two cannot both be
+        // ErrorCodes.NotFound. Search inherits the sharper code; nothing about the denial changed.
+        result.Error.Code.Should().Be(ErrorCodes.UnknownEntityType);
     }
 
     [Fact]
@@ -182,6 +186,134 @@ public class EntityLookupRegistryTests
         available.Select(t => t.Key).Should().BeEquivalentTo([StaffKey]);
     }
 
+    // ── ResolveAsync: the by-id path a stored reference renders through ───────────────────────
+    //
+    // Every denial the paged path has, the single-row path must have too. That is the whole risk this
+    // block exists for: a "display-only" read is exactly the kind of endpoint that gets written with
+    // one fewer check than the list it mirrors, and the check it loses is the permission one, because
+    // its absence still returns plausible data rather than an error anyone notices.
+
+    private static EntityLookupItem Staff(Guid id, string name = "Ahmed Hassan") =>
+        new(id, name, "Coach", IsActive: true);
+
+    [Fact]
+    public async Task Resolve_returns_the_row_when_registered_permitted_and_present()
+    {
+        var id = Guid.NewGuid();
+        _currentUser.HasPermission(StaffPermission).Returns(true);
+        var registry = Build(new FakeProvider(StaffKey, Staff(id)));
+
+        var result = await registry.ResolveAsync(StaffKey, id, default);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.DisplayName.Should().Be("Ahmed Hassan");
+    }
+
+    [Fact]
+    public async Task Resolve_refuses_a_caller_without_the_target_view_permission()
+    {
+        var id = Guid.NewGuid();
+        _currentUser.HasPermission(Arg.Any<string>()).Returns(false);
+        var provider = new FakeProvider(StaffKey, Staff(id));
+        var registry = Build(provider);
+
+        var result = await registry.ResolveAsync(StaffKey, id, default);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        // And never reached the provider: a name is data, so an unpermitted caller must not cause the
+        // owning module to be queried for it at all.
+        provider.ResolveCallCount.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Resolve_does_not_accept_an_unrelated_module_permission()
+    {
+        // The same property the paged path pins: holding custom-fields.manage must not let you read a
+        // staff member's name through a reference you happen to be holding.
+        var id = Guid.NewGuid();
+        _currentUser.HasPermission("custom-fields.manage").Returns(true);
+        _currentUser.HasPermission(StaffPermission).Returns(false);
+        var registry = Build(new FakeProvider(StaffKey, Staff(id)));
+
+        var result = await registry.ResolveAsync(StaffKey, id, default);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.Forbidden);
+    }
+
+    [Fact]
+    public async Task Resolve_reports_a_vanished_target_as_NotFound_distinctly_from_Forbidden()
+    {
+        // THE DANGLING-REFERENCE DECISION, pinned. The caller HAS the permission; the row is simply
+        // not there any more (deleted, soft-deleted, or another tenant's -- the provider cannot tell,
+        // and neither may the caller). This must NOT come back as the same code as the permission
+        // denial above, because a UI has to render "record deleted" differently from "no access" and
+        // the two have opposite fixes.
+        _currentUser.HasPermission(StaffPermission).Returns(true);
+        var registry = Build(new FakeProvider(StaffKey, Staff(Guid.NewGuid())));
+
+        var result = await registry.ResolveAsync(StaffKey, Guid.NewGuid(), default);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        result.Error.Code.Should().NotBe(ErrorCodes.Forbidden);
+    }
+
+    [Fact]
+    public async Task Resolve_refuses_an_unregistered_entity_type_distinctly_from_a_missing_row()
+    {
+        _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
+        var registry = Build(new FakeProvider(StaffKey));
+
+        var result = await registry.ResolveAsync("not.a.registered.key", Guid.NewGuid(), default);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.UnknownEntityType);
+    }
+
+    [Fact]
+    public async Task Resolve_reports_a_missing_provider_as_a_dependency_failure_not_a_missing_row()
+    {
+        // Split deployment: the type is registered and permitted, but the owning module is not
+        // composed into this host. Reporting NotFound would tell an operator the record was deleted
+        // and send them looking for a data problem that does not exist.
+        _entityTypes.Register("party.person", "PartyKernel", "Party Person", "الشخص", "party-people");
+        _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
+        var registry = Build(new FakeProvider(StaffKey));
+
+        var result = await registry.ResolveAsync("party.person", Guid.NewGuid(), default);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.ModuleDependencyUnavailable);
+    }
+
+    [Fact]
+    public async Task Resolve_refuses_an_empty_id_before_touching_anything()
+    {
+        _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
+        var provider = new FakeProvider(StaffKey);
+        var registry = Build(provider);
+
+        var result = await registry.ResolveAsync(StaffKey, Guid.Empty, default);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.Required);
+        provider.ResolveCallCount.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Resolve_refuses_a_blank_entity_type_key()
+    {
+        _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
+        var registry = Build(new FakeProvider(StaffKey));
+
+        var result = await registry.ResolveAsync("   ", Guid.NewGuid(), default);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.Required);
+    }
+
     private sealed class FakeProvider : IEntityLookupProvider
     {
         private readonly EntityLookupItem[] _items;
@@ -194,6 +326,7 @@ public class EntityLookupRegistryTests
 
         public IReadOnlyList<string> HandledKeys { get; }
         public int CallCount { get; private set; }
+        public int ResolveCallCount { get; private set; }
         public EntityLookupRequest? LastRequest { get; private set; }
 
         public Task<PagedResult<EntityLookupItem>> SearchAsync(EntityLookupRequest request, CancellationToken ct)
@@ -202,6 +335,18 @@ public class EntityLookupRegistryTests
             LastRequest = request;
             return Task.FromResult(
                 new PagedResult<EntityLookupItem>(_items, _items.Length, request.Page, request.PageSize));
+        }
+
+        /// <summary>
+        /// Resolves from the SAME <c>_items</c> the paged path serves, so a fake cannot accidentally
+        /// let the single-row path see rows the paged path would have filtered out -- which is the
+        /// property the real providers achieve by sharing one repository, and the one a fake that kept
+        /// a separate resolve set would quietly stop testing.
+        /// </summary>
+        public Task<EntityLookupItem?> ResolveAsync(string entityTypeKey, Guid entityId, CancellationToken ct)
+        {
+            ResolveCallCount++;
+            return Task.FromResult(_items.FirstOrDefault(i => i.Id == entityId));
         }
     }
 }
