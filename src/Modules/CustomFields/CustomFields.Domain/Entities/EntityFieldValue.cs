@@ -72,6 +72,26 @@ public class EntityFieldValue : AuditableEntity<Guid>, ITenantAwareEntity
     /// without a cross-module reference to it.</summary>
     public string? ValueCurrencyCode { get; set; }
 
+    /// <summary>Wave 4: the TARGET entity type an EntityReference/UserReference value points at --
+    /// a key registered in IEntityTypeRegistry, e.g. "hrms.staff-member". Do NOT confuse this with
+    /// EntityTypeKey above: that one is the OWNER record's type (the Admin the field hangs off),
+    /// this one is the referenced record's type (the Employee it points at). Stored on the VALUE and
+    /// not derived from the definition, so a historical value stays interpretable even if the
+    /// definition is later re-pointed -- the same "published field versions remain interpretable for
+    /// historical values" invariant FieldVersionId exists for. HasMaxLength(100) in the
+    /// configuration, matching EntityTypeKey's own width exactly (an entity-type key is an
+    /// entity-type key whichever column it sits in). Never populated for any other value type.</summary>
+    public string? ValueTargetEntityTypeKey { get; set; }
+
+    /// <summary>Wave 4: the referenced record's own id in its own module, paired with
+    /// ValueTargetEntityTypeKey. No cross-module FK -- the same polymorphic-reference convention
+    /// OwnerEntityId already uses, and for the same reason (CustomFields must stay decoupled from
+    /// every other module's schema). The consequence is that nothing at the database level stops the
+    /// target row being deleted out from under a stored reference; see
+    /// EntityReferenceValueTypeHandler's own doc comment for how a read reports that, and why it is
+    /// reported distinguishably rather than as a bare null.</summary>
+    public Guid? ValueTargetEntityId { get; set; }
+
     /// <summary>Populated for a Select value instead of ValueText, per design spec §1 decision D5. Same module and DbContext, so a real FK is legal here.</summary>
     public Guid? ValueOptionId { get; set; }
     public FieldOption? ValueOptionNavigation { get; set; }

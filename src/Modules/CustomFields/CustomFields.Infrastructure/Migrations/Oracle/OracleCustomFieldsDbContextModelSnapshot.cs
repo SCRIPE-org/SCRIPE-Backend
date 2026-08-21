@@ -316,6 +316,15 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                         .HasColumnType("DECIMAL(18,6)")
                         .HasColumnName("VALUE_NUMBER");
 
+                    b.Property<Guid?>("ValueTargetEntityId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("VALUE_TARGET_ENTITY_ID");
+
+                    b.Property<string>("ValueTargetEntityTypeKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("VALUE_TARGET_ENTITY_TYPE_KEY");
+
                     b.Property<string>("ValueText")
                         .HasMaxLength(4000)
                         .HasColumnType("VARCHAR2(4000)")
@@ -331,6 +340,8 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                     b.HasIndex("CustomFieldId");
 
                     b.HasIndex("TenantId");
+
+                    b.HasIndex("ValueTargetEntityTypeKey", "ValueTargetEntityId");
 
                     b.HasIndex("TenantId", "EntityTypeKey", "OwnerEntityId", "CustomFieldId")
                         .IsUnique()
@@ -440,6 +451,15 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("VALUE_OPTION_ID");
 
+                    b.Property<Guid?>("ValueTargetEntityId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("VALUE_TARGET_ENTITY_ID");
+
+                    b.Property<string>("ValueTargetEntityTypeKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("VALUE_TARGET_ENTITY_TYPE_KEY");
+
                     b.Property<string>("ValueText")
                         .HasMaxLength(4000)
                         .HasColumnType("VARCHAR2(4000)")
@@ -459,6 +479,8 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                     b.HasIndex("TenantId");
 
                     b.HasIndex("ValueOptionId");
+
+                    b.HasIndex("ValueTargetEntityTypeKey", "ValueTargetEntityId");
 
                     b.HasIndex("TenantId", "EntityTypeKey", "OwnerEntityId", "FieldDefinitionId")
                         .IsUnique()
@@ -979,14 +1001,6 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("CAPTURED_AT_UTC");
 
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATED_AT");
-
-                    b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("CREATED_BY");
-
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("DELETED_AT");
@@ -1018,14 +1032,6 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                     b.Property<Guid>("JobRunId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("JOB_RUN_ID");
-
-                    b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("MODIFIED_AT");
-
-                    b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)

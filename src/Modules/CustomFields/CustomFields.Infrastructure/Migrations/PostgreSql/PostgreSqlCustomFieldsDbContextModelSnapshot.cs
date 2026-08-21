@@ -315,6 +315,15 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("numeric(18,6)")
                         .HasColumnName("value_number");
 
+                    b.Property<Guid?>("ValueTargetEntityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("value_target_entity_id");
+
+                    b.Property<string>("ValueTargetEntityTypeKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("value_target_entity_type_key");
+
                     b.Property<string>("ValueText")
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)")
@@ -330,6 +339,8 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("CustomFieldId");
 
                     b.HasIndex("TenantId");
+
+                    b.HasIndex("ValueTargetEntityTypeKey", "ValueTargetEntityId");
 
                     b.HasIndex("TenantId", "EntityTypeKey", "OwnerEntityId", "CustomFieldId")
                         .IsUnique();
@@ -438,6 +449,15 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("value_option_id");
 
+                    b.Property<Guid?>("ValueTargetEntityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("value_target_entity_id");
+
+                    b.Property<string>("ValueTargetEntityTypeKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("value_target_entity_type_key");
+
                     b.Property<string>("ValueText")
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)")
@@ -457,6 +477,8 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId");
 
                     b.HasIndex("ValueOptionId");
+
+                    b.HasIndex("ValueTargetEntityTypeKey", "ValueTargetEntityId");
 
                     b.HasIndex("TenantId", "EntityTypeKey", "OwnerEntityId", "FieldDefinitionId")
                         .IsUnique();
@@ -974,14 +996,6 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("captured_at_utc");
 
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uuid")
-                        .HasColumnName("created_by");
-
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
@@ -1013,14 +1027,6 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                     b.Property<Guid>("JobRunId")
                         .HasColumnType("uuid")
                         .HasColumnName("job_run_id");
-
-                    b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("modified_at");
-
-                    b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uuid")
-                        .HasColumnName("modified_by");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)

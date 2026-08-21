@@ -44,4 +44,11 @@ public class CustomFieldValue : AuditableEntity<Guid>, ITenantAwareEntity
     /// doc comment on this column: both tables get it, because the read cutover is off in every
     /// environment, so this table remains the live read source everywhere.</summary>
     public string? ValueCurrencyCode { get; set; }  // Currency's ISO 4217 alpha-3 code, per value
+
+    /// <summary>Wave 4. Same reasoning as EntityFieldValue's own doc comments on these two columns:
+    /// both tables get the pair, because the read cutover is off in every environment, so this table
+    /// remains the live read source everywhere. ValueTargetEntityTypeKey is the TARGET record's
+    /// entity type, NOT the owner's -- EntityTypeKey above is the owner's.</summary>
+    public string? ValueTargetEntityTypeKey { get; set; }  // EntityReference/UserReference target type
+    public Guid? ValueTargetEntityId { get; set; }         // EntityReference/UserReference target id
 }

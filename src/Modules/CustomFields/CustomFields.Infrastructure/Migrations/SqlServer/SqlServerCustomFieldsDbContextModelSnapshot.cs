@@ -316,6 +316,15 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
                         .HasColumnType("decimal(18,6)")
                         .HasColumnName("ValueNumber");
 
+                    b.Property<Guid?>("ValueTargetEntityId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("ValueTargetEntityId");
+
+                    b.Property<string>("ValueTargetEntityTypeKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("ValueTargetEntityTypeKey");
+
                     b.Property<string>("ValueText")
                         .HasMaxLength(4000)
                         .HasColumnType("nvarchar(4000)")
@@ -331,6 +340,8 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
                     b.HasIndex("CustomFieldId");
 
                     b.HasIndex("TenantId");
+
+                    b.HasIndex("ValueTargetEntityTypeKey", "ValueTargetEntityId");
 
                     b.HasIndex("TenantId", "EntityTypeKey", "OwnerEntityId", "CustomFieldId")
                         .IsUnique()
@@ -440,6 +451,15 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("ValueOptionId");
 
+                    b.Property<Guid?>("ValueTargetEntityId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("ValueTargetEntityId");
+
+                    b.Property<string>("ValueTargetEntityTypeKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("ValueTargetEntityTypeKey");
+
                     b.Property<string>("ValueText")
                         .HasMaxLength(4000)
                         .HasColumnType("nvarchar(4000)")
@@ -459,6 +479,8 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
                     b.HasIndex("TenantId");
 
                     b.HasIndex("ValueOptionId");
+
+                    b.HasIndex("ValueTargetEntityTypeKey", "ValueTargetEntityId");
 
                     b.HasIndex("TenantId", "EntityTypeKey", "OwnerEntityId", "FieldDefinitionId")
                         .IsUnique()
@@ -979,14 +1001,6 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
                         .HasColumnType("datetime2")
                         .HasColumnName("CapturedAtUtc");
 
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt");
-
-                    b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CreatedBy");
-
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("DeletedAt");
@@ -1018,14 +1032,6 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
                     b.Property<Guid>("JobRunId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("JobRunId");
-
-                    b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("ModifiedAt");
-
-                    b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ModifiedBy");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)

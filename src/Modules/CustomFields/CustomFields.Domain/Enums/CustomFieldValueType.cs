@@ -87,6 +87,35 @@ namespace CustomFields.Domain.Enums;
 /// each handler's own doc comment (DurationValueTypeHandler,
 /// TimeValueTypeHandler, ColorValueTypeHandler) for the full reasoning behind
 /// each of these three storage/canonicalisation decisions.
+///
+/// EntityReference = 17 and UserReference = 18 are Wave 4's addition. Both are
+/// a two-piece value like Currency/DateTime -- a TARGET entity-type key in the
+/// new ValueTargetEntityTypeKey column paired with the target record's own id
+/// in the new ValueTargetEntityId column. Neither piece is meaningful alone: an
+/// id with no type key cannot be resolved through IEntityLookupRegistry (which
+/// dispatches BY key), and a key with no id names a table but no row. Note the
+/// deliberate name collision hazard these two columns avoid: EntityFieldValue/
+/// CustomFieldValue ALREADY carry an EntityTypeKey column, and that one is the
+/// OWNER record's type (the Admin the field hangs off), not the TARGET's (the
+/// Employee it points at) -- hence the Target infix on both new columns rather
+/// than the shorter ValueEntityTypeKey/ValueEntityId, which would have read as
+/// a synonym of the existing column two lines above it.
+///
+/// UserReference is a DISTINCT member and a distinct handler rather than
+/// EntityReference configured to point at an identity entity type -- see
+/// UserReferenceValueTypeHandler's own doc comment for the full reasoning, and
+/// for why its target allowlist is exactly one key (identity.user) with
+/// identity.admin deliberately excluded.
+///
+/// NOTHING about the reference is snapshotted into ValueText. The obvious
+/// shortcut -- store the target's display name alongside the id the way
+/// MultiSelect stores option labels in ValueText as its D12 label fallback --
+/// is deliberately NOT taken: a snapshotted name is readable by anyone holding
+/// the OWNER record's view permission, whereas the target's name is guarded by
+/// the TARGET entity type's own permission resource. A name is data, so the
+/// only way to render one is to resolve it live through
+/// IEntityLookupRegistry.ResolveAsync, which re-applies that permission and the
+/// owning module's tenant filter on every read.
 /// </summary>
 public enum CustomFieldValueType
 {
@@ -107,4 +136,6 @@ public enum CustomFieldValueType
     Duration = 14,
     Time = 15,
     Color = 16,
+    EntityReference = 17,
+    UserReference = 18,
 }
