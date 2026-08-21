@@ -239,6 +239,13 @@ public static class ApplicationServiceExtensions
         // Modules self-register via AddScoped<IEntityLookupProvider, ...>().
         services.AddScoped<IEntityLookupRegistry, EntityLookupRegistry>();
 
+        // ── Entity read authorization (may this caller read THIS row?) ─────────
+        // The single-record companion to the lookup registry above. Composes the
+        // type registry, the caller's permissions and the existence registry, so
+        // a module holding a reference to another module's record can enforce that
+        // record's own read rules without depending on the owning module.
+        services.AddScoped<IEntityReadAuthorizer, EntityReadAuthorizer>();
+
         // ── Domain Event Publisher ─────────────────────────────────────────────
         services.AddScoped<Events.IDomainEventPublisher, Events.ScripeDomainEventPublisher>();
 

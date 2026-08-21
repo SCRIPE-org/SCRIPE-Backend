@@ -786,6 +786,10 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
     /// directory's other files' own fake of this exact name.</summary>
     private sealed class FakeEntityExistenceRegistry : IEntityExistenceRegistry
     {
+        // True for every key, matching ExistsAsync below: this fake exists so the owner-record check
+        // is never the reason a value-type test fails.
+        public bool CanAnswerFor(string entityTypeKey) => true;
+
         public Task<bool> ExistsAsync(string entityTypeKey, Guid entityId, Guid? tenantId, CancellationToken ct) =>
             Task.FromResult(true);
 

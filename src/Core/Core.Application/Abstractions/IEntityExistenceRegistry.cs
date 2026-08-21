@@ -44,6 +44,19 @@ public interface IEntityExistenceRegistry
 {
     Task<bool> ExistsAsync(string entityTypeKey, Guid entityId, Guid? tenantId, CancellationToken ct);
 
+    /// <summary>
+    /// Whether any registered <see cref="IEntityExistenceChecker"/> handles this key at all.
+    ///
+    /// <para>
+    /// <see cref="ExistsAsync"/> returns false both for "the row is not there" and for "nothing in
+    /// this deployment can look", which is the correct ANSWER in both cases and useless as a
+    /// diagnosis. The difference is a composition bug versus a genuine miss, so a caller that has to
+    /// explain itself -- <see cref="IEntityReadAuthorizer"/> -- needs to tell them apart. It changes
+    /// no decision: both still deny.
+    /// </para>
+    /// </summary>
+    bool CanAnswerFor(string entityTypeKey);
+
     /// <summary>Batched form of <see cref="ExistsAsync"/> — see <see cref="IEntityExistenceChecker.ExistsBatchAsync"/>.</summary>
     Task<IReadOnlySet<Guid>> ExistsBatchAsync(
         string entityTypeKey, IReadOnlyCollection<Guid> entityIds, Guid? tenantId, CancellationToken ct);

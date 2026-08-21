@@ -33,6 +33,24 @@ public class MediaFile : AuditableEntity<Guid>
     public Guid? FolderId { get; set; }
 
     /// <summary>
+    /// Registered entity-type key of the record this file is attached to, e.g. "hrms.staff-member"
+    /// (P-2). Null for library-style media -- folder assets, tenant branding -- which has no owning
+    /// record and must keep working exactly as before.
+    ///
+    /// <para>
+    /// When set, retrieval requires the caller to be authorized for THAT record, delegated through
+    /// <c>IEntityReadAuthorizer</c> rather than decided here: Media has no business knowing what
+    /// guards a staff member. Always written together with <see cref="OwnerEntityId"/> -- the pair is
+    /// only ever set from a single <c>MediaFileOwner</c> value, so a half-populated owner is not
+    /// representable at the registration boundary.
+    /// </para>
+    /// </summary>
+    public string? OwnerEntityTypeKey { get; set; }
+
+    /// <summary>Id of the owning record. See <see cref="OwnerEntityTypeKey"/>.</summary>
+    public Guid? OwnerEntityId { get; set; }
+
+    /// <summary>
     /// Owning tenant. Null represents a genuinely tenant-global asset (e.g. a
     /// tenant branding logo/favicon, which is displayed on that tenant's public,
     /// unauthenticated login page by design, or a system-wide default asset
