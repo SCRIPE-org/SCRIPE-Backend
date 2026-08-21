@@ -61,7 +61,13 @@ public sealed class CustomFieldsControllerCommandMappingTests
         FieldGroupId: "enc-group-id",
         OptionsAr: "صغير\nكبير",
         Sensitivity: FieldSensitivity.Confidential,
-        IsExportable: false);
+        IsExportable: false,
+        // Distinguishable from the property's default (null), same rule every value here follows --
+        // otherwise a controller that hardcoded null would forward "correctly" and this sweep would say
+        // nothing. Deliberately inconsistent with ValueType above (a Select field cannot be pinned):
+        // this test asserts FORWARDING only, and the handler's own gate is what refuses the
+        // combination. Its refusal is pinned by CustomFieldReferenceTargetOwnershipDriftTests.
+        ReferenceTargetEntityTypeKey: "hrms.staff-member");
 
     private static UpdateCustomFieldRequest FullyPopulatedUpdate() => new(
         LabelEn: "Jersey size",
@@ -77,7 +83,8 @@ public sealed class CustomFieldsControllerCommandMappingTests
         FieldGroupId: "enc-group-id",
         OptionsAr: "صغير\nكبير",
         Sensitivity: FieldSensitivity.Confidential,
-        IsExportable: false);
+        IsExportable: false,
+        ReferenceTargetEntityTypeKey: "hrms.staff-member");
 
     private static IEnumerable<PropertyInfo> PublicProps(Type t) =>
         t.GetProperties(BindingFlags.Public | BindingFlags.Instance);

@@ -103,5 +103,27 @@ public sealed record SchemaDefinition(
     /// <summary>
     /// True for a platform-owned definition. Same reasoning as <see cref="SchemaGroup.IsGlobal"/>.
     /// </summary>
-    bool IsGlobal
+    bool IsGlobal,
+    /// <summary>
+    /// Which entity type a reference field is pinned to, or null when unpinned. A registry KEY, and
+    /// therefore already portable in the sense this bundle requires — an entity-type key is stable
+    /// across environments by construction (that is what the registry is for), unlike the group id this
+    /// record resolves to a StableKey.
+    ///
+    /// <para>
+    /// Carried because omitting it would reproduce the exact failure this bundle's own doc comment
+    /// warns about: a constraint that lives on <c>CustomField</c> and nowhere else would be silently
+    /// dropped on export and come back UNPINNED on import, widening a deliberate "this field holds an
+    /// Employee" to "this field holds anything" — and the loss would only surface later, on the first
+    /// value that should have been refused and was not.
+    /// </para>
+    ///
+    /// <para>
+    /// Trailing optional parameter, so <see cref="SchemaBundle.CurrentFormatVersion"/> does NOT move: a
+    /// v1 reader that does not know this property ignores it, and a v1 bundle read by this code gets
+    /// null, which means unpinned — the same behaviour it had before the property existed. That is
+    /// additive, not incompatible, which is the bar <c>FormatVersion</c>'s own doc comment sets.
+    /// </para>
+    /// </summary>
+    string? ReferenceTargetEntityTypeKey = null
 );

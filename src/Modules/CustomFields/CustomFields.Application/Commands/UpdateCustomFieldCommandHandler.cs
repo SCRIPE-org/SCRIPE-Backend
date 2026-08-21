@@ -134,6 +134,29 @@ public sealed class UpdateCustomFieldCommandHandler : IRequestHandler<UpdateCust
             return validatorError;
         }
 
+        // Wave 4 follow-up: the per-definition reference target pin, through the ONE shared gate this
+        // handler and CreateCustomFieldCommandHandler both call.
+        //
+        // READS entity.ValueType, NEVER A CLIENT-SUPPLIED ONE -- the same TRAP 3 the validator gate
+        // immediately above records, and it bites harder here: UpdateCustomFieldCommand deliberately
+        // carries no ValueType, so a client-supplied one would be a fiction, and a fiction saying
+        // "EntityReference" would let a target pin be attached to a Text field, which the value path
+        // would then never read or enforce.
+        //
+        // RE-VALIDATED ON EVERY UPDATE, not only when the pin changes. The registry is populated at
+        // startup by whichever modules are deployed, so an entity type that was legal when the field
+        // was pinned can stop being registered later; re-checking means an admin editing an unrelated
+        // property is told the pin is now dangling instead of silently rewriting a stale one back.
+        //
+        // The result is the value to PERSIST (canonical registry casing, or null for unpinned), and it
+        // is what gets assigned below -- never request.ReferenceTargetEntityTypeKey.
+        var referenceTarget = _registry.NormalizeTargetEntityType(
+            entity.ValueType, request.ReferenceTargetEntityTypeKey, _l);
+        if (referenceTarget.IsFailure)
+        {
+            return referenceTarget.Error;
+        }
+
         // Wave 5 row 5.2: optional group re-assignment. FieldGroupId lives ONLY on
         // FieldDefinition, never on CustomField -- see CreateCustomFieldCommandHandler's
         // matching comment for the full "why". Resolved/validated here (before any
@@ -286,6 +309,19 @@ public sealed class UpdateCustomFieldCommandHandler : IRequestHandler<UpdateCust
         // provider-parity reasoning as CreateCustomFieldCommandHandler.
         entity.ValidatorKind = request.ValidatorKind;
         entity.ValidatorParam = string.IsNullOrWhiteSpace(request.ValidatorParam) ? null : request.ValidatorParam;
+        // The GATE's output, never the raw request value -- see the gate call above. FULL-REPLACE, like
+        // every other property in this block: an admin who submits no pin has UNPINNED the field, which
+        // is a legal state and a deliberate one. That is precisely why CustomFieldResponse returns the
+        // current pin -- an edit form that could not read it back would unpin the field on every
+        // unrelated save.
+        //
+        // RE-POINTING IS DELIBERATELY NOT REFUSED even when the field already holds values. Each stored
+        // row keeps its own ValueTargetEntityTypeKey, so nothing already written becomes wrong or
+        // unreadable; the new pin constrains the NEXT write only. Refusing here would mean an admin
+        // could never correct a mis-pinned field without first deleting real data -- and the check that
+        // would have to justify it (are all existing values already of the new type) is a scan this
+        // handler has no reason to run for a constraint that is forward-looking by design.
+        entity.ReferenceTargetEntityTypeKey = referenceTarget.Value;
         entity.SortOrder = request.SortOrder;
         // Wave 6 ruling R10. Mirrored onto the twin in the block below, like every other definition
         // property -- a classification that applied only to the live row and not to its twin would

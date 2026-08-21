@@ -24,16 +24,35 @@ namespace CustomFields.Application.ValueTypes;
 /// </para>
 ///
 /// <para>
-/// THE TARGET TYPE IS STORED PER VALUE, not read from the definition, and that is a deliberate
-/// limitation of this wave rather than the end state. There is no per-definition "which entity type
-/// does this field point at" configuration yet: <c>CustomField.Options</c> is the only definition-level
-/// free-text slot, and claiming it would mean declaring <c>HasOptions: true</c>, which routes this type
-/// through <see cref="SelectOptionsOwnership"/> and every Select-shaped option path in the module
-/// (option-id resolution, read-side option rendering, backfill's isSelect branch) — a much larger and
-/// riskier change than a reference field needs. So the client sends the target type with each value,
-/// and the row records what it actually pointed at. That has one genuine upside worth keeping even
-/// once definition-level pinning lands: a historical value stays interpretable after the definition is
-/// re-pointed, which is the same invariant <c>FieldVersionId</c> exists for.
+/// THE TARGET TYPE IS STORED PER VALUE AND ALSO CONSTRAINED PER DEFINITION -- both, not one instead
+/// of the other, and that split is the whole of this type's configuration story. The ROW records the
+/// entity type it actually pointed at, because a stored value has to stay interpretable after the
+/// definition moves on; that is the same invariant <c>FieldVersionId</c> exists for. The DEFINITION
+/// carries an optional pin -- <c>CustomField.ReferenceTargetEntityTypeKey</c> -- naming the one entity
+/// type new values may name, which is what lets an admin declare "this field holds an Employee" and
+/// lets a picker know what to offer for a field that is still empty. <see cref="Validate"/> enforces
+/// agreement between the two at write time and then persists the VALUE's key, so re-pointing a
+/// definition constrains future writes without rewriting or invalidating one stored row.
+/// </para>
+///
+/// <para>
+/// THE PIN IS NOT <c>CustomField.Options</c>, AND THAT ORIGINAL REFUSAL STILL STANDS. Claiming Options
+/// would mean declaring <c>HasOptions: true</c>, which routes this type through
+/// <see cref="SelectOptionsOwnership"/> and every Select-shaped option path in the module (option-id
+/// resolution, read-side option rendering, backfill's isSelect branch) -- a much larger and riskier
+/// change than a reference field needs, for a value that is not an option list. The pin is instead its
+/// own narrow nullable column with its own capability interface and ownership helper, which is exactly
+/// what <c>ValidatorKind</c>/<c>ValidatorParam</c> did for the same problem one wave earlier.
+/// <c>FieldVersion.ConfigJson</c> -- the slot that looks purpose-built for this -- was investigated and
+/// ruled out on three findings; see <c>CustomField.ReferenceTargetEntityTypeKey</c>'s own doc comment
+/// for them.
+/// </para>
+///
+/// <para>
+/// THE PIN IS NULLABLE, AND NULL IS NOT A MISCONFIGURATION. Unpinned means "any target this handler's
+/// code-owned allowlist permits", which is precisely what every reference field created before the
+/// column existed already is. A required pin, or a <see cref="Validate"/> that refused on null, would
+/// have made every one of those fields unsavable on its next write.
 /// </para>
 ///
 /// <para>
@@ -70,7 +89,8 @@ namespace CustomFields.Application.ValueTypes;
 /// reference in the first place.
 /// </para>
 /// </summary>
-public class EntityReferenceValueTypeHandler : IValueTypeHandler, IReferenceValidatingValueTypeHandler
+public class EntityReferenceValueTypeHandler
+    : IValueTypeHandler, IReferenceValidatingValueTypeHandler, IEntityTargetedValueTypeHandler
 {
     private readonly ILocalizer _l;
     private readonly IEntityTypeRegistry _entityTypes;
@@ -104,8 +124,11 @@ public class EntityReferenceValueTypeHandler : IValueTypeHandler, IReferenceVali
     /// HasOptions: FALSE, and this is load-bearing rather than incidental — see this class's own doc
     /// comment. Declaring true would hand this type to <see cref="SelectOptionsOwnership"/>, which
     /// would then REQUIRE a definition-level Options string and route the value through Select's
-    /// option-id resolution. The target-type configuration this type eventually wants is not an option
-    /// list and must not be modelled as one.
+    /// option-id resolution. The target-type configuration this type NOW HAS is not an option list and
+    /// is deliberately not modelled as one: it is a single nullable key on the definition, reached
+    /// through its own capability interface (<see cref="IEntityTargetedValueTypeHandler"/>) and its own
+    /// ownership helper (<see cref="ReferenceTargetOwnership"/>) -- so this descriptor is unchanged by
+    /// its arrival, and HasOptions stays false.
     /// </para>
     ///
     /// <para>
@@ -250,11 +273,13 @@ public class EntityReferenceValueTypeHandler : IValueTypeHandler, IReferenceVali
     /// this one blocking on an async call.
     ///
     /// <para>
-    /// FOUR DISTINCT REFUSALS, each with its own message, because "the reference is invalid" is
+    /// FIVE DISTINCT REFUSALS, each with its own message, because "the reference is invalid" is
     /// useless to whoever has to fix it. An unregistered entity type is a configuration or version
-    /// problem; a disallowed target type is a policy decision; an undecryptable id is a stale or
-    /// tampered client value; a half-blank submission is a UI bug. Naming which one failed is the
-    /// difference between a five-minute fix and an afternoon.
+    /// problem; a target type this reference type does not allow is a code-owned policy decision; a
+    /// target type that disagrees with the DEFINITION's pin is a tenant-owned policy decision, fixed by
+    /// a different person in a different screen; an undecryptable id is a stale or tampered client
+    /// value; a half-blank submission is a UI bug. Naming which one failed is the difference between a
+    /// five-minute fix and an afternoon.
     /// </para>
     /// </summary>
     public Result<object?> Validate(object? scalar, CustomField definition)
@@ -297,7 +322,40 @@ public class EntityReferenceValueTypeHandler : IValueTypeHandler, IReferenceVali
                     new { key = definition.Key, allowed = AllowedTargetTypeDescription }]);
         }
 
-        // 4. Decryptable. TryDecrypt, not Decrypt: a stale, truncated or tampered id must become a
+        // 4. Agrees with the DEFINITION's pin, when there is one. An admin who pinned this field to
+        //    Employee has said a Facility id is not a valid answer here, even though it is a perfectly
+        //    valid EntityReference target in general -- so this is a tenant-owned policy check layered
+        //    on top of step 3's code-owned one, and it comes before decryption for the same reason
+        //    step 2 comes before step 3: the cheaper, more specific refusal first.
+        //
+        //    UNPINNED SKIPS THIS ENTIRELY. Null means "any target step 3 allows", which is what every
+        //    reference field created before the pin existed is -- so this must never become an implicit
+        //    "no target configured, therefore nothing is valid", which would refuse every write to
+        //    every pre-existing reference field.
+        //
+        //    OrdinalIgnoreCase, matching IEntityTypeRegistry's own ConcurrentDictionary comparer. Both
+        //    sides are normally canonical registry keys already (the pin is stored through
+        //    NormalizeTargetEntityTypeKey; this key came out of the registry in step 2), so the
+        //    leniency only bears on a pin written before that normalization existed -- where being
+        //    lenient is right, because the admin did choose this type and a casing difference is not
+        //    their error.
+        //
+        //    THE VALUE'S OWN KEY IS STILL WHAT GETS STORED, at the end of this method: entityType.Key,
+        //    never the definition's pin. The two are equal at this instant precisely because of the
+        //    check above, and writing the pin instead would silently rewrite the meaning of every
+        //    stored row the day an admin re-points the field -- destroying the one property that keeps
+        //    a historical reference readable, and the reason FieldVersionId exists at all.
+        var pinnedTargetKey = definition.ReferenceTargetEntityTypeKey?.Trim();
+        if (!string.IsNullOrWhiteSpace(pinnedTargetKey)
+            && !string.Equals(entityType.Key, pinnedTargetKey, StringComparison.OrdinalIgnoreCase))
+        {
+            return Error.Validation(
+                ErrorCodes.InvalidFormat,
+                _l["customFields.values.referenceTargetTypeMismatch",
+                    new { key = definition.Key, expected = pinnedTargetKey, actual = entityType.Key }]);
+        }
+
+        // 5. Decryptable.
         //    clean localized 422 for this one field, never an exception escaping into a 500 that fails
         //    the caller's entire save.
         var entityId = _idEncryption.TryDecrypt(encryptedId);
@@ -371,6 +429,87 @@ public class EntityReferenceValueTypeHandler : IValueTypeHandler, IReferenceVali
     /// whose allowlist is "anything".
     /// </summary>
     protected virtual string AllowedTargetTypeDescription => string.Empty;
+
+    /// <summary>
+    /// The target this type offers when a definition is UNPINNED. Null here, and that null is the
+    /// honest answer: any registered entity type is a legal EntityReference target, so an unpinned
+    /// EntityReference field genuinely cannot tell a picker what to show and the client has to keep
+    /// naming the type per value. <see cref="UserReferenceValueTypeHandler"/> overrides it, because its
+    /// allowlist has exactly one member and therefore answers the question with no configuration at
+    /// all -- which is what that class's own doc comment already asserted and nothing had yet surfaced
+    /// to a client.
+    /// </summary>
+    protected virtual string? ImplicitTargetEntityTypeKey => null;
+
+    /// <summary>
+    /// DEFINITION-TIME half of the pin, and deliberately a NEAR-TWIN of steps 2 and 3 of
+    /// <see cref="Validate"/> rather than a separate rule set: the same registry resolution, the same
+    /// <see cref="IsAllowedTargetType"/> allowlist, the same canonical-key-not-client-casing outcome.
+    /// The two run at different times on different inputs -- an admin pinning a definition, and an
+    /// operator submitting a value -- and if they ever disagreed, a definition could be pinned to a
+    /// target every value against it would then be refused for. They are separate methods rather than
+    /// one shared helper only because their refusals must differ: this one names the VALUE TYPE
+    /// ("a UserReference field can only target ..."), since there is no field key to blame at
+    /// configuration time and the admin's question is "what may I choose"; Validate names the FIELD
+    /// KEY, since an operator's question is "which field did I get wrong".
+    ///
+    /// <para>
+    /// UNPINNING IS ALWAYS LEGAL and returns success with null -- both for a field that was never
+    /// pinned and for one an admin deliberately widens back to "any allowed target". See
+    /// <see cref="IEntityTargetedValueTypeHandler.NormalizeTargetEntityTypeKey"/>.
+    /// </para>
+    /// </summary>
+    public Result<string?> NormalizeTargetEntityTypeKey(string? submittedTargetEntityTypeKey)
+    {
+        var submitted = submittedTargetEntityTypeKey?.Trim();
+
+        if (string.IsNullOrWhiteSpace(submitted))
+        {
+            return Result.Success<string?>(null);
+        }
+
+        var entityType = _entityTypes.Get(submitted);
+        if (entityType is null)
+        {
+            return Error.Validation(
+                ErrorCodes.UnknownEntityType,
+                _l["customFields.referenceTargetUnknownEntityType", new { value = submitted }]);
+        }
+
+        if (!IsAllowedTargetType(entityType))
+        {
+            return Error.Validation(
+                ErrorCodes.InvalidFormat,
+                _l["customFields.referenceTargetTypeNotAllowed",
+                    new { valueType = Type, allowed = AllowedTargetTypeDescription }]);
+        }
+
+        // The REGISTRY's key, never the admin's string -- so the pin a value is later compared against
+        // is in the same canonical casing Validate resolves a submitted value's key into. Storing the
+        // raw input instead would leave that comparison dependent on whatever casing the admin's client
+        // happened to send the day the field was configured.
+        return Result.Success<string?>(entityType.Key);
+    }
+
+    /// <inheritdoc />
+    public string? ResolveTargetEntityTypeKey(string? configuredTargetEntityTypeKey)
+    {
+        var configured = configuredTargetEntityTypeKey?.Trim();
+
+        if (string.IsNullOrWhiteSpace(configured))
+        {
+            return ImplicitTargetEntityTypeKey;
+        }
+
+        // Re-resolved rather than echoed. A row written before NormalizeTargetEntityTypeKey existed may
+        // hold non-canonical casing, and the client is about to put this straight into
+        // GET /api/v1/entity-lookup/{entityTypeKey}. Falls back to the stored string for a key that no
+        // longer resolves at all (an entity type retired since the field was pinned): reporting what is
+        // configured beats reporting nothing, and the lookup endpoint refuses it with its own clear
+        // "unknown entity type" instead of the client silently rendering a plain text box.
+        return _entityTypes.Get(configured)?.Key ?? configured;
+    }
+
 
     /// <summary>
     /// Writes the target pair together, always as one unit — <see cref="Validate"/> never returns an

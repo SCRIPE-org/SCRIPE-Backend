@@ -144,7 +144,8 @@ public sealed class ExportSchemaQueryHandler
                     && groupById.TryGetValue(groupId, out var group)
                         ? group.StableKey
                         : null,
-                IsGlobal: field.TenantId is null))
+                IsGlobal: field.TenantId is null,
+                ReferenceTargetEntityTypeKey: field.ReferenceTargetEntityTypeKey))
             .OrderBy(d => d.EntityTypeKey, StringComparer.Ordinal)
             .ThenBy(d => d.SortOrder)
             .ThenBy(d => d.Key, StringComparer.Ordinal)

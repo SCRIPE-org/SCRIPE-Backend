@@ -156,6 +156,27 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
             return validatorError;
         }
 
+        // Wave 4 follow-up: the per-definition reference target pin. Routed through the ONE shared
+        // registry-driven gate this handler and UpdateCustomFieldCommandHandler both call, for the same
+        // reason the options and validator gates above are shared -- this module has twice shipped a
+        // bug caused by Create and Update keeping hand-copies of one rule.
+        //
+        // Returns the value to PERSIST, not just a pass/fail: the gate resolves the key through
+        // IEntityTypeRegistry and hands back the registry's canonical casing, so a definition never
+        // stores whatever casing the admin's client happened to send. Assigned to the entity below from
+        // this result, never from request.ReferenceTargetEntityTypeKey -- taking the raw request value
+        // after a successful check is how a normalizing gate silently stops normalizing.
+        //
+        // Runs BEFORE the uniqueness pre-check and the quota lookups it follows for the same reason the
+        // entity-type check at the top does: a misconfigured pin should be reported as a misconfigured
+        // pin, not as a conflict or a quota message that has nothing to do with the actual problem.
+        var referenceTarget = _registry.NormalizeTargetEntityType(
+            request.ValueType, request.ReferenceTargetEntityTypeKey, _l);
+        if (referenceTarget.IsFailure)
+        {
+            return referenceTarget.Error;
+        }
+
         // Uniqueness is scoped per (tenant, entity-type, key) — tenant applied by the DbContext filter.
         if (await _repository.KeyExistsAsync(request.EntityTypeKey, request.Key, null, ct))
         {
@@ -265,6 +286,10 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
             // three providers instead of only holding on two of them).
             ValidatorKind = request.ValidatorKind,
             ValidatorParam = string.IsNullOrWhiteSpace(request.ValidatorParam) ? null : request.ValidatorParam,
+            // The GATE's output (canonical registry key, or null for unpinned), never the raw request
+            // value -- see the gate call above. Null for every value type that targets nothing, because
+            // the gate refuses a non-null one outright rather than letting it be stored and ignored.
+            ReferenceTargetEntityTypeKey = referenceTarget.Value,
             SortOrder = request.SortOrder,
             IsActive = true,
             // Wave 6 ruling R10: the classification write path. Both are copied through to the

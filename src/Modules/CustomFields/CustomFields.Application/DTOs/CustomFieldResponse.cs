@@ -57,5 +57,14 @@ public sealed record CustomFieldResponse(
     /// <c>true</c>: a form that could not read this back would silently re-enable export on a field
     /// an admin had deliberately excluded.
     /// </summary>
-    bool IsExportable = true
+    bool IsExportable = true,
+    /// <summary>
+    /// Which entity type this reference field is pinned to, or null when unpinned (and always null for
+    /// a value type that targets nothing). Returned for the same full-replace reason
+    /// <c>Sensitivity</c> and <c>FieldGroupId</c> are: <c>UpdateCustomFieldCommand</c> replaces every
+    /// property, so an edit form that could not read the current pin back would silently UNPIN the
+    /// field on any unrelated save — turning a deliberate "this field holds an Employee" into "this
+    /// field holds anything" with no one having asked for it.
+    /// </summary>
+    string? ReferenceTargetEntityTypeKey = null
 );

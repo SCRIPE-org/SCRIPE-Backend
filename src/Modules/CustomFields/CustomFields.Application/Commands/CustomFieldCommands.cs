@@ -50,7 +50,13 @@ public sealed record CreateCustomFieldCommand(
     // at all, which is the defect R10 identified. Neither flag is a security boundary: field-level
     // security and the tenant scope are what keep a value the caller may not read out of an export.
     FieldSensitivity Sensitivity = FieldSensitivity.None,
-    bool IsExportable = true
+    bool IsExportable = true,
+    // Wave 4 follow-up: the per-definition reference target pin, validated against
+    // IEntityTypeRegistry and the value type's own allowlist by the ONE shared gate
+    // (ReferenceTargetOwnership.NormalizeTargetEntityType) both handlers call. Appended at the tail
+    // with a default, the same convention every other additive parameter here uses. Null = unpinned,
+    // which is legal and is what every pre-existing reference field is.
+    string? ReferenceTargetEntityTypeKey = null
 ) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
     public string RequiredFeatureName => "CustomFields.Enabled";
@@ -92,7 +98,13 @@ public sealed record UpdateCustomFieldCommand(
     // at all, which is the defect R10 identified. Neither flag is a security boundary: field-level
     // security and the tenant scope are what keep a value the caller may not read out of an export.
     FieldSensitivity Sensitivity = FieldSensitivity.None,
-    bool IsExportable = true
+    bool IsExportable = true,
+    // Wave 4 follow-up: the per-definition reference target pin, validated against
+    // IEntityTypeRegistry and the value type's own allowlist by the ONE shared gate
+    // (ReferenceTargetOwnership.NormalizeTargetEntityType) both handlers call. Appended at the tail
+    // with a default, the same convention every other additive parameter here uses. Null = unpinned,
+    // which is legal and is what every pre-existing reference field is.
+    string? ReferenceTargetEntityTypeKey = null
 ) : ICommand, IInvalidatesCache, IRequireFeature
 {
     public string RequiredFeatureName => "CustomFields.Enabled";

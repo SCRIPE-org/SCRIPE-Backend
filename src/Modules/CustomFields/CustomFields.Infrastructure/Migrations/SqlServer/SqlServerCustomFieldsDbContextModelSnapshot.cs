@@ -190,6 +190,11 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(200)")
                         .HasColumnName("PlaceholderEn");
 
+                    b.Property<string>("ReferenceTargetEntityTypeKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("ReferenceTargetEntityTypeKey");
+
                     b.Property<int>("Sensitivity")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")

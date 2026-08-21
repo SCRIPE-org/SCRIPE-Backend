@@ -67,6 +67,14 @@ public class CustomFieldConfiguration : IEntityTypeConfiguration<CustomField>
         builder.Property(e => e.ValidatorKind);                     // nullable: no IsRequired(), no HasConversion -- house pattern is int (matches ValueType above)
         builder.Property(e => e.ValidatorParam).HasMaxLength(4000); // R1: load-bearing -- Oracle emits CLOB above 4000 or when null (DatabaseConventions.cs), invisible on the other two providers
 
+        // Wave 4 follow-up: the per-definition reference target pin. Same narrow-nullable-column
+        // shape as ValidatorKind/ValidatorParam above and, like them, deliberately unmirrored onto
+        // FieldDefinition/FieldVersion -- see the entity's own doc comment for the three findings that
+        // ruled FieldVersion.ConfigJson out as its home. HasMaxLength(100) matches EntityTypeKey
+        // above, because this column holds the same kind of value: a registry entity-type key. No
+        // index -- nothing queries fields BY their target type, only the other way round.
+        builder.Property(e => e.ReferenceTargetEntityTypeKey).HasMaxLength(100);
+
         // A machine key is unique per tenant + entity type. TenantId is included so
         // the same key can exist in different tenants (null tenant = system-level).
         builder.HasIndex(e => new { e.TenantId, e.EntityTypeKey, e.Key })

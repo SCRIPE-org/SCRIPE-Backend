@@ -62,6 +62,67 @@ public class CustomField : AuditableEntity<Guid>, ITenantAwareEntity
     /// </summary>
     public string? OptionsAr { get; set; }
 
+    /// <summary>
+    /// Which entity type an <see cref="CustomFieldValueType.EntityReference"/> /
+    /// <see cref="CustomFieldValueType.UserReference"/> field is PINNED to — "this field holds an
+    /// Employee", not "this field holds a reference to something". Null on every other value type,
+    /// and null on a reference field that is deliberately left unpinned.
+    ///
+    /// <para>
+    /// WHY THIS IS A COLUMN HERE AND NOT <c>FieldVersion.ConfigJson</c>, which is the slot that looks
+    /// purpose-built for it. Three findings, each verified against the source rather than assumed:
+    /// </para>
+    ///
+    /// <list type="number">
+    ///   <item>NEITHER CONSUMER CAN REACH IT. <c>IValueTypeHandler.Validate</c>
+    ///         receives a <see cref="CustomField"/> — that is the definition shape the whole value
+    ///         write path is built on — and both values-read handlers
+    ///         (<c>GetEntityCustomFieldValuesQueryHandler</c>,
+    ///         <c>GetBulkEntityCustomFieldValuesQueryHandler</c>) load <see cref="CustomField"/> and
+    ///         never load a <c>FieldVersion</c> at all. A ConfigJson home would mean a new
+    ///         per-request twin query on the read side and either an interface change across all
+    ///         nineteen handlers or a second definition shape threaded through the save loop.</item>
+    ///   <item>NOTHING READS <c>ConfigJson</c>. It is written in exactly one place (a draft copying
+    ///         its source version) and read nowhere, so mirroring into it would add a write path with
+    ///         no reader — precisely the inert-column shape ruling R10 catalogued four of and
+    ///         refused to grow a fifth.</item>
+    ///   <item>THE SCHEMA EXPORT WOULD DROP IT. <c>SchemaBundle</c> is assembled from
+    ///         <see cref="CustomField"/> plus the <c>FieldDefinition</c> twin and reads no
+    ///         <c>FieldVersion</c>, so a ConfigJson-only constraint would vanish on export and come
+    ///         back unpinned on import — the "loss only surfaces on re-import" failure that bundle's
+    ///         own doc comment exists to warn about.</item>
+    /// </list>
+    ///
+    /// <para>
+    /// So this follows the precedent set by <c>ValidatorKind</c>/<c>ValidatorParam</c>
+    /// (ruling D1) exactly: a narrow nullable column on the still-live CustomField table, holding
+    /// per-definition configuration that a value-type handler consumes at validation time, gated by
+    /// one shared ownership helper (<c>ReferenceTargetOwnership</c>, sibling to
+    /// <c>SelectOptionsOwnership</c> and <c>ValidatorKindOwnership</c>). Like those two it is
+    /// unmirrored onto FieldDefinition/FieldVersion, and must be carried forward explicitly if
+    /// Step 1.5 Part B ever drops these columns from CustomField.
+    /// </para>
+    ///
+    /// <para>
+    /// NULLABLE, AND NULL MEANS "UNPINNED" — never "not configured yet, reject everything". Every
+    /// reference field that exists today was created before this column did, so a required pin would
+    /// make each one unsavable until re-pinned, and a Validate that refused on null would break every
+    /// stored reference on its next write. Null therefore reproduces the pre-column behaviour exactly:
+    /// the client names the target type per value, and the handler's own code-owned allowlist is the
+    /// only policy applied. Same "clearing (or never setting) is always legal" ruling
+    /// <c>ValidatorKind</c> already made for itself.
+    /// </para>
+    ///
+    /// <para>
+    /// THE PIN CONSTRAINS WRITES; IT DOES NOT REWRITE READS. A stored value keeps its OWN
+    /// <c>ValueTargetEntityTypeKey</c>, so re-pointing this column leaves historical values
+    /// interpretable as what they actually pointed at — the same invariant
+    /// <c>EntityFieldValue.FieldVersionId</c> exists for. See
+    /// <c>EntityReferenceValueTypeHandler.Validate</c>.
+    /// </para>
+    /// </summary>
+    public string? ReferenceTargetEntityTypeKey { get; set; }
+
     /// <summary>Which closed validator (if any) a Text field's values are checked against
     /// (Wave 2 Step 2.5, ruling D1). Deliberately NOT mirrored onto FieldDefinition/FieldVersion
     /// -- D1 forbids FieldVersion.ConfigJson (that would pull deferred Wave 3 config-schema work

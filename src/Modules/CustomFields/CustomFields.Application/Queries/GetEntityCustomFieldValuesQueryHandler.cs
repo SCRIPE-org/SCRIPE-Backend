@@ -352,6 +352,14 @@ public sealed class GetEntityCustomFieldValuesQueryHandler
             // relationship Tier 1's client-side column filtering has to its server-side filter.
             isHidden ? null : scalar,
             isHidden,
-            rules);
+            rules,
+            // Wave 4 follow-up: what a reference field's picker should offer. Resolved through the same
+            // registry-driven capability helper the write side's gate uses, so the type a client is
+            // offered and the type its submission is checked against can never be two different
+            // answers. Null for every non-reference type, so this needs no ValueType branch here --
+            // and NOT gated on isHidden: a hidden field's VALUE is withheld, but its shape still
+            // travels (the rules do too, right above), because the client has to be able to render the
+            // control the moment a rule reveals it.
+            _registry.ResolveTargetEntityType(definition.ValueType, definition.ReferenceTargetEntityTypeKey));
     }
 }

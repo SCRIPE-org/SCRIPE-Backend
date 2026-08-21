@@ -38,12 +38,23 @@ namespace CustomFields.Application.ValueTypes;
 ///
 /// <para>
 /// THIRD, THE TWO TYPES NEED DIFFERENT THINGS FROM THE DEFINITION, AND ONE OF THEM NEEDS NOTHING.
-/// EntityReference has no per-definition target configuration yet (see its own doc comment for why
-/// claiming <c>CustomField.Options</c> was refused), so its target type must arrive with each value and
-/// its UI cannot yet know what to offer. UserReference has no such gap: its target set is statically
-/// known, so a picker can be built against it today with no definition-level configuration at all. A
-/// single handler covering both would have to branch internally on which mode it was in, which is these
-/// two classes again, with worse names and one shared mutable assumption.
+/// EntityReference now has an OPTIONAL per-definition target pin
+/// (<c>CustomField.ReferenceTargetEntityTypeKey</c>), and optional is as far as it can go: unpinned has
+/// to stay legal for the fields that already exist, so a client still has to be able to name the target
+/// type per value. UserReference has no such gap in either state -- its target set is statically known,
+/// so a picker can be built against it with no definition-level configuration at all, which is what
+/// <see cref="ImplicitTargetEntityTypeKey"/> below finally surfaces. A single handler covering both
+/// would have to branch internally on which mode it was in, which is these two classes again, with
+/// worse names and one shared mutable assumption.
+///
+/// <para>
+/// AND THE PIN DOES NOT WEAKEN THE FIRST REASON ABOVE. The pin is checked AFTER
+/// <see cref="IsAllowedTargetType"/>, never instead of it, so a UserReference definition still cannot
+/// be pinned to <c>identity.theme</c>: <see cref="NormalizeTargetEntityTypeKey"/> runs the same
+/// code-owned allowlist at configuration time that <see cref="EntityReferenceValueTypeHandler.Validate"/>
+/// runs at value time. The security decision stays in code; the pin only ever NARROWS what code
+/// already permits.
+/// </para>
 /// </para>
 ///
 /// <para>
@@ -112,4 +123,17 @@ public sealed class UserReferenceValueTypeHandler : EntityReferenceValueTypeHand
 
     /// <inheritdoc />
     protected override string AllowedTargetTypeDescription => string.Join(", ", AllowedTargetKeys);
+
+    /// <summary>
+    /// The target a picker gets for an UNPINNED UserReference field, and the reason this override
+    /// exists at all: this class's own doc comment has always claimed "its target set is statically
+    /// known, so a picker can be built against it today with no definition-level configuration" -- and
+    /// until now nothing surfaced that fact to a client, so a picker had no way to act on it. Derived
+    /// from <see cref="AllowedTargetKeys"/> rather than restating "identity.user", so the two can never
+    /// disagree; guarded on Count == 1 because with two allowed targets there is no single answer and
+    /// the honest response becomes null again, exactly as on the base class.
+    /// </summary>
+    protected override string? ImplicitTargetEntityTypeKey =>
+        AllowedTargetKeys.Count == 1 ? AllowedTargetKeys[0] : null;
+
 }

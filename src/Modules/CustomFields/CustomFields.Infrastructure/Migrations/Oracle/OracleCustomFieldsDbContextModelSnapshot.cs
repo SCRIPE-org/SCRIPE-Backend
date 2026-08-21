@@ -190,6 +190,11 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(200)")
                         .HasColumnName("PLACEHOLDER_EN");
 
+                    b.Property<string>("ReferenceTargetEntityTypeKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("REFERENCE_TARGET_ENTITY_TYPE_KEY");
+
                     b.Property<int>("Sensitivity")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("NUMBER(10)")

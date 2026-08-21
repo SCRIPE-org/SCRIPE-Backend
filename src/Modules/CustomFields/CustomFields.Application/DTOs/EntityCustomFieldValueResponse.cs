@@ -77,5 +77,26 @@ public sealed record EntityCustomFieldValueResponse(
     /// no rules. See <see cref="FieldVisibilityRuleDescriptor"/> for why the rules travel rather than
     /// only their evaluated outcome.
     /// </summary>
-    IReadOnlyList<FieldVisibilityRuleDescriptor>? VisibilityRules = null
+    IReadOnlyList<FieldVisibilityRuleDescriptor>? VisibilityRules = null,
+    /// <summary>
+    /// For a reference field (EntityReference/UserReference), the entity type its picker should offer —
+    /// the key to put straight into <c>GET /api/v1/entity-lookup/{entityTypeKey}</c>. Null for every
+    /// other value type, and null for an EntityReference field left unpinned, where the target
+    /// genuinely is not knowable from the definition and the client must keep naming it per value.
+    ///
+    /// <para>
+    /// THIS IS DEFINITION METADATA, NOT PART OF <c>Value</c>, and the separation is the point. A
+    /// populated <c>Value</c> already carries the target type it actually points at, which is what makes
+    /// a historical reference readable after the definition is re-pointed. This says what a NEW value
+    /// may point at. An EMPTY reference field has no Value at all, so before this existed a picker had
+    /// nothing to go on and had to be hardcoded per field or offer the whole entity-type list.
+    /// </para>
+    ///
+    /// <para>
+    /// A UserReference field reports <c>identity.user</c> even when unpinned: its allowlist has exactly
+    /// one member, so the answer is known from code without any configuration. Reported at the SAME
+    /// resolution as a pinned EntityReference so a client needs one code path, not two.
+    /// </para>
+    /// </summary>
+    string? ReferenceTargetEntityTypeKey = null
 );

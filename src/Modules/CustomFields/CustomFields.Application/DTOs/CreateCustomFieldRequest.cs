@@ -51,5 +51,19 @@ public sealed record CreateCustomFieldRequest(
     /// independently of this flag.
     /// </para>
     /// </summary>
-    bool IsExportable = true
+    bool IsExportable = true,
+    /// <summary>
+    /// Which entity type a reference field is PINNED to, e.g. <c>"hrms.staff-member"</c> — validated
+    /// against <c>IEntityTypeRegistry</c> and against the value type's own code-owned target allowlist,
+    /// and persisted in the registry's canonical casing.
+    ///
+    /// <para>
+    /// Only legal on a value type that targets another entity type (EntityReference, UserReference);
+    /// sending one for any other type is refused rather than ignored. Null/omitted leaves the field
+    /// UNPINNED, which stays legal forever: a client then names the target type with each value, exactly
+    /// as every reference field created before this existed does. See
+    /// <c>CustomField.ReferenceTargetEntityTypeKey</c>.
+    /// </para>
+    /// </summary>
+    [MaxLength(100)] string? ReferenceTargetEntityTypeKey = null
 );

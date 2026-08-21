@@ -190,6 +190,11 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(200)")
                         .HasColumnName("placeholder_en");
 
+                    b.Property<string>("ReferenceTargetEntityTypeKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("reference_target_entity_type_key");
+
                     b.Property<int>("Sensitivity")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer")

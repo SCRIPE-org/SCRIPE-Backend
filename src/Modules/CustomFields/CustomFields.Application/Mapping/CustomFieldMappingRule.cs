@@ -63,7 +63,11 @@ public sealed class CustomFieldMappingRule : IDeclaredObjectMappingRule
                 // what is stored, which an edit form would then write back as truth.
                 FieldGroupId: null,
                 Sensitivity: entity.Sensitivity,
-                IsExportable: entity.IsExportable);
+                IsExportable: entity.IsExportable,
+                // Read straight off the entity, like Sensitivity/IsExportable above and unlike
+                // FieldGroupId: the pin lives on CustomField precisely so the value write path and the
+                // values read path can both reach it without a twin lookup.
+                ReferenceTargetEntityTypeKey: entity.ReferenceTargetEntityTypeKey);
         }
 
         if (destinationType == typeof(CustomFieldListResponse))

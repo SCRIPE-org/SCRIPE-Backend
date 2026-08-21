@@ -120,7 +120,8 @@ public class CustomFieldsController : ControllerBase
         // pins every request property against its command counterpart by reflection.
         request.OptionsAr,
         request.Sensitivity,
-        request.IsExportable
+        request.IsExportable,
+        request.ReferenceTargetEntityTypeKey
         );
 
         var result = await _mediator.Send(command, ct);
@@ -160,7 +161,8 @@ public class CustomFieldsController : ControllerBase
         // Same dropped-parameter bug as the create path above; same fix.
         request.OptionsAr,
         request.Sensitivity,
-        request.IsExportable
+        request.IsExportable,
+        request.ReferenceTargetEntityTypeKey
         );
 
         var result = await _mediator.Send(command, ct);

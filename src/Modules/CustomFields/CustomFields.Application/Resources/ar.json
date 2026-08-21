@@ -27,6 +27,9 @@
     "postalCodeCountryUaeUnsupported": "لا يوجد للإمارات العربية المتحدة نظام رمز بريدي وطني، لذا لا يوجد ما يمكن للتحقق من الرمز البريدي التحقق منه بخصوص 'AE'. اترك هذا الحقل دون أداة تحقق بدلاً من ذلك.",
     "validatorRangeParamInvalid": "'{validatorParam}' ليس معاملًا صالحًا لـ '{validatorKind}'. أدخل حدَّين مفصولين بفاصلة مثل 1,100 — يمكن ترك أحد الجانبين فارغًا لنطاق مفتوح، ويجب ألا يتجاوز الحد الأدنى الحد الأعلى.",
     "validatorRangeParamHasNoBound": "'{validatorKind}' يحتاج إلى حد واحد على الأقل. المعامل الذي يترك الجانبين فارغين يقبل كل القيم، وهو ما يعادل عدم إرفاق أداة تحقق من الأساس.",
+    "referenceTargetNotAllowed": "لا يمكن تحديد نوع السجل المستهدف إلا في حقول الإشارة، وليس في '{valueType}'",
+    "referenceTargetUnknownEntityType": "'{value}' ليس نوع سجل مسجّلًا في النظام، لذا لا يمكن توجيه حقل الإشارة إليه",
+    "referenceTargetTypeNotAllowed": "حقل من نوع '{valueType}' يمكنه الإشارة فقط إلى: {allowed}.",
     "unknownKey": "مفاتيح حقول مخصصة غير معروفة: {keys}.",
     "groups": {
       "globalRequiresSuperAdmin": "فقط مسؤول المنصة العام يمكنه إنشاء مجموعة حقول عامة",
@@ -75,6 +78,7 @@
       "referenceIncomplete": "'{key}' يتطلب نوع السجل والسجل نفسه.",
       "referenceUnknownEntityType": "'{value}' ليس نوع سجل معروفًا في النظام.",
       "referenceTargetTypeNotAllowed": "'{key}' يمكنه الإشارة فقط إلى: {allowed}.",
+      "referenceTargetTypeMismatch": "'{key}' يقبل الإشارة فقط إلى '{expected}'، لكن تم إرسال '{actual}'.",
       "referenceInvalidId": "معرّف السجل المُشار إليه في '{key}' غير صالح.",
       "referenceTargetNotReadable": "السجل المُشار إليه في '{key}' غير موجود أو لا تملك الإذن للإشارة إليه.",
       "unsupportedType": "نوع القيمة غير مدعوم لـ '{key}'.",

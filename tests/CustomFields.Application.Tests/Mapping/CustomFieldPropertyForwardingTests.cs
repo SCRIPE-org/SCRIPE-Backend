@@ -175,6 +175,45 @@ public sealed class CustomFieldPropertyForwardingTests
     }
 
     [Fact]
+    public void ReferenceTarget_ShouldBePresentOnEveryHop()
+    {
+        // Named explicitly rather than left to the reflection sweep above, for the reason that sweep's
+        // own doc comment gives: a trailing optional positional parameter compiles everywhere, so the
+        // compiler never points at the hop that was missed. The failure here would be quiet and
+        // specific -- an admin pins a field to Employee, the pin is dropped somewhere between the
+        // request and the column, and the field silently keeps accepting references to anything.
+        foreach (var type in new[]
+                 {
+                     typeof(CreateCustomFieldRequest), typeof(CreateCustomFieldCommand),
+                     typeof(UpdateCustomFieldRequest), typeof(UpdateCustomFieldCommand),
+                     typeof(CustomFieldResponse), typeof(CustomField),
+                 })
+        {
+            PublicProps(type).Should().Contain(
+                p => p.Name == "ReferenceTargetEntityTypeKey",
+                $"{type.Name} must carry the reference target pin");
+        }
+    }
+
+    [Fact]
+    public void ReferenceTarget_ShouldDefaultToUnpinned()
+    {
+        // Null is "unpinned", and it has to be the default on every surface. Any other default would
+        // pin every field that was never configured -- including every reference field created before
+        // the column existed, whose next write would then be refused for disagreeing with a constraint
+        // nobody set.
+        new CustomField().ReferenceTargetEntityTypeKey.Should().BeNull();
+
+        new CreateCustomFieldRequest(
+                "staff", "k", "Label", null, null, null,
+                CustomFields.Domain.Enums.CustomFieldValueType.EntityReference, false, null, 0)
+            .ReferenceTargetEntityTypeKey.Should().BeNull();
+
+        new UpdateCustomFieldRequest("Label", null, null, null, false, null, 0, true)
+            .ReferenceTargetEntityTypeKey.Should().BeNull();
+    }
+
+    [Fact]
     public void IsExportable_ShouldDefaultToTrueOnEverySurfaceThatHasADefault()
     {
         // The default is load-bearing. The FieldDefinition twin column was hardcoded false, which is

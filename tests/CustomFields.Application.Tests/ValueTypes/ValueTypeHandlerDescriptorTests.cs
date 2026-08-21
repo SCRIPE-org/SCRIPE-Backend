@@ -342,6 +342,53 @@ public sealed class ValueTypeHandlerDescriptorTests
         };
 
     /// <summary>
+    /// Wave 4 follow-up: which value types declare the
+    /// <see cref="IEntityTargetedValueTypeHandler"/> capability -- i.e. which may legally carry a
+    /// per-definition target entity type (<c>CustomField.ReferenceTargetEntityTypeKey</c>).
+    ///
+    /// <para>
+    /// Hand-authored ground truth, for the same reason <see cref="ExpectedHasOptions"/> is: the signal
+    /// this table checks (<c>ReferenceTargetOwnership.OwnsTargetEntityType</c>) derives its answer from
+    /// the handler declaring the interface, so comparing it to anything else derived the same way would
+    /// be true by construction. The value of the table is that adding a value type -- or, worse, adding
+    /// the interface to an existing handler -- has to be stated here deliberately.
+    /// </para>
+    ///
+    /// <para>
+    /// A false here is a real claim, not a default. It says the value path will never read a target key
+    /// for this type, so the definition gate must REFUSE one rather than store configuration nothing
+    /// enforces. Flipping one to true without giving that type's handler a real allowlist and a real
+    /// Validate check would be the silent version of that failure.
+    /// </para>
+    /// </summary>
+    private static readonly IReadOnlyDictionary<CustomFieldValueType, bool> ExpectedOwnsTargetEntityType =
+        new Dictionary<CustomFieldValueType, bool>
+        {
+            [CustomFieldValueType.Text] = false,
+            [CustomFieldValueType.Number] = false,
+            [CustomFieldValueType.Boolean] = false,
+            [CustomFieldValueType.Date] = false,
+            [CustomFieldValueType.Select] = false,
+            [CustomFieldValueType.LongText] = false,
+            [CustomFieldValueType.DateTime] = false,
+            [CustomFieldValueType.MultiSelect] = false,
+            [CustomFieldValueType.Email] = false,
+            [CustomFieldValueType.Url] = false,
+            [CustomFieldValueType.Phone] = false,
+            [CustomFieldValueType.Percent] = false,
+            [CustomFieldValueType.Rating] = false,
+            [CustomFieldValueType.Currency] = false,
+            [CustomFieldValueType.Duration] = false,
+            [CustomFieldValueType.Time] = false,
+            [CustomFieldValueType.Color] = false,
+            // The only two types that point at a record in another entity type, and therefore the only
+            // two a definition may pin. UserReference inherits the capability from EntityReference
+            // rather than re-declaring it -- see its own doc comment.
+            [CustomFieldValueType.EntityReference] = true,
+            [CustomFieldValueType.UserReference] = true,
+        };
+
+    /// <summary>
     /// Builds a real, minimal DI container using the ACTUAL
     /// <c>AddCustomFieldsApplication()</c> extension method (CustomFields.
     /// Application/DependencyInjection.cs) -- not a hand-written
@@ -506,6 +553,37 @@ public sealed class ValueTypeHandlerDescriptorTests
         handler!.Descriptor.HasOptions.Should().Be(
             ExpectedHasOptions[type],
             $"{type}'s ValueTypeDescriptor.HasOptions must match this test's recorded expectation");
+    }
+
+    /// <summary>
+    /// Wave 4 follow-up: the same completeness-then-value shape as the two Descriptor tables above,
+    /// applied to the target-entity-type capability. Completeness is checked FIRST and independently, so
+    /// a new value type fails by NAMING itself rather than by silently inheriting whichever default an
+    /// exclusion formula would have computed -- the correction ruling R10 made after two identity-driven
+    /// invariants in this file would have failed outright the moment Wave 3.1 shipped.
+    ///
+    /// <para>
+    /// Read through <c>ReferenceTargetOwnership.OwnsTargetEntityType</c> against the REAL container's
+    /// registry, not by testing the handler instance for the interface directly: the helper is what
+    /// every call site actually uses, and routing through it also covers the registry lookup that a
+    /// missing DI registration would break.
+    /// </para>
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(AllValueTypes))]
+    public void OwnsTargetEntityType_ShouldMatchTheRecordedExpectation_ForEveryEnumMember(
+        CustomFieldValueType type)
+    {
+        ExpectedOwnsTargetEntityType.Should().ContainKey(
+            type,
+            $"CustomFieldValueType.{type} has no recorded target-entity-type expectation in this " +
+            "test's ExpectedOwnsTargetEntityType table -- add one (see that field's own doc comment) " +
+            "before this type can ship");
+
+        Registry.OwnsTargetEntityType(type).Should().Be(
+            ExpectedOwnsTargetEntityType[type],
+            $"{type}'s IEntityTargetedValueTypeHandler capability must match this test's recorded " +
+            "expectation");
     }
 
     /// <summary>
