@@ -173,5 +173,34 @@ public class User : AggregateRoot<Guid>
         FailedLoginAttempts = 0;
         LockoutEnd = null;
     }
+
+    /// <summary>
+    /// Wave 4. Records that this user is being deleted, so modules holding a cross-module pointer at
+    /// it — today only CustomFields, for <c>UserReference</c>/<c>EntityReference</c> values — can clear
+    /// that pointer. Call this IMMEDIATELY BEFORE the repository delete, in the same unit of work:
+    /// <c>BaseDbContext.CaptureOutboxMessages</c> sweeps domain events into the outbox before
+    /// <c>base.SaveChangesAsync</c>, so the event and the delete commit together or not at all.
+    ///
+    /// <para>
+    /// A method on the entity rather than the handler constructing the event itself, because
+    /// <c>AddDomainEvent</c> is protected — and that turns out to be the better shape anyway: the
+    /// entity-type key below is a fact about THIS type, so a caller cannot pass the wrong one.
+    /// </para>
+    ///
+    /// <para>
+    /// The key literal must stay identical to the one registered in
+    /// <c>Core.Application.CoreEntityTypeCatalog</c>; Identity.Domain cannot reference the catalog to
+    /// share a constant with it (Core.Application sits above the domain). A test asserts the two agree
+    /// rather than leaving it to review — see <c>EntityDeletedEventPublisherTests</c>.
+    /// </para>
+    /// </summary>
+    /// <param name="wasSoftDeleted">
+    /// False only for a genuine physical delete. Defaults to true because
+    /// <c>BaseDbContext</c> converts a tracked delete into a soft delete, which is what the ordinary
+    /// delete command actually performs.
+    /// </param>
+    public void RaiseDeletedEvent(bool wasSoftDeleted = true) =>
+        AddDomainEvent(new Core.Domain.Events.EntityDeletedEvent(
+            "identity.user", Id, TenantId, wasSoftDeleted));
 }
 

@@ -292,5 +292,22 @@ public class Admin : AggregateRoot<Guid>
     {
         AdminSettingsJson = adminSettingsJson;
     }
+
+    /// <summary>
+    /// Wave 4. Records that this admin is being deleted, so modules holding a cross-module pointer at
+    /// it — today only CustomFields, for <c>UserReference</c>/<c>EntityReference</c> values — can clear
+    /// that pointer. Call IMMEDIATELY BEFORE the repository delete, in the same unit of work; see
+    /// <see cref="User.RaiseDeletedEvent"/> for why that ordering is what makes the event atomic with
+    /// the delete, and why the entity-type key lives here rather than at the call site.
+    ///
+    /// <para>
+    /// <c>TenantId</c> is nullable on this type — a platform admin has none — and the event carries it
+    /// through as null rather than substituting anything. The clearing side does not filter on tenant,
+    /// so a platform admin's references are cleared exactly like a tenant admin's.
+    /// </para>
+    /// </summary>
+    public void RaiseDeletedEvent(bool wasSoftDeleted = true) =>
+        AddDomainEvent(new Core.Domain.Events.EntityDeletedEvent(
+            "identity.admin", Id, TenantId, wasSoftDeleted));
 }
 

@@ -10,6 +10,11 @@ public class PartyPersonConfiguration : IEntityTypeConfiguration<PartyPerson>
     {
         builder.HasKey(e => e.Id);
 
+        // Wave 4 row 4.5: PartyPerson became an AggregateRoot so it can raise EntityDeletedEvent.
+        // DomainEvents is behaviour, not state -- without this Ignore, EF would try to map the
+        // collection and fail the model build. Same line as UserConfiguration:46.
+        builder.Ignore(e => e.DomainEvents);
+
         // Tenant-scoped query index (global tenant filter runs on every read)
         builder.HasIndex(e => e.TenantId);
 

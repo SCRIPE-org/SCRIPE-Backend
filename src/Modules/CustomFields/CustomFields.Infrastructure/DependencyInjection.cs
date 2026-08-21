@@ -126,6 +126,13 @@ public static class DependencyInjection
         services.AddScoped<CustomFields.Application.Abstractions.ICustomFieldDefinitionExportService,
             Services.CustomFieldDefinitionExportService>();
 
+        // Wave 4 row 4.5. The write half of the EntityReference/UserReference lifecycle: clears a
+        // reference whose target row was deleted. Scoped, because it writes through the module's
+        // request-scoped DbContext -- which is also the scope OutboxProcessorJob creates per batch,
+        // so EntityDeletedEventHandler resolves it correctly when driven from the outbox.
+        services.AddScoped<CustomFields.Application.Abstractions.IEntityReferenceCleanupService,
+            Services.EntityReferenceCleanupService>();
+
         // Finding F-5: CustomFields registered NO DSR participant, so a data-subject access request
         // returned nothing from custom fields and an erasure request left every value row intact --
         // while the DSR machinery reported success. DsrModuleExecution is keyed by module name, so
