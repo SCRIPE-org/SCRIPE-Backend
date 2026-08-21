@@ -70,6 +70,13 @@ public static class DependencyInjection
         // Wave 3.1 Task 8: the MultiSelect child table's first reader/writer.
         services.AddScoped<IEntityFieldValueOptionRepository, EntityFieldValueOptionRepository>();
 
+        // P-4 shared option sets. Three repositories for the three entities; the version one also
+        // carries the cross-tenant "is anything still bound to this set" count the delete path
+        // refuses on.
+        services.AddScoped<IOptionSetRepository, OptionSetRepository>();
+        services.AddScoped<IOptionSetVersionRepository, OptionSetVersionRepository>();
+        services.AddScoped<IOptionSetItemRepository, OptionSetItemRepository>();
+
         // Register pure field mapping builder.
         // Scoped (not Singleton): Wave 2 Step 2.1 Task 9 injects
         // IValueTypeHandlerRegistry into this class (registry-driven
@@ -86,6 +93,11 @@ public static class DependencyInjection
         // Singleton, so Scoped here introduces no NEW captive dependency.
         services.AddScoped<IFieldDefinitionBundleBuilder, FieldDefinitionBundleBuilder>();
 
+        // P-4. Scoped, necessarily: it holds four repositories, which hold the per-request DbContext.
+        // Not an IRequestHandler, so the mediator's assembly scan does not find it -- the bind and
+        // rebind handlers both take it as a dependency and would fail to resolve without this line.
+        services.AddScoped<CustomFields.Application.OptionSets.OptionSetBindingApplier>();
+
         // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)
         services.AddScoped<CustomFieldsSoftDeleteCleanupJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
@@ -101,6 +113,10 @@ public static class DependencyInjection
         // The DatabaseSeeder calls GetServices<IModulePermissionProvider>() and
         // GetServices<IModuleMenuProvider>() — no manual edits to PermissionSeeder.cs needed.
         services.AddSingleton<IModulePermissionProvider, CustomFieldsPermissionProvider>();
+        // P-4. A SECOND provider for the same module, not an edit of the one above: PermissionSeeder
+        // flattens every registered IModulePermissionProvider and keys on Resource+Action, so two
+        // providers per module are legal and keep the option-set permissions in a file of their own.
+        services.AddSingleton<IModulePermissionProvider, CustomFieldOptionSetsPermissionProvider>();
         services.AddSingleton<IModuleMenuProvider, CustomFieldsMenuProvider>();
         services.AddSingleton<IModuleFeatureProvider, CustomFieldsFeatureProvider>();
 
