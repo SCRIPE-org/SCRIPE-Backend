@@ -112,4 +112,56 @@ public class PartyPersonLookupProviderTests
 
         page.TotalCount.Should().Be(412);
     }
+
+    // ── ResolveAsync: the by-id path a stored reference renders through ───────────────────────
+
+    [Fact]
+    public async Task Resolve_reads_through_the_same_repository_the_paged_path_uses()
+    {
+        var person = Person("Sara", "Nabil");
+        _people.GetByIdAsync(person.Id, Arg.Any<CancellationToken>()).Returns(person);
+
+        var item = await Provider().ResolveAsync(
+            PartyPersonLookupProvider.PartyPersonKey, person.Id, default);
+
+        await _people.Received(1).GetByIdAsync(person.Id, Arg.Any<CancellationToken>());
+        item.Should().NotBeNull();
+        item!.DisplayName.Should().Be("Sara Nabil");
+    }
+
+    [Fact]
+    public async Task Resolve_returns_null_when_the_repository_does_not_return_the_row()
+    {
+        _people.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((PartyPerson?)null);
+
+        var item = await Provider().ResolveAsync(
+            PartyPersonLookupProvider.PartyPersonKey, Guid.NewGuid(), default);
+
+        item.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Resolve_still_carries_no_secondary_line()
+    {
+        // The no-PII-in-the-secondary decision applies to the by-id path unchanged, and matters more
+        // here: a single-row read is where DateOfBirth gets added "just to disambiguate", which would
+        // publish a date of birth -- and implicitly whether the person is a minor -- to every holder
+        // of party-people.view.
+        var person = Person("Sara", "Nabil");
+        _people.GetByIdAsync(person.Id, Arg.Any<CancellationToken>()).Returns(person);
+
+        var item = await Provider().ResolveAsync(
+            PartyPersonLookupProvider.PartyPersonKey, person.Id, default);
+
+        item!.Secondary.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Resolve_declines_a_key_it_does_not_handle_without_querying()
+    {
+        var item = await Provider().ResolveAsync("hrms.staff-member", Guid.NewGuid(), default);
+
+        item.Should().BeNull();
+        await _people.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
 }

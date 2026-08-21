@@ -136,4 +136,64 @@ public class HrmsStaffLookupProviderTests
         // Reporting the page length instead would cap the picker at one page.
         page.TotalCount.Should().Be(137);
     }
+
+    // ── ResolveAsync: the by-id path a stored reference renders through ───────────────────────
+
+    [Fact]
+    public async Task Resolve_reads_through_the_same_repository_the_paged_path_uses()
+    {
+        // The single-row path is where "it's only a display name" tempts someone into a bespoke
+        // query. It must not be: GetByIdAsync goes through the same tenant-filtered,
+        // soft-delete-filtered DbSet, so a staff member the picker refuses to offer cannot become
+        // nameable just because a caller holds their id.
+        var staff = Staff("Ahmed", "Ali", "Head Coach");
+        _staff.GetByIdAsync(staff.Id, Arg.Any<CancellationToken>()).Returns(staff);
+
+        var item = await Provider().ResolveAsync(
+            HrmsStaffLookupProvider.StaffMemberKey, staff.Id, default);
+
+        await _staff.Received(1).GetByIdAsync(staff.Id, Arg.Any<CancellationToken>());
+        item.Should().NotBeNull();
+        item!.DisplayName.Should().Be("Ahmed Ali");
+        item.Secondary.Should().Be("Head Coach");
+    }
+
+    [Fact]
+    public async Task Resolve_returns_null_when_the_repository_does_not_return_the_row()
+    {
+        // Deleted, soft-deleted, and another tenant's row are one observation from in here, because
+        // the repository's own filters make them one. Fabricating a placeholder item, or reporting
+        // which of the three it was, are both wrong for the same reason.
+        _staff.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((StaffMember?)null);
+
+        var item = await Provider().ResolveAsync(
+            HrmsStaffLookupProvider.StaffMemberKey, Guid.NewGuid(), default);
+
+        item.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Resolve_declines_a_key_it_does_not_handle_without_querying()
+    {
+        var item = await Provider().ResolveAsync("party.person", Guid.NewGuid(), default);
+
+        item.Should().BeNull();
+        await _staff.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Resolve_does_not_project_the_email_address_either()
+    {
+        // The same assertion as the paged path's, repeated deliberately. A single-row read is exactly
+        // where a projection drifts wider, because one more field always looks affordable.
+        var staff = Staff("Ahmed", "Ali", "Head Coach");
+        staff.Email = "ahmed.ali@example.test";
+        _staff.GetByIdAsync(staff.Id, Arg.Any<CancellationToken>()).Returns(staff);
+
+        var item = await Provider().ResolveAsync(
+            HrmsStaffLookupProvider.StaffMemberKey, staff.Id, default);
+
+        item!.DisplayName.Should().NotContain("@");
+        item.Secondary.Should().NotContain("@");
+    }
 }
