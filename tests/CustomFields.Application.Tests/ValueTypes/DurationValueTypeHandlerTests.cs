@@ -1,4 +1,4 @@
-using Core.Application.Common;
+﻿using Core.Application.Common;
 using Core.Application.Localization;
 using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
@@ -137,7 +137,7 @@ public sealed class DurationValueTypeHandlerTests
 
         CreateHandler().Write(90m, new ValueColumnWriter(
             v => text = v, v => number = v, v => boolean = v, v => date = v,
-            v => dateOnly = v, v => timeZoneId = v, v => longText = v, v => currencyCode = v));
+            v => dateOnly = v, v => timeZoneId = v, v => longText = v, v => currencyCode = v, _ => { }, _ => { }));
 
         number.Should().Be(90m);
         text.Should().BeNull();
@@ -151,7 +151,7 @@ public sealed class DurationValueTypeHandlerTests
 
     [Fact]
     public void Project_ShouldReturnNumberColumn() =>
-        CreateHandler().Project(new ValueColumnReader(null, 90m, null, null, null, null, null, null))
+        CreateHandler().Project(new ValueColumnReader(null, 90m, null, null, null, null, null, null, null, null))
             .Should().Be(90m);
 
     [Fact]

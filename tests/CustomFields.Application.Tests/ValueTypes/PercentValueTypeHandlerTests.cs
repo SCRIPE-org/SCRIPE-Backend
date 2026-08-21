@@ -1,4 +1,4 @@
-using Core.Application.Common;
+﻿using Core.Application.Common;
 using Core.Application.Localization;
 using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
@@ -114,7 +114,7 @@ public sealed class PercentValueTypeHandlerTests
 
         CreateHandler().Write(25m, new ValueColumnWriter(
             v => text = v, v => number = v, v => boolean = v, v => date = v,
-            v => dateOnly = v, v => timeZoneId = v, v => longText = v, v => currencyCode = v));
+            v => dateOnly = v, v => timeZoneId = v, v => longText = v, v => currencyCode = v, _ => { }, _ => { }));
 
         number.Should().Be(25m);
         text.Should().BeNull();
@@ -128,7 +128,7 @@ public sealed class PercentValueTypeHandlerTests
 
     [Fact]
     public void Project_ShouldReturnNumberColumn() =>
-        CreateHandler().Project(new ValueColumnReader(null, 25m, null, null, null, null, null, null))
+        CreateHandler().Project(new ValueColumnReader(null, 25m, null, null, null, null, null, null, null, null))
             .Should().Be(25m);
 
     [Fact]

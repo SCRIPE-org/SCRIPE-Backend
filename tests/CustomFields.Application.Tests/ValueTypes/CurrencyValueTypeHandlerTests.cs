@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using Core.Application.Localization;
 using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
@@ -328,7 +328,7 @@ public sealed class CurrencyValueTypeHandlerTests
 
         CreateHandler().Write(value, new ValueColumnWriter(
             v => text = v, v => number = v, v => boolean = v, v => date = v,
-            v => dateOnly = v, v => timeZoneId = v, v => longText = v, v => currencyCode = v));
+            v => dateOnly = v, v => timeZoneId = v, v => longText = v, v => currencyCode = v, _ => { }, _ => { }));
 
         text.Should().BeNull();
         number.Should().Be(100.5m);
@@ -347,7 +347,7 @@ public sealed class CurrencyValueTypeHandlerTests
 
         CreateHandler().Write(null, new ValueColumnWriter(
             _ => { }, v => number = v, _ => { }, _ => { },
-            _ => { }, _ => { }, _ => { }, v => currencyCode = v));
+            _ => { }, _ => { }, _ => { }, v => currencyCode = v, _ => { }, _ => { }));
 
         number.Should().BeNull();
         currencyCode.Should().BeNull();
@@ -359,7 +359,7 @@ public sealed class CurrencyValueTypeHandlerTests
     public void Project_ShouldReturnCompositeValue_WhenValueNumberIsPopulated()
     {
         var result = CreateHandler().Project(
-            new ValueColumnReader(null, 100.5m, null, null, null, null, null, "USD"));
+            new ValueColumnReader(null, 100.5m, null, null, null, null, null, "USD", null, null));
 
         var value = result.Should().BeOfType<CurrencyValue>().Subject;
         value.Amount.Should().Be(100.5m);
@@ -369,7 +369,7 @@ public sealed class CurrencyValueTypeHandlerTests
     [Fact]
     public void Project_ShouldReturnNull_WhenValueNumberIsNull()
     {
-        CreateHandler().Project(new ValueColumnReader(null, null, null, null, null, null, null, "USD"))
+        CreateHandler().Project(new ValueColumnReader(null, null, null, null, null, null, null, "USD", null, null))
             .Should().BeNull();
     }
 
@@ -382,7 +382,7 @@ public sealed class CurrencyValueTypeHandlerTests
     [Fact]
     public void Project_ShouldPassThroughANullCurrencyCode_Verbatim_RatherThanHidingIt()
     {
-        var result = CreateHandler().Project(new ValueColumnReader(null, 100m, null, null, null, null, null, null));
+        var result = CreateHandler().Project(new ValueColumnReader(null, 100m, null, null, null, null, null, null, null, null));
 
         var value = result.Should().BeOfType<CurrencyValue>().Subject;
         value.CurrencyCode.Should().BeNull();

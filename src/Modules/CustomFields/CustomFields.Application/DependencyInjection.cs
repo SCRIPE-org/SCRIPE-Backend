@@ -100,6 +100,17 @@ public static class DependencyInjection
         services.AddScoped<IValueTypeHandler, DurationValueTypeHandler>();
         services.AddScoped<IValueTypeHandler, TimeValueTypeHandler>();
         services.AddScoped<IValueTypeHandler, ColorValueTypeHandler>();
+        // Wave 4. The FIRST handlers with dependencies beyond ILocalizer: IEntityTypeRegistry
+        // (singleton, in-memory -- safe for a Scoped consumer to hold), IIdEncryptionService, and
+        // IEntityReadAuthorizer, which is itself Scoped because it reads ICurrentUser and the
+        // per-request DbContexts behind IEntityExistenceRegistry. Scoped is therefore not merely the
+        // house default here but mandatory: a Singleton would capture one caller's identity and apply
+        // their permissions to every later request's reference writes. UserReferenceValueTypeHandler
+        // DERIVES from EntityReferenceValueTypeHandler, so both lines resolve the same four
+        // constructor parameters; the registry keys them apart by their own Type property, which the
+        // derived class overrides.
+        services.AddScoped<IValueTypeHandler, EntityReferenceValueTypeHandler>();
+        services.AddScoped<IValueTypeHandler, UserReferenceValueTypeHandler>();
 
         // Tier 1 field-level security (pre-plan ruling R1). Scoped, and necessarily so:
         // it reads ICurrentUser, which is per-request by definition. A Singleton here

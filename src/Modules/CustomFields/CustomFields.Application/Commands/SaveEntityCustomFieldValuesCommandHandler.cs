@@ -407,6 +407,35 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
                     return validated.Error;
                 }
                 validatedScalar = validated.Value;
+
+                // Wave 4: the SECOND, asynchronous validation pass, for a value type whose write gate
+                // needs the database -- today only EntityReference/UserReference, whose gate is "may
+                // this caller actually read the record they are pointing at". Gated on the optional
+                // IReferenceValidatingValueTypeHandler interface rather than on a concrete-class test,
+                // so a future type with the same need is picked up here with no edit; see that
+                // interface's own doc comment for why the check cannot live inside the synchronous
+                // Validate above (it would mean blocking a request thread inside this per-field loop).
+                //
+                // Placed INSIDE the !IsEmpty branch and immediately after Validate, both deliberately.
+                // Inside, because an empty value has no target to authorize and clearing a reference
+                // must not require permission on whatever it used to point at. Immediately after,
+                // because it consumes Validate's own output -- an implementation is entitled to assume
+                // shape and registration already hold, and reassigning validatedScalar from its result
+                // is what keeps the pre-authorization value from reaching Write below.
+                //
+                // OMITTING THIS CALL ON A FUTURE WRITE PATH IS A SECURITY HOLE, not a missing feature:
+                // the synchronous Validate alone will happily store a reference to a record the caller
+                // cannot read, which is a deferred read of that record's data.
+                if (handler is IReferenceValidatingValueTypeHandler referenceValidator)
+                {
+                    var authorized = await referenceValidator.ValidateReferenceAsync(
+                        validatedScalar, definition, ct);
+                    if (authorized.IsFailure)
+                    {
+                        return authorized.Error;
+                    }
+                    validatedScalar = authorized.Value;
+                }
             }
 
             handler.Write(validatedScalar, row.ToWriter());

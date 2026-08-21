@@ -1,4 +1,4 @@
-using Core.Application.Common;
+﻿using Core.Application.Common;
 using Core.Application.Localization;
 using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
@@ -64,7 +64,7 @@ public sealed class DateValueTypeHandlerTests
 
         CreateHandler().Write(value, new ValueColumnWriter(
             v => text = v, v => number = v, v => boolean = v, v => date = v,
-            v => dateOnly = v, v => timeZoneId = v, v => longText = v, v => currencyCode = v));
+            v => dateOnly = v, v => timeZoneId = v, v => longText = v, v => currencyCode = v, _ => { }, _ => { }));
 
         dateOnly.Should().Be(new DateOnly(2026, 8, 17));
         text.Should().BeNull();
@@ -85,7 +85,7 @@ public sealed class DateValueTypeHandlerTests
         DateOnly? dateOnly = new(2020, 1, 1);
 
         CreateHandler().Write(null, new ValueColumnWriter(
-            _ => { }, _ => { }, _ => { }, _ => { }, v => dateOnly = v, _ => { }, _ => { }, _ => { }));
+            _ => { }, _ => { }, _ => { }, _ => { }, v => dateOnly = v, _ => { }, _ => { }, _ => { }, _ => { }, _ => { }));
 
         dateOnly.Should().BeNull();
     }
@@ -100,7 +100,7 @@ public sealed class DateValueTypeHandlerTests
         var residue = new DateTime(1999, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         var trueDate = new DateOnly(2026, 8, 17);
 
-        CreateHandler().Project(new ValueColumnReader(null, null, null, residue, trueDate, null, null, null))
+        CreateHandler().Project(new ValueColumnReader(null, null, null, residue, trueDate, null, null, null, null, null))
             .Should().Be(trueDate);
     }
 
@@ -119,7 +119,7 @@ public sealed class DateValueTypeHandlerTests
         // byte-identical.
         var residue = new DateTime(2026, 8, 17, 23, 30, 0, DateTimeKind.Utc);
 
-        var result = CreateHandler().Project(new ValueColumnReader(null, null, null, residue, null, null, null, null));
+        var result = CreateHandler().Project(new ValueColumnReader(null, null, null, residue, null, null, null, null, null, null));
 
         result.Should().BeOfType<DateOnly>();
         result.Should().Be(new DateOnly(2026, 8, 17));
@@ -127,7 +127,7 @@ public sealed class DateValueTypeHandlerTests
 
     [Fact]
     public void Project_ShouldReturnNull_WhenBothColumnsAreNull() =>
-        CreateHandler().Project(new ValueColumnReader(null, null, null, null, null, null, null, null))
+        CreateHandler().Project(new ValueColumnReader(null, null, null, null, null, null, null, null, null, null))
             .Should().BeNull();
 
     [Fact]

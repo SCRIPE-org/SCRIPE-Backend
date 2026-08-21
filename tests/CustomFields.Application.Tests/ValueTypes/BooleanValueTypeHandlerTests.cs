@@ -1,4 +1,4 @@
-using Core.Application.Common;
+﻿using Core.Application.Common;
 using Core.Application.Localization;
 using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
@@ -70,7 +70,7 @@ public sealed class BooleanValueTypeHandlerTests
 
         CreateHandler().Write(true, new ValueColumnWriter(
             v => text = v, v => number = v, v => boolean = v, v => date = v,
-            v => dateOnly = v, v => timeZoneId = v, v => longText = v, v => currencyCode = v));
+            v => dateOnly = v, v => timeZoneId = v, v => longText = v, v => currencyCode = v, _ => { }, _ => { }));
 
         boolean.Should().Be(true);
         text.Should().BeNull();
@@ -84,7 +84,7 @@ public sealed class BooleanValueTypeHandlerTests
 
     [Fact]
     public void Project_ShouldReturnBooleanColumn() =>
-        CreateHandler().Project(new ValueColumnReader(null, null, true, null, null, null, null, null))
+        CreateHandler().Project(new ValueColumnReader(null, null, true, null, null, null, null, null, null, null))
             .Should().Be(true);
 
     [Fact]

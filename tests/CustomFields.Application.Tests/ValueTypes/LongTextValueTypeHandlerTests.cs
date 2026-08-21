@@ -1,4 +1,4 @@
-using Core.Application.Common;
+﻿using Core.Application.Common;
 using Core.Application.Localization;
 using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
@@ -100,7 +100,7 @@ public sealed class LongTextValueTypeHandlerTests
 
         CreateHandler().Write("a long note", new ValueColumnWriter(
             v => text = v, v => number = v, v => boolean = v, v => date = v,
-            v => dateOnly = v, v => timeZoneId = v, v => longText = v, v => currencyCode = v));
+            v => dateOnly = v, v => timeZoneId = v, v => longText = v, v => currencyCode = v, _ => { }, _ => { }));
 
         text.Should().BeNull();
         number.Should().BeNull();
@@ -115,7 +115,7 @@ public sealed class LongTextValueTypeHandlerTests
     [Fact]
     public void Project_ShouldReturnLongTextColumn()
     {
-        CreateHandler().Project(new ValueColumnReader(null, null, null, null, null, null, "a long note", null))
+        CreateHandler().Project(new ValueColumnReader(null, null, null, null, null, null, "a long note", null, null, null))
             .Should().Be("a long note");
     }
 

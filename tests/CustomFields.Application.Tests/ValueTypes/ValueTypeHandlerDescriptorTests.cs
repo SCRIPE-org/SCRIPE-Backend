@@ -1,6 +1,7 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using Core.Application.Abstractions;
 using Core.Application.Localization;
 using CustomFields.Application.ValueTypes;
 using Microsoft.Extensions.DependencyInjection;
@@ -161,6 +162,18 @@ public sealed class ValueTypeHandlerDescriptorTests
             // <input type="color">. See ColorValueTypeHandler's own doc
             // comment.
             "color",
+            // Wave 4: EntityReference and UserReference SHARE this one entry.
+            // "server-select" is already a real member of generic-form.tsx's
+            // FieldConfig["type"] union (verified directly against that file)
+            // and is already routed there to GenericSelect in searchable mode,
+            // so this is the same "reuse a real frontend concept" precedent
+            // every entry above follows -- a reference picker IS a select whose
+            // options come from the server. No "user-select" member exists in
+            // that union, so UserReference deliberately reuses this one rather
+            // than declaring a type nothing renders; the two types differ in
+            // what the admin catalog calls them and in what they offer, not in
+            // the control that draws them.
+            "server-select",
         };
 
     /// <summary>
@@ -240,6 +253,14 @@ public sealed class ValueTypeHandlerDescriptorTests
             [CustomFieldValueType.Duration] = true,
             [CustomFieldValueType.Time] = false,
             [CustomFieldValueType.Color] = false,
+            // Wave 4: both reference types render through a SEARCH box
+            // (generic-form.tsx routes "server-select" to GenericSelect in
+            // searchable mode), and a search box has a placeholder -- the same
+            // reasoning MultiSelect's own entry above gives for its own
+            // GenericSelect-backed control, not Date/Time/Color's "a native
+            // picker has no text entry" reasoning.
+            [CustomFieldValueType.EntityReference] = true,
+            [CustomFieldValueType.UserReference] = true,
         };
 
     /// <summary>
@@ -303,6 +324,21 @@ public sealed class ValueTypeHandlerDescriptorTests
             [CustomFieldValueType.Duration] = false,
             [CustomFieldValueType.Time] = false,
             [CustomFieldValueType.Color] = false,
+            // Wave 4: FALSE for both, and load-bearing rather than incidental.
+            // A reference type genuinely does want a piece of definition-level
+            // configuration one day (WHICH entity type may this field point
+            // at), and CustomField.Options is the only definition-level
+            // free-text slot available -- so declaring true here is a real
+            // temptation, not a hypothetical one. It would be wrong: HasOptions
+            // is what SelectOptionsOwnership reads to decide a type is
+            // Select-SHAPED, which would then REQUIRE an Options string at
+            // definition time and route the stored value through Select's own
+            // FieldOption id resolution and the read side's option rendering. A
+            // target-type constraint is not an option list and must not be
+            // modelled as one. See EntityReferenceValueTypeHandler's own doc
+            // comment for what carries the target instead this wave.
+            [CustomFieldValueType.EntityReference] = false,
+            [CustomFieldValueType.UserReference] = false,
         };
 
     /// <summary>
@@ -327,6 +363,17 @@ public sealed class ValueTypeHandlerDescriptorTests
         var services = new ServiceCollection();
         services.AddSingleton(Substitute.For<ILocalizer>());
         services.AddSingleton<ILogger<TextValueTypeHandler>>(NullLogger<TextValueTypeHandler>.Instance);
+        // Wave 4: three more dependencies AddCustomFieldsApplication does not itself register, added
+        // for the same reason ILocalizer and ILogger<T> above are -- they belong to Core's own
+        // registration, and a real caller of this extension method has them already.
+        // EntityReferenceValueTypeHandler and UserReferenceValueTypeHandler are the first handlers to
+        // need anything beyond ILocalizer, so this is also the first time this method has had to grow
+        // for a handler's dependencies rather than only for its registration line. Substitutes, not
+        // fakes with behaviour: nothing in THIS file exercises a handler's logic, only its Descriptor
+        // and its presence in the container.
+        services.AddSingleton(Substitute.For<IEntityTypeRegistry>());
+        services.AddSingleton(Substitute.For<IIdEncryptionService>());
+        services.AddSingleton(Substitute.For<IEntityReadAuthorizer>());
         services.AddCustomFieldsApplication();
 
         var provider = services.BuildServiceProvider();

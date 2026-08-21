@@ -1,4 +1,4 @@
-using Core.Application.Common;
+﻿using Core.Application.Common;
 using Core.Application.Localization;
 using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
@@ -1013,7 +1013,7 @@ public sealed class TextValueTypeHandlerTests
 
         CreateHandler().Write("hello", new ValueColumnWriter(
             v => text = v, v => number = v, v => boolean = v, v => date = v,
-            v => dateOnly = v, v => timeZoneId = v, v => longText = v, v => currencyCode = v));
+            v => dateOnly = v, v => timeZoneId = v, v => longText = v, v => currencyCode = v, _ => { }, _ => { }));
 
         text.Should().Be("hello");
         number.Should().BeNull();
@@ -1028,7 +1028,7 @@ public sealed class TextValueTypeHandlerTests
     [Fact]
     public void Project_ShouldReturnTextColumn()
     {
-        CreateHandler().Project(new ValueColumnReader("hello", null, null, null, null, null, null, null))
+        CreateHandler().Project(new ValueColumnReader("hello", null, null, null, null, null, null, null, null, null))
             .Should().Be("hello");
     }
 
