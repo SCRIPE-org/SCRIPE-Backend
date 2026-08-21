@@ -33,6 +33,10 @@ public class ValueTypeConversionTests
         // The property that makes this matrix safe to extend. A new value type is unconvertible until
         // somebody writes its rules deliberately, rather than inheriting a permissive default. If this
         // count ever grows without a matching test below, the matrix widened by accident.
+        // Five source-target families, down from sixteen pairs. An adversarial review of the first
+        // cut found eleven of them classified convertible while unable to produce a correct result --
+        // see ValueTypeConversion.Classify for the withdrawal reason of each group. Refusing is safe;
+        // claiming a conversion that silently corrupts is not.
         var allowed = new HashSet<(CustomFieldValueType, CustomFieldValueType)>
         {
             (CustomFieldValueType.Text, CustomFieldValueType.LongText),
@@ -42,15 +46,8 @@ public class ValueTypeConversionTests
             (CustomFieldValueType.Percent, CustomFieldValueType.Text),
             (CustomFieldValueType.Rating, CustomFieldValueType.Text),
             (CustomFieldValueType.Text, CustomFieldValueType.Number),
-            (CustomFieldValueType.Text, CustomFieldValueType.Percent),
-            (CustomFieldValueType.Number, CustomFieldValueType.Percent),
             (CustomFieldValueType.Percent, CustomFieldValueType.Number),
-            (CustomFieldValueType.Number, CustomFieldValueType.Rating),
             (CustomFieldValueType.Rating, CustomFieldValueType.Number),
-            (CustomFieldValueType.Date, CustomFieldValueType.DateTime),
-            (CustomFieldValueType.DateTime, CustomFieldValueType.Date),
-            (CustomFieldValueType.Select, CustomFieldValueType.MultiSelect),
-            (CustomFieldValueType.MultiSelect, CustomFieldValueType.Select),
         };
 
         var unexpected = new List<string>();
@@ -122,31 +119,6 @@ public class ValueTypeConversionTests
     }
 
     // ── Confirmation is required exactly for lossy ────────────────────────────────────────────
-
-    [Theory]
-    [InlineData(CustomFieldValueType.LongText, CustomFieldValueType.Text)]
-    [InlineData(CustomFieldValueType.Text, CustomFieldValueType.Number)]
-    [InlineData(CustomFieldValueType.DateTime, CustomFieldValueType.Date)]
-    [InlineData(CustomFieldValueType.MultiSelect, CustomFieldValueType.Select)]
-    [InlineData(CustomFieldValueType.Number, CustomFieldValueType.Rating)]
-    public void A_lossy_conversion_requires_confirmation(
-        CustomFieldValueType from, CustomFieldValueType to)
-    {
-        ValueTypeConversion.Classify(from, to).Should().Be(ConversionKind.Lossy);
-        ValueTypeConversion.RequiresConfirmation(from, to).Should().BeTrue();
-    }
-
-    [Theory]
-    [InlineData(CustomFieldValueType.Text, CustomFieldValueType.LongText)]
-    [InlineData(CustomFieldValueType.Number, CustomFieldValueType.Percent)]
-    [InlineData(CustomFieldValueType.Date, CustomFieldValueType.DateTime)]
-    [InlineData(CustomFieldValueType.Select, CustomFieldValueType.MultiSelect)]
-    public void A_lossless_conversion_needs_no_confirmation(
-        CustomFieldValueType from, CustomFieldValueType to)
-    {
-        ValueTypeConversion.Classify(from, to).Should().Be(ConversionKind.Lossless);
-        ValueTypeConversion.RequiresConfirmation(from, to).Should().BeFalse();
-    }
 
     // ── Text moves ───────────────────────────────────────────────────────────────────────────
 
@@ -264,127 +236,59 @@ public class ValueTypeConversionTests
         v.ValueNumber.Should().BeNull();
     }
 
+    // ── Dates ────────────────────────────────────────────────────────────────────────────────
+
+    // ── Choice ───────────────────────────────────────────────────────────────────────────────
+
+    [Theory]
+    [InlineData(CustomFieldValueType.LongText, CustomFieldValueType.Text)]
+    [InlineData(CustomFieldValueType.Text, CustomFieldValueType.Number)]
+    public void A_lossy_conversion_requires_confirmation(
+        CustomFieldValueType from, CustomFieldValueType to)
+    {
+        ValueTypeConversion.Classify(from, to).Should().Be(ConversionKind.Lossy);
+        ValueTypeConversion.RequiresConfirmation(from, to).Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(CustomFieldValueType.Text, CustomFieldValueType.LongText)]
+    [InlineData(CustomFieldValueType.Percent, CustomFieldValueType.Number)]
+    [InlineData(CustomFieldValueType.Rating, CustomFieldValueType.Number)]
+    public void A_lossless_conversion_needs_no_confirmation(
+        CustomFieldValueType from, CustomFieldValueType to)
+    {
+        ValueTypeConversion.Classify(from, to).Should().Be(ConversionKind.Lossless);
+        ValueTypeConversion.RequiresConfirmation(from, to).Should().BeFalse();
+    }
+
     [Fact]
-    public void Number_to_Percent_moves_nothing_because_it_is_the_same_column()
+    public void Percent_to_Number_moves_nothing_because_it_is_the_same_column()
     {
         var v = Value();
         v.ValueNumber = 55m;
 
-        ValueTypeConversion.Convert(v, CustomFieldValueType.Number, CustomFieldValueType.Percent, [])
+        ValueTypeConversion.Convert(v, CustomFieldValueType.Percent, CustomFieldValueType.Number, [])
             .Converted.Should().BeTrue();
 
         v.ValueNumber.Should().Be(55m);
     }
 
-    [Fact]
-    public void A_whole_number_becomes_a_rating()
+    [Theory]
+    // Each of these was on the first cut's allowlist and each was withdrawn for a specific defect
+    // rather than out of caution. Named individually so re-admitting one has to delete a line here,
+    // instead of slipping back in unnoticed.
+    [InlineData(CustomFieldValueType.Number, CustomFieldValueType.Percent)]     // no 0..100 check, and classified Lossless so nothing warned
+    [InlineData(CustomFieldValueType.Text, CustomFieldValueType.Percent)]       // no 0..100 check
+    [InlineData(CustomFieldValueType.Number, CustomFieldValueType.Rating)]      // checked wholeness, never the 1..5 bound
+    [InlineData(CustomFieldValueType.Select, CustomFieldValueType.MultiSelect)] // cannot create the child rows
+    [InlineData(CustomFieldValueType.MultiSelect, CustomFieldValueType.Select)] // cannot delete them, and rollback cannot restore them
+    [InlineData(CustomFieldValueType.Date, CustomFieldValueType.DateTime)]      // reads ValueDateOnly; a legacy row holds ValueDate
+    [InlineData(CustomFieldValueType.DateTime, CustomFieldValueType.Date)]      // same, in reverse
+    public void A_withdrawn_conversion_stays_refused(
+        CustomFieldValueType from, CustomFieldValueType to)
     {
-        var v = Value();
-        v.ValueNumber = 4m;
-
-        ValueTypeConversion.Convert(v, CustomFieldValueType.Number, CustomFieldValueType.Rating, [])
-            .Converted.Should().BeTrue();
-        v.ValueNumber.Should().Be(4m);
+        ValueTypeConversion.Classify(from, to).Should().Be(ConversionKind.Impossible);
+        ValueTypeConversion.Convert(Value(), from, to, []).Converted.Should().BeFalse();
     }
 
-    [Fact]
-    public void A_fractional_number_is_refused_as_a_rating()
-    {
-        var v = Value();
-        v.ValueNumber = 4.5m;
-
-        var result = ValueTypeConversion.Convert(
-            v, CustomFieldValueType.Number, CustomFieldValueType.Rating, []);
-
-        result.Converted.Should().BeFalse();
-        result.Reason.Should().Contain("whole number");
-        v.ValueNumber.Should().Be(4.5m);
-    }
-
-    // ── Dates ────────────────────────────────────────────────────────────────────────────────
-
-    [Fact]
-    public void A_calendar_date_becomes_midnight_UTC_with_an_explicit_zone()
-    {
-        var v = Value();
-        v.ValueDateOnly = new DateOnly(2026, 8, 21);
-
-        ValueTypeConversion.Convert(v, CustomFieldValueType.Date, CustomFieldValueType.DateTime, [])
-            .Converted.Should().BeTrue();
-
-        v.ValueDate.Should().Be(new DateTime(2026, 8, 21, 0, 0, 0, DateTimeKind.Utc));
-        v.ValueTimeZoneId.Should().Be("UTC", "a DateTime with no zone is ambiguous");
-        v.ValueDateOnly.Should().BeNull();
-    }
-
-    [Fact]
-    public void A_midnight_instant_becomes_a_calendar_date()
-    {
-        var v = Value();
-        v.ValueDate = new DateTime(2026, 8, 21, 0, 0, 0, DateTimeKind.Utc);
-        v.ValueTimeZoneId = "UTC";
-
-        ValueTypeConversion.Convert(v, CustomFieldValueType.DateTime, CustomFieldValueType.Date, [])
-            .Converted.Should().BeTrue();
-
-        v.ValueDateOnly.Should().Be(new DateOnly(2026, 8, 21));
-        v.ValueDate.Should().BeNull();
-        v.ValueTimeZoneId.Should().BeNull();
-    }
-
-    [Fact]
-    public void An_instant_with_a_real_time_of_day_is_refused()
-    {
-        var original = new DateTime(2026, 8, 21, 14, 30, 0, DateTimeKind.Utc);
-        var v = Value();
-        v.ValueDate = original;
-
-        var result = ValueTypeConversion.Convert(
-            v, CustomFieldValueType.DateTime, CustomFieldValueType.Date, []);
-
-        result.Converted.Should().BeFalse();
-        v.ValueDate.Should().Be(original);
-        v.ValueDateOnly.Should().BeNull();
-    }
-
-    // ── Choice ───────────────────────────────────────────────────────────────────────────────
-
-    [Fact]
-    public void A_single_selection_becomes_a_Select_value()
-    {
-        var option = Guid.NewGuid();
-        var v = Value();
-
-        ValueTypeConversion.Convert(
-            v, CustomFieldValueType.MultiSelect, CustomFieldValueType.Select, [option])
-            .Converted.Should().BeTrue();
-
-        v.ValueOptionId.Should().Be(option);
-    }
-
-    [Fact]
-    public void Several_selections_are_refused_with_the_count_named()
-    {
-        var v = Value();
-
-        var result = ValueTypeConversion.Convert(
-            v, CustomFieldValueType.MultiSelect, CustomFieldValueType.Select,
-            [Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()]);
-
-        result.Converted.Should().BeFalse();
-        result.Reason.Should().Contain("3");
-        v.ValueOptionId.Should().BeNull();
-    }
-
-    [Fact]
-    public void No_selections_converts_cleanly()
-    {
-        var v = Value();
-
-        ValueTypeConversion.Convert(
-            v, CustomFieldValueType.MultiSelect, CustomFieldValueType.Select, [])
-            .Converted.Should().BeTrue();
-
-        v.ValueOptionId.Should().BeNull();
-    }
 }

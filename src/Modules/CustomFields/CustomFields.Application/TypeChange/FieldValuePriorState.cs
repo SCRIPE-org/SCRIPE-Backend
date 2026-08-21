@@ -38,11 +38,26 @@ public sealed record FieldValuePriorState
     /// The <c>FieldOption</c> ids selected on a MultiSelect, in stored order.
     ///
     /// <para>
-    /// Captured because changing a field away from MultiSelect deletes its
-    /// <c>EntityFieldValueOption</c> children, and a rollback restoring only the parent row would
-    /// leave a MultiSelect value that had silently lost every selection. Order is preserved because
-    /// MultiSelect's stored read-order is selection order, and restoring it shuffled would change what
-    /// the record displays.
+    /// <b>Captured but NOT restored by <see cref="RestoreOnto"/>, and the gap is deliberate rather
+    /// than forgotten.</b> An earlier version of this comment claimed these were captured so a rollback
+    /// would not lose them, which the code did not do — <see cref="RestoreOnto"/> writes scalar columns
+    /// only, and it cannot do otherwise, because child rows live in another table that a pure record
+    /// has no way to reach.
+    /// </para>
+    ///
+    /// <para>
+    /// That mismatch is currently harmless, because no conversion on
+    /// <c>ValueTypeConversion</c>'s allowlist touches the child table — the Select and MultiSelect
+    /// conversions were withdrawn for precisely this reason. The capture is retained because it costs
+    /// nothing, and because whichever future job restores children will need the data to have been
+    /// there all along rather than starting to collect it then. Order is preserved for when that
+    /// happens: MultiSelect's stored read-order IS selection order, so restoring it shuffled would
+    /// change what the record displays.
+    /// </para>
+    ///
+    /// <para>
+    /// Anything that adds a child-touching conversion MUST extend the restore path in the same change.
+    /// A capture without a restore is a snapshot that reports success and loses data.
     /// </para>
     /// </summary>
     public IReadOnlyList<Guid> SelectedOptionIds { get; init; } = [];
@@ -105,8 +120,14 @@ public sealed record FieldValuePriorState
     }
 
     /// <summary>
-    /// Writes this prior state back onto a value row. Does not touch the row's identity, tenant,
-    /// owner or audit columns — only the value columns and the version stamp it was captured with.
+    /// Writes this prior state back onto a value row. Does not touch the row's identity, tenant or
+    /// owner — only the value columns and the version stamp it was captured with.
+    ///
+    /// <para>
+    /// <b>Restores scalar columns ONLY.</b> <see cref="SelectedOptionIds"/> is not written back: those
+    /// are rows in <c>EntityFieldValueOption</c>, and a pure record cannot reach another table. See
+    /// that property for why the asymmetry is currently harmless and what must change alongside it.
+    /// </para>
     /// </summary>
     public void RestoreOnto(EntityFieldValue value)
     {

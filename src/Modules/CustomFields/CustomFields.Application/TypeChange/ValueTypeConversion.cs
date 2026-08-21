@@ -91,27 +91,43 @@ public static class ValueTypeConversion
             // ── Out of free text. Parsing can fail per row, which is the definition of lossy here:
             // the rows that parse are converted and the rows that do not are reported, never cleared.
             (CustomFieldValueType.Text, CustomFieldValueType.Number) => ConversionKind.Lossy,
-            (CustomFieldValueType.Text, CustomFieldValueType.Percent) => ConversionKind.Lossy,
 
-            // ── Numeric family. Both sit in ValueNumber as a decimal, so the column move is exact;
-            // what differs is the constraint the target type applies.
-            (CustomFieldValueType.Number, CustomFieldValueType.Percent) => ConversionKind.Lossless,
+            // ── Numeric family, one direction only. Both sit in ValueNumber as a decimal, so the
+            // column move is exact and the target applies no constraint the source did not.
             (CustomFieldValueType.Percent, CustomFieldValueType.Number) => ConversionKind.Lossless,
-
-            // Rating is a bounded integer, so an arbitrary decimal may not fit.
-            (CustomFieldValueType.Number, CustomFieldValueType.Rating) => ConversionKind.Lossy,
             (CustomFieldValueType.Rating, CustomFieldValueType.Number) => ConversionKind.Lossless,
 
-            // ── Date family. A calendar date becomes midnight UTC exactly; the reverse discards a
-            // time of day that was really stored, which is a loss even when the time is midnight,
-            // because the two cases are indistinguishable afterwards.
-            (CustomFieldValueType.Date, CustomFieldValueType.DateTime) => ConversionKind.Lossless,
-            (CustomFieldValueType.DateTime, CustomFieldValueType.Date) => ConversionKind.Lossy,
-
-            // ── Choice family. One selection is a valid multi-selection; several selections are not
-            // a valid single one.
-            (CustomFieldValueType.Select, CustomFieldValueType.MultiSelect) => ConversionKind.Lossless,
-            (CustomFieldValueType.MultiSelect, CustomFieldValueType.Select) => ConversionKind.Lossy,
+            // WITHDRAWN, and each for a reason rather than for caution. An adversarial review of the
+            // first cut found that all five were classified as convertible while being unable to
+            // produce a correct result, which is worse than refusing them:
+            //
+            //   Number -> Percent, Text -> Percent   Percent means 0..100 and nothing here enforces
+            //                                        it. Worse, Number -> Percent was classified
+            //                                        Lossless, so RequiresConfirmation returned false
+            //                                        and an out-of-range percent would have been
+            //                                        written with no warning at all.
+            //
+            //   Number -> Rating                     Rating is a bounded integer. ToRating checked
+            //                                        wholeness and never the bound, so 4000 became a
+            //                                        valid rating out of five.
+            //
+            //   Select <-> MultiSelect               A MultiSelect's selections live in
+            //                                        EntityFieldValueOption, and this class is a pure
+            //                                        function over ONE EntityFieldValue with no
+            //                                        repository -- it cannot create or delete a child
+            //                                        row, so Select -> MultiSelect produced a
+            //                                        selection-less value and the reverse orphaned the
+            //                                        children. Rollback could not undo either, because
+            //                                        RestoreOnto writes scalar columns only.
+            //
+            //   Date <-> DateTime                    DateToDateTime reads ValueDateOnly, but a legacy
+            //                                        un-migrated Date row keeps its value in
+            //                                        ValueDate with ValueDateOnly null. It would have
+            //                                        returned success having converted nothing.
+            //
+            // Re-admitting any of them requires the missing mechanism first: a range check for the
+            // Percent and Rating targets, a repository-aware converter for the choice family, and the
+            // move-date-values backfill proven complete for the date family.
 
             _ => ConversionKind.Impossible,
         };
@@ -133,7 +149,11 @@ public static class ValueTypeConversion
     ///
     /// <para>
     /// <paramref name="selectedOptionIds"/> carries the MultiSelect children, which live in their own
-    /// table and are therefore invisible to this row alone.
+    /// table and are therefore invisible to this row alone. No conversion currently on the allowlist
+    /// reads it, because the two that did — Select and MultiSelect in both directions — were withdrawn
+    /// for exactly that reason: a pure function over one row cannot create or delete a child. The
+    /// parameter stays because it is the seam a repository-aware converter needs, and removing it would
+    /// mean every caller had to change again when those conversions return.
     /// </para>
     /// </summary>
     public static RowConversionResult Convert(
@@ -174,22 +194,11 @@ public static class ValueTypeConversion
                 Move(value, v => { v.ValueText = Format(v.ValueNumber); v.ValueNumber = null; }),
 
             (CustomFieldValueType.Text, CustomFieldValueType.Number) => ParseInto(value, value.ValueText),
-            (CustomFieldValueType.Text, CustomFieldValueType.Percent) => ParseInto(value, value.ValueText),
 
             // Same column, same decimal. Nothing moves; only the declared type changes, which is why
             // these are lossless rather than merely convenient.
-            (CustomFieldValueType.Number, CustomFieldValueType.Percent) => RowConversionResult.Ok,
             (CustomFieldValueType.Percent, CustomFieldValueType.Number) => RowConversionResult.Ok,
             (CustomFieldValueType.Rating, CustomFieldValueType.Number) => RowConversionResult.Ok,
-
-            (CustomFieldValueType.Number, CustomFieldValueType.Rating) => ToRating(value),
-
-            (CustomFieldValueType.Date, CustomFieldValueType.DateTime) => DateToDateTime(value),
-            (CustomFieldValueType.DateTime, CustomFieldValueType.Date) => DateTimeToDate(value),
-
-            (CustomFieldValueType.Select, CustomFieldValueType.MultiSelect) => RowConversionResult.Ok,
-            (CustomFieldValueType.MultiSelect, CustomFieldValueType.Select) =>
-                MultiToSingle(value, selectedOptionIds),
 
             // Unreachable: Classify already refused anything not listed above. Guarded so that adding
             // a pair to Classify without adding it here fails loudly instead of silently doing nothing.
@@ -243,78 +252,9 @@ public static class ValueTypeConversion
         return RowConversionResult.Ok;
     }
 
-    private static RowConversionResult ToRating(EntityFieldValue value)
-    {
-        if (value.ValueNumber is null)
-        {
-            return RowConversionResult.Ok;
-        }
 
-        var number = value.ValueNumber.Value;
-        if (number != decimal.Truncate(number))
-        {
-            return RowConversionResult.Failed(
-                $"{Format(number)} is not a whole number, and a rating must be.");
-        }
 
-        return RowConversionResult.Ok;
-    }
 
-    private static RowConversionResult DateToDateTime(EntityFieldValue value)
-    {
-        if (value.ValueDateOnly is null)
-        {
-            return RowConversionResult.Ok;
-        }
-
-        // Midnight UTC, and the timezone is stamped explicitly rather than left null: a DateTime value
-        // with no timezone is ambiguous, and the whole point of DateTime in this module is that it
-        // carries one.
-        value.ValueDate = value.ValueDateOnly.Value.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
-        value.ValueTimeZoneId = "UTC";
-        value.ValueDateOnly = null;
-        return RowConversionResult.Ok;
-    }
-
-    private static RowConversionResult DateTimeToDate(EntityFieldValue value)
-    {
-        if (value.ValueDate is null)
-        {
-            return RowConversionResult.Ok;
-        }
-
-        var instant = value.ValueDate.Value;
-        if (instant.TimeOfDay != TimeSpan.Zero)
-        {
-            return RowConversionResult.Failed(
-                $"The stored instant has a time of day ({instant.TimeOfDay}), which a Date field "
-                + "cannot hold.");
-        }
-
-        value.ValueDateOnly = DateOnly.FromDateTime(instant);
-        value.ValueDate = null;
-        value.ValueTimeZoneId = null;
-        return RowConversionResult.Ok;
-    }
-
-    private static RowConversionResult MultiToSingle(
-        EntityFieldValue value, IReadOnlyList<Guid> selectedOptionIds)
-    {
-        if (selectedOptionIds.Count == 0)
-        {
-            return RowConversionResult.Ok;
-        }
-
-        if (selectedOptionIds.Count > 1)
-        {
-            return RowConversionResult.Failed(
-                $"{selectedOptionIds.Count} options are selected, and a Select field holds one. "
-                + "Reduce the selection on this record before converting the field.");
-        }
-
-        value.ValueOptionId = selectedOptionIds[0];
-        return RowConversionResult.Ok;
-    }
 
     /// <summary>
     /// Keeps a rejected value out of an unbounded log line and out of an error surfaced to a caller.

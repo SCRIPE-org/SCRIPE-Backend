@@ -18,13 +18,32 @@ namespace CustomFields.Domain.Entities;
 /// </para>
 ///
 /// <para>
+/// <b>It deliberately does NOT derive from <c>AuditableEntity</c>, and that is a security boundary
+/// rather than a style choice.</b> <c>AuditableEntity</c> implements <c>IAuditable</c>;
+/// <c>AuditableEntityInterceptor</c> selects <c>Entries&lt;IAuditable&gt;()</c> and, on insert,
+/// serializes EVERY <c>CurrentValues</c> property into <c>AuditLog.NewValues</c> — which would include
+/// <see cref="PriorStateJson"/> verbatim. That audit row lands in the Identity database, is retained
+/// far longer than this table's window, is readable by anyone holding <c>audit.view</c>, and is
+/// reached by no anonymizer. One inheritance edge would therefore have copied the plaintext prior
+/// values of every tenant into a long-lived readable table, defeating the short window, the
+/// SuperAdmin-only access, the never-rendered rule and the absence of a read endpoint all at once.
+///
+/// <c>Entity&lt;Guid&gt;</c> keeps <c>ISoftDeletable</c>, which the purge job needs, and drops
+/// <c>IAuditable</c>, which is the leak. The cost is that this table carries no CreatedAt/CreatedBy —
+/// acceptable, because <see cref="CapturedAtUtc"/> and <see cref="JobRunId"/> already record when a row
+/// was written and by which run, and no further audit question can be asked of a row nobody may read.
+/// </para>
+///
+/// <para>
 /// <b>Retention is short and enforced by a purge job</b>, not by anything asking politely.
 /// <see cref="ExpiresAtUtc"/> is stamped at capture and a background job deletes past it. A snapshot
 /// that outlives its rollback window is pure liability: it can no longer be used for anything, and it
 /// is still a copy of somebody's data.
 /// </para>
 /// </summary>
-public class FieldValueSnapshot : AuditableEntity<Guid>, ITenantAwareEntity
+// NOT AuditableEntity. See the class remarks for why this single inheritance edge would have
+// defeated every constraint this table exists to enforce.
+public class FieldValueSnapshot : Entity<Guid>, ITenantAwareEntity
 {
     /// <summary>
     /// Copied from the value being snapshotted, so a row carries the tenant whose data it holds.

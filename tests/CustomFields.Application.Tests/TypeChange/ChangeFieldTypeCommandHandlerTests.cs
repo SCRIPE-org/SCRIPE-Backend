@@ -393,54 +393,23 @@ public class ChangeFieldTypeCommandHandlerTests
         undo.IsSuccess.Should().BeFalse();
     }
 
-    // ── MultiSelect children ─────────────────────────────────────────────────────────────────
+    // ── MultiSelect is no longer convertible, and the handler must say so ───────────────────
 
     [Fact]
-    public async Task A_multiselect_with_several_selections_refuses_conversion_to_Select()
+    public async Task A_multiselect_cannot_be_converted_to_Select_at_all_any_more()
     {
+        // Both directions were withdrawn after review: the conversion could not create or delete the
+        // EntityFieldValueOption child rows, and the rollback could not restore them. The handler must
+        // refuse before touching anything, rather than converting the parent and orphaning children.
         SeedField(CustomFieldValueType.MultiSelect);
         var value = SeedValue(_ => { });
-
-        _db.EntityFieldValueOptions.AddRange(
-            new EntityFieldValueOption
-            {
-                Id = Guid.NewGuid(),
-                TenantId = TenantId,
-                EntityFieldValueId = value.Id,
-                FieldOptionId = Guid.NewGuid(),
-                OptionLabelSnapshot = "Red",
-            },
-            new EntityFieldValueOption
-            {
-                Id = Guid.NewGuid(),
-                TenantId = TenantId,
-                EntityFieldValueId = value.Id,
-                FieldOptionId = Guid.NewGuid(),
-                OptionLabelSnapshot = "Blue",
-            });
-        await _db.SaveChangesAsync();
-
-        var result = await Handler().Handle(
-            Change(CustomFieldValueType.Select, confirm: true), default);
-
-        result.Value!.Applied.Should().BeFalse();
-        result.Value.TotalRefusals.Should().Be(1);
-        result.Value.Refusals[0].Reason.Should().Contain("2");
-    }
-
-    [Fact]
-    public async Task A_multiselect_with_one_selection_converts_and_the_selection_is_snapshotted()
-    {
-        SeedField(CustomFieldValueType.MultiSelect);
-        var value = SeedValue(_ => { });
-        var optionId = Guid.NewGuid();
 
         _db.EntityFieldValueOptions.Add(new EntityFieldValueOption
         {
             Id = Guid.NewGuid(),
             TenantId = TenantId,
             EntityFieldValueId = value.Id,
-            FieldOptionId = optionId,
+            FieldOptionId = Guid.NewGuid(),
             OptionLabelSnapshot = "Red",
         });
         await _db.SaveChangesAsync();
@@ -448,13 +417,9 @@ public class ChangeFieldTypeCommandHandlerTests
         var result = await Handler().Handle(
             Change(CustomFieldValueType.Select, confirm: true), default);
 
-        result.Value!.Applied.Should().BeTrue();
-        (await _db.EntityFieldValues.FindAsync(value.Id))!.ValueOptionId.Should().Be(optionId);
-
-        // The selection has to be in the snapshot, or a rollback would restore a MultiSelect that had
-        // lost every choice.
-        var snapshot = await _db.FieldValueSnapshots.IgnoreQueryFilters().FirstAsync();
-        FieldValuePriorState.Deserialize(snapshot.PriorStateJson)!
-            .SelectedOptionIds.Should().Equal([optionId]);
+        result.IsSuccess.Should().BeFalse("an impossible conversion is a request error, not an outcome");
+        _db.FieldValueSnapshots.Should().BeEmpty();
+        (await _db.EntityFieldValues.FindAsync(value.Id))!.ValueOptionId.Should().BeNull();
     }
+
 }
