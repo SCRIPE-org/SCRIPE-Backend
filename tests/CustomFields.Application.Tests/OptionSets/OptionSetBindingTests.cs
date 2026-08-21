@@ -350,13 +350,23 @@ public sealed class OptionSetBindingTests
     [Fact]
     public async Task Bind_RefusesAnotherTenantsFieldVersion()
     {
-        GivenFieldVersion(tenantId: OtherTenantId);
+        // Everything else on this path is deliberately made VALID -- a published set version with a
+        // real item, and no local options to collide with -- so the ownership guard is the only thing
+        // that can refuse. An earlier version of this test stubbed only the field version, which left
+        // the set version null; the bind then returned NotFound for the missing set instead, and
+        // deleting the ownership guard entirely still produced a passing test. Mutation M22 caught
+        // exactly that.
+        var fv = GivenFieldVersion(tenantId: OtherTenantId);
+        GivenSetVersion();
+        GivenItems(GivenItem("eg", "Egypt"));
+        GivenExistingOptions();
 
         var result = await Bind().Handle(
             new BindOptionSetCommand("fv", "sv"), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        fv.OptionSetVersionId.Should().BeNull("the binding must not be applied");
         await AssertNothingWasWritten();
     }
 
