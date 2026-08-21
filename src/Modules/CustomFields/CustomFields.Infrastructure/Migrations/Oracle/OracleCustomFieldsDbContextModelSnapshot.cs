@@ -968,6 +968,90 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                     b.ToTable("FIELD_OPTIONS");
                 });
 
+            modelBuilder.Entity("CustomFields.Domain.Entities.FieldValueSnapshot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<DateTime>("CapturedAtUtc")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CAPTURED_AT_UTC");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<Guid>("EntityFieldValueId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ENTITY_FIELD_VALUE_ID");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("EXPIRES_AT_UTC");
+
+                    b.Property<Guid>("FieldDefinitionId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("FIELD_DEFINITION_ID");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<Guid>("JobRunId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("JOB_RUN_ID");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<string>("PriorStateJson")
+                        .IsRequired()
+                        .HasColumnType("CLOB")
+                        .HasColumnName("PRIOR_STATE_JSON");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAtUtc");
+
+                    b.HasIndex("JobRunId");
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("FIELD_VALUE_SNAPSHOTS");
+                });
+
             modelBuilder.Entity("CustomFields.Domain.Entities.FieldVersion", b =>
                 {
                     b.Property<Guid>("Id")

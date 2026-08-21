@@ -1,0 +1,124 @@
+using System.Text.Json;
+using CustomFields.Domain.Entities;
+
+namespace CustomFields.Application.TypeChange;
+
+/// <summary>
+/// The serialized prior state of one <see cref="EntityFieldValue"/> — what
+/// <see cref="FieldValueSnapshot.PriorStateJson"/> holds.
+///
+/// <para>
+/// A flat record with one property per value column, plus the child option ids. Deliberately NOT the
+/// entity itself: serializing an EF entity would drag navigation properties, the concurrency stamp
+/// and audit columns into the payload, and a later change to the entity's shape would silently change
+/// what an older snapshot deserializes into.
+/// </para>
+///
+/// <para>
+/// <b>Every property is nullable and none is required.</b> An older snapshot written before a new
+/// column existed must still deserialize — it simply carries null for the column it never knew about,
+/// which is exactly right, because that column held nothing at capture time either.
+/// </para>
+/// </summary>
+public sealed record FieldValuePriorState
+{
+    public Guid FieldVersionId { get; init; }
+
+    public string? ValueText { get; init; }
+    public decimal? ValueNumber { get; init; }
+    public bool? ValueBoolean { get; init; }
+    public DateTime? ValueDate { get; init; }
+    public DateOnly? ValueDateOnly { get; init; }
+    public string? ValueTimeZoneId { get; init; }
+    public string? ValueLongText { get; init; }
+    public string? ValueCurrencyCode { get; init; }
+    public Guid? ValueOptionId { get; init; }
+
+    /// <summary>
+    /// The <c>FieldOption</c> ids selected on a MultiSelect, in stored order.
+    ///
+    /// <para>
+    /// Captured because changing a field away from MultiSelect deletes its
+    /// <c>EntityFieldValueOption</c> children, and a rollback restoring only the parent row would
+    /// leave a MultiSelect value that had silently lost every selection. Order is preserved because
+    /// MultiSelect's stored read-order is selection order, and restoring it shuffled would change what
+    /// the record displays.
+    /// </para>
+    /// </summary>
+    public IReadOnlyList<Guid> SelectedOptionIds { get; init; } = [];
+
+    /// <summary>
+    /// Explicit options, so a round trip is stable regardless of host defaults. Not web defaults:
+    /// this payload is never bound from a request, and camel-casing it would only make an older
+    /// snapshot unreadable if the convention were ever changed.
+    /// </summary>
+    private static readonly JsonSerializerOptions SerializerOptions = new()
+    {
+        WriteIndented = false,
+    };
+
+    /// <summary>Captures the prior state of a value row and its selected options.</summary>
+    public static FieldValuePriorState Capture(
+        EntityFieldValue value, IReadOnlyList<Guid> selectedOptionIds) =>
+        new()
+        {
+            FieldVersionId = value.FieldVersionId,
+            ValueText = value.ValueText,
+            ValueNumber = value.ValueNumber,
+            ValueBoolean = value.ValueBoolean,
+            ValueDate = value.ValueDate,
+            ValueDateOnly = value.ValueDateOnly,
+            ValueTimeZoneId = value.ValueTimeZoneId,
+            ValueLongText = value.ValueLongText,
+            ValueCurrencyCode = value.ValueCurrencyCode,
+            ValueOptionId = value.ValueOptionId,
+            SelectedOptionIds = selectedOptionIds,
+        };
+
+    public string Serialize() => JsonSerializer.Serialize(this, SerializerOptions);
+
+    /// <summary>
+    /// Deserializes a snapshot payload, or null when it cannot be read.
+    ///
+    /// <para>
+    /// Returns null rather than throwing, and a caller must treat null as "this row cannot be rolled
+    /// back" and report it — not skip it silently. A rollback that quietly ignored an unreadable
+    /// snapshot would report success while leaving converted data in place, which is the single worst
+    /// outcome available to this feature.
+    /// </para>
+    /// </summary>
+    public static FieldValuePriorState? Deserialize(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return null;
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize<FieldValuePriorState>(json, SerializerOptions);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Writes this prior state back onto a value row. Does not touch the row's identity, tenant,
+    /// owner or audit columns — only the value columns and the version stamp it was captured with.
+    /// </summary>
+    public void RestoreOnto(EntityFieldValue value)
+    {
+        value.FieldVersionId = FieldVersionId;
+        value.ValueText = ValueText;
+        value.ValueNumber = ValueNumber;
+        value.ValueBoolean = ValueBoolean;
+        value.ValueDate = ValueDate;
+        value.ValueDateOnly = ValueDateOnly;
+        value.ValueTimeZoneId = ValueTimeZoneId;
+        value.ValueLongText = ValueLongText;
+        value.ValueCurrencyCode = ValueCurrencyCode;
+        value.ValueOptionId = ValueOptionId;
+    }
+}

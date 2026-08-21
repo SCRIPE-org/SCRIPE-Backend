@@ -40,6 +40,7 @@ public abstract class CustomFieldsDbContext : BaseDbContext
     public DbSet<OptionSet> OptionSets => Set<OptionSet>();
     public DbSet<OptionSetVersion> OptionSetVersions => Set<OptionSetVersion>();
     public DbSet<OptionSetItem> OptionSetItems => Set<OptionSetItem>();
+    public DbSet<FieldValueSnapshot> FieldValueSnapshots => Set<FieldValueSnapshot>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
