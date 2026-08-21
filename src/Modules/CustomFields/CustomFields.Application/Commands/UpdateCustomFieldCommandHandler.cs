@@ -65,6 +65,23 @@ public sealed class UpdateCustomFieldCommandHandler : IRequestHandler<UpdateCust
 
     public async Task<Result> Handle(UpdateCustomFieldCommand request, CancellationToken ct)
     {
+        // Defence in depth, and FIRST -- before the id is decrypted and before any read.
+        //
+        // The controller carries [PermissionRequired("custom-fields.update")], but every value read and
+        // write handler in this module re-checks server-side and definition CRUD did not. That
+        // asymmetry was surfaced by the P-7 authorization harness: any caller reaching this handler by
+        // another route -- the mediator directly, a background job, a controller added later -- was
+        // guarded by nothing but the tenant check, and "it is guarded elsewhere" is exactly the
+        // assumption that produced the media-authorization gap this programme spent a package fixing.
+        //
+        // Ordered before the entity load deliberately. A caller without the permission must not cause a
+        // database read, and must not be able to tell "you may not do this" from "no such field" by
+        // which error comes back -- placing it after the load returns NotFound for a row that exists.
+        if (!_currentUser.HasPermission("custom-fields.update"))
+        {
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["customFields.forbiddenUpdate"]);
+        }
+
         var decrypted = _idEncryption.TryDecrypt(request.Id);
         if (decrypted is null || decrypted == Guid.Empty)
         {

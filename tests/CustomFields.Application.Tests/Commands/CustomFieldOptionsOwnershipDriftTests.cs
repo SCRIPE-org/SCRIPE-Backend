@@ -34,6 +34,25 @@ using Entity = CustomFields.Domain.Entities.CustomField;
 /// </summary>
 public sealed class CustomFieldOptionsOwnershipDriftTests
 {
+    /// <summary>
+    /// An ICurrentUser holding exactly the definition permissions the handler now re-checks.
+    ///
+    /// <para>
+    /// Added when definition CRUD gained the defence-in-depth permission check its sibling value
+    /// handlers already had. A substituted ICurrentUser denies by default, so before that check existed
+    /// these tests passed while holding nothing -- precisely the signal the P-7 harness exists to
+    /// produce. Granting only the permissions under test keeps that signal alive for the next guard.
+    /// </para>
+    /// </summary>
+    private static ICurrentUser PermittedUser(Guid? tenantId = null)
+    {
+        var user = Substitute.For<ICurrentUser>();
+        user.TenantId.Returns(tenantId);
+        user.HasPermission("custom-fields.update").Returns(true);
+        user.HasPermission("custom-fields.delete").Returns(true);
+        return user;
+    }
+
     private const string EntityTypeKey = "party.person";
     private const string FieldKey = "shirt_size";
 
@@ -60,7 +79,7 @@ public sealed class CustomFieldOptionsOwnershipDriftTests
     {
         var entityTypes = Substitute.For<IEntityTypeRegistry>();
         entityTypes.IsRegistered(EntityTypeKey).Returns(true);
-        var currentUser = Substitute.For<ICurrentUser>();
+        var currentUser = PermittedUser();
         currentUser.TenantId.Returns(Guid.NewGuid());
         // Unlimited (-1) so the quota check (which runs BEFORE the options-ownership
         // check in Handle) never short-circuits before the check this test exists to
@@ -118,7 +137,7 @@ public sealed class CustomFieldOptionsOwnershipDriftTests
             Substitute.For<IFieldOptionRepository>(),
             idEncryption,
             Substitute.For<ICustomFieldsUnitOfWork>(),
-            Substitute.For<ICurrentUser>(),
+            PermittedUser(),
             l,
             registry,
             Substitute.For<IFieldGroupRepository>(),

@@ -16,6 +16,16 @@ using Entity = CustomFields.Domain.Entities.CustomField;
 
 public sealed class DeleteCustomFieldCommandHandlerTests
 {
+    /// <summary>
+    /// Grants the definition permissions the handler now re-checks server-side. See PermittedUser in
+    /// the drift tests for why this became necessary and why it grants only these two.
+    /// </summary>
+    private void GrantDefinitionPermissions()
+    {
+        _currentUser.HasPermission("custom-fields.update").Returns(true);
+        _currentUser.HasPermission("custom-fields.delete").Returns(true);
+    }
+
     private readonly ICustomFieldRepository _repository = Substitute.For<ICustomFieldRepository>();
     private readonly IFieldDefinitionRepository _fieldDefinitions = Substitute.For<IFieldDefinitionRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
@@ -57,6 +67,7 @@ public sealed class DeleteCustomFieldCommandHandlerTests
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _currentUser.TenantId.Returns(tenantId);
+        GrantDefinitionPermissions();
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -68,6 +79,10 @@ public sealed class DeleteCustomFieldCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnNotFound_WhenIdIsInvalid()
     {
+        // The permission guard now runs before the lookup, so this test must hold it to reach the
+        // NotFound it is actually asserting.
+        GrantDefinitionPermissions();
+
         var command = new DeleteCustomFieldCommand("invalid-id");
         _idEncryption.TryDecrypt(command.Id).Returns((Guid?)null);
 
@@ -82,6 +97,10 @@ public sealed class DeleteCustomFieldCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnNotFound_WhenEntityDoesNotExist()
     {
+        // The permission guard now runs before the lookup, so this test must hold it to reach the
+        // NotFound it is actually asserting.
+        GrantDefinitionPermissions();
+
         var command = new DeleteCustomFieldCommand("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
 
@@ -110,6 +129,7 @@ public sealed class DeleteCustomFieldCommandHandlerTests
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(systemField);
         _currentUser.TenantId.Returns((Guid?)tenantId); // tenant-scoped principal
+        GrantDefinitionPermissions();
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -131,6 +151,7 @@ public sealed class DeleteCustomFieldCommandHandlerTests
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(systemField);
         _currentUser.TenantId.Returns((Guid?)null); // system principal
+        GrantDefinitionPermissions();
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -169,6 +190,7 @@ public sealed class DeleteCustomFieldCommandHandlerTests
         _repository.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(customField);
         _fieldDefinitions.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(twin);
         _currentUser.TenantId.Returns(_tenantId);
+        GrantDefinitionPermissions();
 
         var result = await _handler.Handle(new DeleteCustomFieldCommand(_idEncryption.Encrypt(customField.Id)), CancellationToken.None);
 
@@ -194,6 +216,7 @@ public sealed class DeleteCustomFieldCommandHandlerTests
         _repository.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(customField);
         _fieldDefinitions.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns((FieldDefinition?)null);
         _currentUser.TenantId.Returns(_tenantId);
+        GrantDefinitionPermissions();
 
         var result = await _handler.Handle(new DeleteCustomFieldCommand(_idEncryption.Encrypt(customField.Id)), CancellationToken.None);
 
@@ -227,6 +250,7 @@ public sealed class DeleteCustomFieldCommandHandlerTests
         _idEncryption.TryDecrypt("encrypted-id").Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(entity);
         _currentUser.TenantId.Returns(callerTenantId);
+        GrantDefinitionPermissions();
         return entity;
     }
 
@@ -374,6 +398,28 @@ public sealed class DeleteCustomFieldCommandHandlerTests
         _ = _l.Received(1)["customFields.usage.deleteWouldDestroyValues", Arg.Is<object>(o =>
             o.GetType().GetProperty("values")!.GetValue(o)!.Equals(107)
             && o.GetType().GetProperty("entityTypes")!.GetValue(o)!.Equals(2))];
+    }
+
+    [Fact]
+    public async Task Handle_ShouldRefuse_WhenTheCallerLacksThePermission()
+    {
+        // The negative case, and the whole reason the guard counts as tested.
+        //
+        // Mutation testing caught its absence: deleting the permission check outright SURVIVED the
+        // suite, because every other test here now grants the permission, so a present guard and an
+        // absent one are indistinguishable to them. Granting a permission to make existing tests pass
+        // and stopping there leaves the guard decorative -- which is exactly the failure the P-7
+        // harness exists to surface, made here while closing a gap P-7 reported.
+        var command = new DeleteCustomFieldCommand("encrypted-id");
+        var decryptedGuid = Guid.NewGuid();
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
+        _currentUser.TenantId.Returns((Guid?)null);
+        // Deliberately NOT calling GrantDefinitionPermissions().
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.Forbidden);
     }
 
 }
