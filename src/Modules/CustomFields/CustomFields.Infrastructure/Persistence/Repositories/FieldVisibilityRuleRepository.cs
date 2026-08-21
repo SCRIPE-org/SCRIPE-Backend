@@ -71,4 +71,23 @@ public class FieldVisibilityRuleRepository
             .ToListAsync(ct);
     }
 
+
+    public async Task<IReadOnlyList<FieldVisibilityRule>> GetByVersionIdsIgnoringTenantAsync(
+        IReadOnlyCollection<Guid> fieldVersionIds, CancellationToken ct = default)
+    {
+        if (fieldVersionIds is null || fieldVersionIds.Count == 0)
+        {
+            return [];
+        }
+
+        // AsNoTrackingIgnoreFilters, unlike GetByVersionIdsAsync directly above. The interface explains
+        // why at length; the short version is that a rule belongs to the tenant that authored it, so a
+        // platform-global field has rules from many tenants and a filtered read would carry only one
+        // tenant's forward.
+        return await AsNoTrackingIgnoreFilters()
+            .Where(r => fieldVersionIds.Contains(r.FieldVersionId))
+            .OrderBy(r => r.Priority)
+            .ThenBy(r => r.Id)
+            .ToListAsync(ct);
+    }
 }

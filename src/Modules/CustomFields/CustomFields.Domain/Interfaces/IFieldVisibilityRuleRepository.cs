@@ -81,4 +81,27 @@ public interface IFieldVisibilityRuleRepository : IRepository<FieldVisibilityRul
         IReadOnlyCollection<Guid> fieldVersionIds,
         CancellationToken ct = default);
 
+
+    /// <summary>
+    /// Every rule on the given versions, ACROSS ALL TENANTS, for carry-forward when a new version is
+    /// minted (P-10).
+    ///
+    /// <para>
+    /// <b>Why this exists separately from <see cref="GetByVersionIdsAsync"/>, which is
+    /// tenant-filtered.</b> A rule's <c>TenantId</c> is the tenant that AUTHORED it, not the tenant
+    /// that owns the field — deliberately, so that one tenant adding a rule to a platform-global field
+    /// does not write a rule applying to everybody else's records. The consequence is that a
+    /// platform-global field carries a separate set of rules per tenant.
+    /// </para>
+    ///
+    /// <para>
+    /// So a carry-forward reading through the tenant filter would copy only the publishing tenant's
+    /// rules and silently drop every other tenant's — leaving those tenants with a new version that has
+    /// no rules at all. Zero rules means nothing hidden, so the field would become unconditionally
+    /// visible for all of them, inside a handler that appeared to have solved the problem. Copying must
+    /// see every tenant's rules and must preserve each rule's own <c>TenantId</c> verbatim.
+    /// </para>
+    /// </summary>
+    Task<IReadOnlyList<FieldVisibilityRule>> GetByVersionIdsIgnoringTenantAsync(
+        IReadOnlyCollection<Guid> fieldVersionIds, CancellationToken ct = default);
 }
