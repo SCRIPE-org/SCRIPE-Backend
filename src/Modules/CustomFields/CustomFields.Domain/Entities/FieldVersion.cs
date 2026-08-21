@@ -33,6 +33,25 @@ public class FieldVersion : AuditableEntity<Guid>, ITenantAwareEntity
     public int VersionNumber { get; set; }
 
     /// <summary>
+    /// Optional binding to a shared <see cref="OptionSetVersion"/> (P-4). Null = this version owns
+    /// its options outright, which is every version that exists today.
+    ///
+    /// <para>
+    /// Bound to a VERSION rather than to an OptionSet, deliberately: a shared set is edited
+    /// independently of every field using it, so a set-level reference would let a later edit
+    /// retroactively change what values already stored against the old item list mean. Publishing
+    /// set v2 leaves this pointing at v1 until an admin explicitly rebinds.
+    /// </para>
+    ///
+    /// <para>
+    /// A bare scalar with no navigation property, matching <see cref="FieldDefinition.FieldGroupId"/>
+    /// -- the house shape for a nullable same-module FK. (Contrast
+    /// <see cref="FieldDefinitionNavigation"/> above, which is a REQUIRED FK and so does carry one.)
+    /// </para>
+    /// </summary>
+    public Guid? OptionSetVersionId { get; set; }
+
+    /// <summary>
     /// Reuses the existing CustomFieldValueType enum unchanged -- this wave
     /// does not add new value types (that's Wave 3); it only moves the
     /// existing 5 onto the new versioned schema shape.

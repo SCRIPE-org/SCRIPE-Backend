@@ -936,6 +936,10 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("NOTES");
 
+                    b.Property<Guid?>("OptionSetItemId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("OPTION_SET_ITEM_ID");
+
                     b.Property<int>("SortOrder")
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("SORT_ORDER");
@@ -950,10 +954,16 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
 
                     b.HasKey("Id");
 
+                    b.HasIndex("OptionSetItemId");
+
                     b.HasIndex("TenantId");
 
                     b.HasIndex("FieldVersionId", "Key")
                         .IsUnique();
+
+                    b.HasIndex("FieldVersionId", "OptionSetItemId")
+                        .IsUnique()
+                        .HasFilter("\"OPTION_SET_ITEM_ID\" IS NOT NULL");
 
                     b.ToTable("FIELD_OPTIONS");
                 });
@@ -1028,6 +1038,10 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("NOTES");
 
+                    b.Property<Guid?>("OptionSetVersionId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("OPTION_SET_VERSION_ID");
+
                     b.Property<string>("PlaceholderAr")
                         .HasMaxLength(200)
                         .HasColumnType("VARCHAR2(200)")
@@ -1063,6 +1077,8 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                         .HasColumnName("VERSION_NUMBER");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("OptionSetVersionId");
 
                     b.HasIndex("TenantId");
 
@@ -1153,6 +1169,283 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                     b.ToTable("FIELD_VISIBILITY_RULES");
                 });
 
+            modelBuilder.Entity("CustomFields.Domain.Entities.OptionSet", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<Guid>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CONCURRENCY_STAMP");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("VARCHAR2(1000)")
+                        .HasColumnName("DESCRIPTION");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<bool>("IsSystemManaged")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_SYSTEM_MANAGED");
+
+                    b.Property<string>("LabelAr")
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("LABEL_AR");
+
+                    b.Property<string>("LabelEn")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("LABEL_EN");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<string>("StableKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("STABLE_KEY");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "StableKey")
+                        .IsUnique()
+                        .HasFilter("\"TENANT_ID\" IS NOT NULL");
+
+                    b.ToTable("OPTION_SETS");
+                });
+
+            modelBuilder.Entity("CustomFields.Domain.Entities.OptionSetItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<string>("Color")
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("COLOR");
+
+                    b.Property<Guid>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CONCURRENCY_STAMP");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<string>("IconKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("ICON_KEY");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("KEY");
+
+                    b.Property<string>("LabelAr")
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("LABEL_AR");
+
+                    b.Property<string>("LabelEn")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("LABEL_EN");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<Guid>("OptionSetVersionId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("OPTION_SET_VERSION_ID");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("SORT_ORDER");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("STATUS");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("OptionSetVersionId", "Key")
+                        .IsUnique();
+
+                    b.ToTable("OPTION_SET_ITEMS");
+                });
+
+            modelBuilder.Entity("CustomFields.Domain.Entities.OptionSetVersion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<Guid>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CONCURRENCY_STAMP");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<Guid>("OptionSetId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("OPTION_SET_ID");
+
+                    b.Property<DateTime?>("PublishedAtUtc")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("PUBLISHED_AT_UTC");
+
+                    b.Property<Guid?>("PublishedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("PUBLISHED_BY");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("STATUS");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.Property<int>("VersionNumber")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("VERSION_NUMBER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("OptionSetId", "Status");
+
+                    b.HasIndex("OptionSetId", "VersionNumber")
+                        .IsUnique();
+
+                    b.ToTable("OPTION_SET_VERSIONS");
+                });
+
             modelBuilder.Entity("CustomFields.Domain.Entities.CustomFieldValue", b =>
                 {
                     b.HasOne("CustomFields.Domain.Entities.CustomField", "CustomFieldNavigation")
@@ -1226,6 +1519,11 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("CustomFields.Domain.Entities.OptionSetItem", null)
+                        .WithMany()
+                        .HasForeignKey("OptionSetItemId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.Navigation("FieldVersionNavigation");
                 });
 
@@ -1236,6 +1534,11 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                         .HasForeignKey("FieldDefinitionId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("CustomFields.Domain.Entities.OptionSetVersion", null)
+                        .WithMany()
+                        .HasForeignKey("OptionSetVersionId")
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.Navigation("FieldDefinitionNavigation");
                 });
@@ -1249,6 +1552,28 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                         .IsRequired();
 
                     b.Navigation("FieldVersionNavigation");
+                });
+
+            modelBuilder.Entity("CustomFields.Domain.Entities.OptionSetItem", b =>
+                {
+                    b.HasOne("CustomFields.Domain.Entities.OptionSetVersion", "OptionSetVersionNavigation")
+                        .WithMany()
+                        .HasForeignKey("OptionSetVersionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("OptionSetVersionNavigation");
+                });
+
+            modelBuilder.Entity("CustomFields.Domain.Entities.OptionSetVersion", b =>
+                {
+                    b.HasOne("CustomFields.Domain.Entities.OptionSet", "OptionSetNavigation")
+                        .WithMany()
+                        .HasForeignKey("OptionSetId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("OptionSetNavigation");
                 });
 #pragma warning restore 612, 618
         }

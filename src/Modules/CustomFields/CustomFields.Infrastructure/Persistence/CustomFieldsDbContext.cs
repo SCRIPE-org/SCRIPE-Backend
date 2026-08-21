@@ -37,6 +37,9 @@ public abstract class CustomFieldsDbContext : BaseDbContext
     public DbSet<EntityFieldValue> EntityFieldValues => Set<EntityFieldValue>();
     public DbSet<EntityFieldValueOption> EntityFieldValueOptions => Set<EntityFieldValueOption>();
     public DbSet<ExtensibleEntityType> ExtensibleEntityTypes => Set<ExtensibleEntityType>();
+    public DbSet<OptionSet> OptionSets => Set<OptionSet>();
+    public DbSet<OptionSetVersion> OptionSetVersions => Set<OptionSetVersion>();
+    public DbSet<OptionSetItem> OptionSetItems => Set<OptionSetItem>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

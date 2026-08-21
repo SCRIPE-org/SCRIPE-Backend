@@ -33,6 +33,29 @@ public class FieldOption : AuditableEntity<Guid>, ITenantAwareEntity
     /// <summary>Machine key, immutable, unique per FieldVersionId. What EntityFieldValue.ValueOptionId actually points at.</summary>
     public string Key { get; set; } = null!;
 
+    /// <summary>
+    /// Provenance (P-4). Null = hand-authored on this field. Non-null = materialised from that
+    /// <see cref="OptionSetItem"/> when the version was bound to a shared option set.
+    ///
+    /// <para>
+    /// <b>Why the column exists at all.</b> One version may legitimately carry BOTH set-owned and
+    /// hand-authored options -- "the platform country list, plus my two custom entries". Without a
+    /// per-row discriminator, a rebind or a set-version change cannot tell which rows it owns, so it
+    /// would either refuse to reconcile or wipe local additions. Neither is acceptable, and this
+    /// cannot be retrofitted cheaply once values reference these rows, which is why it ships in the
+    /// same migration as the binding column rather than later.
+    /// </para>
+    ///
+    /// <para>
+    /// The FK is deliberately NOT cascading. This row already has a cascading FK to its
+    /// <see cref="FieldVersion"/>, and a second cascade path -- OptionSet to OptionSetVersion to
+    /// OptionSetItem to here -- would converge on this table and produce the SQL Server error 1785
+    /// this module has already shipped twice and documented in
+    /// <c>EntityFieldValueOptionConfiguration</c>.
+    /// </para>
+    /// </summary>
+    public Guid? OptionSetItemId { get; set; }
+
     public string LabelEn { get; set; } = null!;
     public string? LabelAr { get; set; }
 
