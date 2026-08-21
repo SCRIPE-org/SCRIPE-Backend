@@ -63,6 +63,7 @@ public static class DependencyInjection
         services.AddScoped<IFieldDefinitionRepository, FieldDefinitionRepository>();
         services.AddScoped<IFieldVersionRepository, FieldVersionRepository>();
         services.AddScoped<IFieldOptionRepository, FieldOptionRepository>();
+        services.AddScoped<IFieldValueSnapshotRepository, FieldValueSnapshotRepository>();
         // Wave 5 row 5.2: FieldGroup's first read/write path.
         services.AddScoped<IFieldGroupRepository, FieldGroupRepository>();
         services.AddScoped<IFieldVisibilityRuleRepository, FieldVisibilityRuleRepository>();

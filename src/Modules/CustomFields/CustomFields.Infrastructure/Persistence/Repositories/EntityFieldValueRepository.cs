@@ -38,6 +38,28 @@ public class EntityFieldValueRepository : Repository<Entity, Guid>, IEntityField
             .ToListAsync(ct);
     }
 
+    public async Task<IReadOnlyList<Entity>> GetPageByDefinitionIgnoringTenantAsync(
+        Guid fieldDefinitionId, int skip, int take, CancellationToken ct = default)
+    {
+        // AsQueryableIgnoreFilters, NOT AsNoTrackingIgnoreFilters: the caller converts these rows in
+        // place, so they must be tracked. IgnoreQueryFilters drops the TENANT filter only -- the
+        // !IsDeleted exclusion is an explicit LINQ clause in the base repository, not a global filter,
+        // so soft-deleted rows stay excluded here.
+        return await AsQueryableIgnoreFilters()
+            .Where(v => v.FieldDefinitionId == fieldDefinitionId)
+            .OrderBy(v => v.Id)
+            .Skip(skip)
+            .Take(take)
+            .ToListAsync(ct);
+    }
+
+    public async Task<int> CountByDefinitionIgnoringTenantAsync(
+        Guid fieldDefinitionId, CancellationToken ct = default)
+    {
+        return await AsNoTrackingIgnoreFilters()
+            .CountAsync(v => v.FieldDefinitionId == fieldDefinitionId, ct);
+    }
+
     public Task<IReadOnlyList<FieldUsageByEntityType>> CountByEntityTypeForDefinitionAsync(
         Guid fieldDefinitionId, CancellationToken ct = default) =>
         // AsNoTracking() carries the base helper's !IsDeleted exclusion AND the global tenant

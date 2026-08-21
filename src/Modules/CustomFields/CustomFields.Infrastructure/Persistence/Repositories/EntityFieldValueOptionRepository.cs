@@ -27,4 +27,27 @@ public class EntityFieldValueOptionRepository : Repository<Entity, Guid>, IEntit
             .Where(o => entityFieldValueIds.Contains(o.EntityFieldValueId))
             .ToListAsync(ct);
     }
+
+    public async Task<IReadOnlyDictionary<Guid, IReadOnlyList<Guid>>>
+        GetOptionIdsByValueIdsIgnoringTenantAsync(
+            IReadOnlyCollection<Guid> entityFieldValueIds, CancellationToken ct = default)
+    {
+        if (entityFieldValueIds.Count == 0)
+        {
+            return new Dictionary<Guid, IReadOnlyList<Guid>>();
+        }
+
+        var rows = await AsNoTrackingIgnoreFilters()
+            .Where(o => entityFieldValueIds.Contains(o.EntityFieldValueId))
+            .OrderBy(o => o.EntityFieldValueId)
+            .ThenBy(o => o.Id)
+            .Select(o => new { o.EntityFieldValueId, o.FieldOptionId })
+            .ToListAsync(ct);
+
+        return rows
+            .GroupBy(r => r.EntityFieldValueId)
+            .ToDictionary(
+                g => g.Key,
+                g => (IReadOnlyList<Guid>)g.Select(r => r.FieldOptionId).ToList());
+    }
 }

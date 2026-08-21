@@ -50,6 +50,33 @@ public interface IEntityFieldValueRepository : IRepository<Entity, Guid>
     Task<IReadOnlyList<Guid>> GetAllIdsIgnoringTenantAsync(CancellationToken ct = default);
 
     /// <summary>
+    /// One page of every value for a field definition, across all tenants, TRACKED so the caller can
+    /// convert them in place (Wave 6 row 6.2).
+    ///
+    /// <para>
+    /// Tracked, not <c>AsNoTracking</c>, and that is the point: the type-change job mutates these rows.
+    /// Cross-tenant because a platform-owned field is inherited by every tenant, so a job scoped to the
+    /// caller's own tenant would convert a fraction of the data and leave the rest declaring a type it
+    /// no longer stores.
+    /// </para>
+    ///
+    /// <para>
+    /// Ordered by <c>Id</c> so paging is stable. Without a deterministic order, page two of a table
+    /// being written to can repeat or skip rows, and a conversion job that skips rows produces exactly
+    /// the mixed state it exists to avoid.
+    /// </para>
+    /// </summary>
+    Task<IReadOnlyList<Entity>> GetPageByDefinitionIgnoringTenantAsync(
+        Guid fieldDefinitionId, int skip, int take, CancellationToken ct = default);
+
+    /// <summary>
+    /// How many values exist for a definition across all tenants. Read once before the job starts, so
+    /// the paging loop has a known end and can report progress honestly.
+    /// </summary>
+    Task<int> CountByDefinitionIgnoringTenantAsync(
+        Guid fieldDefinitionId, CancellationToken ct = default);
+
+    /// <summary>
     /// How many values one definition holds, broken down by the owner entity type they hang off
     /// (Wave 6 row 6.3). Tenant-scoped by the DbContext global filter.
     ///
