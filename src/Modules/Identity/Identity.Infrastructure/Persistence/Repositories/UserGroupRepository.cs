@@ -359,13 +359,70 @@ public class UserGroupRepository : Repository<UserGroup, Guid>, IUserGroupReposi
             );
     }
 
+    /// <summary>
+    /// Narrows a caller-supplied set of group ids to the ones this caller may actually act on.
+    ///
+    /// <para>
+    /// WHY THIS EXISTS, and why it is a fence rather than a filter. Both bulk writes below cascade
+    /// into <c>AdminUserGroups</c> — hard-deleting its rows on the non-cascade path, and reading it
+    /// to pick admins to deactivate on the other. <c>AdminUserGroup</c> is a junction with **no
+    /// <c>TenantId</c> column at all**, so <c>BaseDbContext.ApplyTenantFilters</c> attaches no query
+    /// filter to it and none can be attached: that method only filters entities that have a
+    /// <c>Guid</c>/<c>Guid?</c> <c>TenantId</c> property. The id list is therefore the only place a
+    /// tenant boundary can be imposed on those writes.
+    /// </para>
+    ///
+    /// <para>
+    /// Before this existed, the two callers took their ids from two different unfenced sources: the
+    /// filter-based bulk handlers read them through <c>GetPagedAsync</c>, which starts from
+    /// <c>AsNoTrackingIgnoreFilters()</c> and, given no tenant argument, applied no tenant predicate
+    /// at all; and the id-list handlers decrypted them straight from the request. Either way the
+    /// group soft-delete itself was contained — it goes through <c>AsQueryable()</c>, which keeps
+    /// the ambient filter — while the junction cleanup was not, so one request could strip every
+    /// admin in every tenant out of every group they belonged to, by hard delete.
+    /// </para>
+    ///
+    /// <para>
+    /// <c>AsQueryable()</c> is <c>DbSet.Where(e =&gt; !e.IsDeleted)</c>, so this read carries the
+    /// ambient tenant filter and the soft-delete predicate. Ids the caller cannot see are dropped
+    /// silently rather than refused: the count these methods return is the number of rows actually
+    /// written, so a partially-narrowed request reports honestly without disclosing that the missing
+    /// ids exist.
+    /// </para>
+    ///
+    /// <para>
+    /// WHAT THIS DOES NOT FIX. The ambient filter is
+    /// <c>TenantId == null || TenantId == CurrentTenantId</c>, so platform-owned groups remain
+    /// visible — and therefore actionable — to every tenant. That is a product-wide property of the
+    /// filter, tracked separately; narrowing it here for user groups alone would leave the same hole
+    /// everywhere else while making this one class look like the rule.
+    /// </para>
+    /// </summary>
+    private async Task<List<Guid>> NarrowToAccessibleAsync(
+        IReadOnlyCollection<Guid> requestedIds,
+        CancellationToken ct
+    )
+    {
+        return await AsQueryable()
+            .Where(g => requestedIds.Contains(g.Id))
+            .Select(g => g.Id)
+            .ToListAsync(ct);
+    }
+
     public async Task<int> BulkDeleteAsync(
         IEnumerable<Guid> groupIds,
         bool cascadeAdmins = false,
         CancellationToken ct = default
     )
     {
-        var groupIdList = groupIds.ToList();
+        var requestedIds = groupIds.ToList();
+        if (requestedIds.Count == 0)
+            return 0;
+
+        // THE TENANT FENCE. Every write below keys off this list, and two of them reach tables that
+        // cannot be fenced any other way -- see NarrowToAccessibleAsync for why that is structural
+        // rather than an oversight. Narrowing here, once, is what makes the rest of the method safe.
+        var groupIdList = await NarrowToAccessibleAsync(requestedIds, ct);
         if (groupIdList.Count == 0)
             return 0;
 
@@ -468,7 +525,13 @@ public class UserGroupRepository : Repository<UserGroup, Guid>, IUserGroupReposi
         CancellationToken ct = default
     )
     {
-        var groupIdList = groupIds.ToList();
+        var requestedIds = groupIds.ToList();
+        if (requestedIds.Count == 0)
+            return 0;
+
+        // Same fence as BulkDeleteAsync, for the same reason: the cascade below reads
+        // AdminUserGroups, which carries no tenant filter and cannot carry one.
+        var groupIdList = await NarrowToAccessibleAsync(requestedIds, ct);
         if (groupIdList.Count == 0)
             return 0;
 
