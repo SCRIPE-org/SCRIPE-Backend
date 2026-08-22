@@ -69,7 +69,22 @@ namespace CustomFields.Application.ValueTypes;
 ///         none, so an admin row can sit outside every tenant filter. Admitting it would mean the
 ///         existence gate could approve a reference to a row that is not in the caller's tenant at all,
 ///         which is the single property a reference target must never have. Admitting it later requires
-///         a tenant-bound existence path for admins first, not a one-line addition here.</item>
+///         a tenant-bound existence path for admins first, not a one-line addition here.
+///         <para>
+///         AND THAT PREREQUISITE IS STILL OPEN, despite what Wave 4.2 may look like from the outside.
+///         <c>identity.admin</c> now HAS a record picker — <c>IdentityAdminLookupProvider</c> — and that
+///         path is tenant-bound in exactly the way this exclusion asks for: the lookup registry
+///         resolves <c>admins.view</c>'s effective scope and drops platform-owned rows for a tenant
+///         caller, on the paged path and the by-id path alike. The gate this exclusion turns on is a
+///         DIFFERENT one. <see cref="IEntityReadAuthorizer"/> resolves the target through
+///         <see cref="IEntityExistenceRegistry"/> with <c>tenantId: null</c> and leans on the ambient EF
+///         filter, which is <c>TenantId == null || TenantId == CurrentTenantId</c> — so it still admits
+///         a platform-owned row to every tenant. Until that gate excludes platform rows the way the
+///         lookup seam does, adding <c>identity.admin</c> here would let a caller who somehow holds a
+///         platform admin's id WRITE a reference to it, even though no picker would have offered it and
+///         the resolve endpoint would refuse to name it back. The existence of a picker is not the
+///         prerequisite; a tenant-bound existence path is.
+///         </para></item>
 ///   <item><c>identity.theme</c> — no tenant scoping at all, and not a person. Excluded twice over.</item>
 ///   <item><c>identity.user-group</c> — tenant-scoped and safe, but a group is not a user. A field
 ///         typed "UserReference" that resolved to a group would be lying about what it holds.</item>

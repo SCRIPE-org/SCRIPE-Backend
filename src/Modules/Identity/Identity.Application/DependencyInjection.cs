@@ -31,9 +31,15 @@ public static class DependencyInjection
         // Wave 4: makes identity.user selectable from another module's picker, and resolvable by id
         // so a stored UserReference can render a name. Scoped, same as the existence checker directly
         // above and for the same reason -- it holds a repository, which holds the per-request
-        // DbContext. See IdentityUserLookupProvider for why identity.admin/theme/user-group are
+        // DbContext. See IdentityUserLookupProvider for why identity.theme and identity.user-group are
         // deliberately NOT handled.
         services.AddScoped<IEntityLookupProvider, IdentityUserLookupProvider>();
+        // Wave 4.2: the same for identity.admin, as a SECOND provider rather than a second key on the
+        // one above -- Admin's TenantId is nullable where User's is not, its paged repository call
+        // deliberately ignores the ambient tenant filter where the user one does not, and the two
+        // projections derive IsActive from different columns. Both are registered against the same
+        // service type; EntityLookupRegistry resolves whichever declares the requested key.
+        services.AddScoped<IEntityLookupProvider, IdentityAdminLookupProvider>();
 
         // ── Tier 1 field-level security (cross-module, R6) ──────────────────────
         services.AddScoped<IFieldRestrictionQuery, FieldRestrictionQueryService>();

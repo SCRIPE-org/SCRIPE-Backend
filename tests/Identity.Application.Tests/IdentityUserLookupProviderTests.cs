@@ -15,10 +15,20 @@ namespace Identity.Application.Tests;
 /// <para>
 /// The load-bearing assertions here are the two about what is NOT handled. This provider sits next to
 /// <see cref="IdentityEntityExistenceChecker"/>, which answers for four identity keys, and the obvious
-/// "keep them in step" instinct is exactly wrong: <c>identity.admin</c> has a nullable TenantId and
-/// <c>identity.theme</c> has no tenant scoping at all, so widening <c>HandledKeys</c> to match the
-/// checker would make untenanted rows resolvable through a reference. That is a one-line change with
-/// no compiler or reviewer signal behind it, which is precisely why it is pinned.
+/// "keep them in step" instinct is exactly wrong: <c>identity.theme</c> has no tenant scoping at all,
+/// so widening <c>HandledKeys</c> to match the checker would make untenanted rows resolvable through a
+/// reference. That is a one-line change with no compiler or reviewer signal behind it, which is
+/// precisely why it is pinned.
+/// </para>
+///
+/// <para>
+/// <c>identity.admin</c> is a different case as of Wave 4.2 — it IS a lookup target now, served by
+/// <see cref="IdentityAdminLookupProvider"/> and tested next door. The assertions here that name it
+/// still hold and still matter, but they now pin CLASS BOUNDARIES rather than an absent capability:
+/// this provider must not answer for admins, because its scope handling assumes a non-nullable tenant
+/// (<c>Admin.TenantId</c> is nullable) and its <c>Project</c> reads <c>User</c>'s own properties
+/// (<c>Username</c>, <c>IsActive</c>) rather than <c>Admin</c>'s, and both would be wrong applied to an
+/// <c>Admin</c> even though the two entities' <c>IsActive</c> columns now mean the same thing.
 /// </para>
 /// </summary>
 public class IdentityUserLookupProviderTests
@@ -45,6 +55,7 @@ public class IdentityUserLookupProviderTests
             LastName = last,
             Username = username,
             TenantId = TenantId,
+            IsActive = true,
         };
 
     private void Paged(params User[] items) =>
@@ -56,10 +67,10 @@ public class IdentityUserLookupProviderTests
     [Fact]
     public void It_handles_only_identity_user()
     {
-        // NOT identity.admin: Admin.TenantId is nullable and a platform super admin has none, so an
-        // admin row can sit outside every ambient tenant filter -- the one property a reference target
-        // must never have. NOT identity.theme: a shared marketplace catalog row with no tenant scoping
-        // whatsoever. NOT identity.user-group: safe, but a group is not a person.
+        // NOT identity.admin -- which IdentityAdminLookupProvider handles instead, because
+        // Admin.TenantId is nullable and this class's scope handling and IsActive derivation both
+        // assume otherwise. NOT identity.theme: a shared marketplace catalog row with no tenant
+        // scoping whatsoever. NOT identity.user-group: safe, but a group is not a person.
         Provider().HandledKeys.Should().BeEquivalentTo(["identity.user"]);
     }
 
@@ -183,7 +194,9 @@ public class IdentityUserLookupProviderTests
     [Fact]
     public async Task Resolve_declines_a_key_it_does_not_handle_without_querying()
     {
-        // identity.admin specifically, because that is the key someone would plausibly add.
+        // identity.admin specifically, because that is the key someone would plausibly add here --
+        // and now that a sibling provider really does serve it, the mistake would be silent: the
+        // registry would still find an answer, just from whichever provider it asked first.
         var item = await Provider().ResolveAsync("identity.admin", Guid.NewGuid(), Scope, default);
 
         item.Should().BeNull();
@@ -219,17 +232,49 @@ public class IdentityUserLookupProviderTests
     }
 
     [Fact]
-    public async Task A_locked_out_user_resolves_but_is_reported_as_not_active()
+    public async Task An_inactive_user_is_reported_as_inactive_rather_than_hardcoded_active()
     {
-        // Still resolvable -- the reference is not broken -- but flagged, so a picker can grey the row
-        // out rather than silently offering an account nobody can log into.
+        // user.IsActive, the real admin-controlled column, not a hardcoded true. Mirrors
+        // OrganizationTeamLookupProviderTests' equivalent assertion for the paged path.
         var user = MakeUser("Sara", "Nabil");
-        user.LockoutEnd = DateTime.UtcNow.AddHours(1);
+        user.IsActive = false;
+        Paged(user);
+
+        var page = await Provider().SearchAsync(
+            new EntityLookupRequest(IdentityUserLookupProvider.UserKey, null, 1, 20), Scope, default);
+
+        page.Items.Should().ContainSingle().Which.Item.IsActive.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task An_inactive_user_is_reported_as_inactive_rather_than_derived_from_lockout()
+    {
+        // user.IsActive is a real, admin-controlled column (SetUserActiveCommandHandler,
+        // BulkUpdateUsersStatusCommandHandler) rendered on the users list screen -- this is what a
+        // hardcoded true, or a LockoutEnd-derived value, would silently misreport.
+        var user = MakeUser("Sara", "Nabil");
+        user.IsActive = false;
         _users.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
 
         var item = await Provider().ResolveAsync(IdentityUserLookupProvider.UserKey, user.Id, Scope, default);
 
         item!.Item.IsActive.Should().BeFalse();
         item.Item.DisplayName.Should().Be("Sara Nabil");
+    }
+
+    [Fact]
+    public async Task A_locked_out_but_active_user_still_resolves_as_active()
+    {
+        // LockoutEnd tracks a transient failed-login lockout, not an admin deactivation, and no DTO
+        // renders it. Folding it into IsActive would let a picker publish "this account is currently
+        // being brute-forced" to anyone holding users.view -- the same reasoning
+        // IdentityAdminLookupProvider applies to Admin.LockoutEnd.
+        var user = MakeUser("Sara", "Nabil");
+        user.LockoutEnd = DateTime.UtcNow.AddHours(1);
+        _users.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
+
+        var item = await Provider().ResolveAsync(IdentityUserLookupProvider.UserKey, user.Id, Scope, default);
+
+        item!.Item.IsActive.Should().BeTrue();
     }
 }

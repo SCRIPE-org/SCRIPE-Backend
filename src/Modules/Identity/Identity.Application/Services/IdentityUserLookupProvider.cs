@@ -15,22 +15,23 @@ namespace Identity.Application.Services;
 /// <see cref="IEntityLookupRegistry"/> has already required <c>users.view</c> before dispatching.
 ///
 /// <para>
-/// ONLY <c>identity.user</c> IS HANDLED, and the three sibling keys
-/// <see cref="IdentityEntityExistenceChecker"/> answers for are each excluded for a specific reason,
+/// ONLY <c>identity.user</c> IS HANDLED HERE, and the three sibling keys
+/// <see cref="IdentityEntityExistenceChecker"/> answers for are each left out for a specific reason,
 /// not by oversight:
 /// </para>
 ///
 /// <list type="bullet">
-///   <item><c>identity.admin</c> — <c>Admin.TenantId</c> is NULLABLE, and a platform super admin has
-///         none, so an admin row can sit outside every ambient tenant filter. Existence and lookup
-///         for that key can therefore answer "this row exists" without ever answering "in your
-///         tenant", which is precisely the property a reference target must have.
-///         <c>User.TenantId</c>, by contrast, is a non-nullable <c>Guid</c> — every user row belongs
-///         to exactly one tenant and is reachable only through that tenant's filter. That difference
-///         is the whole basis for handling one key and not the other. (The registry's scope check now
-///         guards nullable-tenant rows generally, which is what makes an <c>identity.admin</c> provider
-///         tractable rather than impossible -- but it is still separate work, and adding the key here
-///         without a projection for it would claim something this class does not have.)</item>
+///   <item><c>identity.admin</c> — handled by <see cref="IdentityAdminLookupProvider"/> as of Wave
+///         4.2, NOT unsupported. It lives in its own class because <c>Admin.TenantId</c> is NULLABLE
+///         and a platform super admin has none, so the platform-row question is live there and vacuous
+///         here: <c>User.TenantId</c> is a non-nullable <c>Guid</c>, every user row belongs to exactly
+///         one tenant, and there is no such thing as a platform-owned user. That difference also runs
+///         through the repositories — <c>IAdminRepository.GetPagedAsync</c> reads through
+///         <c>AsNoTrackingIgnoreFilters()</c> and takes its tenancy entirely from its
+///         <c>accessibleTenantIds</c> argument, where <see cref="IUserRepository.GetPagedAsync"/> keeps
+///         the ambient filter and treats that argument as a narrowing — so the two providers have
+///         genuinely different things to say about their scope handling. Merging them would mean one
+///         doc comment qualifying itself per key.</item>
 ///   <item><c>identity.theme</c> — a shared marketplace catalog row with no tenant scoping at all.
 ///         <see cref="IdentityEntityExistenceChecker"/>'s own comment already records that this makes
 ///         it unsuitable as a reference target, and names this exact wave as the moment that becomes
@@ -124,17 +125,29 @@ public sealed class IdentityUserLookupProvider(IUserRepository users) : IEntityL
     }
 
     /// <summary>
-    /// One projection, shared by both paths. IsActive is derived from the account being unlocked
-    /// rather than from a dedicated flag, because <c>User</c> has none: a user whose
-    /// <c>LockoutEnd</c> is in the future cannot log in, which is the closest true reading of
-    /// "still selectable but dormant" this entity supports. Soft-deleted rows never reach here.
+    /// One projection, shared by both paths. IsActive is <c>user.IsActive</c>, inherited unchanged from
+    /// <c>Entity&lt;TId&gt;</c> -- NOT derived from <c>LockoutEnd</c>. <c>User</c> does have the flag:
+    /// <see cref="Identity.Application.Commands.User.SetUserActiveCommandHandler"/> and
+    /// <c>BulkUpdateUsersStatusCommandHandler</c> are the admin-facing toggle for it, and
+    /// <c>UserListResponse.IsActive</c> renders the same property on the users list screen, so this is
+    /// the one true reading of "still selectable but dormant" for this entity, not a stand-in for one
+    /// that is missing.
+    ///
+    /// <para>
+    /// <c>LockoutEnd</c> is deliberately excluded, for the identical reason
+    /// <see cref="IdentityAdminLookupProvider"/> excludes it from <c>Admin</c>'s projection: it tracks a
+    /// transient failed-login lockout (<see cref="Domain.Entities.User.RecordFailedAttempt"/>), not an
+    /// admin decision, and no DTO renders it -- folding it in would let a picker publish "this account
+    /// is currently being brute-forced" to anyone holding nothing more than <c>users.view</c>, which is
+    /// not needed in order to grey out a row.
+    /// </para>
     /// </summary>
     private static EntityLookupRow Project(Domain.Entities.User user) => new(
         new EntityLookupItem(
             user.Id,
             BuildDisplayName(user.FirstName, user.LastName, user.Username, user.Id),
             user.Username,
-            IsActive: user.LockoutEnd is null || user.LockoutEnd <= DateTime.UtcNow),
+            IsActive: user.IsActive),
         // Non-nullable on User, so this is never null and a user row can never be platform-owned.
         // Reported anyway rather than hardcoded to a constant, because what the registry checks is the
         // row's REAL owner against the caller's tenant list -- "not platform-owned" is a weaker claim

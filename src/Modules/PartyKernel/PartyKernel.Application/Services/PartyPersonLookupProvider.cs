@@ -97,9 +97,11 @@ public sealed class PartyPersonLookupProvider(IPartyPersonRepository people) : I
             person.Id,
             BuildDisplayName(person.FirstName, person.LastName, person.Id),
             Secondary: null,
-            // No active/inactive flag on PartyPerson, and soft-deleted rows are already excluded by the
-            // repository, so every row that reaches here is selectable.
-            IsActive: true),
+            // person.IsActive -- inherited unchanged from Entity&lt;TId&gt; (PartyPerson does not shadow
+            // it the way StaffMember does), so it defaults true and is reported rather than hardcoded:
+            // hardcoding would keep lying the day a PartyKernel command starts writing to this column,
+            // where reading it costs nothing today and stays correct after.
+            IsActive: person.IsActive),
         person.TenantId);
 
     /// <summary>

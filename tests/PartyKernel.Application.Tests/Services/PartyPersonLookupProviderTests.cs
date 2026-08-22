@@ -135,6 +135,23 @@ public class PartyPersonLookupProviderTests
     }
 
     [Fact]
+    public async Task An_inactive_person_is_reported_as_inactive_rather_than_hardcoded_active()
+    {
+        // person.IsActive is inherited unchanged from Entity<TId> -- PartyPerson does not shadow it the
+        // way StaffMember does, so it defaults true. PartyKernel writes nothing to this column today, so
+        // reading it discloses nothing a hardcoded true would not; the difference appears the day this
+        // module grows a deactivate command, where a hardcoded true would start lying silently.
+        var person = Person("Sara", "Hassan");
+        person.IsActive = false;
+        Returns(person);
+
+        var page = await Provider().SearchAsync(
+            new EntityLookupRequest(PartyPersonLookupProvider.PartyPersonKey, null, 1, 20), Scope, default);
+
+        page.Items.Should().ContainSingle().Which.Item.IsActive.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task A_row_with_no_usable_name_falls_back_to_its_id_rather_than_rendering_blank()
     {
         var person = new PartyPerson { Id = Guid.NewGuid(), PartyId = Guid.NewGuid(), FirstName = "", LastName = " " };

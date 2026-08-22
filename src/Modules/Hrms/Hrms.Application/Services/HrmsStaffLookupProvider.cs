@@ -118,9 +118,16 @@ public sealed class HrmsStaffLookupProvider(IStaffMemberRepository staffMembers)
             // JobTitle, not Email. A picker needs to tell two people called Ahmed apart, which a job
             // title does; it does not need their email address, so this projection does not carry one.
             staff.JobTitle,
-            // Hrms has no active/inactive flag on StaffMember, and a soft-deleted row is already
-            // excluded by the repository, so every row that reaches here is selectable.
-            IsActive: true),
+            // staff.IsActive -- the `new bool IsActive` StaffMember declares to SHADOW
+            // Entity<TId>.IsActive, NOT the base property (that shadow means the base's `= true`
+            // initialiser never runs, so a freshly-constructed-but-unpersisted instance defaults to
+            // false). It is genuinely populated: CreateStaffMemberCommandHandler and
+            // UpdateStaffMemberCommandHandler both set it from the request DTO, and
+            // StaffMemberMappingRule reads the same property into StaffMemberResponse and
+            // StaffMemberListResponse -- the staff list screen's own active/inactive column. Reading it
+            // here instead of hardcoding true is what keeps the picker and that screen agreeing about
+            // which staff are dormant.
+            IsActive: staff.IsActive),
         staff.TenantId);
 
     /// <summary>

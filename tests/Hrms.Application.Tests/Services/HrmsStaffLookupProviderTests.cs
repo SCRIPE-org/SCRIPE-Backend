@@ -182,6 +182,24 @@ public class HrmsStaffLookupProviderTests
     }
 
     [Fact]
+    public async Task An_inactive_staff_member_is_reported_as_inactive_rather_than_hardcoded_active()
+    {
+        // staff.IsActive is StaffMember's own `new bool IsActive`, shadowing Entity<TId>.IsActive rather
+        // than inheriting it -- CreateStaffMemberCommandHandler and UpdateStaffMemberCommandHandler both
+        // write it from the request DTO, and StaffMemberMappingRule renders the same property on the
+        // staff list screen. A hardcoded true here would offer a deactivated staff member in the picker
+        // as if nothing were wrong, and the picker and the screen would disagree about this one row.
+        var staff = Staff("Ahmed", "Ali");
+        staff.IsActive = false;
+        Returns(staff);
+
+        var page = await Provider().SearchAsync(
+            new EntityLookupRequest(HrmsStaffLookupProvider.StaffMemberKey, null, 1, 20), Scope, default);
+
+        page.Items.Should().ContainSingle().Which.Item.IsActive.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task It_declines_a_key_it_does_not_handle_without_querying()
     {
         var page = await Provider().SearchAsync(
