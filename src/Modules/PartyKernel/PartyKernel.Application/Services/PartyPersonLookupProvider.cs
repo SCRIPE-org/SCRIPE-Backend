@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using PartyKernel.Domain.Entities;
 using PartyKernel.Domain.Interfaces;
 
 namespace PartyKernel.Application.Services;
@@ -12,6 +13,16 @@ namespace PartyKernel.Application.Services;
 /// agree on which rows exist. Nothing here reaches around the repository, and nothing here checks
 /// permissions — <see cref="IEntityLookupRegistry"/> has already required <c>party-people.view</c>
 /// before dispatching.
+///
+/// <para>
+/// THE SCOPE IS RECEIVED BUT CANNOT BE PUSHED DOWN, exactly as in <c>HrmsStaffLookupProvider</c>:
+/// <see cref="IPartyPersonRepository.GetPagedAsync"/> takes page, size and search and nothing about
+/// tenancy, because the people list screen leaves that to the ambient EF filter. So this provider
+/// reports each row's <c>TenantId</c> and the registry drops what the caller's scope forbids. That
+/// matters concretely here — <c>PartyPerson.TenantId</c> is nullable, so a platform-owned person row
+/// is admitted to every tenant's DbSet by the ambient filter, and the registry's check is the only
+/// thing standing between that row and a tenant admin's dropdown.
+/// </para>
 ///
 /// <para>
 /// This projection carries no secondary line, on purpose. The fields that would disambiguate two
@@ -29,30 +40,22 @@ public sealed class PartyPersonLookupProvider(IPartyPersonRepository people) : I
 
     public IReadOnlyList<string> HandledKeys { get; } = [PartyPersonKey];
 
-    public async Task<PagedResult<EntityLookupItem>> SearchAsync(
-        EntityLookupRequest request, CancellationToken ct)
+    public async Task<PagedResult<EntityLookupRow>> SearchAsync(
+        EntityLookupRequest request, EntityLookupScope scope, CancellationToken ct)
     {
         if (!string.Equals(request.EntityTypeKey, PartyPersonKey, StringComparison.OrdinalIgnoreCase))
         {
             // Unreachable through the registry, which resolves by HandledKeys. Guarded so a future
             // second key added to HandledKeys without a branch here fails closed.
-            return PagedResult<EntityLookupItem>.Empty(request.Page, request.PageSize);
+            return PagedResult<EntityLookupRow>.Empty(request.Page, request.PageSize);
         }
 
         var (items, totalCount) = await people.GetPagedAsync(
             request.Page, request.PageSize, request.Search, ct);
 
-        var projected = items
-            .Select(p => new EntityLookupItem(
-                p.Id,
-                BuildDisplayName(p.FirstName, p.LastName, p.Id),
-                Secondary: null,
-                // No active/inactive flag on PartyPerson, and soft-deleted rows are already excluded
-                // by the repository, so every row that reaches here is selectable.
-                IsActive: true))
-            .ToList();
+        var projected = items.Select(Project).ToList();
 
-        return new PagedResult<EntityLookupItem>(projected, totalCount, request.Page, request.PageSize);
+        return new PagedResult<EntityLookupRow>(projected, totalCount, request.Page, request.PageSize);
     }
 
     /// <summary>
@@ -67,8 +70,8 @@ public sealed class PartyPersonLookupProvider(IPartyPersonRepository people) : I
     /// implicitly whether the person is a minor, to every holder of <c>party-people.view</c>.
     /// </para>
     /// </summary>
-    public async Task<EntityLookupItem?> ResolveAsync(
-        string entityTypeKey, Guid entityId, CancellationToken ct)
+    public async Task<EntityLookupRow?> ResolveAsync(
+        string entityTypeKey, Guid entityId, EntityLookupScope scope, CancellationToken ct)
     {
         if (!string.Equals(entityTypeKey, PartyPersonKey, StringComparison.OrdinalIgnoreCase))
         {
@@ -77,14 +80,27 @@ public sealed class PartyPersonLookupProvider(IPartyPersonRepository people) : I
 
         var person = await people.GetByIdAsync(entityId, ct);
 
-        return person is null
-            ? null
-            : new EntityLookupItem(
-                person.Id,
-                BuildDisplayName(person.FirstName, person.LastName, person.Id),
-                Secondary: null,
-                IsActive: true);
+        // A platform-owned person DOES come back from here -- the ambient filter admits
+        // TenantId == null to every tenant. The registry collapses it into the same null-shaped
+        // NotFound a deleted row produces, so this path cannot become the quieter way to name a record
+        // the picker would not have offered.
+        return person is null ? null : Project(person);
     }
+
+    /// <summary>
+    /// One projection, shared by both paths, carrying the row's own <c>TenantId</c> so the registry can
+    /// apply the caller's scope. The no-secondary-line decision this class documents above lives here
+    /// once for the same reason: a second inline projection on the by-id path would be free to drift.
+    /// </summary>
+    private static EntityLookupRow Project(PartyPerson person) => new(
+        new EntityLookupItem(
+            person.Id,
+            BuildDisplayName(person.FirstName, person.LastName, person.Id),
+            Secondary: null,
+            // No active/inactive flag on PartyPerson, and soft-deleted rows are already excluded by the
+            // repository, so every row that reaches here is selectable.
+            IsActive: true),
+        person.TenantId);
 
     /// <summary>
     /// Never returns blank — see <c>HrmsStaffLookupProvider</c> for why a row with no usable name

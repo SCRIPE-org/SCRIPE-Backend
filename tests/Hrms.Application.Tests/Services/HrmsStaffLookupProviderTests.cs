@@ -10,11 +10,29 @@ namespace Hrms.Application.Tests.Services;
 
 /// <summary>
 /// The provider's contract is narrow: read through the module's own repository (so the ambient
-/// tenant filter and soft-delete filter apply), project the minimum a picker needs, and never
-/// second-guess authorization. Each of those is pinned here.
+/// tenant filter and soft-delete filter apply), project the minimum a picker needs, report which
+/// tenant owns each row so the registry can apply the caller's scope, and never second-guess
+/// authorization. Each of those is pinned here.
+///
+/// <para>
+/// The tenant-id assertions are the ones with no other signal behind them. This provider cannot push
+/// the scope into <see cref="IStaffMemberRepository.GetPagedAsync"/> -- that method takes no tenant
+/// list -- so the ONLY thing standing between a platform-owned staff row and a tenant admin's dropdown
+/// is the <c>TenantId</c> this class reports upward. Hardcoding it, or dropping it while refactoring
+/// the projection, compiles cleanly and silently reopens the leak.
+/// </para>
 /// </summary>
 public class HrmsStaffLookupProviderTests
 {
+    private static readonly Guid TenantId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+
+    /// <summary>
+    /// The scope the registry hands down on every call. This provider cannot use it -- its repository
+    /// takes no tenant list -- but it must still accept it, and accepting it is what will let the next
+    /// provider on this seam push the constraint into SQL.
+    /// </summary>
+    private static readonly EntityLookupScope Scope = EntityLookupScope.ForTenants([TenantId]);
+
     private readonly IStaffMemberRepository _staff = Substitute.For<IStaffMemberRepository>();
 
     private HrmsStaffLookupProvider Provider() => new(_staff);
@@ -26,7 +44,14 @@ public class HrmsStaffLookupProviderTests
             .Returns(((IReadOnlyList<StaffMember>)items, items.Length));
 
     private static StaffMember Staff(string first, string last, string? jobTitle = null) =>
-        new() { Id = Guid.NewGuid(), FirstName = first, LastName = last, JobTitle = jobTitle };
+        new()
+        {
+            Id = Guid.NewGuid(),
+            FirstName = first,
+            LastName = last,
+            JobTitle = jobTitle,
+            TenantId = TenantId,
+        };
 
     [Fact]
     public void It_handles_the_registered_staff_member_key()
@@ -47,7 +72,7 @@ public class HrmsStaffLookupProviderTests
         Returns(Staff("Ahmed", "Ali"));
 
         await Provider().SearchAsync(
-            new EntityLookupRequest(HrmsStaffLookupProvider.StaffMemberKey, "ahm", 2, 15), default);
+            new EntityLookupRequest(HrmsStaffLookupProvider.StaffMemberKey, "ahm", 2, 15), Scope, default);
 
         await _staff.Received(1).GetPagedAsync(2, 15, "ahm", Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
     }
@@ -58,7 +83,7 @@ public class HrmsStaffLookupProviderTests
         Returns(Staff("Ahmed", "Ali"));
 
         await Provider().SearchAsync(
-            new EntityLookupRequest(HrmsStaffLookupProvider.StaffMemberKey, null, 1, 20), default);
+            new EntityLookupRequest(HrmsStaffLookupProvider.StaffMemberKey, null, 1, 20), Scope, default);
 
         await _staff.Received(1).GetPagedAsync(
             Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(),
@@ -73,11 +98,57 @@ public class HrmsStaffLookupProviderTests
         Returns(Staff("Ahmed", "Ali", "Head Coach"));
 
         var page = await Provider().SearchAsync(
-            new EntityLookupRequest(HrmsStaffLookupProvider.StaffMemberKey, null, 1, 20), default);
+            new EntityLookupRequest(HrmsStaffLookupProvider.StaffMemberKey, null, 1, 20), Scope, default);
 
         var item = page.Items.Should().ContainSingle().Subject;
-        item.DisplayName.Should().Be("Ahmed Ali");
-        item.Secondary.Should().Be("Head Coach");
+        item.Item.DisplayName.Should().Be("Ahmed Ali");
+        item.Item.Secondary.Should().Be("Head Coach");
+    }
+
+    [Fact]
+    public async Task It_reports_the_tenant_that_owns_each_row()
+    {
+        // The registry's scope filter has nothing to work with unless this is reported truthfully. A
+        // projection that hardcoded null would make every row invisible to every tenant caller (loudly
+        // wrong); one that hardcoded the caller's own tenant would admit every row (silently wrong).
+        Returns(Staff("Ahmed", "Ali"));
+
+        var page = await Provider().SearchAsync(
+            new EntityLookupRequest(HrmsStaffLookupProvider.StaffMemberKey, null, 1, 20), Scope, default);
+
+        page.Items.Should().ContainSingle().Which.TenantId.Should().Be(TenantId);
+    }
+
+    [Fact]
+    public async Task A_platform_owned_row_is_reported_as_platform_owned_not_coerced_to_a_tenant()
+    {
+        // StaffMember.TenantId is nullable and the ambient filter admits nulls to EVERY tenant, so
+        // these rows really do arrive here. Passing the null up unchanged is what lets the registry
+        // recognise and drop them; substituting anything for it is the leak.
+        var platformStaff = Staff("Platform", "Operator");
+        platformStaff.TenantId = null;
+        Returns(platformStaff);
+
+        var page = await Provider().SearchAsync(
+            new EntityLookupRequest(HrmsStaffLookupProvider.StaffMemberKey, null, 1, 20), Scope, default);
+
+        page.Items.Should().ContainSingle().Which.TenantId.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Resolve_reports_the_tenant_that_owns_the_row_too()
+    {
+        // Asserted separately from the paged path on purpose: the by-id path is the one that gets
+        // written with one fewer field, and the field it would lose here is the only tenancy signal it
+        // carries.
+        var staff = Staff("Ahmed", "Ali");
+        staff.TenantId = null;
+        _staff.GetByIdAsync(staff.Id, Arg.Any<CancellationToken>()).Returns(staff);
+
+        var row = await Provider().ResolveAsync(
+            HrmsStaffLookupProvider.StaffMemberKey, staff.Id, Scope, default);
+
+        row!.TenantId.Should().BeNull();
     }
 
     [Fact]
@@ -91,11 +162,11 @@ public class HrmsStaffLookupProviderTests
         Returns(staff);
 
         var page = await Provider().SearchAsync(
-            new EntityLookupRequest(HrmsStaffLookupProvider.StaffMemberKey, null, 1, 20), default);
+            new EntityLookupRequest(HrmsStaffLookupProvider.StaffMemberKey, null, 1, 20), Scope, default);
 
         var item = page.Items.Should().ContainSingle().Subject;
-        item.DisplayName.Should().NotContain("@");
-        item.Secondary.Should().NotContain("@");
+        item.Item.DisplayName.Should().NotContain("@");
+        item.Item.Secondary.Should().NotContain("@");
     }
 
     [Fact]
@@ -105,16 +176,16 @@ public class HrmsStaffLookupProviderTests
         Returns(staff);
 
         var page = await Provider().SearchAsync(
-            new EntityLookupRequest(HrmsStaffLookupProvider.StaffMemberKey, null, 1, 20), default);
+            new EntityLookupRequest(HrmsStaffLookupProvider.StaffMemberKey, null, 1, 20), Scope, default);
 
-        page.Items.Should().ContainSingle().Which.DisplayName.Should().Be(staff.Id.ToString());
+        page.Items.Should().ContainSingle().Which.Item.DisplayName.Should().Be(staff.Id.ToString());
     }
 
     [Fact]
     public async Task It_declines_a_key_it_does_not_handle_without_querying()
     {
         var page = await Provider().SearchAsync(
-            new EntityLookupRequest("party.person", null, 1, 20), default);
+            new EntityLookupRequest("party.person", null, 1, 20), Scope, default);
 
         page.Items.Should().BeEmpty();
         await _staff.DidNotReceive().GetPagedAsync(
@@ -131,7 +202,7 @@ public class HrmsStaffLookupProviderTests
             .Returns(((IReadOnlyList<StaffMember>)[Staff("Ahmed", "Ali")], 137));
 
         var page = await Provider().SearchAsync(
-            new EntityLookupRequest(HrmsStaffLookupProvider.StaffMemberKey, null, 1, 20), default);
+            new EntityLookupRequest(HrmsStaffLookupProvider.StaffMemberKey, null, 1, 20), Scope, default);
 
         // Reporting the page length instead would cap the picker at one page.
         page.TotalCount.Should().Be(137);
@@ -150,12 +221,12 @@ public class HrmsStaffLookupProviderTests
         _staff.GetByIdAsync(staff.Id, Arg.Any<CancellationToken>()).Returns(staff);
 
         var item = await Provider().ResolveAsync(
-            HrmsStaffLookupProvider.StaffMemberKey, staff.Id, default);
+            HrmsStaffLookupProvider.StaffMemberKey, staff.Id, Scope, default);
 
         await _staff.Received(1).GetByIdAsync(staff.Id, Arg.Any<CancellationToken>());
         item.Should().NotBeNull();
-        item!.DisplayName.Should().Be("Ahmed Ali");
-        item.Secondary.Should().Be("Head Coach");
+        item!.Item.DisplayName.Should().Be("Ahmed Ali");
+        item.Item.Secondary.Should().Be("Head Coach");
     }
 
     [Fact]
@@ -167,7 +238,7 @@ public class HrmsStaffLookupProviderTests
         _staff.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((StaffMember?)null);
 
         var item = await Provider().ResolveAsync(
-            HrmsStaffLookupProvider.StaffMemberKey, Guid.NewGuid(), default);
+            HrmsStaffLookupProvider.StaffMemberKey, Guid.NewGuid(), Scope, default);
 
         item.Should().BeNull();
     }
@@ -175,7 +246,7 @@ public class HrmsStaffLookupProviderTests
     [Fact]
     public async Task Resolve_declines_a_key_it_does_not_handle_without_querying()
     {
-        var item = await Provider().ResolveAsync("party.person", Guid.NewGuid(), default);
+        var item = await Provider().ResolveAsync("party.person", Guid.NewGuid(), Scope, default);
 
         item.Should().BeNull();
         await _staff.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
@@ -191,9 +262,9 @@ public class HrmsStaffLookupProviderTests
         _staff.GetByIdAsync(staff.Id, Arg.Any<CancellationToken>()).Returns(staff);
 
         var item = await Provider().ResolveAsync(
-            HrmsStaffLookupProvider.StaffMemberKey, staff.Id, default);
+            HrmsStaffLookupProvider.StaffMemberKey, staff.Id, Scope, default);
 
-        item!.DisplayName.Should().NotContain("@");
-        item.Secondary.Should().NotContain("@");
+        item!.Item.DisplayName.Should().NotContain("@");
+        item.Item.Secondary.Should().NotContain("@");
     }
 }

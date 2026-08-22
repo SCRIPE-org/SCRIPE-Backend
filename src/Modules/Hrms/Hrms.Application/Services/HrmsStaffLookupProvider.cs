@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Hrms.Domain.Entities;
 using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Services;
@@ -14,6 +15,19 @@ namespace Hrms.Application.Services;
 /// nothing here checks permissions — <see cref="IEntityLookupRegistry"/> has already required
 /// <c>staff-members.view</c> before dispatching.
 ///
+/// <para>
+/// THE SCOPE IS RECEIVED BUT CANNOT BE PUSHED DOWN, and that is worth stating rather than leaving as
+/// an apparently-ignored parameter. <see cref="IStaffMemberRepository.GetPagedAsync"/> takes page,
+/// size, search and sort — no tenant list — because it exists to serve the staff list SCREEN, whose
+/// tenancy is entirely the ambient EF filter's job. Adding a tenant parameter to it would change the
+/// module's own list contract from inside a picker, which is the wrong direction of dependency. So
+/// this provider reports each row's <c>TenantId</c> and lets
+/// <see cref="IEntityLookupRegistry"/> drop what the caller's scope forbids. The security guarantee is
+/// unaffected — the registry's check is the one that decides — and the only cost is that
+/// <c>TotalCount</c> can over-report by the number of PLATFORM-OWNED staff rows in the deployment,
+/// since <c>StaffMember.TenantId</c> is nullable and the ambient filter admits nulls to every tenant.
+/// </para>
+///
 /// Only <c>hrms.staff-member</c> is handled. The other six Hrms entity types in
 /// <see cref="Core.Application.CoreEntityTypeCatalog"/> have no picker asking for them yet, and a
 /// provider that claimed a key it could not actually project would be worse than one that declines
@@ -25,15 +39,15 @@ public sealed class HrmsStaffLookupProvider(IStaffMemberRepository staffMembers)
 
     public IReadOnlyList<string> HandledKeys { get; } = [StaffMemberKey];
 
-    public async Task<PagedResult<EntityLookupItem>> SearchAsync(
-        EntityLookupRequest request, CancellationToken ct)
+    public async Task<PagedResult<EntityLookupRow>> SearchAsync(
+        EntityLookupRequest request, EntityLookupScope scope, CancellationToken ct)
     {
         if (!string.Equals(request.EntityTypeKey, StaffMemberKey, StringComparison.OrdinalIgnoreCase))
         {
             // Unreachable through the registry, which resolves by HandledKeys. Guarded anyway so a
             // future second key added to HandledKeys without a branch here fails closed instead of
             // silently returning staff members under the wrong key.
-            return PagedResult<EntityLookupItem>.Empty(request.Page, request.PageSize);
+            return PagedResult<EntityLookupRow>.Empty(request.Page, request.PageSize);
         }
 
         // Sort explicitly rather than relying on the repository's default: an unstable order makes
@@ -46,20 +60,9 @@ public sealed class HrmsStaffLookupProvider(IStaffMemberRepository staffMembers)
             sortDirection: "asc",
             ct);
 
-        var projected = items
-            .Select(s => new EntityLookupItem(
-                s.Id,
-                BuildDisplayName(s.FirstName, s.LastName, s.Id),
-                // JobTitle, not Email. A picker needs to tell two people called Ahmed apart, which a
-                // job title does; it does not need their email address, so this projection does not
-                // carry one.
-                s.JobTitle,
-                // Hrms has no active/inactive flag on StaffMember, and a soft-deleted row is already
-                // excluded by the repository, so every row that reaches here is selectable.
-                IsActive: true))
-            .ToList();
+        var projected = items.Select(Project).ToList();
 
-        return new PagedResult<EntityLookupItem>(projected, totalCount, request.Page, request.PageSize);
+        return new PagedResult<EntityLookupRow>(projected, totalCount, request.Page, request.PageSize);
     }
 
     /// <summary>
@@ -76,14 +79,13 @@ public sealed class HrmsStaffLookupProvider(IStaffMemberRepository staffMembers)
     /// </para>
     ///
     /// <para>
-    /// PROJECTED THROUGH THE SAME TWO HELPERS as the paged path -- <see cref="BuildDisplayName"/> and
-    /// the same JobTitle-not-Email secondary. A second projection written here would be free to drift
-    /// wider than the picker's, and the direction it would drift is toward more PII, since a
-    /// single-row read always looks like it can afford one more field.
+    /// PROJECTED THROUGH THE SAME <see cref="Project"/> METHOD as the paged path, which is also what
+    /// makes both paths report the row's <c>TenantId</c> to the registry. See that method for why one
+    /// shared projection rather than two.
     /// </para>
     /// </summary>
-    public async Task<EntityLookupItem?> ResolveAsync(
-        string entityTypeKey, Guid entityId, CancellationToken ct)
+    public async Task<EntityLookupRow?> ResolveAsync(
+        string entityTypeKey, Guid entityId, EntityLookupScope scope, CancellationToken ct)
     {
         if (!string.Equals(entityTypeKey, StaffMemberKey, StringComparison.OrdinalIgnoreCase))
         {
@@ -95,15 +97,31 @@ public sealed class HrmsStaffLookupProvider(IStaffMemberRepository staffMembers)
 
         // Null covers deleted, soft-deleted, and another tenant's row indistinguishably -- the
         // repository's own filters make those three the same observation from in here, which is
-        // exactly what IEntityLookupRegistry.ResolveAsync's contract requires.
-        return staff is null
-            ? null
-            : new EntityLookupItem(
-                staff.Id,
-                BuildDisplayName(staff.FirstName, staff.LastName, staff.Id),
-                staff.JobTitle,
-                IsActive: true);
+        // exactly what IEntityLookupRegistry.ResolveAsync's contract requires. A platform-owned row
+        // DOES come back from here (the ambient filter admits TenantId == null to everyone); the
+        // registry is what turns it into the same null-shaped answer for a tenant caller, so that this
+        // path and the paged path cannot disagree about it.
+        return staff is null ? null : Project(staff);
     }
+
+    /// <summary>
+    /// One projection, shared by both paths, carrying the row's own <c>TenantId</c> so the registry can
+    /// apply the caller's scope to it. A second projection written inline on the by-id path would be
+    /// free to drift wider than the picker's -- and the direction it drifts is toward more PII, since a
+    /// single-row read always looks like it can afford one more field -- or to forget the tenant id,
+    /// which would make every row of that path invisible to a tenant caller.
+    /// </summary>
+    private static EntityLookupRow Project(StaffMember staff) => new(
+        new EntityLookupItem(
+            staff.Id,
+            BuildDisplayName(staff.FirstName, staff.LastName, staff.Id),
+            // JobTitle, not Email. A picker needs to tell two people called Ahmed apart, which a job
+            // title does; it does not need their email address, so this projection does not carry one.
+            staff.JobTitle,
+            // Hrms has no active/inactive flag on StaffMember, and a soft-deleted row is already
+            // excluded by the repository, so every row that reaches here is selectable.
+            IsActive: true),
+        staff.TenantId);
 
     /// <summary>
     /// Never returns blank. A row whose name columns are somehow both empty still has to be

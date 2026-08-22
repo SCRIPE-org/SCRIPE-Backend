@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Services;
@@ -11,9 +11,19 @@ namespace Core.Application.Tests;
 
 /// <summary>
 /// The registry's whole reason to exist is that a picker over another module's rows is held to the
-/// TARGET's read permission, and that every way of failing produces a denial rather than an empty
-/// page. Both properties are asserted here; a mutation that turns any denial into
-/// <c>PagedResult.Empty</c> must fail one of these tests.
+/// TARGET's read permission AND to that permission's effective SCOPE, and that every way of failing
+/// produces a denial rather than an empty page. All three properties are asserted here; a mutation
+/// that turns any denial into <c>PagedResult.Empty</c>, or that drops the scope resolution, or that
+/// stops filtering rows against the resolved scope, must fail one of these tests.
+///
+/// <para>
+/// THE DEFAULT POSTURE OF EVERY TEST HERE IS A TENANT-BOUNDED CALLER, set up in the constructor. That
+/// is deliberate and load-bearing: an unstubbed <see cref="IDataScopeService"/> returns null from
+/// <c>GetAccessibleTenantIdsAsync</c>, which the registry correctly reads as "platform principal, no
+/// tenant restriction" — so a test that forgot to stub the scope would silently become the most
+/// permissive case and would assert nothing about tenancy. Stubbing the strict case once, centrally,
+/// means every test that does not deliberately opt out is running against the boundary.
+/// </para>
 /// </summary>
 public class EntityLookupRegistryTests
 {
@@ -21,19 +31,57 @@ public class EntityLookupRegistryTests
     private const string StaffResource = "staff-members";
     private const string StaffPermission = "staff-members.view";
 
+    /// <summary>The tenant the caller in these tests belongs to.</summary>
+    private static readonly Guid CallerTenant = Guid.Parse("11111111-1111-1111-1111-111111111111");
+
+    /// <summary>A tenant the caller has nothing to do with.</summary>
+    private static readonly Guid ForeignTenant = Guid.Parse("22222222-2222-2222-2222-222222222222");
+
     private readonly IEntityTypeRegistry _entityTypes = new EntityTypeRegistry();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IDataScopeService _dataScope = Substitute.For<IDataScopeService>();
 
     public EntityLookupRegistryTests()
     {
         _entityTypes.Register(StaffKey, "Hrms", "Staff Member", "الموظف", StaffResource);
+        ScopedTo(DataScope.OwnTenant, CallerTenant);
     }
 
     private EntityLookupRegistry Build(params IEntityLookupProvider[] providers) =>
-        new(providers, _entityTypes, _currentUser, NullLogger<EntityLookupRegistry>.Instance);
+        new(providers, _entityTypes, _currentUser, _dataScope, NullLogger<EntityLookupRegistry>.Instance);
 
     private static EntityLookupRequest Request(string key = StaffKey) =>
         new(key, Search: null, Page: 1, PageSize: 20);
+
+    /// <summary>Sets the effective scope and the tenants it resolves to, for every permission.</summary>
+    private void ScopedTo(string scope, params Guid[] tenantIds)
+    {
+        _dataScope.GetEffectiveScopeAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(scope);
+        _dataScope.GetAccessibleTenantIdsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns((IReadOnlyList<Guid>?)tenantIds);
+    }
+
+    /// <summary>
+    /// A platform principal: <c>all_tenants</c> held by someone with no home tenant, which is the only
+    /// case <see cref="IDataScopeService.GetAccessibleTenantIdsAsync"/> answers null for.
+    /// </summary>
+    private void ScopedToPlatform()
+    {
+        _dataScope.GetEffectiveScopeAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(DataScope.AllTenants);
+        _dataScope.GetAccessibleTenantIdsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns((IReadOnlyList<Guid>?)null);
+    }
+
+    /// <summary>A row owned by the caller's own tenant — the ordinary case.</summary>
+    private static EntityLookupRow Owned(EntityLookupItem item) => new(item, CallerTenant);
+
+    /// <summary>A platform-owned row: <c>TenantId == null</c>, which the ambient EF filter admits to every tenant.</summary>
+    private static EntityLookupRow Platform(EntityLookupItem item) => new(item, null);
+
+    private static EntityLookupItem Item(string name = "Ahmed Ali", Guid? id = null) =>
+        new(id ?? Guid.NewGuid(), name, "Coach", IsActive: true);
 
     // ── Denials ───────────────────────────────────────────────────────────────────────────────
 
@@ -79,6 +127,10 @@ public class EntityLookupRegistryTests
         // The provider must never have been reached: authorization precedes the query, so a denied
         // caller does not cause a database read at all.
         provider.CallCount.Should().Be(0);
+        // And not even a scope resolution, which can hit the ScopeGrant table and the tenant
+        // hierarchy. The permission check is the cheap gate and it comes first.
+        await _dataScope.DidNotReceive()
+            .GetEffectiveScopeAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -118,7 +170,7 @@ public class EntityLookupRegistryTests
     {
         _currentUser.HasPermission(StaffPermission).Returns(true);
         var wrong = new FakeProvider("party.person");
-        var right = new FakeProvider(StaffKey, new EntityLookupItem(Guid.NewGuid(), "Ahmed Ali", "Coach", true));
+        var right = new FakeProvider(StaffKey, Owned(Item("Ahmed Ali")));
         var registry = Build(wrong, right);
 
         var result = await registry.SearchAsync(Request(), default);
@@ -159,6 +211,192 @@ public class EntityLookupRegistryTests
         provider.LastRequest.PageSize.Should().Be(25);
     }
 
+    [Fact]
+    public async Task The_provider_total_count_is_preserved_so_paging_is_not_capped()
+    {
+        _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
+        var provider = new FakeProvider(StaffKey, Owned(Item())) { TotalCount = 137 };
+        var registry = Build(provider);
+
+        var result = await registry.SearchAsync(Request(), default);
+
+        result.Value!.TotalCount.Should().Be(137);
+    }
+
+    // ── SCOPE: the gate this seam shipped without ────────────────────────────────────────────
+    //
+    // Every list handler in Identity resolves its scope through IDataScopeService before querying.
+    // The picker did not, so an admin whose {resource}.view was narrowed to own_tenant saw the
+    // narrowed set on the screen and the ambient set -- which includes platform-owned rows -- through
+    // the dropdown. These are the assertions that would have caught that.
+
+    [Fact]
+    public async Task The_scope_is_resolved_for_the_TARGET_types_permission_not_the_callers_module()
+    {
+        // Same property as Holding_an_unrelated_module_permission_does_not_grant_the_lookup, one level
+        // deeper: it is not enough to CHECK staff-members.view, the scope that narrows the rows has to
+        // be the scope of staff-members.view too. Resolving some other permission's scope would look
+        // entirely correct and would apply the wrong boundary.
+        _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
+        var registry = Build(new FakeProvider(StaffKey, Owned(Item())));
+
+        await registry.SearchAsync(Request(), default);
+
+        await _dataScope.Received(1).GetEffectiveScopeAsync(StaffPermission, Arg.Any<CancellationToken>());
+        await _dataScope.Received(1).GetAccessibleTenantIdsAsync(StaffPermission, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_narrowed_scope_actually_narrows_the_picker()
+    {
+        // THE BYPASS TEST. The caller holds staff-members.view, so the permission gate opens. Their
+        // scope resolves to one tenant. The provider -- reading through a DbSet whose ambient filter is
+        // "TenantId == null OR TenantId == CurrentTenantId" -- hands back a row from another tenant as
+        // well. Before the scope gate existed, all of it reached the caller.
+        _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
+        var registry = Build(new FakeProvider(
+            StaffKey,
+            Owned(Item("Mine")),
+            new EntityLookupRow(Item("Someone else's"), ForeignTenant)));
+
+        var result = await registry.SearchAsync(Request(), default);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value!.Items.Select(i => i.DisplayName).Should().BeEquivalentTo(["Mine"]);
+    }
+
+    [Fact]
+    public async Task A_platform_owned_row_is_not_returned_to_a_tenant_caller()
+    {
+        // The second half of the defect. StaffMember.TenantId and PartyPerson.TenantId are nullable,
+        // and BaseDbContext's filter is "TenantId == null OR TenantId == CurrentTenantId" -- its own
+        // comment says null rows "will be visible to all". That rule is right for shared CONFIGURATION
+        // (a platform-owned custom field is inherited by every tenant) and wrong for a RECORD, which is
+        // why the exclusion lives here and not in the filter.
+        _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
+        var registry = Build(new FakeProvider(
+            StaffKey,
+            Owned(Item("Tenant staff")),
+            Platform(Item("Platform staff"))));
+
+        var result = await registry.SearchAsync(Request(), default);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value!.Items.Select(i => i.DisplayName).Should().BeEquivalentTo(["Tenant staff"]);
+    }
+
+    [Fact]
+    public async Task A_platform_owned_row_IS_returned_to_a_platform_principal()
+    {
+        // The other direction, and it has to be asserted too: a fix that simply dropped every
+        // null-tenant row everywhere would pass the test above and make platform records
+        // unreachable by the platform admins who own them.
+        _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
+        ScopedToPlatform();
+        var registry = Build(new FakeProvider(StaffKey, Platform(Item("Platform staff"))));
+
+        var result = await registry.SearchAsync(Request(), default);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value!.Items.Select(i => i.DisplayName).Should().BeEquivalentTo(["Platform staff"]);
+    }
+
+    [Fact]
+    public async Task A_drilled_in_operator_sees_the_context_tenants_rows_but_not_the_platforms()
+    {
+        // Drill-down (X-Tenant-Context, gated behind tenants.drill_down in CurrentUserService) is the
+        // one scope IDataScopeService gives top priority, and it must keep working: an operator inside
+        // a tenant's context is looking at that tenant's records. Platform-owned rows are not that
+        // tenant's records, so they stay out even though the drilled-in principal is a platform admin.
+        _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
+        ScopedTo(DataScope.ContextTenant, ForeignTenant);
+        var registry = Build(new FakeProvider(
+            StaffKey,
+            new EntityLookupRow(Item("Drilled-into tenant staff"), ForeignTenant),
+            Platform(Item("Platform staff"))));
+
+        var result = await registry.SearchAsync(Request(), default);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value!.Items.Select(i => i.DisplayName)
+            .Should().BeEquivalentTo(["Drilled-into tenant staff"]);
+    }
+
+    [Fact]
+    public async Task A_hierarchy_scope_admits_a_child_tenants_rows()
+    {
+        // Hierarchy resolves to the caller's tenant plus its descendants, and the predicate must admit
+        // both. (The ambient EF filter caps what actually arrives at the caller's own tenant, so this
+        // is the seam being no stricter than the scope -- narrower-than-ideal is the ambient filter's
+        // doing, and this test pins that the registry is not adding to it.)
+        _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
+        ScopedTo(DataScope.Hierarchy, CallerTenant, ForeignTenant);
+        var registry = Build(new FakeProvider(
+            StaffKey,
+            Owned(Item("Parent tenant staff")),
+            new EntityLookupRow(Item("Child tenant staff"), ForeignTenant)));
+
+        var result = await registry.SearchAsync(Request(), default);
+
+        result.Value!.Items.Select(i => i.DisplayName)
+            .Should().BeEquivalentTo(["Parent tenant staff", "Child tenant staff"]);
+    }
+
+    [Fact]
+    public async Task An_own_scoped_permission_is_refused_rather_than_widened_to_the_tenant()
+    {
+        // "own" means CreatedBy == me, which this seam cannot express: no provider's repository takes a
+        // creator predicate and EntityLookupRow carries no creator. The tempting fallback is to treat
+        // it as own_tenant, which hands the caller the WHOLE TENANT -- strictly wider than what they
+        // were granted. So it fails closed, and the provider is never called.
+        _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
+        ScopedTo(DataScope.Own, CallerTenant);
+        var provider = new FakeProvider(StaffKey, Owned(Item()));
+        var registry = Build(provider);
+
+        var result = await registry.SearchAsync(Request(), default);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        provider.CallCount.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task A_scope_that_resolves_to_no_accessible_tenant_is_refused_not_emptied()
+    {
+        // Reachable through a permission-scope override or an ad-hoc ScopeGrant naming a scope this
+        // deployment cannot satisfy. An empty page here would say "there are no staff members", which
+        // is a false statement rendered as a normal result -- the exact failure mode this registry
+        // exists to avoid everywhere else.
+        _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
+        ScopedTo(DataScope.OwnTenant);
+        var provider = new FakeProvider(StaffKey, Owned(Item()));
+        var registry = Build(provider);
+
+        var result = await registry.SearchAsync(Request(), default);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        provider.CallCount.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task The_resolved_scope_is_handed_to_the_provider_so_it_can_narrow_in_SQL()
+    {
+        // The registry's own filter is the guarantee; passing the scope down is what lets a provider
+        // whose repository accepts a tenant list (IUserRepository.GetPagedAsync does) compute an exact
+        // page and an exact total instead of having rows removed afterwards.
+        _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
+        var provider = new FakeProvider(StaffKey, Owned(Item()));
+        var registry = Build(provider);
+
+        await registry.SearchAsync(Request(), default);
+
+        provider.LastScope.Should().NotBeNull();
+        provider.LastScope!.TenantIds.Should().BeEquivalentTo([CallerTenant]);
+        provider.LastScope.AllowsPlatformRows.Should().BeFalse();
+    }
+
     // ── GetAvailableTypes ────────────────────────────────────────────────────────────────────
 
     [Fact]
@@ -190,18 +428,19 @@ public class EntityLookupRegistryTests
     //
     // Every denial the paged path has, the single-row path must have too. That is the whole risk this
     // block exists for: a "display-only" read is exactly the kind of endpoint that gets written with
-    // one fewer check than the list it mirrors, and the check it loses is the permission one, because
-    // its absence still returns plausible data rather than an error anyone notices.
+    // one fewer check than the list it mirrors, and the check it loses is the one whose absence still
+    // returns plausible data rather than an error anyone notices -- which is true of the permission
+    // check and equally true of the scope check.
 
     private static EntityLookupItem Staff(Guid id, string name = "Ahmed Hassan") =>
         new(id, name, "Coach", IsActive: true);
 
     [Fact]
-    public async Task Resolve_returns_the_row_when_registered_permitted_and_present()
+    public async Task Resolve_returns_the_row_when_registered_permitted_in_scope_and_present()
     {
         var id = Guid.NewGuid();
         _currentUser.HasPermission(StaffPermission).Returns(true);
-        var registry = Build(new FakeProvider(StaffKey, Staff(id)));
+        var registry = Build(new FakeProvider(StaffKey, Owned(Staff(id))));
 
         var result = await registry.ResolveAsync(StaffKey, id, default);
 
@@ -214,7 +453,7 @@ public class EntityLookupRegistryTests
     {
         var id = Guid.NewGuid();
         _currentUser.HasPermission(Arg.Any<string>()).Returns(false);
-        var provider = new FakeProvider(StaffKey, Staff(id));
+        var provider = new FakeProvider(StaffKey, Owned(Staff(id)));
         var registry = Build(provider);
 
         var result = await registry.ResolveAsync(StaffKey, id, default);
@@ -234,7 +473,7 @@ public class EntityLookupRegistryTests
         var id = Guid.NewGuid();
         _currentUser.HasPermission("custom-fields.manage").Returns(true);
         _currentUser.HasPermission(StaffPermission).Returns(false);
-        var registry = Build(new FakeProvider(StaffKey, Staff(id)));
+        var registry = Build(new FakeProvider(StaffKey, Owned(Staff(id))));
 
         var result = await registry.ResolveAsync(StaffKey, id, default);
 
@@ -251,7 +490,7 @@ public class EntityLookupRegistryTests
         // denial above, because a UI has to render "record deleted" differently from "no access" and
         // the two have opposite fixes.
         _currentUser.HasPermission(StaffPermission).Returns(true);
-        var registry = Build(new FakeProvider(StaffKey, Staff(Guid.NewGuid())));
+        var registry = Build(new FakeProvider(StaffKey, Owned(Staff(Guid.NewGuid()))));
 
         var result = await registry.ResolveAsync(StaffKey, Guid.NewGuid(), default);
 
@@ -314,39 +553,139 @@ public class EntityLookupRegistryTests
         result.Error.Code.Should().Be(ErrorCodes.Required);
     }
 
+    [Fact]
+    public async Task Resolve_refuses_an_own_scoped_permission_exactly_as_search_does()
+    {
+        // The two paths share ResolveGatesAsync precisely so this cannot be true of one and not the
+        // other. A single-row read is where a scope check would plausibly be judged unnecessary,
+        // because "it is only a display name" -- and a display name is the target module's data.
+        _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
+        ScopedTo(DataScope.Own, CallerTenant);
+        var id = Guid.NewGuid();
+        var provider = new FakeProvider(StaffKey, Owned(Staff(id)));
+        var registry = Build(provider);
+
+        var result = await registry.ResolveAsync(StaffKey, id, default);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        provider.ResolveCallCount.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Resolve_reports_a_foreign_tenants_row_as_NotFound_not_as_the_row()
+    {
+        // The row EXISTS and the provider returned it -- a module whose repository ignores query
+        // filters somewhere, or a reference stored before a tenant split. The caller must not be able
+        // to name it, and must not be able to tell that it exists.
+        _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
+        var id = Guid.NewGuid();
+        var registry = Build(new FakeProvider(
+            StaffKey, new EntityLookupRow(Staff(id, "Another tenant's coach"), ForeignTenant)));
+
+        var result = await registry.ResolveAsync(StaffKey, id, default);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+    }
+
+    [Fact]
+    public async Task Resolve_reports_a_platform_owned_row_as_NotFound_indistinguishably_from_a_deleted_one()
+    {
+        // The merge that has to hold. If a platform-owned row produced Forbidden, or any code other
+        // than the one a deleted row produces, this endpoint would answer "does this id belong to the
+        // platform rather than to you?" for anyone holding the target type's view permission.
+        _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
+        var id = Guid.NewGuid();
+        var registry = Build(new FakeProvider(StaffKey, Platform(Staff(id, "Platform coach"))));
+
+        var platformRow = await registry.ResolveAsync(StaffKey, id, default);
+        var missingRow = await registry.ResolveAsync(StaffKey, Guid.NewGuid(), default);
+
+        platformRow.IsSuccess.Should().BeFalse();
+        platformRow.Error.Code.Should().Be(ErrorCodes.NotFound);
+        // Byte-for-byte the same denial as a row that does not exist at all -- not merely the same
+        // code. A different message would be just as good an oracle as a different code.
+        platformRow.Error.Code.Should().Be(missingRow.Error.Code);
+        platformRow.Error.Message.Should().Be(missingRow.Error.Message);
+    }
+
+    [Fact]
+    public async Task Resolve_returns_a_platform_owned_row_to_a_platform_principal()
+    {
+        _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
+        ScopedToPlatform();
+        var id = Guid.NewGuid();
+        var registry = Build(new FakeProvider(StaffKey, Platform(Staff(id, "Platform coach"))));
+
+        var result = await registry.ResolveAsync(StaffKey, id, default);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.DisplayName.Should().Be("Platform coach");
+    }
+
+    [Fact]
+    public async Task Resolve_hands_the_scope_to_the_provider_too()
+    {
+        _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
+        var id = Guid.NewGuid();
+        var provider = new FakeProvider(StaffKey, Owned(Staff(id)));
+        var registry = Build(provider);
+
+        await registry.ResolveAsync(StaffKey, id, default);
+
+        provider.LastScope!.TenantIds.Should().BeEquivalentTo([CallerTenant]);
+    }
+
     private sealed class FakeProvider : IEntityLookupProvider
     {
-        private readonly EntityLookupItem[] _items;
+        private readonly EntityLookupRow[] _rows;
 
-        public FakeProvider(string key, params EntityLookupItem[] items)
+        public FakeProvider(string key, params EntityLookupRow[] rows)
         {
             HandledKeys = [key];
-            _items = items;
+            _rows = rows;
         }
 
         public IReadOnlyList<string> HandledKeys { get; }
         public int CallCount { get; private set; }
         public int ResolveCallCount { get; private set; }
         public EntityLookupRequest? LastRequest { get; private set; }
+        public EntityLookupScope? LastScope { get; private set; }
 
-        public Task<PagedResult<EntityLookupItem>> SearchAsync(EntityLookupRequest request, CancellationToken ct)
+        /// <summary>
+        /// Overridable so a test can pin that the registry preserves the repository's total rather than
+        /// recomputing it from the rows that survived the scope filter. Defaults to the row count.
+        /// </summary>
+        public int? TotalCount { get; set; }
+
+        public Task<PagedResult<EntityLookupRow>> SearchAsync(
+            EntityLookupRequest request, EntityLookupScope scope, CancellationToken ct)
         {
             CallCount++;
             LastRequest = request;
-            return Task.FromResult(
-                new PagedResult<EntityLookupItem>(_items, _items.Length, request.Page, request.PageSize));
+            LastScope = scope;
+
+            // Deliberately returns EVERY row regardless of the scope it was handed. A fake that
+            // pre-filtered would make the registry's own check untestable -- and the registry's check
+            // is the one that has to hold when a real provider cannot push the scope into its query,
+            // which is the case for two of the three shipped providers.
+            return Task.FromResult(new PagedResult<EntityLookupRow>(
+                _rows, TotalCount ?? _rows.Length, request.Page, request.PageSize));
         }
 
         /// <summary>
-        /// Resolves from the SAME <c>_items</c> the paged path serves, so a fake cannot accidentally
+        /// Resolves from the SAME <c>_rows</c> the paged path serves, so a fake cannot accidentally
         /// let the single-row path see rows the paged path would have filtered out -- which is the
         /// property the real providers achieve by sharing one repository, and the one a fake that kept
         /// a separate resolve set would quietly stop testing.
         /// </summary>
-        public Task<EntityLookupItem?> ResolveAsync(string entityTypeKey, Guid entityId, CancellationToken ct)
+        public Task<EntityLookupRow?> ResolveAsync(
+            string entityTypeKey, Guid entityId, EntityLookupScope scope, CancellationToken ct)
         {
             ResolveCallCount++;
-            return Task.FromResult(_items.FirstOrDefault(i => i.Id == entityId));
+            LastScope = scope;
+            return Task.FromResult(_rows.FirstOrDefault(r => r.Item.Id == entityId));
         }
     }
 }

@@ -27,7 +27,10 @@ namespace Identity.Application.Services;
 ///         tenant", which is precisely the property a reference target must have.
 ///         <c>User.TenantId</c>, by contrast, is a non-nullable <c>Guid</c> — every user row belongs
 ///         to exactly one tenant and is reachable only through that tenant's filter. That difference
-///         is the whole basis for handling one key and not the other.</item>
+///         is the whole basis for handling one key and not the other. (The registry's scope check now
+///         guards nullable-tenant rows generally, which is what makes an <c>identity.admin</c> provider
+///         tractable rather than impossible -- but it is still separate work, and adding the key here
+///         without a projection for it would claim something this class does not have.)</item>
 ///   <item><c>identity.theme</c> — a shared marketplace catalog row with no tenant scoping at all.
 ///         <see cref="IdentityEntityExistenceChecker"/>'s own comment already records that this makes
 ///         it unsuitable as a reference target, and names this exact wave as the moment that becomes
@@ -44,6 +47,18 @@ namespace Identity.Application.Services;
 /// need in order to work — the same trade <c>HrmsStaffLookupProvider</c> makes when it carries
 /// JobTitle rather than Email.
 /// </para>
+///
+/// <para>
+/// THIS PROVIDER PUSHES THE SCOPE DOWN, unlike the Hrms and PartyKernel ones, because
+/// <see cref="IUserRepository.GetPagedAsync"/> already takes an <c>accessibleTenantIds</c> list — the
+/// same parameter <c>GetUsersQueryHandler</c> fills from <c>IDataScopeService</c>. Passing
+/// <see cref="EntityLookupScope.TenantIds"/> there costs nothing and buys an exact
+/// <c>TotalCount</c>, because the tenant constraint lands in the same SQL that produced the page
+/// rather than on the page afterwards. It cannot widen anything: that method does not call
+/// <c>IgnoreQueryFilters</c>, so the ambient tenant filter still caps the result and an explicit list
+/// can only narrow within it. The registry re-checks every row regardless — this is the accuracy half
+/// of the contract, not the security half.
+/// </para>
 /// </summary>
 public sealed class IdentityUserLookupProvider(IUserRepository users) : IEntityLookupProvider
 {
@@ -51,31 +66,39 @@ public sealed class IdentityUserLookupProvider(IUserRepository users) : IEntityL
 
     public IReadOnlyList<string> HandledKeys { get; } = [UserKey];
 
-    public async Task<PagedResult<EntityLookupItem>> SearchAsync(
-        EntityLookupRequest request, CancellationToken ct)
+    public async Task<PagedResult<EntityLookupRow>> SearchAsync(
+        EntityLookupRequest request, EntityLookupScope scope, CancellationToken ct)
     {
         if (!string.Equals(request.EntityTypeKey, UserKey, StringComparison.OrdinalIgnoreCase))
         {
             // Unreachable through the registry, which resolves by HandledKeys. Guarded so a future
             // second key added to HandledKeys without a branch here fails closed rather than
             // returning users under some other entity type's name.
-            return PagedResult<EntityLookupItem>.Empty(request.Page, request.PageSize);
+            return PagedResult<EntityLookupRow>.Empty(request.Page, request.PageSize);
         }
 
-        // accessibleTenantIds is left null deliberately, exactly as the module's own list handler
-        // leaves it for a tenant-scoped caller: the ambient tenant filter on the DbSet is what
-        // restricts rows, and naming tenants here would either duplicate that or let this seam widen
-        // it. isActive is left null too -- a deactivated user is still a valid thing to have been
+        // accessibleTenantIds comes from the scope the registry resolved for users.view -- the same
+        // value GetUsersQueryHandler passes, so the picker and the users list screen now agree about
+        // WHICH tenants' rows exist as well as about which rows do. Null (a platform principal) means
+        // no tenant restriction, exactly as that handler's null does.
+        //
+        // isActive stays null on purpose -- a deactivated user is still a valid thing to have been
         // referenced by, and hiding them would make an existing reference unresolvable rather than
-        // merely dormant. IsActive below carries that state instead, which is what it is for.
+        // merely dormant. IsActive on the projection carries that state instead, which is what it is
+        // for.
         var (items, totalCount) = await users.GetPagedAsync(
-            request.Page, request.PageSize, request.Search, isActive: null, accessibleTenantIds: null, ct);
+            request.Page,
+            request.PageSize,
+            request.Search,
+            isActive: null,
+            accessibleTenantIds: scope.TenantIds,
+            ct);
 
         var projected = items
             .Select(Project)
             .ToList();
 
-        return new PagedResult<EntityLookupItem>(projected, totalCount, request.Page, request.PageSize);
+        return new PagedResult<EntityLookupRow>(projected, totalCount, request.Page, request.PageSize);
     }
 
     /// <summary>
@@ -83,8 +106,8 @@ public sealed class IdentityUserLookupProvider(IUserRepository users) : IEntityL
     /// Same repository, same ambient filters, and the SAME <see cref="Project"/> method as the paged
     /// path, so the single-row projection cannot drift wider than the picker's.
     /// </summary>
-    public async Task<EntityLookupItem?> ResolveAsync(
-        string entityTypeKey, Guid entityId, CancellationToken ct)
+    public async Task<EntityLookupRow?> ResolveAsync(
+        string entityTypeKey, Guid entityId, EntityLookupScope scope, CancellationToken ct)
     {
         if (!string.Equals(entityTypeKey, UserKey, StringComparison.OrdinalIgnoreCase))
         {
@@ -93,8 +116,10 @@ public sealed class IdentityUserLookupProvider(IUserRepository users) : IEntityL
 
         var user = await users.GetByIdAsync(entityId, ct);
 
-        // Null covers deleted, soft-deleted, and another tenant's row indistinguishably, which is
-        // what IEntityLookupRegistry.ResolveAsync's contract requires.
+        // GetByIdAsync takes no tenant list, so unlike the paged path this one cannot push the scope
+        // down: the row comes back subject to the ambient filter only, and the registry applies the
+        // scope to it. Null still covers deleted, soft-deleted and another tenant's row
+        // indistinguishably, which is what IEntityLookupRegistry.ResolveAsync's contract requires.
         return user is null ? null : Project(user);
     }
 
@@ -104,11 +129,17 @@ public sealed class IdentityUserLookupProvider(IUserRepository users) : IEntityL
     /// <c>LockoutEnd</c> is in the future cannot log in, which is the closest true reading of
     /// "still selectable but dormant" this entity supports. Soft-deleted rows never reach here.
     /// </summary>
-    private static EntityLookupItem Project(Domain.Entities.User user) => new(
-        user.Id,
-        BuildDisplayName(user.FirstName, user.LastName, user.Username, user.Id),
-        user.Username,
-        IsActive: user.LockoutEnd is null || user.LockoutEnd <= DateTime.UtcNow);
+    private static EntityLookupRow Project(Domain.Entities.User user) => new(
+        new EntityLookupItem(
+            user.Id,
+            BuildDisplayName(user.FirstName, user.LastName, user.Username, user.Id),
+            user.Username,
+            IsActive: user.LockoutEnd is null || user.LockoutEnd <= DateTime.UtcNow),
+        // Non-nullable on User, so this is never null and a user row can never be platform-owned.
+        // Reported anyway rather than hardcoded to a constant, because what the registry checks is the
+        // row's REAL owner against the caller's tenant list -- "not platform-owned" is a weaker claim
+        // and would stop being true the moment this provider grew a second key.
+        user.TenantId);
 
     /// <summary>
     /// Never returns blank. Falls back through username before the id, unlike the staff/party

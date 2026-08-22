@@ -6,9 +6,10 @@ using Microsoft.Extensions.Logging;
 namespace Core.Application.Services;
 
 /// <summary>
-/// Enforces the target entity type's own read permission, then dispatches to whichever
-/// <see cref="IEntityLookupProvider"/> declares it handles the key. Scoped — resolves the full set
-/// of DI-registered providers fresh per request, same lifetime as the DbContexts they depend on.
+/// Enforces the target entity type's own read permission AND that permission's effective data scope,
+/// then dispatches to whichever <see cref="IEntityLookupProvider"/> declares it handles the key, and
+/// finally re-checks every row that comes back against the scope. Scoped — resolves the full set of
+/// DI-registered providers fresh per request, same lifetime as the DbContexts they depend on.
 ///
 /// Every early return here is a denial, not an empty page. See
 /// <see cref="IEntityLookupRegistry"/> for why that asymmetry with
@@ -19,57 +20,65 @@ public sealed class EntityLookupRegistry : IEntityLookupRegistry
     private readonly IEnumerable<IEntityLookupProvider> _providers;
     private readonly IEntityTypeRegistry _entityTypes;
     private readonly ICurrentUser _currentUser;
+    private readonly IDataScopeService _dataScope;
     private readonly ILogger<EntityLookupRegistry> _logger;
 
     public EntityLookupRegistry(
         IEnumerable<IEntityLookupProvider> providers,
         IEntityTypeRegistry entityTypes,
         ICurrentUser currentUser,
+        IDataScopeService dataScope,
         ILogger<EntityLookupRegistry> logger)
     {
         _providers = providers;
         _entityTypes = entityTypes;
         _currentUser = currentUser;
+        _dataScope = dataScope;
         _logger = logger;
     }
 
     public async Task<Result<PagedResult<EntityLookupItem>>> SearchAsync(
         EntityLookupRequest request, CancellationToken ct)
     {
-        // Registered, permitted, provider-backed -- the identical three gates ResolveAsync runs,
-        // shared through ResolveGates rather than duplicated, so the paged path and the single-row
-        // path cannot end up enforcing different things. The one behavioural change from the
+        // Registered, permitted, provider-backed, in-scope -- the identical four gates ResolveAsync
+        // runs, shared through ResolveGatesAsync rather than duplicated, so the paged path and the
+        // single-row path cannot end up enforcing different things. The one behavioural change from the
         // hand-inlined version this replaced: an unregistered key now reports
         // ErrorCodes.UnknownEntityType rather than the generic ErrorCodes.NotFound, so a caller can
         // tell "no such entity type in this deployment" from "no such row", which is precisely the
         // distinction ResolveAsync's contract turns on.
-        var (entityType, provider, failure) = ResolveGates(request.EntityTypeKey);
+        var (entityType, provider, scope, failure) = await ResolveGatesAsync(request.EntityTypeKey, ct);
         if (failure is not null)
         {
             return Result.Failure<PagedResult<EntityLookupItem>>(failure);
         }
 
-        // Tenant scoping and soft-delete filtering are NOT applied here. They are applied inside the
-        // provider, by the owning module's own repository, which is the only place that can get them
-        // right for that module's data. See IEntityLookupProvider.
-        var page = await provider!.SearchAsync(request with { EntityTypeKey = entityType!.Key }, ct);
-        return Result.Success(page);
+        // Tenant scoping and soft-delete filtering are ALSO applied inside the provider, by the owning
+        // module's own repository, which is the only place that can get the module's own filters right.
+        // The scope goes down with the request so a provider whose repository accepts a tenant list can
+        // narrow in SQL; the check below is what makes the guarantee independent of whether it did.
+        var page = await provider!.SearchAsync(request with { EntityTypeKey = entityType!.Key }, scope!, ct);
+
+        return Result.Success(
+            ApplyScopeToPage(page, scope!, entityType.Key, ScopePermissionFor(entityType)));
     }
 
     /// <summary>
     /// The single-row companion to <see cref="SearchAsync"/>, and deliberately built by REUSING its
-    /// first three gates verbatim through <see cref="ResolveGates"/> rather than by re-listing them
-    /// here. Two hand-written copies of a four-step authorization sequence is exactly how a
-    /// "display-only" path ends up one check short of the path it mirrors -- and the check it would
-    /// be short of is the permission one, because that is the one whose absence still returns
-    /// plausible-looking data.
+    /// gates verbatim through <see cref="ResolveGatesAsync"/> rather than by re-listing them here. Two
+    /// hand-written copies of an authorization sequence is exactly how a "display-only" path ends up
+    /// one check short of the path it mirrors -- and the check it would be short of is whichever one
+    /// still returns plausible-looking data when it is missing, which is true of both the permission
+    /// check and the scope check.
     ///
     /// <para>
-    /// The fourth gate is the provider's own repository, which applies the tenant and soft-delete
-    /// filters. A null from the provider therefore means deleted, soft-deleted, or another tenant's,
-    /// and this method reports all three as one <see cref="ErrorCodes.NotFound"/> -- see
-    /// <see cref="IEntityLookupRegistry.ResolveAsync"/> for why that merge is the one that has to
-    /// hold while the other reasons stay distinguishable.
+    /// The provider's own repository applies the tenant and soft-delete filters, and this method then
+    /// applies the caller's resolved scope to the row that came back. A null from the provider and a
+    /// row the scope rejects are reported as the SAME <see cref="ErrorCodes.NotFound"/> -- see
+    /// <see cref="IEntityLookupRegistry.ResolveAsync"/> for why that merge is the one that has to hold
+    /// while the other reasons stay distinguishable. If an out-of-scope row produced any other code,
+    /// this endpoint would answer "does id X exist in a tenant you cannot see?" for anyone holding the
+    /// target type's view permission.
     /// </para>
     /// </summary>
     public async Task<Result<EntityLookupItem>> ResolveAsync(
@@ -81,37 +90,112 @@ public sealed class EntityLookupRegistry : IEntityLookupRegistry
                 Error.Validation(ErrorCodes.Required, "A record id is required."));
         }
 
-        var (entityType, provider, failure) = ResolveGates(entityTypeKey);
+        var (entityType, provider, scope, failure) = await ResolveGatesAsync(entityTypeKey, ct);
         if (failure is not null)
         {
             return Result.Failure<EntityLookupItem>(failure);
         }
 
-        var item = await provider!.ResolveAsync(entityType!.Key, entityId, ct);
+        var row = await provider!.ResolveAsync(entityType!.Key, entityId, scope!, ct);
 
-        // Deleted, soft-deleted, and another tenant's row are ONE answer here, on purpose. The
-        // provider read through its own tenant-filtered repository, so it cannot tell them apart
-        // either -- and if it could, reporting the difference would let a caller test whether a
-        // given id exists in a tenant they cannot see.
-        return item is null
+        if (row is not null && !scope!.Permits(row.TenantId))
+        {
+            // Logged as a warning because this is the interesting case: the row EXISTS and the owning
+            // module's own filters let it through, and it is the caller's permission SCOPE that
+            // excludes it. On the three providers shipped today that means a platform-owned person row
+            // being asked for by a tenant admin -- either a real reference to a record that tenant
+            // should never have been able to pick, or a provider that failed to report its tenant.
+            _logger.LogWarning(
+                "Entity lookup resolve for {EntityTypeKey} dropped a row outside the caller's scope " +
+                "for permission {Permission}.",
+                entityType.Key, ScopePermissionFor(entityType));
+
+            row = null;
+        }
+
+        // Deleted, soft-deleted, another tenant's row, and a platform-owned row are ONE answer here,
+        // on purpose. The provider read through its own tenant-filtered repository, so it cannot tell
+        // the first three apart either -- and if the fourth were distinguishable, a caller could test
+        // whether a given id belongs to the platform rather than to them.
+        return row is null
             ? Result.Failure<EntityLookupItem>(Error.NotFound(
                 ErrorCodes.NotFound, $"No '{entityType.Key}' record was found for this reference."))
-            : Result.Success(item);
+            : Result.Success(row.Item);
     }
 
     /// <summary>
-    /// The registered / permitted / provider-backed sequence, in that order, shared by
-    /// <see cref="SearchAsync"/> and <see cref="ResolveAsync"/> so the two cannot drift apart.
-    /// Returns the resolved entity type and provider on success, or the <see cref="Error"/> that
-    /// denied it. Ordered cheapest-first, so a caller without the permission never causes the
-    /// provider set to be scanned, let alone a database read.
+    /// Drops every row the caller's scope does not permit, and leaves <c>TotalCount</c> alone.
+    ///
+    /// <para>
+    /// WHY THE COUNT IS NOT ADJUSTED. The true total is a database question -- how many in-scope rows
+    /// match this search -- and the only honest way to answer it is in the same query that produced the
+    /// page, which is inside the owning module's repository. A provider that can push
+    /// <see cref="EntityLookupScope.TenantIds"/> down gets an exact count for free and nothing is
+    /// dropped here at all. A provider that cannot leaves this count over-reporting by however many
+    /// out-of-scope rows its module's ambient filter admitted -- which, for the three providers shipped
+    /// today, is the number of PLATFORM-OWNED people rows in the deployment, normally zero.
+    /// </para>
+    ///
+    /// <para>
+    /// Over-reporting is the safe direction and under-reporting is not: a paginator that believes there
+    /// is one more page offers a page that comes back short, whereas one that believes there is one
+    /// fewer hides rows the caller is entitled to see. Subtracting the rows dropped from THIS page
+    /// would also make the total move as the caller pages, which is worse than being stably slightly
+    /// high.
+    /// </para>
     /// </summary>
-    private (EntityTypeItem? EntityType, IEntityLookupProvider? Provider, Error? Failure) ResolveGates(
-        string entityTypeKey)
+    private PagedResult<EntityLookupItem> ApplyScopeToPage(
+        PagedResult<EntityLookupRow> page,
+        EntityLookupScope scope,
+        string entityTypeKey,
+        string permission)
+    {
+        var permitted = new List<EntityLookupItem>(page.Items.Count);
+        var dropped = 0;
+
+        foreach (var row in page.Items)
+        {
+            if (scope.Permits(row.TenantId))
+            {
+                permitted.Add(row.Item);
+            }
+            else
+            {
+                dropped++;
+            }
+        }
+
+        if (dropped > 0)
+        {
+            // Worth a warning rather than a debug line: either the deployment really does hold
+            // platform-owned records of a tenant-facing type, which is a data-hygiene problem an
+            // operator should know about, or a provider is not reporting the tenant it read the row
+            // from, which is a bug that would otherwise present only as "the picker looks short".
+            _logger.LogWarning(
+                "Entity lookup for {EntityTypeKey} dropped {DroppedCount} of {PageCount} rows that " +
+                "fell outside the caller's scope for permission {Permission}.",
+                entityTypeKey, dropped, page.Items.Count, permission);
+        }
+
+        return new PagedResult<EntityLookupItem>(
+            permitted, page.TotalCount, page.PageNumber, page.PageSize);
+    }
+
+    /// <summary>
+    /// The registered / permitted / provider-backed / in-scope sequence, in that order, shared by
+    /// <see cref="SearchAsync"/> and <see cref="ResolveAsync"/> so the two cannot drift apart. Returns
+    /// the resolved entity type, provider and scope on success, or the <see cref="Error"/> that denied
+    /// it. Ordered cheapest-first, so a caller without the permission never causes the provider set to
+    /// be scanned, let alone a scope-grant lookup or a database read.
+    /// </summary>
+    private async Task<(EntityTypeItem? EntityType, IEntityLookupProvider? Provider,
+        EntityLookupScope? Scope, Error? Failure)> ResolveGatesAsync(
+        string entityTypeKey, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(entityTypeKey))
         {
-            return (null, null, Error.Validation(ErrorCodes.Required, "An entity type key is required."));
+            return (null, null, null,
+                Error.Validation(ErrorCodes.Required, "An entity type key is required."));
         }
 
         // 1. Registered? An unregistered key has no known permission resource, so there is no
@@ -119,7 +203,7 @@ public sealed class EntityLookupRegistry : IEntityLookupRegistry
         var entityType = _entityTypes.Get(entityTypeKey);
         if (entityType is null)
         {
-            return (null, null, Error.NotFound(
+            return (null, null, null, Error.NotFound(
                 ErrorCodes.UnknownEntityType, $"Entity type '{entityTypeKey}' is not registered."));
         }
 
@@ -127,7 +211,7 @@ public sealed class EntityLookupRegistry : IEntityLookupRegistry
         //    to the TARGET's permission, not to the calling module's. Someone who may administer
         //    custom fields does not thereby get to enumerate staff -- nor to read one staff member's
         //    name through a reference they happen to hold.
-        var permission = $"{entityType.PermissionResource}.view";
+        var permission = ScopePermissionFor(entityType);
         if (!_currentUser.HasPermission(permission))
         {
             // Logged, because a picker being denied is far more likely a mis-provisioned role than
@@ -136,13 +220,18 @@ public sealed class EntityLookupRegistry : IEntityLookupRegistry
                 "Entity lookup denied for {EntityTypeKey}: caller lacks {Permission}.",
                 entityType.Key, permission);
 
-            return (entityType, null, Error.Forbidden(
+            return (entityType, null, null, Error.Forbidden(
                 ErrorCodes.Forbidden, $"Permission '{permission}' is required."));
         }
 
         // 3. Backed by a live provider? In split-deployment mode the owning module may not be
         //    composed into this host at all. That is a dependency failure, not "no results" --
         //    reporting an empty page here would tell the admin their staff list is empty.
+        //
+        //    Checked BEFORE the scope, and the order is a cost decision, not a security one: resolving
+        //    a scope can hit the ScopeGrant table and the tenant hierarchy, and there is no reason to
+        //    pay for that when the module that owns the data is not even in this host. Nothing about
+        //    the scope check depends on the provider, so the two are freely orderable.
         var provider = Resolve(entityType.Key);
         if (provider is null)
         {
@@ -152,22 +241,146 @@ public sealed class EntityLookupRegistry : IEntityLookupRegistry
                 "registered a provider.",
                 entityType.Key, entityType.OwningModule);
 
-            return (entityType, null, Error.Problem(
+            return (entityType, null, null, Error.Problem(
                 ErrorCodes.ModuleDependencyUnavailable,
                 $"Lookup for '{entityType.Key}' is unavailable because the owning module " +
                 $"({entityType.OwningModule}) is not available."));
         }
 
-        return (entityType, provider, null);
+        // 4. In scope? Holding {resource}.view is not the same as holding it over every row of that
+        //    resource, and this is the gate the seam shipped without. Every list handler in Identity
+        //    resolves its scope through IDataScopeService before it queries; the picker did not, so an
+        //    admin narrowed to own_tenant saw their narrowed list on the screen and the ambient set --
+        //    which includes platform-owned rows -- through the dropdown.
+        var (scope, scopeFailure) = await ResolveScopeAsync(entityType, permission, ct);
+        if (scopeFailure is not null)
+        {
+            return (entityType, provider, null, scopeFailure);
+        }
+
+        return (entityType, provider, scope, null);
+    }
+
+    /// <summary>
+    /// Turns the caller's effective <see cref="DataScope"/> on the target type's view permission into
+    /// the row filter this seam can actually enforce -- or refuses.
+    ///
+    /// <para>HOW EACH SCOPE MAPS, and where the constraint lands:</para>
+    ///
+    /// <list type="bullet">
+    ///   <item><b><see cref="DataScope.Own"/> — REFUSED.</b> "Own" means <c>CreatedBy ==
+    ///         CurrentUserId</c>. Nothing on this seam can express that: no lookup provider's
+    ///         repository accepts a creator predicate, <see cref="EntityLookupRow"/> carries no
+    ///         creator, and for the record types a picker points AT — a person, an admin, a team — "the
+    ///         ones I created" is not even a coherent product question. The tempting fallback is to
+    ///         treat it as <see cref="DataScope.OwnTenant"/>, which would hand the caller the entire
+    ///         tenant: strictly WIDER than the scope they were granted, and precisely the widening this
+    ///         fix exists to remove. So it fails closed. An admin who genuinely needs to pick records
+    ///         needs a tenant-level scope on that permission, and refusing says so plainly instead of
+    ///         quietly over-serving.</item>
+    ///   <item><b><see cref="DataScope.OwnTenant"/></b> — the one tenant
+    ///         <see cref="IDataScopeService.GetAccessibleTenantIdsAsync"/> reports, platform rows
+    ///         excluded. Expressible as a predicate, so it is applied rather than refused.</item>
+    ///   <item><b><see cref="DataScope.Hierarchy"/></b> — that tenant plus its descendants, platform
+    ///         rows excluded. Note the ambient EF filter caps the caller at their own tenant regardless
+    ///         (it compares against a single <c>CurrentTenantId</c>), so in practice a hierarchy caller
+    ///         sees their own tenant here even though the predicate would allow children. That makes
+    ///         the picker NARROWER than the hierarchy list screen, never wider — a usability gap owned
+    ///         by the ambient filter, not a leak, and not one this seam may fix by widening.</item>
+    ///   <item><b><see cref="DataScope.ContextTenant"/></b> — drill-down, which
+    ///         <see cref="IDataScopeService"/> gives top priority and <c>CurrentUserService</c> gates
+    ///         behind <c>tenants.drill_down</c>. The drilled-into tenant and its descendants, platform
+    ///         rows EXCLUDED: an operator inside a tenant's context is looking at that tenant's
+    ///         records, and a platform-owned person is not one of them. Drill-down keeps working
+    ///         exactly as before for tenant-owned rows.</item>
+    ///   <item><b><see cref="DataScope.AllTenants"/></b> — splits on who holds it.
+    ///         <see cref="IDataScopeService.GetAccessibleTenantIdsAsync"/> returns null only for a
+    ///         principal with no home tenant, i.e. a platform admin: unrestricted, and platform rows
+    ///         VISIBLE, which is the half of the ruling that says platform records belong to platform
+    ///         admins. A tenant admin carrying an <c>all_tenants</c> override is capped by that same
+    ///         method to their own hierarchy and gets a tenant list, so platform rows stay hidden from
+    ///         them — a tenant admin can never see upward, whatever their override says.</item>
+    ///   <item><b>Anything that resolves to NO accessible tenant — REFUSED.</b> Reachable today via a
+    ///         permission-scope override or an ad-hoc grant that names a scope this deployment cannot
+    ///         satisfy. The alternative is an empty picker, and an empty picker is a false statement
+    ///         ("there are no staff members") rendered as a normal result. <c>EntityLookupScope</c>
+    ///         makes the zero-tenant state unrepresentable so this branch cannot be skipped by
+    ///         accident.</item>
+    /// </list>
+    /// </summary>
+    private async Task<(EntityLookupScope? Scope, Error? Failure)> ResolveScopeAsync(
+        EntityTypeItem entityType, string permission, CancellationToken ct)
+    {
+        // TWO CALLS, AND THE COST IS DELIBERATE. GetAccessibleTenantIdsAsync resolves the effective
+        // scope again internally, so asking for the scope name first means the permission row and any
+        // active ScopeGrant are looked up twice per lookup call. The alternative is to skip this call
+        // and infer the refusals from an empty tenant list -- which works today only because
+        // GetAccessibleTenantIdsAsync happens to have no `Own` case, and would silently start honouring
+        // a scope this seam cannot express the day someone adds one. Two extra reads on a picker call
+        // is a much better trade than a permission-widening that nothing would report.
+        var effectiveScope = await _dataScope.GetEffectiveScopeAsync(permission, ct);
+
+        // Checked explicitly rather than relying on GetAccessibleTenantIdsAsync collapsing "own" into
+        // an empty list through its default arm. That collapse is real today and would produce the same
+        // refusal, but it is incidental: the day someone adds an `Own` case to that switch, this seam
+        // would start honouring a scope it cannot express. An explicit refusal here does not depend on
+        // a switch statement in another class continuing to have a hole in it.
+        if (string.Equals(effectiveScope, DataScope.Own, StringComparison.Ordinal))
+        {
+            _logger.LogInformation(
+                "Entity lookup denied for {EntityTypeKey}: {Permission} is scoped to '{Scope}', which " +
+                "a record lookup cannot express.",
+                entityType.Key, permission, effectiveScope);
+
+            return (null, Error.Forbidden(
+                ErrorCodes.Forbidden,
+                $"Permission '{permission}' is granted at '{DataScope.Own}' scope, which cannot be " +
+                $"applied to a record lookup. A tenant-level scope is required to browse " +
+                $"'{entityType.Key}' records."));
+        }
+
+        var accessibleTenantIds = await _dataScope.GetAccessibleTenantIdsAsync(permission, ct);
+
+        // null means "no tenant restriction", which GetAccessibleTenantIdsAsync produces only for
+        // all_tenants held by a principal with no home tenant. That is the platform admin, and the only
+        // principal who may see platform-owned rows.
+        if (accessibleTenantIds is null)
+        {
+            return (EntityLookupScope.PlatformWide, null);
+        }
+
+        if (accessibleTenantIds.Count == 0)
+        {
+            _logger.LogInformation(
+                "Entity lookup denied for {EntityTypeKey}: {Permission} resolves to '{Scope}' with no " +
+                "accessible tenant.",
+                entityType.Key, permission, effectiveScope);
+
+            return (null, Error.Forbidden(
+                ErrorCodes.Forbidden,
+                $"Permission '{permission}' resolves to no accessible tenant, so no " +
+                $"'{entityType.Key}' records can be browsed."));
+        }
+
+        return (EntityLookupScope.ForTenants(accessibleTenantIds), null);
     }
 
     public IReadOnlyList<EntityTypeItem> GetAvailableTypes()
     {
         return _entityTypes.GetAll()
             .Where(t => Resolve(t.Key) is not null)
-            .Where(t => _currentUser.HasPermission($"{t.PermissionResource}.view"))
+            .Where(t => _currentUser.HasPermission(ScopePermissionFor(t)))
             .ToList();
     }
+
+    /// <summary>
+    /// The one place the permission code is built, so the permission that is CHECKED and the permission
+    /// whose SCOPE is resolved are the same string by construction. Two independent
+    /// <c>$"{resource}.view"</c> expressions would work today and diverge the first time a resource
+    /// needed a different verb.
+    /// </summary>
+    private static string ScopePermissionFor(EntityTypeItem entityType) =>
+        $"{entityType.PermissionResource}.view";
 
     private IEntityLookupProvider? Resolve(string entityTypeKey) =>
         _providers.FirstOrDefault(p =>

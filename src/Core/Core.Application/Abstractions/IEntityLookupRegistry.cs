@@ -30,6 +30,36 @@ namespace Core.Application.Abstractions;
 public sealed record EntityLookupItem(Guid Id, string DisplayName, string? Secondary, bool IsActive);
 
 /// <summary>
+/// What a provider hands back: the projection a picker will render, plus the ONE fact the registry
+/// needs in order to police it — which tenant owns the row.
+///
+/// <para>
+/// WHY THE TENANT ID TRAVELS SEPARATELY rather than being folded into
+/// <see cref="EntityLookupItem"/>. It is not part of the picker's contract and must never reach the
+/// wire: <c>EntityLookupItemResponse</c> is built from the <see cref="Item"/> alone, so a tenant id
+/// cannot leak into a dropdown by accident. It exists purely so
+/// <see cref="IEntityLookupRegistry"/> can apply <see cref="EntityLookupScope.Permits"/> centrally,
+/// once, for every provider that exists now and every one added later.
+/// </para>
+///
+/// <para>
+/// AND WHY IT IS A REQUIRED POSITIONAL PARAMETER. The author of the next provider cannot compile
+/// without deciding what to put here, which is the moment they have to think about tenancy. If they
+/// get it wrong in the lazy direction — null, or a tenant that is not the caller's — the registry
+/// drops the row and the picker looks broken. The only way to leak through this shape is to
+/// deliberately fabricate the caller's own tenant id onto a foreign row, which is not something anyone
+/// does by forgetting.
+/// </para>
+/// </summary>
+/// <param name="Item">The projection the caller will see. Never null.</param>
+/// <param name="TenantId">
+/// The tenant that owns this row, exactly as the owning module stores it. Null means platform-owned —
+/// which for a referenceable RECORD means "belongs to the platform", not "shared with everyone"; see
+/// <see cref="EntityLookupScope"/> for why those two readings of null must not be conflated.
+/// </param>
+public sealed record EntityLookupRow(EntityLookupItem Item, Guid? TenantId);
+
+/// <summary>
 /// A page request against one registered entity type.
 /// </summary>
 /// <param name="EntityTypeKey">A key registered in <see cref="IEntityTypeRegistry"/>, e.g. "hrms.staff-member".</param>
@@ -51,6 +81,25 @@ public sealed record EntityLookupRequest(string EntityTypeKey, string? Search, i
 /// type's own permission resource once, centrally, before it dispatches here — so a provider cannot
 /// forget to, and six pickers cannot each get it subtly different.
 ///
+/// <para>
+/// NOR DOES A PROVIDER GET THE FINAL SAY ON TENANCY. Every method receives the
+/// <see cref="EntityLookupScope"/> the registry resolved from the target type's view permission, and
+/// every row a provider returns is re-checked against that scope by the registry before the caller
+/// sees it. The two halves do different jobs and both are needed:
+/// </para>
+///
+/// <list type="number">
+///   <item><b>Push down where you can.</b> A provider whose repository accepts a tenant list should
+///         pass <see cref="EntityLookupScope.TenantIds"/> into it, so the page and the total count are
+///         computed in SQL over the right set. A provider whose repository takes no such parameter
+///         cannot, and should say so in a comment rather than leave a reader wondering.</item>
+///   <item><b>The registry enforces regardless.</b> Rows outside the scope are dropped centrally, so a
+///         provider that pushes nothing down is still SAFE — it is only less accurate about
+///         <c>TotalCount</c>, which can then over-report by the number of out-of-scope rows the
+///         module's own filters admitted. Over-reporting is the harmless direction: a paginator offers
+///         a page that comes back short, rather than hiding rows.</item>
+/// </list>
+///
 /// Registered per module as <c>AddScoped&lt;IEntityLookupProvider, XLookupProvider&gt;()</c>, the same
 /// discovery pattern as <see cref="IEntityExistenceChecker"/>.
 /// </summary>
@@ -63,7 +112,14 @@ public interface IEntityLookupProvider
     /// One page of selectable rows. Ordering must be stable across calls — an unstable order makes
     /// page 2 of a paged picker return rows the caller already saw on page 1.
     /// </summary>
-    Task<PagedResult<EntityLookupItem>> SearchAsync(EntityLookupRequest request, CancellationToken ct);
+    /// <param name="request">The page request, with the entity-type key already canonicalized.</param>
+    /// <param name="scope">
+    /// The tenant boundary the registry resolved for this caller. Push it into the repository if the
+    /// repository can take it; the registry re-applies it to every returned row either way.
+    /// </param>
+    /// <param name="ct">Cancellation.</param>
+    Task<PagedResult<EntityLookupRow>> SearchAsync(
+        EntityLookupRequest request, EntityLookupScope scope, CancellationToken ct);
 
     /// <summary>
     /// The single row behind an id a picker already stored, projected exactly as
@@ -84,8 +140,16 @@ public interface IEntityLookupProvider
     /// <see cref="IEntityLookupRegistry.ResolveAsync"/> for why that particular merge is the one that
     /// must survive, and which distinction is allowed to be visible.
     /// </para>
+    ///
+    /// <para>
+    /// A row returned here is still checked against <paramref name="scope"/> by the registry, and a row
+    /// outside it collapses into that same null-shaped answer. So an out-of-scope row — another
+    /// tenant's, or a platform-owned one — is indistinguishable from a deleted one on this path too,
+    /// which is exactly the property that stops this endpoint being used as an existence oracle.
+    /// </para>
     /// </summary>
-    Task<EntityLookupItem?> ResolveAsync(string entityTypeKey, Guid entityId, CancellationToken ct);
+    Task<EntityLookupRow?> ResolveAsync(
+        string entityTypeKey, Guid entityId, EntityLookupScope scope, CancellationToken ct);
 }
 
 /// <summary>
@@ -99,13 +163,24 @@ public interface IEntityLookupProvider
 /// <list type="number">
 ///   <item>the entity type must be registered in <see cref="IEntityTypeRegistry"/>;</item>
 ///   <item>the caller must hold <c>{PermissionResource}.view</c> for that entity type;</item>
+///   <item>the caller's EFFECTIVE SCOPE on that permission — resolved through
+///         <see cref="IDataScopeService"/>, honouring per-permission overrides, active
+///         <c>ScopeGrant</c>s and drill-down context — must be expressible as a row filter, or the
+///         call is refused;</item>
 ///   <item>the provider reads through the owning module's repository, so the ambient tenant filter
-///         and the soft-delete filter apply.</item>
+///         and the soft-delete filter apply;</item>
+///   <item>every row that comes back is re-checked against that scope, so a platform-owned record and
+///         another tenant's record are dropped even though the ambient filter would have admitted
+///         them.</item>
 /// </list>
 ///
 /// Which is exactly what the target's own list endpoint enforces, and therefore exactly as strict —
 /// no looser, and no stricter in a way that would make the picker disagree with the screen it
-/// mirrors.
+/// mirrors. Gate 3 is the one this seam shipped without: every list handler in Identity resolves its
+/// scope through <see cref="IDataScopeService"/>, so a picker that skipped it showed a narrowed admin
+/// the whole tenant. Gate 5 is the one the ambient filter cannot provide, because that filter
+/// deliberately admits <c>TenantId == null</c> so shared CONFIGURATION reaches every tenant — a rule
+/// that is right for an option set and wrong for a person.
 ///
 /// <para>
 /// DENY BY DEFAULT, and note how this differs from <see cref="IEntityExistenceRegistry"/>. That one
@@ -121,12 +196,13 @@ public interface IEntityLookupRegistry
     Task<Result<PagedResult<EntityLookupItem>>> SearchAsync(EntityLookupRequest request, CancellationToken ct);
 
     /// <summary>
-    /// Resolves ONE already-stored reference to the row it points at, through the identical four
-    /// gates <see cref="SearchAsync"/> runs: registered type, the target type's own
-    /// <c>{PermissionResource}.view</c>, a live provider, and the owning module's tenant- and
-    /// soft-delete-filtered repository. Nothing about this being a "display-only" read relaxes any of
-    /// them — a display name is data belonging to the target module, and the fact that the caller
-    /// already holds the id is not a permission.
+    /// Resolves ONE already-stored reference to the row it points at, through the identical gates
+    /// <see cref="SearchAsync"/> runs: registered type, the target type's own
+    /// <c>{PermissionResource}.view</c>, that permission's effective SCOPE, a live provider, the owning
+    /// module's tenant- and soft-delete-filtered repository, and a final scope check on the row itself.
+    /// Nothing about this being a "display-only" read relaxes any of them — a display name is data
+    /// belonging to the target module, and the fact that the caller already holds the id is not a
+    /// permission.
     ///
     /// <para>
     /// WHAT THE FAILURES DISTINGUISH, and why this differs from
@@ -140,16 +216,20 @@ public interface IEntityLookupRegistry
     ///   <item><see cref="ErrorCodes.UnknownEntityType"/> — the key is not registered. A deployment
     ///         or configuration fact about this installation, revealing nothing about any row.</item>
     ///   <item><see cref="ErrorCodes.Forbidden"/> — the caller lacks the target type's view
-    ///         permission. Self-knowable: it describes the caller's own role, not the target's
-    ///         existence, and the caller learns nothing they could not learn by reading their own
-    ///         permission set.</item>
+    ///         permission, OR holds it at a scope this seam cannot honour (<c>own</c>, or a scope that
+    ///         resolves to no accessible tenant at all). Self-knowable either way: both describe the
+    ///         caller's own grant, not the target's existence, and the caller learns nothing they could
+    ///         not learn by reading their own permission set. The two share one code deliberately —
+    ///         splitting them would say nothing a caller needs and everything an operator needs is in
+    ///         the log line and the message.</item>
     ///   <item><see cref="ErrorCodes.ModuleDependencyUnavailable"/> — no provider is composed into
     ///         this host. Again a deployment fact, and one an operator has to be able to see.</item>
-    ///   <item><see cref="ErrorCodes.NotFound"/> — THE MERGED ONE. Deleted, soft-deleted, and
-    ///         belonging to another tenant are one indistinguishable answer, exactly as
-    ///         <see cref="EntityReadDenialReason.NotFoundOrForeignTenant"/> already merges them.
-    ///         This is the merge that matters: splitting it is what would let a caller probe whether
-    ///         a given id exists in someone else's tenant.</item>
+    ///   <item><see cref="ErrorCodes.NotFound"/> — THE MERGED ONE. Deleted, soft-deleted, belonging to
+    ///         another tenant, and platform-owned-while-the-caller-is-a-tenant are one
+    ///         indistinguishable answer, exactly as
+    ///         <see cref="EntityReadDenialReason.NotFoundOrForeignTenant"/> already merges the first
+    ///         three. This is the merge that matters: splitting it is what would let a caller probe
+    ///         whether a given id exists in someone else's tenant — or in the platform's.</item>
     /// </list>
     ///
     /// <para>
@@ -167,6 +247,15 @@ public interface IEntityLookupRegistry
     /// The entity types that are actually selectable for the current caller right now: registered,
     /// backed by a live provider, and permitted. Lets a UI populate a "pick an entity type" control
     /// without probing each key and collecting a fistful of Forbidden results.
+    ///
+    /// <para>
+    /// SCOPE IS DELIBERATELY NOT CONSULTED HERE, so a caller whose <c>own</c>-scoped permission will be
+    /// refused by <see cref="SearchAsync"/> still sees the type listed. Two reasons. It discloses
+    /// nothing: this list is a function of the caller's own permission set and the deployment's
+    /// registered types, both of which they may read directly. And it stays synchronous — resolving a
+    /// scope per type means a scope-grant lookup per type on every page load, to buy a cosmetic
+    /// improvement to an error the search path already reports precisely.
+    /// </para>
     /// </summary>
     IReadOnlyList<EntityTypeItem> GetAvailableTypes();
 }
