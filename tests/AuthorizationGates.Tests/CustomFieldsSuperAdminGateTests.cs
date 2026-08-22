@@ -166,6 +166,37 @@ public sealed class CustomFieldsSuperAdminGateTests
         result.Error.Code.Should().NotBe(ErrorCodes.Forbidden);
     }
 
+    [Fact]
+    [AuthorizationRefusal(typeof(DiscardFieldVersionDraftCommandHandler),
+        "only a Super Admin may abandon a draft carrying every tenant's visibility rules")]
+    public async Task DiscardFieldVersionDraft_ShouldRefuse_WhenCallerIsNotSuperAdmin()
+    {
+        // The same authority the other two verbs of this lifecycle require, and for the same reason:
+        // a draft on a platform-owned field was cloned with rules belonging to tenants other than the
+        // caller, so discarding it throws away configuration the caller does not own.
+        var caller = FakeCurrentUser.Authenticated()
+            .ForTenant(TenantId)
+            .WithPermissions("custom-fields.view", "custom-fields.update", "custom-fields.delete");
+
+        var result = await BuildDiscardHandler(caller).Handle(
+            new DiscardFieldVersionDraftCommand(Guid.NewGuid().ToString()), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.Forbidden);
+    }
+
+    [Fact]
+    public async Task DiscardFieldVersionDraft_ShouldReachPastTheGate_ForASuperAdmin()
+    {
+        var caller = FakeCurrentUser.SuperAdmin().ForTenant(TenantId);
+
+        var result = await BuildDiscardHandler(caller).Handle(
+            new DiscardFieldVersionDraftCommand(Guid.NewGuid().ToString()), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().NotBe(ErrorCodes.Forbidden);
+    }
+
     // ── The Super Admin role is not a permission ────────────────────────────────
 
     [Fact]
@@ -246,5 +277,18 @@ public sealed class CustomFieldsSuperAdminGateTests
             _enc,
             caller,
             NullLogger<CreateFieldVersionDraftCommandHandler>.Instance,
+            _l);
+
+    private DiscardFieldVersionDraftCommandHandler BuildDiscardHandler(ICurrentUser caller) =>
+        new(
+            Substitute.For<ICustomFieldRepository>(),
+            Substitute.For<IFieldDefinitionRepository>(),
+            Substitute.For<IFieldVersionRepository>(),
+            Substitute.For<IFieldOptionRepository>(),
+            Substitute.For<IFieldVisibilityRuleRepository>(),
+            Substitute.For<ICustomFieldsUnitOfWork>(),
+            _enc,
+            caller,
+            NullLogger<DiscardFieldVersionDraftCommandHandler>.Instance,
             _l);
 }

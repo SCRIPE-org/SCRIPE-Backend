@@ -166,6 +166,103 @@ public class FieldVersionsController : ControllerBase
     }
 
     /// <summary>
+    /// Abandon the field's Draft version, freeing the field for a new one.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Closes the dead end the other two routes created between them. A draft cannot be edited —
+    /// nothing writes to a non-published version — and only one may exist per field, so before this
+    /// route the first draft an admin created blocked every future draft of that field permanently,
+    /// while the create route's own refusal told them to "publish or discard it first".
+    /// </para>
+    /// <para>
+    /// The draft is ARCHIVED, not deleted, and its version number is not reused: the next draft mints a
+    /// higher one, so a gap in the chain is the trace of a discard. Its cloned options and visibility
+    /// rules are retained against the archived version and are never enforced, because rule loading
+    /// resolves the Published version only.
+    /// </para>
+    /// <para>
+    /// Refuses with 404 when there is no draft. Deliberately not idempotent-by-silence: "there was
+    /// nothing to discard" and "your draft is gone" are different answers, and an admin who believes
+    /// they have a draft needs to be told they do not.
+    /// </para>
+    /// </remarks>
+    [HttpPost("{customFieldId}/discard-draft")]
+    [PermissionRequired("custom-fields.publish")]
+    [ProducesResponseType(typeof(DiscardFieldVersionDraftResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> DiscardFieldVersionDraft(
+        string customFieldId,
+        CancellationToken ct = default)
+    {
+        if (!IsWellFormedId(customFieldId))
+        {
+            return InvalidIdResult();
+        }
+
+        var result = await _mediator.Send(new DiscardFieldVersionDraftCommand(customFieldId), ct);
+
+        return result.IsSuccess
+            ? Ok(ToResponse(result.Value))
+            : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
+    /// The field's version chain, newest first, with every status including Archived.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The read the lifecycle was missing. Both write routes above refuse on conditions a caller could
+    /// not previously observe — "a draft already exists", "there is no draft to publish" — and this is
+    /// how a client learns which of them will happen. <c>hasDraft</c> and <c>publishedVersionNumber</c>
+    /// are computed with the same predicates the two handlers use, so they cannot disagree with what a
+    /// subsequent call decides.
+    /// </para>
+    /// <para>
+    /// <c>ruleCount</c> is counted across ALL tenants, the same way the publish handler counts when
+    /// deciding whether to refuse. Comparing the draft's count against the published version's is how a
+    /// caller predicts the rule-loss refusal before triggering it.
+    /// </para>
+    /// <para>
+    /// Requires only <c>custom-fields.view</c>, unlike the write routes: reading a version chain
+    /// discloses version numbers, statuses, dates and two counts, none of which is a schema detail or a
+    /// tenant's data. The per-type configuration blob is deliberately not returned.
+    /// </para>
+    /// <para>
+    /// Answers 200 with an empty list for a field that has no definition twin. That is an empty chain,
+    /// not a missing resource — the create route refuses the same condition with a 409 because it is
+    /// being asked to extend a chain, which a read is not.
+    /// </para>
+    /// </remarks>
+    [HttpGet("{customFieldId}")]
+    [PermissionRequired("custom-fields.view")]
+    [ProducesResponseType(typeof(FieldVersionsResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetFieldVersions(
+        string customFieldId,
+        CancellationToken ct = default)
+    {
+        if (!IsWellFormedId(customFieldId))
+        {
+            return InvalidIdResult();
+        }
+
+        var result = await _mediator.Send(new GetFieldVersionsQuery(customFieldId), ct);
+
+        // Returned as-is, with no response record of its own: unlike the two command results, this
+        // handler already encrypts every id it emits, so there is nothing left for the boundary to
+        // translate. A mirror record here would exist only to be copied field for field.
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
     /// TryDecrypt, not Decrypt, and the decrypted value is deliberately discarded: the handler
     /// decrypts the id itself and refuses on its own if this passes, so all this decides is whether a
     /// malformed path segment answers 400 (an unusable request) rather than the handler's 404 (a
@@ -195,6 +292,12 @@ public class FieldVersionsController : ControllerBase
         result.OptionsCopied,
         result.RulesCopied,
         result.TenantsWithRules);
+
+    private DiscardFieldVersionDraftResponse ToResponse(DiscardFieldVersionDraftResult result) => new(
+        _idEncryption.Encrypt(result.DiscardedVersionId),
+        result.VersionNumber,
+        result.OptionsRetained,
+        result.RulesRetained);
 
     private PublishFieldVersionResponse ToResponse(PublishFieldVersionResult result) => new(
         _idEncryption.Encrypt(result.PublishedVersionId),
@@ -243,3 +346,25 @@ public sealed record PublishFieldVersionResponse(
     int VersionNumber,
     string? DeprecatedVersionId,
     int RulesOnPublishedVersion);
+
+/// <summary>
+/// The outcome of a discard. Mirrors <see cref="DiscardFieldVersionDraftResult"/> with the version id
+/// encrypted, for the same reason as the two records above.
+/// </summary>
+/// <param name="DiscardedVersionId">Encrypted id of the version now Archived.</param>
+/// <param name="VersionNumber">
+/// The number it held. Reported because it is NOT freed for reuse — the next draft mints a higher one,
+/// so this is the number that will be missing from the chain.
+/// </param>
+/// <param name="OptionsRetained">
+/// Options left attached to the archived version. Retained, not deleted, and never enforced.
+/// </param>
+/// <param name="RulesRetained">
+/// Visibility rules left attached, counted across all tenants — a platform-owned field's draft holds
+/// rules authored by tenants other than the caller, and this is what was abandoned with it.
+/// </param>
+public sealed record DiscardFieldVersionDraftResponse(
+    string DiscardedVersionId,
+    int VersionNumber,
+    int OptionsRetained,
+    int RulesRetained);
