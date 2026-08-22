@@ -184,6 +184,24 @@ public class OrganizationTeamLookupProviderTests
             Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
     }
 
+    /// <summary>
+    /// The case-insensitive half of the guard above. <c>EntityLookupRegistry</c> picks the provider with
+    /// <c>StringComparer.OrdinalIgnoreCase</c> and then passes the caller's string through unchanged, so
+    /// a differently-cased key arrives here rather than being turned away upstream. An <c>Ordinal</c>
+    /// comparison would fall into the guard and answer with an empty page — indistinguishable, to the
+    /// caller, from a tenant that has no teams.
+    /// </summary>
+    [Fact]
+    public async Task It_matches_its_key_without_regard_to_case()
+    {
+        Paged(MakeTeam());
+
+        var page = await Provider().SearchAsync(
+            new EntityLookupRequest("ORGANIZATION.TEAM", null, 1, 20), TenantScope, default);
+
+        page.Items.Should().ContainSingle();
+    }
+
     // ── What the projection may and may not carry ─────────────────────────────────────────────
 
     [Fact]
@@ -303,6 +321,24 @@ public class OrganizationTeamLookupProviderTests
 
         row.Should().BeNull();
         await _teams.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>
+    /// The by-id path's own case-insensitivity, asserted separately from the search path's: the two are
+    /// separate expressions over differently-named parameters, so one can be tightened without the
+    /// other. On this path the consequence is worse than an empty page — a stored reference would stop
+    /// rendering its team's name and start rendering as a missing record.
+    /// </summary>
+    [Fact]
+    public async Task Resolve_matches_its_key_without_regard_to_case()
+    {
+        var team = MakeTeam();
+        _teams.GetByIdAsync(team.Id, Arg.Any<CancellationToken>()).Returns(team);
+
+        var row = await Provider().ResolveAsync("ORGANIZATION.TEAM", team.Id, TenantScope, default);
+
+        row.Should().NotBeNull();
+        row!.Item.DisplayName.Should().Be("Under 17 Squad");
     }
 
     // ── Through the real registry ────────────────────────────────────────────────────────────

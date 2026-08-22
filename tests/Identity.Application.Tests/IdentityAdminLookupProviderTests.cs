@@ -283,6 +283,26 @@ public class IdentityAdminLookupProviderTests
             Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
     }
 
+    /// <summary>
+    /// The case-insensitive half of the guard above, and it is not belt and braces.
+    /// <c>EntityLookupRegistry</c> selects a provider with <c>StringComparer.OrdinalIgnoreCase</c> and
+    /// then dispatches the caller's string VERBATIM, so a differently-cased key really does arrive here.
+    /// An <c>Ordinal</c> comparison would therefore not reject it loudly — it would fall into the guard
+    /// and return an empty page, which reads to the caller as "this tenant has no admins" rather than as
+    /// a refused key. Silent and shaped exactly like real data, which is the worst failure mode a picker
+    /// has, so it is pinned rather than left to the comparison's spelling.
+    /// </summary>
+    [Fact]
+    public async Task It_matches_its_key_without_regard_to_case()
+    {
+        Paged(MakeAdmin());
+
+        var page = await Provider().SearchAsync(
+            new EntityLookupRequest("IDENTITY.ADMIN", null, 1, 20), TenantScope, default);
+
+        page.Items.Should().ContainSingle();
+    }
+
     // ── What the projection may and may not carry ─────────────────────────────────────────────
 
     [Fact]
@@ -460,6 +480,24 @@ public class IdentityAdminLookupProviderTests
 
         row.Should().BeNull();
         await _admins.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>
+    /// The by-id path's own case-insensitivity, asserted separately from the search path's because the
+    /// two comparisons are two separate expressions over two differently-named parameters — one of them
+    /// can be tightened to <c>Ordinal</c> without touching the other. Here the failure is worse than an
+    /// empty page: a stored reference would stop rendering its label and start rendering as missing.
+    /// </summary>
+    [Fact]
+    public async Task Resolve_matches_its_key_without_regard_to_case()
+    {
+        var admin = MakeAdmin();
+        _admins.GetByIdAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
+
+        var row = await Provider().ResolveAsync("IDENTITY.ADMIN", admin.Id, TenantScope, default);
+
+        row.Should().NotBeNull();
+        row!.Item.DisplayName.Should().Be("Sara Nabil");
     }
 
     // ── Through the real registry: the properties neither half owns alone ────────────────────
