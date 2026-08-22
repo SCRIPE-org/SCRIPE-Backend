@@ -2,7 +2,7 @@ using Core.Application.Abstractions;
 using FluentAssertions;
 using TestCommon.Authorization;
 
-namespace API.IntegrationTests.Authorization;
+namespace AuthorizationGates.Tests;
 
 /// <summary>
 /// Pins the properties that make <see cref="FakeCurrentUser"/> worth having. The thirteen fakes

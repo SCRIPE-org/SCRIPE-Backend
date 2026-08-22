@@ -103,7 +103,15 @@ public sealed class CustomFieldReferenceTargetOwnershipDriftTests
     private static ICurrentUser PermittedUser()
     {
         var user = Substitute.For<ICurrentUser>();
-        user.HasPermission(Arg.Any<string>()).Returns(true);
+
+        // Named permissions, not Arg.Any. A blanket permit is the shape the P-7 authorization
+        // harness exists to remove: it answers true to a permission the handler never asks for,
+        // so a gate rewritten to check the wrong permission string would still pass here. These
+        // are the two the definition write paths actually consult, matching the sibling
+        // drift-test files (CustomFieldOptionsOwnershipDriftTests,
+        // CustomFieldValidatorOwnershipDriftTests) exactly.
+        user.HasPermission("custom-fields.update").Returns(true);
+        user.HasPermission("custom-fields.delete").Returns(true);
         return user;
     }
 

@@ -1,0 +1,51 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Authorization refusal coverage, and the gate that keeps it complete.
+
+    This is a SEPARATE project from API.IntegrationTests on purpose, and the reason is the whole
+    point of the gate. `scripe test backend` drops the entire API.IntegrationTests assembly (via a
+    FullyQualifiedName exclusion on that assembly name) whenever the live infrastructure the
+    DB-backed suites need is not reachable. That exclusion is all-or-nothing by assembly name, not
+    by trait. Every authorization refusal test shipped so far lived in that assembly, so under the
+    project's own test command they were silently not running: a completeness gate placed there
+    would have reported nothing on the runs that matter.
+
+    Nothing here touches a database, a broker or an HTTP host. Every test drives a handler or a
+    controller directly with substitutes, so this project has no infrastructure-dependent packages
+    and is safe to run everywhere, which is exactly why the gate belongs here.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>AuthorizationGates.Tests</RootNamespace>
+    <AssemblyName>AuthorizationGates.Tests</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="6.0.4" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+    <PackageReference Include="FluentAssertions" Version="7.*" />
+    <PackageReference Include="NSubstitute" Version="5.*" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!--
+      The API host, for two reasons: its controllers are half the authorization surface, and its
+      reference closure is the only place a single assembly can see every module's handlers at
+      once. The gate walks that closure rather than a hand-written module list, so a new module
+      enters the surface as soon as the host depends on it.
+    -->
+    <ProjectReference Include="..\..\src\Host\API\API.csproj" />
+    <ProjectReference Include="..\TestCommon\TestCommon.csproj" />
+  </ItemGroup>
+
+</Project>

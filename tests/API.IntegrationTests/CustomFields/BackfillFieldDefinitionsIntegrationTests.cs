@@ -14,6 +14,7 @@ using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using TestCommon.Authorization;
 
 namespace API.IntegrationTests.CustomFields;
 
@@ -181,7 +182,15 @@ public sealed class BackfillFieldDefinitionsIntegrationTests : BaseIntegrationTe
     private async Task<BackfillFieldDefinitionsResult> RunBackfillAsync()
     {
         await using var context = CreateCustomFieldsContext(null);
-        var currentUser = new TestSuperAdminCurrentUser();
+
+        // The shared harness caller, not a local one. This suite used to construct its own
+        // ICurrentUser whose HasPermission and CanAccessTenant answered true to everything --
+        // which defeated the harness in the one place the harness matters most, an ops command
+        // that rewrites stored data for every tenant at once. Neither blanket answer was ever
+        // needed: the handler's only authorization question is IsSuperAdmin, and the DbContext's
+        // tenant filter reads only TenantId. The permissiveness bought nothing and would have
+        // masked any future permission check added to this command.
+        var currentUser = FakeCurrentUser.SuperAdmin();
 
         var handler = new BackfillFieldDefinitionsCommandHandler(
             new CustomFieldRepository(context),
@@ -245,33 +254,11 @@ public sealed class BackfillFieldDefinitionsIntegrationTests : BaseIntegrationTe
         return new PostgreSqlCustomFieldsDbContext(
             options,
             new DatabaseOptions { Provider = "PostgreSql", ConnectionString = Factory.ConnectionString },
-            new TestSuperAdminCurrentUser(tenantId));
-    }
-
-    private sealed class TestSuperAdminCurrentUser(Guid? tenantId = null) : ICurrentUser
-    {
-        public Guid? Id { get; } = Guid.Parse("99999999-9999-9999-9999-999999999999");
-        public string? Username => "backfill-integration-test";
-        public bool IsAuthenticated => true;
-        public bool IsAdmin => true;
-        public bool IsSuperAdmin => true;
-        public bool IsSystemProtectedAdmin => false;
-        public Guid? TenantId => tenantId;
-        public Guid? ClaimTenantId => tenantId;
-        public string? TenantHierarchyPath => null;
-        public bool IncludeChildTenants => false;
-        public Guid? ContextTenantId => null;
-        public IEnumerable<string> Roles => Array.Empty<string>();
-        public IEnumerable<string> Permissions => Array.Empty<string>();
-        public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } = new Dictionary<string, List<string>>();
-        public IReadOnlyDictionary<string, string> PermissionScopes { get; } = new Dictionary<string, string>();
-        public string? IpAddress => null;
-        public string? UserAgent => null;
-        public bool HasPermission(string permission) => true;
-        public bool HasPermissionForTenant(string permission, Guid? targetTenantId) => true;
-        public bool CanAccessTenant(Guid? targetTenantId) => true;
-        public bool HasRole(string role) => false;
-        public string? GetClaim(string claimType) => null;
+            // BaseDbContext's global tenant filter reads exactly one thing off the caller --
+            // TenantId (CurrentTenantId) -- so a Super Admin scoped to this tenant reproduces the
+            // previous local double's behaviour here precisely, minus the blanket permission
+            // answers it also carried.
+            FakeCurrentUser.SuperAdmin().ForTenant(tenantId));
     }
 
     private sealed class PassthroughLocalizer : ILocalizer

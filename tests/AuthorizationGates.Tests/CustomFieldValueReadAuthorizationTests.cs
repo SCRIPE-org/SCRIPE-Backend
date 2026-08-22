@@ -15,7 +15,7 @@ using Microsoft.Extensions.Options;
 using NSubstitute;
 using TestCommon.Authorization;
 
-namespace API.IntegrationTests.Authorization;
+namespace AuthorizationGates.Tests;
 
 /// <summary>
 /// Proves the three refusals guarding a custom-field value read: the caller must hold the owning
@@ -66,6 +66,8 @@ public sealed class CustomFieldValueReadAuthorizationTests
     // ── The permission gate ─────────────────────────────────────────────────────
 
     [Fact]
+    [AuthorizationRefusal(typeof(GetEntityCustomFieldValuesQueryHandler),
+        "the owning entity type's \"{resource}.view\" permission gates every custom-field value read")]
     public async Task Read_ShouldRefuse_WhenCallerHoldsNoPermissionAtAll()
     {
         var caller = FakeCurrentUser.Authenticated().ForTenant(TenantA);

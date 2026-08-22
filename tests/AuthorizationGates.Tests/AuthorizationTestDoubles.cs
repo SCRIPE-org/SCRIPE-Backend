@@ -1,7 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Localization;
 
-namespace API.IntegrationTests.Authorization;
+namespace AuthorizationGates.Tests;
 
 /// <summary>
 /// Returns each key unchanged. These tests assert on <c>Error.Code</c>, never on message text,

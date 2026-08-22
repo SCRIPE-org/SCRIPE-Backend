@@ -11,7 +11,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using TestCommon.Authorization;
 
-namespace API.IntegrationTests.Authorization;
+namespace AuthorizationGates.Tests;
 
 /// <summary>
 /// Proves the four Super-Admin-only Custom Fields operations refuse a caller who is not a Super
@@ -46,6 +46,8 @@ public sealed class CustomFieldsSuperAdminGateTests
     // ── Type change ─────────────────────────────────────────────────────────────
 
     [Fact]
+    [AuthorizationRefusal(typeof(ChangeFieldTypeCommandHandler),
+        "only a Super Admin may rewrite a field's stored value type across every tenant")]
     public async Task ChangeFieldType_ShouldRefuse_WhenCallerIsNotSuperAdmin()
     {
         // Deliberately over-endowed short of the one thing that matters: this caller holds every
@@ -79,6 +81,8 @@ public sealed class CustomFieldsSuperAdminGateTests
     }
 
     [Fact]
+    [AuthorizationRefusal(typeof(RollbackFieldTypeChangeCommandHandler),
+        "only a Super Admin may restore stored values from a pre-type-change snapshot")]
     public async Task RollbackFieldTypeChange_ShouldRefuse_WhenCallerIsNotSuperAdmin()
     {
         var caller = FakeCurrentUser.Authenticated()
@@ -107,6 +111,8 @@ public sealed class CustomFieldsSuperAdminGateTests
     // ── Field versions ──────────────────────────────────────────────────────────
 
     [Fact]
+    [AuthorizationRefusal(typeof(PublishFieldVersionCommandHandler),
+        "only a Super Admin may publish a field version to every tenant reading that field")]
     public async Task PublishFieldVersion_ShouldRefuse_WhenCallerIsNotSuperAdmin()
     {
         var caller = FakeCurrentUser.Authenticated()
@@ -133,6 +139,8 @@ public sealed class CustomFieldsSuperAdminGateTests
     }
 
     [Fact]
+    [AuthorizationRefusal(typeof(CreateFieldVersionDraftCommandHandler),
+        "only a Super Admin may open a new draft version of a field definition")]
     public async Task CreateFieldVersionDraft_ShouldRefuse_WhenCallerIsNotSuperAdmin()
     {
         var caller = FakeCurrentUser.Authenticated()
