@@ -65,17 +65,27 @@ namespace CustomFields.Application.ValueTypes;
 /// </para>
 ///
 /// <para>
-/// WHAT A READ RETURNS WHEN THE TARGET IS GONE. Nothing propagates a delete into these columns: the
-/// outbox exists, but neither the publish nor the subscribe half is built, and there is no cross-module
-/// FK to cascade (there cannot be one). So a stored reference can outlive its target, and
-/// <see cref="Project"/> is written for that case as the normal case, not the exceptional one. It
-/// returns the reference itself — target type plus encrypted id — and NEVER null, because null is what
-/// "this field was never filled in" looks like, and an operator staring at a blank cell has to be able
-/// to tell those apart. The name is then resolved separately, and the resolve reports four
-/// distinguishable outcomes (resolved / gone / not permitted / type unknown) with exactly one merge
-/// preserved: gone and another-tenant's stay indistinguishable. See
-/// <see cref="IEntityLookupRegistry.ResolveAsync"/> for why that is the right line, and why it does
-/// not contradict <see cref="IEntityReadAuthorizer.CanReadAsync"/>'s flat false.
+/// WHAT A READ RETURNS WHEN THE TARGET IS GONE. A delete on the target row raises an
+/// <c>EntityDeletedEvent</c> (today from the <c>User</c>, <c>Admin</c>, <c>StaffMember</c> and
+/// <c>PartyPerson</c> delete handlers), swept into the outbox in the same transaction as the delete.
+/// <c>EntityDeletedEventHandler</c> subscribes to it and, via
+/// <c>IEntityReferenceCleanupService</c>, nulls both <c>ValueTargetEntityTypeKey</c> and
+/// <c>ValueTargetEntityId</c> on every value that pointed at the deleted row — so most references are
+/// cleared before anyone reads them. But the clear runs asynchronously off the outbox, and not every
+/// entity type's delete path publishes yet, so a stored reference can still outlive its target for a
+/// window, or indefinitely for a type that never publishes; there is also no cross-module FK to
+/// cascade (there cannot be one). That is why the read side still has to cope with a dangling
+/// reference rather than assume the cleanup already ran: <see cref="Project"/> is written for that
+/// case as the normal case, not the exceptional one. It returns the reference itself — target type
+/// plus encrypted id — and NEVER null, because null is what "this field was never filled in" looks
+/// like, and an operator staring at a blank cell has to be able to tell those apart. The name is then
+/// resolved separately, and the resolve reports four distinguishable outcomes (resolved / gone / not
+/// permitted / type unknown) with exactly one merge preserved: gone and another-tenant's stay
+/// indistinguishable. See <see cref="IEntityLookupRegistry.ResolveAsync"/> for why that is the right
+/// line, and why it does not contradict <see cref="IEntityReadAuthorizer.CanReadAsync"/>'s flat
+/// false. One real gap remains: if CustomFields ever ran as its own deployed service, this
+/// in-process domain event would not cross the process boundary, and an <c>IIntegrationEvent</c>
+/// counterpart would be needed alongside it.
 /// </para>
 ///
 /// <para>

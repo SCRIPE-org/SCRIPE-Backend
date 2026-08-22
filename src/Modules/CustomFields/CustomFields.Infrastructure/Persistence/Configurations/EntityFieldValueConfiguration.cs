@@ -48,13 +48,13 @@ public sealed class EntityFieldValueConfiguration : IEntityTypeConfiguration<Ent
         builder.Property(v => v.ValueTargetEntityTypeKey).HasMaxLength(100);
 
         // Indexed as a PAIR, not individually, and non-unique. This is the "what still points at
-        // this record" query -- the one a delete-event subscriber would need in order to find and
-        // clear dangling references once outbox publish/subscribe exists (see
-        // EntityReferenceValueTypeHandler's own doc comment: that half is not built). A single-column
-        // index on the key alone would be near-useless (a handful of distinct values across the whole
-        // table); the id alone cannot be looked up without its type, because two modules may legally
-        // mint the same Guid. Column order puts the key first so the index also serves
-        // "every reference to anything of this type".
+        // this record" query -- the one EntityReferenceCleanupService runs (via
+        // EntityDeletedEventHandler) to find and clear dangling references when a target row is
+        // deleted (see EntityReferenceValueTypeHandler's own doc comment for the full mechanism). A
+        // single-column index on the key alone would be near-useless (a handful of distinct values
+        // across the whole table); the id alone cannot be looked up without its type, because two
+        // modules may legally mint the same Guid. Column order puts the key first so the index also
+        // serves "every reference to anything of this type".
         builder.HasIndex(v => new { v.ValueTargetEntityTypeKey, v.ValueTargetEntityId });
 
         builder.Property(v => v.ConcurrencyStamp).IsConcurrencyToken();

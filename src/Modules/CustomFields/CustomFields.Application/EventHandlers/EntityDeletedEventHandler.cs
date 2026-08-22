@@ -10,8 +10,8 @@ namespace CustomFields.Application.EventHandlers;
 /// rows deleted, clear the <c>EntityReference</c>/<c>UserReference</c> values that pointed at it.
 ///
 /// <para>
-/// This is the subscriber that <c>EntityReferenceValueTypeHandler</c>'s doc comment describes as
-/// missing ("the outbox exists, but neither the publish nor the subscribe half is built"). The read
+/// This is the subscriber that <c>EntityReferenceValueTypeHandler</c>'s doc comment describes in
+/// full, under "WHAT A READ RETURNS WHEN THE TARGET IS GONE". The read
 /// side does not change and must not: <c>Project</c> still returns a populated reference rather than
 /// null, and <c>IEntityLookupRegistry.ResolveAsync</c> still reports a vanished target as NotFound
 /// distinguishably from a Forbidden. Those exist for the window BEFORE this handler runs, and for
