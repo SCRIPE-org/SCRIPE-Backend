@@ -175,6 +175,29 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 PlatformOnly: true
             ),
 
+            // The field-version lifecycle (P-10): mint a draft of a definition's live schema, then
+            // publish it. ONE permission covering both halves, not two -- a draft exists only to be
+            // published and a publish needs a draft, so "may draft but not publish" and its inverse
+            // are grants with no meaning. Deliberately NOT a reuse of custom-fields.update: that is
+            // tenant-grantable and held by any admin who renames a label, while publishing a version
+            // republishes a schema across every tenant and can turn off visibility-rule enforcement
+            // for all of them. PlatformOnly for the same reason the ops permissions are -- both
+            // handlers require a true Super Admin and re-check it themselves, and PlatformOnly is what
+            // stops the attribute from being the more permissive of the two (it is refused at grant
+            // time for a tenant-scoped role, and refused again at request time for any caller carrying
+            // a tenantId claim).
+            new(
+                Resource: "custom-fields",
+                Action: "publish",
+                DescriptionEn: "Manage a custom field's schema versions: create a draft copy of the currently published version, and publish that draft (deprecating the version it supersedes). Refuses any publish that would drop visibility-rule enforcement. SuperAdmin-only; re-checked server-side regardless of this permission.",
+                DescriptionAr: "إدارة إصدارات مخطط الحقل المخصص: إنشاء نسخة مسودة من الإصدار المنشور حالياً، ونشر تلك المسودة (مع إيقاف الإصدار الذي تحل مكانه). يُرفض أي نشر يؤدي إلى إلغاء تطبيق قواعد الإظهار. للمشرف الخارق فقط، ويُعاد التحقق من جهة الخادم بغض النظر عن هذا الإذن.",
+                NameEn: "Publish CustomField Versions",
+                NameAr: "نشر إصدارات الحقل المخصص",
+                Category: "CustomFields Management",
+                RequiredModule: "CustomFields",
+                PlatformOnly: true
+            ),
+
             // ── Field Group Management (Wave 5 row 5.2) ──
             new(
                 Resource: "custom-field-groups",
