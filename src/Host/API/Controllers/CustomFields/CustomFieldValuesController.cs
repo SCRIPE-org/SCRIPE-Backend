@@ -89,6 +89,32 @@ public class CustomFieldValuesController : ControllerBase
     }
 
     /// <summary>
+    /// Exports every accessible owner record's stored custom-field values for one entity type as an
+    /// XLSX workbook (Wave 6 row 6.4's completion) — the data-shaped sibling of
+    /// CustomFieldsController's definitions export.
+    ///
+    /// <para>
+    /// Which owner records may be named comes from the same scoped, tenant-filtered enumeration a
+    /// picker for this entity type would use, not from anything the caller supplies — there is no
+    /// owner-id list to pass in. Fields the caller is restricted from seeing are omitted from every
+    /// row, applied in the handler for the same reason the definitions export does it: no file
+    /// response in this product gets field-level security from the response-projection middleware.
+    /// </para>
+    /// </summary>
+    [HttpGet("{entityTypeKey}/export")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> ExportValues(string entityTypeKey, CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(new ExportCustomFieldValuesQuery(entityTypeKey), ct);
+
+        return result.IsSuccess
+            ? File(result.Value.Data, result.Value.ContentType, result.Value.FileName)
+            : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
     /// Full-replace save of one owner record's custom-field values.
     /// </summary>
     [HttpPut("{entityTypeKey}/{ownerId}")]

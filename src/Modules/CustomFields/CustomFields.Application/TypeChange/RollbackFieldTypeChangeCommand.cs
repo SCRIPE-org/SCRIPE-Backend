@@ -173,7 +173,8 @@ public sealed class RollbackFieldTypeChangeCommandHandler
     }
 
     /// <summary>
-    /// Moves the field's declared type back to whatever the snapshotted version says it was.
+    /// Moves the field's declared type back to what it was recorded as being before the forward
+    /// change.
     ///
     /// <para>
     /// Refuses when the run's snapshots name more than one field definition. One run changes one
@@ -196,23 +197,34 @@ public sealed class RollbackFieldTypeChangeCommandHandler
 
         var fieldId = definitionIds[0];
 
-        // The prior FieldVersionId every snapshot carries points at the version that was current before
-        // the change, and that version still holds the original ValueType -- the change command updated
-        // the version in place, so re-reading it would show the NEW type. So the source of truth for
-        // "what was it before" is the version row only if it was untouched, which it was not.
-        //
-        // Instead the type is recovered from which value column the prior state actually populated.
-        // That is the only record of the old type that the conversion could not have overwritten.
-        var sample = snapshots
+        // NOT the FieldVersionId route: every snapshot's prior FieldVersionId points at the version
+        // that was current before the change, but the change command updates that same version row
+        // in place, so re-reading it now would show the NEW type, not the old one. The version is not
+        // a usable source of truth here because it was never left untouched.
+        var priors = snapshots
             .Select(s => FieldValuePriorState.Deserialize(s.PriorStateJson))
-            .FirstOrDefault(p => p is not null && InferType(p) is not null);
+            .Where(p => p is not null)
+            .Select(p => p!)
+            .ToList();
 
-        var inferred = sample is null ? null : InferType(sample);
-        if (inferred is null)
+        // Primary source: the declared type FieldValuePriorState.Capture recorded at the instant
+        // before the forward change touched anything. This is exact -- it distinguishes Percent,
+        // Rating and Number even though all three share ValueNumber, because it was read from the
+        // field itself rather than guessed from a column afterward.
+        var declared = priors.Select(p => p.PriorValueType).FirstOrDefault(t => t is not null);
+
+        // Fallback for a snapshot captured before PriorValueType existed: infer the column family the
+        // stored value populated. Ambiguous by nature (Number/Percent/Rating all share ValueNumber),
+        // but it is what every snapshot could offer before this property existed, and a legacy
+        // snapshot must still roll back rather than hard-fail.
+        var resolved = declared ?? InferFromColumnFamily(priors);
+
+        if (resolved is null)
         {
             _logger.LogWarning(
-                "No snapshot in this run carries a populated value column, so the previous type cannot "
-                + "be inferred. Values were restored; the declared type was not reverted.");
+                "Neither a recorded prior type nor a populated value column could establish what this "
+                + "field's type was before the change. Values were restored; the declared type was not "
+                + "reverted.");
             return false;
         }
 
@@ -222,7 +234,7 @@ public sealed class RollbackFieldTypeChangeCommandHandler
             return false;
         }
 
-        field.ValueType = inferred.Value;
+        field.ValueType = resolved.Value;
         _fields.Update(field);
 
         var twins = await _definitions.FindAsync(
@@ -237,7 +249,7 @@ public sealed class RollbackFieldTypeChangeCommandHandler
 
             if (published is not null)
             {
-                published.ValueType = inferred.Value;
+                published.ValueType = resolved.Value;
                 _versions.Update(published);
             }
         }
@@ -246,7 +258,17 @@ public sealed class RollbackFieldTypeChangeCommandHandler
     }
 
     /// <summary>
+    /// The fallback path for a snapshot with no recorded <see cref="FieldValuePriorState.PriorValueType"/>
+    /// -- one written before that property existed. Tries every prior state in the run and uses the
+    /// first that infers to something.
+    /// </summary>
+    private static CustomFieldValueType? InferFromColumnFamily(IEnumerable<FieldValuePriorState> priors) =>
+        priors.Select(InferType).FirstOrDefault(t => t is not null);
+
+    /// <summary>
     /// Which value type a captured prior state must have belonged to, from the column it populated.
+    /// Only ever consulted as a fallback now -- see <see cref="InferFromColumnFamily"/> -- for a
+    /// snapshot that predates <see cref="FieldValuePriorState.PriorValueType"/>.
     ///
     /// <para>
     /// Ambiguous by nature and honest about it. <c>ValueNumber</c> is shared by Number, Percent and
@@ -256,10 +278,10 @@ public sealed class RollbackFieldTypeChangeCommandHandler
     /// </para>
     ///
     /// <para>
-    /// The consequence is stated rather than hidden: for a Percent-to-Number rollback the values return
-    /// exactly, and the declared type returns as Number rather than Percent. An operator has to set
-    /// that back by hand. Restoring the values correctly matters more than guessing the label, and
-    /// guessing wrong would silently reinterpret every one of them.
+    /// The consequence is the one this file used to accept unconditionally and now only falls back to:
+    /// for a legacy snapshot with no recorded <c>PriorValueType</c>, a Percent-to-Number rollback would
+    /// still restore the declared type as Number rather than Percent. An operator would have to set
+    /// that back by hand. Every snapshot captured going forward carries the exact answer instead.
     /// </para>
     /// </summary>
     private static CustomFieldValueType? InferType(FieldValuePriorState prior)

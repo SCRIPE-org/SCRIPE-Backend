@@ -1,5 +1,6 @@
 using System.Text.Json;
 using CustomFields.Domain.Entities;
+using CustomFields.Domain.Enums;
 
 namespace CustomFields.Application.TypeChange;
 
@@ -8,10 +9,10 @@ namespace CustomFields.Application.TypeChange;
 /// <see cref="FieldValueSnapshot.PriorStateJson"/> holds.
 ///
 /// <para>
-/// A flat record with one property per value column, plus the child option ids. Deliberately NOT the
-/// entity itself: serializing an EF entity would drag navigation properties, the concurrency stamp
-/// and audit columns into the payload, and a later change to the entity's shape would silently change
-/// what an older snapshot deserializes into.
+/// A flat record with one property per value column, plus the child option ids and the field's own
+/// declared type at capture time. Deliberately NOT the entity itself: serializing an EF entity would
+/// drag navigation properties, the concurrency stamp and audit columns into the payload, and a later
+/// change to the entity's shape would silently change what an older snapshot deserializes into.
 /// </para>
 ///
 /// <para>
@@ -23,6 +24,28 @@ namespace CustomFields.Application.TypeChange;
 public sealed record FieldValuePriorState
 {
     public Guid FieldVersionId { get; init; }
+
+    /// <summary>
+    /// The field's own declared <c>ValueType</c> at the instant BEFORE the forward change touched
+    /// anything — what a rollback needs to restore, as distinct from what column the value happens
+    /// to sit in afterward.
+    ///
+    /// <para>
+    /// <b>Why this exists at all:</b> several members share a storage column — Number, Percent and
+    /// Rating all live in <c>ValueNumber</c> — so which column a restored value populates can prove
+    /// the column FAMILY but never the exact member. Recording the declared type at capture time,
+    /// while it is still the pre-change value and cannot yet have been overwritten, is the only way
+    /// to answer "what was it" rather than "what could it have been" on rollback.
+    /// </para>
+    ///
+    /// <para>
+    /// Nullable like every other property here, and for the same reason: a snapshot captured by a
+    /// build that predates this property deserializes with this null, not with a default enum
+    /// member standing in for "unknown". <see cref="RollbackFieldTypeChangeCommand"/> treats null as
+    /// "fall back to inferring the column family", never as a hard failure.
+    /// </para>
+    /// </summary>
+    public CustomFieldValueType? PriorValueType { get; init; }
 
     public string? ValueText { get; init; }
     public decimal? ValueNumber { get; init; }
@@ -72,12 +95,25 @@ public sealed record FieldValuePriorState
         WriteIndented = false,
     };
 
-    /// <summary>Captures the prior state of a value row and its selected options.</summary>
+    /// <summary>
+    /// Captures the prior state of a value row and its selected options.
+    /// </summary>
+    /// <param name="value">The row as it stands before the forward conversion touches it.</param>
+    /// <param name="selectedOptionIds">The MultiSelect children, captured but not restored — see
+    /// <see cref="SelectedOptionIds"/>.</param>
+    /// <param name="priorValueType">
+    /// The field's declared <c>ValueType</c> at this same instant — the value the caller is about to
+    /// convert FROM. Must be read before the field's own ValueType is overwritten, or this captures
+    /// the new type instead of the old one and defeats the whole point of the property.
+    /// </param>
     public static FieldValuePriorState Capture(
-        EntityFieldValue value, IReadOnlyList<Guid> selectedOptionIds) =>
+        EntityFieldValue value,
+        IReadOnlyList<Guid> selectedOptionIds,
+        CustomFieldValueType priorValueType) =>
         new()
         {
             FieldVersionId = value.FieldVersionId,
+            PriorValueType = priorValueType,
             ValueText = value.ValueText,
             ValueNumber = value.ValueNumber,
             ValueBoolean = value.ValueBoolean,

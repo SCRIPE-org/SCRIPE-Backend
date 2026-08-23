@@ -874,7 +874,8 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId");
 
-                    b.HasIndex("TenantId", "EntityTypeKey");
+                    b.HasIndex("TenantId", "EntityTypeKey", "StableKey")
+                        .IsUnique();
 
                     b.ToTable("field_groups");
                 });

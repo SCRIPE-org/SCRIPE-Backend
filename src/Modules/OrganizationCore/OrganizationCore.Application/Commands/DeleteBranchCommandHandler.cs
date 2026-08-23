@@ -70,6 +70,12 @@ public sealed class DeleteBranchCommandHandler : IRequestHandler<DeleteBranchCom
                 _l["entity.cannotDelete", new { entity = _l.Entity("branch") }]);
         }
 
+        // Raised BEFORE Delete and inside the same unit of work, so the "organization.branch
+        // deleted" record reaches the outbox in the same transaction as the delete -- see
+        // PartyKernel.Domain.Entities.PartyPerson.RaiseDeletedEvent for the ordering rationale, and
+        // Branch.RaiseDeletedEvent for what this lets CustomFields clear.
+        entity.RaiseDeletedEvent();
+
         _repository.Delete(entity);
         await _unitOfWork.SaveChangesAsync(ct);
 

@@ -332,6 +332,43 @@ public class CustomFieldsController : ControllerBase
     }
 
     /// <summary>
+    /// Imports a portable custom-field schema bundle (Wave 6 row 6.5's IMPORT half) -- the exact
+    /// JSON shape <see cref="ExportSchema"/> produces, posted back to create what does not already
+    /// exist.
+    ///
+    /// <para>
+    /// DECIDED COLLISION POLICY: a field group whose <c>StableKey</c> already exists for its
+    /// entity type is REFUSED -- nothing is created or updated for it -- and reported back as
+    /// Skipped, never as a partial update. Only genuinely new groups, and the fields the bundle
+    /// describes for them, are created. See <see cref="ImportSchemaBundleCommand"/>'s own doc
+    /// comment for the full policy, the one-transaction-per-call guarantee, and why this command's
+    /// scope is field groups and their member fields rather than the whole bundle.
+    /// </para>
+    ///
+    /// <para>
+    /// Gated on BOTH <c>custom-field-groups.create</c> and <c>custom-fields.create</c> -- the same
+    /// two permissions a single field-group create and a single custom-field create already
+    /// require. An import is a bulk create of both kinds of row, not a new authorization concept;
+    /// ASP.NET Core combines multiple <c>[PermissionRequired]</c> attributes on one action with AND
+    /// semantics, so a caller needs both.
+    /// </para>
+    /// </summary>
+    [HttpPost("schema/import")]
+    [PermissionRequired("custom-field-groups.create")]
+    [PermissionRequired("custom-fields.create")]
+    [ProducesResponseType(typeof(ImportSchemaBundleResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> ImportSchema(
+        [FromBody] SchemaBundle bundle,
+        CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(new ImportSchemaBundleCommand(bundle), ct);
+
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
     /// How much data one custom field is carrying, and what deleting it would cost
     /// (Wave 6 row 6.3).
     ///

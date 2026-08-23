@@ -127,7 +127,8 @@
       "deleteWouldDestroyValues": "\"{key}\" still holds {values} stored value(s) across {entityTypes} record type(s). Deleting it will destroy them once the retention window passes. Re-send the delete with force enabled to proceed."
     },
     "export": {
-      "tooManyRows": "Too many definitions to export at once (limit {max}). Narrow the export by choosing a single entity type."
+      "tooManyRows": "Too many definitions to export at once (limit {max}). Narrow the export by choosing a single entity type.",
+      "tooManyValueRows": "Too many values to export at once (limit {max} rows across records and fields)."
     }
   }
 }

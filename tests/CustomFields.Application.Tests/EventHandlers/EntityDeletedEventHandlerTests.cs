@@ -1,7 +1,11 @@
 using Core.Domain.Events;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.EventHandlers;
+using CustomFields.Application.Tests.TestSupport;
+using CustomFields.Domain.Entities;
+using CustomFields.Infrastructure.Services;
 using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
@@ -99,5 +103,83 @@ public class EntityDeletedEventHandlerTests
 
         await _cleanup.Received(1)
             .ClearReferencesToAsync(Arg.Any<string>(), Arg.Any<Guid>(), cts.Token);
+    }
+
+    /// <summary>
+    /// End-to-end coverage for the two newest publishers (organization.team, organization.branch):
+    /// a real <see cref="EntityReferenceCleanupService"/> over a real
+    /// <see cref="CustomFields.Infrastructure.Persistence.CustomFieldsDbContext"/>, driven through
+    /// this handler exactly as <c>OutboxProcessorJob</c> would, proving a stored
+    /// <c>EntityFieldValue.ValueTargetEntityId</c> pointing at a deleted team/branch actually gets
+    /// nulled out -- not just that the mocked cleanup service was called with the right arguments.
+    /// </summary>
+    [Theory]
+    [InlineData("organization.team")]
+    [InlineData("organization.branch")]
+    public async Task Handle_DeletedTeamOrBranch_ClearsAStoredEntityReferenceValue(string entityTypeKey)
+    {
+        var tenantId = Guid.NewGuid();
+        var targetId = Guid.NewGuid();
+        await using var context = CustomFieldsTestDbContextFactory.Create(tenantId);
+        var value = new EntityFieldValue
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            EntityTypeKey = "party.person",
+            OwnerEntityId = Guid.NewGuid(),
+            FieldDefinitionId = Guid.NewGuid(),
+            FieldVersionId = Guid.NewGuid(),
+            ValueTargetEntityTypeKey = entityTypeKey,
+            ValueTargetEntityId = targetId,
+        };
+        context.EntityFieldValues.Add(value);
+        await context.SaveChangesAsync();
+
+        var realCleanup = new EntityReferenceCleanupService(
+            context, NullLogger<EntityReferenceCleanupService>.Instance);
+        var handler = new EntityDeletedEventHandler(realCleanup, NullLogger<EntityDeletedEventHandler>.Instance);
+
+        await handler.Handle(new EntityDeletedEvent(entityTypeKey, targetId, tenantId), default);
+
+        var surviving = await context.EntityFieldValues.SingleAsync(v => v.Id == value.Id);
+        surviving.ValueTargetEntityTypeKey.Should().BeNull();
+        surviving.ValueTargetEntityId.Should().BeNull();
+    }
+
+    /// <summary>
+    /// Same target row, re-delivered twice through the handler -- the outbox is at-least-once with
+    /// no dedup table, so the second delivery must be a no-op rather than an error. Confirms
+    /// idempotency is inherited for free from EntityReferenceCleanupService's own query (it selects
+    /// only rows still matching the deleted target), not a second mechanism added here.
+    /// </summary>
+    [Fact]
+    public async Task Handle_DeletedTeam_RedeliveredTwice_SecondDeliveryIsANoOp()
+    {
+        var tenantId = Guid.NewGuid();
+        var targetId = Guid.NewGuid();
+        await using var context = CustomFieldsTestDbContextFactory.Create(tenantId);
+        context.EntityFieldValues.Add(new EntityFieldValue
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            EntityTypeKey = "party.person",
+            OwnerEntityId = Guid.NewGuid(),
+            FieldDefinitionId = Guid.NewGuid(),
+            FieldVersionId = Guid.NewGuid(),
+            ValueTargetEntityTypeKey = "organization.team",
+            ValueTargetEntityId = targetId,
+        });
+        await context.SaveChangesAsync();
+
+        var realCleanup = new EntityReferenceCleanupService(
+            context, NullLogger<EntityReferenceCleanupService>.Instance);
+        var handler = new EntityDeletedEventHandler(realCleanup, NullLogger<EntityDeletedEventHandler>.Instance);
+        var @event = new EntityDeletedEvent("organization.team", targetId, tenantId);
+
+        var first = async () => await handler.Handle(@event, default);
+        var second = async () => await handler.Handle(@event, default);
+
+        await first.Should().NotThrowAsync();
+        await second.Should().NotThrowAsync("a redelivered outbox message must be a safe no-op");
     }
 }

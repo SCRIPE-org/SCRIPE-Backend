@@ -49,10 +49,13 @@ public sealed class FieldGroupConfiguration : IEntityTypeConfiguration<FieldGrou
         // guard in CreateFieldGroupCommandHandler is the real enforcement for those; this index is
         // the backstop for tenant-owned rows.
         //
-        // CONTRACT PHASE: uncomment and generate the second migration only after
-        // BackfillFieldGroupStableKeysCommand has run in every environment. Until then every
-        // pre-existing row carries the "" default and this index would reject the second one.
-        // builder.HasIndex(g => new { g.TenantId, g.EntityTypeKey, g.StableKey }).IsUnique();
-        builder.HasIndex(g => new { g.TenantId, g.EntityTypeKey });
+        // CONTRACT PHASE (this migration). Safe to GENERATE unconditionally -- add-migration only
+        // diffs the model against the last snapshot, it never touches a live database. It is NOT
+        // safe to APPLY (scripe db update / dotnet ef database update) until
+        // BackfillFieldGroupStableKeysCommand has run in every environment this migration will run
+        // against: every pre-existing row still carrying the "" default would collide against this
+        // index and the apply would fail. See this migration's own file header for the explicit
+        // apply-order warning.
+        builder.HasIndex(g => new { g.TenantId, g.EntityTypeKey, g.StableKey }).IsUnique();
     }
 }

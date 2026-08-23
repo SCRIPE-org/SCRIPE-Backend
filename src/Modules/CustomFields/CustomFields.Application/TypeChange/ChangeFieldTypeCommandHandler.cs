@@ -191,7 +191,7 @@ public sealed class ChangeFieldTypeCommandHandler
                     JobRunId = jobRunId,
                     EntityFieldValueId = value.Id,
                     FieldDefinitionId = field.Id,
-                    PriorStateJson = FieldValuePriorState.Capture(value, selected).Serialize(),
+                    PriorStateJson = FieldValuePriorState.Capture(value, selected, sourceType).Serialize(),
                     CapturedAtUtc = now,
                     ExpiresAtUtc = expiresAt,
                 }, ct);

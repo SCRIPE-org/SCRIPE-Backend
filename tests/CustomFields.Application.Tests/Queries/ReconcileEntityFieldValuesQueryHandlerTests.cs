@@ -188,6 +188,25 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         };
 
     [Fact]
+    public async Task Handle_ShouldReturnForbidden_WhenNotSuperAdmin()
+    {
+        // The gate this handler's own doc comment calls "defense in depth": the ops endpoint is
+        // already [PermissionRequired] + [AdminOnly] with a PlatformOnly permission, but that only
+        // proves "no tenantId claim", not "is the platform Super Admin" -- so the handler re-checks
+        // IsSuperAdmin itself before touching any repository. Every other test in this file grants
+        // IsSuperAdmin via the constructor's default setup; this is the one that denies it and
+        // proves the refusal actually fires, matching the sibling backfill/repair/sweep command
+        // handlers' own Handle_ShouldReturnForbidden_WhenNotSuperAdmin tests.
+        _currentUser.IsSuperAdmin.Returns(false);
+
+        var result = await _handler.Handle(new ReconcileEntityFieldValuesQuery(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        _customFieldValues.DidNotReceive().AsNoTrackingIgnoreFilters();
+    }
+
+    [Fact]
     public async Task Handle_ShouldReportExactRowSetParity_WhenEveryFilteredSourceRowHasAMatchingTarget()
     {
         var definitionId = Guid.NewGuid();

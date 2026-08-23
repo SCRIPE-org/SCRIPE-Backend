@@ -339,6 +339,81 @@ public class ChangeFieldTypeCommandHandlerTests
                 "restored values sitting in a column the field no longer claims would be invisible");
     }
 
+    // ── The declared type, not just the column family, must come back ───────────────────────
+
+    [Fact]
+    public async Task Rollback_restores_the_declared_type_exactly_for_Percent_to_Number()
+    {
+        // Percent and Number share ValueNumber. A rollback that inferred the type from the column
+        // alone could only ever land on Number -- this proves it lands on the type the field
+        // actually had, because that is what FieldValuePriorState.Capture recorded before the change.
+        SeedField(CustomFieldValueType.Percent);
+        SeedValue(v => v.ValueNumber = 42m);
+
+        var change = await Handler().Handle(Change(CustomFieldValueType.Number), default);
+        change.Value!.Applied.Should().BeTrue();
+
+        var undo = await Rollback().Handle(
+            new RollbackFieldTypeChangeCommand(change.Value.JobRunId), default);
+
+        undo.Value!.TypeReverted.Should().BeTrue();
+        (await _db.CustomFields.FindAsync(_fieldId))!.ValueType
+            .Should().Be(CustomFieldValueType.Percent);
+    }
+
+    [Fact]
+    public async Task Rollback_restores_the_declared_type_exactly_for_Rating_to_Number()
+    {
+        // Same proof as the Percent case, for the other member of the ValueNumber family.
+        SeedField(CustomFieldValueType.Rating);
+        SeedValue(v => v.ValueNumber = 3m);
+
+        var change = await Handler().Handle(Change(CustomFieldValueType.Number), default);
+        change.Value!.Applied.Should().BeTrue();
+
+        var undo = await Rollback().Handle(
+            new RollbackFieldTypeChangeCommand(change.Value.JobRunId), default);
+
+        undo.Value!.TypeReverted.Should().BeTrue();
+        (await _db.CustomFields.FindAsync(_fieldId))!.ValueType
+            .Should().Be(CustomFieldValueType.Rating);
+    }
+
+    [Fact]
+    public async Task Rollback_falls_back_to_column_family_inference_when_the_prior_type_was_never_recorded()
+    {
+        // Simulates a snapshot written by a build that predates FieldValuePriorState.PriorValueType:
+        // the JSON simply has no such property, exactly like an old row in a real database. The
+        // rollback must still succeed rather than hard-fail on a legacy snapshot.
+        SeedField(CustomFieldValueType.LongText);
+        var value = SeedValue(v => v.ValueLongText = "hello");
+
+        var runId = Guid.NewGuid();
+        var legacyJson =
+            $"{{\"FieldVersionId\":\"{_versionId}\",\"ValueText\":\"hello\"}}";
+        _db.FieldValueSnapshots.Add(new FieldValueSnapshot
+        {
+            Id = Guid.NewGuid(),
+            TenantId = TenantId,
+            JobRunId = runId,
+            EntityFieldValueId = value.Id,
+            FieldDefinitionId = _fieldId,
+            PriorStateJson = legacyJson,
+            CapturedAtUtc = DateTime.UtcNow,
+            ExpiresAtUtc = DateTime.UtcNow.AddDays(7),
+        });
+        await _db.SaveChangesAsync();
+
+        var undo = await Rollback().Handle(new RollbackFieldTypeChangeCommand(runId), default);
+
+        undo.Value!.TypeReverted.Should().BeTrue(
+            "a legacy snapshot with no recorded prior type must still fall back to column-family "
+            + "inference, not fail outright");
+        (await _db.CustomFields.FindAsync(_fieldId))!.ValueType
+            .Should().Be(CustomFieldValueType.Text,
+                "ValueText is the only evidence a legacy snapshot carries of its own type");
+    }
+
     [Fact]
     public async Task Rollback_of_an_unknown_run_is_refused()
     {

@@ -878,7 +878,9 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.HasIndex("TenantId", "EntityTypeKey");
+                    b.HasIndex("TenantId", "EntityTypeKey", "StableKey")
+                        .IsUnique()
+                        .HasFilter("\"TENANT_ID\" IS NOT NULL");
 
                     b.ToTable("FIELD_GROUPS");
                 });

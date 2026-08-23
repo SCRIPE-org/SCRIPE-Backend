@@ -878,7 +878,9 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId");
 
-                    b.HasIndex("TenantId", "EntityTypeKey");
+                    b.HasIndex("TenantId", "EntityTypeKey", "StableKey")
+                        .IsUnique()
+                        .HasFilter("[TenantId] IS NOT NULL");
 
                     b.ToTable("FieldGroups");
                 });

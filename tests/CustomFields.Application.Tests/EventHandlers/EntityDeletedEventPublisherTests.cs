@@ -57,17 +57,21 @@ public class EntityDeletedEventPublisherTests
         var admin = new Identity.Domain.Entities.Admin { Id = Guid.NewGuid(), TenantId = Guid.NewGuid() };
         var staff = new Hrms.Domain.Entities.StaffMember { Id = Guid.NewGuid(), TenantId = Guid.NewGuid() };
         var person = new PartyKernel.Domain.Entities.PartyPerson { Id = Guid.NewGuid(), TenantId = Guid.NewGuid() };
+        var team = new OrganizationCore.Domain.Entities.Team { Id = Guid.NewGuid(), TenantId = Guid.NewGuid() };
+        var branch = new OrganizationCore.Domain.Entities.Branch { Id = Guid.NewGuid(), TenantId = Guid.NewGuid() };
 
         user.RaiseDeletedEvent();
         admin.RaiseDeletedEvent();
         staff.RaiseDeletedEvent();
         person.RaiseDeletedEvent();
+        team.RaiseDeletedEvent();
+        branch.RaiseDeletedEvent();
 
-        var publishedKeys = new Core.Domain.Primitives.IHasDomainEvents[] { user, admin, staff, person }
+        var publishedKeys = new Core.Domain.Primitives.IHasDomainEvents[] { user, admin, staff, person, team, branch }
             .Select(a => SoleEventOf(a).EntityTypeKey)
             .ToList();
 
-        publishedKeys.Should().HaveCount(4);
+        publishedKeys.Should().HaveCount(6);
 
         foreach (var key in publishedKeys)
         {
@@ -82,19 +86,27 @@ public class EntityDeletedEventPublisherTests
     [InlineData("identity.admin")]
     [InlineData("hrms.staff-member")]
     [InlineData("party.person")]
+    [InlineData("organization.team")]
+    [InlineData("organization.branch")]
     public void EveryReferenceTargetWithALookupProvider_IsCoveredByAPublisher(string key)
     {
-        // The inverse direction of the test above. These four are the entity types a picker can
-        // actually create a reference to today (the three IEntityLookupProvider implementations, plus
+        // The inverse direction of the test above. These six are the entity types a picker can
+        // actually create a reference to today (the five IEntityLookupProvider implementations, plus
         // identity.admin), so each one needs a publisher or its references dangle. Stated as a pinned
-        // list rather than derived, so that adding a fifth lookup provider without a publisher shows up
-        // here as a deliberate decision rather than passing unnoticed.
+        // list rather than derived, so that adding a further lookup provider without a publisher shows
+        // up here as a deliberate decision rather than passing unnoticed. organization.team and
+        // organization.branch are the pair this fixed: OrganizationTeamLookupProvider and
+        // OrganizationBranchLookupProvider already let a picker create references to them before
+        // Team/Branch could raise EntityDeletedEvent, so a deleted team or branch left its
+        // references dangling forever -- see Team.RaiseDeletedEvent / Branch.RaiseDeletedEvent.
         var publishers = new Dictionary<string, EntityDeletedEvent>
         {
             ["identity.user"] = Raise(new Identity.Domain.Entities.User { Id = Guid.NewGuid() }),
             ["identity.admin"] = Raise(new Identity.Domain.Entities.Admin { Id = Guid.NewGuid() }),
             ["hrms.staff-member"] = Raise(new Hrms.Domain.Entities.StaffMember { Id = Guid.NewGuid() }),
             ["party.person"] = Raise(new PartyKernel.Domain.Entities.PartyPerson { Id = Guid.NewGuid() }),
+            ["organization.team"] = Raise(new OrganizationCore.Domain.Entities.Team { Id = Guid.NewGuid() }),
+            ["organization.branch"] = Raise(new OrganizationCore.Domain.Entities.Branch { Id = Guid.NewGuid() }),
         };
 
         publishers.Should().ContainKey(key);
@@ -123,6 +135,18 @@ public class EntityDeletedEventPublisherTests
     {
         p.RaiseDeletedEvent();
         return SoleEventOf(p);
+    }
+
+    private static EntityDeletedEvent Raise(OrganizationCore.Domain.Entities.Team t)
+    {
+        t.RaiseDeletedEvent();
+        return SoleEventOf(t);
+    }
+
+    private static EntityDeletedEvent Raise(OrganizationCore.Domain.Entities.Branch b)
+    {
+        b.RaiseDeletedEvent();
+        return SoleEventOf(b);
     }
 
     [Fact]
@@ -174,6 +198,8 @@ public class EntityDeletedEventPublisherTests
             typeof(Identity.Domain.Entities.Admin),
             typeof(Hrms.Domain.Entities.StaffMember),
             typeof(PartyKernel.Domain.Entities.PartyPerson),
+            typeof(OrganizationCore.Domain.Entities.Team),
+            typeof(OrganizationCore.Domain.Entities.Branch),
         };
 
         foreach (var type in raisers)

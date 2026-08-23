@@ -126,6 +126,13 @@ public static class DependencyInjection
         services.AddScoped<CustomFields.Application.Abstractions.ICustomFieldDefinitionExportService,
             Services.CustomFieldDefinitionExportService>();
 
+        // Wave 6 row 6.4's completion: the VALUE export's own writer, sibling of the one above and
+        // registered the same way for the same reason (stateless, ClosedXML is infrastructure).
+        // A separate registration for a separate interface -- see CustomFieldValueExportService's own
+        // doc comment for why this is not an overload folded into the definitions writer.
+        services.AddScoped<CustomFields.Application.Abstractions.ICustomFieldValueExportService,
+            Services.CustomFieldValueExportService>();
+
         // Wave 4 row 4.5. The write half of the EntityReference/UserReference lifecycle: clears a
         // reference whose target row was deleted. Scoped, because it writes through the module's
         // request-scoped DbContext -- which is also the scope OutboxProcessorJob creates per batch,

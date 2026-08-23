@@ -320,11 +320,6 @@ public sealed class AuthorizationRefusalCoverageTests
             "Refuses a platform caller with no tenant unless it is the system protected admin. " +
             "Untested: no webhook suite constructs a caller at all.",
 
-        [typeof(CustomFields.Application.Queries.ReconcileEntityFieldValuesQueryHandler)] =
-            "Super-Admin-only reconciliation report. Its own suite grants IsSuperAdmin to every " +
-            "test and never denies it -- the sibling backfill commands all have the denial test " +
-            "this one is missing.",
-
         [typeof(Entitlements.Application.Queries.Analytics.GenerateAnalyticsReport.GenerateAnalyticsReportCommandHandler)] =
             "Same two ownership refusals as ExportAnalyticsCommandHandler (cross-tenant masked as " +
             "NotFound, platform-wide Forbidden), untested. Next in line after the export.",
@@ -386,6 +381,8 @@ public sealed class AuthorizationRefusalCoverageTests
             "tests/CustomFields.Application.Tests/Commands/RepairFieldDefinitionTwinsCommandHandlerTests.cs::Handle_ShouldReturnForbidden_WhenNotSuperAdmin",
         [typeof(CustomFields.Application.Commands.SweepOrphanedFieldDefinitionTwinsCommandHandler)] =
             "tests/CustomFields.Application.Tests/Commands/SweepOrphanedFieldDefinitionTwinsCommandHandlerTests.cs::Handle_ShouldReturnForbidden_WhenNotSuperAdmin",
+        [typeof(CustomFields.Application.Queries.ReconcileEntityFieldValuesQueryHandler)] =
+            "tests/CustomFields.Application.Tests/Queries/ReconcileEntityFieldValuesQueryHandlerTests.cs::Handle_ShouldReturnForbidden_WhenNotSuperAdmin",
 
         // Platform-versus-tenant ownership of a field or group definition.
         [typeof(CustomFields.Application.Commands.CreateCustomFieldCommandHandler)] =
@@ -409,6 +406,8 @@ public sealed class AuthorizationRefusalCoverageTests
             "tests/CustomFields.Application.Tests/Commands/SaveEntityCustomFieldValuesCommandHandlerTests.cs::Handle_ShouldReturnForbidden_WhenCallerLacksUpdatePermission",
         [typeof(CustomFields.Application.Queries.GetBulkEntityCustomFieldValuesQueryHandler)] =
             "tests/CustomFields.Application.Tests/Queries/GetBulkEntityCustomFieldValuesQueryHandlerTests.cs::Handle_ShouldReturnForbidden_WhenCallerLacksOwnerResourcePermission",
+        [typeof(CustomFields.Application.Queries.ExportCustomFieldValuesQueryHandler)] =
+            "tests/CustomFields.Application.Tests/Queries/ExportCustomFieldValuesQueryHandlerTests.cs::Handle_ShouldReturnForbidden_WhenCallerLacksOwnerResourcePermission",
 
         // The owning record's update permission, demanded before an upload may claim that record as
         // the media file's owner. Same permission string and same reasoning as the value-write path
@@ -452,6 +451,14 @@ public sealed class AuthorizationRefusalCoverageTests
             "IsSystemProtectedAdmin widens the listing's tenant scope to all tenants.",
         [typeof(CustomFields.Application.Queries.GetFieldUsageQueryHandler)] =
             "IsSuperAdmin decides whether platform-owned fields appear in the usage report.",
+        [typeof(CustomFields.Application.Commands.ImportSchemaBundleCommandHandler)] =
+            "IsSuperAdmin decides whether a Global field group, or a Global field within it, may be " +
+            "created from the imported bundle. Unlike the single-create handlers' own IsGlobal " +
+            "re-check, a violation here does not refuse the whole import -- the command's own Result " +
+            "stays Success, and only that ONE group's outcome is marked Failed; every other group in " +
+            "the same call is unaffected. Covered by " +
+            "tests/CustomFields.Application.Tests/Commands/ImportSchemaBundleCommandHandlerTests.cs" +
+            "::Handle_ShouldFailTheGroup_WhenItRequestsGlobal_AndTheCallerIsNotSuperAdmin.",
         [typeof(Entitlements.Application.Queries.Editions.GetEditions.GetEditionsQueryHandler)] =
             "IsSystemProtectedAdmin decides whether unpublished editions are listed.",
         [typeof(Identity.Application.Queries.Tenant.GetMyTenantAndChildrenQueryHandler)] =
