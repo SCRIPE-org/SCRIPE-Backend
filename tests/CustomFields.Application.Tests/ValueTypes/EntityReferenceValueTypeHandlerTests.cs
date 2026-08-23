@@ -66,14 +66,14 @@ public class EntityReferenceValueTypeHandlerTests
         // that the cipher works. "enc:" makes an accidentally-unencrypted id visible in an assertion
         // instead of the two forms being indistinguishable Guids.
         IdEncryption.Encrypt(Arg.Any<Guid>()).Returns(c => "enc:" + c.Arg<Guid>());
-        IdEncryption.TryDecrypt(Arg.Any<string>()).Returns(c =>
-        {
-            var raw = c.Arg<string>();
-            return raw is not null && raw.StartsWith("enc:", StringComparison.Ordinal)
-                && Guid.TryParse(raw[4..], out var id)
-                    ? id
-                    : (Guid?)null;
-        });
+            _ = IdEncryption.TryDecrypt(Arg.Any<string>()).Returns(c =>
+            {
+                  var raw = c.Arg<string>();
+                  return raw?.StartsWith("enc:", StringComparison.Ordinal) is true
+                  && Guid.TryParse(raw[4..], out var id)
+                      ? id
+                      : (Guid?)null;
+            });
     }
 
     protected virtual EntityReferenceValueTypeHandler CreateHandler() =>
@@ -86,6 +86,23 @@ public class EntityReferenceValueTypeHandlerTests
 
     protected static CustomField Definition(string key = "line_manager") =>
         new() { Key = key, ValueType = CustomFieldValueType.EntityReference };
+
+    /// <summary>
+    /// Wave 3.4 widened <c>ValidateReferenceAsync</c> to take the record whose values are being
+    /// written. Both types this file covers IGNORE it — a general reference is judged in the absolute,
+    /// "may this caller read that row", so the record doing the pointing cannot change the answer —
+    /// which is why one fixed, arbitrary-but-well-formed owner serves all four call sites below and why
+    /// none of them asserts anything about it.
+    ///
+    /// <para>
+    /// Nothing here is a stand-in for the media types that DO read it. File and Image fence a value to
+    /// the record that owns the file, and they have their own test files
+    /// (<c>FileValueTypeHandlerTests</c>, <c>ImageValueTypeHandlerTests</c>,
+    /// <c>MediaReferenceOwnerFenceTests</c>) rather than re-running this suite — so this member is
+    /// deliberately not virtual: there is no subclass that needs to name a different record.
+    /// </para>
+    /// </summary>
+    protected static readonly ReferenceOwnerContext Owner = new(StaffKey, Guid.NewGuid());
 
     private static JsonElement Json(string raw) => JsonDocument.Parse(raw).RootElement.Clone();
 
@@ -258,7 +275,7 @@ public class EntityReferenceValueTypeHandlerTests
         var validated = handler.Validate(new EntityReferenceInput(AllowedKey, "enc:" + id), Definition());
         validated.IsSuccess.Should().BeTrue();
 
-        var authorized = await handler.ValidateReferenceAsync(validated.Value, Definition(), default);
+        var authorized = await handler.ValidateReferenceAsync(validated.Value, Definition(), Owner, default);
 
         authorized.IsFailure.Should().BeTrue();
         authorized.Error.Code.Should().Be(ErrorCodes.Forbidden);
@@ -274,7 +291,7 @@ public class EntityReferenceValueTypeHandlerTests
         var handler = CreateHandler();
 
         var validated = handler.Validate(new EntityReferenceInput(AllowedKey, "enc:" + id), Definition());
-        await handler.ValidateReferenceAsync(validated.Value, Definition(), default);
+        await handler.ValidateReferenceAsync(validated.Value, Definition(), Owner, default);
 
         await ReadAuthorizer.Received(1).CanReadAsync(AllowedKey, id, Arg.Any<CancellationToken>());
     }
@@ -286,7 +303,7 @@ public class EntityReferenceValueTypeHandlerTests
         var handler = CreateHandler();
         var validated = handler.Validate(new EntityReferenceInput(AllowedKey, "enc:" + id), Definition());
 
-        var authorized = await handler.ValidateReferenceAsync(validated.Value, Definition(), default);
+        var authorized = await handler.ValidateReferenceAsync(validated.Value, Definition(), Owner, default);
 
         authorized.IsSuccess.Should().BeTrue();
         authorized.Value.Should().BeSameAs(validated.Value);
@@ -296,7 +313,7 @@ public class EntityReferenceValueTypeHandlerTests
     public async Task ValidateReferenceAsync_ShouldFailClosed_ForAnUnvalidatedShape()
     {
         // Only reachable if a caller skips Validate. It must not be treated as "nothing to authorize".
-        var authorized = await CreateHandler().ValidateReferenceAsync("some string", Definition(), default);
+        var authorized = await CreateHandler().ValidateReferenceAsync("some string", Definition(), Owner, default);
 
         authorized.IsFailure.Should().BeTrue();
     }

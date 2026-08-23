@@ -36,7 +36,11 @@ public sealed class UploadSecurityAndQuotaTests
             featureChecker,
             storageUsage,
             Substitute.For<IRepository<MediaFolder, Guid>>(),
-            currentUser);
+            currentUser,
+            Substitute.For<IEntityTypeRegistry>(),
+            Substitute.For<IEntityExistenceRegistry>(),
+            Substitute.For<IIdEncryptionService>(),
+            Substitute.For<ILocalizer>());
 
         var result = await handler.Handle(
             new StartUploadSessionCommand(

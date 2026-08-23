@@ -91,7 +91,10 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         DateTime? valueDate = null,
         DateOnly? valueDateOnly = null,
         string? valueTimeZoneId = null,
-        string? valueLongText = null) =>
+        string? valueLongText = null,
+        string? valueCurrencyCode = null,
+        string? valueTargetEntityTypeKey = null,
+        Guid? valueTargetEntityId = null) =>
         new()
         {
             Id = id,
@@ -105,6 +108,9 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
             ValueDateOnly = valueDateOnly,
             ValueTimeZoneId = valueTimeZoneId,
             ValueLongText = valueLongText,
+            ValueCurrencyCode = valueCurrencyCode,
+            ValueTargetEntityTypeKey = valueTargetEntityTypeKey,
+            ValueTargetEntityId = valueTargetEntityId,
         };
 
     private static EntityFieldValue TargetValue(
@@ -119,7 +125,10 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         DateTime? valueDate = null,
         DateOnly? valueDateOnly = null,
         string? valueTimeZoneId = null,
-        string? valueLongText = null) =>
+        string? valueLongText = null,
+        string? valueCurrencyCode = null,
+        string? valueTargetEntityTypeKey = null,
+        Guid? valueTargetEntityId = null) =>
         new()
         {
             Id = id,
@@ -135,6 +144,9 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
             ValueDateOnly = valueDateOnly,
             ValueTimeZoneId = valueTimeZoneId,
             ValueLongText = valueLongText,
+            ValueCurrencyCode = valueCurrencyCode,
+            ValueTargetEntityTypeKey = valueTargetEntityTypeKey,
+            ValueTargetEntityId = valueTargetEntityId,
         };
 
     private static FieldVersion Version(
@@ -545,6 +557,72 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         result.IsSuccess.Should().BeTrue();
         result.Value.ScalarMismatches.Should().Be(1);
         result.Value.ScalarMismatchSourceIds.Should().ContainSingle().Which.Should().Be(sourceId);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReportScalarMismatch_ForAFileValue_WhenOnlyTheTargetPairDiverges()
+    {
+        // Wave 3.4 blocker phase (finding P3): File/Image/EntityReference/UserReference
+        // store their ENTIRE value in ValueTargetEntityTypeKey/ValueTargetEntityId --
+        // every other Value* column is null on both sides. Before the fix, scalarsMatch
+        // never looked at that pair, so a File value whose CustomFieldValue row points
+        // at one media file while its EntityFieldValue twin points at a DIFFERENT one
+        // had all compared columns null==null and reported Clean. This is exactly the
+        // divergence the reconcile report exists to catch.
+        var definitionId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        var valueId = Guid.NewGuid();
+        var mediaFileA = Guid.NewGuid();
+        var mediaFileB = Guid.NewGuid();
+
+        var source = SourceValue(
+            valueId, definitionId,
+            valueTargetEntityTypeKey: "media.file", valueTargetEntityId: mediaFileA);
+        var target = TargetValue(
+            valueId, definitionId, versionId,
+            valueTargetEntityTypeKey: "media.file", valueTargetEntityId: mediaFileB);
+
+        _customFieldValues.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
+        _entityFieldValues.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion> { Version(versionId, definitionId, CustomFieldValueType.File) });
+
+        var result = await _handler.Handle(new ReconcileEntityFieldValuesQuery(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.ScalarMismatches.Should().Be(1);
+        result.Value.ScalarMismatchSourceIds.Should().ContainSingle().Which.Should().Be(valueId);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReportScalarMismatch_ForACurrencyValue_WhenOnlyTheCurrencyCodeDiverges()
+    {
+        // Same gap, different stale column: ValueCurrencyCode (Wave 3.3 Task A) was
+        // never added to the hand-enumerated comparison either. ValueNumber (the
+        // amount) matches on both sides here -- only the currency code drifted -- so a
+        // check that omits ValueCurrencyCode would report Clean for a value that
+        // changed units entirely (e.g. USD 10 vs EGP 10 are not the same value).
+        var definitionId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        var valueId = Guid.NewGuid();
+
+        var source = SourceValue(valueId, definitionId, valueNumber: 10m, valueCurrencyCode: "USD");
+        var target = TargetValue(valueId, definitionId, versionId, valueNumber: 10m, valueCurrencyCode: "EGP");
+
+        _customFieldValues.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
+        _entityFieldValues.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion> { Version(versionId, definitionId, CustomFieldValueType.Currency) });
+
+        var result = await _handler.Handle(new ReconcileEntityFieldValuesQuery(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.ScalarMismatches.Should().Be(1);
+        result.Value.ScalarMismatchSourceIds.Should().ContainSingle().Which.Should().Be(valueId);
     }
 
     [Fact]

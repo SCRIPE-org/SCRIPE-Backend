@@ -72,6 +72,7 @@ public static class ModuleRegistration
         var partyKernelActive = isMonolith || moduleName.Equals("PartyKernel", StringComparison.OrdinalIgnoreCase);
         var facilityOperationsActive = isMonolith || moduleName.Equals("FacilityOperations", StringComparison.OrdinalIgnoreCase);
         var organizationCoreActive = isMonolith || moduleName.Equals("OrganizationCore", StringComparison.OrdinalIgnoreCase);
+        var mediaActive = isMonolith || moduleName.Equals("Media", StringComparison.OrdinalIgnoreCase);
 
         if (identityActive != customFieldsActive)
         {
@@ -82,6 +83,21 @@ public static class ModuleRegistration
                 "UpdateCustomFieldCommandHandler require Identity's IFieldRestrictionQuery -- both are field-level security " +
                 "guards, so running with only one side present would silently drop a security check instead of failing loud. " +
                 $"Currently active: Identity={identityActive}, CustomFields={customFieldsActive}. Add the missing module to " +
+                $"Architecture:ServerRoles:{rawModuleName}:Services, or run monolith.");
+        }
+
+        if (customFieldsActive && !mediaActive)
+        {
+            throw new InvalidOperationException(
+                "FATAL: CustomFields module is active but Media is not. " +
+                "CustomFields.Application's FileValueTypeHandler/ImageValueTypeHandler require Media's " +
+                "IMediaFileOwnershipReader -- registered only by AddMediaModule -- to enforce the owner-pair " +
+                "fence that stops a File/Image custom field from referencing a media row owned by another " +
+                "record or tenant, so running without Media would drop a tenant-isolation check rather than " +
+                "merely lose a feature. Nor would it degrade quietly: ValueTypeHandlerRegistry is built from " +
+                "IEnumerable<IValueTypeHandler>, so the unresolvable port breaks EVERY custom-field read and " +
+                "write at first request, not just the two media value types. " +
+                $"Currently active: CustomFields={customFieldsActive}, Media={mediaActive}. Add \"Media\" to " +
                 $"Architecture:ServerRoles:{rawModuleName}:Services, or run monolith.");
         }
 
@@ -237,19 +253,26 @@ public class DynamicModuleName
             if (rawName.Equals("Identity", StringComparison.OrdinalIgnoreCase) ||
                 rawName.Equals("Auth", StringComparison.OrdinalIgnoreCase))
             {
-                // Identity and Auth roles default to loading Identity, Entitlements, and
-                // CustomFields -- Identity's role/group-permission handlers require CustomFields'
-                // ICustomFieldRequiredFieldsQuery (field-level security guard), see the
+                // Identity and Auth roles default to loading Identity, Entitlements,
+                // CustomFields, and Media -- Identity's role/group-permission handlers require
+                // CustomFields' ICustomFieldRequiredFieldsQuery (field-level security guard), see the
                 // Identity/CustomFields DI guard in RegisterModules.
                 _activeServices.Add("Identity");
                 _activeServices.Add("Entitlements");
                 _activeServices.Add("CustomFields");
+                // Pulling in CustomFields pulls in its own required dependency: FileValueTypeHandler
+                // and ImageValueTypeHandler require Media's IMediaFileOwnershipReader (the File/Image
+                // owner-pair fence), see the CustomFields/Media DI guard in RegisterModules.
+                _activeServices.Add("Media");
             }
             else if (rawName.Equals("CustomFields", StringComparison.OrdinalIgnoreCase))
             {
                 // CustomFields' handlers require Identity's IFieldRestrictionQuery (the other
                 // half of the same field-level security guard).
                 _activeServices.Add("Identity");
+                // FileValueTypeHandler/ImageValueTypeHandler require Media's IMediaFileOwnershipReader
+                // (the File/Image owner-pair fence).
+                _activeServices.Add("Media");
             }
             else if (rawName.Equals("ResourceSchedulingBooking", StringComparison.OrdinalIgnoreCase))
             {

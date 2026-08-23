@@ -61,6 +61,24 @@ namespace CustomFields.Application.Queries;
 /// <c>GetByEntityFieldValueIdsAsync</c> (built for the tenant-scoped, tracked
 /// save path) is deliberately NOT used here.
 /// </para>
+///
+/// <para>
+/// Wave 3.4 blocker phase (finding P3): Gap A above was closed for the 7
+/// columns that existed at the time, then went stale twice more without this
+/// file being touched -- Wave 3.3 Task A's <c>ValueCurrencyCode</c> and Wave
+/// 4's <c>ValueTargetEntityTypeKey</c>/<c>ValueTargetEntityId</c> pair (the
+/// entire stored value for File, Image, EntityReference and UserReference)
+/// were never added to the hand-enumerated list, so drift in any of them
+/// reported a false Clean. <c>scalarsMatch</c> now compares
+/// <c>source.ToReader() == target.ToReader()</c> instead of naming columns:
+/// <see cref="ValueColumnReader"/> is a record, so <c>==</c> is structural
+/// equality over every property it declares, and <see cref="ValueColumnMapping"/>
+/// is the one place both entities are mapped onto it. A future column still
+/// needs a <see cref="ValueColumnWriter"/>/<see cref="ValueColumnReader"/>
+/// accessor to be readable/writable at all (ruling R9's own compile-time
+/// guard already forces that); once it has one, this comparison covers it
+/// automatically, with no fifth edit to this file.
+/// </para>
 /// </summary>
 public sealed class ReconcileEntityFieldValuesQueryHandler
     : IRequestHandler<ReconcileEntityFieldValuesQuery, Result<ReconciliationReport>>
@@ -270,50 +288,70 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
 
             var isMultiSelect = hasValueType && valueType == CustomFieldValueType.MultiSelect;
 
-            // Wave 1 Step 1.4 (D23): full scalar-equality shadow-diff, widened in Wave
-            // 3.1 Task 9 (Gap A) from the original 4 columns to all 7 -- Task 3 added
-            // ValueDateOnly/ValueTimeZoneId/ValueLongText to both tables (R6/R7/R8) and
-            // nothing compared them until now. Step 1.4 final-review Fix 3: this runs
-            // for EVERY row, including Select -- the live cutover read (ExtractScalar)
-            // reads Select's scalar straight from ValueText, so a drift in
-            // target.ValueText while target.ValueOptionId still happens to resolve to a
-            // matching label would otherwise be invisible to this report. For any row
-            // whose type doesn't own a given column, that column trivially matches
-            // null == null on both sides -- harmless, same reasoning the pre-existing 4
-            // columns already relied on. The pre-existing Select-only label round-trip
-            // check below, and the MultiSelect child-row checks further down, are
-            // ADDITIONAL, separate signals.
+            // Wave 1 Step 1.4 (D23): full scalar-equality shadow-diff. Widened in Wave
+            // 3.1 Task 9 (Gap A) from the original 4 columns to 7 by hand (Task 3 added
+            // ValueDateOnly/ValueTimeZoneId/ValueLongText to both tables, R6/R7/R8), and
+            // that hand-enumerated list then went stale twice more without this handler
+            // being touched: Wave 3.3 Task A added ValueCurrencyCode (R2) and Wave 4
+            // added the ValueTargetEntityTypeKey/ValueTargetEntityId target pair -- the
+            // ENTIRE stored value for File, Image, EntityReference and UserReference --
+            // and this comparison kept silently reporting Clean for drift in any of the
+            // three, because nothing here referenced them. That is the fourth time this
+            // exact list has gone stale (see this class's own Gap A note above for the
+            // first).
+            //
+            // Wave 3.4 blocker-phase fix (P3): stop hand-enumerating columns here at
+            // all. <see cref="ValueColumnReader"/> is the one place in the module that
+            // already enumerates the full column set for read purposes -- Wave/Task 2's
+            // own ruling R9 made every one of its properties a required positional
+            // constructor parameter specifically so a column added there without a
+            // corresponding accessor fails to COMPILE, and <see cref="ValueColumnMapping"/>
+            // is the only place that builds one from either entity. ValueColumnReader is
+            // a `record`, so `==` is the compiler-synthesized structural equality over
+            // EVERY property it declares -- comparing `source.ToReader() == target.ToReader()`
+            // therefore compares whatever the FULL column set is at any given time, not a
+            // list this handler must remember to keep in sync. The next value column any
+            // wave adds must still be wired into ValueColumnMapping's four methods to be
+            // readable/writable at all (R9); once it is, this comparison picks it up for
+            // free, with no edit to this file. This is the structural fix the brief asked
+            // for, not a fifth manual patch to the same recurring defect.
+            //
+            // Step 1.4 final-review Fix 3 still holds under the new shape: this runs for
+            // EVERY row, including Select -- the live cutover read (ExtractScalar) reads
+            // Select's scalar straight from ValueText, so a drift in target.ValueText
+            // while target.ValueOptionId still happens to resolve to a matching label
+            // would otherwise be invisible to this report. For any row whose type doesn't
+            // own a given column, that column trivially matches null == null on both
+            // sides -- harmless, same reasoning the original 4 columns already relied on.
+            // The pre-existing Select-only label round-trip check below, and the
+            // MultiSelect child-row checks further down, remain ADDITIONAL, separate
+            // signals -- ValueColumnReader does not include ValueOptionId or the
+            // MultiSelect child rows, so neither of those checks becomes redundant here.
             //
             // Date transition-window decision (Task 6, ruling R6): an existing Date row
             // legitimately has ValueDate populated and ValueDateOnly null until the
             // separate, re-runnable data-move command runs. That is NOT drift: dual-write
             // always writes both tables identically (Write() is called once per table
             // with the same validatedScalar), so an un-migrated row has ValueDateOnly ==
-            // null on BOTH sides and ValueDate == <the same residue> on BOTH sides -- a
-            // plain `==` on each column already reports "match" for that case, with no
-            // special-casing needed. A comparison that instead flagged "ValueDateOnly is
-            // null while the row's definition is Date-typed" as its OWN failure --
-            // treating not-yet-migrated as drift, per-side, regardless of source/target
-            // agreement -- would Block the verdict on virtually every Date row in every
-            // environment (the move command has not run anywhere yet, per Task 6's own
-            // report), which is exactly the "worse than no check" failure this task was
-            // warned against. The one real risk window is narrower and self-healing: the
-            // move command runs its two tables as independent passes within one run
-            // (Task 6), so a report pulled mid-run could observe one table converted and
-            // the other not yet -- a genuine cross-table difference, correctly flagged as
-            // a (transient) scalar mismatch by plain `==`, and it clears itself once that
-            // run completes or is re-run. This fails in the conservative direction (a
-            // temporary false Blocked during an active, monitored migration run, never a
-            // false Clean), matching this handler's own established risk posture
-            // elsewhere (see the isEmpty/C2 comment above on "false negative, never a
-            // false positive").
-            var scalarsMatch = source.ValueText == target.ValueText
-                && source.ValueNumber == target.ValueNumber
-                && source.ValueBoolean == target.ValueBoolean
-                && source.ValueDate == target.ValueDate
-                && source.ValueDateOnly == target.ValueDateOnly
-                && source.ValueTimeZoneId == target.ValueTimeZoneId
-                && source.ValueLongText == target.ValueLongText;
+            // null on BOTH sides and ValueDate == <the same residue> on BOTH sides -- the
+            // record's own per-property equality already reports "match" for that case,
+            // with no special-casing needed. A comparison that instead flagged
+            // "ValueDateOnly is null while the row's definition is Date-typed" as its OWN
+            // failure -- treating not-yet-migrated as drift, per-side, regardless of
+            // source/target agreement -- would Block the verdict on virtually every Date
+            // row in every environment (the move command has not run anywhere yet, per
+            // Task 6's own report), which is exactly the "worse than no check" failure
+            // this task was warned against. The one real risk window is narrower and
+            // self-healing: the move command runs its two tables as independent passes
+            // within one run (Task 6), so a report pulled mid-run could observe one table
+            // converted and the other not yet -- a genuine cross-table difference,
+            // correctly flagged as a (transient) scalar mismatch by the record's own `==`,
+            // and it clears itself once that run completes or is re-run. This fails in
+            // the conservative direction (a temporary false Blocked during an active,
+            // monitored migration run, never a false Clean), matching this handler's own
+            // established risk posture elsewhere (see the isEmpty/C2 comment above on
+            // "false negative, never a false positive").
+            var scalarsMatch = source.ToReader() == target.ToReader();
 
             if (!scalarsMatch)
             {

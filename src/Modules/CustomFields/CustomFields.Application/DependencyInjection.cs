@@ -111,6 +111,19 @@ public static class DependencyInjection
         // derived class overrides.
         services.AddScoped<IValueTypeHandler, EntityReferenceValueTypeHandler>();
         services.AddScoped<IValueTypeHandler, UserReferenceValueTypeHandler>();
+        // Wave 3.4. File and Image DERIVE from EntityReferenceValueTypeHandler, so they inherit the
+        // whole Scoped rationale above verbatim -- IEntityReadAuthorizer is per-request, and a
+        // Singleton here would apply one caller's permissions to every later reference write -- plus
+        // one reason of their own: they add IMediaFileOwnershipReader, registered Scoped by
+        // Media.Infrastructure because it reads through the per-request MediaDbContext and its answer
+        // depends on that context's ambient tenant filter. Capturing either dependency beyond a
+        // request would defeat the owner-pair fence these two types exist to apply. RichText has no
+        // dependency beyond ILocalizer (the sanitizer is a static class) and so shares
+        // LongTextValueTypeHandler's rationale instead. All five constructor parameters resolve for
+        // both media lines; the registry keys the two apart by their own Type property.
+        services.AddScoped<IValueTypeHandler, FileValueTypeHandler>();
+        services.AddScoped<IValueTypeHandler, ImageValueTypeHandler>();
+        services.AddScoped<IValueTypeHandler, RichTextValueTypeHandler>();
 
         // Tier 1 field-level security (pre-plan ruling R1). Scoped, and necessarily so:
         // it reads ICurrentUser, which is per-request by definition. A Singleton here

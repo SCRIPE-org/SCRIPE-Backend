@@ -409,6 +409,20 @@ public sealed class AuthorizationRefusalCoverageTests
             "tests/CustomFields.Application.Tests/Commands/SaveEntityCustomFieldValuesCommandHandlerTests.cs::Handle_ShouldReturnForbidden_WhenCallerLacksUpdatePermission",
         [typeof(CustomFields.Application.Queries.GetBulkEntityCustomFieldValuesQueryHandler)] =
             "tests/CustomFields.Application.Tests/Queries/GetBulkEntityCustomFieldValuesQueryHandlerTests.cs::Handle_ShouldReturnForbidden_WhenCallerLacksOwnerResourcePermission",
+
+        // The owning record's update permission, demanded before an upload may claim that record as
+        // the media file's owner. Same permission string and same reasoning as the value-write path
+        // immediately above, because writing the owner pair is what that path later trusts -- and
+        // because CanAccessFileQuery's owner-scoped branch grants a download to anyone who can READ
+        // the owning record, with no second permission check anywhere.
+        [typeof(API.Controllers.UploadsController)] =
+            "tests/Media.Application.Tests/UploadsControllerOwnerPairTests.cs::UploadImage_WithoutUpdatePermissionOnTheOwningRecord_IsRefused",
+
+        // The chunked-upload twin of the entry immediately above: the same optional owner pair,
+        // resolved once at session start instead of per single-request upload, so the same
+        // update-permission gate lives in the command handler rather than the controller.
+        [typeof(Media.Application.Commands.StartUploadSessionCommandHandler)] =
+            "tests/Media.Application.Tests/Commands/StartUploadSessionCommandOwnerPairTests.cs::WithoutUpdatePermissionOnTheOwningRecord_IsRefused",
     };
 
     /// <summary>

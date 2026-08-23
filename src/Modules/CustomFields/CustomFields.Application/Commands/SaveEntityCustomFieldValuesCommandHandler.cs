@@ -425,11 +425,26 @@ public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<
                 //
                 // OMITTING THIS CALL ON A FUTURE WRITE PATH IS A SECURITY HOLE, not a missing feature:
                 // the synchronous Validate alone will happily store a reference to a record the caller
-                // cannot read, which is a deferred read of that record's data.
+                // cannot read, which is a deferred read of that record's data. Since Wave 3.4 it is
+                // also the TENANT fence for the two media reference types (File, Image), whose target
+                // table has a nullable TenantId -- so skipping it there stores a cross-tenant
+                // reference, not merely an unreadable one.
+                //
+                // THE OWNER CONTEXT CARRIES entityType.Key, NEVER request.EntityTypeKey. The former is
+                // what IEntityTypeRegistry.Get resolved at the top of this method -- the registry's own
+                // canonical casing -- and the media handlers compare it against the owner key stored on
+                // a media row, which was itself written in canonical form. Passing the client's raw
+                // string would make that comparison depend on however the caller happened to spell the
+                // key, which is exactly how an owner-pair fence starts refusing legitimate writes (or,
+                // with a looser comparison, stops refusing illegitimate ones). ownerId is likewise the
+                // decrypted id the existence gate above already checked in the caller's own tenant.
                 if (handler is IReferenceValidatingValueTypeHandler referenceValidator)
                 {
                     var authorized = await referenceValidator.ValidateReferenceAsync(
-                        validatedScalar, definition, ct);
+                        validatedScalar,
+                        definition,
+                        new ReferenceOwnerContext(entityType.Key, ownerId),
+                        ct);
                     if (authorized.IsFailure)
                     {
                         return authorized.Error;

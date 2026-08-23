@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <!--
+      Pinned rather than left to the folder-name default, because the name is load-bearing.
+      `scripe test` and `scripe check` both append a
+      "FullyQualifiedName!~API.IntegrationTests" test filter when no Docker daemon is present, and a
+      test's fully qualified name starts with its assembly's root namespace. Any name containing the
+      substring "API.IntegrationTests" would silently exclude this whole project from both commands,
+      which is exactly the hole this project exists to close.
+    -->
+    <RootNamespace>API.UnitTests</RootNamespace>
+    <AssemblyName>API.UnitTests</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="6.0.4" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+    <PackageReference Include="FluentAssertions" Version="7.*" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!--
+      Host/API only. These are unit tests over Host/API types that need no DI, no hosting, no
+      TestServer and no database: middleware driven directly over a DefaultHttpContext. Nothing here
+      may take a Testcontainers or Respawn dependency. The moment a test needs a real container it
+      belongs in API.IntegrationTests instead, and this project has to stay runnable on a machine
+      with no Docker daemon, because that is the condition under which the CLI skips the other one.
+    -->
+    <ProjectReference Include="..\..\src\Host\API\API.csproj" />
+  </ItemGroup>
+
+</Project>

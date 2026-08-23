@@ -38,9 +38,13 @@
          actual EF query-pipeline behavior (soft-delete handling) end to end. -->
     <ProjectReference Include="../../src/Modules/CustomFields/CustomFields.Infrastructure/CustomFields.Infrastructure.csproj" />
     <ProjectReference Include="../TestCommon/TestCommon.csproj" />
-    <!-- Host/API reference exists solely to unit-test CustomFieldsController's
-         Error->HTTP-status mapping in isolation (no DI/hosting, no Testcontainers).
-         See Controllers/CustomFieldsControllerStatusMappingTests.cs. -->
+    <!-- Host/API reference exists for two host-level unit tests, both without
+         Testcontainers. (1) CustomFieldsController's Error->HTTP-status mapping in
+         isolation, no DI/hosting: see Controllers/CustomFieldsControllerStatusMappingTests.cs.
+         (2) The CustomFields/Media cross-module composition guard in
+         API.Extensions.ModuleRegistration: see Composition/ModuleCompositionGuardTests.cs,
+         which explains why that guard's test lives in this project rather than in
+         API.IntegrationTests. -->
     <ProjectReference Include="../../src/Host/API/API.csproj" />
   </ItemGroup>
 

@@ -401,9 +401,26 @@ public class EntityReferenceValueTypeHandler
     /// which one it was. The distinguishable reporting on the read side is safe for the opposite
     /// reason: by then the id is one this gate already approved.
     /// </para>
+    ///
+    /// <para>
+    /// <paramref name="owner"/> IS IGNORED HERE, and that is the honest answer for this type rather
+    /// than an omission: a general EntityReference is judged in the absolute — may this caller read
+    /// that row — so the record doing the pointing does not change the answer. Wave 3.4's media
+    /// reference types are judged relative to it, which is why the parameter exists at all; see
+    /// <see cref="IReferenceValidatingValueTypeHandler"/>.
+    /// </para>
+    ///
+    /// <para>
+    /// VIRTUAL, for the same reason every other hook on this class is: a subclass that needs an extra
+    /// check calls <c>base</c> first and adds to the result, so the read gate, the allowlist, the
+    /// definition pin and the decryption keep existing exactly once for every reference type.
+    /// </para>
     /// </summary>
-    public async Task<Result<object?>> ValidateReferenceAsync(
-        object? validatedScalar, CustomField definition, CancellationToken ct)
+    public virtual async Task<Result<object?>> ValidateReferenceAsync(
+        object? validatedScalar,
+        CustomField definition,
+        ReferenceOwnerContext owner,
+        CancellationToken ct)
     {
         if (validatedScalar is not EntityReferenceValue reference)
         {

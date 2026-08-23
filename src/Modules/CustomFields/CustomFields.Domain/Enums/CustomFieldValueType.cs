@@ -116,6 +116,40 @@ namespace CustomFields.Domain.Enums;
 /// only way to render one is to resolve it live through
 /// IEntityLookupRegistry.ResolveAsync, which re-applies that permission and the
 /// owning module's tenant filter on every read.
+///
+/// File = 19 and Image = 20 are Wave 3.4's addition, and both are REFERENCE
+/// types: they reuse Wave 4's ValueTargetEntityTypeKey/ValueTargetEntityId pair
+/// unchanged, holding the key `media.file` (already registered by
+/// MediaEntityTypeCatalog against the `medias` permission resource) plus the
+/// media file's own id. No new column and therefore no migration -- MediaFile
+/// already carries OwnerEntityTypeKey, OwnerEntityId and ContentType, which is
+/// everything the write gate reads.
+///
+/// They are distinct members rather than an EntityReference definition pinned to
+/// `media.file` for the same three reasons UserReference is distinct (see
+/// UserReferenceValueTypeHandler), and distinct from EACH OTHER because Image
+/// additionally requires the stored MIME content type to start with `image/` --
+/// a restriction with nowhere to live on a shared member, since both types pin
+/// the same single target key and so nothing else could tell them apart at write
+/// time.
+///
+/// WHAT MAKES `media.file` A LEGAL REFERENCE TARGET AT ALL is not the inherited
+/// read gate but the OWNER-PAIR check both handlers add: the referenced file's
+/// (OwnerEntityTypeKey, OwnerEntityId) must equal the record being edited.
+/// MediaFile.TenantId is NULLABLE and the ambient tenant filter is
+/// `TenantId == null || TenantId == CurrentTenantId`, so a tenant-global media row
+/// is visible to every tenant -- the same hazard that keeps identity.admin off
+/// UserReference's allowlist. See FileValueTypeHandler's own doc comment.
+///
+/// RichText = 21 is Wave 3.4's third addition and needs no new column either: it
+/// stores SANITIZED HTML in ValueLongText, the column LongText already owns, so
+/// this whole wave is zero DDL. It is submitted and returned as a one-key JSON
+/// object (`{ "html": "&lt;p&gt;...&lt;/p&gt;" }`), never as a bare string -- see
+/// RichTextValueTypeHandler for why a bare string is REFUSED rather than accepted
+/// (the input-sanitization middleware's carve-out is keyed on the `.html` path, so
+/// a bare string would arrive already stripped of its markup), for the raw-length
+/// cap that runs BEFORE the HTML parser, and for why the markup is
+/// sanitized-and-stored rather than rejected when sanitizing changes it.
 /// </summary>
 public enum CustomFieldValueType
 {
@@ -138,4 +172,7 @@ public enum CustomFieldValueType
     Color = 16,
     EntityReference = 17,
     UserReference = 18,
+    File = 19,
+    Image = 20,
+    RichText = 21,
 }

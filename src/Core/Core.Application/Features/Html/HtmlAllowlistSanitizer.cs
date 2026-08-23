@@ -78,10 +78,22 @@ public static class HtmlAllowlistSanitizer
     /// </para>
     ///
     /// <para>
-    /// Has no caller yet. The rich-text value type does not exist — <c>CustomFieldValueType</c> runs
-    /// <c>Text = 0</c> through <c>Color = 16</c> with no rich-text member. This profile exists so
-    /// that when it is built, the security decision is already made and reviewed rather than made in
-    /// a hurry alongside a UI.
+    /// Its caller is <c>RichTextValueTypeHandler.Validate</c> (CustomFields.Application.ValueTypes),
+    /// the write path for <c>CustomFieldValueType.RichText</c> (= 21) — the only caller this method
+    /// has. The refusal of <c>style</c> and <c>img</c> is therefore LOAD-BEARING for every stored
+    /// rich-text value in the product, not a hypothetical the way it was when this profile was first
+    /// written: re-permitting either (for example to let pasted email-style content survive) would
+    /// re-open the two vectors this profile exists to close — an inline-style overlay that can
+    /// clickjack a real control with fake chrome, and a remote image URL that fires as a tracking
+    /// beacon on every render — for every custom field of this type already stored, the next time it
+    /// is edited and re-sanitized, and for every one stored from then on. Before touching either
+    /// allowlist, re-read <c>Rich_text_permits_no_inline_style</c>,
+    /// <c>Rich_text_lets_no_css_declaration_through_whatever_the_attribute_allowlist_says</c> and
+    /// <c>Rich_text_permits_no_images_because_a_remote_url_is_a_beacon</c> in
+    /// <c>HtmlAllowlistSanitizerTests</c> — they pin exactly this guarantee and are the tests a
+    /// widened allowlist must still pass, not merely compile against. What is still true from when
+    /// this profile had no caller: it was written and reviewed before any UI needed it, so the
+    /// security decision was made in advance rather than in a hurry alongside one.
     /// </para>
     /// </summary>
     public static string SanitizeRichText(string? html)

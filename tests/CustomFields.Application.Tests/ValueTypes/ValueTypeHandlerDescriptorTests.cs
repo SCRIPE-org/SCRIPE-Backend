@@ -174,6 +174,27 @@ public sealed class ValueTypeHandlerDescriptorTests
             // what the admin catalog calls them and in what they offer, not in
             // the control that draws them.
             "server-select",
+            // Wave 3.4: File, Image and RichText each declare a NEW member of
+            // generic-form.tsx's FieldConfig["type"] union -- the first entries
+            // in this list that are not "reuse a real frontend concept", and
+            // deliberately so. That precedent is only right when the existing
+            // control produces the RIGHT VALUE SHAPE, and for all three the
+            // nearest-looking existing member does not:
+            //   "file"     -> <Input type="file">, whose value is a browser
+            //                 File object, not a reference to a media row;
+            //   "image"    -> an uploader whose value is a base64 string, same;
+            //   "richtext" -> a real editor, but drawn by GenericForm's own
+            //                 switch reading and writing a BARE STRING, which
+            //                 is exactly the shape RichText refuses.
+            // Pointing at any of those would render a control whose output the
+            // write path 422s -- the "declare a type nothing renders" trap
+            // wearing a disguise. Each handler's own Descriptor doc comment
+            // records the verification against generic-form.tsx. All three need
+            // adding to that union AND to EXTENSION_DRAWN_FIELD_TYPES, or the
+            // core form draws them itself and emits the wrong shape.
+            "media-file",
+            "media-image",
+            "rich-text",
         };
 
     /// <summary>
@@ -261,6 +282,22 @@ public sealed class ValueTypeHandlerDescriptorTests
             // picker has no text entry" reasoning.
             [CustomFieldValueType.EntityReference] = true,
             [CustomFieldValueType.UserReference] = true,
+            // Wave 3.4: FALSE for both media types, and this is the ONE place
+            // their Descriptors depart from the reference family they inherit
+            // from -- a deliberate entry, not a copy of the two lines above.
+            // EntityReference/UserReference declare true because their control
+            // genuinely IS a search box. A media reference has no free text to
+            // prompt for: whichever shape its control settles into -- a picker
+            // over the record's own media, or an uploader that creates the file
+            // with the owner pair already set -- nothing in it is a text input
+            // a placeholder could fill, so true would put a field in the admin
+            // catalog that nothing consumes. Same case DateTime's and Rating's
+            // entries above exist to catch.
+            [CustomFieldValueType.File] = false,
+            [CustomFieldValueType.Image] = false,
+            // RichText DOES have one, following LongText's own entry: an editor
+            // prompts an empty field the same way a textarea does.
+            [CustomFieldValueType.RichText] = true,
         };
 
     /// <summary>
@@ -339,6 +376,18 @@ public sealed class ValueTypeHandlerDescriptorTests
             // comment for what carries the target instead this wave.
             [CustomFieldValueType.EntityReference] = false,
             [CustomFieldValueType.UserReference] = false,
+            // Wave 3.4: false for all three, for the reason the two reference
+            // entries above give -- HasOptions is what SelectOptionsOwnership
+            // reads to decide a type is Select-SHAPED, so true would REQUIRE a
+            // definition-level Options string and route the stored value
+            // through Select's own FieldOption id resolution. File and Image
+            // carry a code-owned target allowlist plus an optional definition
+            // pin, neither of which is an option list; RichText carries prose.
+            // Ruling R8.4 kept LongText out of the options and validator
+            // families, and RichText stays out of both for the same reason.
+            [CustomFieldValueType.File] = false,
+            [CustomFieldValueType.Image] = false,
+            [CustomFieldValueType.RichText] = false,
         };
 
     /// <summary>
@@ -381,11 +430,25 @@ public sealed class ValueTypeHandlerDescriptorTests
             [CustomFieldValueType.Duration] = false,
             [CustomFieldValueType.Time] = false,
             [CustomFieldValueType.Color] = false,
-            // The only two types that point at a record in another entity type, and therefore the only
-            // two a definition may pin. UserReference inherits the capability from EntityReference
-            // rather than re-declaring it -- see its own doc comment.
+            // The types that point at a record in another entity type, and therefore the only ones a
+            // definition may pin. UserReference inherits the capability from EntityReference rather
+            // than re-declaring it -- see its own doc comment.
             [CustomFieldValueType.EntityReference] = true,
             [CustomFieldValueType.UserReference] = true,
+            // Wave 3.4: TRUE for both media types, and INHERITED rather than chosen -- File and Image
+            // extend EntityReferenceValueTypeHandler, so they pick up IEntityTargetedValueTypeHandler
+            // whether or not anyone thought about it. That is exactly the "adding the interface to an
+            // existing handler" case this table's own doc comment warns about, so it is recorded here
+            // deliberately: an admin CAN pin a File field's target, and that is only harmless because
+            // NormalizeTargetEntityTypeKey runs the same single-key media.file allowlist Validate runs
+            // at value time. ReferenceTargetPinTests proves both halves. Flipping either of these to
+            // false would make the definition gate refuse the one key these types accept.
+            [CustomFieldValueType.File] = true,
+            [CustomFieldValueType.Image] = true,
+            // RichText points at nothing -- neither IEntityTargetedValueTypeHandler nor
+            // IReferenceValidatingValueTypeHandler. A target key on it would be configuration nothing
+            // on the value path ever reads.
+            [CustomFieldValueType.RichText] = false,
         };
 
     /// <summary>
@@ -421,6 +484,27 @@ public sealed class ValueTypeHandlerDescriptorTests
         services.AddSingleton(Substitute.For<IEntityTypeRegistry>());
         services.AddSingleton(Substitute.For<IIdEncryptionService>());
         services.AddSingleton(Substitute.For<IEntityReadAuthorizer>());
+        // Wave 3.4: a fourth dependency AddCustomFieldsApplication does not register -- but NOT for the
+        // same reason as the three above. Those three belong to Core's own registration, so any host
+        // that got as far as calling this extension method has them. IMediaFileOwnershipReader belongs
+        // to a sibling BUSINESS module: its only registration in the whole solution is AddMediaModule
+        // (Media.Infrastructure/DependencyInjection.cs), so a caller of AddCustomFieldsApplication has
+        // it only when the Media module is loaded in the same process. This substitute therefore stands
+        // in for the Media module, not for a registration a real caller is guaranteed to have.
+        // FileValueTypeHandler and ImageValueTypeHandler are the only handlers that take it; without
+        // this line GetServices<IValueTypeHandler>() below throws while activating FileValueTypeHandler,
+        // so every test in this file fails at the shared container build rather than as one clean
+        // completeness-gate assertion.
+        //
+        // That is NOT the failure a Media-less production deployment would hit. Nothing under
+        // src/Host/API configures ValidateOnBuild/ValidateScopes, so such a deployment starts up fine
+        // and then 500s on the FIRST custom-field request -- and takes all 22 value types down with it,
+        // not just the two media ones, because ValueTypeHandlerRegistry is constructed from
+        // IEnumerable<IValueTypeHandler> and so cannot be built at all. What fails that deployment loud
+        // at startup instead is the CustomFields/Media composition guard in
+        // ModuleRegistration.RegisterModules (src/Host/API/Extensions/ModuleRegistration.cs); this test
+        // deliberately does not double as that guard, which is why the substitute is safe here.
+        services.AddSingleton(Substitute.For<IMediaFileOwnershipReader>());
         services.AddCustomFieldsApplication();
 
         var provider = services.BuildServiceProvider();

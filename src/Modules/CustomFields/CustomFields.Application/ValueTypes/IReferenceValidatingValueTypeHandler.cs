@@ -46,6 +46,24 @@ namespace CustomFields.Application.ValueTypes;
 /// (<c>SaveEntityCustomFieldValuesCommandHandler</c>), and a second one added later without this call
 /// would silently reintroduce the hole.
 /// </para>
+///
+/// <para>
+/// AND SINCE WAVE 3.4 THAT PARAGRAPH UNDERSTATES IT. For the two media reference types (File, Image)
+/// this method is not only the read gate but the TENANT fence. <c>MediaFile.TenantId</c> is nullable
+/// and the ambient tenant filter is <c>TenantId == null || TenantId == CurrentTenantId</c>, so a
+/// tenant-global media row is visible through that filter to every tenant; the only thing that ties a
+/// media value to the caller's own tenant is the owner-pair check those handlers add HERE. A write
+/// path that skips this call therefore does not merely store an unreadable reference — it stores a
+/// cross-tenant one. See <see cref="FileValueTypeHandler"/> for the full argument.
+/// </para>
+///
+/// <para>
+/// WHY THE OWNING RECORD IS PASSED IN. The first two implementations judged a target in the absolute:
+/// "may this caller read that row". A media reference cannot be judged that way — the question is
+/// whether the file belongs to THIS record — so the gate needs to know which record is being written.
+/// It is passed rather than re-derived because only the caller has it: an implementation sees the
+/// value and its definition, and a definition is shared by every record of its entity type.
+/// </para>
 /// </summary>
 public interface IReferenceValidatingValueTypeHandler
 {
@@ -55,6 +73,45 @@ public interface IReferenceValidatingValueTypeHandler
     /// </summary>
     /// <param name="validatedScalar">The successful output of <see cref="IValueTypeHandler.Validate"/>.</param>
     /// <param name="definition">The owning definition, for the refusal message's field key.</param>
+    /// <param name="owner">
+    /// The record whose values are being written — see <see cref="ReferenceOwnerContext"/>. Passed to
+    /// every implementation, including the ones that ignore it, so that the single call site cannot
+    /// supply it to some and not others.
+    /// </param>
     Task<Result<object?>> ValidateReferenceAsync(
-        object? validatedScalar, CustomField definition, CancellationToken ct);
+        object? validatedScalar,
+        CustomField definition,
+        ReferenceOwnerContext owner,
+        CancellationToken ct);
 }
+
+/// <summary>
+/// Wave 3.4. The record whose custom-field values are being written — the OWNER of the value, never
+/// the target it points at. (Those two are easy to confuse here: the value's own columns carry the
+/// TARGET's type key, while this carries the owner's, which is the same distinction the
+/// <c>Target</c> infix on <c>ValueTargetEntityTypeKey</c> exists to keep visible.)
+///
+/// <para>
+/// It exists so a reference type can constrain its target RELATIVE to the record being edited instead
+/// of in the absolute. <see cref="FileValueTypeHandler"/> and <see cref="ImageValueTypeHandler"/>
+/// require the media file they name to be owned by exactly this record; the two Wave 4 reference
+/// types have no such rule and ignore it.
+/// </para>
+///
+/// <para>
+/// A RECORD RATHER THAN TWO TRAILING PARAMETERS, for the same reason <c>MediaFileOwner</c> is one in
+/// <c>IMediaFileRegistrar</c>: two trailing values of shape <c>(string, Guid)</c> could be passed
+/// half-populated, or swapped with any other key/id pair in scope, and neither the compiler nor the
+/// call site would flag it. This type cannot be constructed half-populated, and it names what it is
+/// at the call site.
+/// </para>
+/// </summary>
+/// <param name="EntityTypeKey">
+/// The owner's entity-type key in the REGISTRY's canonical casing — what
+/// <c>IEntityTypeRegistry.Get</c> returned, not the raw string from the request. An owner-pair
+/// comparison against un-normalised client casing is how such a check starts failing silently for
+/// callers who spell a key differently, which is why the canonical form is the caller's job and is
+/// stated here rather than assumed.
+/// </param>
+/// <param name="EntityId">The owner record's own id, already decrypted.</param>
+public sealed record ReferenceOwnerContext(string EntityTypeKey, Guid EntityId);
