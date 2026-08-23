@@ -136,6 +136,12 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                         .HasDefaultValue(true)
                         .HasColumnName("IS_EXPORTABLE");
 
+                    b.Property<bool>("IsGloballyAvailable")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(1)")
+                        .HasDefaultValue(true)
+                        .HasColumnName("IS_GLOBALLY_AVAILABLE");
+
                     b.Property<bool>("IsRequired")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("IS_REQUIRED");

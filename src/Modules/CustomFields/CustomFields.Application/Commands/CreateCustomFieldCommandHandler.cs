@@ -102,25 +102,20 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
                 _l["customFields.unsupportedValueType", new { valueType = request.ValueType }]);
         }
 
-        // IsGlobal is a client-supplied override -- re-check server-side authority
-        // before honoring it. Never trust the flag alone: a tenant-scoped caller
-        // sending IsGlobal=true is either a stale UI or a deliberate attempt to
-        // leak a definition into every other tenant, and the frontend's own gating
-        // (only ever rendering the control for a Super Admin) is not a security
-        // boundary on its own.
-        if (request.IsGlobal && !_currentUser.IsSuperAdmin)
+        // Scope is derived from the trusted server tenant context. A request
+        // made without an active tenant is platform-owned; with a tenant it
+        // is always tenant-owned. Only a platform Super Admin may publish a
+        // platform definition to every tenant.
+        var isPlatformAuthoringContext = !_currentUser.TenantId.HasValue;
+
+        if (request.IsGlobal
+            && (!isPlatformAuthoringContext || !_currentUser.IsSuperAdmin))
         {
             return Error.Forbidden(ErrorCodes.Forbidden, _l["customFields.globalRequiresSuperAdmin"]);
         }
 
-        // Global definitions (TenantId == null) are inherited by every tenant and
-        // consume no single tenant's quota -- either because there's no ambient
-        // tenant to begin with (platform context, the pre-existing CF7 behavior),
-        // or because a Super Admin explicitly requested Global despite currently
-        // being inside a specific tenant's context (X-Tenant-Context). Resolved
-        // once here so the quota check below and the entity construction further
-        // down can't drift against each other.
-        var resolvedTenantId = request.IsGlobal ? null : _currentUser.TenantId;
+        var resolvedTenantId = isPlatformAuthoringContext ? null : _currentUser.TenantId;
+        var isGloballyAvailable = isPlatformAuthoringContext && request.IsGlobal;
 
         if (resolvedTenantId is { } tenantId)
         {
@@ -178,6 +173,15 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
         }
 
         // Uniqueness is scoped per (tenant, entity-type, key) — tenant applied by the DbContext filter.
+        // A global field would be visible alongside every tenant's private
+        // fields, so creating one with an existing tenant key would make a
+        // form's key-to-definition mapping ambiguous. Platform-only fields do
+        // not overlap tenant visibility and are intentionally excluded.
+        if (isGloballyAvailable
+            && await _repository.TenantKeyExistsAsync(request.EntityTypeKey, request.Key, ct))
+        {
+            return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("customField"));
+        }
         if (await _repository.KeyExistsAsync(request.EntityTypeKey, request.Key, null, ct))
         {
             return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("customField"));
@@ -262,6 +266,7 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
         {
             Id = Guid.NewGuid(),
             TenantId = resolvedTenantId,
+            IsGloballyAvailable = isGloballyAvailable,
             EntityTypeKey = request.EntityTypeKey,
             Key = request.Key,
             LabelEn = request.LabelEn,

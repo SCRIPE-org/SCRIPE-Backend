@@ -16,6 +16,6 @@ public sealed record CustomFieldListResponse(
     int SortOrder,
     bool IsActive,
     DateTime CreatedAt,
-    // True for a platform-owned (TenantId == null) definition inherited by every tenant.
+    // True only for a platform-owned definition explicitly inherited by every tenant.
     bool IsGlobal
 );

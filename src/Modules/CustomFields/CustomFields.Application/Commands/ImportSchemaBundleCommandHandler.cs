@@ -98,6 +98,7 @@ public sealed class ImportSchemaBundleCommandHandler
             return shapeError;
         }
 
+        var isPlatformAuthoringContext = !_currentUser.TenantId.HasValue;
         var bundle = request.Bundle;
         var outcomes = new List<ImportedGroupResult>(bundle.Groups.Count);
 
@@ -145,20 +146,22 @@ public sealed class ImportSchemaBundleCommandHandler
 
             // Same re-check CreateFieldGroupCommandHandler makes: IsGlobal is bundle-supplied, never
             // trusted on its own.
-            if (group.IsGlobal && !_currentUser.IsSuperAdmin)
+            if (group.IsGlobal
+                && (!isPlatformAuthoringContext || !_currentUser.IsSuperAdmin))
             {
                 outcomes.Add(Fail(group, _l["customFields.groups.globalRequiresSuperAdmin"]));
                 continue;
             }
 
-            var groupTenantId = group.IsGlobal ? null : _currentUser.TenantId;
+            var groupTenantId = isPlatformAuthoringContext ? null : _currentUser.TenantId;
 
             var groupDefinitions = bundle.Definitions
                 .Where(d => d.EntityTypeKey == group.EntityTypeKey && d.GroupStableKey == group.StableKey)
                 .ToList();
 
             var (failReason, prepared) = await ValidateAndPrepareFieldsAsync(
-                group, canonicalEntityTypeKey, groupTenantId, groupDefinitions, stagedFieldKeys, ct);
+                group, canonicalEntityTypeKey, groupTenantId, isPlatformAuthoringContext,
+                groupDefinitions, stagedFieldKeys, ct);
             if (failReason is not null)
             {
                 outcomes.Add(Fail(group, failReason));
@@ -221,6 +224,7 @@ public sealed class ImportSchemaBundleCommandHandler
         SchemaGroup group,
         string canonicalEntityTypeKey,
         Guid? groupTenantId,
+        bool isPlatformAuthoringContext,
         IReadOnlyList<SchemaDefinition> definitions,
         HashSet<(string EntityTypeKey, string Key)> stagedFieldKeys,
         CancellationToken ct)
@@ -237,12 +241,14 @@ public sealed class ImportSchemaBundleCommandHandler
             }
 
             // Same re-check CreateCustomFieldCommandHandler makes for a single create.
-            if (def.IsGlobal && !_currentUser.IsSuperAdmin)
+            if (def.IsGlobal
+                && (!isPlatformAuthoringContext || !_currentUser.IsSuperAdmin))
             {
                 return (_l["customFields.globalRequiresSuperAdmin"], []);
             }
 
-            var fieldTenantId = def.IsGlobal ? null : _currentUser.TenantId;
+            var fieldTenantId = isPlatformAuthoringContext ? null : _currentUser.TenantId;
+            var isGloballyAvailable = isPlatformAuthoringContext && def.IsGlobal;
 
             // Mirrors CreateCustomFieldCommandHandler's own field-into-group assignment guard: a
             // tenant-owned group may only hold that SAME tenant's fields (plus global ones, which
@@ -282,13 +288,18 @@ public sealed class ImportSchemaBundleCommandHandler
             // CANONICAL entity type, not def.EntityTypeKey's raw bundle casing -- the mismatch check
             // above already proved the two are equal as strings, but only the canonical form is what
             // KeyExistsAsync's own rows (written by every other path) actually contain.
+            if (isGloballyAvailable
+                && await _fields.TenantKeyExistsAsync(canonicalEntityTypeKey, def.Key, ct))
+            {
+                return (_l["customFields.import.fieldKeyExists", new { key = def.Key }], []);
+            }
             if (stagedFieldKeys.Contains((canonicalEntityTypeKey, def.Key))
                 || await _fields.KeyExistsAsync(canonicalEntityTypeKey, def.Key, null, ct))
             {
                 return (_l["customFields.import.fieldKeyExists", new { key = def.Key }], []);
             }
 
-            prepared.Add(new PreparedField(def, canonicalEntityTypeKey, referenceTarget.Value, fieldTenantId));
+            prepared.Add(new PreparedField(def, canonicalEntityTypeKey, referenceTarget.Value, fieldTenantId, isGloballyAvailable));
         }
 
         return (null, prepared);
@@ -308,6 +319,7 @@ public sealed class ImportSchemaBundleCommandHandler
         {
             Id = Guid.NewGuid(),
             TenantId = field.FieldTenantId,
+            IsGloballyAvailable = field.IsGloballyAvailable,
             EntityTypeKey = field.CanonicalEntityTypeKey,
             Key = def.Key,
             LabelEn = def.LabelEn,
@@ -468,5 +480,5 @@ public sealed class ImportSchemaBundleCommandHandler
     /// reference target, and the resolved tenant id for THIS field (independent of its group's own
     /// tenant, same as CreateCustomFieldCommandHandler's per-request resolution).</summary>
     private sealed record PreparedField(
-        SchemaDefinition Source, string CanonicalEntityTypeKey, string? NormalizedReferenceTarget, Guid? FieldTenantId);
+        SchemaDefinition Source, string CanonicalEntityTypeKey, string? NormalizedReferenceTarget, Guid? FieldTenantId, bool IsGloballyAvailable);
 }

@@ -16,6 +16,12 @@ namespace CustomFields.Domain.Entities;
 public class CustomField : AuditableEntity<Guid>, ITenantAwareEntity
 {
     public Guid? TenantId { get; set; }
+    /// <summary>
+    /// True when this platform-owned definition (TenantId is null) is inherited
+    /// by every tenant. False keeps it visible only in platform context.
+    /// Tenant-owned definitions always remain tenant-only.
+    /// </summary>
+    public bool IsGloballyAvailable { get; set; } = true;
 
     /// <summary>Stable entity-type key this field extends, e.g. "party.person" (validated against IEntityTypeRegistry).</summary>
     public string EntityTypeKey { get; set; } = null!;

@@ -12,6 +12,10 @@ public class CustomFieldConfiguration : IEntityTypeConfiguration<CustomField>
 
         // Tenant-scoped query index (global tenant filter runs on every read).
         builder.HasIndex(e => e.TenantId);
+        builder.Property(e => e.IsGloballyAvailable)
+            .IsRequired()
+            // Existing platform definitions were inherited before this explicit flag existed.
+            .HasDefaultValue(true);
 
         builder.Property(e => e.EntityTypeKey)
             .IsRequired()

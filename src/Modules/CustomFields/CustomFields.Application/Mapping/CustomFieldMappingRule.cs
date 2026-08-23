@@ -83,7 +83,7 @@ public sealed class CustomFieldMappingRule : IDeclaredObjectMappingRule
                 entity.SortOrder,
                 entity.IsActive,
                 entity.CreatedAt,
-                entity.TenantId is null);
+                entity.TenantId is null && entity.IsGloballyAvailable);
         }
 
         throw new InvalidOperationException(

@@ -26,6 +26,15 @@ public interface ICustomFieldRepository : IRepository<Entity, Guid>
     /// the same entity-type key (uniqueness is scoped per tenant + entity type +
     /// key). The active tenant scope is applied by the DbContext global filter.
     /// </summary>
+    /// <summary>
+    /// True when any tenant-owned definition already uses this entity-type/key
+    /// pair. Used only before a platform admin creates a globally inherited
+    /// definition, because global and tenant definitions are visible together.
+    /// </summary>
+    Task<bool> TenantKeyExistsAsync(
+        string entityTypeKey,
+        string key,
+        CancellationToken ct = default);
     Task<bool> KeyExistsAsync(
         string entityTypeKey,
         string key,

@@ -136,6 +136,12 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
                         .HasDefaultValue(true)
                         .HasColumnName("IsExportable");
 
+                    b.Property<bool>("IsGloballyAvailable")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true)
+                        .HasColumnName("IsGloballyAvailable");
+
                     b.Property<bool>("IsRequired")
                         .HasColumnType("bit")
                         .HasColumnName("IsRequired");

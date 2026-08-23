@@ -46,6 +46,13 @@ public abstract class CustomFieldsDbContext : BaseDbContext
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(CustomFieldsDbContext).Assembly);
+        // The base tenant filter admits TenantId=null rows in tenant context.
+        // Custom fields refine that rule: only explicitly global platform
+        // definitions are inherited; platform-only definitions stay private.
+        modelBuilder.Entity<CustomField>().HasQueryFilter(field =>
+            CurrentTenantId == null
+            || field.TenantId != null
+            || field.IsGloballyAvailable);
         // Tenant isolation: apply the global TenantId query filter to all tenant-aware
         // entities (matches every mature module; CustomField owns tenant data).
         ApplyTenantFilters(modelBuilder);

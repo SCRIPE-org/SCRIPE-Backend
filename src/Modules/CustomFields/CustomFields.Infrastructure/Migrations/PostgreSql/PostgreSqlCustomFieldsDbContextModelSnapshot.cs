@@ -136,6 +136,12 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                         .HasDefaultValue(true)
                         .HasColumnName("is_exportable");
 
+                    b.Property<bool>("IsGloballyAvailable")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_globally_available");
+
                     b.Property<bool>("IsRequired")
                         .HasColumnType("boolean")
                         .HasColumnName("is_required");

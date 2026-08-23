@@ -268,28 +268,21 @@ public sealed class CreateCustomFieldCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldCreateGlobalDefinition_AndSkipQuota_WhenSuperAdminExplicitlyRequestsGlobal_DespiteAmbientTenant()
+    public async Task Handle_ShouldRejectGlobalDefinition_WhenSuperAdminHasAmbientTenant()
     {
-        // A Super Admin who has drilled into a tenant (ambient TenantId set via
-        // X-Tenant-Context) can still force a definition to be Global -- the explicit
-        // request overrides the ambient context, and the resulting global row must not
-        // be charged against that tenant's own quota either.
+        // Tenant context is the hard security boundary. Even a platform Super
+        // Admin authoring inside a tenant can create only a tenant definition;
+        // publishing globally requires returning to platform context first.
         var tenantId = Guid.NewGuid();
         _entityTypes.IsRegistered("party.person").Returns(true);
-        _repository.KeyExistsAsync("party.person", "shirt_size", null, Arg.Any<CancellationToken>()).Returns(false);
         _currentUser.TenantId.Returns(tenantId);
         _currentUser.IsSuperAdmin.Returns(true);
-        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
-
-        Entity? captured = null;
-        await _repository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());
 
         var result = await _handler.Handle(ValidCommand(isGlobal: true), CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
-        captured.Should().NotBeNull();
-        captured!.TenantId.Should().BeNull();
-        await _featureChecker.DidNotReceive().GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
