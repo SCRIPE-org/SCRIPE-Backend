@@ -54,6 +54,8 @@ public static class ServiceExtensions
             })
             .AddJsonOptions(options =>
             {
+                options.JsonSerializerOptions.Converters.Add(
+                    new CustomFields.Application.DTOs.CustomFieldScopeJsonConverter());
                 options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
                 // P1.9: Register source-generated serialization metadata for hot DTOs
                 options.JsonSerializerOptions.TypeInfoResolverChain.Insert(

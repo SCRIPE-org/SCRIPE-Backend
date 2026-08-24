@@ -124,7 +124,6 @@ public sealed class CreateCustomFieldValueTypeReachabilityIntegrationTests : Bas
             new FakeIdEncryptionService(),
             new CustomFieldsUnitOfWork(context),
             new FakeEntityTypeRegistry(),
-            currentUser,
             new PassthroughLocalizer(),
             new FakeFeatureChecker(),
             new FieldDefinitionRepository(context),
@@ -133,7 +132,8 @@ public sealed class CreateCustomFieldValueTypeReachabilityIntegrationTests : Bas
             new FieldDefinitionBundleBuilder(registry),
             registry,
             new FieldGroupRepository(context),
-            new FakeFieldRestrictionQuery());
+            new FakeFieldRestrictionQuery(),
+            new NonScopeIntegrationTestPolicy(currentUser));
     }
 
     private static IValueTypeHandlerRegistry BuildValueTypeHandlerRegistry()

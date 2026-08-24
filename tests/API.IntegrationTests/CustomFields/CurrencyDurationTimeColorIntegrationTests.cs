@@ -595,7 +595,6 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
             new FakeIdEncryptionService(),
             new CustomFieldsUnitOfWork(context),
             new FakeEntityTypeRegistry(),
-            currentUser,
             new PassthroughLocalizer(),
             new FakeFeatureChecker(),
             new FieldDefinitionRepository(context),
@@ -604,7 +603,8 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
             new FieldDefinitionBundleBuilder(registry),
             registry,
             new FieldGroupRepository(context),
-            new FakeFieldRestrictionQuery());
+            new FakeFieldRestrictionQuery(),
+            new NonScopeIntegrationTestPolicy(currentUser));
     }
 
     private static SaveEntityCustomFieldValuesCommandHandler BuildSaveHandler(

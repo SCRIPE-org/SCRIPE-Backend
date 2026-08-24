@@ -409,7 +409,6 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
             new FakeIdEncryptionService(),
             new CustomFieldsUnitOfWork(context),
             new FakeEntityTypeRegistry(),
-            currentUser,
             new PassthroughLocalizer(),
             new FakeFeatureChecker(),
             new FieldDefinitionRepository(context),
@@ -418,7 +417,8 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
             new FieldDefinitionBundleBuilder(registry),
             registry,
             new FieldGroupRepository(context),
-            new FakeFieldRestrictionQuery());
+            new FakeFieldRestrictionQuery(),
+            new NonScopeIntegrationTestPolicy(currentUser));
     }
 
     private static UpdateCustomFieldCommandHandler BuildUpdateHandler(
@@ -438,7 +438,8 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
             new FakeEntityTypeRegistry(),
             new FakeFieldRestrictionQuery(),
             new FieldVisibilityRuleLoader(
-                new FieldVersionRepository(context), new FieldVisibilityRuleRepository(context)));
+                new FieldVersionRepository(context), new FieldVisibilityRuleRepository(context)),
+            new NonScopeIntegrationTestPolicy(currentUser));
     }
 
     private static SaveEntityCustomFieldValuesCommandHandler BuildSaveHandler(

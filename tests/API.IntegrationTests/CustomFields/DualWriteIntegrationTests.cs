@@ -372,7 +372,6 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
             new FakeIdEncryptionService(),
             new CustomFieldsUnitOfWork(context),
             new FakeEntityTypeRegistry(),
-            currentUser,
             new PassthroughLocalizer(),
             new FakeFeatureChecker(),
             new FieldDefinitionRepository(context),
@@ -381,7 +380,8 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
             new FieldDefinitionBundleBuilder(registry),
             registry,
             new FieldGroupRepository(context),
-            new FakeFieldRestrictionQuery());
+            new FakeFieldRestrictionQuery(),
+            new NonScopeIntegrationTestPolicy(currentUser));
     }
 
     private static SaveEntityCustomFieldValuesCommandHandler BuildSaveHandler(
