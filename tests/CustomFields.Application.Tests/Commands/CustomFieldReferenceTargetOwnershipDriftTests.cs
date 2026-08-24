@@ -137,7 +137,6 @@ public sealed class CustomFieldReferenceTargetOwnershipDriftTests
             Substitute.For<IIdEncryptionService>(),
             Substitute.For<ICustomFieldsUnitOfWork>(),
             entityTypes,
-            PermittedUser(),
             l,
             featureChecker,
             Substitute.For<IFieldDefinitionRepository>(),
@@ -148,7 +147,8 @@ public sealed class CustomFieldReferenceTargetOwnershipDriftTests
             new FieldDefinitionBundleBuilder(valueTypes),
             valueTypes,
             Substitute.For<IFieldGroupRepository>(),
-            Substitute.For<IFieldRestrictionQuery>());
+            Substitute.For<IFieldRestrictionQuery>(),
+            CustomFieldScopePolicyTestDouble.AllowManagement());
 
         var command = new CreateCustomFieldCommand(
             OwnerEntityTypeKey, FieldKey, "Line Manager", null, null, null, valueType, false, null, 0,
@@ -194,7 +194,8 @@ public sealed class CustomFieldReferenceTargetOwnershipDriftTests
             Substitute.For<IFieldGroupRepository>(),
             entityTypes,
             Substitute.For<IFieldRestrictionQuery>(),
-            Substitute.For<IFieldVisibilityRuleLoader>());
+            Substitute.For<IFieldVisibilityRuleLoader>(),
+            CustomFieldScopePolicyTestDouble.AllowManagement());
 
         // Deliberately: UpdateCustomFieldCommand has NO ValueType parameter. The handler must derive
         // the value type it gates against from the entity loaded above.

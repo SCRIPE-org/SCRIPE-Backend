@@ -121,7 +121,8 @@ public class CustomFieldsController : ControllerBase
         request.OptionsAr,
         request.Sensitivity,
         request.IsExportable,
-        request.ReferenceTargetEntityTypeKey
+        request.ReferenceTargetEntityTypeKey,
+        request.Scope
         );
 
         var result = await _mediator.Send(command, ct);
@@ -162,7 +163,9 @@ public class CustomFieldsController : ControllerBase
         request.OptionsAr,
         request.Sensitivity,
         request.IsExportable,
-        request.ReferenceTargetEntityTypeKey
+        request.ReferenceTargetEntityTypeKey,
+        request.Scope,
+        request.IsGlobal
         );
 
         var result = await _mediator.Send(command, ct);

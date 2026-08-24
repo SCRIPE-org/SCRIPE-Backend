@@ -6,6 +6,8 @@ using Microsoft.EntityFrameworkCore;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using CustomFields.Application.Commands;
+using CustomFields.Application.DTOs;
+using CustomFields.Application.Policies;
 using CustomFields.Application.Services;
 using CustomFields.Application.ValueTypes;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -45,6 +47,11 @@ public sealed class CreateCustomFieldCommandHandlerTests
 
     public CreateCustomFieldCommandHandlerTests()
     {
+        _currentUser.IsAuthenticated.Returns(true);
+        _currentUser.Id.Returns(Guid.NewGuid());
+        _currentUser.IsAdmin.Returns(true);
+        _currentUser.TenantId.Returns(Guid.NewGuid());
+
         _featureChecker.IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
         _featureChecker.GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(-1);
 
@@ -64,9 +71,10 @@ public sealed class CreateCustomFieldCommandHandlerTests
         _bundleBuilder.Build(Arg.Any<Entity>()).Returns(ci => realBundleBuilder.Build(ci.Arg<Entity>()));
 
         _handler = new CreateCustomFieldCommandHandler(
-            _repository, _idEncryption, _unitOfWork, _entityTypes, _currentUser, _l, _featureChecker,
+            _repository, _idEncryption, _unitOfWork, _entityTypes, _l, _featureChecker,
             _fieldDefinitions, _fieldVersions, _fieldOptions, _bundleBuilder, _registry, _fieldGroups,
-            _fieldRestrictions);
+            _fieldRestrictions,
+            new CustomFieldScopePolicy(_currentUser, _l));
     }
 
     private static CreateCustomFieldCommand ValidCommand(
@@ -107,6 +115,7 @@ public sealed class CreateCustomFieldCommandHandlerTests
 
         captured.Should().NotBeNull();
         captured!.TenantId.Should().Be(tenantId);
+        captured.IsGloballyAvailable.Should().BeFalse();
     }
 
     [Fact]
@@ -137,31 +146,33 @@ public sealed class CreateCustomFieldCommandHandlerTests
         await _featureChecker.DidNotReceive().GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
-    [Fact]
-    public async Task Handle_ShouldSkipQuotaCheck_AndCreateGlobalDefinition_WhenCallerHasNoTenant()
+    [Theory]
+    [InlineData(CustomFieldScope.PlatformOnly, false)]
+    [InlineData(CustomFieldScope.Global, true)]
+    public async Task Handle_ShouldSkipQuotaCheck_AndAssignPlatformOwnedSourceColumns_InTrustedContext(
+        CustomFieldScope requestedScope, bool isGlobal)
     {
-        // Regression test for the reported bug: a platform/system principal (no
-        // TenantId -- e.g. a Super Admin who hasn't drilled into a tenant) creates a
-        // GLOBAL definition. It used to coalesce TenantId to Guid.Empty and resolve
+        // A trusted platform SuperAdmin explicitly creates a platform-only definition.
+        // It used to coalesce TenantId to Guid.Empty and resolve
         // "CustomFields.Fields.MaxPerTenant" for that fake tenant, which fell through to
-        // the feature's hardcoded default value of "0" and rejected every no-tenant
-        // create with "Maximum custom fields limit reached (0)." A global definition
-        // isn't consuming any one tenant's quota, so it must skip the quota check
-        // entirely -- same unrestricted authority Update/Delete already grant system
-        // principals over global definitions.
+        // the feature's hardcoded default value of "0". A platform-owned definition
+        // is not consuming any one tenant's quota, so it skips the quota check.
         _entityTypes.IsRegistered("party.person").Returns(true);
         _repository.KeyExistsAsync("party.person", "shirt_size", null, Arg.Any<CancellationToken>()).Returns(false);
         _currentUser.TenantId.Returns((Guid?)null);
+        _currentUser.IsSuperAdmin.Returns(true);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
 
         Entity? captured = null;
         await _repository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());
 
-        var result = await _handler.Handle(ValidCommand(), CancellationToken.None);
+        var result = await _handler.Handle(
+            ValidCommand(isGlobal: isGlobal) with { Scope = requestedScope }, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         captured.Should().NotBeNull();
         captured!.TenantId.Should().BeNull();
+        captured.IsGloballyAvailable.Should().Be(isGlobal);
         await _featureChecker.DidNotReceive().GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
@@ -263,7 +274,7 @@ public sealed class CreateCustomFieldCommandHandlerTests
         var result = await _handler.Handle(ValidCommand(isGlobal: true), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
-        result.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        result.Error.Code.Should().Be(CustomFieldScopeErrorCodes.Forbidden);
         await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
     }
 
@@ -281,7 +292,7 @@ public sealed class CreateCustomFieldCommandHandlerTests
         var result = await _handler.Handle(ValidCommand(isGlobal: true), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
-        result.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        result.Error.Code.Should().Be(CustomFieldScopeErrorCodes.Forbidden);
         await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
     }
 

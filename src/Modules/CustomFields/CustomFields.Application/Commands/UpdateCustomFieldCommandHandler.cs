@@ -32,6 +32,7 @@ public sealed class UpdateCustomFieldCommandHandler : IRequestHandler<UpdateCust
     private readonly IEntityTypeRegistry _entityTypes;
     private readonly IFieldRestrictionQuery _fieldRestrictions;
     private readonly IFieldVisibilityRuleLoader _visibilityRules;
+    private readonly ICustomFieldScopePolicy _scopePolicy;
 
     public UpdateCustomFieldCommandHandler(
         ICustomFieldRepository repository,
@@ -46,7 +47,8 @@ public sealed class UpdateCustomFieldCommandHandler : IRequestHandler<UpdateCust
         IFieldGroupRepository fieldGroups,
         IEntityTypeRegistry entityTypes,
         IFieldRestrictionQuery fieldRestrictions,
-        IFieldVisibilityRuleLoader visibilityRules)
+        IFieldVisibilityRuleLoader visibilityRules,
+        ICustomFieldScopePolicy scopePolicy)
     {
         _repository = repository;
         _fieldDefinitions = fieldDefinitions;
@@ -61,6 +63,7 @@ public sealed class UpdateCustomFieldCommandHandler : IRequestHandler<UpdateCust
         _entityTypes = entityTypes;
         _fieldRestrictions = fieldRestrictions;
         _visibilityRules = visibilityRules;
+        _scopePolicy = scopePolicy;
     }
 
     public async Task<Result> Handle(UpdateCustomFieldCommand request, CancellationToken ct)
@@ -101,13 +104,20 @@ public sealed class UpdateCustomFieldCommandHandler : IRequestHandler<UpdateCust
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customField"));
         }
 
-        // Ownership guard: a tenant principal must only mutate its OWN tenant's rows —
-        // never a shared global (TenantId=null) or another tenant's field. Treat as
-        // NotFound to avoid leaking existence. System principals (no TenantId) may
-        // manage global definitions.
-        if (_currentUser.TenantId.HasValue && entity.TenantId != _currentUser.TenantId)
+        // Scope/context ownership is non-oracular: callers may manage only their own tenant
+        // definition, or platform-owned definitions from trusted platform SuperAdmin context.
+        // A null tenant by itself is never platform authority.
+        var scope = _scopePolicy.ResolveExistingScope(entity);
+        if (!scope.CanManage)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customField"));
+        }
+
+        var immutableScope = _scopePolicy.ValidateUpdateScope(
+            entity, request.Scope, request.IsGlobal);
+        if (immutableScope.IsFailure)
+        {
+            return immutableScope.Error;
         }
 
         // Select fields must keep their options; non-Select fields must not carry any.

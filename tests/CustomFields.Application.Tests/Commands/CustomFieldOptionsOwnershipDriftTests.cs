@@ -79,8 +79,6 @@ public sealed class CustomFieldOptionsOwnershipDriftTests
     {
         var entityTypes = Substitute.For<IEntityTypeRegistry>();
         entityTypes.IsRegistered(EntityTypeKey).Returns(true);
-        var currentUser = PermittedUser();
-        currentUser.TenantId.Returns(Guid.NewGuid());
         // Unlimited (-1) so the quota check (which runs BEFORE the options-ownership
         // check in Handle) never short-circuits before the check this test exists to
         // pin -- same convention CreateCustomFieldCommandHandlerTests uses.
@@ -92,7 +90,6 @@ public sealed class CustomFieldOptionsOwnershipDriftTests
             Substitute.For<IIdEncryptionService>(),
             Substitute.For<ICustomFieldsUnitOfWork>(),
             entityTypes,
-            currentUser,
             l,
             featureChecker,
             Substitute.For<IFieldDefinitionRepository>(),
@@ -105,7 +102,8 @@ public sealed class CustomFieldOptionsOwnershipDriftTests
             new FieldDefinitionBundleBuilder(registry),
             registry,
             Substitute.For<IFieldGroupRepository>(),
-            Substitute.For<IFieldRestrictionQuery>());
+            Substitute.For<IFieldRestrictionQuery>(),
+            CustomFieldScopePolicyTestDouble.AllowManagement());
 
         var command = new CreateCustomFieldCommand(
             EntityTypeKey, FieldKey, "Shirt Size", null, null, null, valueType, false, options, 0, false);
@@ -143,7 +141,8 @@ public sealed class CustomFieldOptionsOwnershipDriftTests
             Substitute.For<IFieldGroupRepository>(),
             Substitute.For<IEntityTypeRegistry>(),
             Substitute.For<IFieldRestrictionQuery>(),
-            Substitute.For<IFieldVisibilityRuleLoader>());
+            Substitute.For<IFieldVisibilityRuleLoader>(),
+            CustomFieldScopePolicyTestDouble.AllowManagement());
 
         var command = new UpdateCustomFieldCommand(
             "encrypted-id", "Shirt Size", null, null, null, false, options, 0, true);

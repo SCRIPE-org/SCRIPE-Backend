@@ -31,6 +31,12 @@
     "referenceTargetUnknownEntityType": "'{value}' ليس نوع سجل مسجّلًا في النظام، لذا لا يمكن توجيه حقل الإشارة إليه",
     "referenceTargetTypeNotAllowed": "حقل من نوع '{valueType}' يمكنه الإشارة فقط إلى: {allowed}.",
     "unknownKey": "مفاتيح حقول مخصصة غير معروفة: {keys}.",
+    "scope": {
+      "required": "النطاق مطلوب عند إنشاء حقل مخصص مملوك للمنصة",
+      "conflict": "قيمتا scope و isGlobal متعارضتان",
+      "forbidden": "سياق المستخدم الحالي لا يسمح بإنشاء نطاق الحقل المخصص المطلوب أو إدارته",
+      "immutable": "لا يمكن تغيير نطاق الحقل المخصص بعد إنشائه"
+    },
     "groups": {
       "globalRequiresSuperAdmin": "فقط مسؤول المنصة العام يمكنه إنشاء مجموعة حقول عامة",
       "entityTypeMismatch": "مجموعة الحقول المحددة تنتمي إلى نوع كيان مختلف",

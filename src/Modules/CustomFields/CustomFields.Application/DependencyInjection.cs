@@ -1,6 +1,7 @@
 using System.Reflection;
 using Core.Application.Abstractions;
 using CustomFields.Application.Abstractions;
+using CustomFields.Application.Policies;
 using CustomFields.Application.Services;
 using CustomFields.Application.ValueTypes;
 using CustomFields.Application.VisibilityRules;
@@ -132,6 +133,7 @@ public static class DependencyInjection
         // one admin's field restrictions silently applied to every other admin.
         services.AddScoped<ICustomFieldRestrictionResolver, CustomFieldRestrictionResolver>();
         services.AddScoped<ICustomFieldRequiredFieldsQuery, CustomFieldRequiredFieldsQueryService>();
+        services.AddScoped<ICustomFieldScopePolicy, CustomFieldScopePolicy>();
 
         // Wave 5 row 5.3 visibility rules. SINGLETON, and deliberately so -- the contrast with
         // the restriction resolver directly above is the point. That one must be Scoped because it

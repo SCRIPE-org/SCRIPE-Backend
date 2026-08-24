@@ -17,7 +17,7 @@ public sealed record CreateCustomFieldRequest(
     bool IsRequired,
     [MaxLength(4000)] string? Options,
     int SortOrder,
-    bool IsGlobal = false,
+    bool? IsGlobal = null,
     // Wave 2 Step 2.5: which closed validator (if any) this Text field's
     // values are checked against. Appended at the tail with a default so
     // every pre-existing positional call site keeps compiling unchanged
@@ -65,5 +65,6 @@ public sealed record CreateCustomFieldRequest(
     /// <c>CustomField.ReferenceTargetEntityTypeKey</c>.
     /// </para>
     /// </summary>
-    [MaxLength(100)] string? ReferenceTargetEntityTypeKey = null
+    [MaxLength(100)] string? ReferenceTargetEntityTypeKey = null,
+    CustomFieldScope? Scope = null
 );

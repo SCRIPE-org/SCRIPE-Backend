@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
+using CustomFields.Application.DTOs;
 using CustomFields.Domain.Enums;
 
 namespace CustomFields.Application.Commands;
@@ -20,13 +21,10 @@ public sealed record CreateCustomFieldCommand(
     bool IsRequired,
     string? Options,
     int SortOrder,
-    // Explicit override: force this definition to TenantId = null (inherited
-    // by every tenant) regardless of the caller's ambient tenant context.
-    // The handler independently re-checks IsSuperAdmin before honoring this —
-    // never trust it on its own, it arrives from the client. Defaults false
-    // so every pre-existing call site (tests included) keeps today's ambient
-    // "no tenant context => global" behavior unchanged.
-    bool IsGlobal = false,
+    // Deprecated compatibility input. True requests Global only from trusted platform context.
+    // False is safe for tenant callers, but platform context requires explicit Scope because false
+    // cannot distinguish PlatformOnly from Global.
+    bool? IsGlobal = null,
     // Wave 2 Step 2.5: which closed validator (if any) this Text field's
     // values are checked against, and its per-kind parameter. Appended at
     // the tail with a default so every pre-existing positional call site
@@ -56,7 +54,8 @@ public sealed record CreateCustomFieldCommand(
     // (ReferenceTargetOwnership.NormalizeTargetEntityType) both handlers call. Appended at the tail
     // with a default, the same convention every other additive parameter here uses. Null = unpinned,
     // which is legal and is what every pre-existing reference field is.
-    string? ReferenceTargetEntityTypeKey = null
+    string? ReferenceTargetEntityTypeKey = null,
+    CustomFieldScope? Scope = null
 ) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
     public string RequiredFeatureName => "CustomFields.Enabled";
@@ -104,7 +103,9 @@ public sealed record UpdateCustomFieldCommand(
     // (ReferenceTargetOwnership.NormalizeTargetEntityType) both handlers call. Appended at the tail
     // with a default, the same convention every other additive parameter here uses. Null = unpinned,
     // which is legal and is what every pre-existing reference field is.
-    string? ReferenceTargetEntityTypeKey = null
+    string? ReferenceTargetEntityTypeKey = null,
+    CustomFieldScope? Scope = null,
+    bool? IsGlobal = null
 ) : ICommand, IInvalidatesCache, IRequireFeature
 {
     public string RequiredFeatureName => "CustomFields.Enabled";

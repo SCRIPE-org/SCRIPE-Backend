@@ -24,7 +24,6 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICustomFieldsUnitOfWork _unitOfWork;
     private readonly IEntityTypeRegistry _entityTypes;
-    private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
     private readonly IFeatureChecker _featureChecker;
     private readonly IFieldDefinitionRepository _fieldDefinitions;
@@ -34,13 +33,13 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
     private readonly IValueTypeHandlerRegistry _registry;
     private readonly IFieldGroupRepository _fieldGroups;
     private readonly IFieldRestrictionQuery _fieldRestrictions;
+    private readonly ICustomFieldScopePolicy _scopePolicy;
 
     public CreateCustomFieldCommandHandler(
         ICustomFieldRepository repository,
         IIdEncryptionService idEncryption,
         ICustomFieldsUnitOfWork unitOfWork,
         IEntityTypeRegistry entityTypes,
-        ICurrentUser currentUser,
         ILocalizer localizer,
         IFeatureChecker featureChecker,
         IFieldDefinitionRepository fieldDefinitions,
@@ -49,13 +48,13 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
         IFieldDefinitionBundleBuilder bundleBuilder,
         IValueTypeHandlerRegistry registry,
         IFieldGroupRepository fieldGroups,
-        IFieldRestrictionQuery fieldRestrictions)
+        IFieldRestrictionQuery fieldRestrictions,
+        ICustomFieldScopePolicy scopePolicy)
     {
         _repository = repository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _entityTypes = entityTypes;
-        _currentUser = currentUser;
         _l = localizer;
         _featureChecker = featureChecker;
         _fieldDefinitions = fieldDefinitions;
@@ -65,6 +64,7 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
         _registry = registry;
         _fieldGroups = fieldGroups;
         _fieldRestrictions = fieldRestrictions;
+        _scopePolicy = scopePolicy;
     }
 
     public async Task<Result<string>> Handle(CreateCustomFieldCommand request, CancellationToken ct)
@@ -102,20 +102,14 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
                 _l["customFields.unsupportedValueType", new { valueType = request.ValueType }]);
         }
 
-        // Scope is derived from the trusted server tenant context. A request
-        // made without an active tenant is platform-owned; with a tenant it
-        // is always tenant-owned. Only a platform Super Admin may publish a
-        // platform definition to every tenant.
-        var isPlatformAuthoringContext = !_currentUser.TenantId.HasValue;
-
-        if (request.IsGlobal
-            && (!isPlatformAuthoringContext || !_currentUser.IsSuperAdmin))
+        var scope = _scopePolicy.ResolveCreateScope(request.Scope, request.IsGlobal);
+        if (scope.IsFailure)
         {
-            return Error.Forbidden(ErrorCodes.Forbidden, _l["customFields.globalRequiresSuperAdmin"]);
+            return scope.Error;
         }
 
-        var resolvedTenantId = isPlatformAuthoringContext ? null : _currentUser.TenantId;
-        var isGloballyAvailable = isPlatformAuthoringContext && request.IsGlobal;
+        var resolvedTenantId = scope.Value.TenantId;
+        var isGloballyAvailable = scope.Value.IsGloballyAvailable;
 
         if (resolvedTenantId is { } tenantId)
         {

@@ -35,6 +35,8 @@ public sealed class CustomFieldMappingRule : IDeclaredObjectMappingRule
             return null;
         }
 
+        var scope = CustomFieldScopeContract.FromSource(entity.TenantId, entity.IsGloballyAvailable);
+
         if (destinationType == typeof(CustomFieldResponse))
         {
             return new CustomFieldResponse(
@@ -67,7 +69,11 @@ public sealed class CustomFieldMappingRule : IDeclaredObjectMappingRule
                 // Read straight off the entity, like Sensitivity/IsExportable above and unlike
                 // FieldGroupId: the pin lives on CustomField precisely so the value write path and the
                 // values read path can both reach it without a twin lookup.
-                ReferenceTargetEntityTypeKey: entity.ReferenceTargetEntityTypeKey);
+                ReferenceTargetEntityTypeKey: entity.ReferenceTargetEntityTypeKey,
+                Scope: scope,
+                IsGlobal: CustomFieldScopeContract.IsGloballyAvailable(scope),
+                IsInherited: false,
+                CanManage: false);
         }
 
         if (destinationType == typeof(CustomFieldListResponse))
@@ -83,7 +89,10 @@ public sealed class CustomFieldMappingRule : IDeclaredObjectMappingRule
                 entity.SortOrder,
                 entity.IsActive,
                 entity.CreatedAt,
-                entity.TenantId is null && entity.IsGloballyAvailable);
+                IsGlobal: CustomFieldScopeContract.IsGloballyAvailable(scope),
+                Scope: scope,
+                IsInherited: false,
+                CanManage: false);
         }
 
         throw new InvalidOperationException(

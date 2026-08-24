@@ -110,6 +110,10 @@ public sealed class CustomFieldPropertyForwardingTests
     {
         ["Id"] = "Encrypted by SecureIdMapper, so the response type is string while the entity's is Guid.",
         ["FieldGroupId"] = "Lives on the FieldDefinition twin. Patched in by GetCustomFieldByIdQueryHandler after the mapping runs; the rule only ever sees the CustomField entity.",
+        ["Scope"] = "Derived from the TenantId and IsGloballyAvailable source columns, never persisted as an enum.",
+        ["IsGlobal"] = "Deprecated compatibility projection derived from scope, not a separately mutable property.",
+        ["IsInherited"] = "Caller-context affordance added by the query handler through ICustomFieldScopePolicy.",
+        ["CanManage"] = "Caller-context affordance added by the query handler through ICustomFieldScopePolicy.",
     };
 
     [Fact]

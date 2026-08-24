@@ -31,6 +31,12 @@
     "referenceTargetUnknownEntityType": "'{value}' is not a registered entity type, so a reference field cannot be pointed at it",
     "referenceTargetTypeNotAllowed": "A '{valueType}' field can only target: {allowed}.",
     "unknownKey": "Unknown custom field key(s): {keys}.",
+    "scope": {
+      "required": "Scope is required when creating a platform-owned custom field",
+      "conflict": "The scope and isGlobal values conflict",
+      "forbidden": "The current actor context cannot create or manage the requested custom field scope",
+      "immutable": "A custom field's scope cannot be changed after creation"
+    },
     "groups": {
       "globalRequiresSuperAdmin": "Only a platform Super Admin can create a global field group",
       "entityTypeMismatch": "The selected field group belongs to a different entity type",

@@ -66,5 +66,9 @@ public sealed record CustomFieldResponse(
     /// field on any unrelated save — turning a deliberate "this field holds an Employee" into "this
     /// field holds anything" with no one having asked for it.
     /// </summary>
-    string? ReferenceTargetEntityTypeKey = null
+    string? ReferenceTargetEntityTypeKey = null,
+    CustomFieldScope Scope = CustomFieldScope.Tenant,
+    bool IsGlobal = false,
+    bool IsInherited = false,
+    bool CanManage = false
 );

@@ -4,6 +4,7 @@ using Core.Application.Localization;
 using AstraFlow.Mapper;
 using FluentAssertions;
 using NSubstitute;
+using CustomFields.Application.Abstractions;
 using CustomFields.Application.Queries;
 using CustomFields.Application.DTOs;
 using CustomFields.Domain.Entities;
@@ -21,11 +22,16 @@ public sealed class GetCustomFieldByIdQueryHandlerTests
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IMapper _mapper = Substitute.For<IMapper>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
+    private readonly ICustomFieldScopePolicy _scopePolicy = Substitute.For<ICustomFieldScopePolicy>();
     private readonly GetCustomFieldByIdQueryHandler _handler;
 
     public GetCustomFieldByIdQueryHandlerTests()
     {
-        _handler = new GetCustomFieldByIdQueryHandler(_repository, _fieldDefinitions, _idEncryption, _mapper, _l);
+        _scopePolicy.ResolveExistingScope(Arg.Any<Entity>()).Returns(
+            new CustomFieldScopeDecision(
+                CustomFieldScope.Tenant, null, false, false, false));
+        _handler = new GetCustomFieldByIdQueryHandler(
+            _repository, _fieldDefinitions, _idEncryption, _mapper, _l, _scopePolicy);
     }
 
     [Fact]

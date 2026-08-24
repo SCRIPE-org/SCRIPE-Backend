@@ -3,6 +3,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
+using CustomFields.Application.Abstractions;
 using CustomFields.Application.DTOs;
 using CustomFields.Domain.Interfaces;
 
@@ -19,19 +20,22 @@ public sealed class GetCustomFieldByIdQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IMapper _mapper;
     private readonly ILocalizer _l;
+    private readonly ICustomFieldScopePolicy _scopePolicy;
 
     public GetCustomFieldByIdQueryHandler(
         ICustomFieldRepository repository,
         IFieldDefinitionRepository fieldDefinitions,
         IIdEncryptionService idEncryption,
         IMapper mapper,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        ICustomFieldScopePolicy scopePolicy)
     {
         _repository = repository;
         _fieldDefinitions = fieldDefinitions;
         _idEncryption = idEncryption;
         _mapper = mapper;
         _l = localizer;
+        _scopePolicy = scopePolicy;
     }
 
     public async Task<Result<CustomFieldResponse>> Handle(
@@ -54,6 +58,14 @@ public sealed class GetCustomFieldByIdQueryHandler
         }
 
         var response = _mapper.Map<CustomFieldResponse>(entity);
+        var scope = _scopePolicy.ResolveExistingScope(entity);
+        response = response with
+        {
+            Scope = scope.Scope,
+            IsGlobal = scope.IsGloballyAvailable,
+            IsInherited = scope.IsInherited,
+            CanManage = scope.CanManage,
+        };
 
         // Wave 5 row 5.2: FieldGroupId lives on the FieldDefinition twin, not on
         // CustomField -- see CustomFieldResponse's own doc comment for why this

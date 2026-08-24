@@ -17,5 +17,8 @@ public sealed record CustomFieldListResponse(
     bool IsActive,
     DateTime CreatedAt,
     // True only for a platform-owned definition explicitly inherited by every tenant.
-    bool IsGlobal
+    bool IsGlobal,
+    CustomFieldScope Scope = CustomFieldScope.Tenant,
+    bool IsInherited = false,
+    bool CanManage = false
 );

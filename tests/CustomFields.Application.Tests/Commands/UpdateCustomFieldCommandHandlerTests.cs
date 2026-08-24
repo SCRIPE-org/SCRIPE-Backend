@@ -4,6 +4,7 @@ using Core.Application.Localization;
 using FluentAssertions;
 using NSubstitute;
 using CustomFields.Application.Commands;
+using CustomFields.Application.Policies;
 using CustomFields.Application.VisibilityRules;
 using CustomFields.Application.ValueTypes;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -55,6 +56,10 @@ public sealed class UpdateCustomFieldCommandHandlerTests
 
     public UpdateCustomFieldCommandHandlerTests()
     {
+        _currentUser.IsAuthenticated.Returns(true);
+        _currentUser.Id.Returns(Guid.NewGuid());
+        _currentUser.IsAdmin.Returns(true);
+
         _registry = new ValueTypeHandlerRegistry(new IValueTypeHandler[]
         {
             new TextValueTypeHandler(_l, NullLogger<TextValueTypeHandler>.Instance),
@@ -67,7 +72,8 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         _handler = new UpdateCustomFieldCommandHandler(
             _repository, _fieldDefinitions, _fieldVersions, _fieldOptions, _idEncryption, _unitOfWork, _currentUser, _l, _registry, _fieldGroups,
             _entityTypes, _fieldRestrictions,
-            _visibilityRules);
+            _visibilityRules,
+            new CustomFieldScopePolicy(_currentUser, _l));
     }
 
     private static UpdateCustomFieldCommand Command(string? options = null) =>
@@ -150,6 +156,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         // This test never sets a tenant, so it did not pick up the grant the other paths get. The
         // permission is orthogonal to what it asserts -- that clearing a Select's options is refused --
         // and without it the handler now refuses earlier, for the wrong reason.
+        _currentUser.TenantId.Returns(_tenantId);
         GrantDefinitionPermissions();
 
         var command = Command(options: null);
@@ -157,6 +164,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         var existingEntity = new Entity
         {
             Id = decryptedGuid,
+            TenantId = _tenantId,
             EntityTypeKey = "party.person",
             Key = "position",
             LabelEn = "Position",

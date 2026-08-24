@@ -64,5 +64,7 @@ public sealed record UpdateCustomFieldRequest(
     /// <c>CustomField.ReferenceTargetEntityTypeKey</c>.
     /// </para>
     /// </summary>
-    [MaxLength(100)] string? ReferenceTargetEntityTypeKey = null
+    [MaxLength(100)] string? ReferenceTargetEntityTypeKey = null,
+    CustomFieldScope? Scope = null,
+    bool? IsGlobal = null
 );
