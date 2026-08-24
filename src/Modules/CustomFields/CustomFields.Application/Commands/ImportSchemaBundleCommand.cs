@@ -6,51 +6,16 @@ using CustomFields.Application.DTOs;
 namespace CustomFields.Application.Commands;
 
 /// <summary>
-/// Imports a portable custom-field schema bundle -- Wave 6 row 6.5's IMPORT half, counterpart to
-/// <see cref="Queries.ExportSchemaQueryHandler"/>.
+/// Legacy v1 JSON schema-import command retained only for API compatibility while schema portability
+/// is quarantined. Its bundle cannot distinguish platform-only definitions from globally visible
+/// definitions safely. The handler therefore returns the stable
+/// <c>CUSTOM_FIELDS_SCHEMA_PORTABILITY_TEMPORARILY_DISABLED</c> conflict before inspecting the bundle
+/// or touching authorization context, registries, repositories, or the unit of work.
 ///
 /// <para>
-/// Takes the EXACT <see cref="SchemaBundle"/> shape the export produces -- same natural keys,
-/// same <c>FormatVersion</c> gate, no Guids, no encrypted ids. A caller round-trips a bundle by
-/// exporting it from one environment and posting it back here (to the same environment, a
-/// different tenant, or a different deployment entirely) unchanged.
-/// </para>
-///
-/// <para>
-/// <b>Scope: field groups and their member fields, not the whole bundle.</b> This command walks
-/// <see cref="SchemaBundle.Groups"/> and, for each group it creates, also creates every
-/// <see cref="SchemaDefinition"/> in <see cref="SchemaBundle.Definitions"/> whose
-/// <c>GroupStableKey</c> names that group. A definition with a null <c>GroupStableKey</c>, or one
-/// naming a group not present in this bundle's own <c>Groups</c> list, is not imported by this
-/// command -- ungrouped-definition import is a deliberate carry-forward, not an oversight; see this
-/// file's own commit for the follow-up this was flagged under.
-/// </para>
-///
-/// <para>
-/// <b>DECIDED COLLISION POLICY (not a design choice this handler can reinterpret).</b> When the
-/// bundle names a <c>StableKey</c> that already exists on a live field group for that entity type
-/// -- checked the SAME way <see cref="CreateFieldGroupCommandHandler"/> checks it, via
-/// <c>IFieldGroupRepository.StableKeyExistsAsync</c>, which deliberately still counts a
-/// soft-deleted row -- that group is REFUSED: nothing is created or updated for it, and the outcome
-/// is reported as Skipped, not Failed. A stale or wrong export file must never be able to silently
-/// reconfigure a live, in-use field group. Only a genuinely new <c>StableKey</c> creates anything.
-/// </para>
-///
-/// <para>
-/// <b>One transaction per call.</b> Every group this call decides to create -- and every field
-/// under it -- is staged onto the shared <see cref="Abstractions.ICustomFieldsUnitOfWork"/> and
-/// committed with exactly one <c>SaveChangesAsync</c>. A Skip is a normal, expected outcome for one
-/// group and never blocks any other group in the same call from being Created. Only a genuinely
-/// unexpected failure at save time (e.g. a race losing a uniqueness check) voids the WHOLE call --
-/// there is no partial commit.
-/// </para>
-///
-/// <para>
-/// <b>Permission-gated as a bulk create, not a new authorization concept.</b> Importing creates
-/// field groups and custom fields, so the endpoint carries both
+/// The endpoint retains both existing bulk-create permissions,
 /// <c>custom-field-groups.create</c> and <c>custom-fields.create</c> -- the exact two permissions
-/// <see cref="CreateFieldGroupCommandHandler"/> and <see cref="CreateCustomFieldCommandHandler"/>
-/// already gate their own single-row creates behind. ASP.NET Core combines multiple
+/// used by the legacy contract. ASP.NET Core combines multiple
 /// <c>[PermissionRequired]</c> attributes on one action with AND semantics, so a caller needs both.
 /// </para>
 /// </summary>

@@ -233,27 +233,6 @@ public class CustomFieldsController : ControllerBase
     }
 
     /// <summary>
-    /// Exports a portable custom-field schema as JSON (Wave 6 row 6.5).
-    ///
-    /// <para>
-    /// Every identifier in the bundle is a NATURAL key -- <c>(entityTypeKey, key)</c> for a definition,
-    /// <c>(entityTypeKey, stableKey)</c> for a group. No Guids and no encrypted ids: both are
-    /// per-environment, and an encrypted id is not even stable within one, so a bundle carrying either
-    /// would import as a pile of unrelated new rows.
-    /// </para>
-    ///
-    /// <para>
-    /// Contains no values, no tenant identifiers and no timestamps. It describes shape, so two exports
-    /// of the same schema are byte-identical and can be diffed.
-    /// </para>
-    ///
-    /// <para>
-    /// Fields the caller is restricted from seeing are omitted, applied in the handler for the same
-    /// reason the spreadsheet export does it: the response-projection middleware only rewrites JSON
-    /// bodies it recognises as a normal payload, and a schema bundle must not become a read-around.
-    /// </para>
-    /// </summary>
-    /// <summary>
     /// Changes a field's value type, converting every stored value (Wave 6 row 6.2).
     ///
     /// <para>
@@ -321,9 +300,16 @@ public class CustomFieldsController : ControllerBase
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
+    /// <summary>
+    /// Legacy v1 JSON schema export. This portability contract is quarantined because it cannot
+    /// preserve the platform-only versus global scope distinction safely. Authorized calls return
+    /// the stable <c>CUSTOM_FIELDS_SCHEMA_PORTABILITY_TEMPORARILY_DISABLED</c> conflict (HTTP 409)
+    /// until the scope-safe v2 dry-run/apply contract replaces it.
+    /// </summary>
     [HttpGet("schema")]
     [PermissionRequired("custom-fields.export")]
     [ProducesResponseType(typeof(SchemaBundle), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> ExportSchema(
         [FromQuery] string? entityTypeKey = null,
@@ -335,23 +321,16 @@ public class CustomFieldsController : ControllerBase
     }
 
     /// <summary>
-    /// Imports a portable custom-field schema bundle (Wave 6 row 6.5's IMPORT half) -- the exact
-    /// JSON shape <see cref="ExportSchema"/> produces, posted back to create what does not already
-    /// exist.
-    ///
-    /// <para>
-    /// DECIDED COLLISION POLICY: a field group whose <c>StableKey</c> already exists for its
-    /// entity type is REFUSED -- nothing is created or updated for it -- and reported back as
-    /// Skipped, never as a partial update. Only genuinely new groups, and the fields the bundle
-    /// describes for them, are created. See <see cref="ImportSchemaBundleCommand"/>'s own doc
-    /// comment for the full policy, the one-transaction-per-call guarantee, and why this command's
-    /// scope is field groups and their member fields rather than the whole bundle.
-    /// </para>
+    /// Legacy v1 JSON schema import. This portability contract is quarantined because its bundle
+    /// cannot represent scope without risking platform/global or tenant visibility drift. Authorized
+    /// calls return the stable <c>CUSTOM_FIELDS_SCHEMA_PORTABILITY_TEMPORARILY_DISABLED</c> conflict
+    /// (HTTP 409) before validation, authorization-context lookup, persistence, or mutation.
     ///
     /// <para>
     /// Gated on BOTH <c>custom-field-groups.create</c> and <c>custom-fields.create</c> -- the same
     /// two permissions a single field-group create and a single custom-field create already
-    /// require. An import is a bulk create of both kinds of row, not a new authorization concept;
+    /// require. The gates are retained while the endpoint is quarantined so replacement work cannot
+    /// accidentally weaken the established authorization contract;
     /// ASP.NET Core combines multiple <c>[PermissionRequired]</c> attributes on one action with AND
     /// semantics, so a caller needs both.
     /// </para>
@@ -361,6 +340,7 @@ public class CustomFieldsController : ControllerBase
     [PermissionRequired("custom-fields.create")]
     [ProducesResponseType(typeof(ImportSchemaBundleResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> ImportSchema(
         [FromBody] SchemaBundle bundle,

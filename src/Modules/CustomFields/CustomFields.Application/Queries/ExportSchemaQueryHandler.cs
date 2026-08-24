@@ -4,16 +4,19 @@ using Core.Application.Localization;
 using AstraFlow.Mediator;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.DTOs;
+using CustomFields.Application.SchemaPortability;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Interfaces;
 
 namespace CustomFields.Application.Queries;
 
 /// <summary>
-/// Exports a portable custom-field schema — Wave 6 row 6.5.
+/// Legacy v1 JSON schema-export query retained for API compatibility while portability is
+/// quarantined. Authorized calls currently return a stable HTTP 409 conflict because this contract
+/// cannot preserve platform-only versus global scope safely.
 ///
 /// <para>
-/// Not <c>ICacheable</c>: an export is a point-in-time snapshot someone is about to diff or re-import.
+/// Not <c>ICacheable</c>; a future scope-safe v2 replacement must make its own caching decision.
 /// </para>
 /// </summary>
 /// <param name="EntityTypeKey">One entity type, or null for every one the caller can see.</param>
@@ -21,26 +24,11 @@ public sealed record ExportSchemaQuery(string? EntityTypeKey = null)
     : IQuery<Result<SchemaBundle>>;
 
 /// <summary>
-/// Handler for <see cref="ExportSchemaQuery"/>.
-///
-/// READS BOTH TABLES, BECAUSE NEITHER IS COMPLETE
-/// ----------------------------------------------
-/// <c>ValidatorKind</c>/<c>ValidatorParam</c> live only on <c>CustomField</c>; <c>FieldGroupId</c>
-/// lives only on the <c>FieldDefinition</c> twin. Reading one table would silently drop half the
-/// schema, and the loss would surface only on re-import — which is the worst possible time.
-///
-/// FIELD-LEVEL SECURITY APPLIES HERE TOO
-/// -------------------------------------
-/// Same reasoning as the definition export: a restricted field must not appear. A schema bundle is
-/// arguably a MORE attractive read-around than a spreadsheet, because it is machine-readable and its
-/// whole purpose is to be moved somewhere else.
-///
-/// A DEFINITION'S GROUP IS RESOLVED TO A KEY, AND A MISSING GROUP IS NOT AN ERROR
-/// -----------------------------------------------------------------------------
-/// A twin can point at a group that has since been soft-deleted — <c>OnDelete(SetNull)</c> only fires
-/// on a hard delete, and the delete handler soft-deletes. So an unresolvable group id exports as
-/// <c>null</c> (ungrouped) rather than failing the whole export. Ungrouped is always a legal state,
-/// and refusing to export a schema because one group is in the recycle bin would be a worse trade.
+/// Fail-closed quarantine for <see cref="ExportSchemaQuery"/>. While
+/// <see cref="SchemaPortabilityContainment.IsTemporarilyDisabled"/> is true, every request returns
+/// the stable scope-safety conflict before key validation or any registry, repository, or restriction
+/// lookup. The unreachable legacy projection remains temporarily in place only to support a
+/// deliberate v2 replacement and must not be described or treated as an enabled export path.
 /// </summary>
 public sealed class ExportSchemaQueryHandler
     : IRequestHandler<ExportSchemaQuery, Result<SchemaBundle>>
@@ -73,6 +61,11 @@ public sealed class ExportSchemaQueryHandler
 
     public async Task<Result<SchemaBundle>> Handle(ExportSchemaQuery request, CancellationToken ct)
     {
+        if (SchemaPortabilityContainment.IsTemporarilyDisabled)
+        {
+            return SchemaPortabilityContainment.CreateError(_l);
+        }
+
         var scopedKey = string.IsNullOrEmpty(request.EntityTypeKey) ? null : request.EntityTypeKey;
 
         if (scopedKey is not null && !_entityTypes.IsRegistered(scopedKey))

@@ -37,6 +37,9 @@
       "forbidden": "The current actor context cannot create or manage the requested custom field scope",
       "immutable": "A custom field's scope cannot be changed after creation"
     },
+    "schemaPortability": {
+      "temporarilyDisabled": "Schema portability is temporarily unavailable while its scope contract is upgraded."
+    },
     "groups": {
       "globalRequiresSuperAdmin": "Only a platform Super Admin can create a global field group",
       "entityTypeMismatch": "The selected field group belongs to a different entity type",

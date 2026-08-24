@@ -5,6 +5,7 @@ using CustomFields.Application.Abstractions;
 using CustomFields.Application.DTOs;
 using CustomFields.Application.Helpers;
 using CustomFields.Application.Services;
+using CustomFields.Application.SchemaPortability;
 using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
@@ -17,32 +18,11 @@ using Entity = CustomFields.Domain.Entities.CustomField;
 using GroupEntity = CustomFields.Domain.Entities.FieldGroup;
 
 /// <summary>
-/// Handler for <see cref="ImportSchemaBundleCommand"/> -- see that command's own doc comment for
-/// the collision policy, transaction shape, and permission gate this implements.
-///
-/// TWO VALIDATION TIERS, DELIBERATELY DIFFERENT FAILURE SHAPES
-/// -------------------------------------------------------------
-/// 1. SHAPE (<see cref="ValidateShape"/>). Runs first, over the WHOLE bundle, before touching the
-///    database. A hand-edited or truncated JSON file is a real input source for this endpoint,
-///    unlike almost every other command in this module -- so a missing required field, an
-///    out-of-range enum value (the exact JsonStringEnumConverter integer-cast gap
-///    <see cref="CreateCustomFieldCommandHandler"/> already documents for the single-create path),
-///    or two groups in the same file claiming the same natural key is refused CLEANLY with one
-///    Validation error and creates nothing at all. Never a 500.
-/// 2. PER-GROUP BUSINESS RULES (<see cref="ValidateAndPrepareFieldsAsync"/>). A well-shaped bundle
-///    can still name an unregistered entity type, request Global without Super Admin authority, or
-///    describe a field whose key already exists. These are ordinary, anticipated outcomes for ONE
-///    group -- reported as Failed for that group only, never aborting any other group in the same
-///    call. All-or-nothing PER GROUP: if any one of a group's fields fails, nothing in that group
-///    (group or fields) is created, but every other group proceeds normally.
-///
-/// WHAT THIS DELIBERATELY DOES NOT ENFORCE
-/// ----------------------------------------
-/// The per-tenant field quota (<c>CustomFields.Fields.MaxPerTenant</c>) and the "a required field
-/// must not be restricted for everyone" guard (<see cref="CreateCustomFieldCommandHandler"/>'s own
-/// ruling R6 check) are both real rules on the single-create path, and both are out of scope here
-/// by deliberate, disclosed omission -- neither is a security boundary (see this module's own P0
-/// catalogue), and folding either in belongs in a follow-up rather than this wave.
+/// Fail-closed quarantine for the legacy v1 JSON schema-import contract. While
+/// <see cref="SchemaPortabilityContainment.IsTemporarilyDisabled"/> is true, every request returns
+/// the stable scope-safety conflict before bundle validation or any collaborator access. The
+/// unreachable legacy implementation remains temporarily in place only to support a deliberate v2
+/// replacement and must not be described or treated as an enabled import path.
 /// </summary>
 public sealed class ImportSchemaBundleCommandHandler
     : IRequestHandler<ImportSchemaBundleCommand, Result<ImportSchemaBundleResult>>
@@ -92,6 +72,11 @@ public sealed class ImportSchemaBundleCommandHandler
     public async Task<Result<ImportSchemaBundleResult>> Handle(
         ImportSchemaBundleCommand request, CancellationToken ct)
     {
+        if (SchemaPortabilityContainment.IsTemporarilyDisabled)
+        {
+            return SchemaPortabilityContainment.CreateError(_l);
+        }
+
         var shapeError = ValidateShape(request.Bundle);
         if (shapeError is not null)
         {
