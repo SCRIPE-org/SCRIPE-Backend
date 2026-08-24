@@ -101,6 +101,21 @@ public sealed class CustomFieldScopeHttpPipelineTests
         item.GetProperty("isGlobal").GetBoolean().Should().Be(expected == CustomFieldScope.Global);
         item.TryGetProperty("isInherited", out _).Should().BeTrue();
         item.GetProperty("canManage").GetBoolean().Should().BeTrue();
+
+        using var detail = Authenticated(
+            HttpMethod.Get,
+            $"{Endpoint}/{captured.Id}",
+            tenantActor: false);
+        var detailed = await _client.SendAsync(detail);
+        var detailedBody = await detailed.Content.ReadAsStringAsync();
+        detailed.StatusCode.Should().Be(HttpStatusCode.OK, detailedBody);
+
+        using var detailJson = JsonDocument.Parse(detailedBody);
+        detailJson.RootElement.GetProperty("scope").GetString().Should().Be(token);
+        detailJson.RootElement.GetProperty("isGlobal").GetBoolean()
+            .Should().Be(expected == CustomFieldScope.Global);
+        detailJson.RootElement.GetProperty("isInherited").GetBoolean().Should().BeFalse();
+        detailJson.RootElement.GetProperty("canManage").GetBoolean().Should().BeTrue();
     }
 
     [Theory]
@@ -136,6 +151,65 @@ public sealed class CustomFieldScopeHttpPipelineTests
             HttpStatusCode.UnprocessableEntity,
             "SCOPE_REQUIRED",
             "Scope is required when creating a platform-owned custom field");
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(false)]
+    public async Task Post_TenantLegacySafeInput_DerivesTenantScope(bool? isGlobal)
+    {
+        var key = $"http_tenant_legacy_{Guid.NewGuid():N}";
+        var legacy = isGlobal.HasValue
+            ? $"\"isGlobal\":{isGlobal.Value.ToString().ToLowerInvariant()}"
+            : null;
+        using var request = Authenticated(HttpMethod.Post, Endpoint, tenantActor: true);
+        request.Content = Json(CreateJson(key, legacy));
+
+        var response = await _client.SendAsync(request);
+        var responseBody = await response.Content.ReadAsStringAsync();
+
+        response.StatusCode.Should().Be(HttpStatusCode.Created, responseBody);
+        var captured = _factory.State.ByKey[key];
+        captured.Command.Scope.Should().BeNull();
+        captured.Command.IsGlobal.Should().Be(isGlobal);
+        captured.Decision.Scope.Should().Be(CustomFieldScope.Tenant);
+        captured.Decision.TenantId.Should().NotBeNull();
+        captured.Decision.IsGloballyAvailable.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Post_TenantLegacyTrue_IsForbidden()
+    {
+        using var request = Authenticated(HttpMethod.Post, Endpoint, tenantActor: true);
+        request.Content = Json(CreateJson(
+            $"http_tenant_legacy_true_{Guid.NewGuid():N}",
+            "\"isGlobal\":true"));
+
+        var response = await _client.SendAsync(request);
+
+        await AssertError(
+            response,
+            HttpStatusCode.Forbidden,
+            "SCOPE_FORBIDDEN",
+            "The current actor context cannot create or manage the requested custom field scope");
+    }
+
+    [Fact]
+    public async Task Post_NoTenantWithoutSuperAdmin_LegacyTrue_IsForbidden()
+    {
+        using var request = Authenticated(HttpMethod.Post, Endpoint, tenantActor: false);
+        request.Headers.Add("X-Test-SuperAdmin", "false");
+        request.Content = Json(CreateJson(
+            $"http_untrusted_legacy_true_{Guid.NewGuid():N}",
+            "\"isGlobal\":true"));
+
+        var response = await _client.SendAsync(request);
+
+        await AssertError(
+            response,
+            HttpStatusCode.Forbidden,
+            "SCOPE_FORBIDDEN",
+            "The current actor context cannot create or manage the requested custom field scope");
     }
 
     [Fact]
@@ -422,6 +496,7 @@ public sealed class CustomFieldScopeHttpPipelineTests
             {
                 CreateCustomFieldCommand command => Create(command),
                 UpdateCustomFieldCommand command => Update(command),
+                GetCustomFieldByIdQuery query => Detail(query),
                 GetCustomFieldsQuery query => List(query),
                 _ => throw new NotSupportedException(
                     $"{nameof(ScopeContractSender)} does not handle {request.GetType().Name}."),
@@ -459,6 +534,38 @@ public sealed class CustomFieldScopeHttpPipelineTests
             };
 
             return policy.ValidateUpdateScope(field, command.Scope, command.IsGlobal);
+        }
+
+        private Result<CustomFieldResponse> Detail(GetCustomFieldByIdQuery query)
+        {
+            var captured = state.ByKey.Values.Single(value => value.Id == query.Id);
+
+            return Result.Success(new CustomFieldResponse(
+                captured.Id,
+                captured.Command.EntityTypeKey,
+                captured.Command.Key,
+                captured.Command.LabelEn,
+                captured.Command.LabelAr,
+                captured.Command.PlaceholderEn,
+                captured.Command.PlaceholderAr,
+                captured.Command.ValueType,
+                captured.Command.IsRequired,
+                captured.Command.Options,
+                captured.Command.OptionsAr,
+                captured.Command.SortOrder,
+                true,
+                DateTime.UnixEpoch,
+                null,
+                captured.Command.ValidatorKind,
+                captured.Command.ValidatorParam,
+                captured.Command.FieldGroupId,
+                captured.Command.Sensitivity,
+                captured.Command.IsExportable,
+                captured.Command.ReferenceTargetEntityTypeKey,
+                captured.Decision.Scope,
+                captured.Decision.IsGloballyAvailable,
+                captured.Decision.IsInherited,
+                captured.Decision.CanManage));
         }
 
         private Result<PagedResult<CustomFieldListResponse>> List(GetCustomFieldsQuery query)
