@@ -53,6 +53,17 @@ public class EntityFieldValueRepository : Repository<Entity, Guid>, IEntityField
             .ToListAsync(ct);
     }
 
+    public Task<Entity?> GetByIdIgnoringTenantAsync(Guid id, CancellationToken ct = default)
+    {
+        // AsQueryableIgnoreFilters for the same two reasons GetPageByDefinitionIgnoringTenantAsync
+        // uses it: the caller mutates the row in place so it must be TRACKED, and IgnoreQueryFilters
+        // drops the TENANT filter only -- !IsDeleted is an explicit LINQ clause in the base
+        // repository rather than a global filter, so soft-deleted rows stay excluded below.
+        return AsQueryableIgnoreFilters()
+            .Where(v => !v.IsDeleted)
+            .FirstOrDefaultAsync(v => v.Id == id, ct);
+    }
+
     public async Task<int> CountByDefinitionIgnoringTenantAsync(
         Guid fieldDefinitionId, CancellationToken ct = default)
     {

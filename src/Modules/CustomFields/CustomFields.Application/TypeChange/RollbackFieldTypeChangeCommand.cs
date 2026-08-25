@@ -134,8 +134,14 @@ public sealed class RollbackFieldTypeChangeCommandHandler
 
             // Tracked and cross-tenant, for the same reason as the snapshot read: the job has no tenant
             // context and these rows must be mutated.
-            var value = (await _values.FindAsync(v => v.Id == snapshot.EntityFieldValueId, ct))
-                .FirstOrDefault();
+            //
+            // GetByIdIgnoringTenantAsync, NOT the base FindAsync. FindAsync is
+            // DbSet.Where(!IsDeleted).Where(predicate) with no IgnoreQueryFilters, so it still applies
+            // the ambient tenant filter -- and this comment used to sit above exactly that call. For a
+            // platform-owned field, whose values the forward conversion deliberately read across every
+            // tenant, the filtered read matched nothing, restored nothing, and let the declared type
+            // revert on its own, stranding the data in a column the field no longer claims.
+            var value = await _values.GetByIdIgnoringTenantAsync(snapshot.EntityFieldValueId, ct);
 
             if (value is null)
             {
@@ -150,6 +156,32 @@ public sealed class RollbackFieldTypeChangeCommandHandler
             prior.RestoreOnto(value);
             _values.Update(value);
             restored++;
+        }
+
+        // SECOND HALF OF THE SAME GUARD. Reverting the declared type is only correct when the values
+        // actually moved back with it. If every snapshot failed to restore, flipping the type anyway
+        // produces the precise state this command exists to undo -- a field declaring one type while
+        // its data sits in another column -- except arrived at by the recovery path, which is the one
+        // an operator runs when something has already gone wrong. Refuse the flip and report it, so a
+        // half-applied rollback is visible instead of silently baked in.
+        //
+        // Restored > 0 is the condition, not Restored == snapshots.Count: a partial restore has moved
+        // real data back and must have its type follow, and the caller is told what was skipped
+        // through ValuesGone/Unreadable.
+        if (restored == 0)
+        {
+            _logger.LogError(
+                "Rollback of run {JobRunId} restored none of its {Found} values ({Gone} rows gone, "
+                + "{Unreadable} snapshots unreadable). The declared type was NOT reverted, because "
+                + "reverting it without the data would leave the field unreadable.",
+                request.JobRunId, snapshots.Count, valuesGone, unreadable);
+
+            return Result.Success(new RollbackFieldTypeChangeResult(
+                SnapshotsFound: snapshots.Count,
+                Restored: 0,
+                ValuesGone: valuesGone,
+                Unreadable: unreadable,
+                TypeReverted: false));
         }
 
         // The declared type has to go back too, or the restored values sit in columns the field no

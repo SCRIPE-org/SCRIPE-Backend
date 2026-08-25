@@ -385,8 +385,23 @@ public sealed class AuthorizationRefusalCoverageTests
             "tests/CustomFields.Application.Tests/Queries/ReconcileEntityFieldValuesQueryHandlerTests.cs::Handle_ShouldReturnForbidden_WhenNotSuperAdmin",
 
         // Platform-versus-tenant ownership of a field or group definition.
-        [typeof(CustomFields.Application.Commands.CreateCustomFieldCommandHandler)] =
-            "tests/CustomFields.Application.Tests/Commands/CreateCustomFieldCommandHandlerTests.cs::Handle_ShouldReturnForbidden_WhenNonSuperAdminRequestsGlobal",
+        //
+        // CreateCustomFieldCommandHandler USED to be inventoried here. It no longer is, and that is
+        // deliberate rather than a dropped guard: the scope decision moved out of the handler into
+        // ICustomFieldScopePolicy/CustomFieldScopePolicy, which tightened it on the way -- the
+        // platform-authoring test is now IsTrustedPlatformSuperAdmin, requiring IsAdmin AND
+        // IsSuperAdmin AND none of TenantId/EffectiveTenantId/ClaimTenantId/ContextTenantId, where
+        // the old inline check only tested !TenantId.HasValue && IsSuperAdmin. The refusal is still
+        // covered twice -- CreateCustomFieldCommandHandlerTests
+        // ::Handle_ShouldReturnForbidden_WhenNonSuperAdminRequestsGlobal drives it through the
+        // handler, and Security/CustomFieldScopePolicyTests.cs covers the policy directly.
+        //
+        // It cannot simply be re-pointed at the policy type: Surface() scans only ControllerBase and
+        // IRequestHandler<> implementations (see IsRequestHandlerOrController), so a plain policy
+        // collaborator can never appear on the surface and an entry naming it would fail
+        // EveryDeclaredRefusalClaim_PointsAtSomethingOnTheSurface instead. Worth knowing as a real
+        // limitation of this gate: authority checks extracted into non-handler collaborators leave
+        // the scanned surface entirely. Widening the scanner is its own change, not this one.
         [typeof(CustomFields.Application.Commands.CreateFieldGroupCommandHandler)] =
             "tests/CustomFields.Application.Tests/Commands/CreateFieldGroupCommandHandlerTests.cs::Handle_ShouldReturnForbidden_WhenNonSuperAdminRequestsGlobal",
         [typeof(CustomFields.Application.OptionSets.CreateOptionSetCommandHandler)] =

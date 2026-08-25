@@ -6,10 +6,18 @@ namespace CustomFields.Infrastructure.Providers;
 /// CustomFields module menu provider.
 ///
 /// MERGED INTO ADMIN WORKSPACE (was a standalone "custom-fields" workspace with
-/// a single menu item). As of Wave 5 row 5.3's follow-up it contributes FOUR
-/// children -- Fields, Field Groups, Entity Types, Value Types -- because rows
-/// 5.2/5.4/5.5 shipped those pages without ever adding their navigation. Now contributes a "CustomFields" group to the shared
-/// "admin" workspace, positioned near the System Settings group.
+/// a single menu item). It now contributes a "CustomFields" group to the shared
+/// "admin" workspace, positioned near the System Settings group, carrying FIVE
+/// children -- Fields, Field Groups, Option Sets, Entity Types, Value Types.
+/// Four of those arrived in Wave 5 row 5.3's follow-up, because rows 5.2/5.4/5.5
+/// had shipped their pages without ever adding the navigation; Option Sets
+/// joined later for the same reason, its page having shipped screenless.
+/// Every one of the five routes resolves to a real page under
+/// src/app/(modules)/(workspace-custom-fields)/, and every Resource named below
+/// is a resource this module actually seeds -- see CustomFieldsPermissionProvider
+/// and CustomFieldOptionSetsPermissionProvider. Both halves matter: an item whose
+/// route 404s is a dead link, and an item naming an unseeded resource is hidden
+/// from everyone by GetMyMenuQueryHandler and looks identical to a missing feature.
 /// The WorkspaceSeeder de-duplicates Workspace metadata by Key — it groups all
 /// providers by Key and keeps only the FIRST-registered one's fields (see
 /// WorkspaceSeeder.SyncAsync, GroupBy(w => w.Key).Select(g => g.First())).

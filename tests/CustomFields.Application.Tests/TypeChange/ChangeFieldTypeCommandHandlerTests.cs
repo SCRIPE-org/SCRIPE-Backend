@@ -110,6 +110,27 @@ public class ChangeFieldTypeCommandHandlerTests
         _db.SaveChanges();
     }
 
+    /// <summary>
+    /// Seeds a value owned by an arbitrary tenant -- normally one the test DbContext's ambient filter
+    /// does NOT match, which is the only way to exercise a cross-tenant read from a test.
+    /// </summary>
+    private EntityFieldValue SeedValueForTenant(Guid tenantId, Action<EntityFieldValue> populate)
+    {
+        var value = new EntityFieldValue
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            EntityTypeKey = "party.person",
+            OwnerEntityId = Guid.NewGuid(),
+            FieldDefinitionId = _fieldId,
+            FieldVersionId = _versionId,
+        };
+        populate(value);
+        _db.EntityFieldValues.Add(value);
+        _db.SaveChanges();
+        return value;
+    }
+
     private EntityFieldValue SeedValue(Action<EntityFieldValue> populate)
     {
         var value = new EntityFieldValue
@@ -323,6 +344,79 @@ public class ChangeFieldTypeCommandHandlerTests
         reloadedA.ValueLongText.Should().BeNull("the converted column must be cleared again");
         reloadedB!.ValueText.Should().Be("world");
         reloadedB.ValueLongText.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Rollback_restores_values_belonging_to_a_DIFFERENT_tenant_than_the_caller()
+    {
+        // THE ASYMMETRY THIS PINS. The forward conversion reads by definition id across every tenant
+        // (GetPageByDefinitionIgnoringTenantAsync), because a platform-owned field is inherited by all
+        // of them. The rollback therefore has to read the same way. It did not: it used the base
+        // FindAsync -- DbSet.Where(!IsDeleted).Where(predicate), no IgnoreQueryFilters -- under a
+        // comment that claimed the read was already cross-tenant. Every value outside the ambient
+        // tenant came back null, was counted as "value gone", and the declared type was reverted
+        // anyway, leaving those rows in a column the field no longer claims: unreachable data, on the
+        // recovery path an operator runs precisely when something has already gone wrong.
+        //
+        // Every other rollback test seeds values under the SAME tenant the test DbContext filters on,
+        // which is exactly why the suite stayed green through it.
+        SeedField(CustomFieldValueType.Text);
+        var mine = SeedValue(v => v.ValueText = "mine");
+        var theirs = SeedValueForTenant(Guid.NewGuid(), v => v.ValueText = "theirs");
+
+        var change = await Handler().Handle(Change(CustomFieldValueType.LongText), default);
+        change.IsSuccess.Should().BeTrue();
+        change.Value!.Examined.Should().Be(2, "the forward job reads across tenants");
+
+        var undo = await Rollback().Handle(
+            new RollbackFieldTypeChangeCommand(change.Value.JobRunId), default);
+
+        undo.IsSuccess.Should().BeTrue();
+        undo.Value!.SnapshotsFound.Should().Be(2);
+        undo.Value.Restored.Should().Be(2, "both tenants' rows were converted, so both must come back");
+        undo.Value.ValuesGone.Should().Be(0, "neither row was deleted -- they were merely filtered out");
+        undo.Value.TypeReverted.Should().BeTrue();
+
+        var reloadedMine = await _db.EntityFieldValues
+            .IgnoreQueryFilters().FirstAsync(v => v.Id == mine.Id);
+        var reloadedTheirs = await _db.EntityFieldValues
+            .IgnoreQueryFilters().FirstAsync(v => v.Id == theirs.Id);
+
+        reloadedMine.ValueText.Should().Be("mine");
+        reloadedMine.ValueLongText.Should().BeNull();
+        reloadedTheirs.ValueText.Should().Be("theirs");
+        reloadedTheirs.ValueLongText.Should().BeNull(
+            "the other tenant's row must be restored too, not stranded in the converted column");
+    }
+
+    [Fact]
+    public async Task Rollback_refuses_to_revert_the_declared_type_when_it_restored_nothing()
+    {
+        // The other half of the same guard. If no value could be put back, flipping the declared type
+        // manufactures the exact mixed state the rollback exists to undo. Better to leave the field
+        // describing its data honestly and report TypeReverted: false.
+        SeedField(CustomFieldValueType.Text);
+        var only = SeedValue(v => v.ValueText = "hello");
+
+        var change = await Handler().Handle(Change(CustomFieldValueType.LongText), default);
+
+        // Hard-delete the row so the rollback genuinely cannot restore it -- "values gone" rather
+        // than "values filtered out", which is the case the branch above already covers.
+        _db.EntityFieldValues.Remove(
+            await _db.EntityFieldValues.IgnoreQueryFilters().FirstAsync(v => v.Id == only.Id));
+        await _db.SaveChangesAsync();
+
+        var undo = await Rollback().Handle(
+            new RollbackFieldTypeChangeCommand(change.Value!.JobRunId), default);
+
+        undo.IsSuccess.Should().BeTrue();
+        undo.Value!.Restored.Should().Be(0);
+        undo.Value.ValuesGone.Should().Be(1);
+        undo.Value.TypeReverted.Should().BeFalse();
+
+        (await _db.CustomFields.FindAsync(_fieldId))!.ValueType
+            .Should().Be(CustomFieldValueType.LongText,
+                "reverting the declared type with no data behind it would strand the field");
     }
 
     [Fact]

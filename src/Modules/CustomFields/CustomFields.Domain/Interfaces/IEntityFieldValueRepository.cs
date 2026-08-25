@@ -77,6 +77,30 @@ public interface IEntityFieldValueRepository : IRepository<Entity, Guid>
         Guid fieldDefinitionId, CancellationToken ct = default);
 
     /// <summary>
+    /// One value row by id, across all tenants, TRACKED so the caller can write to it.
+    ///
+    /// <para>
+    /// THE ROLLBACK COUNTERPART TO <see cref="GetPageByDefinitionIgnoringTenantAsync"/>, AND IT MUST
+    /// STAY SYMMETRIC WITH IT. The forward conversion reads cross-tenant precisely because a
+    /// platform-owned field (<c>TenantId == null</c>) is inherited by every tenant, so its values
+    /// live under many tenant ids. A rollback that reads those same rows through the ambient tenant
+    /// filter matches NOTHING for exactly the fields the forward job touched most broadly, restores
+    /// nothing, counts every snapshot as "value gone" -- and the declared type gets reverted anyway,
+    /// leaving the field claiming one type while its data sits in another column. That is the
+    /// unreachable-data state <c>ChangeFieldTypeCommandHandler</c>'s own header calls worse than
+    /// either converting or refusing.
+    /// </para>
+    ///
+    /// <para>
+    /// Do NOT substitute the base <c>FindAsync</c> here. It is
+    /// <c>DbSet.Where(!IsDeleted).Where(predicate)</c> with no <c>IgnoreQueryFilters</c>, so the
+    /// tenant filter still applies -- which is how this defect was introduced under a comment that
+    /// claimed the read was already cross-tenant.
+    /// </para>
+    /// </summary>
+    Task<Entity?> GetByIdIgnoringTenantAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>
     /// How many values one definition holds, broken down by the owner entity type they hang off
     /// (Wave 6 row 6.3). Tenant-scoped by the DbContext global filter.
     ///
