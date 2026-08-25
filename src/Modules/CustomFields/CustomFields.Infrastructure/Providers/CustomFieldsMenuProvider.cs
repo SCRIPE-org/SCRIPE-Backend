@@ -83,17 +83,22 @@ public sealed class CustomFieldsMenuProvider : IModuleMenuProvider
                         Route: "/custom-fields/field-groups", Icon: "Group", SortOrder: 2,
                         Resource: "custom-field-groups"),
 
+                    new(Slug: "custom-field-option-sets", NameEn: "Option Sets",
+                        NameAr: "مجموعات الخيارات",
+                        Route: "/custom-fields/option-sets", Icon: "Layers", SortOrder: 3,
+                        Resource: "custom-field-option-sets"),
+
                     // Entity types and value types are both READ-ONLY catalogs served by the
                     // custom-fields endpoints (value types has no backend at all -- it is a static
                     // catalog), so "custom-fields" is the resource that genuinely gates them.
                     new(Slug: "custom-field-entity-types", NameEn: "Entity Types",
                         NameAr: "أنواع السجلات",
-                        Route: "/custom-fields/entity-types", Icon: "Boxes", SortOrder: 3,
+                        Route: "/custom-fields/entity-types", Icon: "Boxes", SortOrder: 4,
                         Resource: "custom-fields"),
 
                     new(Slug: "custom-field-value-types", NameEn: "Value Types",
                         NameAr: "أنواع القيم",
-                        Route: "/custom-fields/value-types", Icon: "ListTree", SortOrder: 4,
+                        Route: "/custom-fields/value-types", Icon: "ListTree", SortOrder: 5,
                         Resource: "custom-fields"),
                 }.AsReadOnly()
             ),
