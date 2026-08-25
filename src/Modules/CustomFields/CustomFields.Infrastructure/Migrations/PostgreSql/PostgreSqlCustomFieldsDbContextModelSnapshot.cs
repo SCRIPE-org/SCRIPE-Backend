@@ -139,7 +139,7 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                     b.Property<bool>("IsGloballyAvailable")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
-                        .HasDefaultValue(true)
+                        .HasDefaultValue(false)
                         .HasColumnName("is_globally_available");
 
                     b.Property<bool>("IsRequired")
@@ -235,7 +235,10 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId", "EntityTypeKey", "Key")
                         .IsUnique();
 
-                    b.ToTable("custom_fields");
+                    b.ToTable("custom_fields", t =>
+                        {
+                            t.HasCheckConstraint("CK_custom_fields_tenant_scope", "\"tenant_id\" IS NULL OR \"is_globally_available\" = FALSE");
+                        });
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.CustomFieldValue", b =>

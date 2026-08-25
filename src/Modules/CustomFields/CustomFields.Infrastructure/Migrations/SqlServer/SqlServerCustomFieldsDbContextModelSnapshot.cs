@@ -139,7 +139,7 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
                     b.Property<bool>("IsGloballyAvailable")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
-                        .HasDefaultValue(true)
+                        .HasDefaultValue(false)
                         .HasColumnName("IsGloballyAvailable");
 
                     b.Property<bool>("IsRequired")
@@ -236,7 +236,10 @@ namespace CustomFields.Infrastructure.Migrations.SqlServer
                         .IsUnique()
                         .HasFilter("[TenantId] IS NOT NULL");
 
-                    b.ToTable("CustomFields");
+                    b.ToTable("CustomFields", t =>
+                        {
+                            t.HasCheckConstraint("CK_CustomFields_TenantScope", "[TenantId] IS NULL OR [IsGloballyAvailable] = 0");
+                        });
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.CustomFieldValue", b =>

@@ -139,7 +139,7 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                     b.Property<bool>("IsGloballyAvailable")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("NUMBER(1)")
-                        .HasDefaultValue(true)
+                        .HasDefaultValue(false)
                         .HasColumnName("IS_GLOBALLY_AVAILABLE");
 
                     b.Property<bool>("IsRequired")
@@ -236,7 +236,10 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                         .IsUnique()
                         .HasFilter("\"TENANT_ID\" IS NOT NULL");
 
-                    b.ToTable("CUSTOM_FIELDS");
+                    b.ToTable("CUSTOM_FIELDS", t =>
+                        {
+                            t.HasCheckConstraint("CK_CUSTOM_FIELDS_TENANT_SCOPE", "\"TENANT_ID\" IS NULL OR \"IS_GLOBALLY_AVAILABLE\" = 0");
+                        });
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.CustomFieldValue", b =>

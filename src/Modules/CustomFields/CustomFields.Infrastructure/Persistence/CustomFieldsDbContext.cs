@@ -56,5 +56,38 @@ public abstract class CustomFieldsDbContext : BaseDbContext
         // Tenant isolation: apply the global TenantId query filter to all tenant-aware
         // entities (matches every mature module; CustomField owns tenant data).
         ApplyTenantFilters(modelBuilder);
+
+        // Database-layer scope invariant: a tenant-owned definition can never be globally
+        // available. Platform-owned rows keep both meanings (null + true = Global,
+        // null + false = PlatformOnly). Provider-aware because physical identifiers and
+        // boolean literals differ per engine.
+        ConfigureTenantScopeCheckConstraint(modelBuilder);
+    }
+
+    /// <summary>
+    /// Adds the tenant-scope check constraint to <see cref="CustomField"/> using the
+    /// physical identifiers and boolean literal of the actual EF provider. Runs after
+    /// <see cref="DatabaseConventions.ApplyConventions"/> has applied each provider's
+    /// table/column naming, so the literal SQL targets conventioned names exactly.
+    /// </summary>
+    private void ConfigureTenantScopeCheckConstraint(ModelBuilder modelBuilder)
+    {
+        var (constraintName, constraintSql) = Provider switch
+        {
+            DatabaseProvider.SqlServer => (
+                "CK_CustomFields_TenantScope",
+                "[TenantId] IS NULL OR [IsGloballyAvailable] = 0"),
+            DatabaseProvider.PostgreSql => (
+                "CK_custom_fields_tenant_scope",
+                "\"tenant_id\" IS NULL OR \"is_globally_available\" = FALSE"),
+            DatabaseProvider.Oracle => (
+                "CK_CUSTOM_FIELDS_TENANT_SCOPE",
+                "\"TENANT_ID\" IS NULL OR \"IS_GLOBALLY_AVAILABLE\" = 0"),
+            _ => throw new InvalidOperationException(
+                $"Unsupported database provider '{Provider}' for the CustomFields tenant-scope check constraint."),
+        };
+
+        modelBuilder.Entity<CustomField>().ToTable(table =>
+            table.HasCheckConstraint(constraintName, constraintSql));
     }
 }

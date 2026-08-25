@@ -14,8 +14,12 @@ public class CustomFieldConfiguration : IEntityTypeConfiguration<CustomField>
         builder.HasIndex(e => e.TenantId);
         builder.Property(e => e.IsGloballyAvailable)
             .IsRequired()
-            // Existing platform definitions were inherited before this explicit flag existed.
-            .HasDefaultValue(true);
+            // Fail-closed scope default: a new definition is never globally available unless
+            // explicitly published as Global. Tenant-owned rows must always be false -- the
+            // per-provider check constraints configured in CustomFieldsDbContext enforce that
+            // invariant in the schema itself, and the CorrectCustomFieldScopeSemantics
+            // migration repairs historical tenant rows before adding those constraints.
+            .HasDefaultValue(false);
 
         builder.Property(e => e.EntityTypeKey)
             .IsRequired()

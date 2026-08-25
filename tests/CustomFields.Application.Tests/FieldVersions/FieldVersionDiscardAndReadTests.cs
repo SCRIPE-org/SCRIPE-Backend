@@ -154,6 +154,10 @@ public class FieldVersionDiscardAndReadTests
         {
             Id = _fieldId, TenantId = fieldTenant, EntityTypeKey = "party.person",
             Key = "note", LabelEn = "Note", ValueType = CustomFieldValueType.Select,
+            // Scope contract is fail-closed since CorrectCustomFieldScopeSemantics: a
+            // platform-owned fixture must say GLOBAL explicitly or the tenant-filtered
+            // handler reads can no longer see it.
+            IsGloballyAvailable = fieldTenant == null,
         });
         _db.FieldDefinitions.Add(new FieldDefinition
         {

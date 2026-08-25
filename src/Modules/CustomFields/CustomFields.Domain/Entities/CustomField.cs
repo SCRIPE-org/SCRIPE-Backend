@@ -6,8 +6,9 @@ namespace CustomFields.Domain.Entities;
 
 /// <summary>
 /// A tenant-configurable custom field definition. Tenant-scoped when `TenantId`
-/// is set; `TenantId == null` is a deliberate GLOBAL/system row (created by a
-/// platform principal with no tenant context) inherited by every tenant. Attached
+/// is set. `TenantId == null` is a PLATFORM-OWNED row whose visibility depends on
+/// <see cref="IsGloballyAvailable"/>: true = Global (inherited by every tenant),
+/// false = PlatformOnly (visible in platform context only). Attached
 /// to a host entity by its stable entity-type key (from the cross-module
 /// Entity-Type Registry, 2A-08) rather than an FK, so CustomFields never couples
 /// to another module's schema. Values are stored per-instance and typed (no
@@ -17,11 +18,21 @@ public class CustomField : AuditableEntity<Guid>, ITenantAwareEntity
 {
     public Guid? TenantId { get; set; }
     /// <summary>
-    /// True when this platform-owned definition (TenantId is null) is inherited
-    /// by every tenant. False keeps it visible only in platform context.
-    /// Tenant-owned definitions always remain tenant-only.
+    /// <para>
+    /// For a platform-owned definition (TenantId is null): true means Global —
+    /// inherited by every tenant; false means PlatformOnly — visible in platform
+    /// context only. Tenant-owned definitions are ALWAYS tenant-only.
+    /// </para>
+    /// <para>
+    /// That invariant is enforced at every persistence layer: the CLR default here,
+    /// the database column default, and the per-provider check constraint
+    /// (<c>CK_CustomFields_TenantScope</c>/<c>CK_custom_fields_tenant_scope</c>/
+    /// <c>CK_CUSTOM_FIELDS_TENANT_SCOPE</c>) which rejects any tenant-owned row
+    /// carrying this flag. The default is deliberately FALSE (fail-closed): a
+    /// definition is never globally available unless explicitly published as Global.
+    /// </para>
     /// </summary>
-    public bool IsGloballyAvailable { get; set; } = true;
+    public bool IsGloballyAvailable { get; set; } = false;
 
     /// <summary>Stable entity-type key this field extends, e.g. "party.person" (validated against IEntityTypeRegistry).</summary>
     public string EntityTypeKey { get; set; } = null!;
