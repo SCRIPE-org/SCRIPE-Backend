@@ -85,6 +85,19 @@ public sealed class UpdateFieldVisibilityRuleCommandHandler
                 _l["customFields.visibilityRules.targetUnresolvable"]);
         }
 
+        // Draft lock, same guard and same reason as the create path: editing this rule's expression
+        // still lands on `rule`, which hangs off the current Published version, never off an open
+        // draft, so the edit would be silently discarded the moment that draft published. Requires
+        // both statuses present -- see UpdateCustomFieldCommandHandler's identical guard for why a
+        // Draft alone, with no Published version, is not a risk this needs to block.
+        var versionsForLock = await _fieldVersions.GetByDefinitionIdsAsync([target.Id], ct);
+        if (versionsForLock.Any(v => v.Status == CustomFields.Domain.Enums.FieldVersionStatus.Draft)
+            && versionsForLock.Any(v => v.Status == CustomFields.Domain.Enums.FieldVersionStatus.Published))
+        {
+            return Error.Conflict(
+                ErrorCodes.OperationConflict, _l["customFields.versions.editBlockedByOpenDraft"]);
+        }
+
         var error = await _validator.ValidateAsync(
             rule.RuleType, target, request.ExpressionJson, excludeRuleId: rule.Id, ct);
         if (error is not null)

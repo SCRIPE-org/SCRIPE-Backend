@@ -54,7 +54,8 @@ public sealed class OptionSetBindingTests
     private UnbindOptionSetCommandHandler Unbind() => new(
         _fieldVersions, _fieldOptions, _enc, _uow, _currentUser, _l);
 
-    private FieldVersion GivenFieldVersion(Guid? boundTo = null, Guid? tenantId = null)
+    private FieldVersion GivenFieldVersion(
+        Guid? boundTo = null, Guid? tenantId = null, FieldVersionStatus status = FieldVersionStatus.Published)
     {
         var fv = new FieldVersion
         {
@@ -62,11 +63,33 @@ public sealed class OptionSetBindingTests
             TenantId = tenantId ?? TenantId,
             FieldDefinitionId = Guid.NewGuid(),
             VersionNumber = 1,
-            Status = FieldVersionStatus.Published,
+            Status = status,
             OptionSetVersionId = boundTo,
         };
         _fieldVersions.GetByIdAsync(FieldVersionId, Arg.Any<CancellationToken>()).Returns(fv);
         return fv;
+    }
+
+    /// <summary>
+    /// Stubs an open Draft sibling for <paramref name="fv"/>'s own definition -- the scenario the
+    /// draft-lock guard exists for: a write to the PUBLISHED version while a draft sits open
+    /// elsewhere in the same chain.
+    /// </summary>
+    private void GivenOpenDraftSibling(FieldVersion fv)
+    {
+        var draft = new FieldVersion
+        {
+            Id = Guid.NewGuid(),
+            TenantId = fv.TenantId,
+            FieldDefinitionId = fv.FieldDefinitionId,
+            VersionNumber = fv.VersionNumber + 1,
+            Status = FieldVersionStatus.Draft,
+        };
+        _fieldVersions
+            .GetByDefinitionIdsAsync(
+                Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(fv.FieldDefinitionId)),
+                Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion> { fv, draft });
     }
 
     private OptionSetVersion GivenSetVersion(
@@ -343,6 +366,57 @@ public sealed class OptionSetBindingTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Required);
         await AssertNothingWasWritten();
+    }
+
+    // ── Draft lock ──────────────────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task Bind_Refuses_WhenBindingThePublishedVersionWhileADraftSiblingIsOpen()
+    {
+        // Binding the PUBLISHED version writes live immediately; that write would be silently
+        // discarded the moment the open draft published and demoted this version to Deprecated.
+        var fv = GivenFieldVersion();
+        GivenOpenDraftSibling(fv);
+        GivenSetVersion();
+        GivenItems(GivenItem("red"));
+
+        var result = await Bind().Handle(
+            new BindOptionSetCommand("fv", "sv"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.OperationConflict);
+        await AssertNothingWasWritten();
+    }
+
+    [Fact]
+    public async Task Bind_AllowsBindingADraftVersionDirectly_EvenWithAPublishedSiblingInTheSameChain()
+    {
+        // The documented SAFE path (OptionSetBindingApplier's own header): binding a DRAFT field
+        // version changes nothing live until that draft is published. The lock only narrows to the
+        // PUBLISHED write, never to this one.
+        var fv = GivenFieldVersion(status: FieldVersionStatus.Draft);
+        GivenSetVersion();
+        GivenItems(GivenItem("red"));
+
+        var result = await Bind().Handle(
+            new BindOptionSetCommand("fv", "sv"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        _fieldVersions.Received(1).Update(fv);
+    }
+
+    [Fact]
+    public async Task Unbind_Refuses_WhenUnbindingThePublishedVersionWhileADraftSiblingIsOpen()
+    {
+        var fv = GivenFieldVersion(boundTo: SetVersionId);
+        GivenOpenDraftSibling(fv);
+
+        var result = await Unbind().Handle(new UnbindOptionSetCommand("fv"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.OperationConflict);
+        _fieldVersions.DidNotReceive().Update(Arg.Any<FieldVersion>());
+        await _uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     // ── Tenant isolation ────────────────────────────────────────────────────────────────────────

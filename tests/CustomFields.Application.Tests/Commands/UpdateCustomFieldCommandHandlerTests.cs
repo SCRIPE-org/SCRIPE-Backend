@@ -873,6 +873,68 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         await _fieldOptions.DidNotReceiveWithAnyArgs().AddRangeAsync(default!, default);
     }
 
+    [Fact]
+    public async Task Handle_ShouldRefuse_WhenAnOpenDraftExistsAlongsideThePublishedVersion()
+    {
+        // A live edit here writes onto `publishedVersion` (see the passing test above), never onto an
+        // open draft -- so it would be silently discarded the moment that draft published and demoted
+        // the version this edit landed on. Refused outright, before any mutation.
+        var customField = new Entity
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            EntityTypeKey = "party.person",
+            Key = "shirt_size",
+            LabelEn = "Old Label",
+            ValueType = CustomFieldValueType.Text,
+        };
+        var twin = new FieldDefinition
+        {
+            Id = customField.Id,
+            TenantId = _tenantId,
+            EntityTypeKey = customField.EntityTypeKey,
+            StableKey = customField.Key,
+            LabelEn = customField.LabelEn,
+            Status = FieldDefinitionStatus.Published,
+        };
+        var publishedVersion = new FieldVersion
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            FieldDefinitionId = twin.Id,
+            VersionNumber = 1,
+            ValueType = CustomFieldValueType.Text,
+            Status = FieldVersionStatus.Published,
+        };
+        var draftVersion = new FieldVersion
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            FieldDefinitionId = twin.Id,
+            VersionNumber = 2,
+            ValueType = CustomFieldValueType.Text,
+            Status = FieldVersionStatus.Draft,
+        };
+
+        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(customField.Id);
+        _repository.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(customField);
+        _fieldDefinitions.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(twin);
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion> { publishedVersion, draftVersion });
+        _currentUser.TenantId.Returns(_tenantId);
+        GrantDefinitionPermissions();
+
+        var command = new UpdateCustomFieldCommand(
+            _idEncryption.Encrypt(customField.Id), "New Label", null, null, null, false, null, 0, true);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error!.Type.Should().Be(ErrorType.Conflict);
+        twin.LabelEn.Should().Be("Old Label");
+        _fieldDefinitions.DidNotReceiveWithAnyArgs().Update(default!);
+    }
+
     // Finding 6b: when two Published versions exist at different
     // VersionNumbers (should not happen under normal flow, but the handler
     // explicitly orders by VersionNumber descending), the handler must pick

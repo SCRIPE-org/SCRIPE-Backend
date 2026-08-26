@@ -224,6 +224,30 @@ public sealed class UpdateCustomFieldCommandHandler : IRequestHandler<UpdateCust
                 ErrorCodes.OperationConflict, _l["customFields.groups.fieldGroupRequiresDefinition"]);
         }
 
+        // Draft lock. A draft is a snapshot taken at mint time (CreateFieldVersionDraftCommandHandler
+        // clones the Published version); this handler writes onto the Published version directly
+        // (below), never onto the draft. Before this guard, an edit made while a draft sat open would
+        // land on the version about to be Deprecated and vanish the moment the draft published --
+        // silently, with nothing telling the admin their edit was about to be discarded. Refused here,
+        // before any mutation, rather than left to happen and merely documented: the product decision
+        // (see FieldVersionHistoryDrawer's copy) is that concurrent edits during an open draft are
+        // blocked outright, not silently lost.
+        //
+        // Requires BOTH a Draft and a Published version to be present, not just a Draft. A definition
+        // that predates any backfill, or one whose only version is still a Draft, has no Published
+        // version for this handler to mirror onto at all (see the `publishedVersion is not null` guard
+        // below) -- nothing is at risk there, and refusing would block a legitimate edit for no reason.
+        if (twin is not null)
+        {
+            var versionsForLock = await _fieldVersions.GetByDefinitionIdsAsync([twin.Id], ct);
+            if (versionsForLock.Any(v => v.Status == FieldVersionStatus.Draft)
+                && versionsForLock.Any(v => v.Status == FieldVersionStatus.Published))
+            {
+                return Error.Conflict(
+                    ErrorCodes.OperationConflict, _l["customFields.versions.editBlockedByOpenDraft"]);
+            }
+        }
+
         // Tier 1 field-level security, ruling R6, the UPDATE half of the guard -- same
         // reasoning as CreateCustomFieldCommandHandler's, and it must sit on THIS path
         // too: guarding create alone would leave the identical unsavable-record

@@ -98,6 +98,16 @@ public sealed class CreateFieldVisibilityRuleCommandHandler
                 _l["customFields.visibilityRules.noPublishedVersion", new { key = target.Key }]);
         }
 
+        // Draft lock, same guard and same reason as UpdateCustomFieldCommandHandler's: a rule created
+        // here attaches to `published`, never to an open draft, so it would be orphaned the moment that
+        // draft published and demoted `published` to Deprecated -- silently, since GetFieldVisibilityRulesQueryHandler
+        // reads scoped to the current Published version only. Refused outright rather than left to happen.
+        if (versions.Any(v => v.Status == FieldVersionStatus.Draft))
+        {
+            return Error.Conflict(
+                ErrorCodes.OperationConflict, _l["customFields.versions.editBlockedByOpenDraft"]);
+        }
+
         var rule = new Entity
         {
             Id = Guid.NewGuid(),

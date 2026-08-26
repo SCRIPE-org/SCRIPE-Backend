@@ -67,6 +67,14 @@ public sealed record GetFieldVersionsQuery(string FieldId) : IQuery<Result<Field
 /// True when the version has no tenant. Reported as a flag rather than as the tenant id: a caller needs
 /// to know a version is shared, and does not need another tenant's identifier to learn it.
 /// </param>
+/// <param name="BoundOptionSetVersionId">
+/// Encrypted <c>FieldVersion.OptionSetVersionId</c>, or null when this version has no option set
+/// attached. Added so a caller can answer "is this version currently bound, and to what" without
+/// guessing -- before this field existed, the option-set binding UI had to offer Bind and Rebind as two
+/// blind buttons and let a 409 tell the admin which one applied. The id alone is enough for a caller
+/// that already has the option-set list loaded (it carries each set's own published version id) to
+/// resolve a display name locally, without a second round trip.
+/// </param>
 public sealed record FieldVersionSummary(
     string Id,
     int VersionNumber,
@@ -76,7 +84,8 @@ public sealed record FieldVersionSummary(
     bool IsPlatformOwned,
     DateTime? EffectiveFromUtc,
     DateTime? EffectiveToUtc,
-    DateTime? PublishedAtUtc);
+    DateTime? PublishedAtUtc,
+    string? BoundOptionSetVersionId);
 
 /// <summary>
 /// The chain plus the two facts a caller would otherwise have to derive by scanning it — which is the
@@ -201,7 +210,10 @@ public sealed class GetFieldVersionsQueryHandler
                 IsPlatformOwned: v.TenantId is null,
                 EffectiveFromUtc: v.EffectiveFromUtc,
                 EffectiveToUtc: v.EffectiveToUtc,
-                PublishedAtUtc: v.PublishedAtUtc))
+                PublishedAtUtc: v.PublishedAtUtc,
+                BoundOptionSetVersionId: v.OptionSetVersionId.HasValue
+                    ? _enc.Encrypt(v.OptionSetVersionId.Value)
+                    : null))
             .ToList();
 
         // Computed from the same predicates the handlers use, not from the projected list, so these two

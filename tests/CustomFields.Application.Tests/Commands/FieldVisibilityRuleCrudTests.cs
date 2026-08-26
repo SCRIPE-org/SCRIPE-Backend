@@ -95,6 +95,30 @@ public sealed class FieldVisibilityRuleCrudTests
             });
     }
 
+    private void PublishedAndOpenDraftVersionExist()
+    {
+        _versions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion>
+            {
+                new()
+                {
+                    Id = VersionId, FieldDefinitionId = FieldId, VersionNumber = 1,
+                    Status = FieldVersionStatus.Published, ValueType = CustomFieldValueType.Text,
+                },
+                new()
+                {
+                    Id = Guid.NewGuid(), FieldDefinitionId = FieldId, VersionNumber = 2,
+                    Status = FieldVersionStatus.Draft, ValueType = CustomFieldValueType.Text,
+                },
+            });
+        _versions.GetByIdAsync(VersionId, Arg.Any<CancellationToken>())
+            .Returns(new FieldVersion
+            {
+                Id = VersionId, FieldDefinitionId = FieldId, VersionNumber = 1,
+                Status = FieldVersionStatus.Published, ValueType = CustomFieldValueType.Text,
+            });
+    }
+
     private FieldVisibilityRule StoredRule(Guid? tenantId = null) => new()
     {
         Id = RuleId, TenantId = tenantId ?? TenantId, FieldVersionId = VersionId,
@@ -184,6 +208,24 @@ public sealed class FieldVisibilityRuleCrudTests
     }
 
     [Fact]
+    public async Task Create_ShouldRefuse_WhenAnOpenDraftExistsAlongsideThePublishedVersion()
+    {
+        // A rule created here attaches to the Published version (Create_ShouldAttachTheRuleToThe
+        // PublishedVersion above), never to the open draft -- so it would be silently orphaned the
+        // moment that draft published and demoted the Published version to Deprecated. Refused
+        // outright rather than left to happen.
+        _definitions.GetByIdAsync(FieldId, Arg.Any<CancellationToken>()).Returns(Field());
+        PublishedAndOpenDraftVersionExist();
+
+        var result = await _create.Handle(
+            new CreateFieldVisibilityRuleCommand("enc-field", Expr, 0), CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error!.Type.Should().Be(ErrorType.Conflict);
+        await _rules.DidNotReceive().AddAsync(Arg.Any<FieldVisibilityRule>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task Create_ShouldIgnoreANonPublishedVersion()
     {
         _definitions.GetByIdAsync(FieldId, Arg.Any<CancellationToken>()).Returns(Field());
@@ -253,6 +295,24 @@ public sealed class FieldVisibilityRuleCrudTests
         rule.ExpressionJson.Should().Be(newExpr);
         rule.Priority.Should().Be(9);
         rule.ConcurrencyStamp.Should().NotBe(stampBefore);
+    }
+
+    [Fact]
+    public async Task Update_ShouldRefuse_WhenAnOpenDraftExistsAlongsideThePublishedVersion()
+    {
+        var rule = StoredRule();
+        _rules.GetByIdAsync(RuleId, Arg.Any<CancellationToken>()).Returns(rule);
+        _definitions.GetByIdAsync(FieldId, Arg.Any<CancellationToken>()).Returns(Field());
+        PublishedAndOpenDraftVersionExist();
+        var stampBefore = rule.ConcurrencyStamp;
+
+        var result = await _update.Handle(
+            new UpdateFieldVisibilityRuleCommand("enc-rule", Expr, 9), CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error!.Type.Should().Be(ErrorType.Conflict);
+        rule.ConcurrencyStamp.Should().Be(stampBefore);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]

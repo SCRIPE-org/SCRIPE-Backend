@@ -81,6 +81,19 @@ public sealed class UnbindOptionSetCommandHandler
                 ErrorCodes.OperationConflict, _l["customFields.optionSets.notBound"]);
         }
 
+        // Draft lock, same narrow shape as OptionSetBindingApplier's: unbinding a DRAFT field version
+        // is safe (nothing live changes until publish); unbinding the PUBLISHED one while a draft
+        // sibling is open would be silently discarded the moment that draft publishes.
+        if (fieldVersion.Status == CustomFields.Domain.Enums.FieldVersionStatus.Published)
+        {
+            var siblings = await _fieldVersions.GetByDefinitionIdsAsync([fieldVersion.FieldDefinitionId], ct);
+            if (siblings.Any(v => v.Status == CustomFields.Domain.Enums.FieldVersionStatus.Draft))
+            {
+                return Error.Conflict(
+                    ErrorCodes.OperationConflict, _l["customFields.versions.editBlockedByOpenDraft"]);
+            }
+        }
+
         var existing = await _fieldOptions.GetByVersionIdsAsync([fieldVersion.Id], ct);
         var setOwned = existing.Count(o => o.OptionSetItemId is not null);
         var local = existing.Count - setOwned;

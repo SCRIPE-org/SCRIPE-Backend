@@ -138,6 +138,20 @@
     "export": {
       "tooManyRows": "Too many definitions to export at once (limit {max}). Narrow the export by choosing a single entity type.",
       "tooManyValueRows": "Too many values to export at once (limit {max} rows across records and fields)."
+    },
+    "optionSets": {
+      "alreadyBound": "This field already has an option set attached. Use \"Change option set\" to switch to a different one.",
+      "notBound": "This field has no option set attached yet.",
+      "versionNotPublished": "That option set's {status} version cannot be attached. Only a published version can be bound to a field.",
+      "itemsRequired": "That option set version has no options yet, so it cannot be attached -- attaching an empty set would remove every option this field currently shows.",
+      "localKeyCollision": "These option keys already exist on this field as manually entered options and would collide with the option set: {keys}. Rename them first, or remove them before attaching.",
+      "versionNotDraft": "This option set version is {status}, so it can no longer be edited. Only a draft version can be changed.",
+      "inUse": "This option set is attached to {count} field(s), so it cannot be deleted. Detach it from every field first.",
+      "globalRequiresSuperAdmin": "Only a platform Super Admin can create an option set shared across every tenant.",
+      "stableKeyExists": "An option set with the key \"{key}\" already exists."
+    },
+    "versions": {
+      "editBlockedByOpenDraft": "This field has an open draft. Publish or discard it before making further changes -- an edit made while a draft is open would be silently lost when that draft publishes."
     }
   }
 }

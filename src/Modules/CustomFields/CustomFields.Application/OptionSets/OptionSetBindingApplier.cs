@@ -116,6 +116,21 @@ public sealed class OptionSetBindingApplier
                 ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.FieldVersionEntity));
         }
 
+        // Draft lock -- narrower than the one on field/rule edits, because binding a DRAFT field
+        // version is the documented SAFE path (see this class's own header: "bind the draft and
+        // publish it"). What's refused is binding the PUBLISHED version while a draft sibling is also
+        // open: that write lands on the version about to be Deprecated and is silently discarded the
+        // moment the draft publishes, the same failure mode as a plain field edit during an open draft.
+        if (fieldVersion.Status == FieldVersionStatus.Published)
+        {
+            var siblings = await _fieldVersions.GetByDefinitionIdsAsync([fieldVersion.FieldDefinitionId], ct);
+            if (siblings.Any(v => v.Status == FieldVersionStatus.Draft))
+            {
+                return Error.Conflict(
+                    ErrorCodes.OperationConflict, _l["customFields.versions.editBlockedByOpenDraft"]);
+            }
+        }
+
         var alreadyBound = fieldVersion.OptionSetVersionId.HasValue;
         if (!expectAlreadyBound && alreadyBound)
         {
