@@ -51,9 +51,14 @@ public sealed class GetOptionSetVersionQueryHandler
         }
 
         // Platform versions are readable by every tenant; another tenant's are not.
-        if (_currentUser.TenantId.HasValue
-            && version.TenantId is not null
-            && version.TenantId != _currentUser.TenantId)
+        if (_currentUser.TenantId.HasValue)
+        {
+            if (version.TenantId is not null && version.TenantId != _currentUser.TenantId)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.VersionEntity));
+            }
+        }
+        else if (!_currentUser.IsSuperAdmin)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.VersionEntity));
         }

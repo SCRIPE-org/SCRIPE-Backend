@@ -81,7 +81,14 @@ public sealed class ImpersonateAdminCommandHandler
         }
 
         // Security: Prevent accessing admins from other tenants (IDOR protection)
-        if (_currentUser.TenantId.HasValue && admin.TenantId != _currentUser.TenantId)
+        if (_currentUser.TenantId.HasValue)
+        {
+            if (admin.TenantId != _currentUser.TenantId)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin")); // Mask existence
+            }
+        }
+        else if (!_currentUser.IsSystemProtectedAdmin)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin")); // Mask existence
         }

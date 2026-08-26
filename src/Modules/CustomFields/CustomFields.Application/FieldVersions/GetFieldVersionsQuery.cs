@@ -150,9 +150,14 @@ public sealed class GetFieldVersionsQueryHandler
         // is shared configuration, the same reading under which a tenant may read the platform's ISO
         // option sets. What is refused is another TENANT's field, which the ambient filter already stops,
         // and this check makes explicit rather than leaving to it.
-        if (_currentUser.TenantId.HasValue
-            && field.TenantId is not null
-            && field.TenantId != _currentUser.TenantId)
+        if (_currentUser.TenantId.HasValue)
+        {
+            if (field.TenantId is not null && field.TenantId != _currentUser.TenantId)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("custom field"));
+            }
+        }
+        else if (!_currentUser.IsSuperAdmin)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("custom field"));
         }

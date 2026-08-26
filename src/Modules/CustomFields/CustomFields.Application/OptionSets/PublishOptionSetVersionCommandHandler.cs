@@ -84,7 +84,14 @@ public sealed class PublishOptionSetVersionCommandHandler
         }
 
         // Ownership guard on the version's own denormalized tenant, same shape as the draft-edit path.
-        if (_currentUser.TenantId.HasValue && version.TenantId != _currentUser.TenantId)
+        if (_currentUser.TenantId.HasValue)
+        {
+            if (version.TenantId != _currentUser.TenantId)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.VersionEntity));
+            }
+        }
+        else if (!_currentUser.IsSuperAdmin)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.VersionEntity));
         }

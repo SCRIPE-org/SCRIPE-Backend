@@ -72,7 +72,14 @@ public sealed class DeleteFieldGroupCommandHandler : IRequestHandler<DeleteField
         }
 
         // Ownership guard -- same shape as Update's.
-        if (_currentUser.TenantId.HasValue && entity.TenantId != _currentUser.TenantId)
+        if (_currentUser.TenantId.HasValue)
+        {
+            if (entity.TenantId != _currentUser.TenantId)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("fieldGroup"));
+            }
+        }
+        else if (!_currentUser.IsSuperAdmin)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("fieldGroup"));
         }

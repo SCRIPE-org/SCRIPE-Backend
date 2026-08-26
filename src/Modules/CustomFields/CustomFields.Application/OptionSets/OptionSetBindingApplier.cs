@@ -113,7 +113,15 @@ public sealed class OptionSetBindingApplier
 
         // A tenant principal binds only its OWN fields. NotFound, not Forbidden, so existence is not
         // leaked -- same shape as every other ownership guard in this module.
-        if (_currentUser.TenantId.HasValue && fieldVersion.TenantId != _currentUser.TenantId)
+        if (_currentUser.TenantId.HasValue)
+        {
+            if (fieldVersion.TenantId != _currentUser.TenantId)
+            {
+                return Error.NotFound(
+                    ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.FieldVersionEntity));
+            }
+        }
+        else if (!_currentUser.IsSuperAdmin)
         {
             return Error.NotFound(
                 ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.FieldVersionEntity));
@@ -156,9 +164,14 @@ public sealed class OptionSetBindingApplier
         // A platform set version is bindable by every tenant -- that is the point of a platform set --
         // but another tenant's is not. Defence in depth: the ambient tenant filter already excludes it,
         // and this states the rule where a reader of the handler can see it.
-        if (_currentUser.TenantId.HasValue
-            && setVersion.TenantId is not null
-            && setVersion.TenantId != _currentUser.TenantId)
+        if (_currentUser.TenantId.HasValue)
+        {
+            if (setVersion.TenantId is not null && setVersion.TenantId != _currentUser.TenantId)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.VersionEntity));
+            }
+        }
+        else if (!_currentUser.IsSuperAdmin)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.VersionEntity));
         }

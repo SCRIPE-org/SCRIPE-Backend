@@ -55,9 +55,14 @@ public sealed class GetOptionSetByIdQueryHandler
 
         // A platform set (TenantId == null) is readable by every tenant -- that is what inheritance
         // means -- but another tenant's set is not, even on a read.
-        if (_currentUser.TenantId.HasValue
-            && set.TenantId is not null
-            && set.TenantId != _currentUser.TenantId)
+        if (_currentUser.TenantId.HasValue)
+        {
+            if (set.TenantId is not null && set.TenantId != _currentUser.TenantId)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.SetEntity));
+            }
+        }
+        else if (!_currentUser.IsSuperAdmin)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.SetEntity));
         }

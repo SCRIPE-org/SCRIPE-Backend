@@ -74,7 +74,14 @@ public sealed class UpdateOptionSetVersionCommandHandler
 
         // Ownership guard on the VERSION's own denormalized tenant, before the parent set is read --
         // so a tenant cannot use another tenant's version id to discover which set it belongs to.
-        if (_currentUser.TenantId.HasValue && version.TenantId != _currentUser.TenantId)
+        if (_currentUser.TenantId.HasValue)
+        {
+            if (version.TenantId != _currentUser.TenantId)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.VersionEntity));
+            }
+        }
+        else if (!_currentUser.IsSuperAdmin)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.VersionEntity));
         }

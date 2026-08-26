@@ -28,8 +28,17 @@ public sealed class UpdateDataInventoryCommandHandler(
         // otherwise let any tenant silently overwrite. Platform/system-level callers (no
         // ambient tenant) retain unrestricted access, matching this system's convention
         // elsewhere (e.g. IDataScopeService returning null for "all tenants").
-        if (currentUser.TenantId.HasValue && item.TenantId != currentUser.TenantId)
+        if (currentUser.TenantId.HasValue)
+        {
+            if (item.TenantId != currentUser.TenantId)
+            {
+                return Error.Forbidden("Forbidden", "Data inventory item does not belong to your tenant");
+            }
+        }
+        else if (!currentUser.IsSuperAdmin)
+        {
             return Error.Forbidden("Forbidden", "Data inventory item does not belong to your tenant");
+        }
 
         item.ModuleName = request.ModuleName;
         item.EntityName = request.EntityName;

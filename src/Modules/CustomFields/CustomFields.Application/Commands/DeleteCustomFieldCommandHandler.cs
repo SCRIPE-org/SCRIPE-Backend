@@ -95,7 +95,14 @@ public sealed class DeleteCustomFieldCommandHandler : IRequestHandler<DeleteCust
         // definition by id. A tenant principal must only mutate its OWN tenant's rows —
         // never a shared global or another tenant's field. Treat as NotFound to avoid
         // leaking existence.
-        if (_currentUser.TenantId.HasValue && entity.TenantId != _currentUser.TenantId)
+        if (_currentUser.TenantId.HasValue)
+        {
+            if (entity.TenantId != _currentUser.TenantId)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customField"));
+            }
+        }
+        else if (!_currentUser.IsSuperAdmin)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customField"));
         }

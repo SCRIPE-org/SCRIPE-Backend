@@ -66,7 +66,14 @@ public sealed class CreateOptionSetVersionCommandHandler
         }
 
         // Ownership guard -- same shape as UpdateOptionSetCommandHandler's.
-        if (_currentUser.TenantId.HasValue && set.TenantId != _currentUser.TenantId)
+        if (_currentUser.TenantId.HasValue)
+        {
+            if (set.TenantId != _currentUser.TenantId)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.SetEntity));
+            }
+        }
+        else if (!_currentUser.IsSuperAdmin)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.SetEntity));
         }

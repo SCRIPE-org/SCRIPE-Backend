@@ -11,17 +11,31 @@ namespace Compliance.Application.Queries.Dsr;
 /// </summary>
 public sealed class GetDsrByIdQueryHandler(
     IDataSubjectRequestRepository dsrRepo,
-    IIdEncryptionService enc
+    IIdEncryptionService enc,
+    ICurrentUser currentUser
 ) : IRequestHandler<GetDsrByIdQuery, Result<DsrDetailResponse>>
 {
     public async Task<Result<DsrDetailResponse>> Handle(
         GetDsrByIdQuery request, CancellationToken ct)
     {
         var dsr = await dsrRepo.GetWithHistoryAsync(request.DsrId, ct);
+        if (dsr is null)
+            return Result.Failure<DsrDetailResponse>(Error.NotFound("DSR not found"));
+
         // NotFound (not Forbidden) for a cross-tenant hit -- same as ConfirmErasureCommandHandler
         // -- so a wrong-tenant caller can't distinguish "doesn't exist" from "exists, not yours".
-        if (dsr is null || (request.TenantId.HasValue && dsr.TenantId != request.TenantId.Value))
+        // request.TenantId collapses to null both for a true super admin AND for an ordinary
+        // null-tenant admin (see ComplianceDsrController's `IsSuperAdmin ? null : TenantId`), so
+        // the null branch has to re-check the caller directly rather than trust that collapse.
+        if (request.TenantId.HasValue)
+        {
+            if (dsr.TenantId != request.TenantId.Value)
+                return Result.Failure<DsrDetailResponse>(Error.NotFound("DSR not found"));
+        }
+        else if (!currentUser.IsSuperAdmin)
+        {
             return Result.Failure<DsrDetailResponse>(Error.NotFound("DSR not found"));
+        }
 
         var totalDays = (dsr.Deadline - dsr.CreatedAt).TotalDays;
         var elapsedDays = (DateTime.UtcNow - dsr.CreatedAt).TotalDays;

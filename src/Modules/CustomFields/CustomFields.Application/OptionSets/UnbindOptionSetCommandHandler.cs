@@ -69,7 +69,15 @@ public sealed class UnbindOptionSetCommandHandler
         }
 
         // A tenant principal unbinds only its OWN fields.
-        if (_currentUser.TenantId.HasValue && fieldVersion.TenantId != _currentUser.TenantId)
+        if (_currentUser.TenantId.HasValue)
+        {
+            if (fieldVersion.TenantId != _currentUser.TenantId)
+            {
+                return Error.NotFound(
+                    ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.FieldVersionEntity));
+            }
+        }
+        else if (!_currentUser.IsSuperAdmin)
         {
             return Error.NotFound(
                 ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.FieldVersionEntity));

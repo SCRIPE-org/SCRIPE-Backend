@@ -56,7 +56,14 @@ public sealed class UpdateFieldGroupCommandHandler : IRequestHandler<UpdateField
         // as NotFound to avoid leaking existence -- exact same shape as
         // UpdateCustomFieldCommandHandler's guard. This is what stops a tenant admin from
         // editing a platform-owned group.
-        if (_currentUser.TenantId.HasValue && entity.TenantId != _currentUser.TenantId)
+        if (_currentUser.TenantId.HasValue)
+        {
+            if (entity.TenantId != _currentUser.TenantId)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("fieldGroup"));
+            }
+        }
+        else if (!_currentUser.IsSuperAdmin)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("fieldGroup"));
         }

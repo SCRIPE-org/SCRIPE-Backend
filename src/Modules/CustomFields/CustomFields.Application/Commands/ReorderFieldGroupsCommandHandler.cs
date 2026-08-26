@@ -108,7 +108,14 @@ public sealed class ReorderFieldGroupsCommandHandler : IRequestHandler<ReorderFi
 
             // Same ownership guard as Update/Delete -- a tenant principal cannot
             // reorder a platform-owned group or another tenant's group.
-            if (_currentUser.TenantId.HasValue && entity.TenantId != _currentUser.TenantId)
+            if (_currentUser.TenantId.HasValue)
+            {
+                if (entity.TenantId != _currentUser.TenantId)
+                {
+                    return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("fieldGroup"));
+                }
+            }
+            else if (!_currentUser.IsSuperAdmin)
             {
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("fieldGroup"));
             }

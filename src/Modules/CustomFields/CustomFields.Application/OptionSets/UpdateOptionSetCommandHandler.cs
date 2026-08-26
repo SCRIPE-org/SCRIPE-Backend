@@ -52,7 +52,14 @@ public sealed class UpdateOptionSetCommandHandler : IRequestHandler<UpdateOption
         // Ownership guard: a tenant principal mutates its OWN sets only -- never a shared platform
         // set and never another tenant's. NotFound rather than Forbidden so existence is not leaked,
         // the exact shape UpdateFieldGroupCommandHandler uses.
-        if (_currentUser.TenantId.HasValue && set.TenantId != _currentUser.TenantId)
+        if (_currentUser.TenantId.HasValue)
+        {
+            if (set.TenantId != _currentUser.TenantId)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.SetEntity));
+            }
+        }
+        else if (!_currentUser.IsSuperAdmin)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.SetEntity));
         }
