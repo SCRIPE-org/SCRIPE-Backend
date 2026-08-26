@@ -518,6 +518,24 @@ public sealed class AuthorizationRefusalCoverageTests
             "IsSystemProtectedAdmin decides whether a transfer may cross a tenant boundary.",
         [typeof(Identity.Application.Commands.Role.CloneRoleCommandHandler)] =
             "IsSystemProtectedAdmin decides whether a system role may be cloned across tenants.",
+
+        // ── Refusals the scanner cannot see: NotFound, not Forbidden ────────────
+        // Both DO refuse -- IsSuperAdmin gates a real Result failure -- but the scanner's
+        // ProducesRefusal flag only fires on Error.Forbidden/Forbid(), and these two return
+        // Error.NotFound on purpose (same reasoning as their cross-tenant check two lines above:
+        // a Forbidden response would confirm a platform-owned row exists). Landing here rather than
+        // in KnownUncoveredRefusals is the scanner's literal classification, stated honestly rather
+        // than reclassified by changing the response shape to satisfy a heuristic.
+        [typeof(CustomFields.Application.Commands.UpdateFieldVisibilityRuleCommandHandler)] =
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context " +
+            "caller editing a platform-owned rule. Covered by " +
+            "tests/CustomFields.Application.Tests/Commands/FieldVisibilityRuleCrudTests.cs" +
+            "::Update_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+        [typeof(CustomFields.Application.Commands.DeleteFieldVisibilityRuleCommandHandler)] =
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context " +
+            "caller deleting a platform-owned rule. Covered by " +
+            "tests/CustomFields.Application.Tests/Commands/FieldVisibilityRuleCrudTests.cs" +
+            "::Delete_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
     };
 
     [Fact]

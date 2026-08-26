@@ -350,6 +350,47 @@ public sealed class FieldVisibilityRuleCrudTests
     }
 
     [Fact]
+    public async Task Update_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin()
+    {
+        // The gap this closes: TenantId.HasValue is false for a platform-context caller, so the old
+        // `_currentUser.TenantId.HasValue && rule.TenantId != _currentUser.TenantId` check short-circuited
+        // to false and let ANY platform-context caller through unconditionally -- not just a Super Admin.
+        // A null TenantId means "no tenant claim", not "trusted".
+        _currentUser.TenantId.Returns((Guid?)null);
+        _currentUser.IsSuperAdmin.Returns(false);
+        var rule = StoredRule(tenantId: null);
+        _rules.GetByIdAsync(RuleId, Arg.Any<CancellationToken>()).Returns(rule);
+        PublishedVersionExists();
+
+        var result = await _update.Handle(
+            new UpdateFieldVisibilityRuleCommand("enc-rule", Expr, 5), CancellationToken.None);
+
+        // NotFound, not Forbidden: same reasoning as the cross-tenant case -- a Forbidden would confirm
+        // the row exists.
+        result.IsFailure.Should().BeTrue();
+        result.Error!.Type.Should().Be(ErrorType.NotFound);
+        rule.Priority.Should().Be(1);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Update_ShouldAllow_WhenCallerHasNoTenantClaimButIsSuperAdmin()
+    {
+        _currentUser.TenantId.Returns((Guid?)null);
+        _currentUser.IsSuperAdmin.Returns(true);
+        var rule = StoredRule(tenantId: null);
+        _rules.GetByIdAsync(RuleId, Arg.Any<CancellationToken>()).Returns(rule);
+        _definitions.GetByIdAsync(FieldId, Arg.Any<CancellationToken>()).Returns(Field());
+        PublishedVersionExists();
+
+        var result = await _update.Handle(
+            new UpdateFieldVisibilityRuleCommand("enc-rule", Expr, 5), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        rule.Priority.Should().Be(5);
+    }
+
+    [Fact]
     public async Task Update_ShouldRefuse_WhenTheTargetFieldCannotBeResolved()
     {
         // Reachable: rules outlive their field for the soft-delete retention window. A rule whose target
@@ -397,6 +438,41 @@ public sealed class FieldVisibilityRuleCrudTests
 
         result.IsFailure.Should().BeTrue();
         rule.IsDeleted.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Delete_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin()
+    {
+        // Same gap as Update's identical test: a platform-context caller (no TenantId) used to bypass
+        // the ownership check entirely instead of being held to the same IsSuperAdmin bar every other
+        // platform-row path in this module requires.
+        _currentUser.TenantId.Returns((Guid?)null);
+        _currentUser.IsSuperAdmin.Returns(false);
+        var rule = StoredRule(tenantId: null);
+        _rules.GetByIdAsync(RuleId, Arg.Any<CancellationToken>()).Returns(rule);
+
+        var result = await _delete.Handle(
+            new DeleteFieldVisibilityRuleCommand("enc-rule"), CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error!.Type.Should().Be(ErrorType.NotFound);
+        rule.IsDeleted.Should().BeFalse();
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Delete_ShouldAllow_WhenCallerHasNoTenantClaimButIsSuperAdmin()
+    {
+        _currentUser.TenantId.Returns((Guid?)null);
+        _currentUser.IsSuperAdmin.Returns(true);
+        var rule = StoredRule(tenantId: null);
+        _rules.GetByIdAsync(RuleId, Arg.Any<CancellationToken>()).Returns(rule);
+
+        var result = await _delete.Handle(
+            new DeleteFieldVisibilityRuleCommand("enc-rule"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        rule.IsDeleted.Should().BeTrue();
     }
 
     // ── Administration read ─────────────────────────────────────────────────────────────────────

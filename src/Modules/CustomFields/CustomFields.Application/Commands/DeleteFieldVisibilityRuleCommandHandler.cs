@@ -58,7 +58,18 @@ public sealed class DeleteFieldVisibilityRuleCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("fieldVisibilityRule"));
         }
 
-        if (_currentUser.TenantId.HasValue && rule.TenantId != _currentUser.TenantId)
+        // Same ownership guard as the update path (see UpdateFieldVisibilityRuleCommandHandler): a
+        // null TenantId means "no tenant claim", not "trusted" -- an ordinary global role without
+        // SUPER_ADMIN/SYSTEM_SUPER_ADMIN must still clear IsSuperAdmin before touching a rule it
+        // doesn't own, exactly like every other platform-row path in this module.
+        if (_currentUser.TenantId.HasValue)
+        {
+            if (rule.TenantId != _currentUser.TenantId)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("fieldVisibilityRule"));
+            }
+        }
+        else if (!_currentUser.IsSuperAdmin)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("fieldVisibilityRule"));
         }

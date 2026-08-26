@@ -65,8 +65,19 @@ public sealed class UpdateFieldVisibilityRuleCommandHandler
 
         // Ownership guard, same shape and same NotFound-not-Forbidden reasoning as every other mutation
         // in this module: a tenant principal must not edit a platform-owned rule or another tenant's,
-        // and the response must not leak that the row exists.
-        if (_currentUser.TenantId.HasValue && rule.TenantId != _currentUser.TenantId)
+        // and the response must not leak that the row exists. A null TenantId means "no tenant claim",
+        // not "trusted" -- it is reachable by an ordinary global role that was never granted
+        // SUPER_ADMIN/SYSTEM_SUPER_ADMIN (see GetFieldHistoryQueryHandler's identical fallback), so
+        // that caller must clear the same IsSuperAdmin bar every other platform-row path in this
+        // module requires instead of skipping the check entirely.
+        if (_currentUser.TenantId.HasValue)
+        {
+            if (rule.TenantId != _currentUser.TenantId)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("fieldVisibilityRule"));
+            }
+        }
+        else if (!_currentUser.IsSuperAdmin)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("fieldVisibilityRule"));
         }
