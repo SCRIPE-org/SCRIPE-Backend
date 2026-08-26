@@ -24,6 +24,7 @@ public sealed class OptionSetBindingTests
     private readonly IFieldOptionRepository _fieldOptions = Substitute.For<IFieldOptionRepository>();
     private readonly IOptionSetVersionRepository _setVersions = Substitute.For<IOptionSetVersionRepository>();
     private readonly IOptionSetItemRepository _items = Substitute.For<IOptionSetItemRepository>();
+    private readonly ICustomFieldRepository _customFields = Substitute.For<ICustomFieldRepository>();
     private readonly IIdEncryptionService _enc = Substitute.For<IIdEncryptionService>();
     private readonly ICustomFieldsUnitOfWork _uow = Substitute.For<ICustomFieldsUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -45,7 +46,7 @@ public sealed class OptionSetBindingTests
     }
 
     private OptionSetBindingApplier Applier() => new(
-        _fieldVersions, _fieldOptions, _setVersions, _items, _enc, _uow, _currentUser, _l);
+        _fieldVersions, _fieldOptions, _setVersions, _items, _customFields, _enc, _uow, _currentUser, _l);
 
     private BindOptionSetCommandHandler Bind() => new(Applier());
 
@@ -127,6 +128,23 @@ public sealed class OptionSetBindingTests
         _fieldOptions
             .GetByVersionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(options);
+
+    private CustomField GivenDefinition(FieldVersion fv, string? options = null, string? optionsAr = null)
+    {
+        var definition = new CustomField
+        {
+            Id = fv.FieldDefinitionId,
+            TenantId = fv.TenantId,
+            EntityTypeKey = "party.person",
+            Key = "shirt_color",
+            LabelEn = "Shirt Color",
+            ValueType = CustomFieldValueType.Select,
+            Options = options,
+            OptionsAr = optionsAr,
+        };
+        _customFields.GetByIdAsync(fv.FieldDefinitionId, Arg.Any<CancellationToken>()).Returns(definition);
+        return definition;
+    }
 
     private async Task AssertNothingWasWritten()
     {
@@ -366,6 +384,68 @@ public sealed class OptionSetBindingTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Required);
         await AssertNothingWasWritten();
+    }
+
+    // ── CustomField.Options sync (D18 pairing) ─────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task Bind_ShouldSyncCustomFieldOptions_WithTheMaterializedLabels()
+    {
+        // Ruling D18: SelectValueTypeHandler.Validate and the value-entry picker both read
+        // CustomField.Options exclusively, never FieldOption. Binding writes FieldOption directly, so
+        // without this sync the bound set's own labels would fail validation and never appear in the
+        // picker -- the bind would be a no-op from the value-entry side.
+        var fv = GivenFieldVersion();
+        var definition = GivenDefinition(fv, options: "");
+        GivenSetVersion();
+        GivenItems(GivenItem("red", "Red", sortOrder: 0), GivenItem("blue", "Blue", sortOrder: 1));
+        GivenExistingOptions();
+
+        var result = await Bind().Handle(new BindOptionSetCommand("fv", "sv"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        definition.Options.Should().Be("Red\nBlue");
+        _customFields.Received(1).Update(definition);
+    }
+
+    [Fact]
+    public async Task Bind_ShouldPreserveHandAuthoredLabels_AlongsideTheMaterializedOnes()
+    {
+        var fv = GivenFieldVersion();
+        var definition = GivenDefinition(fv, options: "Custom");
+        GivenSetVersion();
+        GivenItems(GivenItem("red", "Red", sortOrder: 1));
+        GivenExistingOptions(new FieldOption
+        {
+            Id = Guid.NewGuid(), TenantId = TenantId, FieldVersionId = FieldVersionId,
+            OptionSetItemId = null, Key = "custom", LabelEn = "Custom", SortOrder = 0,
+        });
+
+        await Bind().Handle(new BindOptionSetCommand("fv", "sv"), CancellationToken.None);
+
+        definition.Options.Should().Be("Custom\nRed");
+    }
+
+    [Fact]
+    public async Task Rebind_ShouldDropDeactivatedLabels_FromCustomFieldOptions()
+    {
+        // A label whose source item no longer exists in the target version is deactivated
+        // (OptionSetMaterialiser.Plan), not deleted -- and must not still count as a valid value.
+        var fv = GivenFieldVersion(boundTo: SetVersionId);
+        var definition = GivenDefinition(fv, options: "Red\nGreen");
+        GivenSetVersion();
+        GivenItems(GivenItem("red", "Red", sortOrder: 0));
+        var greenSourceItemId = Guid.NewGuid();
+        GivenExistingOptions(new FieldOption
+        {
+            Id = Guid.NewGuid(), TenantId = TenantId, FieldVersionId = FieldVersionId,
+            OptionSetItemId = greenSourceItemId, Key = "green", LabelEn = "Green", SortOrder = 1,
+        });
+
+        var result = await Rebind().Handle(new RebindOptionSetCommand("fv", "sv"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        definition.Options.Should().Be("Red");
     }
 
     // ── Draft lock ──────────────────────────────────────────────────────────────────────────────

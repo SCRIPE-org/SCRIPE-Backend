@@ -41,6 +41,7 @@ public sealed class OptionSetBindingApplier
     private readonly IFieldOptionRepository _fieldOptions;
     private readonly IOptionSetVersionRepository _setVersions;
     private readonly IOptionSetItemRepository _items;
+    private readonly ICustomFieldRepository _customFields;
     private readonly IIdEncryptionService _enc;
     private readonly ICustomFieldsUnitOfWork _uow;
     private readonly ICurrentUser _currentUser;
@@ -51,6 +52,7 @@ public sealed class OptionSetBindingApplier
         IFieldOptionRepository fieldOptions,
         IOptionSetVersionRepository setVersions,
         IOptionSetItemRepository items,
+        ICustomFieldRepository customFields,
         IIdEncryptionService idEncryption,
         ICustomFieldsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
@@ -60,6 +62,7 @@ public sealed class OptionSetBindingApplier
         _fieldOptions = fieldOptions;
         _setVersions = setVersions;
         _items = items;
+        _customFields = customFields;
         _enc = idEncryption;
         _uow = unitOfWork;
         _currentUser = currentUser;
@@ -226,6 +229,40 @@ public sealed class OptionSetBindingApplier
         fieldVersion.OptionSetVersionId = setVersion.Id;
         fieldVersion.ConcurrencyStamp = Guid.NewGuid();
         _fieldVersions.Update(fieldVersion);
+
+        // ── Keep CustomField.Options/OptionsAr in sync with the FieldOption rows just written. ──
+        //
+        // Ruling D18 (GetEntityCustomFieldValuesQueryHandler) is explicit and, on its own terms,
+        // correct: the value-entry picker and SelectValueTypeHandler.Validate both read
+        // CustomField.Options exclusively, NEVER FieldOption, because FieldOption "goes stale on any
+        // post-creation Options edit". That rule assumes every FieldOption write is paired with an
+        // Options-string write -- which is true everywhere else (UpdateCustomFieldCommandHandler sets
+        // entity.Options first, then REBUILDS FieldOption from it). This was the one write path that
+        // broke the pairing from the other direction: it wrote FieldOption directly and left Options
+        // untouched. Two consequences, both real: a value from the newly-bound set failed Validate
+        // (D18's own picker never even offered it), and the FieldOption rows this bind just wrote were
+        // one UpdateCustomFieldCommandHandler save away from being silently rebuilt back to whatever
+        // Options still said -- discarding the bind's effect without an error.
+        //
+        // Fixed by restoring the pairing here rather than by exempting this path from D18: Options
+        // becomes the union of untouched hand-authored labels and the (post-materialisation) set-owned
+        // labels, in the same newline-delimited, position-paired shape CustomFieldOptionsParser and
+        // UpdateCustomFieldCommandHandler already use everywhere else.
+        var definition = await _customFields.GetByIdAsync(fieldVersion.FieldDefinitionId, ct);
+        if (definition is not null)
+        {
+            var deactivatedIds = plan.ToDeactivate.Select(o => o.Id).ToHashSet();
+            var activeAfterBind = existing
+                .Where(o => !deactivatedIds.Contains(o.Id) && o.Status != FieldOptionStatus.Deactivated)
+                .Concat(plan.ToInsert)
+                .OrderBy(o => o.SortOrder)
+                .ThenBy(o => o.Key, StringComparer.Ordinal)
+                .ToList();
+
+            definition.Options = string.Join('\n', activeAfterBind.Select(o => o.LabelEn));
+            definition.OptionsAr = string.Join('\n', activeAfterBind.Select(o => o.LabelAr ?? string.Empty));
+            _customFields.Update(definition);
+        }
 
         await _uow.SaveChangesAsync(ct);
 
