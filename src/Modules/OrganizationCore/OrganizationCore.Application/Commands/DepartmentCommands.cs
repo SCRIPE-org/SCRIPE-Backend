@@ -25,10 +25,18 @@ public sealed record UpdateDepartmentCommand(
     string Name,
     string BranchId,
     string? ParentDepartmentId
-) : ICommand, IInvalidatesCache, IRequireFeature
+) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
 {
     public string RequiredFeatureName => "OrganizationCore.Enabled";
     public string[] CachePrefixesToInvalidate => ["Departments:"];
+
+    /// <summary>
+    /// FLS write-path enforcement resource key -- matches the "departments" key
+    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from <c>DepartmentsController</c>.
+    /// Guards <c>Name</c>. <see cref="ParentDepartmentId"/> is a structural tree-composition FK,
+    /// not a restrictable business field, so it is intentionally out of scope here.
+    /// </summary>
+    public string RestrictableResource => "departments";
 }
 
 /// <summary>

@@ -22,10 +22,19 @@ public sealed record UpdateFacilityCommand(
     string Code,
     string Name,
     string? Description
-) : ICommand, IRequireFeature, IInvalidatesCache
+) : ICommand, IRequireFeature, IInvalidatesCache, IHasRestrictableFields
 {
     public string RequiredFeatureName => "Venue.Enabled";
     public string[] CachePrefixesToInvalidate => ["Facilities:"];
+
+    /// <summary>
+    /// FLS write-path enforcement resource key -- matches the "facilities" key
+    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from <c>FacilitiesController</c>.
+    /// Known limitation: <see cref="Description"/> is unconditionally assigned by the handler
+    /// (no <c>!= null</c> guard), so omitting it clears it rather than leaving it untouched --
+    /// same accepted trade-off already shipped on <c>UpdateAdminCommandHandler</c> and Waves 1-2.
+    /// </summary>
+    public string RestrictableResource => "facilities";
 }
 
 /// <summary>Delete a facility (soft delete). Blocked while it still owns any resource profile.</summary>

@@ -27,10 +27,22 @@ public sealed record UpdateSiteCommand(
     string BranchId,
     string? Address,
     string? TimeZone
-) : ICommand, IInvalidatesCache, IRequireFeature
+) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
 {
     public string RequiredFeatureName => "OrganizationCore.Enabled";
     public string[] CachePrefixesToInvalidate => ["Sites:"];
+
+    /// <summary>
+    /// FLS write-path enforcement resource key -- matches the "sites" key
+    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from <c>SitesController</c>. Guards
+    /// <c>Name</c> and <c>Address</c>. <see cref="TimeZone"/> is locale/config, not a
+    /// restrictable business field, so it is intentionally out of scope here.
+    /// Known limitation: <see cref="Address"/> is nullable and assigned unconditionally by
+    /// <c>UpdateSiteCommandHandler</c> (no <c>!= null</c> guard), so a caller restricted from
+    /// Address can still send <c>null</c> to silently clear it -- the same patch-safety
+    /// trade-off <c>UpdateAdminCommand</c> documents for its own restricted fields.
+    /// </summary>
+    public string RestrictableResource => "sites";
 }
 
 /// <summary>

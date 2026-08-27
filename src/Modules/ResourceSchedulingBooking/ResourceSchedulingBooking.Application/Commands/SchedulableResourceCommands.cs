@@ -39,10 +39,23 @@ public sealed record UpdateSchedulableResourceCommand(
     int UnitCount,
     ResourceAllocationMode AllocationMode,
     int MaxConcurrentUsage
-) : ICommand, IRequireFeature, IInvalidatesCache
+) : ICommand, IRequireFeature, IInvalidatesCache, IHasRestrictableFields
 {
     public string RequiredFeatureName => "Venue.Enabled";
     public string[] CachePrefixesToInvalidate => ["SchedulableResources:"];
+
+    /// <summary>
+    /// FLS write-path enforcement resource key -- matches the "schedulableresources" key
+    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from
+    /// <c>SchedulableResourcesController</c>. Known limitations: <see cref="Description"/> and
+    /// <see cref="NamedUnitLabel"/> are unconditionally assigned by the handler (no
+    /// <c>!= null</c> guard), so omitting either clears it rather than leaving it untouched --
+    /// same accepted trade-off already shipped on <c>UpdateAdminCommandHandler</c> and Waves 1-2.
+    /// <see cref="UnitCount"/> is force-zeroed by the handler whenever <see cref="IsComposite"/>
+    /// is true, so a restricted-but-zero-sent <c>UnitCount</c> on a composite resource is
+    /// indistinguishable from "not sent" -- same accepted-limitation shape, not a bug.
+    /// </summary>
+    public string RestrictableResource => "schedulableresources";
 }
 
 /// <summary>Delete a schedulable resource (soft delete). Blocked while it still has children.</summary>
