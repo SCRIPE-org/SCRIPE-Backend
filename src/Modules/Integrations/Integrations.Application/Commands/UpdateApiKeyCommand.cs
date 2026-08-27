@@ -21,9 +21,21 @@ public record UpdateApiKeyCommand(
     string? IpWhitelist,
     string ChangedByUserId,
     string ChangedByUserName
-) : ICommand, IRequireFeature
+) : ICommand, IRequireFeature, IHasRestrictableFields
 {
     public string RequiredFeatureName => "Integrations.Enabled";
+
+    /// <summary>
+    /// FLS write-path enforcement resource key -- matches the "integrations" key
+    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from <c>IntegrationsController</c> (the
+    /// same resource key as <see cref="UpdateIntegrationCommand"/> -- both write through the
+    /// Integrations controller with no per-command <c>[Resource]</c> override). All four
+    /// restriction candidates (<see cref="Name"/>, <see cref="Description"/>,
+    /// <see cref="Scopes"/>, <see cref="IpWhitelist"/>) are already fully patch-safe -- the
+    /// handler guards each with <c>!= null</c> (or <c>.HasValue</c> for the numeric fields), so
+    /// omitting a field leaves it untouched rather than clearing it.
+    /// </summary>
+    public string RestrictableResource => "integrations";
 }
 
 public sealed class UpdateApiKeyCommandHandler : IRequestHandler<UpdateApiKeyCommand, Result>

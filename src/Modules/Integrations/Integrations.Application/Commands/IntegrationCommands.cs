@@ -24,10 +24,19 @@ string Id,
 string Name,
 string? Description,
 bool IsActive
-) : ICommand, IInvalidatesCache, IRequireFeature
+) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
 {
     public string RequiredFeatureName => "Integrations.Enabled";
     public string[] CachePrefixesToInvalidate => ["Integrations:"];
+
+    /// <summary>
+    /// FLS write-path enforcement resource key -- matches the "integrations" key
+    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from <c>IntegrationsController</c>.
+    /// Known limitation: <see cref="Description"/> is unconditionally assigned by the handler (no
+    /// <c>!= null</c> guard), so omitting it clears it rather than leaving it untouched -- same
+    /// accepted trade-off already shipped on <c>UpdateAdminCommandHandler</c> and Waves 1-3.
+    /// </summary>
+    public string RestrictableResource => "integrations";
 }
 
 /// <summary>

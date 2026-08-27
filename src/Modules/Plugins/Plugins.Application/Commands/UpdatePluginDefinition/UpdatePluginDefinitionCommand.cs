@@ -1,4 +1,5 @@
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
 using Plugins.Domain.Enums;
@@ -44,10 +45,25 @@ public sealed record UpdatePluginDefinitionCommand(
     string? FrontendUrl,
     /// <summary>For webhook plugins: the webhook endpoint to call.</summary>
     string? WebhookUrl
-) : ICommand<bool>, IInvalidatesCache, IRequireFeature
+) : ICommand<bool>, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
 {
     public byte[]? RowVersion { get; set; }
 
     public string[] CachePrefixesToInvalidate => ["PluginDefinition:"];
     public string RequiredFeatureName => "Plugins.Enabled";
+
+    /// <summary>
+    /// FLS write-path enforcement resource key -- matches the "plugincatalog" key
+    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from <c>PluginCatalogController</c>
+    /// (lowercased controller name minus the "Controller" suffix; the controller carries no
+    /// explicit <c>[Resource]</c> attribute). Shared with
+    /// <see cref="Plugins.Application.Commands.UpdatePluginSettings.UpdatePluginSettingsCommand"/>
+    /// and <see cref="Plugins.Application.Commands.UpgradePlugin.UpgradePluginCommand"/> -- all
+    /// three write through the same <c>PluginCatalogController</c> surface. Restriction
+    /// candidates: <see cref="Description"/>, <see cref="DescriptionAr"/>,
+    /// <see cref="ManifestJson"/> (<c>SCRIPE_FieldLevelSecurity_Tier2_Rollout_Plan_2026-08-27.md</c>
+    /// Wave 4). This is a per-property reflection check, not a whitelist -- any other property
+    /// on this command is checked the same way if an admin ever restricts it by name.
+    /// </summary>
+    public string RestrictableResource => "plugincatalog";
 }
