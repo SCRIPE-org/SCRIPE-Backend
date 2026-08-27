@@ -27,10 +27,21 @@ public sealed record UpdateQualificationCommand(
     string Title,
     string? Institution,
     DateTime? AwardedOn
-) : ICommand, IInvalidatesCache, IRequireFeature
+) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
 {
     public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["Qualifications:"];
+
+    /// <summary>
+    /// FLS write-path enforcement resource key -- matches the "qualifications" key
+    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from the qualifications controller.
+    /// Known limitation: <see cref="Institution"/> and <see cref="AwardedOn"/> are nullable
+    /// and assigned unconditionally by <c>UpdateQualificationCommandHandler</c> (no
+    /// <c>!= null</c> guard), so a restricted caller can still send <c>null</c> to silently
+    /// clear either field. Accepted product-wide trade-off, same as
+    /// <c>UpdateAdminCommandHandler</c>'s own patch-safe fields.
+    /// </summary>
+    public string RestrictableResource => "qualifications";
 }
 
 /// <summary>

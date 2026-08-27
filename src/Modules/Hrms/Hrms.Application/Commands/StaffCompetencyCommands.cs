@@ -25,10 +25,16 @@ public sealed record UpdateStaffCompetencyCommand(
     string StaffMemberId,
     string CompetencyName,
     string Level
-) : ICommand, IInvalidatesCache, IRequireFeature
+) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
 {
     public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["StaffCompetencies:"];
+
+    /// <summary>
+    /// FLS write-path enforcement resource key -- matches the "staffcompetencies" key
+    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from the controller name.
+    /// </summary>
+    public string RestrictableResource => "staffcompetencies";
 }
 
 /// <summary>

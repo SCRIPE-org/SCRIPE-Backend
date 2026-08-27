@@ -29,10 +29,21 @@ public sealed record UpdateCertificationCommand(
     string? Issuer,
     DateTime IssuedOn,
     DateTime? ExpiresOn
-) : ICommand, IInvalidatesCache, IRequireFeature
+) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
 {
     public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["Certifications:"];
+
+    /// <summary>
+    /// FLS write-path enforcement resource key -- matches the "certifications" key
+    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from the certifications controller.
+    /// Known limitation: <see cref="Issuer"/> and <see cref="ExpiresOn"/> are nullable and
+    /// assigned unconditionally by <c>UpdateCertificationCommandHandler</c> (no <c>!= null</c>
+    /// guard), so a restricted caller can still send <c>null</c> to silently clear either field.
+    /// Accepted product-wide trade-off, same as <c>UpdateAdminCommandHandler</c>'s own
+    /// patch-safe fields.
+    /// </summary>
+    public string RestrictableResource => "certifications";
 }
 
 /// <summary>

@@ -27,10 +27,21 @@ public sealed record UpdateEmploymentRecordCommand(
     string EmploymentType,
     DateTime StartDate,
     DateTime? EndDate
-) : ICommand, IInvalidatesCache, IRequireFeature
+) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
 {
     public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["EmploymentRecords:"];
+
+    /// <summary>
+    /// FLS write-path enforcement resource key -- matches the "employmentrecords" key
+    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from the employment records
+    /// controller. Known limitation: <see cref="EndDate"/> is nullable and assigned
+    /// unconditionally by <c>UpdateEmploymentRecordCommandHandler</c> (no <c>!= null</c>
+    /// guard), so a restricted caller can still send <c>null</c> to silently clear it.
+    /// Accepted product-wide trade-off, same as <c>UpdateAdminCommandHandler</c>'s own
+    /// patch-safe fields.
+    /// </summary>
+    public string RestrictableResource => "employmentrecords";
 }
 
 /// <summary>

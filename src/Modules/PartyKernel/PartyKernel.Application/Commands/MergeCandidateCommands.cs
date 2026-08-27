@@ -29,10 +29,23 @@ public sealed record UpdateMergeCandidateCommand(
     MergeCandidateStatus Status,
     decimal MatchScore,
     string? Reason
-) : ICommand, IInvalidatesCache, IRequireFeature
+) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
 {
     public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["MergeCandidates:"];
+
+    /// <summary>
+    /// FLS write-path enforcement resource key -- matches the "mergecandidates" key
+    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from the controller name. Guards
+    /// <c>Reason</c> (free-text notes).
+    ///
+    /// Accepted limitation: <c>Reason</c> is nullable and <c>UpdateMergeCandidateCommandHandler</c>
+    /// assigns it unconditionally with no <c>!= null</c> guard, so a caller restricted from
+    /// writing <c>Reason</c> can still send <c>null</c> to silently clear it -- indistinguishable
+    /// from ordinary patch-omission. Same trade-off <c>UpdateAdminCommand</c> documents for its
+    /// own patch-safe fields.
+    /// </summary>
+    public string RestrictableResource => "mergecandidates";
 }
 
 /// <summary>

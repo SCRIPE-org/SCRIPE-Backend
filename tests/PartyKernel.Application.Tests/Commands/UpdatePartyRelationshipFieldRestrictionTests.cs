@@ -1,0 +1,158 @@
+using Core.Application.Abstractions;
+using Core.Application.Behaviors;
+using Core.Application.Common;
+using Core.Application.Localization;
+using FluentAssertions;
+using NSubstitute;
+using PartyKernel.Application.Abstractions;
+using PartyKernel.Application.Commands;
+using PartyKernel.Domain.Entities;
+using PartyKernel.Domain.Enums;
+using PartyKernel.Domain.Interfaces;
+using TestCommon.Helpers;
+
+namespace PartyKernel.Application.Tests.Commands;
+
+using Entity = PartyKernel.Domain.Entities.PartyRelationship;
+
+/// <summary>
+/// Proves <see cref="FieldRestrictionEnforcementBehavior{TRequest,TResponse}"/> correctly guards
+/// <see cref="UpdatePartyRelationshipCommand"/>'s <c>RelationshipType</c> field -- SCRIPE FLS
+/// write-path Tier 2 rollout, PartyKernel module (see
+/// <c>SCRIPE_FieldLevelSecurity_Tier2_Rollout_Plan_2026-08-27.md</c>).
+///
+/// Unlike a test that mocks <c>next</c> and never touches a real handler, every test here wires
+/// the real behavior in front of the real <see cref="UpdatePartyRelationshipCommandHandler.Handle"/>
+/// as the pipeline's <c>next</c> delegate. Only <see cref="IRestrictedFieldsResolver"/> is mocked
+/// beyond the handler's own infra dependencies -- so a rejection here means the handler genuinely
+/// never ran and the entity's <c>RelationshipType</c> genuinely never changed, not merely that
+/// some layer returned an error.
+/// </summary>
+public sealed class UpdatePartyRelationshipFieldRestrictionTests
+{
+    private readonly IPartyRelationshipRepository _repository =
+        Substitute.For<IPartyRelationshipRepository>();
+    private readonly IPartyRepository _partyRepository = Substitute.For<IPartyRepository>();
+    private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
+    private readonly IPartyKernelUnitOfWork _unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
+    private readonly ILocalizer _l = Substitute.For<ILocalizer>();
+    private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
+        Substitute.For<IRestrictedFieldsResolver>();
+
+    private readonly UpdatePartyRelationshipCommandHandler _handler;
+    private readonly FieldRestrictionEnforcementBehavior<UpdatePartyRelationshipCommand, Result> _behavior;
+    private readonly Entity _entity;
+
+    private readonly Guid _entityId = Guid.NewGuid();
+    private readonly Guid _sourcePartyId = Guid.NewGuid();
+    private readonly Guid _targetPartyId = Guid.NewGuid();
+    private const string EncryptedId = "encrypted-relationship-id";
+
+    public UpdatePartyRelationshipFieldRestrictionTests()
+    {
+        _l[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
+        _l[Arg.Any<string>(), Arg.Any<object>()].Returns("Field is restricted for this resource");
+        _l.NotFound(Arg.Any<string>()).Returns("Not found");
+        _idEncryption.TryDecrypt(EncryptedId).Returns(_entityId);
+
+        _entity = new Entity
+        {
+            Id = _entityId,
+            SourcePartyId = _sourcePartyId,
+            TargetPartyId = _targetPartyId,
+            RelationshipType = PartyRelationshipType.Guardian,
+            ValidFrom = DateTime.UtcNow.AddMonths(-6),
+            ValidTo = null,
+        };
+        _repository.GetByIdAsync(_entityId, Arg.Any<CancellationToken>()).Returns(_entity);
+        _partyRepository
+            .GetByIdAsync(_sourcePartyId, Arg.Any<CancellationToken>())
+            .Returns(new Party { Id = _sourcePartyId });
+        _partyRepository
+            .GetByIdAsync(_targetPartyId, Arg.Any<CancellationToken>())
+            .Returns(new Party { Id = _targetPartyId });
+
+        _handler = new UpdatePartyRelationshipCommandHandler(
+            _repository,
+            _partyRepository,
+            _idEncryption,
+            _unitOfWork,
+            _l
+        );
+
+        _behavior = new FieldRestrictionEnforcementBehavior<UpdatePartyRelationshipCommand, Result>(
+            _restrictedFieldsResolver,
+            _l
+        );
+    }
+
+    private void SetRestrictedFields(string resource, params string[] fields)
+    {
+        var set = new HashSet<string>(fields, StringComparer.OrdinalIgnoreCase);
+        _restrictedFieldsResolver
+            .GetRestrictedFieldsAsync(resource, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(set));
+    }
+
+    private UpdatePartyRelationshipCommand BuildCommand(PartyRelationshipType relationshipType) =>
+        new(EncryptedId, _sourcePartyId, _targetPartyId, relationshipType, DateTime.UtcNow, null);
+
+    private Task<Result> RunThroughBehavior(UpdatePartyRelationshipCommand command) =>
+        _behavior.Handle(
+            command,
+            () => _handler.Handle(command, CancellationToken.None),
+            CancellationToken.None
+        );
+
+    // (a) RelationshipType NOT restricted, real non-default value sent -> unchanged behavior,
+    // update succeeds.
+    [Fact]
+    public async Task Handle_RelationshipTypeNotRestricted_RealValueSent_UpdatesEntity()
+    {
+        SetRestrictedFields("partyrelationships"); // nothing restricted for "partyrelationships"
+
+        var command = BuildCommand(PartyRelationshipType.EmergencyContact);
+
+        var result = await RunThroughBehavior(command);
+
+        result.ShouldBeSuccess();
+        _entity.RelationshipType.Should().Be(PartyRelationshipType.EmergencyContact);
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    // (b) RelationshipType restricted, real non-default value sent -> Forbidden, entity left
+    // unchanged, no save.
+    [Fact]
+    public async Task Handle_RelationshipTypeRestricted_RealValueSent_ReturnsForbidden_AndLeavesEntityUnchanged()
+    {
+        SetRestrictedFields("partyrelationships", "RelationshipType");
+
+        var command = BuildCommand(PartyRelationshipType.EmergencyContact);
+
+        var result = await RunThroughBehavior(command);
+
+        var error = result.ShouldBeFailure(ErrorCodes.FieldRestricted);
+        error.Type.Should().Be(ErrorType.Forbidden);
+        error.Message.Should().NotContain("RelationshipType");
+        _entity.RelationshipType.Should().Be(PartyRelationshipType.Guardian);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    // (c) RelationshipType restricted, but keyed to a DIFFERENT resource than
+    // "partyrelationships" -> passes through unaffected. Proves the resource-key scoping
+    // actually matters, not just "any restriction blocks everything".
+    [Fact]
+    public async Task Handle_RelationshipTypeRestrictedForDifferentResource_PassesThroughUnaffected()
+    {
+        SetRestrictedFields("someotherresource", "RelationshipType");
+        SetRestrictedFields("partyrelationships"); // nothing restricted for THIS resource
+
+        var command = BuildCommand(PartyRelationshipType.EmergencyContact);
+
+        var result = await RunThroughBehavior(command);
+
+        result.ShouldBeSuccess();
+        _entity.RelationshipType.Should().Be(PartyRelationshipType.EmergencyContact);
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+}

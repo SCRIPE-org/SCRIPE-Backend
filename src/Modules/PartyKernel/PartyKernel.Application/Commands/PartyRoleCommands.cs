@@ -27,10 +27,18 @@ public sealed record UpdatePartyRoleCommand(
     PartyRoleType RoleType,
     DateTime ValidFrom,
     DateTime? ValidTo
-) : ICommand, IInvalidatesCache, IRequireFeature
+) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
 {
     public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["PartyRoles:"];
+
+    /// <summary>
+    /// FLS write-path enforcement resource key -- matches the "partyroles" key
+    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from the controller name. No live
+    /// PII/financial restriction candidate is identified for this resource today; wired for
+    /// mechanism consistency across write handlers.
+    /// </summary>
+    public string RestrictableResource => "partyroles";
 }
 
 /// <summary>
