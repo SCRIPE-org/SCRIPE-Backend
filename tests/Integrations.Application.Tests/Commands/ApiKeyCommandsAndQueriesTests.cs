@@ -141,6 +141,57 @@ public sealed class ApiKeyCommandsAndQueriesTests
     }
 
     [Fact]
+    public async Task Handle_UpdateApiKey_ShouldLeaveIpWhitelistUntouched_WhenOmittedFromRequest()
+    {
+        // Regression test: IpWhitelist used to be assigned unconditionally
+        // ("key.IpWhitelist = request.IpWhitelist; // null = allow all"), so any update
+        // call that omitted it silently reset a configured allowlist back to "allow all".
+        // Arrange
+        var keyId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var existingKey = new ApiKey
+        {
+            Id = keyId,
+            TenantId = tenantId,
+            Name = "Old Name",
+            Scopes = "apikeys.view",
+            Prefix = "prefix",
+            KeyHash = "hash",
+            IpWhitelist = "203.0.113.10"
+        };
+
+        _apiKeyRepo.GetByIdAsync(keyId, Arg.Any<CancellationToken>()).Returns(existingKey);
+
+        var command = new UpdateApiKeyCommand(
+            KeyId: keyId.ToString(),
+            TenantId: tenantId,
+            Name: "New Name",
+            Description: null,
+            Scopes: null,
+            RateLimitPerMinute: null,
+            BurstAllowancePercent: null,
+            MonthlyQuota: null,
+            QuotaResetDay: null,
+            AlertThresholdPercent: null,
+            IpWhitelist: null,
+            ChangedByUserId: "user-123",
+            ChangedByUserName: "User Name"
+        );
+
+        var handler = new UpdateApiKeyCommandHandler(_apiKeyRepo, _scopeLogRepo, _unitOfWork, _idEncryption);
+
+        // Act
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        existingKey.Name.Should().Be("New Name");
+        existingKey.IpWhitelist.Should().Be("203.0.113.10");
+
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task Handle_RotateApiKey_ShouldGenerateNewHashedSecretAndResetUsageTracking()
     {
         // Arrange

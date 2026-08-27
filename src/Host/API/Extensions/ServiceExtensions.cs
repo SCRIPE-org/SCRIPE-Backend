@@ -99,9 +99,11 @@ public static class ServiceExtensions
         // Call: services.AddCorsConfiguration(configuration);
 
         // Register Field-Level Security services
+        // (relocated from API.Filters into Core.Application so the write-path
+        // FieldRestrictionEnforcementBehavior can consume the same resolver)
         services.AddScoped<
-            API.Filters.IRestrictedFieldsResolver,
-            API.Filters.RestrictedFieldsResolver
+            Core.Application.Abstractions.IRestrictedFieldsResolver,
+            Core.Application.Services.RestrictedFieldsResolver
         >();
 
         // Register EncryptedGuidModelBinder for MVC model binding resolution

@@ -84,7 +84,7 @@ public sealed class UpdateApiKeyCommandHandler : IRequestHandler<UpdateApiKeyCom
             key.QuotaResetDay = Math.Clamp(request.QuotaResetDay.Value, 1, 28); // Safety clamp
         if (request.AlertThresholdPercent.HasValue)
             key.AlertThresholdPercent = Math.Clamp(request.AlertThresholdPercent.Value, 0, 100);
-        key.IpWhitelist = request.IpWhitelist; // null = allow all
+        if (request.IpWhitelist != null) key.IpWhitelist = request.IpWhitelist;
 
         await _unitOfWork.SaveChangesAsync(ct);
 

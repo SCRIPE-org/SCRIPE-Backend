@@ -31,6 +31,7 @@ public sealed class ApplicationServiceExtensionsTests
             typeof(LoggingBehavior<,>),
             typeof(ValidationBehavior<,>),
             typeof(FeatureCheckBehavior<,>),
+            typeof(FieldRestrictionEnforcementBehavior<,>),
             typeof(WebhookDispatchBehavior<,>),
             typeof(CachingBehavior<,>));
     }
@@ -72,7 +73,7 @@ public sealed class ApplicationServiceExtensionsTests
     }
 
     [Fact]
-    public void AddCoreApplication_RegistersExactlyFivePipelineBehaviors()
+    public void AddCoreApplication_RegistersExactlySixPipelineBehaviors()
     {
         var services = new ServiceCollection();
         services.AddCoreApplication();
@@ -80,7 +81,8 @@ public sealed class ApplicationServiceExtensionsTests
         var pipelineCount = services
             .Count(d => d.ServiceType == typeof(IPipelineBehavior<,>));
 
-        pipelineCount.Should().Be(5,
-            "the pipeline must contain exactly: Logging, Validation, FeatureCheck, WebhookDispatch, Caching.");
+        pipelineCount.Should().Be(6,
+            "the pipeline must contain exactly: Logging, Validation, FeatureCheck, " +
+            "FieldRestrictionEnforcement, WebhookDispatch, Caching.");
     }
 }

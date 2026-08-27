@@ -83,6 +83,9 @@
     "bulkNotAvailable": "Bulk operations are not available for your current plan",
     "retailEditionsDisabled": "Creating retail editions is not available for your current plan. Please upgrade to an edition that supports retailer features"
   },
+  "field": {
+    "restrictedWrite": "You do not have permission to modify a restricted field on '{resource}'"
+  },
   "edition": {
     "exceedsCreatorLimits": "The retail edition features exceed your own subscription limits. A retail edition cannot grant capabilities beyond what your current plan allows"
   },

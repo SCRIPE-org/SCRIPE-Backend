@@ -67,10 +67,13 @@ public static class ApplicationServiceExtensions
                 // 3. FeatureCheck — edition/quota gate before business logic
                 builder.AddOpenBehavior(typeof(FeatureCheckBehavior<,>));
 
-                // 4. WebhookDispatch — fire-after-success dispatch on writes
+                // 4. FieldRestriction — gate against writing a field the caller cannot read, before any mutation
+                builder.AddOpenBehavior(typeof(FieldRestrictionEnforcementBehavior<,>));
+
+                // 5. WebhookDispatch — fire-after-success dispatch on writes
                 builder.AddOpenBehavior(typeof(WebhookDispatchBehavior<,>));
 
-                // 5. Caching     — innermost: cache hit bypasses handler entirely
+                // 6. Caching     — innermost: cache hit bypasses handler entirely
                 builder.AddOpenBehavior(typeof(CachingBehavior<,>));
 
                 // ── Pre-Processors (registered on IServiceCollection directly for open generic) ─
