@@ -100,6 +100,7 @@ public sealed class DeleteWorkItemCommandHandlerTests
         _idEncryption.TryDecrypt("encrypted-id").Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(systemTask);
         _currentUser.TenantId.Returns((Guid?)null);
+        _currentUser.IsSuperAdmin.Returns(true); // system principal, not merely tenant-less
 
         var result = await _handler.Handle(new DeleteWorkItemCommand("encrypted-id"), CancellationToken.None);
 

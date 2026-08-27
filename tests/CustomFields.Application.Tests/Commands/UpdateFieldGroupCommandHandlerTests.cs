@@ -115,6 +115,7 @@ public sealed class UpdateFieldGroupCommandHandlerTests
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(platformGroup);
         _currentUser.TenantId.Returns((Guid?)null); // system principal
+        _currentUser.IsSuperAdmin.Returns(true);
 
         var result = await _handler.Handle(command, CancellationToken.None);
 

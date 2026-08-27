@@ -21,6 +21,7 @@ public sealed class DeleteTeamCommandHandlerTests
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly DeleteTeamCommandHandler _handler;
+    private readonly Guid _ownTenantId = Guid.NewGuid();
 
     public DeleteTeamCommandHandlerTests()
     {
@@ -33,8 +34,9 @@ public sealed class DeleteTeamCommandHandlerTests
         // Arrange
         var command = new DeleteTeamCommand("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
-        var existingEntity = new Entity { Id = decryptedGuid };
+        var existingEntity = new Entity { Id = decryptedGuid, TenantId = _ownTenantId };
 
+        _currentUser.TenantId.Returns(_ownTenantId);
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
 
@@ -60,6 +62,7 @@ public sealed class DeleteTeamCommandHandlerTests
         var tenantId = Guid.NewGuid();
         var existingEntity = new Entity { Id = decryptedGuid, TenantId = tenantId };
 
+        _currentUser.TenantId.Returns(tenantId);
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
 

@@ -51,6 +51,18 @@ public sealed class ImpersonateAdminCommandHandlerTests
     private static readonly Guid TargetId = Guid.NewGuid();
     private const string EncryptedTargetId = "target-token";
 
+    // The handler's own null-tenant ownership guard (immediately above the target-privilege
+    // ceiling this file exists to test) now refuses a caller with no tenant claim unless
+    // IsSystemProtectedAdmin is true. This file used to arrange a null caller TenantId
+    // deliberately, on the reasoning that the same-tenant IDOR gate "is not the thing under
+    // test here" -- true under the OLD buggy guard, where null == null trivially matched, but
+    // now a null-tenant, non-system-protected caller is refused before the ceiling is ever
+    // reached. Giving the caller and the target the SAME real TenantId achieves the original
+    // intent correctly: it takes the ownership guard's TenantId.HasValue branch with no
+    // mismatch, so the null-tenant/IsSystemProtectedAdmin branch is never consulted at all,
+    // and the ceiling comparisons below remain the only thing each test is actually proving.
+    private static readonly Guid TenantA = Guid.NewGuid();
+
     private ImpersonateAdminCommandHandler CreateHandler() =>
         new(
             _adminRepository,
@@ -87,13 +99,15 @@ public sealed class ImpersonateAdminCommandHandlerTests
             Email = "target@example.com",
             IsActive = true,
             IsSuperAdmin = targetIsSuperAdmin,
+            TenantId = TenantA,
         };
 
         _idEncryption.TryDecrypt(EncryptedTargetId).Returns(TargetId);
         _adminRepository.GetWithRolesAsync(TargetId, Arg.Any<CancellationToken>()).Returns(target);
-        // No ambient tenant on the caller, so the same-tenant IDOR gate is not the
-        // thing under test here.
-        _currentUser.TenantId.Returns((Guid?)null);
+        // Same real tenant on both sides, so the ownership guard's TenantId.HasValue branch
+        // takes the no-mismatch path and the same-tenant IDOR gate is not the thing under test
+        // here -- see the class-level comment on TenantA.
+        _currentUser.TenantId.Returns(TenantA);
         _currentUser.Id.Returns(Guid.NewGuid());
         _currentUser.Username.Returns("impersonator");
         _currentUser.Permissions.Returns(callerPermissions);
@@ -297,6 +311,7 @@ public sealed class ImpersonateAdminCommandHandlerTests
             Username = "target",
             Email = "target@example.com",
             IsActive = false,
+            TenantId = TenantA,
         };
         _adminRepository.GetWithRolesAsync(TargetId, Arg.Any<CancellationToken>()).Returns(inactive);
 

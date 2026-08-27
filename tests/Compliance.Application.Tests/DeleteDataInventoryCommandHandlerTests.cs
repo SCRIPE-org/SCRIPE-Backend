@@ -63,6 +63,7 @@ public sealed class DeleteDataInventoryCommandHandlerTests
     public async Task Handle_GlobalRow_AllowedForPlatformLevelCaller()
     {
         _currentUser.TenantId.Returns((Guid?)null);
+        _currentUser.IsSuperAdmin.Returns(true);
         var item = new DataInventoryItem { Id = ItemId, TenantId = null, ModuleName = "Shared" };
         _repository.GetByIdAsync(ItemId, Arg.Any<CancellationToken>()).Returns(item);
 

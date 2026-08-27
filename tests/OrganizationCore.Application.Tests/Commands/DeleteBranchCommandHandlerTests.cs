@@ -21,6 +21,7 @@ public sealed class DeleteBranchCommandHandlerTests
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly DeleteBranchCommandHandler _handler;
+    private readonly Guid _ownTenantId = Guid.NewGuid();
 
     public DeleteBranchCommandHandlerTests()
     {
@@ -33,8 +34,9 @@ public sealed class DeleteBranchCommandHandlerTests
         // Arrange
         var command = new DeleteBranchCommand("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
-        var existingEntity = new Entity { Id = decryptedGuid };
+        var existingEntity = new Entity { Id = decryptedGuid, TenantId = _ownTenantId };
 
+        _currentUser.TenantId.Returns(_ownTenantId);
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _repository.HasChildrenAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(false);
@@ -61,6 +63,7 @@ public sealed class DeleteBranchCommandHandlerTests
         var tenantId = Guid.NewGuid();
         var existingEntity = new Entity { Id = decryptedGuid, TenantId = tenantId };
 
+        _currentUser.TenantId.Returns(tenantId);
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _repository.HasChildrenAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(false);
@@ -139,8 +142,9 @@ public sealed class DeleteBranchCommandHandlerTests
         // live Department or Site would otherwise be silently orphaned.
         var command = new DeleteBranchCommand("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
-        var existingEntity = new Entity { Id = decryptedGuid };
+        var existingEntity = new Entity { Id = decryptedGuid, TenantId = _ownTenantId };
 
+        _currentUser.TenantId.Returns(_ownTenantId);
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _repository.HasChildrenAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(true);

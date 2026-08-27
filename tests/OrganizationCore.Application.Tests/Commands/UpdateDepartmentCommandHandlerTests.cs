@@ -21,6 +21,7 @@ public sealed class UpdateDepartmentCommandHandlerTests
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly UpdateDepartmentCommandHandler _handler;
+    private readonly Guid _ownTenantId = Guid.NewGuid();
 
     public UpdateDepartmentCommandHandlerTests()
     {
@@ -35,8 +36,9 @@ public sealed class UpdateDepartmentCommandHandlerTests
         var newParentDepartmentId = Guid.NewGuid();
         var command = new UpdateDepartmentCommand("encrypted-id", "Updated Name", "encrypted-branch-id", "encrypted-parent-id");
         var decryptedGuid = Guid.NewGuid();
-        var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name", BranchId = Guid.NewGuid() };
+        var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name", BranchId = Guid.NewGuid(), TenantId = _ownTenantId };
 
+        _currentUser.TenantId.Returns(_ownTenantId);
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _idEncryption.TryDecrypt(command.BranchId).Returns(newBranchId);
@@ -154,8 +156,9 @@ public sealed class UpdateDepartmentCommandHandlerTests
         var command = new UpdateDepartmentCommand("encrypted-id", "Updated Name", "encrypted-branch-id", null);
         var decryptedGuid = Guid.NewGuid();
         var newBranchId = Guid.NewGuid();
-        var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name" };
+        var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name", TenantId = _ownTenantId };
 
+        _currentUser.TenantId.Returns(_ownTenantId);
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _idEncryption.TryDecrypt(command.BranchId).Returns(newBranchId);
@@ -182,8 +185,9 @@ public sealed class UpdateDepartmentCommandHandlerTests
         var decryptedGuid = Guid.NewGuid();
         var branchId = Guid.NewGuid();
         var parentDepartmentId = Guid.NewGuid();
-        var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name" };
+        var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name", TenantId = _ownTenantId };
 
+        _currentUser.TenantId.Returns(_ownTenantId);
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _idEncryption.TryDecrypt(command.BranchId).Returns(branchId);
@@ -212,9 +216,10 @@ public sealed class UpdateDepartmentCommandHandlerTests
         // Arrange -- self-parenting: PUT with parentDepartmentId == the department's own id.
         var decryptedGuid = Guid.NewGuid();
         var branchId = Guid.NewGuid();
-        var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name" };
+        var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name", TenantId = _ownTenantId };
         var command = new UpdateDepartmentCommand("encrypted-id", "Updated Name", "encrypted-branch-id", "encrypted-self-id");
 
+        _currentUser.TenantId.Returns(_ownTenantId);
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _idEncryption.TryDecrypt(command.BranchId).Returns(branchId);
@@ -242,10 +247,11 @@ public sealed class UpdateDepartmentCommandHandlerTests
         var departmentId = Guid.NewGuid();
         var branchId = Guid.NewGuid();
         var proposedParentId = Guid.NewGuid();
-        var existingEntity = new Entity { Id = departmentId, Name = "Old Name" };
+        var existingEntity = new Entity { Id = departmentId, Name = "Old Name", TenantId = _ownTenantId };
         var proposedParent = new Entity { Id = proposedParentId };
         var command = new UpdateDepartmentCommand("encrypted-id", "Updated Name", "encrypted-branch-id", "encrypted-parent-id");
 
+        _currentUser.TenantId.Returns(_ownTenantId);
         _idEncryption.TryDecrypt(command.Id).Returns(departmentId);
         _repository.GetByIdAsync(departmentId, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _idEncryption.TryDecrypt(command.BranchId).Returns(branchId);
@@ -274,10 +280,11 @@ public sealed class UpdateDepartmentCommandHandlerTests
         var departmentId = Guid.NewGuid();
         var branchId = Guid.NewGuid();
         var proposedParentId = Guid.NewGuid();
-        var existingEntity = new Entity { Id = departmentId, Name = "Old Name" };
+        var existingEntity = new Entity { Id = departmentId, Name = "Old Name", TenantId = _ownTenantId };
         var proposedParent = new Entity { Id = proposedParentId };
         var command = new UpdateDepartmentCommand("encrypted-id", "Updated Name", "encrypted-branch-id", "encrypted-parent-id");
 
+        _currentUser.TenantId.Returns(_ownTenantId);
         _idEncryption.TryDecrypt(command.Id).Returns(departmentId);
         _repository.GetByIdAsync(departmentId, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _idEncryption.TryDecrypt(command.BranchId).Returns(branchId);

@@ -536,6 +536,102 @@ public sealed class AuthorizationRefusalCoverageTests
             "caller deleting a platform-owned rule. Covered by " +
             "tests/CustomFields.Application.Tests/Commands/FieldVisibilityRuleCrudTests.cs" +
             "::Delete_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+
+        // ── The 2026-08-27 null-tenant ownership-guard fix, NotFound-surface handlers ────────
+        // Same reasoning as the two entries immediately above: each of these returns NotFound, not
+        // Forbidden, for a null-tenant caller lacking the platform flag, so the scanner classifies
+        // them ScopeOnly rather than RefusalSurface. All newly covered in tests/AuthorizationGates.Tests/.
+        [typeof(Identity.Application.Commands.Admin.RemoveRoleFromAdminCommandHandler)] =
+            "IsSystemProtectedAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context " +
+            "caller. Covered by tests/AuthorizationGates.Tests/IdentityAdminAndTenantDomainOwnershipRefusalTests.cs" +
+            "::RemoveRoleFromAdmin_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSystemProtected.",
+        [typeof(Identity.Application.Commands.Admin.TransferProtectionCommandHandler)] =
+            "IsSystemProtectedAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context " +
+            "caller. Covered by tests/AuthorizationGates.Tests/IdentityAdminAndTenantDomainOwnershipRefusalTests.cs" +
+            "::TransferProtection_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSystemProtected.",
+        [typeof(Identity.Application.Commands.TenantDomain.GetTenantDomainsQueryHandler)] =
+            "IsSystemProtectedAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context " +
+            "caller. Covered by tests/AuthorizationGates.Tests/IdentityAdminAndTenantDomainOwnershipRefusalTests.cs" +
+            "::GetTenantDomains_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSystemProtected.",
+
+        [typeof(Compliance.Application.Queries.Dsr.GetDsrByIdQueryHandler)] =
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. " +
+            "Covered by tests/AuthorizationGates.Tests/ComplianceAndEntitlementsOwnershipRefusalTests.cs" +
+            "::GetDsrById_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+        [typeof(Compliance.Application.Queries.Dsr.GetDsrExportDownloadQueryHandler)] =
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. " +
+            "Covered by tests/AuthorizationGates.Tests/ComplianceAndEntitlementsOwnershipRefusalTests.cs" +
+            "::GetDsrExportDownload_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+        [typeof(Entitlements.Application.Commands.Commissions.RetryCommissionInvoiceCharge.RetryCommissionInvoiceChargeCommandHandler)] =
+            "IsSystemProtectedAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context " +
+            "caller. Covered by tests/AuthorizationGates.Tests/ComplianceAndEntitlementsOwnershipRefusalTests.cs" +
+            "::RetryCommissionInvoiceCharge_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSystemProtectedAdmin.",
+
+        [typeof(CustomFields.Application.Commands.DeleteFieldGroupCommandHandler)] =
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. " +
+            "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs" +
+            "::DeleteFieldGroup_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+        [typeof(CustomFields.Application.Commands.ReorderFieldGroupsCommandHandler)] =
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. " +
+            "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs" +
+            "::ReorderFieldGroups_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+        [typeof(CustomFields.Application.Commands.UpdateFieldGroupCommandHandler)] =
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. " +
+            "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs" +
+            "::UpdateFieldGroup_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+        [typeof(CustomFields.Application.FieldVersions.GetFieldVersionsQueryHandler)] =
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. " +
+            "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs" +
+            "::GetFieldVersions_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+        [typeof(CustomFields.Application.OptionSets.CreateOptionSetVersionCommandHandler)] =
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. " +
+            "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs" +
+            "::CreateOptionSetVersion_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+        [typeof(CustomFields.Application.OptionSets.DeleteOptionSetCommandHandler)] =
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. " +
+            "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs" +
+            "::DeleteOptionSet_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+        [typeof(CustomFields.Application.OptionSets.GetOptionSetByIdQueryHandler)] =
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. " +
+            "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs" +
+            "::GetOptionSetById_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+        [typeof(CustomFields.Application.OptionSets.GetOptionSetVersionQueryHandler)] =
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. " +
+            "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs" +
+            "::GetOptionSetVersion_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+        [typeof(CustomFields.Application.OptionSets.PublishOptionSetVersionCommandHandler)] =
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. " +
+            "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs" +
+            "::PublishOptionSetVersion_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+        [typeof(CustomFields.Application.OptionSets.UnbindOptionSetCommandHandler)] =
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. " +
+            "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs" +
+            "::UnbindOptionSet_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+        [typeof(CustomFields.Application.OptionSets.UpdateOptionSetCommandHandler)] =
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. " +
+            "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs" +
+            "::UpdateOptionSet_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+        [typeof(CustomFields.Application.OptionSets.UpdateOptionSetVersionCommandHandler)] =
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. " +
+            "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs" +
+            "::UpdateOptionSetVersion_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+
+        [typeof(Communication.Application.Commands.Templates.ArchiveMessageTemplateCommandHandler)] =
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. " +
+            "Covered by tests/AuthorizationGates.Tests/CommunicationAndWorkManagementOwnershipRefusalTests.cs" +
+            "::ArchiveMessageTemplate_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+        [typeof(Communication.Application.Commands.Templates.PublishMessageTemplateCommandHandler)] =
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. " +
+            "Covered by tests/AuthorizationGates.Tests/CommunicationAndWorkManagementOwnershipRefusalTests.cs" +
+            "::PublishMessageTemplate_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+        [typeof(WorkManagement.Application.Commands.DeleteWorkItemCommandHandler)] =
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. " +
+            "Covered by tests/AuthorizationGates.Tests/CommunicationAndWorkManagementOwnershipRefusalTests.cs" +
+            "::DeleteWorkItem_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+        [typeof(WorkManagement.Application.Commands.UpdateWorkItemCommandHandler)] =
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. " +
+            "Covered by tests/AuthorizationGates.Tests/CommunicationAndWorkManagementOwnershipRefusalTests.cs" +
+            "::UpdateWorkItem_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
     };
 
     [Fact]

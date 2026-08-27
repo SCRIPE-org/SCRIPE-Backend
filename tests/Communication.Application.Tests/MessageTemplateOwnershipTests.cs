@@ -372,6 +372,7 @@ public sealed class MessageTemplateOwnershipTests
             template.Id = templateId;
             _templateRepository.GetByIdAsync(templateId, Arg.Any<CancellationToken>()).Returns(template);
             _currentUser.TenantId.Returns((Guid?)null);
+            _currentUser.IsSuperAdmin.Returns(true); // platform-level caller, not merely tenant-less
             var logger = Substitute.For<ILogger<ArchiveMessageTemplateCommandHandler>>();
             var handler = new ArchiveMessageTemplateCommandHandler(_templateRepository, _unitOfWork, logger, _currentUser);
 

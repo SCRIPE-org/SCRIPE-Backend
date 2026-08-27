@@ -151,6 +151,7 @@ public sealed class DeleteCustomFieldCommandHandlerTests
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(systemField);
         _currentUser.TenantId.Returns((Guid?)null); // system principal
+        _currentUser.IsSuperAdmin.Returns(true);
         GrantDefinitionPermissions();
 
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -338,6 +339,7 @@ public sealed class DeleteCustomFieldCommandHandlerTests
         // delete the product offers. Reachable only by a Super Admin: the ownership guard above
         // refuses any tenant principal on a field it does not own.
         var entity = ArrangeOwnedField(fieldTenantId: null, callerTenantId: null);
+        _currentUser.IsSuperAdmin.Returns(true);
         _usage.ProbePlatformWideAsync(entity, Arg.Any<CancellationToken>())
             .Returns(UsedSnapshot(platformWide: true));
 

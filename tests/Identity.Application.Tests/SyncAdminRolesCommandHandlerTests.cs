@@ -15,6 +15,17 @@ namespace Identity.Application.Tests;
 
 public sealed class SyncAdminRolesCommandHandlerTests
 {
+    // The null-tenant ownership guard (SyncAdminRolesCommandHandler's own TenantId.HasValue
+    // check, immediately after loading the target admin) now refuses a caller with no tenant
+    // claim unless IsSystemProtectedAdmin is true. Setting that flag instead of a matching
+    // TenantId is wrong for the tests below: RoleAssignabilityGuard.ValidateAgainstCallerPrivilegeAsync
+    // short-circuits to Result.Success() the instant IsSystemProtectedAdmin is true (see its own
+    // first line), which would skip the exact priority/permission-subset comparison these tests
+    // exist to exercise and silently break their GetWithPermissionsAsync/priority assertions. So
+    // both the caller and the target admin get a real, matching TenantId instead -- an ordinary
+    // same-tenant sync, which is what every test in this file actually models.
+    private static readonly Guid TenantA = Guid.NewGuid();
+
     private readonly IAdminRepository _adminRepository = Substitute.For<IAdminRepository>();
     private readonly IRoleRepository _roleRepository = Substitute.For<IRoleRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
@@ -63,8 +74,12 @@ public sealed class SyncAdminRolesCommandHandlerTests
         _idEncryption.TryDecrypt("role-token").Returns(roleId);
         _currentUser.Id.Returns(currentAdminId);
         _currentUser.IsSystemProtectedAdmin.Returns(false);
+        // Real, matching tenant on both sides -- see the class-level comment on TenantA. A null
+        // caller TenantId now hits the handler's null-tenant ownership branch and is refused
+        // before any of this test's own arrangements are ever consulted.
+        _currentUser.TenantId.Returns(TenantA);
         _adminRepository.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(new Admin { Id = adminId, Username = "target", Email = "target@example.test" });
+            .Returns(new Admin { Id = adminId, Username = "target", Email = "target@example.test", TenantId = TenantA });
         _adminRepository.GetWithRolesAsync(currentAdminId, Arg.Any<CancellationToken>())
             .Returns(
                 new Admin
