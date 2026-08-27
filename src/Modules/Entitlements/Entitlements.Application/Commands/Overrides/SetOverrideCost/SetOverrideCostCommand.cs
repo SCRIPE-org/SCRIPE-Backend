@@ -9,9 +9,26 @@ using Core.Application.Common;
 namespace Entitlements.Application.Commands.Overrides.SetOverrideCost;
 
 /// <summary>Set or update the cost adjustment for a tenant feature override.</summary>
+/// <remarks>
+/// <c>AmountUsd</c> is a decimal financial figure where <c>0m</c> (its CLR default) is also a
+/// real, deliberately-sendable business value -- a caller may legitimately want a free (zero-cost)
+/// override. That default-value collision means the precise per-property
+/// <see cref="IHasRestrictableFields"/> check ("non-default = sent") cannot distinguish "caller
+/// means $0" from "caller didn't send AmountUsd at all", so this command implements
+/// <see cref="IBlanketRestrictedWrite"/> instead: any restriction configured on "tenantfeatures"
+/// refuses the entire write. See
+/// <c>SCRIPE_FieldLevelSecurity_Tier2_Rollout_Plan_2026-08-27.md</c> Wave 2, handler 4.
+/// </remarks>
 public sealed record SetOverrideCostCommand(string OverrideId, decimal AmountUsd, string? Reason)
     : ICommand,
-        IInvalidatesCache
+        IInvalidatesCache,
+        IBlanketRestrictedWrite
 {
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Pricing:"];
+
+    /// <summary>
+    /// FLS write-path enforcement resource key -- "tenantfeatures" (shared with
+    /// <c>SetFeatureOverrideCommand</c>), per the Wave 2 rollout plan for this handler.
+    /// </summary>
+    public string RestrictableResource => "tenantfeatures";
 }

@@ -10,12 +10,27 @@ namespace Entitlements.Application.Commands.Connect.UpdateTenantCommissionRate;
 /// <summary>
 /// Update per-tenant commission rate override (null to clear and use edition/global).
 /// </summary>
+/// <remarks>
+/// <c>Rate</c> is nullable, and <c>null</c> here is a genuine, deliberately-sendable business
+/// state ("clear the tenant override back to edition/global default"), not merely "omitted from
+/// the request". A precise per-property <see cref="IHasRestrictableFields"/> check treats null as
+/// "not sent" and would let a restricted caller clear a protective override undetected. This
+/// command implements <see cref="IBlanketRestrictedWrite"/> instead: any restriction configured
+/// on "stripeconnect" refuses the entire write. See
+/// <c>SCRIPE_FieldLevelSecurity_Tier2_Rollout_Plan_2026-08-27.md</c> Wave 2, handler 2.
+/// </remarks>
 public sealed record UpdateTenantCommissionRateCommand(
     string TenantId,
     decimal? Rate
-) : ICommand, IInvalidatesCache
+) : ICommand, IInvalidatesCache, IBlanketRestrictedWrite
 {
     public byte[]? RowVersion { get; set; }
 
     public string[] CachePrefixesToInvalidate => ["ConnectAccounts:"];
+
+    /// <summary>
+    /// FLS write-path enforcement resource key -- "stripeconnect", per the Wave 2 rollout plan
+    /// for this handler.
+    /// </summary>
+    public string RestrictableResource => "stripeconnect";
 }
