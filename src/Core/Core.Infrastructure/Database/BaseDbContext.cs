@@ -87,10 +87,15 @@ public abstract class BaseDbContext : DbContext
     /// <summary>
     /// Register model finalizing conventions.
     /// SQL Server cascade/SetNull fix runs AFTER all entity configurations.
+    /// Global UTC DateTime converters ensure DateTimeKind.Utc consistency across PostgreSQL, SQL Server, and Oracle.
     /// </summary>
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         base.ConfigureConventions(configurationBuilder);
+
+        // Enforce DateTimeKind.Utc globally for all DateTime and DateTime? entity properties
+        configurationBuilder.Properties<DateTime>().HaveConversion<Core.Infrastructure.Database.Converters.UtcDateTimeConverter>();
+        configurationBuilder.Properties<DateTime?>().HaveConversion<Core.Infrastructure.Database.Converters.NullableUtcDateTimeConverter>();
 
         if (Provider == DatabaseProvider.SqlServer)
         {
