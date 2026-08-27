@@ -632,6 +632,22 @@ public sealed class AuthorizationRefusalCoverageTests
             "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. " +
             "Covered by tests/AuthorizationGates.Tests/CommunicationAndWorkManagementOwnershipRefusalTests.cs" +
             "::UpdateWorkItem_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+
+        // ── The same 2026-08-27 fix, found later in the same rollout in a file tree outside every
+        // module's own Commands/ folder (Core.Application/Features/MessageTemplates), which is why
+        // it was missed by the original module-scoped grep. Same NotFound-not-Forbidden reasoning.
+        [typeof(Core.Application.Features.MessageTemplates.Commands.UpdateMessageTemplateCommandHandler)] =
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. " +
+            "Covered by tests/Core.Application.Tests/Features/MessageTemplates/MessageTemplateOwnershipGuardTests.cs" +
+            "::Update_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+        [typeof(Core.Application.Features.MessageTemplates.Commands.DeleteMessageTemplateCommandHandler)] =
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. " +
+            "Covered by tests/Core.Application.Tests/Features/MessageTemplates/MessageTemplateOwnershipGuardTests.cs" +
+            "::Delete_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+        [typeof(Core.Application.Features.MessageTemplates.Commands.ResetMessageTemplateDesignCommandHandler)] =
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. " +
+            "Covered by tests/Core.Application.Tests/Features/MessageTemplates/MessageTemplateOwnershipGuardTests.cs" +
+            "::ResetDesign_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
     };
 
     [Fact]
