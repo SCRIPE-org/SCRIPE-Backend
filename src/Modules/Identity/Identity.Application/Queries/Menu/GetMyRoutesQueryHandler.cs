@@ -100,6 +100,20 @@ public sealed class GetMyRoutesQueryHandler : IRequestHandler<GetMyRoutesQuery, 
                 .Where(r => !string.IsNullOrWhiteSpace(r))
                 .ToList();
 
+            if (routes.Count > 0 || isSuperAdmin)
+            {
+                var homeRoute = adminTenantId.HasValue ? ws.HomeRoute : (ws.PlatformHomeRoute ?? ws.HomeRoute);
+                if (!string.IsNullOrWhiteSpace(homeRoute) && !routes.Contains(homeRoute, StringComparer.OrdinalIgnoreCase))
+                {
+                    routes.Insert(0, homeRoute);
+                }
+
+                if (!string.IsNullOrWhiteSpace(ws.PlatformHomeRoute) && !routes.Contains(ws.PlatformHomeRoute, StringComparer.OrdinalIgnoreCase))
+                {
+                    routes.Add(ws.PlatformHomeRoute);
+                }
+            }
+
             workspaceRouteMap[ws.Key] = routes;
             foreach (var r in routes) allRoutes.Add(r);
         }

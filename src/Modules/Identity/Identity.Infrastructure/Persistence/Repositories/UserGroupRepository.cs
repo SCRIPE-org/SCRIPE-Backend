@@ -45,6 +45,11 @@ public class UserGroupRepository : Repository<UserGroup, Guid>, IUserGroupReposi
             var idList = accessibleTenantIds.ToList();
             query = query.Where(g => g.TenantId == null || idList.Contains(g.TenantId.Value));
         }
+        else
+        {
+            // System/Platform scope with no drill-down -> ONLY system user groups (TenantId == null)
+            query = query.Where(g => g.TenantId == null);
+        }
 
         if (isActive.HasValue)
             query = query.Where(g => g.IsActive == isActive.Value);

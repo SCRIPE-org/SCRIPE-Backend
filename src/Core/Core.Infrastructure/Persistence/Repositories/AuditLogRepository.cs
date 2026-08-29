@@ -636,7 +636,7 @@ public sealed class AuditLogRepository : IAuditLogRepository
     )
     {
         if (tenantIds == null)
-            return query; // null = no filter (super admin sees all)
+            return query.Where(a => a.TenantId == null); // System admin without drill-down sees only platform audit logs
 
         return query.Where(new AuditByTenantScopeSpec(tenantIds));
     }

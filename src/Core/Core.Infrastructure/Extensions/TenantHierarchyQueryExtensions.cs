@@ -30,10 +30,10 @@ public static class TenantHierarchyQueryExtensions
             return query;
         }
 
-        // If null = all tenants (super admin), ignore filters
+        // If null = super admin without drill-down, filter to platform-only data
         if (accessibleTenantIds == null)
         {
-            return query.IgnoreQueryFilters();
+            return query.Where(e => e.TenantId == null);
         }
 
         // Filter by accessible tenant IDs OR global data (TenantId == null)

@@ -139,6 +139,11 @@ public class RoleRepository : Repository<Role, Guid>, IRoleRepository
                     accessibleTenantIds.Contains(r.TenantId.Value)
                 );
             }
+            else if (!tenantId.HasValue)
+            {
+                // System/Platform scope with no drill-down -> ONLY system roles (TenantId == null)
+                query = query.Where(r => r.TenantId == null);
+            }
 
             if (tenantId.HasValue)
             {
@@ -289,6 +294,11 @@ public class RoleRepository : Repository<Role, Guid>, IRoleRepository
             query = query.Where(r =>
                 r.TenantId == null || accessibleTenantIds.Contains(r.TenantId.Value)
             );
+        }
+        else
+        {
+            // System/Platform scope with no drill-down -> ONLY system roles (TenantId == null)
+            query = query.Where(r => r.TenantId == null);
         }
 
         return await query.CountAsync(ct);
