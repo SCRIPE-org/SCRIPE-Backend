@@ -70,7 +70,21 @@ public sealed class CreateFieldGroupCommandHandler : IRequestHandler<CreateField
                 _l["customFields.groups.stableKeyExists", new { key = request.StableKey }]);
         }
 
-        var resolvedTenantId = request.IsGlobal ? null : _currentUser.TenantId;
+        Guid? resolvedTenantId;
+        if (request.IsGlobal)
+        {
+            resolvedTenantId = null;
+        }
+        else if (_currentUser.TenantId.HasValue)
+        {
+            resolvedTenantId = _currentUser.TenantId.Value;
+        }
+        else
+        {
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                _l["customFields.scope.required"]);
+        }
 
         var entity = new Entity
         {

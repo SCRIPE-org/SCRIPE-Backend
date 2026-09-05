@@ -41,9 +41,9 @@ public class UserGroupRepository : Repository<UserGroup, Guid>, IUserGroupReposi
         }
         else if (accessibleTenantIds != null)
         {
-            // If not system admin, restrict to their accessible tenants + System groups
+            // Restrict to accessible tenants
             var idList = accessibleTenantIds.ToList();
-            query = query.Where(g => g.TenantId == null || idList.Contains(g.TenantId.Value));
+            query = query.Where(g => g.TenantId.HasValue && idList.Contains(g.TenantId.Value));
         }
         else
         {

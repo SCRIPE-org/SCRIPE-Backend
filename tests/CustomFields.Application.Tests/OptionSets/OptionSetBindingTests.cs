@@ -22,6 +22,7 @@ public sealed class OptionSetBindingTests
 
     private readonly IFieldVersionRepository _fieldVersions = Substitute.For<IFieldVersionRepository>();
     private readonly IFieldOptionRepository _fieldOptions = Substitute.For<IFieldOptionRepository>();
+    private readonly IOptionSetRepository _sets = Substitute.For<IOptionSetRepository>();
     private readonly IOptionSetVersionRepository _setVersions = Substitute.For<IOptionSetVersionRepository>();
     private readonly IOptionSetItemRepository _items = Substitute.For<IOptionSetItemRepository>();
     private readonly ICustomFieldRepository _customFields = Substitute.For<ICustomFieldRepository>();
@@ -46,7 +47,7 @@ public sealed class OptionSetBindingTests
     }
 
     private OptionSetBindingApplier Applier() => new(
-        _fieldVersions, _fieldOptions, _setVersions, _items, _customFields, _enc, _uow, _currentUser, _l);
+        _fieldVersions, _fieldOptions, _sets, _setVersions, _items, _customFields, _enc, _uow, _currentUser, _l);
 
     private BindOptionSetCommandHandler Bind() => new(Applier());
 
@@ -105,6 +106,8 @@ public sealed class OptionSetBindingTests
             Status = status,
         };
         _setVersions.GetByIdAsync(SetVersionId, Arg.Any<CancellationToken>()).Returns(sv);
+        _sets.GetByIdAsync(sv.OptionSetId, Arg.Any<CancellationToken>())
+            .Returns(new OptionSet { Id = sv.OptionSetId, TenantId = tenantId, StableKey = "test-set" });
         return sv;
     }
 
@@ -143,6 +146,7 @@ public sealed class OptionSetBindingTests
             OptionsAr = optionsAr,
         };
         _customFields.GetByIdAsync(fv.FieldDefinitionId, Arg.Any<CancellationToken>()).Returns(definition);
+        _customFields.GetByIdIgnoringTenantAsync(fv.FieldDefinitionId, Arg.Any<CancellationToken>()).Returns(definition);
         return definition;
     }
 

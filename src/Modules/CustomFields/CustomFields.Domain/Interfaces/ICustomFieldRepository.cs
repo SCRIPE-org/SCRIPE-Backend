@@ -91,5 +91,10 @@ public interface ICustomFieldRepository : IRepository<Entity, Guid>
     /// tenant's deleted definition by id.
     /// </para>
     /// </summary>
+    /// <summary>
+    /// Gets a live CustomField by ID ignoring tenant filters, used for platform-level twin synchronizations.
+    /// </summary>
+    Task<Entity?> GetByIdIgnoringTenantAsync(Guid id, CancellationToken ct = default);
+
     Task<Entity?> GetByIdIncludingDeletedAsync(Guid id, CancellationToken ct = default);
 }

@@ -39,6 +39,7 @@ public sealed class OptionSetBindingApplier
 {
     private readonly IFieldVersionRepository _fieldVersions;
     private readonly IFieldOptionRepository _fieldOptions;
+    private readonly IOptionSetRepository _sets;
     private readonly IOptionSetVersionRepository _setVersions;
     private readonly IOptionSetItemRepository _items;
     private readonly ICustomFieldRepository _customFields;
@@ -50,6 +51,7 @@ public sealed class OptionSetBindingApplier
     public OptionSetBindingApplier(
         IFieldVersionRepository fieldVersions,
         IFieldOptionRepository fieldOptions,
+        IOptionSetRepository sets,
         IOptionSetVersionRepository setVersions,
         IOptionSetItemRepository items,
         ICustomFieldRepository customFields,
@@ -60,6 +62,7 @@ public sealed class OptionSetBindingApplier
     {
         _fieldVersions = fieldVersions;
         _fieldOptions = fieldOptions;
+        _sets = sets;
         _setVersions = setVersions;
         _items = items;
         _customFields = customFields;
@@ -159,6 +162,12 @@ public sealed class OptionSetBindingApplier
         if (setVersion is null || setVersion.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.VersionEntity));
+        }
+
+        var set = await _sets.GetByIdAsync(setVersion.OptionSetId, ct);
+        if (set is null || set.IsDeleted)
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.SetEntity));
         }
 
         // A platform set version is bindable by every tenant -- that is the point of a platform set --
@@ -261,7 +270,7 @@ public sealed class OptionSetBindingApplier
         // becomes the union of untouched hand-authored labels and the (post-materialisation) set-owned
         // labels, in the same newline-delimited, position-paired shape CustomFieldOptionsParser and
         // UpdateCustomFieldCommandHandler already use everywhere else.
-        var definition = await _customFields.GetByIdAsync(fieldVersion.FieldDefinitionId, ct);
+        var definition = await _customFields.GetByIdIgnoringTenantAsync(fieldVersion.FieldDefinitionId, ct);
         if (definition is not null)
         {
             var deactivatedIds = plan.ToDeactivate.Select(o => o.Id).ToHashSet();

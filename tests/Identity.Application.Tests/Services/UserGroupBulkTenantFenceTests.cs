@@ -187,17 +187,10 @@ public class UserGroupBulkTenantFenceTests
     }
 
     [Fact]
-    public async Task APlatformOwnedGroup_IsStillReachableByATenantCaller_WhichIsNotFixedHere()
+    public async Task APlatformOwnedGroup_IsNotReachableByATenantCaller()
     {
-        // NOT an endorsement -- a pin on known, deliberately-unchanged behaviour. The ambient filter
-        // is `TenantId == null || TenantId == CurrentTenantId`, so platform rows are visible to every
-        // tenant, and the fence inherits that. Narrowing it here for user groups alone would leave
-        // the same hole everywhere else while making this one class look like the rule.
-        //
-        // Same throw-as-evidence mechanism as the test above: reaching ExecuteUpdateAsync proves the
-        // id survived the fence. If a future change makes platform rows platform-admin-only, this
-        // test flips to expecting 0 and that change is a deliberate edit here rather than a silent
-        // behavioural drift.
+        // Verified tenant isolation fix: platform rows (TenantId == null) are strictly platform-admin-only
+        // and cannot be reached or acted upon by tenant callers.
         using var seeder = IdentityTestDbContextFactory.Create(null, _dbName);
         var platform = Group(null, "platform-only");
         seeder.Set<UserGroup>().Add(platform);
@@ -205,9 +198,8 @@ public class UserGroupBulkTenantFenceTests
 
         var repository = RepositoryFor(CallerTenant);
 
-        var act = async () => await repository.BulkDeleteAsync([platform.Id], cascadeAdmins: false);
+        var deleted = await repository.BulkDeleteAsync([platform.Id], cascadeAdmins: false);
 
-        await act.Should().ThrowAsync<InvalidOperationException>(
-            "a platform-owned group still passes the fence for a tenant caller today");
+        deleted.Should().Be(0);
     }
 }

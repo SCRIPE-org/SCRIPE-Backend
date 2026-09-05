@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Infrastructure.Database;
 using CustomFields.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -46,15 +46,45 @@ public abstract class CustomFieldsDbContext : BaseDbContext
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(CustomFieldsDbContext).Assembly);
-        // The base tenant filter admits TenantId=null rows in tenant context.
-        // Custom fields refine that rule: only explicitly global platform
-        // definitions are inherited; platform-only definitions stay private.
-        modelBuilder.Entity<CustomField>().HasQueryFilter(field =>
-            CurrentTenantId == null
-            || field.TenantId != null
-            || field.IsGloballyAvailable);
+        // In CustomFields, definition metadata (OptionSets, Groups, Definitions, Versions, Options, VisibilityRules)
+        // created by the platform (TenantId == null) are inherited as shared templates across tenants,
+        // while tenant-owned rows (TenantId != null) belong strictly to that tenant.
+        modelBuilder.Entity<OptionSet>().HasQueryFilter(s =>
+            (CurrentTenantId == null && s.TenantId == null)
+            || (CurrentTenantId != null && (s.TenantId == CurrentTenantId || s.TenantId == null)));
+
+        modelBuilder.Entity<OptionSetVersion>().HasQueryFilter(v =>
+            (CurrentTenantId == null && v.TenantId == null)
+            || (CurrentTenantId != null && (v.TenantId == CurrentTenantId || v.TenantId == null)));
+
+        modelBuilder.Entity<OptionSetItem>().HasQueryFilter(i =>
+            (CurrentTenantId == null && i.TenantId == null)
+            || (CurrentTenantId != null && (i.TenantId == CurrentTenantId || i.TenantId == null)));
+
+        modelBuilder.Entity<FieldGroup>().HasQueryFilter(g =>
+            (CurrentTenantId == null && g.TenantId == null)
+            || (CurrentTenantId != null && (g.TenantId == CurrentTenantId || g.TenantId == null)));
+
+        modelBuilder.Entity<FieldDefinition>().HasQueryFilter(d =>
+            (CurrentTenantId == null && d.TenantId == null)
+            || (CurrentTenantId != null && (d.TenantId == CurrentTenantId || d.TenantId == null)));
+
+        modelBuilder.Entity<FieldVersion>().HasQueryFilter(v =>
+            (CurrentTenantId == null && v.TenantId == null)
+            || (CurrentTenantId != null && (v.TenantId == CurrentTenantId || v.TenantId == null)));
+
+        modelBuilder.Entity<FieldOption>().HasQueryFilter(o =>
+            (CurrentTenantId == null && o.TenantId == null)
+            || (CurrentTenantId != null && (o.TenantId == CurrentTenantId || o.TenantId == null)));
+
+        modelBuilder.Entity<FieldVisibilityRule>().HasQueryFilter(r =>
+            (CurrentTenantId == null && r.TenantId == null)
+            || (CurrentTenantId != null && (r.TenantId == CurrentTenantId || r.TenantId == null)));
+
         // Tenant isolation: apply the global TenantId query filter to all tenant-aware
-        // entities (matches every mature module; CustomField owns tenant data).
+        // entities. CustomField has IsGloballyAvailable, so BaseDbContext automatically applies:
+        // - Platform scope (CurrentTenantId == null): TenantId == null
+        // - Tenant scope (CurrentTenantId != null): TenantId == CurrentTenantId || (TenantId == null && IsGloballyAvailable == true)
         ApplyTenantFilters(modelBuilder);
 
         // Database-layer scope invariant: a tenant-owned definition can never be globally

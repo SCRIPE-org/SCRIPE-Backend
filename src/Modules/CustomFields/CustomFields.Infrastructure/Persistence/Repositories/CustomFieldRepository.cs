@@ -140,4 +140,9 @@ public class CustomFieldRepository : Repository<Entity, Guid>, ICustomFieldRepos
         // the tenant filter still applies.
         return await DbSet.AsNoTracking().FirstOrDefaultAsync(e => e.Id == id, ct);
     }
+
+    public async Task<Entity?> GetByIdIgnoringTenantAsync(Guid id, CancellationToken ct = default)
+    {
+        return await AsQueryableIgnoreFilters().FirstOrDefaultAsync(e => e.Id == id, ct);
+    }
 }

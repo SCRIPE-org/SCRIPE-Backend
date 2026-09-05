@@ -36,9 +36,9 @@ public static class TenantHierarchyQueryExtensions
             return query.Where(e => e.TenantId == null);
         }
 
-        // Filter by accessible tenant IDs OR global data (TenantId == null)
+        // Filter by accessible tenant IDs (exclude null platform rows)
         return query.IgnoreQueryFilters()
-            .Where(e => e.TenantId == null || accessibleTenantIds.Contains(e.TenantId.Value));
+            .Where(e => e.TenantId.HasValue && accessibleTenantIds.Contains(e.TenantId.Value));
     }
 
     /// <summary>

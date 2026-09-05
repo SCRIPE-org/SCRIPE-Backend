@@ -68,10 +68,26 @@ public sealed class CreateOptionSetCommandHandler
                 _l["customFields.optionSets.stableKeyExists", new { key = stableKey }]);
         }
 
+        Guid? resolvedTenantId;
+        if (request.IsGlobal)
+        {
+            resolvedTenantId = null;
+        }
+        else if (_currentUser.TenantId.HasValue)
+        {
+            resolvedTenantId = _currentUser.TenantId.Value;
+        }
+        else
+        {
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                _l["customFields.scope.required"]);
+        }
+
         var entity = new OptionSet
         {
             Id = Guid.NewGuid(),
-            TenantId = request.IsGlobal ? null : _currentUser.TenantId,
+            TenantId = resolvedTenantId,
             StableKey = stableKey,
             LabelEn = request.LabelEn,
             LabelAr = request.LabelAr,

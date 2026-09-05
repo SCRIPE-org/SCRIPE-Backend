@@ -134,9 +134,7 @@ public class RoleRepository : Repository<Role, Guid>, IRoleRepository
             if (accessibleTenantIds != null)
             {
                 query = query.Where(r =>
-                    r.TenantId == null
-                    || // Global roles visible to all
-                    accessibleTenantIds.Contains(r.TenantId.Value)
+                    r.TenantId.HasValue && accessibleTenantIds.Contains(r.TenantId.Value)
                 );
             }
             else if (!tenantId.HasValue)
@@ -292,7 +290,7 @@ public class RoleRepository : Repository<Role, Guid>, IRoleRepository
             if (accessibleTenantIds.Count == 0)
                 return 0;
             query = query.Where(r =>
-                r.TenantId == null || accessibleTenantIds.Contains(r.TenantId.Value)
+                r.TenantId.HasValue && accessibleTenantIds.Contains(r.TenantId.Value)
             );
         }
         else
