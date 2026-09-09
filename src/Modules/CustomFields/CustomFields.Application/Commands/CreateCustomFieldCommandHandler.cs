@@ -34,6 +34,9 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
     private readonly IFieldGroupRepository _fieldGroups;
     private readonly IFieldRestrictionQuery _fieldRestrictions;
     private readonly ICustomFieldScopePolicy _scopePolicy;
+    private readonly IOptionSetRepository? _sets;
+    private readonly IOptionSetVersionRepository? _setVersions;
+    private readonly IOptionSetItemRepository? _items;
 
     public CreateCustomFieldCommandHandler(
         ICustomFieldRepository repository,
@@ -49,7 +52,10 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
         IValueTypeHandlerRegistry registry,
         IFieldGroupRepository fieldGroups,
         IFieldRestrictionQuery fieldRestrictions,
-        ICustomFieldScopePolicy scopePolicy)
+        ICustomFieldScopePolicy scopePolicy,
+        IOptionSetRepository? sets = null,
+        IOptionSetVersionRepository? setVersions = null,
+        IOptionSetItemRepository? items = null)
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -65,6 +71,9 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
         _fieldGroups = fieldGroups;
         _fieldRestrictions = fieldRestrictions;
         _scopePolicy = scopePolicy;
+        _sets = sets;
+        _setVersions = setVersions;
+        _items = items;
     }
 
     public async Task<Result<string>> Handle(CreateCustomFieldCommand request, CancellationToken ct)
@@ -124,15 +133,71 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
             }
         }
 
-        // Select fields must ship their allowed options; non-Select fields must not.
-        // Wave 2 Step 2.1 Task 9: routed through the ONE shared, registry-driven check
-        // (SelectOptionsOwnership.ValidateOptionsOwnership) both this handler and
-        // UpdateCustomFieldCommandHandler now call, instead of each keeping its own
-        // hand-copied version of the same two conditions.
-        var optionsError = _registry.ValidateOptionsOwnership(request.ValueType, request.Options, _l);
-        if (optionsError is not null)
+        Guid? resolvedOptionSetVersionId = null;
+        List<CustomFields.Domain.Entities.OptionSetItem>? optionSetItems = null;
+
+        if (!string.IsNullOrWhiteSpace(request.OptionSetVersionId))
         {
-            return optionsError;
+            if (!_registry.OwnsOptions(request.ValueType))
+            {
+                return Error.Validation(ErrorCodes.InvalidFormat, _l["customFields.optionSetNotAllowedForType"]);
+            }
+
+            if (_setVersions is null || _sets is null || _items is null)
+            {
+                return Error.Validation(ErrorCodes.ValidationFailed, "Option set repositories not available.");
+            }
+
+            var decryptedVersionId = _idEncryption.TryDecrypt(request.OptionSetVersionId);
+            if (decryptedVersionId is null || decryptedVersionId == Guid.Empty)
+            {
+                return Error.NotFound(
+                    ErrorCodes.InvalidId,
+                    _l["entity.invalidId", new { entity = _l.Entity(OptionSets.OptionSetRefusals.VersionEntity) }]);
+            }
+
+            var optionSetVersion = await _setVersions.GetByIdAsync(decryptedVersionId.Value, ct);
+            if (optionSetVersion is null || optionSetVersion.IsDeleted || optionSetVersion.Status != FieldVersionStatus.Published)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound(OptionSets.OptionSetRefusals.VersionEntity));
+            }
+
+            var optionSet = await _sets.GetByIdAsync(optionSetVersion.OptionSetId, ct);
+            if (optionSet is null || optionSet.IsDeleted)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound(OptionSets.OptionSetRefusals.SetEntity));
+            }
+
+            if (resolvedTenantId is null && optionSet.TenantId is not null)
+            {
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    _l["customFields.platformFieldCannotBindTenantOptionSet"]);
+            }
+
+            if (resolvedTenantId is not null && optionSet.TenantId is not null && optionSet.TenantId != resolvedTenantId)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound(OptionSets.OptionSetRefusals.SetEntity));
+            }
+
+            resolvedOptionSetVersionId = optionSetVersion.Id;
+            var fetchedItems = await _items.GetByVersionIdAsync(resolvedOptionSetVersionId.Value, ct);
+            if (fetchedItems.Count == 0)
+            {
+                return Error.Validation(ErrorCodes.Required, _l["customFields.optionSets.itemsRequired"]);
+            }
+            optionSetItems = fetchedItems.ToList();
+        }
+
+        // Select fields must ship their allowed options; non-Select fields must not.
+        // When OptionSetVersionId is supplied, options are provided by the option set, so manual options are not required.
+        if (resolvedOptionSetVersionId is null)
+        {
+            var optionsError = _registry.ValidateOptionsOwnership(request.ValueType, request.Options, _l);
+            if (optionsError is not null)
+            {
+                return optionsError;
+            }
         }
 
         // Wave 2 Step 2.5 Task 2 (D4): a validator may only be attached to a
@@ -256,6 +321,16 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
             resolvedFieldGroupId = group.Id;
         }
 
+        var resolvedOptions = request.Options;
+        var resolvedOptionsAr = request.OptionsAr;
+        if (resolvedOptionSetVersionId is not null && optionSetItems is not null)
+        {
+            var enList = optionSetItems.Select(x => x.LabelEn).ToArray();
+            var arList = optionSetItems.Select(x => x.LabelAr ?? x.LabelEn).ToArray();
+            resolvedOptions = string.Join("\n", enList);
+            resolvedOptionsAr = string.Join("\n", arList);
+        }
+
         var entity = new Entity
         {
             Id = Guid.NewGuid(),
@@ -275,10 +350,10 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
             // hardcode `== CustomFieldValueType.Select`, which could silently diverge for
             // a future non-boolean options-owning type. Now both share the same
             // registry-driven SelectOptionsOwnership.OwnsOptions check.
-            Options = _registry.OwnsOptions(request.ValueType) ? request.Options : null,
+            Options = _registry.OwnsOptions(request.ValueType) ? resolvedOptions : null,
             // Gated on the SAME ownership check as Options: a type that owns no options must not carry
             // orphan Arabic labels either, or an edit that later flips the type would resurrect them.
-            OptionsAr = _registry.OwnsOptions(request.ValueType) ? request.OptionsAr : null,
+            OptionsAr = _registry.OwnsOptions(request.ValueType) ? resolvedOptionsAr : null,
             // R4: coerce "" -> null server-side before persistence (Oracle already
             // coerces "" to NULL on write -- IsNullOrWhiteSpace above in the gate,
             // and this normalization, keep the invariant true identically on all
@@ -324,6 +399,33 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
         // construction path used by every other caller (BackfillFieldDefinitionsCommandHandler
         // included) that has no group concept at all.
         bundle.Definition.FieldGroupId = resolvedFieldGroupId;
+
+        if (resolvedOptionSetVersionId is not null && optionSetItems is not null)
+        {
+            bundle.Version.OptionSetVersionId = resolvedOptionSetVersionId;
+            var materializedOptions = new List<CustomFields.Domain.Entities.FieldOption>();
+            for (var i = 0; i < optionSetItems.Count; i++)
+            {
+                var item = optionSetItems[i];
+                materializedOptions.Add(new CustomFields.Domain.Entities.FieldOption
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = resolvedTenantId,
+                    FieldVersionId = bundle.Version.Id,
+                    OptionSetItemId = item.Id,
+                    Key = item.Key,
+                    LabelEn = item.LabelEn,
+                    LabelAr = item.LabelAr,
+                    Color = item.Color,
+                    IconKey = item.IconKey,
+                    SortOrder = i,
+                    Status = item.Status,
+                    ConcurrencyStamp = Guid.NewGuid(),
+                });
+            }
+            bundle = new FieldDefinitionBundle(bundle.Definition, bundle.Version, materializedOptions);
+        }
+
         await _fieldDefinitions.AddAsync(bundle.Definition, ct);
         await _fieldVersions.AddAsync(bundle.Version, ct);
         foreach (var option in bundle.Options)

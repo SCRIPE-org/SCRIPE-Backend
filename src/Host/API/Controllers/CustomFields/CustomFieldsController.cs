@@ -122,7 +122,8 @@ public class CustomFieldsController : ControllerBase
         request.Sensitivity,
         request.IsExportable,
         request.ReferenceTargetEntityTypeKey,
-        request.Scope
+        request.Scope,
+        request.OptionSetVersionId
         );
 
         var result = await _mediator.Send(command, ct);

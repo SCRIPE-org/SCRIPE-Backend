@@ -55,7 +55,8 @@ public sealed record CreateCustomFieldCommand(
     // with a default, the same convention every other additive parameter here uses. Null = unpinned,
     // which is legal and is what every pre-existing reference field is.
     string? ReferenceTargetEntityTypeKey = null,
-    CustomFieldScope? Scope = null
+    CustomFieldScope? Scope = null,
+    string? OptionSetVersionId = null
 ) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
     public string RequiredFeatureName => "CustomFields.Enabled";

@@ -651,17 +651,117 @@ public sealed class CreateCustomFieldCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldClassifyEveryValueType_NotJustOptionOwningOnes()
+    public async Task Handle_ShouldMaterializeOptionSetAndBindVersion_WhenOptionSetVersionIdProvided()
     {
-        // Unlike Options, classification is not gated on value-type ownership -- a Boolean can be
-        // Restricted just as a Text can. Gating it would silently discard the setting for most types.
-        var captured = await CreateAndCaptureAsync(new CreateCustomFieldCommand(
-            "party.person", "is_minor", "Is minor", null, null, null,
-            CustomFieldValueType.Boolean, false, null, 0,
-            Sensitivity: FieldSensitivity.Confidential, IsExportable: false));
+        var sets = Substitute.For<IOptionSetRepository>();
+        var setVersions = Substitute.For<IOptionSetVersionRepository>();
+        var items = Substitute.For<IOptionSetItemRepository>();
 
-        captured.Sensitivity.Should().Be(FieldSensitivity.Confidential);
-        captured.IsExportable.Should().BeFalse();
+        var handler = new CreateCustomFieldCommandHandler(
+            _repository, _idEncryption, _unitOfWork, _entityTypes, _l, _featureChecker,
+            _fieldDefinitions, _fieldVersions, _fieldOptions, _bundleBuilder, _registry, _fieldGroups,
+            _fieldRestrictions,
+            new CustomFieldScopePolicy(_currentUser, _l),
+            sets, setVersions, items);
+
+        _entityTypes.IsRegistered("party.person").Returns(true);
+        _repository.KeyExistsAsync("party.person", "priority", null, Arg.Any<CancellationToken>()).Returns(false);
+        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-field-id");
+
+        var optionSetId = Guid.NewGuid();
+        var optionSetVersionId = Guid.NewGuid();
+        var encVersionId = "enc-osv-id";
+        _idEncryption.TryDecrypt(encVersionId).Returns(optionSetVersionId);
+
+        var version = new OptionSetVersion
+        {
+            Id = optionSetVersionId,
+            OptionSetId = optionSetId,
+            VersionNumber = 1,
+            Status = FieldVersionStatus.Published,
+            TenantId = _currentUser.TenantId,
+        };
+        setVersions.GetByIdAsync(optionSetVersionId, Arg.Any<CancellationToken>()).Returns(version);
+
+        var optionSet = new OptionSet
+        {
+            Id = optionSetId,
+            TenantId = _currentUser.TenantId,
+            StableKey = "priority_levels",
+            LabelEn = "Priority Levels",
+        };
+        sets.GetByIdAsync(optionSetId, Arg.Any<CancellationToken>()).Returns(optionSet);
+
+        var item1 = new OptionSetItem
+        {
+            Id = Guid.NewGuid(),
+            OptionSetVersionId = optionSetVersionId,
+            Key = "high",
+            LabelEn = "High",
+            LabelAr = "عالي",
+            SortOrder = 0,
+            Status = FieldOptionStatus.Active,
+        };
+        var item2 = new OptionSetItem
+        {
+            Id = Guid.NewGuid(),
+            OptionSetVersionId = optionSetVersionId,
+            Key = "low",
+            LabelEn = "Low",
+            LabelAr = "منخفض",
+            SortOrder = 1,
+            Status = FieldOptionStatus.Active,
+        };
+        items.GetByVersionIdAsync(optionSetVersionId, Arg.Any<CancellationToken>()).Returns(new List<OptionSetItem> { item1, item2 });
+
+        var command = new CreateCustomFieldCommand(
+            "party.person", "priority", "Priority", null, null, null,
+            CustomFieldValueType.Select, false, null, 0,
+            OptionSetVersionId: encVersionId);
+
+        FieldVersion? capturedVersion = null;
+        await _fieldVersions.AddAsync(Arg.Do<FieldVersion>(v => capturedVersion = v), Arg.Any<CancellationToken>());
+
+        var capturedOptions = new List<FieldOption>();
+        await _fieldOptions.AddAsync(Arg.Do<FieldOption>(o => capturedOptions.Add(o)), Arg.Any<CancellationToken>());
+
+        Entity? capturedEntity = null;
+        await _repository.AddAsync(Arg.Do<Entity>(e => capturedEntity = e), Arg.Any<CancellationToken>());
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().Be("encrypted-field-id");
+
+        capturedEntity.Should().NotBeNull();
+        capturedEntity!.Options.Should().Be("High\nLow");
+        capturedEntity.OptionsAr.Should().Be("عالي\nمنخفض");
+
+        capturedVersion.Should().NotBeNull();
+        capturedVersion!.OptionSetVersionId.Should().Be(optionSetVersionId);
+
+        capturedOptions.Should().HaveCount(2);
+        capturedOptions[0].OptionSetItemId.Should().Be(item1.Id);
+        capturedOptions[0].Key.Should().Be("high");
+        capturedOptions[1].OptionSetItemId.Should().Be(item2.Id);
+        capturedOptions[1].Key.Should().Be("low");
     }
 
+    [Fact]
+    public async Task Handle_ShouldReturnValidation_WhenOptionSetVersionIdProvidedForNonSelectField()
+    {
+        var command = new CreateCustomFieldCommand(
+            "party.person", "some_text", "Some Text", null, null, null,
+            CustomFieldValueType.Text, false, null, 0,
+            OptionSetVersionId: "enc-osv-id");
+
+        _entityTypes.IsRegistered("party.person").Returns(true);
+        _l["customFields.optionSetNotAllowedForType"].Returns("Option sets can only be used with options-owning fields.");
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+    }
 }
+

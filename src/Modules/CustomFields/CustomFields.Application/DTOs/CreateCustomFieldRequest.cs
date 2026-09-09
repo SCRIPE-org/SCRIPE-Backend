@@ -66,5 +66,12 @@ public sealed record CreateCustomFieldRequest(
     /// </para>
     /// </summary>
     [MaxLength(100)] string? ReferenceTargetEntityTypeKey = null,
-    CustomFieldScope? Scope = null
+    CustomFieldScope? Scope = null,
+    /// <summary>
+    /// Optional encrypted published OptionSetVersionId to bind this field to immediately upon creation.
+    /// When provided for a Select or MultiSelect field, options are automatically derived and bound
+    /// from the specified option set.
+    /// </summary>
+    string? OptionSetVersionId = null
 );
+
