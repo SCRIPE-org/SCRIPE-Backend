@@ -1,215 +1,18 @@
-using Compliance.Domain.Enums;
-using Core.Application.Common;
-
 namespace Compliance.Application.DTOs;
-
-// ── Regulation Profiles ──────────────────────────────────────────────────────
-
-/// <summary>
-/// Defines utility methods and parameters for the Regulation Profile Response component within the identity, billing, or system layers.
-/// </summary>
-public record RegulationProfileResponse(
-    string Id,
-    string Code,
-    string Name,
-    string? Jurisdiction,
-    int DsrDeadlineDays,
-    string? ReferenceUrl,
-    bool IsActive,
-    List<ConsentPurposeResponse> Purposes
-);
-
-/// <summary>
-/// Defines utility methods and parameters for the Consent Purpose Response component within the identity, billing, or system layers.
-/// </summary>
-public record ConsentPurposeResponse(
-    string Id,
-    string Key,
-    string Name,
-    string? NameAr,
-    string? Description,
-    string LegalBasis,
-    bool IsRequired,
-    int SortOrder
-);
-
-// ── Consent ──────────────────────────────────────────────────────────────────
-
-/// <summary>
-/// Defines utility methods and parameters for the Record Consent Request component within the identity, billing, or system layers.
-/// </summary>
-public record RecordConsentRequest(
-    string PurposeId,
-    ConsentAction Action,
-    string ConsentVersion,
-    string? IpAddress,
-    string? UserAgent,
-    string CollectionMethod = "settings"
-);
-
-/// <summary>
-/// Defines utility methods and parameters for the Consent Status Response component within the identity, billing, or system layers.
-/// </summary>
-public record ConsentStatusResponse(
-    string PurposeId,
-    string PurposeKey,
-    string PurposeName,
-    ConsentAction CurrentAction,
-    bool RequiresReConsent,
-    DateTime LastUpdatedAt
-);
-
-/// <summary>
-/// Defines utility methods and parameters for the Consent Analytics Response component within the identity, billing, or system layers.
-/// </summary>
-public record ConsentAnalyticsResponse(
-    Dictionary<string, double> OptInRates,   // purposeKey → % opted-in
-    int TotalSubjects,
-    int SubjectsRequiringReConsent,
-    DateTime GeneratedAt
-);
-
-// ── Data Subject Requests ─────────────────────────────────────────────────────
-
-/// <summary>
-/// Defines utility methods and parameters for the Submit Dsr Request component within the identity, billing, or system layers.
-/// </summary>
-public record SubmitDsrRequest(
-    DsrRequestType RequestType,
-    string RegulationCode,
-    string? RequesterNotes,
-    // Subject identity — read from body (not query params)
-    Guid? SubjectId,
-    string? SubjectEmail,
-    SubjectType? SubjectType
-);
-
-/// <summary>
-/// Defines utility methods and parameters for the Review Dsr Request component within the identity, billing, or system layers.
-/// </summary>
-public record ReviewDsrRequest(
-    bool IsApproved,
-    string? Resolution
-);
-
-/// <summary>
-/// Defines utility methods and parameters for the Dsr List Response component within the identity, billing, or system layers.
-/// </summary>
-/// <param name="TenantName">
-/// Resolved tenant display name, or null when this is a platform-level/global DSR (see
-/// <see cref="Compliance.Domain.Entities.DataSubjectRequest.TenantId"/>). Needed because the
-/// Compliance module's DSR list is cross-tenant by design (Super Admin sees every tenant's rows
-/// via a null tenant filter) -- without this, a cross-tenant list is unusable: there is no way
-/// to tell which tenant (or "platform-level, no tenant") a given row belongs to.
-/// </param>
-public record DsrListResponse(
-    string Id,
-    string SubjectEmail,
-    SubjectType SubjectType,
-    DsrRequestType RequestType,
-    DsrStatus Status,
-    string RegulationCode,
-    DateTime Deadline,
-    int DaysRemaining,
-    int SlaPercent,
-    DateTime CreatedAt,
-    string? TenantName
-);
-
-/// <summary>
-/// Defines utility methods and parameters for the Dsr Detail Response component within the identity, billing, or system layers.
-/// </summary>
-public record DsrDetailResponse(
-    string Id,
-    string SubjectEmail,
-    SubjectType SubjectType,
-    DsrRequestType RequestType,
-    DsrStatus Status,
-    string RegulationCode,
-    int DsrDeadlineDays,
-    DateTime Deadline,
-    int DaysRemaining,
-    int SlaPercent,
-    string? AssignedToAdminId,
-    string? Resolution,
-    string? ExportFileUrl,
-    DateTime? CompletedAt,
-    bool ErasureConfirmed,
-    DateTime? ErasureExecuteAfter,
-    string? RequesterNotes,
-    List<DsrStatusHistoryResponse> StatusHistory,
-    List<DsrModuleExecutionResponse> ModuleExecutions
-);
-
-/// <summary>
-/// Defines utility methods and parameters for the Dsr Status History Response component within the identity, billing, or system layers.
-/// </summary>
-public record DsrStatusHistoryResponse(
-    DsrStatus FromStatus,
-    DsrStatus ToStatus,
-    string? ChangedByAdminId,
-    string? Notes,
-    DateTime OccurredAt
-);
-
-/// <summary>
-/// Defines utility methods and parameters for the Dsr Module Execution Response component within the identity, billing, or system layers.
-/// </summary>
-public record DsrModuleExecutionResponse(
-    string ModuleName,
-    bool IsCompleted,
-    int ProcessedCount,
-    string? ErrorMessage,
-    int RetryCount,
-    DateTime? CompletedAt
-);
-
-// ── Retention Policies ────────────────────────────────────────────────────────
-
-/// <summary>
-/// Defines utility methods and parameters for the Retention Policy Response component within the identity, billing, or system layers.
-/// </summary>
-public record RetentionPolicyResponse(
-    string Id,
-    RetentionCategory Category,
-    int RetentionDays,
-    int MinRetentionDays,
-    int MaxRetentionDays,
-    string ExpiryAction,
-    DateTime NextEvaluationAt,
-    bool IsActive,
-    List<RetentionExecutionResponse> RecentExecutions
-);
-
-/// <summary>
-/// Defines utility methods and parameters for the Update Retention Policy Request component within the identity, billing, or system layers.
-/// </summary>
-public record UpdateRetentionPolicyRequest(
-    int RetentionDays,
-    string ExpiryAction,
-    bool IsActive
-)
-{ public byte[]? RowVersion { get; set; } }
-
-/// <summary>
-/// Defines utility methods and parameters for the Retention Execution Response component within the identity, billing, or system layers.
-/// </summary>
-public record RetentionExecutionResponse(
-    string Id,
-    int RecordsProcessed,
-    int RecordsAnonymized,
-    int RecordsDeleted,
-    bool IsSuccessful,
-    string? ErrorMessage,
-    DateTime StartedAt,
-    DateTime? CompletedAt
-);
 
 // ── Compliance Dashboard ──────────────────────────────────────────────────────
 
 /// <summary>
-/// Defines utility methods and parameters for the Compliance Dashboard Response component within the identity, billing, or system layers.
+/// Aggregated operational metrics for the compliance executive dashboard.
 /// </summary>
+/// <param name="OpenDsrCount">Total count of unresolved Data Subject Requests.</param>
+/// <param name="PendingDsrCount">Count of Data Subject Requests awaiting initial review.</param>
+/// <param name="OverdueDsrCount">Count of Data Subject Requests that have breached statutory deadlines.</param>
+/// <param name="SlaCompliancePercent">Percentage of Data Subject Requests resolved within SLA limits.</param>
+/// <param name="ConsentOptInRate">Overall consent opt-in percentage across all active purposes.</param>
+/// <param name="SubjectsRequiringReConsent">Count of data subjects requiring updated consent acceptance.</param>
+/// <param name="RegulationCoverage">Breakdown of regulatory framework coverage across tenants.</param>
+/// <param name="RecentDsrs">Recent Data Subject Requests requiring attention.</param>
 public record ComplianceDashboardResponse(
     int OpenDsrCount,
     int PendingDsrCount,
@@ -222,8 +25,12 @@ public record ComplianceDashboardResponse(
 );
 
 /// <summary>
-/// Defines utility methods and parameters for the Regulation Coverage Response component within the identity, billing, or system layers.
+/// Summary metrics for regulatory framework adoption across tenant organizations.
 /// </summary>
+/// <param name="Code">Regulation code (e.g., GDPR, CCPA, PDPL).</param>
+/// <param name="Name">Display name of the regulation.</param>
+/// <param name="IsActive">Whether the regulation profile is currently active in the platform.</param>
+/// <param name="TenantsUsingCount">Number of tenants currently governed by this regulation.</param>
 public record RegulationCoverageResponse(
     string Code,
     string Name,
@@ -232,8 +39,11 @@ public record RegulationCoverageResponse(
 );
 
 /// <summary>
-/// Defines utility methods and parameters for the Compliance Dashboard Export Response component within the identity, billing, or system layers.
+/// Response payload for an asynchronous export request of compliance dashboard metrics.
 /// </summary>
+/// <param name="DownloadUrl">Temporary signed URL to download the exported archive.</param>
+/// <param name="ExpiresAt">Expiration timestamp of the download URL.</param>
+/// <param name="Message">Status or informational message regarding the export generation.</param>
 public record ComplianceDashboardExportResponse(
     string? DownloadUrl,
     DateTime ExpiresAt,
@@ -243,8 +53,19 @@ public record ComplianceDashboardExportResponse(
 // ── Data Inventory ────────────────────────────────────────────────────────────
 
 /// <summary>
-/// Defines utility methods and parameters for the Data Inventory Item Response component within the identity, billing, or system layers.
+/// Article 30 Record of Processing Activities (ROPA) data inventory field entry.
+/// Maps entity fields across modules to data categories, retention rules, and legal bases.
 /// </summary>
+/// <param name="Id">Encrypted unique identifier of the inventory item.</param>
+/// <param name="ModuleName">Source module owning the entity (e.g., Identity, HRMS, CustomFields).</param>
+/// <param name="EntityName">Domain entity name.</param>
+/// <param name="FieldName">Property or field name.</param>
+/// <param name="Description">Functional purpose and processing description.</param>
+/// <param name="DataCategory">Data classification category (e.g., PII, Financial, Health, Technical).</param>
+/// <param name="IsAnonymizedOnErasure">Whether this field is anonymized during GDPR erasure executions.</param>
+/// <param name="IsIncludedInExport">Whether this field is included in GDPR Article 15/20 data exports.</param>
+/// <param name="LegalBasis">Applicable legal processing basis under data privacy regulations.</param>
+/// <param name="IsGlobal">Whether this field represents global platform data or tenant-isolated data.</param>
 public record DataInventoryItemResponse(
     string Id,
     string ModuleName,
@@ -261,15 +82,19 @@ public record DataInventoryItemResponse(
 // ── Compliance Reports ────────────────────────────────────────────────────────
 
 /// <summary>
-/// Defines utility methods and parameters for the Compliance Report Response component within the identity, billing, or system layers.
+/// Metadata and status for an audit-ready compliance or regulatory assessment report.
 /// </summary>
-/// <param name="TenantName">
-/// Resolved tenant display name, or null when this is a platform-level/global report (see
-/// <see cref="Compliance.Domain.Entities.ComplianceReport.TenantId"/>). Needed because the
-/// Compliance module's report list is cross-tenant by design -- without this, a cross-tenant
-/// list is unusable: there is no way to tell which tenant (or "platform-level, no tenant") a
-/// given row belongs to.
-/// </param>
+/// <param name="Id">Encrypted unique identifier of the compliance report.</param>
+/// <param name="ReportType">Category or format of report (e.g., DsrSummary, ConsentAudit, DataProtectionImpact).</param>
+/// <param name="Title">Descriptive report title.</param>
+/// <param name="RegulationCode">Regulation code associated with the report scope.</param>
+/// <param name="PeriodStart">Start date of the audit coverage period.</param>
+/// <param name="PeriodEnd">End date of the audit coverage period.</param>
+/// <param name="FileUrl">Secure download URL for the generated report document.</param>
+/// <param name="FileSizeBytes">Size of the generated file in bytes.</param>
+/// <param name="IsReady">Whether document compilation is complete and ready for download.</param>
+/// <param name="GeneratedAt">Timestamp when the report file was compiled.</param>
+/// <param name="TenantName">Resolved tenant name, or null for platform-wide reports.</param>
 public record ComplianceReportResponse(
     string Id,
     string ReportType,
@@ -285,8 +110,12 @@ public record ComplianceReportResponse(
 );
 
 /// <summary>
-/// Defines utility methods and parameters for the Generate Report Request component within the identity, billing, or system layers.
+/// Request parameters for generating a new compliance assessment or audit report.
 /// </summary>
+/// <param name="ReportType">Type of compliance report to generate.</param>
+/// <param name="RegulationCode">Optional regulation code to scope the audit.</param>
+/// <param name="PeriodStart">Optional start date for the audit observation window.</param>
+/// <param name="PeriodEnd">Optional end date for the audit observation window.</param>
 public record GenerateReportRequest(
     string ReportType,
     string? RegulationCode,
@@ -295,10 +124,11 @@ public record GenerateReportRequest(
 );
 
 /// <summary>
-/// Result of a report download query � carries ready-to-stream file data.
-/// Controller calls: return File(result.Content, result.ContentType, result.FileName)
-/// No format logic belongs in the controller.
+/// Binary stream payload and HTTP header metadata for downloading a generated compliance report.
 /// </summary>
+/// <param name="Content">Raw byte array content of the report file.</param>
+/// <param name="ContentType">MIME content type (e.g., application/pdf, text/csv).</param>
+/// <param name="FileName">Sanitized download file name.</param>
 public record ReportFileDownload(
     byte[] Content,
     string ContentType,
