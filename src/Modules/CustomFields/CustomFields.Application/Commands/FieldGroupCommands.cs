@@ -36,7 +36,8 @@ public sealed record UpdateFieldGroupCommand(
     string Id,
     string LabelEn,
     string? LabelAr,
-    int SortOrder
+    int SortOrder,
+    byte[]? RowVersion = null
 ) : ICommand, IInvalidatesCache, IRequireFeature
 {
     public string RequiredFeatureName => "CustomFields.Enabled";

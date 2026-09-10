@@ -9,5 +9,6 @@ namespace CustomFields.Application.DTOs;
 public sealed record UpdateFieldGroupRequest(
     [Required][MaxLength(200)] string LabelEn,
     [MaxLength(200)] string? LabelAr,
-    int SortOrder
+    int SortOrder,
+    byte[]? RowVersion = null
 );

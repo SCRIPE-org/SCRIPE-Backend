@@ -40,7 +40,7 @@ public class OptionSetItem : AuditableEntity<Guid>, ITenantAwareEntity
 
     /// <summary>Same module and DbContext, so a real FK is legal here.</summary>
     public Guid OptionSetVersionId { get; set; }
-    public OptionSetVersion OptionSetVersionNavigation { get; set; } = null!;
+    public virtual OptionSetVersion OptionSetVersionNavigation { get; set; } = null!;
 
     /// <summary>
     /// Machine key, immutable, unique per OptionSetVersionId.

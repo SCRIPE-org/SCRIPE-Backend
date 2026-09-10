@@ -18,7 +18,7 @@ public class CustomFieldValue : AuditableEntity<Guid>, ITenantAwareEntity
 
     /// <summary>Owning definition. Same module and DbContext, so a real FK is legal here.</summary>
     public Guid CustomFieldId { get; set; }
-    public CustomField CustomFieldNavigation { get; set; } = null!;
+    public virtual CustomField CustomFieldNavigation { get; set; } = null!;
 
     /// <summary>Denormalized from the definition so owner lookups are a single-table index seek.</summary>
     public string EntityTypeKey { get; set; } = null!;

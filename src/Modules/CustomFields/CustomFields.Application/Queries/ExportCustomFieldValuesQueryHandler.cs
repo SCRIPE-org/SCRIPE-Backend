@@ -68,7 +68,7 @@ namespace CustomFields.Application.Queries;
 /// fields. Refused, never truncated, for the identical reason: a spreadsheet that silently stops reads
 /// as a complete answer.
 /// </summary>
-public sealed class ExportCustomFieldValuesQueryHandler
+public sealed partial class ExportCustomFieldValuesQueryHandler
     : IRequestHandler<ExportCustomFieldValuesQuery, Result<ExportResult>>
 {
     /// <summary>
@@ -258,96 +258,17 @@ public sealed class ExportCustomFieldValuesQueryHandler
             }
         }
 
-        var exportRows = new List<CustomFieldValueExportRow>(ownerItems.Count * definitions.Count);
-        foreach (var owner in ownerItems)
-        {
-            if (useCutover)
-            {
-                var fieldMap = entityValuesByOwner.GetValueOrDefault(owner.Id)
-                    ?? new Dictionary<Guid, EntityFieldValue>();
-                foreach (var definition in definitions)
-                {
-                    var scalar = ProjectScalar(definition, fieldMap.GetValueOrDefault(definition.Id));
-                    exportRows.Add(BuildRow(entityType.Key, owner, definition, scalar));
-                }
-            }
-            else
-            {
-                var fieldMap = valuesByOwner.GetValueOrDefault(owner.Id)
-                    ?? new Dictionary<Guid, CustomFieldValue>();
-                foreach (var definition in definitions)
-                {
-                    var scalar = ProjectScalar(definition, fieldMap.GetValueOrDefault(definition.Id));
-                    exportRows.Add(BuildRow(entityType.Key, owner, definition, scalar));
-                }
-            }
-        }
+        var exportRows = BuildExportRows(
+            entityType.Key,
+            ownerItems,
+            definitions,
+            useCutover,
+            entityValuesByOwner,
+            valuesByOwner);
 
         var bytes = _exporter.BuildWorkbook(exportRows);
 
         return new ExportResult(bytes, XlsxContentType, fileName);
     }
-
-    private CustomFieldValueExportRow BuildRow(
-        string entityTypeKey, EntityLookupItem owner, CustomField definition, object? scalar) =>
-        new(
-            entityTypeKey,
-            owner.DisplayName,
-            _idEncryption.Encrypt(owner.Id),
-            definition.Key,
-            _idEncryption.Encrypt(definition.Id),
-            definition.LabelEn,
-            definition.LabelAr,
-            definition.ValueType.ToString(),
-            definition.Sensitivity.ToString(),
-            FormatValue(scalar));
-
-    // TryGet (not Get): one corrupt/out-of-range persisted ValueType must not sink the whole export --
-    // same reasoning as the sibling read handlers' identical pair of overloads.
-    private object? ProjectScalar(CustomField definition, CustomFieldValue? value) =>
-        value is not null && _registry.TryGet(definition.ValueType, out var handler) && handler is not null
-            ? handler.Project(value.ToReader())
-            : null;
-
-    private object? ProjectScalar(CustomField definition, EntityFieldValue? value) =>
-        value is not null && _registry.TryGet(definition.ValueType, out var handler) && handler is not null
-            ? handler.Project(value.ToReader())
-            : null;
-
-    /// <summary>
-    /// Renders a projected scalar as plain display text, never a typed value -- see
-    /// <see cref="ICustomFieldValueExportService"/> for why the writer must never see anything but
-    /// strings.
-    ///
-    /// <para>
-    /// Most of the 22 value types project to a plain scalar (<c>string</c>/<c>bool</c>/<c>decimal</c>/
-    /// date) and are handled by name. The handful that project to a small record
-    /// (<c>EntityReferenceProjection</c> for Reference/File/Image/UserReference, <c>CurrencyValue</c>,
-    /// <c>DateTimeZoneValue</c>, <c>RichTextProjection</c>) fall through to the JSON fallback: safe
-    /// (JSON text can never begin with a formula-triggering character after ClosedXML's own escaping,
-    /// and the cell is written through <c>SetText</c> regardless of its first character), inspectable,
-    /// and never throws -- which matters here specifically because one bad value must not sink an
-    /// export of thousands of unrelated rows.
-    /// </para>
-    /// </summary>
-    private static string FormatValue(object? scalar) => scalar switch
-    {
-        null => string.Empty,
-        string s => s,
-        bool b => b ? "Yes" : "No",
-        DateOnly d => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-        DateTime dt => dt.ToString("u", CultureInfo.InvariantCulture),
-        TimeOnly t => t.ToString("HH:mm:ss", CultureInfo.InvariantCulture),
-        IFormattable f => f.ToString(null, CultureInfo.InvariantCulture),
-        IEnumerable<string> many => string.Join("\n", many),
-        _ => JsonSerializer.Serialize(scalar, scalar.GetType()),
-    };
-
-    /// <summary>
-    /// Same belt-and-braces filename guard as
-    /// <see cref="ExportCustomFieldDefinitionsQueryHandler"/>'s own copy -- entity-type keys are
-    /// registry-controlled, not user input, but a filename reaches a <c>Content-Disposition</c> header.
-    /// </summary>
-    private static string Sanitize(string key) =>
-        new(key.Where(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.').ToArray());
 }
+

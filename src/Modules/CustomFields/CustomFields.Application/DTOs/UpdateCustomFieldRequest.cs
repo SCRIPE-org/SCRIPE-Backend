@@ -66,5 +66,6 @@ public sealed record UpdateCustomFieldRequest(
     /// </summary>
     [MaxLength(100)] string? ReferenceTargetEntityTypeKey = null,
     CustomFieldScope? Scope = null,
-    bool? IsGlobal = null
+    bool? IsGlobal = null,
+    byte[]? RowVersion = null
 );

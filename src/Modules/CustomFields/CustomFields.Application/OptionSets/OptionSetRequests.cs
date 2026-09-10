@@ -46,6 +46,9 @@ public sealed class UpdateOptionSetRequest
 
     [MaxLength(1000)]
     public string? Description { get; set; }
+
+    /// <summary>Optimistic concurrency token.</summary>
+    public byte[]? RowVersion { get; set; }
 }
 
 /// <summary>One item in a submitted version item list.</summary>

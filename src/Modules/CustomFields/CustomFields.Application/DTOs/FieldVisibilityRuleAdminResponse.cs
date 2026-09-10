@@ -45,5 +45,6 @@ public sealed record CreateFieldVisibilityRuleRequest(
 /// <summary>Update-rule request body. The target field is immutable — see the command's doc comment.</summary>
 public sealed record UpdateFieldVisibilityRuleRequest(
     [Required] string ExpressionJson,
-    int Priority = 0
+    int Priority = 0,
+    byte[]? RowVersion = null
 );

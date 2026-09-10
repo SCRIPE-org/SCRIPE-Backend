@@ -106,7 +106,8 @@ public sealed record UpdateCustomFieldCommand(
     // which is legal and is what every pre-existing reference field is.
     string? ReferenceTargetEntityTypeKey = null,
     CustomFieldScope? Scope = null,
-    bool? IsGlobal = null
+    bool? IsGlobal = null,
+    byte[]? RowVersion = null
 ) : ICommand, IInvalidatesCache, IRequireFeature
 {
     public string RequiredFeatureName => "CustomFields.Enabled";

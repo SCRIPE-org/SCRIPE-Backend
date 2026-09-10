@@ -114,7 +114,7 @@ public class EntityLookupController : ControllerBase
         [FromQuery] int pageSize = 20,
         CancellationToken ct = default)
     {
-        pageSize = Math.Min(pageSize, PagedResult<EntityLookupItemResponse>.MaxPageSize);
+        pageSize = Math.Min(pageSize, 100);
 
         var result = await _lookup.SearchAsync(
             new EntityLookupRequest(entityTypeKey, search, page, pageSize), ct);

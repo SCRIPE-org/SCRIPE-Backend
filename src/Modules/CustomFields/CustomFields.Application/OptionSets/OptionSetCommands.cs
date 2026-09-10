@@ -63,7 +63,8 @@ public sealed record UpdateOptionSetCommand(
     string Id,
     string LabelEn,
     string? LabelAr,
-    string? Description
+    string? Description,
+    byte[]? RowVersion = null
 ) : ICommand, IInvalidatesCache, IRequireFeature
 {
     public string RequiredFeatureName => "CustomFields.Enabled";
@@ -116,7 +117,8 @@ public sealed record CreateOptionSetVersionCommand(
 /// </summary>
 public sealed record UpdateOptionSetVersionCommand(
     string Id,
-    IReadOnlyList<OptionSetItemInput> Items
+    IReadOnlyList<OptionSetItemInput> Items,
+    byte[]? RowVersion = null
 ) : ICommand, IInvalidatesCache, IRequireFeature
 {
     public string RequiredFeatureName => "CustomFields.Enabled";

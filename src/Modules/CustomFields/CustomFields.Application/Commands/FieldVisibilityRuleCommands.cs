@@ -40,7 +40,8 @@ public sealed record CreateFieldVisibilityRuleCommand(
 public sealed record UpdateFieldVisibilityRuleCommand(
     string Id,
     string ExpressionJson,
-    int Priority
+    int Priority,
+    byte[]? RowVersion = null
 ) : ICommand, IInvalidatesCache, IRequireFeature
 {
     public string RequiredFeatureName => "CustomFields.Enabled";
