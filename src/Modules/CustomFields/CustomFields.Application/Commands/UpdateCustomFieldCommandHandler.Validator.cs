@@ -11,18 +11,20 @@ using CustomFields.Domain.Interfaces;
 
 namespace CustomFields.Application.Commands;
 
-internal sealed record UpdateCustomFieldValidatedContext(
-    CustomField Entity,
-    string? ReferenceTargetEntityTypeKey,
-    FieldDefinition? Twin,
-    Guid? ResolvedFieldGroupId);
+public sealed partial class UpdateCustomFieldCommandHandler
+{
+    private sealed record UpdateCustomFieldValidatedContext(
+        CustomField Entity,
+        string? ReferenceTargetEntityTypeKey,
+        FieldDefinition? Twin,
+        Guid? ResolvedFieldGroupId);
 
-/// <summary>
-/// Encapsulates permission verification, input validation, scope validation,
-/// field group validation, draft locking, Tier 1 security, and visibility rule invariant
-/// pre-checks for <see cref="UpdateCustomFieldCommandHandler"/>.
-/// </summary>
-internal sealed class UpdateCustomFieldValidator
+    /// <summary>
+    /// Encapsulates permission verification, input validation, scope validation,
+    /// field group validation, draft locking, Tier 1 security, and visibility rule invariant
+    /// pre-checks for <see cref="UpdateCustomFieldCommandHandler"/>.
+    /// </summary>
+    private sealed class UpdateCustomFieldValidator
 {
     private readonly ICustomFieldRepository _repository;
     private readonly IFieldDefinitionRepository _fieldDefinitions;
@@ -228,3 +230,5 @@ internal sealed class UpdateCustomFieldValidator
             resolvedFieldGroupId);
     }
 }
+}
+

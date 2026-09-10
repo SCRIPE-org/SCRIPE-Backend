@@ -7,11 +7,13 @@ using CustomFields.Domain.Interfaces;
 
 namespace CustomFields.Application.Commands;
 
-/// <summary>
-/// Encapsulates the twin synchronization and option reconcile logic
-/// for <see cref="UpdateCustomFieldCommandHandler"/>.
-/// </summary>
-internal sealed class UpdateCustomFieldTwinMirror
+public sealed partial class UpdateCustomFieldCommandHandler
+{
+    /// <summary>
+    /// Encapsulates the twin synchronization and option reconcile logic
+    /// for <see cref="UpdateCustomFieldCommandHandler"/>.
+    /// </summary>
+    private sealed class UpdateCustomFieldTwinMirror
 {
     private readonly IFieldDefinitionRepository _fieldDefinitions;
     private readonly IFieldVersionRepository _fieldVersions;
@@ -132,3 +134,5 @@ internal sealed class UpdateCustomFieldTwinMirror
         }
     }
 }
+}
+

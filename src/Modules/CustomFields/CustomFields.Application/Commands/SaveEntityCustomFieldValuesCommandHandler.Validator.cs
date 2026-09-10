@@ -7,17 +7,19 @@ using CustomFields.Domain.Interfaces;
 
 namespace CustomFields.Application.Commands;
 
-internal sealed record SaveCustomFieldValuesValidatedContext(
-    EntityTypeItem EntityType,
-    Guid OwnerId,
-    IReadOnlyList<CustomField> Definitions,
-    IReadOnlySet<string> RestrictedKeys);
+public sealed partial class SaveEntityCustomFieldValuesCommandHandler
+{
+    private sealed record SaveCustomFieldValuesValidatedContext(
+        EntityTypeItem EntityType,
+        Guid OwnerId,
+        IReadOnlyList<CustomField> Definitions,
+        IReadOnlySet<string> RestrictedKeys);
 
-/// <summary>
-/// Encapsulates the security, permission, entity existence, and input validation
-/// pre-checks for <see cref="SaveEntityCustomFieldValuesCommandHandler"/>.
-/// </summary>
-internal sealed class SaveCustomFieldValuesValidator
+    /// <summary>
+    /// Encapsulates the security, permission, entity existence, and input validation
+    /// pre-checks for <see cref="SaveEntityCustomFieldValuesCommandHandler"/>.
+    /// </summary>
+    private sealed class SaveCustomFieldValuesValidator
 {
     private readonly IEntityTypeRegistry _entityTypes;
     private readonly ICurrentUser _currentUser;
@@ -117,3 +119,5 @@ internal sealed class SaveCustomFieldValuesValidator
             restrictedKeys);
     }
 }
+}
+

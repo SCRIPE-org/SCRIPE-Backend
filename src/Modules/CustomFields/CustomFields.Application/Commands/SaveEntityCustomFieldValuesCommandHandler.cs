@@ -19,7 +19,7 @@ namespace CustomFields.Application.Commands;
 /// definition's value: present in the body -> validated and set; absent -> any
 /// existing row is nulled in place, never deleted (see design doc §5.3).
 /// </summary>
-public sealed class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<SaveEntityCustomFieldValuesCommand, Result>
+public sealed partial class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<SaveEntityCustomFieldValuesCommand, Result>
 {
     private readonly ICustomFieldValueRepository _values;
     private readonly ICurrentUser _currentUser;

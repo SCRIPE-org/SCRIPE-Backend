@@ -16,7 +16,7 @@ namespace CustomFields.Application.Commands;
 /// metadata only — the entity-type key and machine key are immutable after
 /// creation to keep already-stored values addressable.
 /// </summary>
-public sealed class UpdateCustomFieldCommandHandler : IRequestHandler<UpdateCustomFieldCommand, Result>
+public sealed partial class UpdateCustomFieldCommandHandler : IRequestHandler<UpdateCustomFieldCommand, Result>
 {
     private readonly ICustomFieldRepository _repository;
     private readonly IFieldDefinitionRepository _fieldDefinitions;

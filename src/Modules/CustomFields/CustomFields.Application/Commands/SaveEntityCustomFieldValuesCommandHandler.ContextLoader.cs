@@ -8,7 +8,9 @@ using Microsoft.Extensions.Logging;
 
 namespace CustomFields.Application.Commands;
 
-internal sealed class SaveCustomFieldValuesLoadedContext
+public sealed partial class SaveEntityCustomFieldValuesCommandHandler
+{
+    private sealed class SaveCustomFieldValuesLoadedContext
 {
     public IReadOnlyDictionary<Guid, FieldVersion> VersionsByDefinitionId { get; }
     public IReadOnlyDictionary<Guid, IReadOnlyList<FieldOption>> OptionsByVersionId { get; }
@@ -38,7 +40,7 @@ internal sealed class SaveCustomFieldValuesLoadedContext
 /// Pre-loads versions, options, existing custom field values, entity field values,
 /// and computes the visibility rules pre-pass for <see cref="SaveEntityCustomFieldValuesCommandHandler"/>.
 /// </summary>
-internal sealed class SaveCustomFieldValuesContextLoader
+    private sealed class SaveCustomFieldValuesContextLoader
 {
     private readonly IFieldVersionRepository _fieldVersions;
     private readonly IFieldOptionRepository _fieldOptions;
@@ -166,3 +168,5 @@ internal sealed class SaveCustomFieldValuesContextLoader
         return result.HiddenFieldKeys;
     }
 }
+}
+

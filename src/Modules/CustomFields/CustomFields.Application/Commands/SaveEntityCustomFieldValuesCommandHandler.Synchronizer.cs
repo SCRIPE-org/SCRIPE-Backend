@@ -5,11 +5,13 @@ using CustomFields.Domain.Interfaces;
 
 namespace CustomFields.Application.Commands;
 
-/// <summary>
-/// Encapsulates dual-write synchronization from CustomFieldValue to EntityFieldValue,
-/// including option resolution and diff-based child option rows synchronization.
-/// </summary>
-internal sealed class EntityFieldValueSynchronizer
+public sealed partial class SaveEntityCustomFieldValuesCommandHandler
+{
+    /// <summary>
+    /// Encapsulates dual-write synchronization from CustomFieldValue to EntityFieldValue,
+    /// including option resolution and diff-based child option rows synchronization.
+    /// </summary>
+    private sealed class EntityFieldValueSynchronizer
 {
     private readonly IEntityFieldValueRepository _entityFieldValues;
     private readonly IEntityFieldValueOptionRepository _entityFieldValueOptions;
@@ -123,3 +125,5 @@ internal sealed class EntityFieldValueSynchronizer
         }
     }
 }
+}
+
