@@ -17,7 +17,7 @@ namespace Identity.Application.Commands.Admin;
 /// can set the refresh token as httpOnly cookie, making impersonation
 /// survive page reloads.
 /// </summary>
-public sealed class ImpersonateAdminCommandHandler
+public sealed partial class ImpersonateAdminCommandHandler
     : IRequestHandler<ImpersonateAdminCommand, Result<TokenResponse>>
 {
     private readonly IAdminRepository _adminRepository;
@@ -106,14 +106,10 @@ public sealed class ImpersonateAdminCommandHandler
 
         // ── TARGET-PRIVILEGE CEILING ─────────────────────────────────────────
         //
-        // Closes the P0 recorded in reports/SCRIPE_Impersonation_FLS_Bypass_Finding.md.
-        //
-        // Impersonation mints a token for the TARGET and nothing else, so every
-        // authorization surface — permissions, scopes, and field-level security —
-        // resolves to the target's own set for the duration. That effective-identity
-        // model is correct and is NOT changed here. What was missing is the other
-        // half of the contract it depends on: effective identity is only a security
-        // boundary if you cannot choose an identity more privileged than your own.
+        // Enforces target privilege ceiling: impersonation mints a token for the
+        // target admin, meaning all permissions, scopes, and field-level security
+        // resolve to the target's effective identity. A caller cannot choose an
+        // identity more privileged than their own.
         //
         // Until this gate, the only checks were "the admin exists", "same tenant"
         // and "is active" — so a tenant admin restricted from `salary` could
@@ -226,90 +222,6 @@ public sealed class ImpersonateAdminCommandHandler
             EditionName: editionName
         );
     }
-
-    /// <summary>
-    /// Refuses impersonation of a target more privileged than the caller. Returns null
-    /// when the target is within the caller's own ceiling.
-    ///
-    /// Three independent checks, in order of how directly they close the recorded
-    /// bypass. Each is a separate condition on purpose: a single combined predicate
-    /// would make it impossible to tell from a failing test WHICH invariant broke.
-    /// </summary>
-    private Error? CheckTargetPrivilegeCeiling(
-        Identity.Domain.Entities.Admin target,
-        TokenGenerationModel tokenData
-    )
-    {
-        // (1) A non-super-admin may never impersonate a super admin. Checked first and
-        // separately from the permission comparison below, rather than relying on it:
-        // if a super admin's role grants were ever incomplete, the set comparison
-        // could pass while this obviously should not.
-        if (target.IsSuperAdmin && !_currentUser.IsSuperAdmin)
-        {
-            return Error.Forbidden(
-                ErrorCodes.PermissionEscalation,
-                _l["admin.cannotImpersonateHigherPrivilege"]
-            );
-        }
-
-        // (2) The target must hold no permission the caller lacks.
-        //
-        // Compared as exact codes, which is correct here because this codebase stores
-        // permissions EXPANDED — `CurrentUserService.HasPermission` is a plain set
-        // membership test and there is no wildcard grant anywhere in the permission
-        // data (verified: the only "*" literals in Identity belong to LoginTheme
-        // layouts). A future wildcard scheme would have to revisit this comparison,
-        // which is why the reasoning is recorded rather than left implicit.
-        //
-        // This is the check that actually closes the bypass, because a broader
-        // permission set is what makes a target worth impersonating.
-        var callerPermissions = _currentUser.Permissions.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        if (tokenData.Permissions.Any(permission => !callerPermissions.Contains(permission)))
-        {
-            return Error.Forbidden(
-                ErrorCodes.PermissionEscalation,
-                _l["admin.cannotImpersonateHigherPrivilege"]
-            );
-        }
-
-        // (3) The target must be at least as restricted as the caller, field for field.
-        //
-        // Permissions and field restrictions are independent axes: two admins can hold
-        // an identical permission set while one is restricted from `salary` and the
-        // other is not. Check (2) passes in that case, and it is exactly the scenario
-        // the finding describes — so this check is what makes the fix complete rather
-        // than merely narrower.
-        //
-        // Case-insensitive, matching every other comparison of these hand-typed names
-        // (the response middleware, the authorization filter, and
-        // CustomFieldRestrictionResolver all use OrdinalIgnoreCase).
-        var callerRestrictions = _currentUser.RestrictedFields;
-        if (callerRestrictions is not null)
-        {
-            foreach (var (resource, callerFields) in callerRestrictions)
-            {
-                if (callerFields is null || callerFields.Count == 0)
-                {
-                    continue;
-                }
-
-                var targetFields =
-                    tokenData.RestrictedFields is not null
-                    && tokenData.RestrictedFields.TryGetValue(resource, out var found)
-                    && found is not null
-                        ? found.ToHashSet(StringComparer.OrdinalIgnoreCase)
-                        : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-                if (callerFields.Any(field => !targetFields.Contains(field)))
-                {
-                    return Error.Forbidden(
-                        ErrorCodes.PermissionEscalation,
-                        _l["admin.cannotImpersonateHigherPrivilege"]
-                    );
-                }
-            }
-        }
-
-        return null;
-    }
 }
+
+
