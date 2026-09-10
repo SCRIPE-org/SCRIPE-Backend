@@ -10,16 +10,19 @@ using Media.Domain.Entities;
 namespace Media.Application.Commands;
 
 /// <summary>
-/// Command to start a chunked file upload session.
+/// Command to initialize a chunked file upload session for media assets.
 /// </summary>
+/// <param name="TenantId">The unique identifier of the owning tenant.</param>
+/// <param name="Name">The original filename of the asset being uploaded.</param>
+/// <param name="ContentType">The MIME content type of the file payload.</param>
+/// <param name="Size">The total declared size of the file in bytes.</param>
+/// <param name="TotalChunks">The total count of sequential chunks required to complete the upload.</param>
+/// <param name="FolderId">The optional destination media folder identifier within the tenant scope.</param>
 /// <param name="OwnerEntityTypeKey">
-/// Optional owner pair (P-2), on the same terms as <c>UploadsController</c>'s
-/// <c>/uploads/image</c> and <c>/uploads/video</c>: a key registered in
-/// <see cref="IEntityTypeRegistry"/>, or null for a library-style asset with no
-/// owning record. Both halves are required together — see
-/// <see cref="StartUploadSessionCommandHandler"/>'s validation.
+/// An optional entity type classification key registered in <see cref="IEntityTypeRegistry"/>,
+/// paired with <paramref name="OwnerEntityId"/> to bind the asset directly to an owning record.
 /// </param>
-/// <param name="OwnerEntityId">The owning record's ENCRYPTED id, paired with <paramref name="OwnerEntityTypeKey"/>.</param>
+/// <param name="OwnerEntityId">The encrypted entity identifier of the owning domain record.</param>
 public record StartUploadSessionCommand(
     Guid TenantId,
     string Name,
@@ -31,18 +34,23 @@ public record StartUploadSessionCommand(
     string? OwnerEntityId = null
 ) : ICommand<StartUploadSessionResult>, IRequireFeature
 {
+    /// <summary>
+    /// Gets the name of the feature entitlement required to initiate media uploads.
+    /// </summary>
     public string RequiredFeatureName => "Media.Enabled";
 }
 
 /// <summary>
-/// Result of starting a chunked file upload session.
+/// Result returned upon successful creation and initialization of a chunked upload session.
 /// </summary>
+/// <param name="SessionId">The unique identifier assigned to the new upload session.</param>
 public record StartUploadSessionResult(Guid SessionId);
 
 /// <summary>
-/// Handler for <see cref="StartUploadSessionCommand"/>.
+/// Coordinates validation, quota checks, ownership verification, and disk initialization
+/// for incoming chunked media upload requests.
 /// </summary>
-public sealed class StartUploadSessionCommandHandler(
+public sealed partial class StartUploadSessionCommandHandler(
     IFeatureChecker featureChecker,
     IMediaStorageUsageReader storageUsageReader,
     IRepository<MediaFolder, Guid> folderRepository,
@@ -55,6 +63,13 @@ public sealed class StartUploadSessionCommandHandler(
 {
     private const long BytesPerMegabyte = 1024L * 1024L;
 
+    /// <summary>
+    /// Handles the chunked upload session initiation by validating inputs, verifying quota limits,
+    /// authorizing optional entity ownership, and preparing the on-disk temporary staging directory.
+    /// </summary>
+    /// <param name="request">The start upload session command.</param>
+    /// <param name="ct">A token to monitor for cancellation requests.</param>
+    /// <returns>A result containing the created session identifier, or a validation/authorization failure.</returns>
     public async Task<Result<StartUploadSessionResult>> Handle(
         StartUploadSessionCommand request,
         CancellationToken ct)
@@ -87,10 +102,8 @@ public sealed class StartUploadSessionCommandHandler(
             }
         }
 
-        // Resolved before the session directory/metadata are written to disk — same
-        // reasoning as UploadsController.ResolveUploadOwnerAsync: a request naming a
-        // record this caller may not attach files to must not leave a live session
-        // behind for it to attach chunks to later.
+        // Validate and authorize any declared owner entity before creating the session directory
+        // on disk to prevent unauthorized callers from creating orphaned staging sessions.
         var ownerResult = await ResolveOwnerAsync(request, tenantId.Value, ct);
         if (ownerResult.Failure is not null)
         {
@@ -165,81 +178,10 @@ public sealed class StartUploadSessionCommandHandler(
     }
 
     /// <summary>
-    /// Outcome of resolving the command's optional owner pair: either a validated owner (or a
-    /// deliberate absence) or the error that refuses the session. Mirrors
-    /// <c>UploadsController.ResolveUploadOwnerAsync</c>'s gate — same order, same reasoning,
-    /// same reused localizer keys — because it answers the same question about the same kind
-    /// of claim. See that method's remarks for why update permission (not mere existence) is
-    /// required, and why the persisted key is the registry's canonical spelling.
+    /// Validates the scalar properties of the start upload session command.
     /// </summary>
-    private readonly record struct ResolvedOwner(MediaFileOwner? Owner, Error? Failure);
-
-    private async Task<ResolvedOwner> ResolveOwnerAsync(
-        StartUploadSessionCommand request,
-        Guid tenantId,
-        CancellationToken ct)
-    {
-        var hasType = !string.IsNullOrWhiteSpace(request.OwnerEntityTypeKey);
-        var hasId = !string.IsNullOrWhiteSpace(request.OwnerEntityId);
-
-        // Neither half: a library-style session, exactly today's behaviour. No registry
-        // lookup, no permission check, no existence query.
-        if (!hasType && !hasId)
-        {
-            return new ResolvedOwner(null, null);
-        }
-
-        // Exactly one half — refused, never half-honoured. See
-        // UploadsController.ResolveUploadOwnerAsync for why a half-supplied pair must not
-        // fall back to "no owner": that silently produces the WEAKER, unowned state for a
-        // caller who believes the session is attached to a record.
-        if (hasType != hasId)
-        {
-            var missingField = hasType ? "ownerEntityId" : "ownerEntityTypeKey";
-            return new ResolvedOwner(
-                null,
-                Error.Validation(ErrorCodes.Required, l["validation.required", new { field = missingField }]));
-        }
-
-        var entityType = entityTypes.Get(request.OwnerEntityTypeKey!);
-        if (entityType is null)
-        {
-            return new ResolvedOwner(
-                null,
-                Error.Validation(
-                    ErrorCodes.InvalidFormat,
-                    l["customFields.unknownEntityType", new { key = request.OwnerEntityTypeKey! }]));
-        }
-
-        if (!currentUser.HasPermission($"{entityType.PermissionResource}.update"))
-        {
-            return new ResolvedOwner(null, Error.Forbidden(ErrorCodes.Forbidden, l["auth.forbidden"]));
-        }
-
-        var decrypted = idEncryption.TryDecrypt(request.OwnerEntityId!);
-        if (decrypted is null || decrypted == Guid.Empty)
-        {
-            return new ResolvedOwner(
-                null,
-                Error.NotFound(ErrorCodes.InvalidId, l["customFields.values.invalidOwnerId"]));
-        }
-
-        var ownerId = decrypted.Value;
-        if (!await existence.ExistsAsync(entityType.Key, ownerId, tenantId, ct))
-        {
-            var entityDisplayName = currentUser.Language == "ar" && !string.IsNullOrEmpty(entityType.DisplayNameAr)
-                ? entityType.DisplayNameAr
-                : entityType.DisplayNameEn;
-            return new ResolvedOwner(
-                null,
-                Error.NotFound(
-                    ErrorCodes.NotFound,
-                    l["customFields.values.recordNotFound", new { entityType = entityDisplayName }]));
-        }
-
-        return new ResolvedOwner(new MediaFileOwner(entityType.Key, ownerId), null);
-    }
-
+    /// <param name="request">The command to validate.</param>
+    /// <returns>An error describing the first invalid field, or null if all fields are valid.</returns>
     private static Error? Validate(StartUploadSessionCommand request)
     {
         if (string.IsNullOrWhiteSpace(request.Name) || request.Name.Length > 200)
@@ -271,6 +213,10 @@ public sealed class StartUploadSessionCommandHandler(
         return null;
     }
 
+    /// <summary>
+    /// Safely attempts to clean up a staging directory following a failed session initialization.
+    /// </summary>
+    /// <param name="path">The file system path to remove.</param>
     private static void TryDeleteDirectory(string path)
     {
         try
@@ -282,25 +228,27 @@ public sealed class StartUploadSessionCommandHandler(
         }
         catch
         {
-            // Best-effort cleanup; a scheduled cleanup process can remove abandoned sessions.
+            // Best-effort cleanup; abandoned staging folders are purged by scheduled background maintenance.
         }
     }
 }
 
 /// <summary>
-/// Metadata for an active upload session, persisted to disk (<c>metadata.json</c>) between
-/// <see cref="StartUploadSessionCommand"/> and the <see cref="UploadChunkCommand"/> calls that
-/// complete it.
+/// Metadata for an active upload session, persisted to disk between chunk uploads
+/// and retrieved upon session completion.
 /// </summary>
+/// <param name="TenantId">The tenant owning the session.</param>
+/// <param name="Name">The original filename.</param>
+/// <param name="ContentType">The MIME content type.</param>
+/// <param name="Size">The declared total size in bytes.</param>
+/// <param name="TotalChunks">The total chunk count.</param>
+/// <param name="FolderId">The optional destination folder identifier.</param>
 /// <param name="OwnerEntityTypeKey">
-/// The owner pair (P-2), already validated and canonicalized by
-/// <c>StartUploadSessionCommandHandler.ResolveOwnerAsync</c> at session start — null for
-/// a library-style session. Carried on the row <see cref="UploadChunkCommandHandler"/> creates
-/// when the session completes, so it must travel through this on-disk metadata rather than
-/// being re-resolved (and re-authorized against a possibly-stale permission set) at completion
-/// time.
+/// The canonical owner entity type key previously validated at session initiation, or null for general library assets.
 /// </param>
-/// <param name="OwnerEntityId">The owning record's DECRYPTED id, paired with <paramref name="OwnerEntityTypeKey"/>. Already validated; never re-decrypted.</param>
+/// <param name="OwnerEntityId">
+/// The decrypted owner entity identifier previously validated at session initiation, or null for general library assets.
+/// </param>
 public record UploadSessionMetadata(
     Guid TenantId,
     string Name,
