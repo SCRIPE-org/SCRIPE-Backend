@@ -9,6 +9,18 @@ namespace CustomFields.Application.Queries;
 /// </summary>
 internal sealed class ReconciliationVerdictEvaluator
 {
+    /// <summary>
+    /// Computes the reconciliation verdict and compiles the final report.
+    /// </summary>
+    /// <param name="request">The incoming reconciliation query.</param>
+    /// <param name="unfilteredSourceValueCount">Total count of legacy source values.</param>
+    /// <param name="sourceValuesExcludedNoDefinitionTwin">Count of source values without definition twins.</param>
+    /// <param name="filteredSource">Source values after filtering.</param>
+    /// <param name="sourceValues">All source values within scope.</param>
+    /// <param name="targetValues">All target entity field values within scope.</param>
+    /// <param name="targetById">Lookup dictionary of target entity field values by ID.</param>
+    /// <param name="comparison">Comparison metrics produced by <see cref="ReconciliationComparisonEngine"/>.</param>
+    /// <returns>The computed reconciliation report including verdict and any blocking reasons.</returns>
     public ReconciliationReport Evaluate(
         ReconcileEntityFieldValuesQuery request,
         int unfilteredSourceValueCount,

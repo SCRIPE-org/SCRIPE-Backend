@@ -8,8 +8,14 @@ using CustomFields.Domain.Entities;
 
 namespace CustomFields.Application.Queries;
 
+/// <summary>
+/// Partial implementation of <see cref="ExportCustomFieldValuesQueryHandler"/> containing row transformation and formatting logic.
+/// </summary>
 public sealed partial class ExportCustomFieldValuesQueryHandler
 {
+    /// <summary>
+    /// Builds flattened export rows across all specified owner entities and custom field definitions.
+    /// </summary>
     private List<CustomFieldValueExportRow> BuildExportRows(
         string entityTypeKey,
         IReadOnlyList<EntityLookupItem> ownerItems,
@@ -46,6 +52,9 @@ public sealed partial class ExportCustomFieldValuesQueryHandler
         return exportRows;
     }
 
+    /// <summary>
+    /// Instantiates an individual export row from owner metadata, field definition, and projected scalar.
+    /// </summary>
     private CustomFieldValueExportRow BuildRow(
         string entityTypeKey, EntityLookupItem owner, CustomField definition, object? scalar) =>
         new(
@@ -60,13 +69,17 @@ public sealed partial class ExportCustomFieldValuesQueryHandler
             definition.Sensitivity.ToString(),
             FormatValue(scalar));
 
-    // TryGet (not Get): one corrupt/out-of-range persisted ValueType must not sink the whole export --
-    // same reasoning as the sibling read handlers' identical pair of overloads.
+    /// <summary>
+    /// Projects a scalar value from a legacy CustomFieldValue using the registered value type handler.
+    /// </summary>
     private object? ProjectScalar(CustomField definition, CustomFieldValue? value) =>
         value is not null && _registry.TryGet(definition.ValueType, out var handler) && handler is not null
             ? handler.Project(value.ToReader())
             : null;
 
+    /// <summary>
+    /// Projects a scalar value from a typed EntityFieldValue using the registered value type handler.
+    /// </summary>
     private object? ProjectScalar(CustomField definition, EntityFieldValue? value) =>
         value is not null && _registry.TryGet(definition.ValueType, out var handler) && handler is not null
             ? handler.Project(value.ToReader())

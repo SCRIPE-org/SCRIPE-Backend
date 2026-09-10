@@ -20,6 +20,15 @@ internal sealed class CreateCustomFieldTwinBuilder
     private readonly IFieldDefinitionBundleBuilder _bundleBuilder;
     private readonly IValueTypeHandlerRegistry _registry;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CreateCustomFieldTwinBuilder"/> class.
+    /// </summary>
+    /// <param name="repository">The custom field repository.</param>
+    /// <param name="fieldDefinitions">The field definition repository.</param>
+    /// <param name="fieldVersions">The field version repository.</param>
+    /// <param name="fieldOptions">The field option repository.</param>
+    /// <param name="bundleBuilder">The bundle builder service for twin materialization.</param>
+    /// <param name="registry">The value type handler registry.</param>
     public CreateCustomFieldTwinBuilder(
         ICustomFieldRepository repository,
         IFieldDefinitionRepository fieldDefinitions,
@@ -36,6 +45,13 @@ internal sealed class CreateCustomFieldTwinBuilder
         _registry = registry;
     }
 
+    /// <summary>
+    /// Builds the custom field entity and its associated twin definition bundle, staging all entities in their repositories.
+    /// </summary>
+    /// <param name="request">The creation command request.</param>
+    /// <param name="context">The validated context containing resolved options, tenant, and group information.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The newly instantiated and staged <see cref="CustomField"/> entity.</returns>
     public async Task<CustomField> BuildAndStageAsync(
         CreateCustomFieldCommand request,
         CreateCustomFieldValidatedContext context,

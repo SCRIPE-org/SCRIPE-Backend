@@ -10,6 +10,15 @@ using CustomFields.Domain.Interfaces;
 
 namespace CustomFields.Application.Commands;
 
+/// <summary>
+/// Context containing resolved and validated parameters for custom field creation.
+/// </summary>
+/// <param name="ResolvedTenantId">The resolved tenant identifier, or null for platform fields.</param>
+/// <param name="IsGloballyAvailable">Whether the field is globally available across all tenants.</param>
+/// <param name="ResolvedOptionSetVersionId">The resolved option set version identifier if bound.</param>
+/// <param name="OptionSetItems">The materialized option set items if bound.</param>
+/// <param name="ReferenceTargetEntityTypeKey">The validated target entity type key for reference fields.</param>
+/// <param name="ResolvedFieldGroupId">The resolved field group identifier if assigned.</param>
 internal sealed record CreateCustomFieldValidatedContext(
     Guid? ResolvedTenantId,
     bool IsGloballyAvailable,
@@ -38,6 +47,9 @@ internal sealed class CreateCustomFieldValidator
     private readonly IFieldRestrictionQuery _fieldRestrictions;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CreateCustomFieldValidator"/> class.
+    /// </summary>
     public CreateCustomFieldValidator(
         IEntityTypeRegistry entityTypes,
         IValueTypeHandlerRegistry registry,
@@ -66,6 +78,12 @@ internal sealed class CreateCustomFieldValidator
         _l = localizer;
     }
 
+    /// <summary>
+    /// Validates the custom field creation command request, resolving scope, quotas, and bindings.
+    /// </summary>
+    /// <param name="request">The creation command to validate.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A successful result containing <see cref="CreateCustomFieldValidatedContext"/>, or a validation error.</returns>
     public async Task<Result<CreateCustomFieldValidatedContext>> ValidateAsync(
         CreateCustomFieldCommand request,
         CancellationToken ct)

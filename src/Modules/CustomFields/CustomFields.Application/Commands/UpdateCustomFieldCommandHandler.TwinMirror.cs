@@ -14,47 +14,55 @@ public sealed partial class UpdateCustomFieldCommandHandler
     /// for <see cref="UpdateCustomFieldCommandHandler"/>.
     /// </summary>
     private sealed class UpdateCustomFieldTwinMirror
-{
-    private readonly IFieldDefinitionRepository _fieldDefinitions;
-    private readonly IFieldVersionRepository _fieldVersions;
-    private readonly IFieldOptionRepository _fieldOptions;
-    private readonly IValueTypeHandlerRegistry _registry;
-
-    public UpdateCustomFieldTwinMirror(
-        IFieldDefinitionRepository fieldDefinitions,
-        IFieldVersionRepository fieldVersions,
-        IFieldOptionRepository fieldOptions,
-        IValueTypeHandlerRegistry registry)
     {
-        _fieldDefinitions = fieldDefinitions;
-        _fieldVersions = fieldVersions;
-        _fieldOptions = fieldOptions;
-        _registry = registry;
-    }
+        private readonly IFieldDefinitionRepository _fieldDefinitions;
+        private readonly IFieldVersionRepository _fieldVersions;
+        private readonly IFieldOptionRepository _fieldOptions;
+        private readonly IValueTypeHandlerRegistry _registry;
 
-    public async Task MirrorAsync(
-        CustomField entity,
-        FieldDefinition? twin,
-        Guid? resolvedFieldGroupId,
-        CancellationToken ct)
-    {
-        if (twin is null)
+        /// <summary>
+        /// Initializes a new instance of the <see cref="UpdateCustomFieldTwinMirror"/> class.
+        /// </summary>
+        public UpdateCustomFieldTwinMirror(
+            IFieldDefinitionRepository fieldDefinitions,
+            IFieldVersionRepository fieldVersions,
+            IFieldOptionRepository fieldOptions,
+            IValueTypeHandlerRegistry registry)
         {
-            return;
+            _fieldDefinitions = fieldDefinitions;
+            _fieldVersions = fieldVersions;
+            _fieldOptions = fieldOptions;
+            _registry = registry;
         }
 
-        twin.LabelEn = entity.LabelEn;
-        twin.LabelAr = entity.LabelAr;
-        twin.IsRequired = entity.IsRequired;
-        twin.SortOrder = entity.SortOrder;
-        twin.IsActive = entity.IsActive; // D27: own column, never mapped onto Status
-        twin.Sensitivity = entity.Sensitivity;
-        twin.IsExportable = entity.IsExportable;
-        // Wave 5 row 5.2: full-replace semantics, same as every other field in this
-        // mirror block -- a request with no FieldGroupId clears the assignment
-        // (resolvedFieldGroupId is null), it does not leave the existing one alone.
-        twin.FieldGroupId = resolvedFieldGroupId;
-        _fieldDefinitions.Update(twin);
+        /// <summary>
+        /// Synchronizes changes from the updated custom field entity to its blueprint twin definition, version, and options.
+        /// </summary>
+        /// <param name="entity">The updated custom field entity.</param>
+        /// <param name="twin">The corresponding twin field definition.</param>
+        /// <param name="resolvedFieldGroupId">The resolved field group ID or null if unassigned.</param>
+        /// <param name="ct">Cancellation token.</param>
+        public async Task MirrorAsync(
+            CustomField entity,
+            FieldDefinition? twin,
+            Guid? resolvedFieldGroupId,
+            CancellationToken ct)
+        {
+            if (twin is null)
+            {
+                return;
+            }
+
+            twin.LabelEn = entity.LabelEn;
+            twin.LabelAr = entity.LabelAr;
+            twin.IsRequired = entity.IsRequired;
+            twin.SortOrder = entity.SortOrder;
+            twin.IsActive = entity.IsActive; // Preserved in dedicated column
+            twin.Sensitivity = entity.Sensitivity;
+            twin.IsExportable = entity.IsExportable;
+            // Full-replace semantics: a request without a FieldGroupId clears the assignment
+            twin.FieldGroupId = resolvedFieldGroupId;
+            _fieldDefinitions.Update(twin);
 
         var versions = await _fieldVersions.GetByDefinitionIdsAsync(new[] { twin.Id }, ct);
         var publishedVersion = versions
@@ -94,9 +102,7 @@ public sealed partial class UpdateCustomFieldCommandHandler
         // value), add only rows beyond the existing count, and
         // deactivate the tail surplus when the new count shrinks.
         var existingOptions = await _fieldOptions.GetByVersionIdsAsync(new[] { publishedVersion.Id }, ct);
-        // Wave 2 Step 2.1 Task 9: registry-driven Options-ownership check
-        // (SelectOptionsOwnership.OwnsOptions), replacing the hardcoded
-        // `== CustomFieldValueType.Select` this gate used to compare directly.
+        // Registry-driven options-ownership check determines whether this value type manages selectable options.
         var desiredOptions = _registry.OwnsOptions(entity.ValueType)
             ? FieldDefinitionBundleBuilder.BuildOptions(entity.Options, publishedVersion.Id, entity.TenantId, entity.OptionsAr)
             : (IReadOnlyList<FieldOption>)Array.Empty<FieldOption>();

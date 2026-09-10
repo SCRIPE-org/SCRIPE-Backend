@@ -136,11 +136,11 @@ public partial class EntityReferenceValueTypeHandler
     /// </para>
     ///
     /// <para>
-    /// <paramref name="owner"/> IS IGNORED HERE, and that is the honest answer for this type rather
-    /// than an omission: a general EntityReference is judged in the absolute — may this caller read
-    /// that row — so the record doing the pointing does not change the answer. Wave 3.4's media
-    /// reference types are judged relative to it, which is why the parameter exists at all; see
-    /// <see cref="IReferenceValidatingValueTypeHandler"/>.
+    /// <paramref name="owner"/> is ignored here, and that is intentional for this type rather
+    /// than an omission: a general EntityReference is evaluated in the absolute — may this caller read
+    /// that target row — so the record doing the pointing does not change the authorization outcome.
+    /// Media and file reference types are evaluated relative to the owner entity, which is why the parameter exists;
+    /// see <see cref="IReferenceValidatingValueTypeHandler"/>.
     /// </para>
     ///
     /// <para>

@@ -3,8 +3,8 @@ using Core.Application.Abstractions;
 namespace CustomFields.Application.ValueTypes;
 
 /// <summary>
-/// Wave 4. The parsed-but-not-yet-validated payload for a reference value: the target entity-type key
-/// and the ENCRYPTED target id, both exactly as submitted and neither validated until
+/// The parsed-but-not-yet-validated payload for an entity reference value: the target entity-type key
+/// and the encrypted target id, both exactly as submitted and neither validated until
 /// <see cref="EntityReferenceValueTypeHandler.Validate"/> runs. Mirrors
 /// <see cref="CurrencyInput"/>'s shape and role for its own two-piece value.
 /// </summary>
@@ -17,8 +17,8 @@ namespace CustomFields.Application.ValueTypes;
 public sealed record EntityReferenceInput(string? EntityTypeKey, string? EncryptedEntityId);
 
 /// <summary>
-/// Wave 4. A validated reference: a registered, policy-approved entity-type key in the registry's own
-/// canonical casing, plus the DECRYPTED target id. This is what
+/// A validated entity reference: a registered, policy-approved entity-type key in the registry's own
+/// canonical casing, plus the decrypted target id. This is what
 /// <see cref="EntityReferenceValueTypeHandler.Write"/> persists, and both pieces are always populated
 /// together — unlike <see cref="CurrencyValue"/>, neither is typed nullable here, because unlike
 /// Project's reassembly of a currency pair there is no read path that reuses this shape to hand back
@@ -27,7 +27,7 @@ public sealed record EntityReferenceInput(string? EntityTypeKey, string? Encrypt
 public sealed record EntityReferenceValue(string EntityTypeKey, Guid EntityId);
 
 /// <summary>
-/// Wave 4. What a READ hands back for a reference value: the target's entity-type key and its id
+/// What a read hands back for a reference value: the target's entity-type key and its id
 /// re-encrypted for the wire. No display name, on purpose — see
 /// <see cref="EntityReferenceValueTypeHandler.Project"/>. A client renders this by calling the entity
 /// lookup's resolve endpoint, which re-applies the target type's own read permission and reports,

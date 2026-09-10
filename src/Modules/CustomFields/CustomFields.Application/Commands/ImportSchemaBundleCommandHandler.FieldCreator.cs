@@ -19,6 +19,15 @@ internal sealed class ImportSchemaBundleFieldCreator
     private readonly IFieldDefinitionBundleBuilder _bundleBuilder;
     private readonly IValueTypeHandlerRegistry _registry;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ImportSchemaBundleFieldCreator"/> class.
+    /// </summary>
+    /// <param name="fields">The custom field repository.</param>
+    /// <param name="fieldDefinitions">The field definition repository.</param>
+    /// <param name="fieldVersions">The field version repository.</param>
+    /// <param name="fieldOptions">The field option repository.</param>
+    /// <param name="bundleBuilder">The bundle builder service for blueprint twins.</param>
+    /// <param name="registry">The value type handler registry.</param>
     public ImportSchemaBundleFieldCreator(
         ICustomFieldRepository fields,
         IFieldDefinitionRepository fieldDefinitions,
@@ -35,6 +44,12 @@ internal sealed class ImportSchemaBundleFieldCreator
         _registry = registry;
     }
 
+    /// <summary>
+    /// Instantiates and persists a custom field along with its blueprint twin definition, version, and options.
+    /// </summary>
+    /// <param name="field">The prepared field metadata.</param>
+    /// <param name="fieldGroupId">The associated field group identifier.</param>
+    /// <param name="ct">Cancellation token.</param>
     public async Task CreateFieldAsync(PreparedField field, Guid fieldGroupId, CancellationToken ct)
     {
         var def = field.Source;

@@ -55,40 +55,51 @@ public sealed partial class GetEntityCustomFieldValuesQueryHandler
         return byKey;
     }
 
-    // TryGet (not Get): a GET has no user input to reject on an unmapped ValueType --
-    // unlike the write side's clean 400, there's nothing here to return a Validation
-    // error for. Get() throwing InvalidOperationException would turn one corrupt/
-    // out-of-range persisted ValueType into an unhandled 500 for the whole request.
-    // Falling back to null instead reproduces CustomFieldScalarExtractor's deleted
-    // `_ => null` default arm exactly -- true zero-behavior-change, not just
-    // "faithful port that happens to change this one edge case" (task-8 review Item 1).
+    /// <summary>
+    /// Safely projects a legacy custom field value into a client-facing scalar representation.
+    /// Falls back to null when the value is absent or the value type is unmapped.
+    /// </summary>
+    /// <param name="definition">The parent custom field definition.</param>
+    /// <param name="value">The custom field value record, if present.</param>
+    /// <returns>The projected scalar value, or null.</returns>
     private object? ProjectScalar(CustomField definition, CustomFieldValue? value) =>
         value is not null && _registry.TryGet(definition.ValueType, out var handler) && handler is not null
             ? handler.Project(value.ToReader())
             : null;
 
+    /// <summary>
+    /// Safely projects an entity field value into a client-facing scalar representation.
+    /// Falls back to null when the value is absent or the value type is unmapped.
+    /// </summary>
+    /// <param name="definition">The parent custom field definition.</param>
+    /// <param name="value">The entity field value record, if present.</param>
+    /// <returns>The projected scalar value, or null.</returns>
     private object? ProjectScalar(CustomField definition, EntityFieldValue? value) =>
         value is not null && _registry.TryGet(definition.ValueType, out var handler) && handler is not null
             ? handler.Project(value.ToReader())
             : null;
 
+    /// <summary>
+    /// Constructs the client response DTO for an individual custom field value,
+    /// enforcing server-side conditional visibility and resolving reference picker hints.
+    /// </summary>
+    /// <param name="definition">The custom field definition.</param>
+    /// <param name="scalar">The projected scalar value.</param>
+    /// <param name="isHidden">Whether the field is hidden by active visibility rules.</param>
+    /// <param name="rules">The client-facing visibility rule descriptors for conditional display.</param>
+    /// <returns>The response DTO for the custom field value.</returns>
     private EntityCustomFieldValueResponse BuildResponse(
         CustomField definition,
         object? scalar,
         bool isHidden,
         IReadOnlyList<FieldVisibilityRuleDescriptor>? rules)
     {
-        // D18: options list ALWAYS from CustomField.Options, regardless of which
-        // shape the scalar came from -- FieldOption rows go stale on any post-creation
-        // Options edit (D14, Step 1.3), so they are never a safe source for this list.
-        // Wave 2 Step 2.1 Task 9: registry-driven Options-ownership check
-        // (SelectOptionsOwnership.OwnsOptions), replacing the hardcoded
-        // `== CustomFieldValueType.Select` this gate used to compare directly.
+        // Options list is always derived from CustomField.Options definition, regardless of which
+        // storage model provided the scalar, because option definitions are authoritative.
         var options = _registry.OwnsOptions(definition.ValueType)
             ? CustomFieldOptionsParser.ParseOptions(definition.Options)
             : null;
-        // Derived by the SAME parser from the SAME ownership gate, so the two lists cannot drift out
-        // of positional alignment.
+        // Derived by the same parser from the same ownership gate, keeping English and Arabic aligned.
         var optionsAr = _registry.OwnsOptions(definition.ValueType)
             ? CustomFieldOptionsParser.ParseOptions(definition.OptionsAr)
             : null;
@@ -105,19 +116,13 @@ public sealed partial class GetEntityCustomFieldValuesQueryHandler
             options,
             optionsAr,
             definition.SortOrder,
-            // NULLED when hidden, which is the server-side control. The client's own evaluation of the
-            // rules below is a rendering hint layered on top, never the boundary -- exactly the
-            // relationship Tier 1's client-side column filtering has to its server-side filter.
+            // Nulled when hidden, providing server-side confidentiality. Client rule evaluation
+            // serves as a dynamic presentation hint.
             isHidden ? null : scalar,
             isHidden,
             rules,
-            // Wave 4 follow-up: what a reference field's picker should offer. Resolved through the same
-            // registry-driven capability helper the write side's gate uses, so the type a client is
-            // offered and the type its submission is checked against can never be two different
-            // answers. Null for every non-reference type, so this needs no ValueType branch here --
-            // and NOT gated on isHidden: a hidden field's VALUE is withheld, but its shape still
-            // travels (the rules do too, right above), because the client has to be able to render the
-            // control the moment a rule reveals it.
+            // Entity reference picker hints: resolved through the registry capability helper.
+            // Null for non-reference types, and preserved when hidden so clients can render controls once revealed.
             _registry.ResolveTargetEntityType(definition.ValueType, definition.ReferenceTargetEntityTypeKey));
     }
 }

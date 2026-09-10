@@ -6,8 +6,17 @@ using Microsoft.Extensions.Logging;
 
 namespace CustomFields.Application.Commands;
 
+/// <summary>
+/// Partial implementation of <see cref="MoveDateValuesToDateOnlyCommandHandler"/> executing batched database migration loops.
+/// </summary>
 public sealed partial class MoveDateValuesToDateOnlyCommandHandler
 {
+    /// <summary>
+    /// Migrates DateTime values to DateOnly in the legacy CustomFieldValue table across batched iterations.
+    /// </summary>
+    /// <param name="dateDefinitionIds">Identifiers of custom fields typed as date.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A tuple indicating the count of successfully moved rows and any per-row failure details.</returns>
     private async Task<(int Moved, List<DateValueMoveFailureDetail> Failures)> MoveCustomFieldValueRowsAsync(
         HashSet<Guid> dateDefinitionIds, CancellationToken ct)
     {
@@ -19,20 +28,16 @@ public sealed partial class MoveDateValuesToDateOnlyCommandHandler
             return (moved, failures);
         }
 
-        // Scoped to THIS table's pass only -- see this class's own doc
-        // comment (TERMINATION / RE-RUNNABILITY) for why this must be
-        // excluded-from-requery rather than retried.
+        // Scoped to this table's pass only to exclude failed records from requerying
+        // and allow forward progress without infinite retries.
         var failedIds = new HashSet<Guid>();
 
         while (true)
         {
             ct.ThrowIfCancellationRequested();
 
-            // Fresh DI scope per BATCH, for BOTH the read and the write --
-            // see this class's own doc comment (PAGING) for why the read
-            // side must be paged here unlike this module's other one-shot
-            // commands, and why a single shared context across the whole
-            // run is unsafe.
+            // Fresh DI scope per batch for both read and write operations to avoid
+            // memory bloat and context lifecycle exhaustion over large data sets.
             using var scope = _scopeFactory.CreateScope();
             var values = scope.ServiceProvider.GetRequiredService<ICustomFieldValueRepository>();
             var unitOfWork = scope.ServiceProvider.GetRequiredService<ICustomFieldsUnitOfWork>();
@@ -53,8 +58,7 @@ public sealed partial class MoveDateValuesToDateOnlyCommandHandler
 
             foreach (var row in batch)
             {
-                // ValueDate residue is left exactly as it is (R6: "do not
-                // clear it") -- only ValueDateOnly is set here.
+                // ValueDate is preserved for backward compatibility -- only ValueDateOnly is populated.
                 row.ValueDateOnly = DateOnly.FromDateTime(row.ValueDate!.Value);
             }
 
@@ -94,6 +98,12 @@ public sealed partial class MoveDateValuesToDateOnlyCommandHandler
         return (moved, failures);
     }
 
+    /// <summary>
+    /// Migrates DateTime values to DateOnly in the typed EntityFieldValue table across batched iterations.
+    /// </summary>
+    /// <param name="dateVersionIds">Identifiers of field versions typed as date.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A tuple indicating the count of successfully moved rows and any per-row failure details.</returns>
     private async Task<(int Moved, List<DateValueMoveFailureDetail> Failures)> MoveEntityFieldValueRowsAsync(
         HashSet<Guid> dateVersionIds, CancellationToken ct)
     {

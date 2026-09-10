@@ -4,8 +4,18 @@ using CustomFields.Domain.Enums;
 
 namespace CustomFields.Application.Commands;
 
+/// <summary>
+/// Partial implementation of <see cref="BackfillEntityFieldValuesCommandHandler"/> containing entity mapping logic.
+/// </summary>
 public sealed partial class BackfillEntityFieldValuesCommandHandler
 {
+    /// <summary>
+    /// Maps a legacy custom field value record to a typed entity field value snapshot.
+    /// </summary>
+    /// <param name="source">The source legacy custom field value.</param>
+    /// <param name="version">The active field version schema.</param>
+    /// <param name="optionsByVersionId">Lookup dictionary of field options indexed by version ID.</param>
+    /// <returns>A mapped <see cref="EntityFieldValue"/> entity ready for persistence.</returns>
     private EntityFieldValue MapSourceToEntityFieldValue(
         CustomFieldValue source,
         FieldVersion version,
@@ -22,12 +32,8 @@ public sealed partial class BackfillEntityFieldValuesCommandHandler
             ConcurrencyStamp = Guid.NewGuid(),
         };
 
-        // Wave 2 Step 2.1 Task 10 (D34): registry-driven Options-ownership check
-        // (SelectOptionsOwnership.OwnsOptions, the same helper Task 9 established
-        // for FieldDefinitionBundleBuilder/UpdateCustomFieldCommandHandler) replaces
-        // this handler's own hardcoded `version.ValueType == CustomFieldValueType.Select`
-        // comparison -- a future options-bearing type only needs OwnsOptions' own
-        // type-check extended in ValueTypes/SelectOptionsOwnership.cs, not this file.
+        // Registry-driven options-ownership check replaces hardcoded type comparisons,
+        // allowing options-bearing types to be evaluated via the registered value type handler.
         if (_registry.OwnsOptions(version.ValueType) && source.ValueText is not null)
         {
             // D12: write BOTH ValueText and ValueOptionId.

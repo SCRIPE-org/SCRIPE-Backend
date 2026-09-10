@@ -8,6 +8,18 @@ namespace CustomFields.Application.Queries;
 
 public sealed partial class GetBulkEntityCustomFieldValuesQueryHandler
 {
+    /// <summary>
+    /// Constructs the response matrix mapping owner IDs to their dictionary of custom field values,
+    /// filtering out any values hidden by visibility rules while keeping column definitions intact.
+    /// </summary>
+    /// <param name="definitions">The custom field definitions in scope.</param>
+    /// <param name="verifiedIds">The list of verified entity owner GUIDs.</param>
+    /// <param name="idsByGuid">Lookup mapping GUIDs to their original client ID strings.</param>
+    /// <param name="useCutover">Whether the query is reading from the primary entity field values store.</param>
+    /// <param name="entityValuesByOwner">Entity values mapped by owner and field definition ID.</param>
+    /// <param name="valuesByOwner">Fallback custom field values mapped by owner and field definition ID.</param>
+    /// <param name="ruleInputs">Active field visibility rules to evaluate for conditional hiding.</param>
+    /// <returns>The aggregated bulk custom field values response matrix.</returns>
     private BulkEntityCustomFieldValuesResponse BuildResponseMatrix(
         IReadOnlyList<CustomField> definitions,
         IReadOnlyList<Guid> verifiedIds,
@@ -45,13 +57,13 @@ public sealed partial class GetBulkEntityCustomFieldValuesQueryHandler
 
             if (ruleInputs.Count > 0)
             {
-                // A SEPARATE case-insensitive view rather than making `byKey` itself
-                // OrdinalIgnoreCase. The evaluator's contract requires case-insensitive lookup
-                // (ruling R16), but `byKey` is a response payload whose keys come from the database,
-                // where Key uniqueness is provider-collation-dependent -- so two definitions CAN
+                // A separate case-insensitive view rather than making `byKey` itself
+                // OrdinalIgnoreCase. The evaluator's contract requires case-insensitive lookup,
+                // but `byKey` is a response payload whose keys come from the database,
+                // where Key uniqueness is provider-collation-dependent. Two definitions could
                 // differ only by case, and an OrdinalIgnoreCase dictionary would throw building it.
-                // Indexer assignment into this view overwrites instead, which degrades one contrived
-                // pair rather than failing the whole request.
+                // Indexer assignment into this view overwrites instead, which degrades one pair
+                // rather than failing the whole request.
                 var comparable = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
                 foreach (var pair in byKey)
                 {
@@ -65,8 +77,8 @@ public sealed partial class GetBulkEntityCustomFieldValuesQueryHandler
                     {
                         if (visibility.HiddenFieldKeys.Contains(definition.Key))
                         {
-                            // The server-side control: the cell comes back empty. The parallel
-                            // hidden-key channel below only tells the client WHY.
+                            // Server-side enforcement: the cell comes back empty.
+                            // The parallel hidden-key channel notifies the client of the reason.
                             byKey[definition.Key] = null;
                         }
                     }
@@ -78,7 +90,7 @@ public sealed partial class GetBulkEntityCustomFieldValuesQueryHandler
             response[rawId] = byKey;
         }
 
-        // Columns are deliberately NOT rule-filtered: a column exists once per result set while
+        // Columns are deliberately not rule-filtered: a column exists once per result set while
         // visibility varies per row, so dropping one would hide the field for every record because it
         // was hidden for one. Every surviving definition keeps its column and its per-owner entry.
         return new BulkEntityCustomFieldValuesResponse(
@@ -87,9 +99,11 @@ public sealed partial class GetBulkEntityCustomFieldValuesQueryHandler
             hiddenByOwnerId.Count == 0 ? null : hiddenByOwnerId);
     }
 
-    // Wave 2 Step 2.1 Task 9: registry-driven Options-ownership check
-    // (SelectOptionsOwnership.OwnsOptions), replacing the hardcoded
-    // `== CustomFieldValueType.Select` this gate used to compare directly.
+    /// <summary>
+    /// Projects a domain custom field definition into a client column metadata response.
+    /// </summary>
+    /// <param name="definition">The custom field definition to project.</param>
+    /// <returns>The serialized column metadata response.</returns>
     private CustomFieldColumnResponse ToColumn(CustomField definition) => new(
         _idEncryption.Encrypt(definition.Id),
         definition.Key,
@@ -99,27 +113,32 @@ public sealed partial class GetBulkEntityCustomFieldValuesQueryHandler
         _registry.OwnsOptions(definition.ValueType)
             ? CustomFieldOptionsParser.ParseOptions(definition.Options)
             : null,
-        // Same ownership gate and the same parser, so the two lists are derived identically and stay
-        // positionally aligned. A field with no Arabic translations yields an empty array rather than
-        // a ragged one.
+        // The options parser keeps English and Arabic option lists positionally aligned.
+        // A field with no Arabic translations yields an empty array rather than a ragged one.
         _registry.OwnsOptions(definition.ValueType)
             ? CustomFieldOptionsParser.ParseOptions(definition.OptionsAr)
             : null,
         definition.SortOrder);
 
-    // TryGet (not Get): the response for this whole batch (up to MaxOwnerIds = 100
-    // owners) is only returned after the full nested owner/definition loop above
-    // completes. ValueType lives on the shared field definition, so Get() throwing
-    // InvalidOperationException on one corrupt/out-of-range persisted ValueType would
-    // discard every unrelated owner's data in the batch, not just the one field --
-    // strictly worse than the single-owner handler's equivalent case (task-8 review
-    // Item 1). Falling back to null instead reproduces CustomFieldScalarExtractor's
-    // deleted `_ => null` default arm exactly for that one field/owner cell.
+    /// <summary>
+    /// Safely projects a custom field value into a client-facing scalar representation.
+    /// Uses safe lookup to prevent an invalid persisted value type from breaking the entire batch.
+    /// </summary>
+    /// <param name="definition">The parent field definition.</param>
+    /// <param name="value">The legacy custom field value row, if present.</param>
+    /// <returns>The projected scalar value, or null if absent or unmapped.</returns>
     private object? ToScalar(CustomField definition, CustomFieldValue? value) =>
         value is not null && _registry.TryGet(definition.ValueType, out var handler) && handler is not null
             ? handler.Project(value.ToReader())
             : null;
 
+    /// <summary>
+    /// Safely projects an entity field value into a client-facing scalar representation.
+    /// Uses safe lookup to prevent an invalid persisted value type from breaking the entire batch.
+    /// </summary>
+    /// <param name="definition">The parent field definition.</param>
+    /// <param name="value">The entity field value row, if present.</param>
+    /// <returns>The projected scalar value, or null if absent or unmapped.</returns>
     private object? ToScalar(CustomField definition, EntityFieldValue? value) =>
         value is not null && _registry.TryGet(definition.ValueType, out var handler) && handler is not null
             ? handler.Project(value.ToReader())

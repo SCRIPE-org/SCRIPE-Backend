@@ -92,6 +92,9 @@ public sealed partial class FieldVisibilityEvaluator
         return false;
     }
 
+    /// <summary>
+    /// Formats an arbitrary runtime operand as an invariant string.
+    /// </summary>
     private static string AsString(object operand) =>
         operand switch
         {
@@ -100,6 +103,9 @@ public sealed partial class FieldVisibilityEvaluator
             _ => operand.ToString() ?? string.Empty,
         };
 
+    /// <summary>
+    /// Attempts to convert an arbitrary runtime operand to a decimal value.
+    /// </summary>
     private static bool TryAsDecimal(object operand, out decimal value)
     {
         switch (operand)
@@ -117,6 +123,9 @@ public sealed partial class FieldVisibilityEvaluator
         }
     }
 
+    /// <summary>
+    /// Attempts to convert an arbitrary runtime operand to a UTC DateTime value.
+    /// </summary>
     private static bool TryAsDateTime(object operand, out DateTime value)
     {
         switch (operand)
@@ -130,6 +139,9 @@ public sealed partial class FieldVisibilityEvaluator
         }
     }
 
+    /// <summary>
+    /// Attempts to parse an ISO/roundtrip formatted date string into an invariant DateTime.
+    /// </summary>
     private static bool TryParseDateTime(string? text, out DateTime value)
     {
         value = default;

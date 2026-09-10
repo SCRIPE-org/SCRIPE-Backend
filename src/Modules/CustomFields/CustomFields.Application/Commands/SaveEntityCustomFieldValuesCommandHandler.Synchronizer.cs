@@ -17,6 +17,9 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
     private readonly IEntityFieldValueOptionRepository _entityFieldValueOptions;
     private readonly IValueTypeHandlerRegistry _registry;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="EntityFieldValueSynchronizer"/> class.
+    /// </summary>
     public EntityFieldValueSynchronizer(
         IEntityFieldValueRepository entityFieldValues,
         IEntityFieldValueOptionRepository entityFieldValueOptions,
@@ -27,6 +30,18 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
         _registry = registry;
     }
 
+    /// <summary>
+    /// Synchronizes a custom field value into its typed EntityFieldValue twin, resolving single/multi options.
+    /// </summary>
+    /// <param name="definition">The custom field definition.</param>
+    /// <param name="row">The legacy CustomFieldValue entity.</param>
+    /// <param name="version">The active FieldVersion schema.</param>
+    /// <param name="validatedScalar">The validated parsed scalar value.</param>
+    /// <param name="optionsByVersionId">Lookup dictionary of field options.</param>
+    /// <param name="existingEntityFieldValueIds">Lookup dictionary of existing entity field value twins.</param>
+    /// <param name="existingChildOptionsByEfvId">Lookup dictionary of existing child multi-option rows.</param>
+    /// <param name="handler">The value type handler for writing.</param>
+    /// <param name="ct">Cancellation token.</param>
     public async Task SyncDualWriteAsync(
         CustomField definition,
         CustomFieldValue row,
@@ -79,6 +94,9 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
         }
     }
 
+    /// <summary>
+    /// Replaces child multi-option rows for an entity field value using a diff-based synchronization strategy.
+    /// </summary>
     private async Task ReplaceChildOptionRowsAsync(
         EntityFieldValue efv,
         IReadOnlyList<(Guid FieldOptionId, string Label)> desired,

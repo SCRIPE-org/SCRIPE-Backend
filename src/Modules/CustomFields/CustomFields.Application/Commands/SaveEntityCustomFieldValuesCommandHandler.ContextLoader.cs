@@ -10,36 +10,43 @@ namespace CustomFields.Application.Commands;
 
 public sealed partial class SaveEntityCustomFieldValuesCommandHandler
 {
+    /// <summary>
+    /// Encapsulates the pre-loaded schema definitions, options, existing custom field values,
+    /// and computed visibility evaluation results.
+    /// </summary>
     private sealed class SaveCustomFieldValuesLoadedContext
-{
-    public IReadOnlyDictionary<Guid, FieldVersion> VersionsByDefinitionId { get; }
-    public IReadOnlyDictionary<Guid, IReadOnlyList<FieldOption>> OptionsByVersionId { get; }
-    public IReadOnlyDictionary<Guid, CustomFieldValue> ExistingByFieldId { get; }
-    public IReadOnlyDictionary<Guid, EntityFieldValue> ExistingEntityFieldValueIds { get; }
-    public IReadOnlyDictionary<Guid, List<EntityFieldValueOption>> ExistingChildOptionsByEfvId { get; }
-    public IReadOnlySet<string> HiddenKeys { get; }
-
-    public SaveCustomFieldValuesLoadedContext(
-        IReadOnlyDictionary<Guid, FieldVersion> versionsByDefinitionId,
-        IReadOnlyDictionary<Guid, IReadOnlyList<FieldOption>> optionsByVersionId,
-        IReadOnlyDictionary<Guid, CustomFieldValue> existingByFieldId,
-        IReadOnlyDictionary<Guid, EntityFieldValue> existingEntityFieldValueIds,
-        IReadOnlyDictionary<Guid, List<EntityFieldValueOption>> existingChildOptionsByEfvId,
-        IReadOnlySet<string> hiddenKeys)
     {
-        VersionsByDefinitionId = versionsByDefinitionId;
-        OptionsByVersionId = optionsByVersionId;
-        ExistingByFieldId = existingByFieldId;
-        ExistingEntityFieldValueIds = existingEntityFieldValueIds;
-        ExistingChildOptionsByEfvId = existingChildOptionsByEfvId;
-        HiddenKeys = hiddenKeys;
-    }
-}
+        public IReadOnlyDictionary<Guid, FieldVersion> VersionsByDefinitionId { get; }
+        public IReadOnlyDictionary<Guid, IReadOnlyList<FieldOption>> OptionsByVersionId { get; }
+        public IReadOnlyDictionary<Guid, CustomFieldValue> ExistingByFieldId { get; }
+        public IReadOnlyDictionary<Guid, EntityFieldValue> ExistingEntityFieldValueIds { get; }
+        public IReadOnlyDictionary<Guid, List<EntityFieldValueOption>> ExistingChildOptionsByEfvId { get; }
+        public IReadOnlySet<string> HiddenKeys { get; }
 
-/// <summary>
-/// Pre-loads versions, options, existing custom field values, entity field values,
-/// and computes the visibility rules pre-pass for <see cref="SaveEntityCustomFieldValuesCommandHandler"/>.
-/// </summary>
+        /// <summary>
+        /// Initializes a new instance of the <see cref="SaveCustomFieldValuesLoadedContext"/> class.
+        /// </summary>
+        public SaveCustomFieldValuesLoadedContext(
+            IReadOnlyDictionary<Guid, FieldVersion> versionsByDefinitionId,
+            IReadOnlyDictionary<Guid, IReadOnlyList<FieldOption>> optionsByVersionId,
+            IReadOnlyDictionary<Guid, CustomFieldValue> existingByFieldId,
+            IReadOnlyDictionary<Guid, EntityFieldValue> existingEntityFieldValueIds,
+            IReadOnlyDictionary<Guid, List<EntityFieldValueOption>> existingChildOptionsByEfvId,
+            IReadOnlySet<string> hiddenKeys)
+        {
+            VersionsByDefinitionId = versionsByDefinitionId;
+            OptionsByVersionId = optionsByVersionId;
+            ExistingByFieldId = existingByFieldId;
+            ExistingEntityFieldValueIds = existingEntityFieldValueIds;
+            ExistingChildOptionsByEfvId = existingChildOptionsByEfvId;
+            HiddenKeys = hiddenKeys;
+        }
+    }
+
+    /// <summary>
+    /// Pre-loads versions, options, existing custom field values, entity field values,
+    /// and computes the visibility rules pre-pass for <see cref="SaveEntityCustomFieldValuesCommandHandler"/>.
+    /// </summary>
     private sealed class SaveCustomFieldValuesContextLoader
 {
     private readonly IFieldVersionRepository _fieldVersions;
@@ -52,6 +59,9 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
     private readonly IValueTypeHandlerRegistry _registry;
     private readonly ILogger _logger;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SaveCustomFieldValuesContextLoader"/> class.
+    /// </summary>
     public SaveCustomFieldValuesContextLoader(
         IFieldVersionRepository fieldVersions,
         IFieldOptionRepository fieldOptions,
@@ -74,6 +84,15 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
         _logger = logger;
     }
 
+    /// <summary>
+    /// Asynchronously loads active field versions, options, existing values, and evaluated hidden field keys.
+    /// </summary>
+    /// <param name="entityTypeKey">The target entity type key.</param>
+    /// <param name="ownerId">The owner entity ID.</param>
+    /// <param name="definitions">Collection of active custom fields.</param>
+    /// <param name="request">The incoming save command.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A loaded context record containing all pre-fetched entities and visibility results.</returns>
     public async Task<SaveCustomFieldValuesLoadedContext> LoadAsync(
         string entityTypeKey,
         Guid ownerId,
@@ -116,6 +135,9 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
             hiddenKeys);
     }
 
+    /// <summary>
+    /// Evaluates visibility rules against submitted and existing field values to identify fields hidden from input.
+    /// </summary>
     private async Task<IReadOnlySet<string>> ResolveRuleHiddenKeysAsync(
         IReadOnlyList<CustomField> definitions,
         IReadOnlyDictionary<Guid, FieldVersion> versionsByDefinitionId,

@@ -33,6 +33,13 @@ internal sealed class ImportSchemaBundleValidator
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ImportSchemaBundleValidator"/> class.
+    /// </summary>
+    /// <param name="fields">The custom field repository.</param>
+    /// <param name="registry">The value type handler registry.</param>
+    /// <param name="currentUser">The current user context.</param>
+    /// <param name="localizer">The localization service.</param>
     public ImportSchemaBundleValidator(
         ICustomFieldRepository fields,
         IValueTypeHandlerRegistry registry,
@@ -45,6 +52,11 @@ internal sealed class ImportSchemaBundleValidator
         _l = localizer;
     }
 
+    /// <summary>
+    /// Validates the structural integrity and bounds of the imported schema bundle.
+    /// </summary>
+    /// <param name="bundle">The schema bundle payload.</param>
+    /// <returns>An error if validation fails; otherwise, null.</returns>
     public Error? ValidateShape(SchemaBundle? bundle)
     {
         if (bundle is null)
@@ -134,6 +146,17 @@ internal sealed class ImportSchemaBundleValidator
         return null;
     }
 
+    /// <summary>
+    /// Validates field definitions associated with a group and prepares them for creation.
+    /// </summary>
+    /// <param name="group">The parent schema group.</param>
+    /// <param name="canonicalEntityTypeKey">The normalized entity type key.</param>
+    /// <param name="groupTenantId">The tenant identifier of the group.</param>
+    /// <param name="isPlatformAuthoringContext">Whether the import runs in platform authoring context.</param>
+    /// <param name="definitions">The list of schema definitions to prepare.</param>
+    /// <param name="stagedFieldKeys">Set of field keys already staged in the current batch.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A tuple containing failure reason (if any) and the list of prepared field entities.</returns>
     public async Task<(string? FailReason, List<PreparedField> Prepared)> ValidateAndPrepareFieldsAsync(
         SchemaGroup group,
         string canonicalEntityTypeKey,
@@ -208,6 +231,11 @@ internal sealed class ImportSchemaBundleValidator
         return (null, prepared);
     }
 
+    /// <summary>
+    /// Determines whether the specified string is a valid identifier key according to naming rules.
+    /// </summary>
+    /// <param name="value">The key string to test.</param>
+    /// <returns><c>true</c> if valid; otherwise, <c>false</c>.</returns>
     public static bool IsValidKey(string? value) =>
         !string.IsNullOrEmpty(value)
         && char.IsAsciiLetterLower(value[0])

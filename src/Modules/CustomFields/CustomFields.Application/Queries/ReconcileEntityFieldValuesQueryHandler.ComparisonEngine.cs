@@ -6,6 +6,16 @@ using CustomFields.Domain.Enums;
 
 namespace CustomFields.Application.Queries;
 
+/// <summary>
+/// Aggregated metric outcomes from reconciling custom field values against entity field values.
+/// </summary>
+/// <param name="SelectWithNonBlankSource">Count of Select fields with non-empty source values.</param>
+/// <param name="SelectWithResolvedOptionId">Count of Select fields where the option ID was successfully resolved.</param>
+/// <param name="LabelMismatches">List of custom field value IDs where option labels differed.</param>
+/// <param name="ScalarMismatches">List of custom field value IDs where scalar values differed.</param>
+/// <param name="JoinKeyMismatches">List of custom field value IDs where tenant or owner join keys differed.</param>
+/// <param name="MultiSelectChildLabelMismatches">List of MultiSelect value IDs with child label mismatches.</param>
+/// <param name="MultiSelectChildTenantMismatches">List of MultiSelect value IDs with child tenant mismatches.</param>
 internal sealed record ReconciliationComparisonResult(
     int SelectWithNonBlankSource,
     int SelectWithResolvedOptionId,
@@ -23,11 +33,24 @@ internal sealed class ReconciliationComparisonEngine
 {
     private readonly IValueTypeHandlerRegistry _registry;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ReconciliationComparisonEngine"/> class.
+    /// </summary>
+    /// <param name="registry">The custom field value type handler registry.</param>
     public ReconciliationComparisonEngine(IValueTypeHandlerRegistry registry)
     {
         _registry = registry;
     }
 
+    /// <summary>
+    /// Performs deep structural and scalar comparisons between source legacy rows and target entity rows.
+    /// </summary>
+    /// <param name="sourceValues">The legacy custom field values.</param>
+    /// <param name="targetById">Lookup dictionary of target entity field values by ID.</param>
+    /// <param name="valueTypeByVersionId">Lookup dictionary of value types by field version ID.</param>
+    /// <param name="targetOptionLabels">Lookup dictionary of option labels by option ID.</param>
+    /// <param name="childOptionsByParentId">Multi-select child option relationships grouped by parent ID.</param>
+    /// <returns>The aggregated reconciliation comparison result metrics.</returns>
     public ReconciliationComparisonResult Compare(
         IReadOnlyList<CustomFieldValue> sourceValues,
         IReadOnlyDictionary<Guid, EntityFieldValue> targetById,

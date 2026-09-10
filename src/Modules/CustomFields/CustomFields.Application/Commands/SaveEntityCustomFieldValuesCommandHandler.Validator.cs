@@ -9,6 +9,13 @@ namespace CustomFields.Application.Commands;
 
 public sealed partial class SaveEntityCustomFieldValuesCommandHandler
 {
+    /// <summary>
+    /// Context containing validated entity type metadata, decrypted owner ID, field definitions, and restricted keys.
+    /// </summary>
+    /// <param name="EntityType">The entity type item metadata.</param>
+    /// <param name="OwnerId">The decrypted owner entity ID.</param>
+    /// <param name="Definitions">The active custom field definitions.</param>
+    /// <param name="RestrictedKeys">The set of field keys restricted from the current caller.</param>
     private sealed record SaveCustomFieldValuesValidatedContext(
         EntityTypeItem EntityType,
         Guid OwnerId,
@@ -20,36 +27,45 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
     /// pre-checks for <see cref="SaveEntityCustomFieldValuesCommandHandler"/>.
     /// </summary>
     private sealed class SaveCustomFieldValuesValidator
-{
-    private readonly IEntityTypeRegistry _entityTypes;
-    private readonly ICurrentUser _currentUser;
-    private readonly IIdEncryptionService _idEncryption;
-    private readonly IEntityExistenceRegistry _existence;
-    private readonly ICustomFieldRepository _definitions;
-    private readonly ICustomFieldRestrictionResolver _restrictions;
-    private readonly ILocalizer _l;
-
-    public SaveCustomFieldValuesValidator(
-        IEntityTypeRegistry entityTypes,
-        ICurrentUser currentUser,
-        IIdEncryptionService idEncryption,
-        IEntityExistenceRegistry existence,
-        ICustomFieldRepository definitions,
-        ICustomFieldRestrictionResolver restrictions,
-        ILocalizer localizer)
     {
-        _entityTypes = entityTypes;
-        _currentUser = currentUser;
-        _idEncryption = idEncryption;
-        _existence = existence;
-        _definitions = definitions;
-        _restrictions = restrictions;
-        _l = localizer;
-    }
+        private readonly IEntityTypeRegistry _entityTypes;
+        private readonly ICurrentUser _currentUser;
+        private readonly IIdEncryptionService _idEncryption;
+        private readonly IEntityExistenceRegistry _existence;
+        private readonly ICustomFieldRepository _definitions;
+        private readonly ICustomFieldRestrictionResolver _restrictions;
+        private readonly ILocalizer _l;
 
-    public async Task<Result<SaveCustomFieldValuesValidatedContext>> ValidateAsync(
-        SaveEntityCustomFieldValuesCommand request,
-        CancellationToken ct)
+        /// <summary>
+        /// Initializes a new instance of the <see cref="SaveCustomFieldValuesValidator"/> class.
+        /// </summary>
+        public SaveCustomFieldValuesValidator(
+            IEntityTypeRegistry entityTypes,
+            ICurrentUser currentUser,
+            IIdEncryptionService idEncryption,
+            IEntityExistenceRegistry existence,
+            ICustomFieldRepository definitions,
+            ICustomFieldRestrictionResolver restrictions,
+            ILocalizer localizer)
+        {
+            _entityTypes = entityTypes;
+            _currentUser = currentUser;
+            _idEncryption = idEncryption;
+            _existence = existence;
+            _definitions = definitions;
+            _restrictions = restrictions;
+            _l = localizer;
+        }
+
+        /// <summary>
+        /// Performs authorization, entity existence verification, and field restriction checks.
+        /// </summary>
+        /// <param name="request">The incoming command request.</param>
+        /// <param name="ct">Cancellation token.</param>
+        /// <returns>A validated context result, or a validation/authorization failure.</returns>
+        public async Task<Result<SaveCustomFieldValuesValidatedContext>> ValidateAsync(
+            SaveEntityCustomFieldValuesCommand request,
+            CancellationToken ct)
     {
         var entityType = _entityTypes.Get(request.EntityTypeKey);
         if (entityType is null)

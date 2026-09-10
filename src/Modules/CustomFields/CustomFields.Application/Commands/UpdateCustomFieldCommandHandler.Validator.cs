@@ -13,6 +13,13 @@ namespace CustomFields.Application.Commands;
 
 public sealed partial class UpdateCustomFieldCommandHandler
 {
+    /// <summary>
+    /// Context containing validated custom field entity, normalized reference target, blueprint twin, and field group ID.
+    /// </summary>
+    /// <param name="Entity">The loaded custom field entity.</param>
+    /// <param name="ReferenceTargetEntityTypeKey">Normalized reference target entity type key, if applicable.</param>
+    /// <param name="Twin">The associated blueprint twin definition, if found.</param>
+    /// <param name="ResolvedFieldGroupId">The resolved field group identifier or null if unassigned.</param>
     private sealed record UpdateCustomFieldValidatedContext(
         CustomField Entity,
         string? ReferenceTargetEntityTypeKey,
@@ -25,51 +32,60 @@ public sealed partial class UpdateCustomFieldCommandHandler
     /// pre-checks for <see cref="UpdateCustomFieldCommandHandler"/>.
     /// </summary>
     private sealed class UpdateCustomFieldValidator
-{
-    private readonly ICustomFieldRepository _repository;
-    private readonly IFieldDefinitionRepository _fieldDefinitions;
-    private readonly IFieldVersionRepository _fieldVersions;
-    private readonly IIdEncryptionService _idEncryption;
-    private readonly ICurrentUser _currentUser;
-    private readonly ILocalizer _l;
-    private readonly IValueTypeHandlerRegistry _registry;
-    private readonly IFieldGroupRepository _fieldGroups;
-    private readonly IEntityTypeRegistry _entityTypes;
-    private readonly IFieldRestrictionQuery _fieldRestrictions;
-    private readonly IFieldVisibilityRuleLoader _visibilityRules;
-    private readonly ICustomFieldScopePolicy _scopePolicy;
-
-    public UpdateCustomFieldValidator(
-        ICustomFieldRepository repository,
-        IFieldDefinitionRepository fieldDefinitions,
-        IFieldVersionRepository fieldVersions,
-        IIdEncryptionService idEncryption,
-        ICurrentUser currentUser,
-        ILocalizer localizer,
-        IValueTypeHandlerRegistry registry,
-        IFieldGroupRepository fieldGroups,
-        IEntityTypeRegistry entityTypes,
-        IFieldRestrictionQuery fieldRestrictions,
-        IFieldVisibilityRuleLoader visibilityRules,
-        ICustomFieldScopePolicy scopePolicy)
     {
-        _repository = repository;
-        _fieldDefinitions = fieldDefinitions;
-        _fieldVersions = fieldVersions;
-        _idEncryption = idEncryption;
-        _currentUser = currentUser;
-        _l = localizer;
-        _registry = registry;
-        _fieldGroups = fieldGroups;
-        _entityTypes = entityTypes;
-        _fieldRestrictions = fieldRestrictions;
-        _visibilityRules = visibilityRules;
-        _scopePolicy = scopePolicy;
-    }
+        private readonly ICustomFieldRepository _repository;
+        private readonly IFieldDefinitionRepository _fieldDefinitions;
+        private readonly IFieldVersionRepository _fieldVersions;
+        private readonly IIdEncryptionService _idEncryption;
+        private readonly ICurrentUser _currentUser;
+        private readonly ILocalizer _l;
+        private readonly IValueTypeHandlerRegistry _registry;
+        private readonly IFieldGroupRepository _fieldGroups;
+        private readonly IEntityTypeRegistry _entityTypes;
+        private readonly IFieldRestrictionQuery _fieldRestrictions;
+        private readonly IFieldVisibilityRuleLoader _visibilityRules;
+        private readonly ICustomFieldScopePolicy _scopePolicy;
 
-    public async Task<Result<UpdateCustomFieldValidatedContext>> ValidateAsync(
-        UpdateCustomFieldCommand request,
-        CancellationToken ct)
+        /// <summary>
+        /// Initializes a new instance of the <see cref="UpdateCustomFieldValidator"/> class.
+        /// </summary>
+        public UpdateCustomFieldValidator(
+            ICustomFieldRepository repository,
+            IFieldDefinitionRepository fieldDefinitions,
+            IFieldVersionRepository fieldVersions,
+            IIdEncryptionService idEncryption,
+            ICurrentUser currentUser,
+            ILocalizer localizer,
+            IValueTypeHandlerRegistry registry,
+            IFieldGroupRepository fieldGroups,
+            IEntityTypeRegistry entityTypes,
+            IFieldRestrictionQuery fieldRestrictions,
+            IFieldVisibilityRuleLoader visibilityRules,
+            ICustomFieldScopePolicy scopePolicy)
+        {
+            _repository = repository;
+            _fieldDefinitions = fieldDefinitions;
+            _fieldVersions = fieldVersions;
+            _idEncryption = idEncryption;
+            _currentUser = currentUser;
+            _l = localizer;
+            _registry = registry;
+            _fieldGroups = fieldGroups;
+            _entityTypes = entityTypes;
+            _fieldRestrictions = fieldRestrictions;
+            _visibilityRules = visibilityRules;
+            _scopePolicy = scopePolicy;
+        }
+
+        /// <summary>
+        /// Validates permissions, entity existence, immutability constraints, and scope.
+        /// </summary>
+        /// <param name="request">The incoming update command request.</param>
+        /// <param name="ct">Cancellation token.</param>
+        /// <returns>A validated context result, or an authorization/validation error.</returns>
+        public async Task<Result<UpdateCustomFieldValidatedContext>> ValidateAsync(
+            UpdateCustomFieldCommand request,
+            CancellationToken ct)
     {
         if (!_currentUser.HasPermission("custom-fields.update"))
         {
