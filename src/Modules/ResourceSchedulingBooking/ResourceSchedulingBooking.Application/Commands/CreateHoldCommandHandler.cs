@@ -14,39 +14,25 @@ using ResourceSchedulingBooking.Domain.Interfaces;
 namespace ResourceSchedulingBooking.Application.Commands;
 
 /// <summary>
-/// Handler for CreateHoldCommand (T03/T04) — see the command's own doc comment for the full
-/// sequence. Order of operations and why:
-///
-/// 1. Tenant + permission (D-21) — cheapest checks, no writes, fail fast.
-/// 2. Idempotency lookup (D-09) — read-only; a hit short-circuits everything below.
-/// 3. Load + validate Reservation/SchedulableResource, resolve availability — still read-only.
-/// 4. Reserve the quota slot (D-22) FIRST, via <see cref="IQuotaCounterService"/>. This call
-///    necessarily happens outside this module's own database transaction (Entitlements owns a
-///    separate DbContext — AGENTS.md §6.1 forbids a shared one), so "both-or-neither" with
-///    capacity is achieved by explicit compensation
-///    (<see cref="IQuotaCounterService.ReleaseReservationAsync"/>), not a joint ACID transaction —
-///    the same sequential-with-compensation shape D-23 establishes for the CatalogPricing
-///    boundary. Reserving quota BEFORE capacity means a quota failure never has to unwind any
-///    capacity write.
-/// 5. Inside one explicit database transaction: run the D-24 CAS retry loop
-///    (<see cref="ICapacityBucketAllocator"/>) and, only if it succeeds, write
-///    BookingHold + CapacityLedgerEntry + BookingStatusHistory + the idempotency record + the
-///    Reservation status update, then commit. Any failure inside this step rolls the transaction
-///    back explicitly (not merely on a thrown exception) and releases the quota slot reserved in
-///    step 4 — "nothing partially commits" holds for both stores, achieved by ordering +
-///    compensation rather than a single cross-database transaction.
+/// Coordinates the creation of temporary resource booking holds.
 /// </summary>
-public sealed class CreateHoldCommandHandler : IRequestHandler<CreateHoldCommand, Result<CreateHoldResult>>
+/// <remarks>
+/// Execution sequence and architectural invariants:
+/// 1. Tenant &amp; Permission Verification: Resolves active tenant context and verifies hold creation permissions server-side.
+/// 2. Idempotency Check: Reads existing operation record to prevent double-reserving capacity on retried requests.
+/// 3. Resource Availability: Validates the target reservation and resource topology, resolving availability intervals.
+/// 4. Quota Pre-allocation: Reserves tenant monthly reservation quota via <see cref="IQuotaCounterService"/> prior to locking capacity.
+/// 5. Atomic Capacity Allocation: Executes compare-and-swap allocation within an isolated database transaction,
+///    committing holds, ledger entries, and audit history simultaneously with compensatory release on failure.
+/// </remarks>
+public sealed partial class CreateHoldCommandHandler : IRequestHandler<CreateHoldCommand, Result<CreateHoldResult>>
 {
     private const string CreatePermission = "booking-holds.create";
     private const string OperationName = "ResourceSchedulingBooking.CreateHold";
     private const string QuotaResourceType = "Venue.MaxReservationsPerMonth";
 
     /// <summary>
-    /// No hold-duration configuration exists anywhere in the shipped schema/feature-gate set
-    /// (verified — see work-package report). A fixed 15-minute hold is a documented placeholder
-    /// consistent with common booking-hold UX; making it tenant/resource-configurable is future
-    /// work, not blocked by this constant.
+    /// Default duration for holding bookable resource capacity pending payment or confirmation.
     /// </summary>
     private static readonly TimeSpan HoldDuration = TimeSpan.FromMinutes(15);
 
@@ -66,6 +52,24 @@ public sealed class CreateHoldCommandHandler : IRequestHandler<CreateHoldCommand
     private readonly ICurrentUser _currentUser;
     private readonly ILogger<CreateHoldCommandHandler> _logger;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CreateHoldCommandHandler"/> class with required domain repositories and services.
+    /// </summary>
+    /// <param name="reservationRepository">Repository for managing reservations.</param>
+    /// <param name="bookingRequestRepository">Repository for accessing initial booking requests.</param>
+    /// <param name="bookingHoldRepository">Repository for persisting booking holds.</param>
+    /// <param name="idempotencyRepository">Repository for ensuring request idempotency.</param>
+    /// <param name="historyRepository">Repository for audit history logging.</param>
+    /// <param name="ledgerRepository">Repository for capacity ledger entries.</param>
+    /// <param name="resourceRepository">Repository for schedulable resources.</param>
+    /// <param name="availabilityResolver">Service for evaluating resource availability projections.</param>
+    /// <param name="capacityAllocator">Allocator executing compare-and-swap capacity locking.</param>
+    /// <param name="quotaCounterService">Cross-module client for managing tenant quotas.</param>
+    /// <param name="idEncryption">Service for encrypting and decrypting entity identifiers.</param>
+    /// <param name="unitOfWork">Unit of work coordinating transaction boundaries.</param>
+    /// <param name="localizer">String localizer for localized messages.</param>
+    /// <param name="currentUser">Context accessor for the authenticated user.</param>
+    /// <param name="logger">Structured logger instance.</param>
     public CreateHoldCommandHandler(
         IReservationRepository reservationRepository,
         IBookingRequestRepository bookingRequestRepository,
@@ -100,6 +104,12 @@ public sealed class CreateHoldCommandHandler : IRequestHandler<CreateHoldCommand
         _logger = logger;
     }
 
+    /// <summary>
+    /// Processes the hold creation request, locking capacity and recording the active hold.
+    /// </summary>
+    /// <param name="request">The command containing reservation details and idempotency key.</param>
+    /// <param name="ct">A token to monitor for cancellation requests.</param>
+    /// <returns>A result containing encrypted identifiers and hold expiration, or a descriptive error.</returns>
     public async Task<Result<CreateHoldResult>> Handle(CreateHoldCommand request, CancellationToken ct)
     {
         var tenantId = _currentUser.EffectiveTenantId;
@@ -108,12 +118,9 @@ public sealed class CreateHoldCommandHandler : IRequestHandler<CreateHoldCommand
             return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
         }
 
-        // D-21: re-resolved from trusted server context at execution, before any write — never
-        // from a client-supplied claim or permissions cached when a page loaded.
+        // Verify hold creation permission directly from trusted server context.
         if (!_currentUser.HasPermission(CreatePermission))
         {
-            // D-21 point 5: audit the denied attempt with actor/tenant/operation/correlation only
-            // — never resource or customer detail.
             _logger.LogWarning(
                 "Booking hold denied: actor {ActorId} tenant {TenantId} lacks permission {Permission} (correlation {CorrelationId}).",
                 _currentUser.Id, tenantId, CreatePermission, Guid.NewGuid());
@@ -126,8 +133,7 @@ public sealed class CreateHoldCommandHandler : IRequestHandler<CreateHoldCommand
             return Result.Failure<CreateHoldResult>(idempotencyKeyResult.Error);
         }
 
-        // D-09/Q8: a duplicate key returns the original result without re-executing or
-        // double-reserving anything.
+        // Return prior result if the command was already processed under this idempotency key.
         var existingRecord = await _idempotencyRepository.GetAsync(OperationName, request.IdempotencyKey, ct);
         if (existingRecord is not null)
         {
@@ -146,7 +152,7 @@ public sealed class CreateHoldCommandHandler : IRequestHandler<CreateHoldCommand
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("reservation"));
         }
 
-        // T03 (from Requested) and T04 (walk-in fast path, from Draft) are the only valid sources.
+        // Only Draft (walk-in path) and Requested (customer inquiry path) reservations are eligible for hold creation.
         if (reservation.Status != ReservationStatus.Draft && reservation.Status != ReservationStatus.Requested)
         {
             return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.notEligibleForHold"]);
@@ -160,22 +166,15 @@ public sealed class CreateHoldCommandHandler : IRequestHandler<CreateHoldCommand
 
         if (resource.IsComposite || resource.Capacity is null)
         {
-            // Composite/partition/named-unit capacity models are explicitly out of scope for this
-            // work package (Decision Register, 2026-08-07 changelog entry, point 3).
             return Error.Validation(ErrorCodes.ValidationFailed, _l["booking.compositeNotBookable"]);
         }
 
-        // Captured as a non-nullable local right after the check above (rather than relying on
-        // nullable-flow narrowing of `resource.Capacity` across the several `await`s below).
         var capacityPolicy = resource.Capacity;
 
         var interval = new TimeInterval(
             DateTime.SpecifyKind(reservation.RequestedStartUtc, DateTimeKind.Utc),
             DateTime.SpecifyKind(reservation.RequestedEndUtc, DateTimeKind.Utc));
 
-        // No setup/cleanup buffer configuration is shipped on SchedulableResource/CapacityPolicy
-        // yet (verified — see work-package report), so buffers are zero here; AllocationRequest's
-        // buffer parameters exist in the pure engine for when that configuration lands.
         var allocationRequest = new AllocationRequest(resource.Id, reservation.Quantity, interval);
 
         var availabilityResult = await _availabilityResolver.ResolveAsync(resource.Id, allocationRequest.EffectiveInterval, ct);
@@ -184,9 +183,7 @@ public sealed class CreateHoldCommandHandler : IRequestHandler<CreateHoldCommand
             return Result.Failure<CreateHoldResult>(availabilityResult.Error);
         }
 
-        // D-22: reserve the quota slot BEFORE capacity, so a quota failure never needs to unwind
-        // a capacity write. Both-or-neither is achieved by this ordering plus explicit release
-        // below, not a shared transaction (Entitlements owns its own DbContext).
+        // Pre-reserve quota slot before acquiring capacity lock to avoid compensating capacity allocations on quota exhaustion.
         var quotaReserved = await _quotaCounterService.TryReserveSlotAsync(tenantId.Value, QuotaResourceType, ct);
         if (!quotaReserved)
         {
@@ -206,9 +203,6 @@ public sealed class CreateHoldCommandHandler : IRequestHandler<CreateHoldCommand
 
             if (!allocationResult.IsSuccess)
             {
-                // CAS retry exhaustion — transient and explicitly retry-safe (D-24). Rolled back
-                // and NOT cached under the idempotency key; see CreateHoldCommandHandler class doc
-                // / PersistentBookingIdempotencyStore's doc comment for the full rationale.
                 await _unitOfWork.RollbackTransactionAsync(ct);
                 await _quotaCounterService.ReleaseReservationAsync(tenantId.Value, QuotaResourceType, ct);
                 return Result.Failure<CreateHoldResult>(allocationResult.Error);
@@ -224,73 +218,9 @@ public sealed class CreateHoldCommandHandler : IRequestHandler<CreateHoldCommand
                 return rejection;
             }
 
-            // Capacity AND quota are now genuinely secured — commit everything else together.
-            var fromStatus = reservation.Status;
-            var transitionCode = fromStatus == ReservationStatus.Requested ? "T03" : "T04";
-
-            BookingRequest? bookingRequest = fromStatus == ReservationStatus.Requested
-                ? await _bookingRequestRepository.GetByReservationIdAsync(reservation.Id, ct)
-                : null;
-
-            var expiresAtUtc = DateTime.UtcNow.Add(HoldDuration);
-            var hold = new BookingHold
-            {
-                Id = Guid.NewGuid(),
-                TenantId = tenantId.Value,
-                ReservationId = reservation.Id,
-                BookingRequestId = bookingRequest?.Id,
-                IdempotencyKey = request.IdempotencyKey,
-                Status = BookingHoldStatus.Active,
-                ExpiresAtUtc = expiresAtUtc,
-            };
-            await _bookingHoldRepository.AddAsync(hold, ct);
-
-            foreach (var bucketKey in outcome.TouchedBuckets)
-            {
-                await _ledgerRepository.AddAsync(new CapacityLedgerEntry
-                {
-                    Id = Guid.NewGuid(),
-                    TenantId = tenantId.Value,
-                    ResourceId = bucketKey.ResourceId,
-                    ReservationId = reservation.Id,
-                    BookingHoldId = hold.Id,
-                    BucketStartUtc = bucketKey.BucketStartUtc,
-                    DeltaQuantity = reservation.Quantity,
-                    Reason = CapacityLedgerEntryReason.HoldCreated,
-                }, ct);
-            }
-
-            var correlationId = Guid.NewGuid();
-            await _historyRepository.AddAsync(new BookingStatusHistory
-            {
-                Id = Guid.NewGuid(),
-                TenantId = tenantId.Value,
-                ReservationId = reservation.Id,
-                FromStatus = fromStatus,
-                ToStatus = ReservationStatus.Held,
-                TransitionCode = transitionCode,
-                ActorId = _currentUser.Id,
-                CorrelationId = correlationId,
-            }, ct);
-
-            reservation.Status = ReservationStatus.Held;
-
-            var result = new CreateHoldResult(
-                _idEncryption.Encrypt(reservation.Id),
-                _idEncryption.Encrypt(hold.Id),
-                expiresAtUtc);
-            var successResult = Result.Success(result);
-
-            await _idempotencyRepository.AddAsync(
-                BookingIdempotencyRecordMapper.ToRecord(tenantId.Value, OperationName, request.IdempotencyKey, successResult),
-                ct);
-
-            // CommitTransactionAsync flushes the tracked changes (hold, ledger entries, history,
-            // reservation status, idempotency record) and commits atomically with the CAS bucket
-            // updates already applied inside this same transaction — "nothing partially commits".
-            await _unitOfWork.CommitTransactionAsync(ct);
-
-            return successResult;
+            // Atomically record hold, capacity ledger entries, status transition history, and commit transaction.
+            return await CommitHoldAllocationAsync(
+                tenantId.Value, reservation, outcome, request.IdempotencyKey, ct);
         }
         catch
         {
@@ -298,13 +228,5 @@ public sealed class CreateHoldCommandHandler : IRequestHandler<CreateHoldCommand
             await _quotaCounterService.ReleaseReservationAsync(tenantId.Value, QuotaResourceType, ct);
             throw;
         }
-    }
-
-    private async Task PersistIdempotencyOutcomeAsync(
-        Guid tenantId, string key, Result<CreateHoldResult> result, CancellationToken ct)
-    {
-        await _idempotencyRepository.AddAsync(
-            BookingIdempotencyRecordMapper.ToRecord(tenantId, OperationName, key, result), ct);
-        await _unitOfWork.SaveChangesAsync(ct);
     }
 }
