@@ -47,7 +47,7 @@ public sealed class DeletePartyPersonCommandHandler : IRequestHandler<DeletePart
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("partyPerson"));
         }
 
-        // Wave 4 row 4.5. Raised BEFORE Delete and inside the same unit of work, so the
+        // Raised BEFORE Delete and inside the same unit of work, so the
         // "party.person deleted" record reaches the outbox in the same transaction as the delete --
         // see PartyPerson.RaiseDeletedEvent.
         entity.RaiseDeletedEvent();

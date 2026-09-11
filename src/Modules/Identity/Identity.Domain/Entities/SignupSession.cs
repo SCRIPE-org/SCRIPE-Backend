@@ -34,8 +34,8 @@ public class SignupSession : Entity<Guid>
     public string Ref { get; set; } = string.Empty;
 
     /// <summary>
-    /// The Identity tenant created in Phase 1 of the saga.
-    /// Null for the brief window between session creation and Phase 1 completion.
+    /// The Identity tenant created during initial tenant provisioning.
+    /// Null for the brief window between session creation and tenant creation completion.
     /// </summary>
     public Guid? TenantId { get; set; }
 
@@ -117,7 +117,7 @@ public class SignupSession : Entity<Guid>
 /// </summary>
 public enum SignupSessionStatus
 {
-    /// <summary>Session created; Phase 1 Identity work complete; Stripe session not yet created.</summary>
+    /// <summary>Session created; initial tenant and admin provisioned; payment session not yet created.</summary>
     Pending = 1,
 
     /// <summary>Stripe Checkout Session created; waiting for payment/trial confirmation from webhook.</summary>

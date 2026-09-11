@@ -69,9 +69,8 @@ public sealed class AdminResetPasswordWithOtpCommandHandler
         //   - "otp" method        → the shared 6-digit numeric OtpPurpose.PasswordReset code.
         //   - "magic-link" method → a 43-char URL-safe base64 token (32 random bytes), whose
         //     SHA256 hash is stored on Admin.PasswordResetTokenHash (see that handler).
-        // Adding a dedicated field to the command would mean editing AdminPasswordResetCommands.cs,
-        // a file owned by another package in this wave — so the two paths coexist on the same
-        // field, branching on shape (OTP codes are always short and all-digit; the token never is).
+        // The command carries either credential on the same Code property, branching on shape
+        // (OTP codes are always short and all-digit; the magic-link token never is).
         var looksLikeToken = request.Code.Length > 12 || !request.Code.All(char.IsDigit);
 
         // Load ALL admin records for this email across all tenants (tracked — bypasses tenant filter).

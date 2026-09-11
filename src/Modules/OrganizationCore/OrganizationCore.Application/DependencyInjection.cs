@@ -25,7 +25,7 @@ public static class DependencyInjection
         // (see CoreEntityTypeCatalog for the registered keys).
         services.AddScoped<IEntityExistenceChecker, OrganizationCoreEntityExistenceChecker>();
 
-        // Wave 4.2: makes organization.team and organization.branch selectable from another module's
+        // Makes organization.team and organization.branch selectable from another module's
         // picker, and resolvable by id so a stored EntityReference can render a name. Scoped, same as
         // the existence checker above and for the same reason -- each holds a repository, which holds
         // the per-request DbContext.

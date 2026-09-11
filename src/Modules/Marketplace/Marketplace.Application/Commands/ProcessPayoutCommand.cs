@@ -28,8 +28,7 @@ public sealed record ProcessPayoutCommand(
     /// (lowercased controller name minus the "Controller" suffix; the controller carries no
     /// explicit <c>[Resource]</c> attribute). Shared with <see cref="RetryFailedPayoutCommand"/>
     /// and <c>UpdateMarketplaceCommissionRateCommand</c> -- a restriction configured on this key
-    /// affects all three. See
-    /// <c>SCRIPE_FieldLevelSecurity_Tier2_Rollout_Plan_2026-08-27.md</c> Wave 4.
+    /// affects all three for field-level security enforcement.
     /// </summary>
     public string RestrictableResource => "appfinancials";
 

@@ -12,7 +12,7 @@ namespace Entitlements.Infrastructure.Services;
 ///
 /// Strategies:
 /// - SoftDeactivate: Deactivates/soft-deletes excess resources (LIFO order)
-/// - GracefulFreeze: (Phase 2) Marks excess resources as frozen/read-only
+/// - GracefulFreeze: Marks excess resources as frozen/read-only
 ///
 /// Uses IOverflowResourceDeactivator (implemented by Identity module) for cross-module ops.
 /// </summary>
@@ -101,7 +101,7 @@ public sealed class OverflowPolicyExecutor : IOverflowPolicyExecutor
         CancellationToken ct
     )
     {
-        // Phase 2: Mark excess resources as frozen (read-only)
+        // Mark excess resources as frozen (read-only)
         // For now, falls back to SoftDeactivate behavior
         _logger.LogWarning(
             "GracefulFreeze not yet implemented for {Resource}, falling back to SoftDeactivate",

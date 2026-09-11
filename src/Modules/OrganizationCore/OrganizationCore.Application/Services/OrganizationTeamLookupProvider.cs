@@ -6,7 +6,7 @@ using OrganizationCore.Domain.Interfaces;
 namespace OrganizationCore.Application.Services;
 
 /// <summary>
-/// Wave 4.2. Makes OrganizationCore teams selectable from another module's picker, and resolvable by id
+/// Makes OrganizationCore teams selectable from another module's picker, and resolvable by id
 /// so a stored <c>EntityReference</c> to a team can render a name.
 ///
 /// Reads through <see cref="ITeamRepository.GetPagedAsync"/> — the identical call

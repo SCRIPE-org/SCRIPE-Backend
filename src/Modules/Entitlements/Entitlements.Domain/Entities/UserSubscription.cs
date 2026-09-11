@@ -15,7 +15,7 @@ namespace Entitlements.Domain.Entities;
 /// <strong>Intentional Immutability:</strong> UserSubscriptions are immutable after creation.
 /// Admins Cancel the existing record and Create a new one (Cancel + Replace flow).
 /// This preserves a clean audit trail, avoids mid-cycle plan/pricing confusion,
-/// and aligns with Stripe Connect billing semantics planned for Phase 10.
+/// and aligns with external payment processor billing semantics.
 /// The frontend therefore shows only View / Cancel / Renew actions — no Edit form.
 /// </remarks>
 /// <remarks>
@@ -64,8 +64,8 @@ public class UserSubscription : AuditableEntity<Guid>
 
     /// <summary>
     /// External payment reference (e.g. Stripe subscription ID).
-    /// Populated when Stripe Connect is enabled (Phase 10).
-    /// Reserved for future use — null until then.
+    /// Populated when payment integration is configured.
+    /// Reserved for external billing providers — null until then.
     /// </summary>
     [MaxLength(255)]
     public string? ExternalRef { get; set; }

@@ -14,12 +14,9 @@ public interface IBookingHoldRepository : IRepository<Entity, Guid>
     /// <summary>
     /// Distinct tenant ids with at least one <see cref="BookingHoldStatus.Active"/> hold whose
     /// <see cref="Entity.ExpiresAtUtc"/> is at or before <paramref name="nowUtc"/> — the
-    /// hold-expiry job's tenant-discovery step (R-04: the job runs with no ambient tenant, so it
+    /// hold-expiry job's tenant-discovery step. The job runs with no ambient tenant, so it
     /// must bypass the tenant filter explicitly and loop tenants explicitly rather than rely on
-    /// the ambient filter, which would silently collapse to "TenantId == null" and skip every real
-    /// tenant — see SCRIPE_Wave_2B_Risk_Dependency_and_Carryover_Register.md R-04 and
-    /// SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-4/WebhookRetryJob for the prior-damage
-    /// precedent this mirrors).
+    /// the ambient filter.
     /// </summary>
     Task<IReadOnlyList<Guid>> GetDistinctTenantIdsWithExpiredActiveHoldsAsync(
         DateTime nowUtc, CancellationToken ct = default);

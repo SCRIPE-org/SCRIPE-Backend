@@ -54,7 +54,7 @@ public sealed record UpdateSchedulableResourceCommand(
     /// <c>SchedulableResourcesController</c>. Known limitations: <see cref="Description"/> and
     /// <see cref="NamedUnitLabel"/> are unconditionally assigned by the handler (no
     /// <c>!= null</c> guard), so omitting either clears it rather than leaving it untouched --
-    /// same accepted trade-off already shipped on <c>UpdateAdminCommandHandler</c> and Waves 1-2.
+    /// same accepted trade-off established across update command handlers.
     /// <see cref="UnitCount"/> is force-zeroed by the handler whenever <see cref="IsComposite"/>
     /// is true, so a restricted-but-zero-sent <c>UnitCount</c> on a composite resource is
     /// indistinguishable from "not sent" -- same accepted-limitation shape, not a bug.

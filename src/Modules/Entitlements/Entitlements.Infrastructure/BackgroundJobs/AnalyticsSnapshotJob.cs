@@ -204,10 +204,10 @@ public sealed class AnalyticsSnapshotJob : IAutoRegisteredJob
             MrrStart = mrrStart,
             MrrEnd = mrrEnd,
             MrrNew = mrrNew,
-            MrrExpansion = 0m, // Requires edition change tracking — Phase 11B
+            MrrExpansion = 0m, // Requires edition change tracking
             MrrContraction = 0m,
             MrrChurn = mrrChurn,
-            MrrReactivation = 0m, // Requires re-subscription detection — Phase 11B
+            MrrReactivation = 0m, // Requires re-subscription detection
             ActiveSubscriptions = activeSubs.Count,
             NewSubscriptions = newSubs.Count,
             ChurnedSubscriptions = churnedSubs.Count,

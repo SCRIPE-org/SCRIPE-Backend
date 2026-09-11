@@ -95,10 +95,10 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
     public DbSet<WebAuthnChallenge> WebAuthnChallenges => Set<WebAuthnChallenge>();
     public DbSet<QrLoginSession> QrLoginSessions => Set<QrLoginSession>();
 
-    // Self-Service Signup Sessions (Phase 3)
+    // Self-Service Signup Sessions
     public DbSet<SignupSession> SignupSessions => Set<SignupSession>();
 
-    // Wave 2A-02: Identity Context Extensions
+    // Identity Context Extensions (tenant memberships, scope grants, device registrations)
     public DbSet<TenantMembership> TenantMemberships => Set<TenantMembership>();
     public DbSet<ScopeGrant> ScopeGrants => Set<ScopeGrant>();
     public DbSet<DeviceRegistration> DeviceRegistrations => Set<DeviceRegistration>();

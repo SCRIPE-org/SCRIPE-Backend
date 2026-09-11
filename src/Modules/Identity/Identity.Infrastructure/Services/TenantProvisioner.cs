@@ -9,8 +9,8 @@ namespace Identity.Infrastructure.Services;
 
 /// <summary>
 /// Implements <see cref="ITenantProvisioner"/> by dispatching <see cref="CreateTenantCommand"/>
-/// (Identity phase 1) and <see cref="AssignEditionCommand"/> (Entitlements phase 2) through
-/// the AstraFlow mediator.
+/// for tenant and admin creation, followed by <see cref="AssignEditionCommand"/> for subscription assignment
+/// through the AstraFlow mediator.
 ///
 /// This mirrors the two-step saga that <c>TenantsController.CreateTenant()</c> performs so that
 /// admin-triggered lead conversions receive the same full provisioning as manual tenant creation.
@@ -53,7 +53,7 @@ public sealed class TenantProvisioner : ITenantProvisioner
         CancellationToken ct = default,
         bool skipPayment = false)
     {
-        // ── Phase 1: Create Tenant + Roles + Admin ────────────────────────────────
+        // ── Provision Tenant, Roles, and Initial Admin ─────────────────────────────
         var createResult = await _mediator.Send(
             new CreateTenantCommand(
                 Name: name,
@@ -91,12 +91,12 @@ public sealed class TenantProvisioner : ITenantProvisioner
                 return recovered;
 
             throw new InvalidOperationException(
-                $"Tenant provisioning failed (phase 1): {createResult.Error?.Message ?? "unknown error"}");
+                $"Tenant provisioning failed during tenant creation: {createResult.Error?.Message ?? "unknown error"}");
         }
 
         var r = createResult.Value!;
 
-        // ── Phase 2: Assign Edition (Entitlements) ────────────────────────────────
+        // ── Assign Edition & Subscription (Entitlements) ──────────────────────────
         // Mirrors the same Saga step that TenantsController performs after CreateTenantCommand.
         // Without this, the provisioned tenant has no subscription and therefore no permissions.
         string? subscriptionId = null;

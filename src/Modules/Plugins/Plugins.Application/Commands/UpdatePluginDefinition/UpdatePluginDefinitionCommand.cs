@@ -61,8 +61,7 @@ public sealed record UpdatePluginDefinitionCommand(
     /// and <see cref="Plugins.Application.Commands.UpgradePlugin.UpgradePluginCommand"/> -- all
     /// three write through the same <c>PluginCatalogController</c> surface. Restriction
     /// candidates: <see cref="Description"/>, <see cref="DescriptionAr"/>,
-    /// <see cref="ManifestJson"/> (<c>SCRIPE_FieldLevelSecurity_Tier2_Rollout_Plan_2026-08-27.md</c>
-    /// Wave 4). This is a per-property reflection check, not a whitelist -- any other property
+    /// <see cref="ManifestJson"/>. This is a per-property reflection check, not a whitelist -- any other property
     /// on this command is checked the same way if an admin ever restricts it by name.
     /// </summary>
     public string RestrictableResource => "plugincatalog";

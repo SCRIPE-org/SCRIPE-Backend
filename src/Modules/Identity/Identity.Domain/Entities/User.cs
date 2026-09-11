@@ -175,8 +175,8 @@ public class User : AggregateRoot<Guid>
     }
 
     /// <summary>
-    /// Wave 4. Records that this user is being deleted, so modules holding a cross-module pointer at
-    /// it — today only CustomFields, for <c>UserReference</c>/<c>EntityReference</c> values — can clear
+    /// Records that this user is being deleted, so modules holding a cross-module reference pointer at
+    /// it — such as CustomFields, for <c>UserReference</c>/<c>EntityReference</c> values — can clear
     /// that pointer. Call this IMMEDIATELY BEFORE the repository delete, in the same unit of work:
     /// <c>BaseDbContext.CaptureOutboxMessages</c> sweeps domain events into the outbox before
     /// <c>base.SaveChangesAsync</c>, so the event and the delete commit together or not at all.

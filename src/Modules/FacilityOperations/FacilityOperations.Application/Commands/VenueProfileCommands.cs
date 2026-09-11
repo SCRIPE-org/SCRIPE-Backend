@@ -43,7 +43,7 @@ public sealed record UpdateVenueProfileCommand(
     /// <c>RestrictedFieldsAuthorizationFilter</c> derives from <c>VenueProfilesController</c>.
     /// Known limitation: <see cref="Description"/> is unconditionally assigned by the handler
     /// (no <c>!= null</c> guard), so omitting it clears it rather than leaving it untouched --
-    /// same accepted trade-off already shipped on <c>UpdateAdminCommandHandler</c> and Waves 1-2.
+    /// same accepted trade-off established across update command handlers.
     /// </summary>
     public string RestrictableResource => "venueprofiles";
 }

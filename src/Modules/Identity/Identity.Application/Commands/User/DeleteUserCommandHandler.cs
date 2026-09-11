@@ -65,7 +65,7 @@ public sealed class DeleteUserCommandHandler : IRequestHandler<DeleteUserCommand
             }
         }
 
-        // Wave 4 row 4.5. Raised BEFORE Delete and inside the same unit of work: BaseDbContext sweeps
+        // Raised BEFORE Delete and inside the same unit of work: BaseDbContext sweeps
         // domain events into the outbox before base.SaveChangesAsync, so the "identity.user deleted"
         // record commits in the same transaction as the delete. Publishing after SaveChangesAsync
         // instead would leave a window where the user is gone and nothing says so, which is exactly

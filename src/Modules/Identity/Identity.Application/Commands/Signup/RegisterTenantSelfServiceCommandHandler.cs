@@ -23,7 +23,7 @@ namespace Identity.Application.Commands.Signup;
 /// <summary>
 /// Handler for RegisterTenantSelfServiceCommand.
 ///
-/// Orchestrates Phase 1 of the self-service signup saga (Identity-only transaction):
+/// Orchestrates self-service signup registration (Identity-only transaction):
 ///   1. Validate email verification token (HMAC-signed, 15-min TTL)
 ///   2. Validate subdomain (format + reserved + uniqueness)
 ///   3. Hash password (Argon2id)
@@ -33,7 +33,7 @@ namespace Identity.Application.Commands.Signup;
 ///   7. Create Admin (owner) with activated account
 ///   8a. FREE edition  → issue JWT immediately; Mode = "active"
 ///   8b. TRIAL/PAID    → create SignupSession (AwaitingPayment); Mode = "checkout"
-///       Host controller dispatches AssignEditionSelfServiceCommand (Entitlements Phase 2)
+///       Host controller dispatches AssignEditionSelfServiceCommand (Entitlements)
 ///       which creates the Stripe Checkout session and updates SignupSession.
 ///
 /// Clean Architecture note: this handler lives in Identity.Application and CANNOT
@@ -281,7 +281,7 @@ public sealed class RegisterTenantSelfServiceCommandHandler
 
                 await _adminRepository.AddAsync(superAdminUser, cancellationToken);
 
-                // Save Phase 1 (Identity entities, no permissions yet)
+                // Save initial Identity entities (tenant, admin, and roles without permissions yet)
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
             }, ct);
         }

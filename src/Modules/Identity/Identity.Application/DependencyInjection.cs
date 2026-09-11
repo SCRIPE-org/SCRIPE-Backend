@@ -28,14 +28,14 @@ public static class DependencyInjection
         // ── Entity-Type Registry (cross-module entity-type catalog) ────────────
         services.AddSingleton<IEntityTypeCatalog, IdentityEntityTypeCatalog>();
         services.AddScoped<IEntityExistenceChecker, IdentityEntityExistenceChecker>();
-        // Wave 4: makes identity.user selectable from another module's picker, and resolvable by id
+        // Makes identity.user selectable from another module's picker, and resolvable by id
         // so a stored UserReference can render a name. Scoped, same as the existence checker directly
         // above and for the same reason -- it holds a repository, which holds the per-request
         // DbContext. See IdentityUserLookupProvider for why identity.theme and identity.user-group are
         // deliberately NOT handled.
         services.AddScoped<IEntityLookupProvider, IdentityUserLookupProvider>();
-        // Wave 4.2: the same for identity.admin, as a SECOND provider rather than a second key on the
-        // one above -- Admin's TenantId is nullable where User's is not, its paged repository call
+        // Provides entity lookup for identity.admin, as a dedicated provider rather than a second key on the
+        // user provider above -- Admin's TenantId is nullable where User's is not, its paged repository call
         // deliberately ignores the ambient tenant filter where the user one does not, and the two
         // projections derive IsActive from different columns. Both are registered against the same
         // service type; EntityLookupRegistry resolves whichever declares the requested key.

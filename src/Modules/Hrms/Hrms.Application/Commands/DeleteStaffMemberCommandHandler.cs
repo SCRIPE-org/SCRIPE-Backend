@@ -47,9 +47,9 @@ public sealed class DeleteStaffMemberCommandHandler : IRequestHandler<DeleteStaf
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("staffMember"));
         }
 
-        // Wave 4 row 4.5. Raised BEFORE Delete and inside the same unit of work, so the
+        // Raised BEFORE Delete and inside the same unit of work, so the
         // "hrms.staff-member deleted" record reaches the outbox in the same transaction as the delete
-        // -- see StaffMember.RaiseDeletedEvent. This type is the primary EntityReference target, so
+        // -- see StaffMember.RaiseDeletedEvent. This type is a primary EntityReference target, so
         // this line is what keeps a custom field on another record from pointing at a staff member who
         // no longer exists.
         entity.RaiseDeletedEvent();

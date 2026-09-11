@@ -42,7 +42,7 @@ public sealed record UpdatePartyPersonCommand(
     /// FLS write-path enforcement resource key -- matches the "partypeople" key
     /// <c>RestrictedFieldsAuthorizationFilter</c> derives from the controller name. Guards
     /// <c>FirstName</c>, <c>LastName</c>, <c>DateOfBirth</c>, and <c>IsMinor</c> -- youth-data/
-    /// child-safety-adjacent fields, the highest individual sensitivity in this rollout wave.
+    /// child-safety-adjacent fields, requiring rigorous access sensitivity enforcement.
     ///
     /// <para>
     /// <c>DateOfBirth</c> is nullable and the handler assigns it unconditionally (no

@@ -7,8 +7,7 @@ namespace PartyKernel.Domain.Entities;
 /// PartyPerson entity
 /// </summary>
 /// <remarks>
-/// Wave 4 row 4.5 promoted this from <c>AuditableEntity&lt;Guid&gt;</c> to
-/// <c>AggregateRoot&lt;Guid&gt;</c> so it can raise <c>EntityDeletedEvent</c> on delete — see
+/// Extends <c>AggregateRoot&lt;Guid&gt;</c> so it can raise <c>EntityDeletedEvent</c> on delete — see
 /// <see cref="RaiseDeletedEvent"/>. <c>AggregateRoot</c> derives from <c>AuditableEntity</c>, so this
 /// is additive; it requires <c>builder.Ignore(e =&gt; e.DomainEvents)</c> in the EF configuration.
 /// </remarks>
@@ -26,8 +25,8 @@ public class PartyPerson : AggregateRoot<Guid>, ITenantAwareEntity
     public bool IsMinor { get; set; }
 
     /// <summary>
-    /// Wave 4. Records that this person is being deleted, so modules holding a cross-module pointer at
-    /// it — today only CustomFields, for <c>EntityReference</c> values — can clear that pointer. Call
+    /// Records that this person is being deleted, so modules holding a cross-module reference pointer at
+    /// it — such as CustomFields, for <c>EntityReference</c> values — can clear that pointer. Call
     /// IMMEDIATELY BEFORE the repository delete, in the same unit of work; see
     /// <c>Identity.Domain.Entities.User.RaiseDeletedEvent</c> for the ordering rationale.
     ///

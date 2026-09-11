@@ -5,7 +5,7 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Services;
 
 /// <summary>
-/// Wave 4.2. Makes Identity admins selectable from another module's picker, and resolvable by id so a
+/// Makes Identity admins selectable from another module's picker, and resolvable by id so a
 /// stored <c>EntityReference</c> to an admin can render a name.
 ///
 /// Reads through <see cref="IAdminRepository.GetPagedAsync"/> and

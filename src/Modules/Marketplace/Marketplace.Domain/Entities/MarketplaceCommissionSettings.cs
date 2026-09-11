@@ -8,7 +8,7 @@ namespace Marketplace.Domain.Entities;
 /// (see <see cref="DeveloperPayout"/>).
 ///
 /// Deliberately separate from Entitlements.PlatformCommission/ConnectPlatformSettings,
-/// which is fenced ("do NOT add new features, migrate when Finance Phase 8 is ready")
+/// which is isolated for future migration to the Finance module
 /// and governs a different business relationship entirely: SCRIPE's cut of a TENANT's
 /// own subscription revenue via Stripe Connect, not a cut of a marketplace developer's
 /// app sale. Coupling the two would silently link unrelated pricing decisions.

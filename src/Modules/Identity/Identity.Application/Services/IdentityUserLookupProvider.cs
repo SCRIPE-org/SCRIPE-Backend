@@ -21,8 +21,8 @@ namespace Identity.Application.Services;
 /// </para>
 ///
 /// <list type="bullet">
-///   <item><c>identity.admin</c> — handled by <see cref="IdentityAdminLookupProvider"/> as of Wave
-///         4.2, NOT unsupported. It lives in its own class because <c>Admin.TenantId</c> is NULLABLE
+///   <item><c>identity.admin</c> — handled separately by <see cref="IdentityAdminLookupProvider"/>.
+///         It lives in its own class because <c>Admin.TenantId</c> is nullable
 ///         and a platform super admin has none, so the platform-row question is live there and vacuous
 ///         here: <c>User.TenantId</c> is a non-nullable <c>Guid</c>, every user row belongs to exactly
 ///         one tenant, and there is no such thing as a platform-owned user. That difference also runs
@@ -33,9 +33,8 @@ namespace Identity.Application.Services;
 ///         genuinely different things to say about their scope handling. Merging them would mean one
 ///         doc comment qualifying itself per key.</item>
 ///   <item><c>identity.theme</c> — a shared marketplace catalog row with no tenant scoping at all.
-///         <see cref="IdentityEntityExistenceChecker"/>'s own comment already records that this makes
-///         it unsuitable as a reference target, and names this exact wave as the moment that becomes
-///         load-bearing. It does.</item>
+///         <see cref="IdentityEntityExistenceChecker"/> notes that global catalog visibility makes
+///         it unsuitable as a multi-tenant reference target.</item>
 ///   <item><c>identity.user-group</c> — tenant-scoped and safe, but it is not a person, and nothing
 ///         asks to point at one yet. A provider that claimed a key it had no caller for would only
 ///         stop the registry reporting the dependency as genuinely unavailable.</item>

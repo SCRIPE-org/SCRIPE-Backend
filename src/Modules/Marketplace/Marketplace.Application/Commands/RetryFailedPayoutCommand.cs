@@ -34,8 +34,7 @@ public sealed record RetryFailedPayoutCommand(
     /// FLS write-path enforcement resource key -- same "appfinancials" fallback key as
     /// <see cref="ProcessPayoutCommand"/> (both are fronted by <c>AppFinancialsController</c>,
     /// which carries no explicit <c>[Resource]</c> attribute); this is this command's own,
-    /// distinct <see cref="IHasRestrictableFields"/> implementation, not a shared/forked one. See
-    /// <c>SCRIPE_FieldLevelSecurity_Tier2_Rollout_Plan_2026-08-27.md</c> Wave 4.
+    /// distinct <see cref="IHasRestrictableFields"/> implementation for field-level security enforcement.
     /// </summary>
     public string RestrictableResource => "appfinancials";
 

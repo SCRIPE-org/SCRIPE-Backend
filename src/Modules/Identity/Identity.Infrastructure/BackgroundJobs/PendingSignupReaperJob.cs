@@ -71,7 +71,7 @@ public class PendingSignupReaperJob(
         }
 
         // ── 2. Orphan Pending sessions (no Stripe session created within OrphanTtlHours) ──
-        // These are sessions where Phase 1 completed but Phase 2 (Stripe session creation) failed.
+        // These are sessions where initial tenant creation completed but payment session creation failed or timed out.
         var orphans = (await sessions.GetStaleByStatusAsync(
                 SignupSessionStatus.Pending, orphanCutoff, ct))
             .Where(s => string.IsNullOrEmpty(s.ActiveCheckoutSessionId))
