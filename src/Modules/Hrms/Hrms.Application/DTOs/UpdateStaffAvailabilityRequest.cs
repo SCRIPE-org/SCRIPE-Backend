@@ -26,4 +26,9 @@ public sealed class UpdateStaffAvailabilityRequest
 
     public bool IsAvailable { get; set; }
 
+
+    /// <summary>
+    /// Concurrency token for optimistic concurrency control.
+    /// </summary>
+    public byte[]? RowVersion { get; set; }
 }

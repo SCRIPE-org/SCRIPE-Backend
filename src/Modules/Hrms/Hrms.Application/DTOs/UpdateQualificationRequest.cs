@@ -25,4 +25,9 @@ public sealed class UpdateQualificationRequest
 
     public DateTime? AwardedOn { get; set; }
 
+
+    /// <summary>
+    /// Concurrency token for optimistic concurrency control.
+    /// </summary>
+    public byte[]? RowVersion { get; set; }
 }

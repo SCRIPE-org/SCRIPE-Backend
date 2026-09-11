@@ -27,6 +27,10 @@ public sealed record UpdatePartyOrganizationCommand(
     string? TaxId
 ) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
 {
+    /// <summary>
+    /// Concurrency token for optimistic concurrency control.
+    /// </summary>
+    public byte[]? RowVersion { get; set; }
     public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["PartyOrganizations:"];
 

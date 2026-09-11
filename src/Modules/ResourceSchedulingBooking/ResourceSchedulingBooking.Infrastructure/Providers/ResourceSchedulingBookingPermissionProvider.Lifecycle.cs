@@ -2,7 +2,7 @@ using Core.Application.Abstractions.Seeding;
 
 namespace ResourceSchedulingBooking.Infrastructure.Providers;
 
-public sealed partial class ResourceSchedulingBookingPermissionProvider
+public sealed partial class ResourceSchedulingBookingPermissionProvider : IModulePermissionProvider
 {
     /// <summary>
     /// Retrieves permission definitions governing the reservation booking lifecycle and operational resource blockages.

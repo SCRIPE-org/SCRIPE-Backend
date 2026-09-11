@@ -2,7 +2,7 @@ using Core.Application.Abstractions.Seeding;
 
 namespace PartyKernel.Infrastructure.Providers;
 
-public sealed partial class PartyKernelPermissionProvider
+public sealed partial class PartyKernelPermissionProvider : IModulePermissionProvider
 {
     /// <summary>
     /// Retrieves permission definitions governing party roles, relationships, contact channels, and identity merge candidates.

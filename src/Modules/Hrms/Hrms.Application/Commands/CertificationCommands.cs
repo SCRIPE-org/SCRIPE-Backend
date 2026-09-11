@@ -31,6 +31,10 @@ public sealed record UpdateCertificationCommand(
     DateTime? ExpiresOn
 ) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
 {
+    /// <summary>
+    /// Concurrency token for optimistic concurrency control.
+    /// </summary>
+    public byte[]? RowVersion { get; set; }
     public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["Certifications:"];
 

@@ -29,6 +29,10 @@ public sealed record UpdatePartyCommand(
     Guid? LinkedUserId
 ) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
 {
+    /// <summary>
+    /// Concurrency token for optimistic concurrency control.
+    /// </summary>
+    public byte[]? RowVersion { get; set; }
     public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["Parties:"];
 

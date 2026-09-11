@@ -16,4 +16,10 @@ public sealed record UpdateFacilityResourceProfileRequest(
     int SetupBufferMinutes,
     int CleanupBufferMinutes,
     IReadOnlyList<UsageTypeInput>? UsageTypes
-);
+)
+{
+    /// <summary>
+    /// Concurrency token for optimistic concurrency control.
+    /// </summary>
+    public byte[]? RowVersion { get; set; }
+}

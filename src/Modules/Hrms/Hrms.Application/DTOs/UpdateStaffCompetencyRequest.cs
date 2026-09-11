@@ -21,4 +21,9 @@ public sealed class UpdateStaffCompetencyRequest
 
     public string Level { get; set; } = null!;
 
+
+    /// <summary>
+    /// Concurrency token for optimistic concurrency control.
+    /// </summary>
+    public byte[]? RowVersion { get; set; }
 }

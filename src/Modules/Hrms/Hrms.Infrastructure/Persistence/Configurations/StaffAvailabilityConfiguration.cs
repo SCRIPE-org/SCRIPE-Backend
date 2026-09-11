@@ -14,13 +14,16 @@ public class StaffAvailabilityConfiguration : IEntityTypeConfiguration<StaffAvai
         builder.HasIndex(e => e.TenantId);
 
         builder.Property(e => e.StaffMemberId)
-            .IsRequired();
+            .IsRequired()
+            .HasMaxLength(100);
         builder.Property(e => e.DayOfWeek)
             .IsRequired();
         builder.Property(e => e.StartTime)
-            .IsRequired();
+            .IsRequired()
+            .HasMaxLength(10);
         builder.Property(e => e.EndTime)
-            .IsRequired();
+            .IsRequired()
+            .HasMaxLength(10);
 
     }
 }

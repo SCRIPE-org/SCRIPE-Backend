@@ -35,4 +35,9 @@ public sealed class UpdateStaffMemberRequest
 
     public bool IsActive { get; set; }
 
+
+    /// <summary>
+    /// Concurrency token for optimistic concurrency control.
+    /// </summary>
+    public byte[]? RowVersion { get; set; }
 }

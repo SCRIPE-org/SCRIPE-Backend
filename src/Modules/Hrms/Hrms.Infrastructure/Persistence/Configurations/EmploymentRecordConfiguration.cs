@@ -14,9 +14,11 @@ public class EmploymentRecordConfiguration : IEntityTypeConfiguration<Employment
         builder.HasIndex(e => e.TenantId);
 
         builder.Property(e => e.StaffMemberId)
-            .IsRequired();
+            .IsRequired()
+            .HasMaxLength(100);
         builder.Property(e => e.EmploymentType)
-            .IsRequired();
+            .IsRequired()
+            .HasMaxLength(50);
         builder.Property(e => e.StartDate)
             .IsRequired();
 

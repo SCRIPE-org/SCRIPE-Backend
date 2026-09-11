@@ -47,6 +47,10 @@ public sealed record UpdateFacilityResourceProfileCommand(
     IReadOnlyList<UsageTypeInput> UsageTypes
 ) : ICommand, IRequireFeature, IInvalidatesCache, IHasRestrictableFields
 {
+    /// <summary>
+    /// Concurrency token for optimistic concurrency control.
+    /// </summary>
+    public byte[]? RowVersion { get; set; }
     public string RequiredFeatureName => "Venue.Enabled";
     public string[] CachePrefixesToInvalidate => ["FacilityResourceProfiles:"];
 

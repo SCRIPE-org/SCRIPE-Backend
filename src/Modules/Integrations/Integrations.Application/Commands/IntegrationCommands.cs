@@ -26,6 +26,10 @@ string? Description,
 bool IsActive
 ) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
 {
+    /// <summary>
+    /// Concurrency token for optimistic concurrency control.
+    /// </summary>
+    public byte[]? RowVersion { get; set; }
     public string RequiredFeatureName => "Integrations.Enabled";
     public string[] CachePrefixesToInvalidate => ["Integrations:"];
 

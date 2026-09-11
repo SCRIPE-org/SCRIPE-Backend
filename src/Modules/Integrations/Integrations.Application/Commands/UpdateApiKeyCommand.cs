@@ -1,12 +1,16 @@
 using AstraFlow.Mediator;
-using Core.Application.Common;
 using Core.Application.Abstractions;
+using Core.Application.Caching;
+using Core.Application.Common;
 using Core.Domain.Abstractions;
 using Integrations.Application.Abstractions;
 using Integrations.Domain.Entities;
 
 namespace Integrations.Application.Commands;
 
+/// <summary>
+/// Command to update an API key configuration and metadata.
+/// </summary>
 public record UpdateApiKeyCommand(
     string KeyId,
     Guid TenantId,
@@ -21,9 +25,18 @@ public record UpdateApiKeyCommand(
     string? IpWhitelist,
     string ChangedByUserId,
     string ChangedByUserName
-) : ICommand, IRequireFeature, IHasRestrictableFields
+) : ICommand, IRequireFeature, IHasRestrictableFields, IInvalidatesCache
 {
+    /// <summary>
+    /// Concurrency token for optimistic concurrency control.
+    /// </summary>
+    public byte[]? RowVersion { get; set; }
     public string RequiredFeatureName => "Integrations.Enabled";
+
+    /// <summary>
+    /// Cache prefixes invalidated after updating an API key.
+    /// </summary>
+    public string[] CachePrefixesToInvalidate => ["ApiKey:"];
 
     /// <summary>
     /// FLS write-path enforcement resource key -- matches the "integrations" key

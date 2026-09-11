@@ -2,7 +2,7 @@ using Core.Application.Abstractions.Seeding;
 
 namespace Hrms.Infrastructure.Providers;
 
-public sealed partial class HrmsPermissionProvider
+public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
 {
     /// <summary>
     /// Retrieves permission definitions governing staff professional competencies, qualifications, credentials, and scheduling availability.
