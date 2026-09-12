@@ -117,7 +117,9 @@ public sealed class CreateBookingDraftCommandHandler : IRequestHandler<CreateBoo
             Id = Guid.NewGuid(),
             TenantId = tenantId.Value,
             ReservationNumber = reservationNumber,
-            Status = ReservationStatus.Draft,
+            // Status is not set here: T01 is the creation of the state, not a transition into it,
+            // and Reservation defaults to Draft. Restating it would need a public setter, which is
+            // exactly what VEN-05 removes — the T01 history row below still records the arrival.
             ResourceId = resourceId.Value,
             RequestedStartUtc = startUtc,
             RequestedEndUtc = endUtc,

@@ -9,6 +9,14 @@ using Entity = Entities.CapacityLedgerEntry;
 public interface ICapacityLedgerEntryRepository : IRepository<Entity, Guid>
 {
     /// <summary>
+    /// The positive <see cref="CapacityLedgerEntryReason.HoldCreated"/> entries that established a
+    /// reservation's allocation. Request-scoped lifecycle commands use this ambient-tenant-filtered
+    /// read as the authoritative list of bucket deltas to reverse on terminal operational actions.
+    /// </summary>
+    Task<IReadOnlyList<Entity>> GetAllocationEntriesByReservationIdAsync(
+        Guid reservationId, CancellationToken ct = default);
+
+    /// <summary>
     /// The <see cref="CapacityLedgerEntryReason.HoldCreated"/> entries a specific
     /// <see cref="Entities.BookingHold"/> wrote at acquisition time — the authoritative record of
     /// exactly which <c>(ResourceId, BucketStartUtc, DeltaQuantity)</c> triples the hold-expiry job

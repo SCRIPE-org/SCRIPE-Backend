@@ -14,6 +14,15 @@ public class ResourceCapacityBucketRepository : Repository<Entity, Guid>, IResou
     public ResourceCapacityBucketRepository(ResourceSchedulingBookingDbContext context)
         : base(context) { }
 
+    public async Task<Entity?> GetExistingAsync(
+        Guid tenantId, Guid resourceId, DateTime bucketStartUtc, CancellationToken ct = default) =>
+        await AsNoTracking().FirstOrDefaultAsync(
+            b =>
+                b.TenantId == tenantId &&
+                b.ResourceId == resourceId &&
+                b.BucketStartUtc == bucketStartUtc,
+            ct);
+
     public async Task<Entity> GetOrCreateAsync(
         Guid tenantId, Guid resourceId, DateTime bucketStartUtc, CancellationToken ct = default)
     {

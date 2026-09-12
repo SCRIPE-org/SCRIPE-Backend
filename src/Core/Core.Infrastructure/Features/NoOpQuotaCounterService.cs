@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 
 namespace Core.Infrastructure.Features;
 
@@ -38,6 +38,17 @@ public class NoOpQuotaCounterService : IQuotaCounterService
         string resourceType,
         CancellationToken ct = default
     ) => Task.CompletedTask;
+
+    /// <summary>No quota regime is deployed, so there is nothing to reconcile. False, not true:
+    /// nothing was applied, and a caller logging its sweep results should not be told otherwise.</summary>
+    public Task<bool> ReconcileAsync(
+        Guid tenantId,
+        string resourceType,
+        int used,
+        int reserved,
+        DateTime periodStartUtc,
+        CancellationToken ct = default
+    ) => Task.FromResult(false);
 
     public Task<QuotaPoolStatus?> GetPoolStatusAsync(
         Guid tenantId,

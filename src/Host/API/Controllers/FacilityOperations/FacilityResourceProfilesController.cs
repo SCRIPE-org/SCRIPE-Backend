@@ -40,12 +40,13 @@ public class FacilityResourceProfilesController : ControllerBase
           [FromQuery] int page = 1,
           [FromQuery] int pageSize = 20,
           [FromQuery] string? search = null,
+          [FromQuery] string? facilityId = null,
           CancellationToken ct = default)
     {
         // P5.3: Cap pageSize to prevent abuse
         pageSize = Math.Min(pageSize, 100);
 
-        var query = new GetFacilityResourceProfilesQuery(page, pageSize, search);
+        var query = new GetFacilityResourceProfilesQuery(page, pageSize, search, facilityId);
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);

@@ -68,35 +68,64 @@ public sealed class RequestBookingCommandHandler : IRequestHandler<RequestBookin
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("reservation"));
         }
 
-        if (reservation.Status != ReservationStatus.Draft)
+        // VEN-05: ask the lifecycle matrix rather than hardcoding "must be Draft". Equivalent today
+        // — Draft is the only state with an edge to Requested — but it stays correct on its own if
+        // D-01 ever grants another state that edge, instead of silently disagreeing with the matrix.
+        if (!reservation.CanTransitionTo(ReservationStatus.Requested))
         {
             return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.notInDraft"]);
         }
 
-        var bookingRequest = new BookingRequest
+        var fromStatus = reservation.Status;
+
+        await _unitOfWork.BeginTransactionAsync(ct);
+        try
         {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId.Value,
-            ReservationId = reservation.Id,
-        };
-        await _bookingRequestRepository.AddAsync(bookingRequest, ct);
+            // VEN-05B linearization point. The earlier domain check establishes that the edge is
+            // legal; the status predicate establishes that this request, rather than a concurrent
+            // lifecycle command, won the right to persist it.
+            var transitioned = await _reservationRepository.TryTransitionStatusAsync(
+                reservation.Id, fromStatus, ReservationStatus.Requested, ct);
 
-        reservation.Status = ReservationStatus.Requested;
+            if (transitioned == 0)
+            {
+                await _unitOfWork.RollbackTransactionAsync(ct);
+                return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.notInDraft"]);
+            }
 
-        await _historyRepository.AddAsync(new BookingStatusHistory
+            // ExecuteUpdate bypasses the change tracker. Keep the live aggregate aligned through
+            // the same domain lifecycle authority used by every other transition.
+            reservation.TransitionTo(ReservationStatus.Requested);
+
+            var bookingRequest = new BookingRequest
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId.Value,
+                ReservationId = reservation.Id,
+            };
+            await _bookingRequestRepository.AddAsync(bookingRequest, ct);
+
+            await _historyRepository.AddAsync(new BookingStatusHistory
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId.Value,
+                ReservationId = reservation.Id,
+                FromStatus = fromStatus,
+                ToStatus = ReservationStatus.Requested,
+                TransitionCode = "T02",
+                ActorId = _currentUser.Id,
+                CorrelationId = Guid.NewGuid(),
+            }, ct);
+
+            // Flushes the request, T02 history and tracked aggregate state atomically with the CAS.
+            await _unitOfWork.CommitTransactionAsync(ct);
+
+            return _idEncryption.Encrypt(bookingRequest.Id);
+        }
+        catch
         {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId.Value,
-            ReservationId = reservation.Id,
-            FromStatus = ReservationStatus.Draft,
-            ToStatus = ReservationStatus.Requested,
-            TransitionCode = "T02",
-            ActorId = _currentUser.Id,
-            CorrelationId = Guid.NewGuid(),
-        }, ct);
-
-        await _unitOfWork.SaveChangesAsync(ct);
-
-        return _idEncryption.Encrypt(bookingRequest.Id);
+            await _unitOfWork.RollbackTransactionAsync(ct);
+            throw;
+        }
     }
 }

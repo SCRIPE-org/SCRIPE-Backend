@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 
 namespace Entitlements.Domain.Entities;
 
@@ -45,4 +45,24 @@ public class QuotaCounter : AuditableEntity<Guid>
     /// -1 = unlimited.
     /// </summary>
     public int PoolMax { get; set; } = -1;
+
+    /// <summary>
+    /// VEN-11B.1. Start of the usage period <see cref="Used"/> currently counts, as a UTC calendar
+    /// month boundary — the half-open window is <c>[UsagePeriodStartUtc, next month start)</c>.
+    ///
+    /// This is what makes the monthly reset a property of the data rather than of a job firing on
+    /// time. Without it, <see cref="Used"/> carries no indication of which month it belongs to, so a
+    /// missed reset run leaves last month's total in place and — if that total sat at
+    /// <see cref="Max"/> — silently locks the tenant out of booking for the whole of the next month.
+    /// With it, a reader or a reconciliation sweep can see the anchor is stale and treat the count
+    /// as belonging to a period that has ended.
+    ///
+    /// Nullable because every row predating this column has one: null means "never reconciled",
+    /// which the first sweep repairs by adopting the current period. It is not a defect state.
+    ///
+    /// Only meaningful for counters whose quota is periodic. The Identity resource types
+    /// (admin/role/subtenant/usergroup) are standing counts of things that exist, not per-period
+    /// tallies, so their anchor stays null and nothing resets them.
+    /// </summary>
+    public DateTime? UsagePeriodStartUtc { get; set; }
 }

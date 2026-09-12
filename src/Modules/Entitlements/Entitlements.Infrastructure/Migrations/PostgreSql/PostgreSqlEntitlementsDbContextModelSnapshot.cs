@@ -3462,6 +3462,10 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
 
+                    b.Property<DateTime?>("UsagePeriodStartUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("usage_period_start_utc");
+
                     b.Property<int>("Used")
                         .HasColumnType("integer")
                         .HasColumnName("used");
@@ -3479,7 +3483,12 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("PoolRootTenantId", "ResourceType", "IsDeleted");
 
-                    b.ToTable("quota_counters");
+                    b.ToTable("quota_counters", t =>
+                        {
+                            t.HasCheckConstraint("CK_QuotaCounters_Reserved_NonNegative", "\"reserved\" >= 0");
+
+                            t.HasCheckConstraint("CK_QuotaCounters_Used_NonNegative", "\"used\" >= 0");
+                        });
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.RecommendationRule", b =>

@@ -21,7 +21,13 @@ public class Reservation : AuditableEntity<Guid>, ITenantAwareEntity
     /// <summary>Operator/customer-facing human-readable identifier. Unique per tenant.</summary>
     public string ReservationNumber { get; set; } = null!;
 
-    public ReservationStatus Status { get; set; } = ReservationStatus.Draft;
+    /// <summary>
+    /// The lifecycle state. Settable only through <see cref="TransitionTo"/> (VEN-05) — the private
+    /// setter is what makes the guard unavoidable rather than merely available. EF Core materialises
+    /// the column through it by convention, and the CAS UPDATEs in <c>ReservationRepository</c> reach
+    /// the column through SQL rather than this property, so neither needs it public.
+    /// </summary>
+    public ReservationStatus Status { get; private set; } = ReservationStatus.Draft;
 
     /// <summary>Same-module reference to the resource being booked (ordinary FK, no navigation back).</summary>
     public Guid ResourceId { get; set; }
@@ -53,4 +59,57 @@ public class Reservation : AuditableEntity<Guid>, ITenantAwareEntity
     /// binds one.
     /// </summary>
     public Guid? PriceSnapshotId { get; set; }
+
+    /// <summary>True when no transition leads out of the current <see cref="Status"/>.</summary>
+    public bool IsTerminal => ReservationLifecycle.IsTerminal(Status);
+
+    /// <summary>
+    /// Whether moving to <paramref name="to"/> is legal from the current <see cref="Status"/>.
+    /// Pure — call this to decide, then <see cref="TransitionTo"/> to act.
+    ///
+    /// Command handlers branch on this rather than catching the exception from
+    /// <see cref="TransitionTo"/>, because they must return a localised <c>Result</c> failure and this
+    /// module's domain layer cannot see <c>Result</c>/<c>Error</c> (they live in Core.Application,
+    /// which Domain does not — and must not — reference). So the split is deliberate: the domain owns
+    /// the rule, the handler owns how the rule is reported to a caller.
+    /// </summary>
+    public bool CanTransitionTo(ReservationStatus to) => ReservationLifecycle.IsAllowed(Status, to);
+
+    /// <summary>
+    /// Applies a lifecycle transition, or throws when <paramref name="to"/> is not reachable from the
+    /// current <see cref="Status"/> per Decision Register D-01.
+    ///
+    /// Throwing rather than returning a failure is intentional: a caller that reaches this without
+    /// first consulting <see cref="CanTransitionTo"/> has a logic defect, not a user-input problem,
+    /// and the alternative — a bool nobody is forced to read — is what let the pre-VEN-05 handlers
+    /// mutate <see cref="Status"/> unchecked in the first place. Handlers that can fail legitimately
+    /// (a concurrent command moved the row) check first and return their own localised error.
+    ///
+    /// This is the in-memory guard only. It decides whether an edge is legal; it does not decide who
+    /// wins when two commands race for the same edge. That remains
+    /// <c>IReservationRepository.TryTransitionStatusAsync</c>'s compare-and-swap, which this
+    /// deliberately does not replace — legality is a domain question, and atomicity is a persistence
+    /// one. Both are required: the CAS alone would happily apply an illegal edge, and this alone
+    /// would let two racing callers both pass.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The transition is not permitted by the lifecycle matrix.</exception>
+    public void TransitionTo(ReservationStatus to)
+    {
+        if (!CanTransitionTo(to))
+        {
+            // Names both states: this surfaces in an operator-facing log, where "invalid transition"
+            // alone costs a debugging session to turn back into the two states involved.
+            throw new InvalidOperationException(
+                $"Reservation {Id} cannot transition from {Status} to {to}. " +
+                $"Allowed from {Status}: {FormatAllowed()}.");
+        }
+
+        Status = to;
+    }
+
+    private string FormatAllowed()
+    {
+        var allowed = ReservationLifecycle.AllowedFrom(Status);
+        return allowed.Count == 0 ? "none (terminal state)" : string.Join(", ", allowed);
+    }
 }

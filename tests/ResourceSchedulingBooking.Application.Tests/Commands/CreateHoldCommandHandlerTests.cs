@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Primitives;
@@ -25,7 +25,10 @@ namespace ResourceSchedulingBooking.Application.Tests.Commands;
 public sealed class CreateHoldCommandHandlerTests
 {
     private const string OperationName = "ResourceSchedulingBooking.CreateHold";
-    private const string QuotaResourceType = "Venue.MaxReservationsPerMonth";
+    // VEN-01B: the shared constant, so this stub cannot drift from what the handler actually
+    // reserves against. When it did drift, every quota-dependent test here failed at once — which is
+    // the intended behaviour, since a silent drift in production means the quota is never enforced.
+    private const string QuotaResourceType = QuotaResourceTypes.Reservation;
 
     private readonly IReservationRepository _reservationRepository = Substitute.For<IReservationRepository>();
     private readonly IBookingRequestRepository _bookingRequestRepository = Substitute.For<IBookingRequestRepository>();
@@ -65,6 +68,12 @@ public sealed class CreateHoldCommandHandlerTests
         _reservationRepository.GetByIdAsync(_reservationId, Arg.Any<CancellationToken>())
             .Returns(RequestedReservation());
 
+        // Default: this command wins the VEN-05 guarded transition. Tests that model losing the
+        // race override this explicitly.
+        _reservationRepository.TryTransitionStatusAsync(
+                _reservationId, Arg.Any<ReservationStatus>(), ReservationStatus.Held, Arg.Any<CancellationToken>())
+            .Returns(1);
+
         _resourceRepository.GetByIdAsync(_resourceId, Arg.Any<CancellationToken>())
             .Returns(new SchedulableResource
             {
@@ -98,17 +107,25 @@ public sealed class CreateHoldCommandHandlerTests
 
     private static DateTime Utc(int hour, int minute) => new(2026, 1, 1, hour, minute, 0, DateTimeKind.Utc);
 
-    private Reservation RequestedReservation() => new()
+    // VEN-05: Status has no public setter, so these walk the lifecycle instead of assigning a state.
+    // A reservation starts in Draft (T01), which is exactly what the walk-in fast-path tests want.
+    private Reservation DraftReservation() => new()
     {
         Id = _reservationId,
         TenantId = _tenantId,
-        Status = ReservationStatus.Requested,
         ResourceId = _resourceId,
         RequestedStartUtc = Utc(9, 0),
         RequestedEndUtc = Utc(10, 0),
         Quantity = 1,
         ReservationNumber = "RES-20260101-ABC123",
     };
+
+    private Reservation RequestedReservation()
+    {
+        var reservation = DraftReservation();
+        reservation.TransitionTo(ReservationStatus.Requested); // T02
+        return reservation;
+    }
 
     private static CreateHoldCommand Command() => new("encrypted-reservation-id", IdemKey);
 
@@ -178,7 +195,7 @@ public sealed class CreateHoldCommandHandlerTests
     public async Task Handle_ShouldReturnConflict_WhenReservationIsNotEligibleForHold()
     {
         var reservation = RequestedReservation();
-        reservation.Status = ReservationStatus.Held;
+        reservation.TransitionTo(ReservationStatus.Held); // T03 — already holding capacity
         _reservationRepository.GetByIdAsync(_reservationId, Arg.Any<CancellationToken>()).Returns(reservation);
 
         var result = await _handler.Handle(Command(), CancellationToken.None);
@@ -345,8 +362,7 @@ public sealed class CreateHoldCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldUseT04_AndLeaveBookingRequestIdNull_WhenReservationWasDraft()
     {
-        var reservation = RequestedReservation();
-        reservation.Status = ReservationStatus.Draft;
+        var reservation = DraftReservation();
         _reservationRepository.GetByIdAsync(_reservationId, Arg.Any<CancellationToken>()).Returns(reservation);
 
         BookingHold? capturedHold = null;
@@ -374,5 +390,82 @@ public sealed class CreateHoldCommandHandlerTests
         await act.Should().ThrowAsync<InvalidOperationException>();
         await _unitOfWork.Received(1).RollbackTransactionAsync(Arg.Any<CancellationToken>());
         await _quotaCounterService.Received(1).ReleaseReservationAsync(_tenantId, QuotaResourceType, Arg.Any<CancellationToken>());
+    }
+
+    // ── VEN-05 regression suite ────────────────────────────────────────────
+    //
+    // The defect: eligibility was checked by reading `reservation.Status` in memory, and the new
+    // status was later applied as a plain assignment. Nothing interlocked the two. Two concurrent
+    // CreateHoldCommands for the same reservation therefore both observed `Requested`, both passed
+    // the check, and both wrote `Held` — two active holds against one reservation, each with its
+    // own capacity allocation and its own quota slot.
+    //
+    // The fix makes the transition itself the linearization point: an UPDATE whose WHERE clause
+    // still names the expected `from` status, so exactly one concurrent command can affect a row.
+
+    /// <summary>
+    /// The losing side of that race: the guarded transition affects zero rows because a concurrent
+    /// command already moved the reservation out of `Requested`. Nothing may be written, the
+    /// capacity transaction must roll back, and the quota slot must go back to the pool.
+    /// </summary>
+    [Fact]
+    public async Task Handle_ShouldRollBackAndReleaseQuota_WhenAConcurrentCommandWinsTheStatusTransition()
+    {
+        _reservationRepository.TryTransitionStatusAsync(
+                _reservationId, ReservationStatus.Requested, ReservationStatus.Held, Arg.Any<CancellationToken>())
+            .Returns(0); // lost the race
+
+        var result = await _handler.Handle(Command(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse("the reservation was already taken by a concurrent hold");
+        result.Error.Code.Should().Be(ErrorCodes.OperationConflict);
+
+        await _unitOfWork.Received(1).RollbackTransactionAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().CommitTransactionAsync(Arg.Any<CancellationToken>());
+        await _quotaCounterService.Received(1).ReleaseReservationAsync(
+            _tenantId, QuotaResourceType, Arg.Any<CancellationToken>());
+
+        // The transition is attempted before any of the write-side state is built up, so a lost
+        // race discards nothing and cannot leave a half-formed hold behind.
+        await _bookingHoldRepository.DidNotReceive().AddAsync(Arg.Any<BookingHold>(), Arg.Any<CancellationToken>());
+        await _ledgerRepository.DidNotReceive().AddAsync(Arg.Any<CapacityLedgerEntry>(), Arg.Any<CancellationToken>());
+        await _historyRepository.DidNotReceive().AddAsync(Arg.Any<BookingStatusHistory>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>
+    /// The winning side, and the test that keeps this suite honest: the handler must reach `Held`
+    /// through the guarded transition, not through a bare assignment. Without this assertion the
+    /// defect could be reintroduced while every other test still passed.
+    /// </summary>
+    [Fact]
+    public async Task Handle_ShouldReachHeldThroughTheGuardedTransition_FromRequested()
+    {
+        var result = await _handler.Handle(Command(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        await _reservationRepository.Received(1).TryTransitionStatusAsync(
+            _reservationId, ReservationStatus.Requested, ReservationStatus.Held, Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).CommitTransactionAsync(Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>T04's walk-in fast path guards the transition it actually makes — Draft, not Requested.</summary>
+    [Fact]
+    public async Task Handle_ShouldGuardTheDraftTransition_OnTheWalkInFastPath()
+    {
+        var draft = DraftReservation();
+        _reservationRepository.GetByIdAsync(_reservationId, Arg.Any<CancellationToken>()).Returns(draft);
+        _reservationRepository.TryTransitionStatusAsync(
+                _reservationId, ReservationStatus.Draft, ReservationStatus.Held, Arg.Any<CancellationToken>())
+            .Returns(1);
+
+        var result = await _handler.Handle(Command(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        await _reservationRepository.Received(1).TryTransitionStatusAsync(
+            _reservationId, ReservationStatus.Draft, ReservationStatus.Held, Arg.Any<CancellationToken>());
+        // A Draft reservation must never be guarded against Requested — that would let a walk-in
+        // hold overwrite a reservation someone else had already moved to Requested.
+        await _reservationRepository.DidNotReceive().TryTransitionStatusAsync(
+            _reservationId, ReservationStatus.Requested, Arg.Any<ReservationStatus>(), Arg.Any<CancellationToken>());
     }
 }

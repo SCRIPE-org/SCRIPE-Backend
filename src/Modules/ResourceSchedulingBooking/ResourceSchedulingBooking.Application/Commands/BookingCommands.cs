@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 
@@ -60,4 +60,109 @@ public sealed record CreateHoldCommand(
 {
     public string RequiredFeatureName => "Venue.Enabled";
     public string[] CachePrefixesToInvalidate => ["Reservations:", "BookingHolds:"];
+}
+
+/// <summary>Result of a successful <see cref="ConfirmReservationCommand"/>.</summary>
+public sealed record ConfirmReservationResult(string ReservationId, string BookingHoldId);
+
+/// <summary>
+/// T06 — converts a held booking into a confirmed one. Two compare-and-swaps inside one RSB
+/// transaction: the <c>BookingHold</c> moves <c>Active → Converted</c> (the linearization point,
+/// D-24, and what stops the expiry job from later releasing a live booking's capacity), then the
+/// <c>Reservation</c> moves <c>Held → Confirmed</c>. Writes a zero-delta <c>HoldConverted</c> ledger
+/// entry and a <c>T06</c> status-history row.
+///
+/// Capacity does not move: the allocation committed at hold time simply stops being hold-backed.
+/// The quota slot does move — <c>Reserved── / Used++</c> — but only after the transaction commits,
+/// because that call has no inverse (see the handler).
+///
+/// Idempotent on <paramref name="IdempotencyKey"/> (D-09): a duplicate key returns the original
+/// result without reconfirming or double-counting the quota. Valid from <c>Held</c> only; the
+/// lifecycle also permits <c>PendingApproval → Confirmed</c>, but that is T05's approval command.
+///
+/// Does NOT bind a price snapshot (D-19/D-23): <c>CatalogPricing</c> has no application layer and
+/// no <c>PriceSnapshot</c> entity yet, so <c>Reservation.PriceSnapshotId</c> is left null for the
+/// VEN-08 work package to fill in additively.
+/// </summary>
+public sealed record ConfirmReservationCommand(
+    string ReservationId,
+    string IdempotencyKey
+) : ICommand<ConfirmReservationResult>, IRequireFeature, IInvalidatesCache
+{
+    public string RequiredFeatureName => "Venue.Enabled";
+    public string[] CachePrefixesToInvalidate => ["Reservations:", "BookingHolds:"];
+}
+
+/// <summary>
+/// Result shared by the narrow live-operation lifecycle actions. Both fields are deliberately
+/// transport-safe: the reservation id remains encrypted and <paramref name="Status"/> is the
+/// canonical <see cref="ResourceSchedulingBooking.Domain.Entities.ReservationStatus"/> name.
+/// </summary>
+public sealed record ReservationLifecycleActionResult(string ReservationId, string Status);
+
+/// <summary>
+/// T09 — atomically transitions a Confirmed reservation to CheckedIn. The command is independently
+/// idempotent from every other lifecycle action and retains the allocation while the reservation is
+/// in progress.
+/// </summary>
+public sealed record CheckInReservationCommand(
+    string ReservationId,
+    string IdempotencyKey
+) : ICommand<ReservationLifecycleActionResult>, IRequireFeature, IInvalidatesCache
+{
+    public string RequiredFeatureName => "Venue.Enabled";
+    public string[] CachePrefixesToInvalidate => ["Reservations:"];
+}
+
+/// <summary>
+/// T10 — atomically transitions a CheckedIn reservation to Completed and returns its capacity.
+/// </summary>
+public sealed record CompleteReservationCommand(
+    string ReservationId,
+    string IdempotencyKey
+) : ICommand<ReservationLifecycleActionResult>, IRequireFeature, IInvalidatesCache
+{
+    public string RequiredFeatureName => "Venue.Enabled";
+    public string[] CachePrefixesToInvalidate => ["Reservations:"];
+}
+
+/// <summary>
+/// T12 — atomically transitions a Confirmed reservation to NoShow and returns its capacity. A
+/// bounded, non-blank operator reason is mandatory and is persisted on the T12 status-history row.
+/// </summary>
+public sealed record MarkReservationNoShowCommand(
+    string ReservationId,
+    string IdempotencyKey,
+    string Reason
+) : ICommand<ReservationLifecycleActionResult>, IRequireFeature, IInvalidatesCache
+{
+    public string RequiredFeatureName => "Venue.Enabled";
+    public string[] CachePrefixesToInvalidate => ["Reservations:"];
+}
+
+/// <summary>T13 ordinary pre-arrival cancellation. CheckedIn cancellation remains separately
+/// authorized T17 and is intentionally not represented by this command.</summary>
+public sealed record CancelReservationCommand(string ReservationId, string IdempotencyKey, string Reason)
+    : ICommand<ReservationLifecycleActionResult>, IRequireFeature, IInvalidatesCache
+{
+    public string RequiredFeatureName => "Venue.Enabled";
+    public string[] CachePrefixesToInvalidate => ["Reservations:", "BookingHolds:"];
+}
+
+/// <summary>T14 Confirmed -> Confirmed interval mutation after an atomic capacity transfer.</summary>
+public sealed record RescheduleReservationCommand(
+    string ReservationId, string ResourceId, DateTime RequestedStartUtc, DateTime RequestedEndUtc, string IdempotencyKey)
+    : ICommand<ReservationLifecycleActionResult>, IRequireFeature, IInvalidatesCache
+{
+    public string RequiredFeatureName => "Venue.Enabled";
+    public string[] CachePrefixesToInvalidate => ["Reservations:"];
+}
+
+/// <summary>T15 Confirmed -> Confirmed resource mutation after an atomic capacity transfer.</summary>
+public sealed record ChangeReservationResourceCommand(
+    string ReservationId, string TargetResourceId, DateTime RequestedStartUtc, DateTime RequestedEndUtc, string IdempotencyKey)
+    : ICommand<ReservationLifecycleActionResult>, IRequireFeature, IInvalidatesCache
+{
+    public string RequiredFeatureName => "Venue.Enabled";
+    public string[] CachePrefixesToInvalidate => ["Reservations:"];
 }

@@ -34,6 +34,20 @@ public sealed record DefineAvailabilityCommand(
     public string[] CachePrefixesToInvalidate => ["AvailabilityCalendars:"];
 }
 
+/// <summary>Atomically replaces an existing calendar's complete recurring pattern.</summary>
+public sealed record ReplaceAvailabilityCalendarCommand(
+    string CalendarId,
+    string TimeZoneId,
+    DateTime EffectiveFrom,
+    DateTime? EffectiveTo,
+    IReadOnlyList<AvailabilityWindowInput> Windows,
+    long ExpectedVersion
+) : ICommand, IRequireFeature, IInvalidatesCache
+{
+    public string RequiredFeatureName => "Venue.Enabled";
+    public string[] CachePrefixesToInvalidate => ["AvailabilityCalendars:"];
+}
+
 /// <summary>
 /// Create a dated <see cref="ResourceSchedulingBooking.Domain.Entities.AvailabilityException"/> —
 /// layer 2 of Architecture Map §7's precedence chain. <paramref name="StartLocal"/>/

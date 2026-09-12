@@ -20,14 +20,17 @@ public sealed class PublishSchedulableResourceCommandHandlerTests
     private readonly IFacilityResourceProfileReader _profileReader = Substitute.For<IFacilityResourceProfileReader>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
+    private readonly IAvailabilityCalendarRepository _calendars = Substitute.For<IAvailabilityCalendarRepository>();
     private readonly PublishSchedulableResourceCommandHandler _handler;
     private readonly Guid _tenantId = Guid.NewGuid();
 
     public PublishSchedulableResourceCommandHandlerTests()
     {
         _currentUser.EffectiveTenantId.Returns(_tenantId);
+        _calendars.HasAnyUsableActiveCalendarAsync(
+            Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>()).Returns(true);
         _handler = new PublishSchedulableResourceCommandHandler(
-            _repository, _idEncryption, _unitOfWork, _profileReader, _currentUser, _l);
+            _repository, _idEncryption, _unitOfWork, _profileReader, _currentUser, _l, _calendars);
     }
 
     private Entity ReadyLeafResource(Guid id, Guid profileId) => new()

@@ -35,8 +35,35 @@ public sealed class ResourceSchedulingBookingMenuProvider : IModuleMenuProvider
                 NameAr: "منشئ الموارد",
                 Route: "/venue/resource-builder",
                 Icon: "Boxes",
-                SortOrder: 3,
+                SortOrder: 4,
                 Resource: "schedulable-resources"
+            ),
+            new(
+                Slug: "availability",
+                NameEn: "Availability",
+                NameAr: "الإتاحة",
+                Route: "/venue/availability",
+                Icon: "Clock",
+                SortOrder: 5,
+                Resource: "availability-calendars"
+            ),
+            new(
+                Slug: "new-booking",
+                NameEn: "New Booking",
+                NameAr: "حجز جديد",
+                Route: "/venue/bookings/new",
+                Icon: "CalendarPlus",
+                SortOrder: 6,
+                Resource: "reservations"
+            ),
+            new(
+                Slug: "operations-calendar",
+                NameEn: "Operations Calendar",
+                NameAr: "تقويم العمليات",
+                Route: "/venue/calendar",
+                Icon: "CalendarDays",
+                SortOrder: 7,
+                Resource: "reservations"
             ),
         }.AsReadOnly();
 }

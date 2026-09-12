@@ -1,4 +1,4 @@
-{
+﻿{
   "validation": {
     "required": "{field} is required",
     "maxLength": "{field} must not exceed {max} characters",
@@ -24,7 +24,8 @@
     "profileMissingOperatingPolicy": "The linked facility resource profile has no operating policy configured.",
     "profileMissingUsageTypes": "The linked facility resource profile has no usage types configured.",
     "compositeMissingChildren": "A composite resource needs at least one active child resource.",
-    "capacityPolicyInvalid": "A valid capacity policy (at least one unit, at least one concurrent usage) is required."
+    "capacityPolicyInvalid": "A valid capacity policy (at least one unit, at least one concurrent usage) is required.",
+    "availabilityCalendarMissing": "At least one active availability calendar with a weekly window is required."
   },
   "availability": {
     "effectiveRangeInvalid": "The effective-to date must be after the effective-from date.",
@@ -33,7 +34,27 @@
     "windowOverlap": "Two submitted windows overlap on the same day.",
     "calendarOverlap": "An active availability calendar already covers part of this effective date range for this resource.",
     "exceptionIntervalInvalid": "The exception's start time must be before its end time.",
-    "hardBlockPresent": "This resource has a hard safety closure during the requested period ({reason}) that requires a privileged override."
+    "hardBlockPresent": "This resource has a hard safety closure during the requested period ({reason}) that requires a privileged override.",
+    "capacityOverrideInvalid": "A window capacity override must be at least 1 and no greater than the resource capacity.",
+    "calendarBusy": "Another operator is changing this resource's availability. Please try again.",
+    "calendarStale": "This availability calendar changed after you opened it. Reload and apply your changes again.",
+    "resourceNotSearchable": "Only active, published, non-composite resources can be searched for availability.",
+    "searchIntervalInvalid": "Availability search requires a valid local interval whose end is after its start.",
+    "searchIntervalTooLong": "Availability preview is limited to a 24-hour interval.",
+    "quantityInvalid": "Requested quantity must be at least 1.",
+    "available": "The resource is available.",
+    "capacityInsufficient": "The resource does not have enough remaining capacity.",
+    "closedByBaseCalendar": "The recurring calendar is closed for part or all of this interval.",
+    "closedByException": "A dated availability exception closes this interval.",
+    "closedByBlackout": "A blackout closes this interval.",
+    "closedByMaintenance": "A maintenance block closes this interval.",
+    "timeZoneMismatch": "The selected timezone does not match the resource's active availability calendar."
+  },
+  "operationsCalendar": {
+    "tenantRequired": "A tenant context is required to view the operations calendar.",
+    "dateRequired": "A local calendar date is required.",
+    "resourceBounds": "Select between 1 and 50 resources for one calendar read.",
+    "resourceInvalid": "One of the selected resource identifiers is invalid."
   },
   "booking": {
     "permissionDenied": "Your permission to perform this booking action has changed. Any hold you already created remains valid until it expires.",
@@ -41,6 +62,29 @@
     "intervalInvalid": "The requested end time must be after the requested start time.",
     "notInDraft": "This reservation is no longer in draft and cannot be requested again.",
     "notEligibleForHold": "This reservation is not in a state that can be held.",
+    "notEligibleForConfirmation": "This reservation is not in a state that can be confirmed.",
+    "notEligibleForCheckIn": "Only a confirmed reservation can be checked in.",
+    "notEligibleForCompletion": "Only a checked-in reservation can be completed.",
+    "notEligibleForNoShow": "Only a confirmed reservation can be marked as a no-show.",
+    "notEligibleForCancellation": "This reservation is not in a state that can be cancelled through the ordinary cancellation action.",
+    "notEligibleForChangeOperation": "Only a confirmed reservation can be rescheduled or moved to another resource.",
+    "changeOperationPermissionDenied": "Your permission to change this reservation has changed. No booking change was made.",
+    "changeOperationConcurrent": "This booking was changed by another operator. Reload to see its current state.",
+    "changeOperationIntervalInvalid": "The new booking interval must be UTC and end after it starts.",
+    "changeOperationNoChange": "Select a different schedule or resource before confirming this booking change.",
+    "changeOperationCombinedMoveNotSupported": "Changing the resource and schedule together is not supported by this action.",
+    "changeOperationTargetNotBookable": "The selected target resource is not available for booking.",
+    "cancellationReasonRequired": "A reason is required to cancel this reservation.",
+    "cancellationReasonTooLong": "The cancellation reason must not exceed 1000 characters.",
+    "checkInConcurrentUpdate": "Another operator changed this reservation before check-in completed. The current state has been preserved.",
+    "completeConcurrentUpdate": "Another operator changed this reservation before completion finished. The current state has been preserved.",
+    "noShowConcurrentUpdate": "Another operator changed this reservation before the no-show action finished. The current state has been preserved.",
+    "liveOperationPermissionDenied": "Your permission to perform this reservation operation has changed. No lifecycle change was made.",
+    "noShowReasonRequired": "A reason is required when marking a reservation as a no-show.",
+    "noShowReasonTooLong": "The no-show reason must not exceed 1000 characters.",
+    "capacityReleaseInconsistent": "The reservation's capacity allocation is inconsistent, so this operation could not be completed safely.",
+    "capacityReleaseBusy": "The reservation's capacity changed concurrently. Reload and try the operation again.",
+    "noActiveHold": "This reservation has no active hold — its allocation has already lapsed, so it cannot be confirmed.",
     "compositeNotBookable": "Composite resources cannot be booked directly in this release.",
     "crossMidnightNotSupported": "A booking whose local start and end fall on different calendar days is not supported yet.",
     "availabilityNotOpen": "This resource is not open for booking during the requested period.",

@@ -1,4 +1,4 @@
-using FluentAssertions;
+﻿using FluentAssertions;
 using ResourceSchedulingBooking.Infrastructure.Providers;
 
 namespace ResourceSchedulingBooking.Application.Tests.Providers;
@@ -25,11 +25,11 @@ public class ResourceSchedulingBookingPermissionProviderTests
     }
 
     [Fact]
-    public void GetPermissions_ReturnsExactlyTwentyFiveDefinitions()
+    public void GetPermissions_ReturnsExactlyThirtyThreeDefinitions()
     {
         // 4 (schedulable-resources) + 3 (availability-calendars) + 3 (availability-exceptions)
-        // + 3 (reservations) + 2 (booking-requests) + 2 (booking-holds) + 4 (blackouts)
-        // + 4 (maintenance-blocks) = 25. availability-calendars/-exceptions gained their
+        // + 4 (reservations) + 2 (booking-requests) + 2 (booking-holds) + 4 (blackouts)
+        // + 4 (maintenance-blocks) = 26. availability-calendars/-exceptions gained their
         // third action (.update) when both were registered as custom-fields entity types --
         // SaveEntityCustomFieldValuesCommandHandler requires "{resource}.update"
         // unconditionally for every registered entity type, same landmine as the earlier
@@ -38,7 +38,56 @@ public class ResourceSchedulingBookingPermissionProviderTests
         // gap unrelated to today's work -- it's been registered as a custom-fields entity
         // type since an earlier phase and never had .update at all, only caught once
         // EntityExistenceRegistryCompletenessTests started checking this specific invariant.
-        _sut.GetPermissions().Should().HaveCount(25);
+        //
+        // VEN-11A.3 added reservations.confirm (T06), taking reservations to 4 and the total to 26.
+        // Confirmation is its own capability rather than a reuse of .create or .update: it converts a
+        // hold and consumes a quota slot, so an operator who may draft a booking must not
+        // automatically be able to commit the tenant's entitlement.
+        // The operator availability preview adds availability-search.view, taking the total to 27.
+        // Venue Operator Slice 5 adds three deliberately separate lifecycle authorities:
+        // reservations.check-in, reservations.complete and reservations.no-show. They cannot reuse
+        // reservations.update because an operator permitted to edit custom fields must not thereby
+        // gain authority to record attendance or close an occurrence.
+        // Venue Operator Slice 6 adds cancellation, reschedule and resource-change authorities,
+        // bringing the total to 33. These mutate allocation or lifecycle state and therefore
+        // cannot be covered by reservations.update.
+        _sut.GetPermissions().Should().HaveCount(33);
+    }
+
+    [Fact]
+    public void LiveReservationOperations_DeclareThreeDistinctBilingualPermissions()
+    {
+        var expectedActions = new[] { "check-in", "complete", "no-show" };
+        var definitions = _sut.GetPermissions()
+            .Where(definition => definition.Resource == "reservations" &&
+                                 expectedActions.Contains(definition.Action))
+            .ToList();
+
+        definitions.Select(definition => definition.Action).Should().BeEquivalentTo(expectedActions);
+        definitions.Should().OnlyContain(definition =>
+            !string.IsNullOrWhiteSpace(definition.NameEn) &&
+            !string.IsNullOrWhiteSpace(definition.NameAr) &&
+            !string.IsNullOrWhiteSpace(definition.DescriptionEn) &&
+            !string.IsNullOrWhiteSpace(definition.DescriptionAr) &&
+            definition.Category == "ResourceSchedulingBooking Management" &&
+            definition.RequiredModule == "ResourceSchedulingBooking");
+    }
+
+    [Fact]
+    public void BookingChangeOperations_DeclareThreeDistinctBilingualPermissions()
+    {
+        var expectedActions = new[] { "cancel", "reschedule", "change-resource" };
+        var definitions = _sut.GetPermissions()
+            .Where(definition => definition.Resource == "reservations" &&
+                                 expectedActions.Contains(definition.Action))
+            .ToList();
+
+        definitions.Select(definition => definition.Action).Should().BeEquivalentTo(expectedActions);
+        definitions.Should().OnlyContain(definition =>
+            !string.IsNullOrWhiteSpace(definition.NameEn) &&
+            !string.IsNullOrWhiteSpace(definition.NameAr) &&
+            !string.IsNullOrWhiteSpace(definition.DescriptionEn) &&
+            !string.IsNullOrWhiteSpace(definition.DescriptionAr));
     }
 
     [Theory]

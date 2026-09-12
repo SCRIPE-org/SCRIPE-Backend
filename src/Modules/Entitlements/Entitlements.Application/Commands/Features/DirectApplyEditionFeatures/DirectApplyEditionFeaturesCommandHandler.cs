@@ -1,3 +1,4 @@
+﻿using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.EditionVersions.PublishEditionVersion;
 using Entitlements.Application.Commands.Features.DirectApplyEditionFeatures;
 using System.Text.Json;
@@ -7,7 +8,6 @@ using Core.Application.Events;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
 using Core.Domain.Events;
-using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -29,7 +29,6 @@ public sealed class DirectApplyEditionFeaturesCommandHandler
     private readonly IPublisher _publisher;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
-    private readonly IQuotaCounterProvisioner _quotaProvisioner;
     private readonly ITenantHierarchyService _hierarchyService;
     private readonly ILogger<DirectApplyEditionFeaturesCommandHandler> _logger;
 
@@ -42,7 +41,6 @@ public sealed class DirectApplyEditionFeaturesCommandHandler
         IPublisher publisher,
         ILocalizer localizer,
         ICurrentUser currentUser,
-        IQuotaCounterProvisioner quotaProvisioner,
         ITenantHierarchyService hierarchyService,
         ILogger<DirectApplyEditionFeaturesCommandHandler> logger
     )
@@ -55,7 +53,6 @@ public sealed class DirectApplyEditionFeaturesCommandHandler
         _publisher = publisher;
         _l = localizer;
         _currentUser = currentUser;
-        _quotaProvisioner = quotaProvisioner;
         _hierarchyService = hierarchyService;
         _logger = logger;
     }
@@ -146,7 +143,9 @@ public sealed class DirectApplyEditionFeaturesCommandHandler
                 try
                 {
                     var parentTenantId = await _hierarchyService.GetParentTenantIdAsync(sub.TenantId, ct);
-                    await _quotaProvisioner.ProvisionAsync(sub.TenantId, effectiveFeatures, parentTenantId, ct);
+                    // VEN-01B: quota provisioning removed from this handler. It now rides the
+                    // SubscriptionChangedEvent published above, handled by SubscriptionQuotaProvisioningHandler,
+                    // so every lifecycle path provisions instead of only the five that remembered to call it.
                 }
                 catch (Exception ex)
                 {

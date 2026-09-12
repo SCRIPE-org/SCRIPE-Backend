@@ -437,7 +437,7 @@ public static class EditionSeeder
             displayNameEn: "Pro",
             displayNameAr: "برو",
             tagline: "Run the club like the pros",
-            description: "Facility booking, academy athlete management, and football intelligence with generous quotas.",
+            description: "Facility booking and resource scheduling across your venues, with generous quotas.",
             tierLevel: 1,
             category: sportsCategory,
             allowMonthly: true,
@@ -461,7 +461,7 @@ public static class EditionSeeder
             displayNameEn: "Ultra",
             displayNameAr: "الترا",
             tagline: "Unlimited scale for multi-venue operators",
-            description: "Unlimited facilities, athletes, and evaluation templates across every venue and academy program.",
+            description: "Unlimited facilities and bookable resources across every venue you operate.",
             tierLevel: 2,
             category: sportsCategory,
             allowMonthly: true,
@@ -1347,13 +1347,16 @@ public static class EditionSeeder
             ["Venue.MaxFacilities"] = "2",
             ["Venue.MaxBookableResources"] = "10",
             ["Venue.MaxReservationsPerMonth"] = "500",
-            ["Academy.Enabled"] = "true",
-            ["Academy.MaxAthletes"] = "200",
-            ["Academy.MaxPrograms"] = "5",
-            ["Academy.MaxTrainingGroups"] = "10",
-            ["FootballIntelligence.Enabled"] = "true",
-            ["FootballIntelligence.MaxEvaluationTemplates"] = "5",
-            ["FootballIntelligence.MaxActivePositionTrials"] = "10",
+            // Academy and FootballIntelligence are NOT shipped modules (no directory under
+            // src/Modules). They stay disabled until those modules exist, so no plan sells
+            // what the product cannot deliver. Re-enable together with the module. See VEN-03.
+            ["Academy.Enabled"] = "false",
+            ["Academy.MaxAthletes"] = "0",
+            ["Academy.MaxPrograms"] = "0",
+            ["Academy.MaxTrainingGroups"] = "0",
+            ["FootballIntelligence.Enabled"] = "false",
+            ["FootballIntelligence.MaxEvaluationTemplates"] = "0",
+            ["FootballIntelligence.MaxActivePositionTrials"] = "0",
 
             // ── Media ──
             ["Media.Enabled"] = "true",
@@ -1632,13 +1635,16 @@ public static class EditionSeeder
             ["Venue.MaxFacilities"] = "-1",
             ["Venue.MaxBookableResources"] = "-1",
             ["Venue.MaxReservationsPerMonth"] = "-1",
-            ["Academy.Enabled"] = "true",
-            ["Academy.MaxAthletes"] = "-1",
-            ["Academy.MaxPrograms"] = "-1",
-            ["Academy.MaxTrainingGroups"] = "-1",
-            ["FootballIntelligence.Enabled"] = "true",
-            ["FootballIntelligence.MaxEvaluationTemplates"] = "-1",
-            ["FootballIntelligence.MaxActivePositionTrials"] = "-1",
+            // Academy and FootballIntelligence are NOT shipped modules (no directory under
+            // src/Modules). They stay disabled until those modules exist, so no plan sells
+            // what the product cannot deliver. Re-enable together with the module. See VEN-03.
+            ["Academy.Enabled"] = "false",
+            ["Academy.MaxAthletes"] = "0",
+            ["Academy.MaxPrograms"] = "0",
+            ["Academy.MaxTrainingGroups"] = "0",
+            ["FootballIntelligence.Enabled"] = "false",
+            ["FootballIntelligence.MaxEvaluationTemplates"] = "0",
+            ["FootballIntelligence.MaxActivePositionTrials"] = "0",
 
             // ── Compliance (Legally required — enabled for all tiers) ──
             ["Compliance.Enabled"] = "true",

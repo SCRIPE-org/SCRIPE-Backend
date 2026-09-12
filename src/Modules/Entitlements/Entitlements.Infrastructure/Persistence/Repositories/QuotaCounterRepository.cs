@@ -1,4 +1,4 @@
-
+﻿
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Entitlements.Domain.Specifications;
@@ -10,7 +10,22 @@ namespace Entitlements.Infrastructure.Persistence.Repositories;
 
 /// <summary>
 /// EF Core implementation of IQuotaCounterRepository.
-/// Uses atomic SQL updates for reservation pattern to prevent race conditions.
+///
+/// VEN-01A: every mutation is a single guarded <c>UPDATE</c> that expresses the change as a delta
+/// (<c>Reserved = Reserved + 1</c>) with the invariant in the <c>WHERE</c> clause, never as an
+/// absolute value computed in application memory. The rows-affected count is the outcome signal.
+///
+/// This class previously carried the comment "Uses atomic SQL updates for reservation pattern to
+/// prevent race conditions" while doing the exact opposite — read the row, edit it in memory, write
+/// the computed total back. Twenty concurrent callers against a quota of five all observed room and
+/// all committed, a four-fold overrun with fifteen lost updates
+/// (`QuotaCounterAtomicityTests.ConcurrentReserves_NeverExceedMax`). The comment is now a
+/// description rather than an aspiration.
+///
+/// Guarded <c>ExecuteUpdate</c> rather than an EF concurrency token, matching the idiom already
+/// chosen elsewhere in this codebase (D-24's <c>ResourceCapacityBucket</c> CAS, VEN-05's
+/// <c>ReservationRepository.TryTransitionStatusAsync</c>): a token converts a lost update into a
+/// retry storm under precisely the contention it is meant to survive.
 /// </summary>
 public partial class QuotaCounterRepository : IQuotaCounterRepository
 {
@@ -43,6 +58,9 @@ public partial class QuotaCounterRepository : IQuotaCounterRepository
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Reconciling {TenantId}/{ResourceType}: counter={CounterUsed}, actual={ActualCount}. Correcting.")]
     private partial void LogReconciling(Guid tenantId, string resourceType, int counterUsed, int actualCount);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Reconcile skipped for {TenantId}/{ResourceType}: supplied period {SuppliedPeriod:O} is older than the anchored period {AnchoredPeriod:O}. A delayed sweep must not overwrite a newer period.")]
+    private partial void LogReconcileSkippedStalePeriod(Guid tenantId, string resourceType, DateTime suppliedPeriod, DateTime anchoredPeriod);
 
     public async Task<QuotaCounter?> GetAsync(
         Guid tenantId,
@@ -115,11 +133,22 @@ public partial class QuotaCounterRepository : IQuotaCounterRepository
             }
         }
 
-        // Reserve the slot
-        counter.Reserved++;
-        await _db.SaveChangesAsync(ct);
+        // The per-tenant limit re-stated as a WHERE predicate. The check above is an early-out that
+        // produces a better log line; THIS is the enforcement, because it is evaluated by the engine
+        // as part of the same statement that performs the write. Max == -1 means unlimited (D-Q1).
+        var rows = await _db.QuotaCounters
+            .Where(q => q.Id == counter.Id && (q.Max == -1 || q.Used + q.Reserved < q.Max))
+            .ExecuteUpdateAsync(s => s.SetProperty(q => q.Reserved, q => q.Reserved + 1), ct);
 
-        LogReservedSlot(tenantId, resourceType, counter.Used, counter.Reserved, counter.Max);
+        if (rows == 0)
+        {
+            // Lost the race: another caller consumed the last slot between the read above and this
+            // write. Indistinguishable from an ordinary rejection to the caller, and correctly so.
+            LogPerTenantQuotaFull(tenantId, resourceType, counter.Used, counter.Reserved, counter.Max);
+            return false;
+        }
+
+        LogReservedSlot(tenantId, resourceType, counter.Used, counter.Reserved + 1, counter.Max);
         return true;
     }
 
@@ -133,11 +162,16 @@ public partial class QuotaCounterRepository : IQuotaCounterRepository
         if (counter == null)
             return;
 
-        counter.Reserved = Math.Max(0, counter.Reserved - 1);
-        counter.Used++;
-        await _db.SaveChangesAsync(ct);
+        // Both columns in ONE statement: a hold becoming a confirmed reservation must never be
+        // observable as half-applied. The CASE guard keeps Reserved off the floor without a second
+        // round trip, preserving the old Math.Max behaviour atomically.
+        await _db.QuotaCounters
+            .Where(q => q.Id == counter.Id)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(q => q.Reserved, q => q.Reserved > 0 ? q.Reserved - 1 : 0)
+                .SetProperty(q => q.Used, q => q.Used + 1), ct);
 
-        LogConfirmedReservation(tenantId, resourceType, counter.Used, counter.Reserved);
+        LogConfirmedReservation(tenantId, resourceType, counter.Used + 1, Math.Max(0, counter.Reserved - 1));
     }
 
     public async Task ReleaseReservationAsync(
@@ -150,10 +184,15 @@ public partial class QuotaCounterRepository : IQuotaCounterRepository
         if (counter == null)
             return;
 
-        counter.Reserved = Math.Max(0, counter.Reserved - 1);
-        await _db.SaveChangesAsync(ct);
+        // `Reserved > 0` in the WHERE is what makes underflow impossible rather than merely
+        // clamped: compensating releases genuinely outnumber reservations in the wild (CreateHold
+        // releases on four failure paths plus a catch-all, and the expiry job may release the same
+        // hold again later), and a negative Reserved would silently grant free quota forever after.
+        await _db.QuotaCounters
+            .Where(q => q.Id == counter.Id && q.Reserved > 0)
+            .ExecuteUpdateAsync(s => s.SetProperty(q => q.Reserved, q => q.Reserved - 1), ct);
 
-        LogReleasedReservation(tenantId, resourceType, counter.Reserved);
+        LogReleasedReservation(tenantId, resourceType, Math.Max(0, counter.Reserved - 1));
     }
 
     public async Task IncrementUsedAsync(
@@ -166,8 +205,9 @@ public partial class QuotaCounterRepository : IQuotaCounterRepository
         if (counter == null)
             return;
 
-        counter.Used++;
-        await _db.SaveChangesAsync(ct);
+        await _db.QuotaCounters
+            .Where(q => q.Id == counter.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(q => q.Used, q => q.Used + 1), ct);
     }
 
     public async Task DecrementUsedAsync(
@@ -180,46 +220,114 @@ public partial class QuotaCounterRepository : IQuotaCounterRepository
         if (counter == null)
             return;
 
-        counter.Used = Math.Max(0, counter.Used - 1);
-        await _db.SaveChangesAsync(ct);
+        await _db.QuotaCounters
+            .Where(q => q.Id == counter.Id && q.Used > 0)
+            .ExecuteUpdateAsync(s => s.SetProperty(q => q.Used, q => q.Used - 1), ct);
     }
 
-    public async Task UpsertAsync(QuotaCounter counter, CancellationToken ct = default)
-    {
-        var existing = await GetAsync(counter.TenantId, counter.ResourceType, ct);
-        if (existing != null)
-        {
-            existing.Used = counter.Used;
-            existing.Reserved = counter.Reserved;
-            existing.Max = counter.Max;
-            existing.PoolRootTenantId = counter.PoolRootTenantId;
-            existing.PoolMax = counter.PoolMax;
-        }
-        else
-        {
-            await _db.QuotaCounters.AddAsync(counter, ct);
-        }
+    public async Task<int> SetMaxForTenantAsync(Guid tenantId, int max, CancellationToken ct = default) =>
+        // One statement across all of the tenant's counters, and limits only — the same D-Q4
+        // separation UpsertLimitsAsync enforces. Revocation must not disturb Used or Reserved:
+        // confirmed bookings remain valid, and the usage history is what VEN-11's monthly reset and
+        // reconciliation will read.
+        await _db.QuotaCounters
+            .Where(q => q.TenantId == tenantId)
+            .ExecuteUpdateAsync(s => s.SetProperty(q => q.Max, max), ct);
 
-        await _db.SaveChangesAsync(ct);
-    }
-
-    public async Task ReconcileFromSourceAsync(
+    public async Task UpsertLimitsAsync(
         Guid tenantId,
         string resourceType,
-        int actualCount,
-        CancellationToken ct = default
-    )
+        int max,
+        Guid? poolRootTenantId,
+        int poolMax,
+        CancellationToken ct = default)
     {
+        var existing = await GetAsync(tenantId, resourceType, ct);
+        if (existing != null)
+        {
+            // Limits only, by construction (D-Q4). The method this replaced took a whole
+            // QuotaCounter and copied all five columns off it, so provisioning — which builds its
+            // entity with Used = 0, Reserved = 0 — silently zeroed live usage every time it ran.
+            // Taking scalars instead of an entity means a caller cannot pass usage values even by
+            // accident, so the defect is not reintroducible rather than merely fixed.
+            await _db.QuotaCounters
+                .Where(q => q.Id == existing.Id)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(q => q.Max, max)
+                    .SetProperty(q => q.PoolRootTenantId, poolRootTenantId)
+                    .SetProperty(q => q.PoolMax, poolMax), ct);
+            return;
+        }
+
+        // First provisioning for this pair: usage starts at zero because there is no usage yet,
+        // which is a different statement from the one above.
+        await _db.QuotaCounters.AddAsync(new QuotaCounter
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            ResourceType = resourceType,
+            Used = 0,
+            Reserved = 0,
+            Max = max,
+            PoolRootTenantId = poolRootTenantId,
+            PoolMax = poolMax,
+        }, ct);
+
+        await _db.SaveChangesAsync(ct);
+    }
+
+    public async Task<int> ReconcileAsync(
+        Guid tenantId,
+        string resourceType,
+        int used,
+        int reserved,
+        DateTime periodStartUtc,
+        CancellationToken ct = default)
+    {
+        // Refused at the boundary rather than left to the D-Q5 CHECK constraints. Those would also
+        // reject it, but as a raw DbException from inside EF, which says nothing about which caller
+        // computed a negative count.
+        ArgumentOutOfRangeException.ThrowIfNegative(used);
+        ArgumentOutOfRangeException.ThrowIfNegative(reserved);
+
         var counter = await GetAsync(tenantId, resourceType, ct);
         if (counter == null)
-            return;
-
-        if (counter.Used != actualCount)
         {
-            LogReconciling(tenantId, resourceType, counter.Used, actualCount);
-            counter.Used = actualCount;
-            counter.Reserved = 0; // Clear stale reservations during reconciliation
-            await _db.SaveChangesAsync(ct);
+            // No counter means no quota regime is provisioned for this pair (VEN-01B). Reconciliation
+            // corrects counters; it must never create one — provisioning owns that.
+            LogNoQuotaCounterFound(tenantId, resourceType);
+            return 0;
         }
+
+        if (counter.UsagePeriodStartUtc > periodStartUtc)
+        {
+            // A delayed or re-queued sweep carrying an older period's counts. Applying it would
+            // restore a stale Used over the live period's, and if that stale value sat at Max the
+            // tenant would be locked out for the rest of the current month.
+            LogReconcileSkippedStalePeriod(
+                tenantId, resourceType, periodStartUtc, counter.UsagePeriodStartUtc.Value);
+            return 0;
+        }
+
+        LogReconciling(tenantId, resourceType, counter.Used, used);
+
+        // Absolute assignment is correct here and nowhere else: reconciliation exists to overwrite a
+        // drifted counter with authoritative counts. It is nevertheless a compare-and-set against
+        // the usage snapshot read above. A reserve/confirm/release that lands after that read changes
+        // Used or Reserved, causing this UPDATE to affect zero rows instead of erasing the live delta.
+        // The next hourly sweep re-counts from source and retries. The period predicate also closes
+        // the race in the earlier stale-period check: a newer-period sweep cannot be overwritten
+        // between that check and this write.
+        return await _db.QuotaCounters
+            .Where(q =>
+                q.Id == counter.Id
+                && q.Used == counter.Used
+                && q.Reserved == counter.Reserved
+                && q.UsagePeriodStartUtc == counter.UsagePeriodStartUtc
+                && (q.UsagePeriodStartUtc == null || q.UsagePeriodStartUtc <= periodStartUtc))
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(q => q.Used, used)
+                .SetProperty(q => q.Reserved, reserved)
+                .SetProperty(q => q.UsagePeriodStartUtc, periodStartUtc), ct);
     }
 }

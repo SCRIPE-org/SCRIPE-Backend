@@ -12,14 +12,19 @@ namespace FacilityOperations.Application.Queries;
 public sealed record GetFacilityResourceProfilesQuery(
 int Page = 1,
 int PageSize = 20,
-string? Search = null
-) : IQuery<Result<PagedResult<FacilityResourceProfileListResponse>>>;
+string? Search = null,
+string? FacilityId = null
+) : IQuery<Result<PagedResult<FacilityResourceProfileListResponse>>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Venue.Enabled";
+}
 
 /// <summary>
 /// Get facilityResourceProfile by ID — cached for 10 minutes
 /// </summary>
-public sealed record GetFacilityResourceProfileByIdQuery(string Id) : IQuery<Result<FacilityResourceProfileResponse>>, ICacheable
+public sealed record GetFacilityResourceProfileByIdQuery(string Id) : IQuery<Result<FacilityResourceProfileResponse>>, ICacheable, IRequireFeature
 {
     public string CacheKey => $"FacilityResourceProfiles:{Id}";
     public TimeSpan? Expiration => TimeSpan.FromMinutes(10);
+    public string RequiredFeatureName => "Venue.Enabled";
 }

@@ -1,4 +1,4 @@
-// FILE-EXCEPTION: file length
+﻿// FILE-EXCEPTION: file length
 
 using Core.Application.Abstractions;
 using Core.Application.Emails;
@@ -326,12 +326,9 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                     ct
                 );
 
-                // Provision QuotaCounter rows for the new fallback edition
-                var parentTenantId = await hierarchyService.GetParentTenantIdAsync(
-                    sub.TenantId,
-                    ct
-                );
-                await quotaProvisioner.ProvisionAsync(sub.TenantId, features, parentTenantId, ct);
+                // VEN-01B: quota provisioning removed here. The SubscriptionChangedEvent published
+                // above is handled by SubscriptionQuotaProvisioningHandler, which provisions the
+                // fallback edition's limits — the downgrade path is no longer special-cased.
 
                 _logger.LogInformation(
                     "Subscription {SubId} for tenant {TenantId}: downgraded to fallback edition '{FallbackEdition}'",

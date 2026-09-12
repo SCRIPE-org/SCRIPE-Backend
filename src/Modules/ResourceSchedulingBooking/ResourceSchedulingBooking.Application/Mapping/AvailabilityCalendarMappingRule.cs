@@ -66,6 +66,7 @@ public sealed class AvailabilityCalendarMappingRule : IDeclaredObjectMappingRule
                 entity.EffectiveTo,
                 entity.Status,
                 windows,
+                entity.Version,
                 entity.CreatedAt,
                 entity.ModifiedAt);
         }

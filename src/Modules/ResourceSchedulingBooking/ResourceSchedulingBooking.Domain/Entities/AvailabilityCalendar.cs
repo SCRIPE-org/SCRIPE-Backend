@@ -28,5 +28,11 @@ public class AvailabilityCalendar : AuditableEntity<Guid>, ITenantAwareEntity
 
     public AvailabilityCalendarStatus Status { get; set; } = AvailabilityCalendarStatus.Draft;
 
+    /// <summary>
+    /// Provider-neutral optimistic concurrency token. Replacement advances this value with a
+    /// guarded UPDATE inside the same transaction that replaces the child windows.
+    /// </summary>
+    public long Version { get; set; } = 1;
+
     public virtual ICollection<AvailabilityWindow> Windows { get; set; } = new List<AvailabilityWindow>();
 }

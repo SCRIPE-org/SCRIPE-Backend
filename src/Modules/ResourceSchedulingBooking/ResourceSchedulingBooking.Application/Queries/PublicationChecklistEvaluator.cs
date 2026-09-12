@@ -15,6 +15,7 @@ public static class PublicationChecklistEvaluator
         SchedulableResource resource,
         FacilityResourceProfileSummary? profileSummary,
         bool hasNonArchivedChildren,
+        bool hasUsableAvailabilityCalendar,
         ILocalizer l)
     {
         var blockers = new List<PublicationBlocker>();
@@ -57,6 +58,13 @@ public static class PublicationChecklistEvaluator
         {
             blockers.Add(new PublicationBlocker(
                 PublicationBlockerCodes.CapacityPolicyInvalid, l["publicationChecklist.capacityPolicyInvalid"]));
+        }
+
+        if (!resource.IsComposite && !hasUsableAvailabilityCalendar)
+        {
+            blockers.Add(new PublicationBlocker(
+                PublicationBlockerCodes.AvailabilityCalendarMissing,
+                l["publicationChecklist.availabilityCalendarMissing"]));
         }
 
         return new PublicationChecklistReport(blockers.Count == 0, blockers);

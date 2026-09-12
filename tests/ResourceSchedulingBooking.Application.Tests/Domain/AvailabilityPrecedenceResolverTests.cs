@@ -259,4 +259,145 @@ public sealed class AvailabilityPrecedenceResolverTests
         resolution.DecidingLayer.Should().Be(AvailabilitySourceLayer.Maintenance);
         resolution.Reason.Should().Be("late cleaning crew");
     }
+
+    [Fact]
+    public void Resolve_ShouldRemainClosed_WhenOpeningExceptionCoversOnlyPartOfClosedRequest()
+    {
+        var resolution = AvailabilityPrecedenceResolver.Resolve(
+            RequestedInterval,
+            [],
+            [Exception(MondayStartUtc, MondayStartUtc.AddHours(1), AvailabilityExceptionMode.Open)],
+            [],
+            []);
+
+        resolution.Decision.Should().Be(AvailabilityDecision.Closed);
+        resolution.DecidingLayer.Should().Be(AvailabilitySourceLayer.BaseCalendar);
+    }
+
+    [Fact]
+    public void Resolve_ShouldCloseWholeRequest_WhenClosingExceptionCoversOnlyPartOfOpenRequest()
+    {
+        var resolution = AvailabilityPrecedenceResolver.Resolve(
+            RequestedInterval,
+            [RequestedInterval],
+            [Exception(MondayStartUtc.AddHours(2), MondayStartUtc.AddHours(3), AvailabilityExceptionMode.Closed)],
+            [],
+            []);
+
+        resolution.Decision.Should().Be(AvailabilityDecision.Closed);
+        resolution.DecidingLayer.Should().Be(AvailabilitySourceLayer.Exception);
+    }
+
+    [Fact]
+    public void Resolve_PartialClosingException_ClosesOnlyItsCoveredSegment()
+    {
+        var full = new TimeInterval(MondayStartUtc, MondayStartUtc.AddHours(3));
+        var closing = Exception(
+            MondayStartUtc.AddHours(1), MondayStartUtc.AddHours(2),
+            AvailabilityExceptionMode.Closed, reason: "private event");
+
+        var before = AvailabilityPrecedenceResolver.Resolve(
+            new TimeInterval(MondayStartUtc, MondayStartUtc.AddHours(1)), [full], [closing], [], []);
+        var covered = AvailabilityPrecedenceResolver.Resolve(
+            new TimeInterval(MondayStartUtc.AddHours(1), MondayStartUtc.AddHours(2)), [full], [closing], [], []);
+        var after = AvailabilityPrecedenceResolver.Resolve(
+            new TimeInterval(MondayStartUtc.AddHours(2), MondayStartUtc.AddHours(3)), [full], [closing], [], []);
+
+        before.Decision.Should().Be(AvailabilityDecision.Open);
+        covered.Decision.Should().Be(AvailabilityDecision.Closed);
+        covered.DecidingLayer.Should().Be(AvailabilitySourceLayer.Exception);
+        after.Decision.Should().Be(AvailabilityDecision.Open);
+    }
+
+    [Fact]
+    public void Resolve_ShouldRemainClosed_WhenBaseWindowsLeaveAGap()
+    {
+        var requested = new TimeInterval(MondayStartUtc, MondayStartUtc.AddHours(3));
+        var baseIntervals = new[]
+        {
+            new TimeInterval(MondayStartUtc, MondayStartUtc.AddHours(1)),
+            new TimeInterval(MondayStartUtc.AddHours(2), MondayStartUtc.AddHours(3)),
+        };
+
+        var resolution = AvailabilityPrecedenceResolver.Resolve(
+            requested, baseIntervals, [], [], []);
+
+        resolution.Decision.Should().Be(AvailabilityDecision.Closed);
+        resolution.DecidingLayer.Should().Be(AvailabilitySourceLayer.BaseCalendar);
+    }
+
+    [Fact]
+    public void Resolve_ShouldOpen_WhenAnExceptionExactlyFillsTheGapBetweenBaseWindows()
+    {
+        var requested = new TimeInterval(MondayStartUtc, MondayStartUtc.AddHours(3));
+        var baseIntervals = new[]
+        {
+            new TimeInterval(MondayStartUtc, MondayStartUtc.AddHours(1)),
+            new TimeInterval(MondayStartUtc.AddHours(2), MondayStartUtc.AddHours(3)),
+        };
+        var gapOpening = Exception(
+            MondayStartUtc.AddHours(1), MondayStartUtc.AddHours(2),
+            AvailabilityExceptionMode.Open, reason: "gap opening");
+
+        var resolution = AvailabilityPrecedenceResolver.Resolve(
+            requested, baseIntervals, [gapOpening], [], []);
+
+        resolution.Decision.Should().Be(AvailabilityDecision.Open);
+        resolution.DecidingLayer.Should().Be(AvailabilitySourceLayer.Exception);
+    }
+
+    [Fact]
+    public void Resolve_ShouldRemainClosed_WhenAnOpeningExceptionFillsOnlyPartOfABaseGap()
+    {
+        var requested = new TimeInterval(MondayStartUtc, MondayStartUtc.AddHours(3));
+        var baseIntervals = new[]
+        {
+            new TimeInterval(MondayStartUtc, MondayStartUtc.AddHours(1)),
+            new TimeInterval(MondayStartUtc.AddHours(2), MondayStartUtc.AddHours(3)),
+        };
+        var partialGapOpening = Exception(
+            MondayStartUtc.AddHours(1), MondayStartUtc.AddMinutes(90),
+            AvailabilityExceptionMode.Open);
+
+        var resolution = AvailabilityPrecedenceResolver.Resolve(
+            requested, baseIntervals, [partialGapOpening], [], []);
+
+        resolution.Decision.Should().Be(AvailabilityDecision.Closed);
+        resolution.DecidingLayer.Should().Be(AvailabilitySourceLayer.BaseCalendar);
+    }
+
+    [Fact]
+    public void Resolve_ShouldPartitionAllLayerBoundaries_AndChooseStrongestClosedLayer()
+    {
+        var requested = new TimeInterval(MondayStartUtc, MondayStartUtc.AddHours(5));
+        var closing = Exception(
+            MondayStartUtc.AddHours(1), MondayStartUtc.AddHours(4),
+            AvailabilityExceptionMode.Closed, reason: "exception closure");
+        var blackout = BlackoutInterval(
+            MondayStartUtc.AddHours(2), MondayStartUtc.AddHours(3),
+            hardBlock: false, reason: "blackout closure");
+        var maintenance = MaintenanceInterval(
+            MondayStartUtc.AddHours(3), MondayStartUtc.AddMinutes(210),
+            hardBlock: false, reason: "maintenance closure");
+
+        var resolution = AvailabilityPrecedenceResolver.Resolve(
+            requested, [requested], [closing], [blackout], [maintenance]);
+
+        resolution.Decision.Should().Be(AvailabilityDecision.Closed);
+        resolution.DecidingLayer.Should().Be(AvailabilitySourceLayer.Maintenance);
+        resolution.Reason.Should().Be("maintenance closure");
+    }
+
+    [Fact]
+    public void Resolve_ShouldIgnoreAClosingLayerStartingExactlyAtRequestedEnd()
+    {
+        var closingAfter = Exception(
+            MondayEndUtc, MondayEndUtc.AddHours(1), AvailabilityExceptionMode.Closed);
+
+        var resolution = AvailabilityPrecedenceResolver.Resolve(
+            RequestedInterval, [RequestedInterval], [closingAfter], [], []);
+
+        resolution.Decision.Should().Be(AvailabilityDecision.Open);
+        resolution.DecidingLayer.Should().Be(AvailabilitySourceLayer.BaseCalendar);
+    }
 }

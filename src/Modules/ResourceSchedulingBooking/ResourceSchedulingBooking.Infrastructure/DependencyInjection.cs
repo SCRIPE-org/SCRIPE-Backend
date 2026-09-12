@@ -81,6 +81,12 @@ public static class DependencyInjection
         services.AddScoped<IAutoRegisteredJob>(sp =>
             sp.GetRequiredService<BookingHoldExpiryJob>());
 
+        // VEN-11B.2 — hourly-by-default booking quota repair. The shared job infrastructure can
+        // override its CRON at BackgroundJobs:Jobs:resource-scheduling-booking-quota-reconciliation.
+        services.AddScoped<BookingQuotaReconciliationJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<BookingQuotaReconciliationJob>());
+
         // Register module in the Module Registry
         services.AddSingleton<IModuleRegistration>(new ResourceSchedulingBookingModuleRegistration());
 

@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 using Core.Application.Localization;
@@ -40,7 +40,10 @@ public sealed class CreateHoldCommandHandler : IRequestHandler<CreateHoldCommand
 {
     private const string CreatePermission = "booking-holds.create";
     private const string OperationName = "ResourceSchedulingBooking.CreateHold";
-    private const string QuotaResourceType = "Venue.MaxReservationsPerMonth";
+    // VEN-01B: the canonical shared constant, not a literal. Entitlements provisions the counter
+    // row under this same value, so a mismatch is now a compile error rather than a silently
+    // unenforced quota — a missing row makes TryReserveSlotAsync grant unconditionally.
+    private const string QuotaResourceType = QuotaResourceTypes.Reservation;
 
     /// <summary>
     /// No hold-duration configuration exists anywhere in the shipped schema/feature-gate set
@@ -146,8 +149,11 @@ public sealed class CreateHoldCommandHandler : IRequestHandler<CreateHoldCommand
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("reservation"));
         }
 
-        // T03 (from Requested) and T04 (walk-in fast path, from Draft) are the only valid sources.
-        if (reservation.Status != ReservationStatus.Draft && reservation.Status != ReservationStatus.Requested)
+        // T03 (from Requested) and T04 (walk-in fast path, from Draft) are the only valid sources —
+        // VEN-05: read that from the lifecycle matrix rather than restating it, so this stays in
+        // agreement with D-01 by construction. Still only an early-out, not an interlock; the
+        // transition itself is linearized by the CAS further down.
+        if (!reservation.CanTransitionTo(ReservationStatus.Held))
         {
             return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.notEligibleForHold"]);
         }
@@ -228,6 +234,38 @@ public sealed class CreateHoldCommandHandler : IRequestHandler<CreateHoldCommand
             var fromStatus = reservation.Status;
             var transitionCode = fromStatus == ReservationStatus.Requested ? "T03" : "T04";
 
+            // VEN-05: the eligibility check near the top of this method read `reservation.Status`
+            // into memory long before this transaction opened, so it is an early-out, never an
+            // interlock — two concurrent CreateHolds for the same reservation both pass it. Make
+            // the transition itself the linearization point: an UPDATE that still names the
+            // expected `from` status, so exactly one of them can affect the row.
+            //
+            // Deliberately placed before the hold, ledger and history are built, so the losing side
+            // has nothing to discard and cannot leave a half-formed hold behind.
+            var transitioned = await _reservationRepository.TryTransitionStatusAsync(
+                reservation.Id, fromStatus, ReservationStatus.Held, ct);
+
+            if (transitioned == 0)
+            {
+                await _unitOfWork.RollbackTransactionAsync(ct);
+                await _quotaCounterService.ReleaseReservationAsync(tenantId.Value, QuotaResourceType, ct);
+
+                // Same condition and same error as the early eligibility check, just detected later
+                // — and, like that check, deliberately NOT cached against the idempotency key: the
+                // reservation now belongs to another hold, so a replay should re-observe live state
+                // rather than be permanently bound to this failure.
+                return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.notEligibleForHold"]);
+            }
+
+            // ExecuteUpdate does not feed the change tracker, so bring the tracked instance back in
+            // line with the row we just wrote. The resulting redundant UPDATE at commit is accepted
+            // in exchange for not leaving a stale Status on a live entity for later code to read.
+            //
+            // Goes through the domain guard like every other transition (VEN-05) rather than
+            // assigning: the CAS above proves this handler won the race, not that the edge it wrote
+            // was legal. Those are separate claims, and only the matrix can make the second one.
+            reservation.TransitionTo(ReservationStatus.Held);
+
             BookingRequest? bookingRequest = fromStatus == ReservationStatus.Requested
                 ? await _bookingRequestRepository.GetByReservationIdAsync(reservation.Id, ct)
                 : null;
@@ -272,8 +310,6 @@ public sealed class CreateHoldCommandHandler : IRequestHandler<CreateHoldCommand
                 ActorId = _currentUser.Id,
                 CorrelationId = correlationId,
             }, ct);
-
-            reservation.Status = ReservationStatus.Held;
 
             var result = new CreateHoldResult(
                 _idEncryption.Encrypt(reservation.Id),

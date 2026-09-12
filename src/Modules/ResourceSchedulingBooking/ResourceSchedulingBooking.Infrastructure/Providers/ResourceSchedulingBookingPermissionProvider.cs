@@ -1,4 +1,4 @@
-using Core.Application.Abstractions.Seeding;
+﻿using Core.Application.Abstractions.Seeding;
 
 namespace ResourceSchedulingBooking.Infrastructure.Providers;
 
@@ -112,6 +112,16 @@ public sealed class ResourceSchedulingBookingPermissionProvider : IModulePermiss
                 RequiredModule: "ResourceSchedulingBooking"
             ),
             new(
+                Resource: "availability-search",
+                Action: "view",
+                DescriptionEn: "Preview a published resource's availability and remaining capacity.",
+                DescriptionAr: "معاينة توفر المورد المنشور وسعته المتبقية.",
+                NameEn: "Search Availability",
+                NameAr: "البحث في التوفر",
+                Category: "ResourceSchedulingBooking Management",
+                RequiredModule: "ResourceSchedulingBooking"
+            ),
+            new(
                 Resource: "availability-exceptions",
                 Action: "view",
                 DescriptionEn: "View dated availability exceptions (opening or closure overrides) for resources.",
@@ -174,6 +184,67 @@ public sealed class ResourceSchedulingBookingPermissionProvider : IModulePermiss
                 NameAr: "تحديث الحقول المخصصة للحجز",
                 Category: "ResourceSchedulingBooking Management",
                 RequiredModule: "ResourceSchedulingBooking"
+            ),
+            new(
+                Resource: "reservations",
+                Action: "confirm",
+                DescriptionEn: "Confirm a held reservation (T06) — converts the hold and consumes the quota slot.",
+                DescriptionAr: "تأكيد حجز محجوز مؤقتًا (T06) — يحوّل الحجز المؤقت ويستهلك حصة الحجز.",
+                NameEn: "Confirm Reservation",
+                NameAr: "تأكيد الحجز",
+                Category: "ResourceSchedulingBooking Management",
+                RequiredModule: "ResourceSchedulingBooking"
+            ),
+            new(
+                Resource: "reservations",
+                Action: "check-in",
+                DescriptionEn: "Check in a confirmed reservation when the customer arrives (T09).",
+                DescriptionAr: "تسجيل وصول العميل لحجز مؤكد (T09).",
+                NameEn: "Check In Reservation",
+                NameAr: "تسجيل الوصول للحجز",
+                Category: "ResourceSchedulingBooking Management",
+                RequiredModule: "ResourceSchedulingBooking"
+            ),
+            new(
+                Resource: "reservations",
+                Action: "complete",
+                DescriptionEn: "Complete a checked-in reservation and close its live resource allocation (T10).",
+                DescriptionAr: "إكمال حجز تم تسجيل الوصول إليه وإغلاق تخصيص المورد النشط (T10).",
+                NameEn: "Complete Reservation",
+                NameAr: "إكمال الحجز",
+                Category: "ResourceSchedulingBooking Management",
+                RequiredModule: "ResourceSchedulingBooking"
+            ),
+            new(
+                Resource: "reservations",
+                Action: "no-show",
+                DescriptionEn: "Mark a confirmed reservation as a no-show with a mandatory reason (T12).",
+                DescriptionAr: "تسجيل الحجز المؤكد كعدم حضور مع سبب إلزامي (T12).",
+                NameEn: "Mark Reservation No-show",
+                NameAr: "تسجيل عدم الحضور للحجز",
+                Category: "ResourceSchedulingBooking Management",
+                RequiredModule: "ResourceSchedulingBooking"
+            ),
+            new(
+                Resource: "reservations", Action: "cancel",
+                DescriptionEn: "Cancel an eligible reservation before check-in (T13).",
+                DescriptionAr: "إلغاء حجز مؤهل قبل تسجيل الوصول (T13).",
+                NameEn: "Cancel Reservation", NameAr: "إلغاء الحجز",
+                Category: "ResourceSchedulingBooking Management", RequiredModule: "ResourceSchedulingBooking"
+            ),
+            new(
+                Resource: "reservations", Action: "reschedule",
+                DescriptionEn: "Reschedule a confirmed reservation after securing target capacity (T14).",
+                DescriptionAr: "إعادة جدولة حجز مؤكد بعد تأمين سعة الهدف (T14).",
+                NameEn: "Reschedule Reservation", NameAr: "إعادة جدولة الحجز",
+                Category: "ResourceSchedulingBooking Management", RequiredModule: "ResourceSchedulingBooking"
+            ),
+            new(
+                Resource: "reservations", Action: "change-resource",
+                DescriptionEn: "Move a confirmed reservation to another resource after securing target capacity (T15).",
+                DescriptionAr: "نقل حجز مؤكد إلى مورد آخر بعد تأمين سعة الهدف (T15).",
+                NameEn: "Change Reservation Resource", NameAr: "تغيير مورد الحجز",
+                Category: "ResourceSchedulingBooking Management", RequiredModule: "ResourceSchedulingBooking"
             ),
             new(
                 Resource: "booking-requests",

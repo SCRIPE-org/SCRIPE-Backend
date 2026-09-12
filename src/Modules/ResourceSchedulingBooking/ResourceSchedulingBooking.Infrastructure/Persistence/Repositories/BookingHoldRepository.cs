@@ -1,4 +1,4 @@
-using Core.Domain.Specifications;
+﻿using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using ResourceSchedulingBooking.Domain.Entities;
 using ResourceSchedulingBooking.Domain.Interfaces;
@@ -41,6 +41,48 @@ public class BookingHoldRepository : Repository<Entity, Guid>, IBookingHoldRepos
             .Where(h => h.Id == holdId && h.TenantId == tenantId && h.Status == BookingHoldStatus.Active)
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(h => h.Status, BookingHoldStatus.Expired), ct);
+
+    // Bypasses the ambient filter and re-asserts TenantId for exactly the reason TryExpireAsync
+    // does: the two are the same CAS shape and must stay symmetrical. Status is the concurrency
+    // interlock, while the strict expiry predicate prevents T06 from converting an expired active
+    // row that the sweep has not processed yet. Keeping both in this UPDATE avoids a check/CAS race.
+    public async Task<int> TryConvertAsync(
+        Guid tenantId, Guid holdId, DateTime nowUtc, CancellationToken ct = default) =>
+        await AsQueryableIgnoreFilters()
+            .Where(h =>
+                h.Id == holdId &&
+                h.TenantId == tenantId &&
+                h.Status == BookingHoldStatus.Active &&
+                h.ExpiresAtUtc > nowUtc)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(h => h.Status, BookingHoldStatus.Converted), ct);
+
+    public async Task<int> TryReleaseAsync(Guid tenantId, Guid holdId, CancellationToken ct = default) =>
+        await AsQueryableIgnoreFilters()
+            .Where(h => h.Id == holdId && h.TenantId == tenantId && h.Status == BookingHoldStatus.Active)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(h => h.Status, BookingHoldStatus.Released), ct);
+
+    // Filter-bypassing, explicit tenant — the reconciliation sweep has no ambient tenant (R-04).
+    // Counts Active holds regardless of ExpiresAtUtc: an expired-but-unswept hold still consumes
+    // bucket capacity, so its quota slot must stay reserved until the expiry job releases both.
+    public async Task<int> CountActiveForTenantAsync(Guid tenantId, CancellationToken ct = default) =>
+        await AsNoTrackingIgnoreFilters()
+            .CountAsync(h => h.TenantId == tenantId && h.Status == BookingHoldStatus.Active, ct);
+
+    public async Task<IReadOnlyList<Guid>> GetDistinctTenantIdsWithActivityAsync(
+        CancellationToken ct = default) =>
+        await AsNoTrackingIgnoreFilters()
+            .Where(h => h.TenantId != null)
+            .Select(h => h.TenantId!.Value)
+            .Distinct()
+            .ToListAsync(ct);
+
+    public async Task<Entity?> GetActiveByReservationIdAsync(
+        Guid reservationId, CancellationToken ct = default) =>
+        await AsNoTracking()
+            .FirstOrDefaultAsync(
+                h => h.ReservationId == reservationId && h.Status == BookingHoldStatus.Active, ct);
 
     public async Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(
         int page, int pageSize, Guid? reservationId = null, CancellationToken ct = default)

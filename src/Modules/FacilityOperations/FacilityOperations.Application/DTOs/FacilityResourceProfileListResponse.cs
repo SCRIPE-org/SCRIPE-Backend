@@ -7,5 +7,7 @@ public sealed record FacilityResourceProfileListResponse(
     string Code,
     string Name,
     string? Description,
-    string ResourceKindCode
+    string ResourceKindCode,
+    OperatingPolicyResponse? OperatingPolicy,
+    IReadOnlyList<UsageTypeInput> UsageTypes
 );

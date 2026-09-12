@@ -50,5 +50,14 @@ public sealed class FacilityOperationsMenuProvider : IModuleMenuProvider
                 SortOrder: 2,
                 Resource: "facilities"
             ),
+            new(
+                Slug: "resource-profiles",
+                NameEn: "Resource Profiles",
+                NameAr: "ملفات الموارد",
+                Route: "/venue/resource-profiles",
+                Icon: "Building2",
+                SortOrder: 3,
+                Resource: "facility-resource-profiles"
+            ),
         }.AsReadOnly();
 }

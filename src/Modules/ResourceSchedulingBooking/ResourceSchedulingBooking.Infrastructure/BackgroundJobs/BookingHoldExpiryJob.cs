@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Infrastructure.BackgroundJobs;
 using Microsoft.Extensions.Logging;
 using ResourceSchedulingBooking.Application.Abstractions;
@@ -55,7 +55,9 @@ public class BookingHoldExpiryJob(
     ILogger<BookingHoldExpiryJob> logger
 ) : IAutoRegisteredJob
 {
-    private const string QuotaResourceType = "Venue.MaxReservationsPerMonth";
+    // VEN-01B: shared constant — must match what Entitlements provisions, or the release below
+    // silently targets a row that does not exist and the slot leaks.
+    private const string QuotaResourceType = QuotaResourceTypes.Reservation;
     private const string TransitionCode = "T08";
 
     public string JobId => "resource-scheduling-booking-hold-expiry";

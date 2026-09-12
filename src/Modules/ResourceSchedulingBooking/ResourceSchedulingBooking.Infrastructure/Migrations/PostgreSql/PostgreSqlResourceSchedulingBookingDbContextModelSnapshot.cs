@@ -163,6 +163,13 @@ namespace ResourceSchedulingBooking.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(100)")
                         .HasColumnName("time_zone_id");
 
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("version");
+
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId");
@@ -1125,7 +1132,10 @@ namespace ResourceSchedulingBooking.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId", "ResourceId", "BucketStartUtc")
                         .IsUnique();
 
-                    b.ToTable("resource_capacity_buckets");
+                    b.ToTable("resource_capacity_buckets", t =>
+                        {
+                            t.HasCheckConstraint("CK_ResourceCapacityBuckets_ConsumedQuantity_NonNegative", "\"consumed_quantity\" >= 0");
+                        });
                 });
 
             modelBuilder.Entity("ResourceSchedulingBooking.Domain.Entities.SchedulableResource", b =>

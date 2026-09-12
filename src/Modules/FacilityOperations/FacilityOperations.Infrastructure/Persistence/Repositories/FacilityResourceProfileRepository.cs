@@ -20,6 +20,7 @@ public class FacilityResourceProfileRepository : Repository<FacilityResourceProf
           int page,
           int pageSize,
           string? search = null,
+          Guid? facilityId = null,
           CancellationToken ct = default)
     {
         // Clamp paging before Skip/Take. The controller only caps the upper bound of
@@ -33,6 +34,11 @@ public class FacilityResourceProfileRepository : Repository<FacilityResourceProf
         if (!string.IsNullOrEmpty(search))
         {
             query = query.Where(new FacilityResourceProfileSearchSpec(search));
+        }
+
+        if (facilityId.HasValue)
+        {
+            query = query.Where(e => e.FacilityId == facilityId.Value);
         }
 
         var totalCount = await query.CountAsync(ct);

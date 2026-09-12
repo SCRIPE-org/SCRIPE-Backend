@@ -1,4 +1,5 @@
-// FILE-EXCEPTION: file length
+﻿// FILE-EXCEPTION: file length
+using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Subscriptions;
 using Entitlements.Application.Commands.Subscriptions.ChangeEdition;
 using Core.Application.Abstractions;
@@ -9,7 +10,6 @@ using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Enums;
 using Core.Domain.Events;
-using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -33,7 +33,6 @@ public sealed class ChangeEditionCommandHandler : IRequestHandler<ChangeEditionC
     private readonly ITenantResourceCountProvider _resourceCountProvider;
     private readonly ITrialSnapshotRepository _snapshotRepo;
     private readonly IDowngradeImpactValidator _downgradeValidator;
-    private readonly IQuotaCounterProvisioner _quotaProvisioner;
     private readonly IOverflowPolicyExecutor _overflowExecutor;
     private readonly ISubscriptionPricingService _pricingService;
     private readonly IEditionPromotionRepository _promoRepo;
@@ -55,7 +54,6 @@ public sealed class ChangeEditionCommandHandler : IRequestHandler<ChangeEditionC
         ITenantResourceCountProvider resourceCountProvider,
         ITrialSnapshotRepository snapshotRepo,
         IDowngradeImpactValidator downgradeValidator,
-        IQuotaCounterProvisioner quotaProvisioner,
         IOverflowPolicyExecutor overflowExecutor,
         ISubscriptionPricingService pricingService,
         IEditionPromotionRepository promoRepo,
@@ -77,7 +75,6 @@ public sealed class ChangeEditionCommandHandler : IRequestHandler<ChangeEditionC
         _resourceCountProvider = resourceCountProvider;
         _snapshotRepo = snapshotRepo;
         _downgradeValidator = downgradeValidator;
-        _quotaProvisioner = quotaProvisioner;
         _overflowExecutor = overflowExecutor;
         _pricingService = pricingService;
         _promoRepo = promoRepo;
@@ -509,8 +506,9 @@ public sealed class ChangeEditionCommandHandler : IRequestHandler<ChangeEditionC
             );
         }
 
-        // Provision QuotaCounter rows based on new edition features and AdminPoolMode
-        await _quotaProvisioner.ProvisionAsync(tenantId, effectiveFeatures, parentTenantId, ct);
+        // VEN-01B: quota provisioning removed from this handler. It now rides the
+        // SubscriptionChangedEvent published above, handled by SubscriptionQuotaProvisioningHandler,
+        // so every lifecycle path provisions instead of only the five that remembered to call it.
 
         return Result.Success();
     }

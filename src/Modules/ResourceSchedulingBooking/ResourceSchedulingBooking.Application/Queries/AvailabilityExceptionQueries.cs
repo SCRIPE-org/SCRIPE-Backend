@@ -13,11 +13,15 @@ public sealed record GetAvailabilityExceptionsQuery(
     int Page = 1,
     int PageSize = 20,
     string? ResourceId = null
-) : IQuery<Result<PagedResult<AvailabilityExceptionListResponse>>>;
+) : IQuery<Result<PagedResult<AvailabilityExceptionListResponse>>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Venue.Enabled";
+}
 
 /// <summary>Get availabilityException by ID — cached for 10 minutes.</summary>
-public sealed record GetAvailabilityExceptionByIdQuery(string Id) : IQuery<Result<AvailabilityExceptionResponse>>, ICacheable
+public sealed record GetAvailabilityExceptionByIdQuery(string Id) : IQuery<Result<AvailabilityExceptionResponse>>, ICacheable, IRequireFeature
 {
     public string CacheKey => $"AvailabilityExceptions:{Id}";
     public TimeSpan? Expiration => TimeSpan.FromMinutes(10);
+    public string RequiredFeatureName => "Venue.Enabled";
 }

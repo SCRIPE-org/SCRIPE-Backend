@@ -1,4 +1,4 @@
-using Entitlements.Domain.Entities;
+﻿using Entitlements.Domain.Entities;
 
 namespace Entitlements.Domain.Interfaces;
 
@@ -71,18 +71,63 @@ public interface IQuotaCounterRepository
     Task DecrementUsedAsync(Guid tenantId, string resourceType, CancellationToken ct = default);
 
     /// <summary>
-    /// Creates or updates a counter row.
+    /// Creates the counter row for this tenant/resource pair, or updates its LIMITS in place.
+    ///
+    /// Deliberately takes scalars rather than a <see cref="QuotaCounter"/> (D-Q4): the entity-shaped
+    /// predecessor copied <c>Used</c> and <c>Reserved</c> off the passed instance, so provisioning —
+    /// which constructs its entity with both at zero — erased live usage on every run. Scalars make
+    /// that class of mistake unrepresentable.
+    ///
+    /// On insert, usage starts at zero because none exists yet. On update, usage is untouched.
     /// </summary>
-    Task UpsertAsync(QuotaCounter counter, CancellationToken ct = default);
-
     /// <summary>
-    /// Corrects the Used count from the actual source-of-truth count.
-    /// Used by the reconciliation job to self-heal any drift.
+    /// Sets <c>Max</c> to <paramref name="max"/> on every counter row for the tenant, in one
+    /// statement, leaving <c>Used</c>, <c>Reserved</c> and the pool configuration untouched.
+    /// Returns the number of rows affected. VEN-01B's revocation primitive.
     /// </summary>
-    Task ReconcileFromSourceAsync(
+    Task<int> SetMaxForTenantAsync(Guid tenantId, int max, CancellationToken ct = default);
+
+    Task UpsertLimitsAsync(
         Guid tenantId,
         string resourceType,
-        int actualCount,
-        CancellationToken ct = default
-    );
+        int max,
+        Guid? poolRootTenantId,
+        int poolMax,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// VEN-11B.1. Overwrites this counter's usage with authoritative counts for
+    /// <paramref name="periodStartUtc"/>, and re-anchors <c>UsagePeriodStartUtc</c> to it.
+    /// Returns rows affected: 1 when applied, 0 when refused or when no counter exists.
+    ///
+    /// Takes BOTH counts because neither may be inferred. Its predecessor took only
+    /// <paramref name="used"/> and then set <c>Reserved = 0</c> unconditionally, which would have
+    /// released the quota of every in-flight hold for the tenant — the counter would then
+    /// under-report and permit overbooking, making the method worse to call than to leave unused.
+    /// <paramref name="reserved"/> is supplied by the caller from live hold rows.
+    ///
+    /// Period handling, given the stored anchor:
+    /// <list type="bullet">
+    /// <item>older, or null — rolls forward. <paramref name="used"/> is the NEW period's count, so
+    /// re-anchoring performs the monthly reset as a consequence rather than as a separate step.</item>
+    /// <item>equal — updates in place.</item>
+    /// <item>newer — REFUSED, returning 0. A delayed or re-queued sweep carrying last month's counts
+    /// must not overwrite this month's; restoring a stale <c>Used</c> that sat at <c>Max</c> would
+    /// lock the tenant out for the remainder of the current month.</item>
+    /// </list>
+    ///
+    /// Usage is all it writes: <c>Max</c>, <c>PoolRootTenantId</c> and <c>PoolMax</c> belong to
+    /// provisioning (D-Q4), and that separation runs in both directions. The write is conditional
+    /// on the usage values and period anchor observed before it: a reserve/confirm/release delta
+    /// that lands concurrently wins, and reconciliation returns 0 for the next sweep to retry
+    /// rather than overwriting that live delta with a stale source snapshot.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">Either count is negative.</exception>
+    Task<int> ReconcileAsync(
+        Guid tenantId,
+        string resourceType,
+        int used,
+        int reserved,
+        DateTime periodStartUtc,
+        CancellationToken ct = default);
 }

@@ -163,6 +163,13 @@ namespace ResourceSchedulingBooking.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(100)")
                         .HasColumnName("TIME_ZONE_ID");
 
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(19)")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("VERSION");
+
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId");
@@ -1131,7 +1138,10 @@ namespace ResourceSchedulingBooking.Infrastructure.Migrations.Oracle
                         .IsUnique()
                         .HasFilter("\"TENANT_ID\" IS NOT NULL");
 
-                    b.ToTable("RESOURCE_CAPACITY_BUCKETS");
+                    b.ToTable("RESOURCE_CAPACITY_BUCKETS", t =>
+                        {
+                            t.HasCheckConstraint("CK_ResourceCapacityBuckets_ConsumedQuantity_NonNegative", "\"CONSUMED_QUANTITY\" >= 0");
+                        });
                 });
 
             modelBuilder.Entity("ResourceSchedulingBooking.Domain.Entities.SchedulableResource", b =>

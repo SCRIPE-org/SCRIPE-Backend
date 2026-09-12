@@ -11,6 +11,7 @@ public sealed record AvailabilityCalendarResponse(
     DateTime? EffectiveTo,
     AvailabilityCalendarStatus Status,
     IReadOnlyList<AvailabilityWindowResponse> Windows,
+    long Version,
     DateTime CreatedAt,
     DateTime? ModifiedAt
 );

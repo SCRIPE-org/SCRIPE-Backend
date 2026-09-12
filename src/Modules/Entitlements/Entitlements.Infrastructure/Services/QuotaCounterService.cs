@@ -1,4 +1,4 @@
-
+﻿
 using Core.Application.Abstractions;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,7 +25,7 @@ public sealed partial class QuotaCounterService : IQuotaCounterService
         _logger = logger;
     }
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Error in TryReserveSlotAsync for {TenantId}/{ResourceType}. Allowing through.")]
+    [LoggerMessage(Level = LogLevel.Error, Message = "Error in TryReserveSlotAsync for {TenantId}/{ResourceType}. Refusing the reservation (fail-closed).")]
     private partial void LogTryReserveSlotError(Exception ex, Guid tenantId, string resourceType);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Error in ConfirmReservationAsync for {TenantId}/{ResourceType}")]
@@ -43,6 +43,9 @@ public sealed partial class QuotaCounterService : IQuotaCounterService
     [LoggerMessage(Level = LogLevel.Error, Message = "Error in GetPoolStatusAsync for {TenantId}/{ResourceType}")]
     private partial void LogGetPoolStatusError(Exception ex, Guid tenantId, string resourceType);
 
+    [LoggerMessage(Level = LogLevel.Error, Message = "Error in ReconcileAsync for {TenantId}/{ResourceType}. The counter remains as it was; the next sweep will retry.")]
+    private partial void LogReconcileError(Exception ex, Guid tenantId, string resourceType);
+
     public async Task<bool> TryReserveSlotAsync(
         Guid tenantId,
         string resourceType,
@@ -58,7 +61,18 @@ public sealed partial class QuotaCounterService : IQuotaCounterService
         catch (Exception ex)
         {
             LogTryReserveSlotError(ex, tenantId, resourceType);
-            return true; // Fail-open: don't block creates if counter system fails
+
+            // Fail CLOSED (D-Q3, VEN-01A). This previously returned true, so any transient fault in
+            // the counter subsystem silently disabled quota enforcement entirely — a fence that
+            // opens under load is not a fence, and the failure was invisible except in logs.
+            //
+            // Accepted consequence: an Entitlements outage blocks creates rather than granting
+            // unlimited ones. That is the correct trade for a commercial limit, and it matches
+            // D-25's fail-closed posture for cross-module readers.
+            //
+            // "Entitlements is not deployed" is a DIFFERENT condition and still permits the create:
+            // it is served by NoOpQuotaCounterService, not by this catch. The two must not merge.
+            return false;
         }
     }
 
@@ -131,6 +145,32 @@ public sealed partial class QuotaCounterService : IQuotaCounterService
         catch (Exception ex)
         {
             LogDecrementUsedError(ex, tenantId, resourceType);
+        }
+    }
+
+    public async Task<bool> ReconcileAsync(
+        Guid tenantId,
+        string resourceType,
+        int used,
+        int reserved,
+        DateTime periodStartUtc,
+        CancellationToken ct = default
+    )
+    {
+        try
+        {
+            using var scope = _serviceProvider.CreateScope();
+            var repo = scope.ServiceProvider.GetRequiredService<IQuotaCounterRepository>();
+            return await repo.ReconcileAsync(tenantId, resourceType, used, reserved, periodStartUtc, ct) > 0;
+        }
+        catch (Exception ex)
+        {
+            // Swallowed rather than fail-closed (contrast TryReserveSlotAsync, D-Q3): reconciliation
+            // is a repair pass, not a fence. A failed repair leaves the counter exactly as drifted as
+            // it already was, and the next sweep retries — whereas throwing would abort a batch that
+            // may still have many other tenants to correct.
+            LogReconcileError(ex, tenantId, resourceType);
+            return false;
         }
     }
 

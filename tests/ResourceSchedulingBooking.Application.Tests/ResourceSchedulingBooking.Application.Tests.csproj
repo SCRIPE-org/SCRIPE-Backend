@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -17,6 +17,13 @@
     <PackageReference Include="FluentAssertions" Version="7.*" />
     <PackageReference Include="NSubstitute" Version="5.*" />
     <PackageReference Include="AstraFlow.Testing" Version="1.9.0" />
+    <!-- VEN-11A.1: GetActiveAllocationsOverlappingAsync is a SQL predicate, so verifying it needs a
+         real relational provider — this test project mocks IReservationRepository everywhere else,
+         which is exactly why the predicate defect was invisible to the existing suite.
+         SQLitePCLRaw pinned forward to 2.1.13: EF 10.0.2 pulls 2.1.11, which carries
+         GHSA-2m69-gcr7-jv3q (high severity). -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.2" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.13" />
   </ItemGroup>
 
   <ItemGroup>

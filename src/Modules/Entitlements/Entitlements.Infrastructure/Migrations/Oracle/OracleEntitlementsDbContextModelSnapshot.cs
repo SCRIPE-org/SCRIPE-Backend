@@ -3463,6 +3463,10 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("TENANT_ID");
 
+                    b.Property<DateTime?>("UsagePeriodStartUtc")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("USAGE_PERIOD_START_UTC");
+
                     b.Property<int>("Used")
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("USED");
@@ -3480,7 +3484,12 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("PoolRootTenantId", "ResourceType", "IsDeleted");
 
-                    b.ToTable("QUOTA_COUNTERS");
+                    b.ToTable("QUOTA_COUNTERS", t =>
+                        {
+                            t.HasCheckConstraint("CK_QuotaCounters_Reserved_NonNegative", "\"RESERVED\" >= 0");
+
+                            t.HasCheckConstraint("CK_QuotaCounters_Used_NonNegative", "\"USED\" >= 0");
+                        });
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.RecommendationRule", b =>

@@ -15,6 +15,15 @@ using Entity = Entities.ResourceCapacityBucket;
 public interface IResourceCapacityBucketRepository : IRepository<Entity, Guid>
 {
     /// <summary>
+    /// Reads an existing bucket through the ambient tenant filter. Unlike
+    /// <see cref="GetOrCreateAsync"/>, terminal capacity release must fail closed when the ledger
+    /// names a bucket that no longer exists; silently creating a zero bucket would hide corruption
+    /// and make the subsequent negative delta invalid.
+    /// </summary>
+    Task<Entity?> GetExistingAsync(
+        Guid tenantId, Guid resourceId, DateTime bucketStartUtc, CancellationToken ct = default);
+
+    /// <summary>
     /// Returns the bucket row for <c>(TenantId, ResourceId, BucketStartUtc)</c>, creating it with
     /// <c>ConsumedQuantity=0, Version=0</c> if this is the first allocation ever attempted against
     /// it ("a bucket is created on first use" — D-24). The returned instance is detached/untracked

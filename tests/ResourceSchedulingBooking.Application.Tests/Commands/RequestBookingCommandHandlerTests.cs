@@ -30,6 +30,9 @@ public sealed class RequestBookingCommandHandlerTests
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-booking-request-id");
         _l[Arg.Any<string>()].Returns("localized message");
         _l[Arg.Any<string>(), Arg.Any<object>()].Returns("localized message");
+        _reservationRepository.TryTransitionStatusAsync(
+                _reservationId, ReservationStatus.Draft, ReservationStatus.Requested, Arg.Any<CancellationToken>())
+            .Returns(1);
 
         _handler = new RequestBookingCommandHandler(
             _reservationRepository, _bookingRequestRepository, _historyRepository, _idEncryption, _unitOfWork, _l, _currentUser);
@@ -41,7 +44,6 @@ public sealed class RequestBookingCommandHandlerTests
     {
         Id = _reservationId,
         TenantId = _tenantId,
-        Status = ReservationStatus.Draft,
         ReservationNumber = "RES-20260301-ABC123",
     };
 
@@ -62,7 +64,11 @@ public sealed class RequestBookingCommandHandlerTests
             Arg.Is<BookingStatusHistory>(h =>
                 h.FromStatus == ReservationStatus.Draft && h.ToStatus == ReservationStatus.Requested && h.TransitionCode == "T02"),
             Arg.Any<CancellationToken>());
-        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).BeginTransactionAsync(Arg.Any<CancellationToken>());
+        await _reservationRepository.Received(1).TryTransitionStatusAsync(
+            _reservationId, ReservationStatus.Draft, ReservationStatus.Requested, Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).CommitTransactionAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -105,7 +111,7 @@ public sealed class RequestBookingCommandHandlerTests
     public async Task Handle_ShouldReturnConflict_WhenReservationIsNotInDraft()
     {
         var reservation = DraftReservation();
-        reservation.Status = ReservationStatus.Held;
+        reservation.TransitionTo(ReservationStatus.Held); // T04 — past Draft, so T02 is no longer legal
         _reservationRepository.GetByIdAsync(_reservationId, Arg.Any<CancellationToken>()).Returns(reservation);
 
         var result = await _handler.Handle(Command(), CancellationToken.None);
@@ -113,5 +119,78 @@ public sealed class RequestBookingCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.OperationConflict);
         await _bookingRequestRepository.DidNotReceive().AddAsync(Arg.Any<BookingRequest>(), Arg.Any<CancellationToken>());
+        await _reservationRepository.DidNotReceive().TryTransitionStatusAsync(
+            Arg.Any<Guid>(), Arg.Any<ReservationStatus>(), Arg.Any<ReservationStatus>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnConflictWithoutSideEffects_WhenConcurrentRequestWinsTransition()
+    {
+        _reservationRepository.GetByIdAsync(_reservationId, Arg.Any<CancellationToken>())
+            .Returns(DraftReservation());
+        _reservationRepository.TryTransitionStatusAsync(
+                _reservationId, ReservationStatus.Draft, ReservationStatus.Requested, Arg.Any<CancellationToken>())
+            .Returns(0);
+
+        var result = await _handler.Handle(Command(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.OperationConflict);
+        await _unitOfWork.Received(1).RollbackTransactionAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().CommitTransactionAsync(Arg.Any<CancellationToken>());
+        await _bookingRequestRepository.DidNotReceive().AddAsync(
+            Arg.Any<BookingRequest>(), Arg.Any<CancellationToken>());
+        await _historyRepository.DidNotReceive().AddAsync(
+            Arg.Any<BookingStatusHistory>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ConcurrentAttempts_ExactlyOneSucceedsAndWritesT02SideEffects()
+    {
+        var casWinnerChosen = 0;
+        _reservationRepository.GetByIdAsync(_reservationId, Arg.Any<CancellationToken>())
+            .Returns(_ => DraftReservation());
+        _reservationRepository.TryTransitionStatusAsync(
+                _reservationId, ReservationStatus.Draft, ReservationStatus.Requested, Arg.Any<CancellationToken>())
+            .Returns(_ => Interlocked.CompareExchange(ref casWinnerChosen, 1, 0) == 0 ? 1 : 0);
+
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        async Task<Result<string>> AttemptAsync()
+        {
+            await start.Task;
+            return await _handler.Handle(Command(), CancellationToken.None);
+        }
+
+        var attempts = new[] { AttemptAsync(), AttemptAsync() };
+        start.SetResult();
+        var results = await Task.WhenAll(attempts);
+
+        results.Count(r => r.IsSuccess).Should().Be(1);
+        results.Count(r => !r.IsSuccess && r.Error.Code == ErrorCodes.OperationConflict).Should().Be(1);
+        await _bookingRequestRepository.Received(1).AddAsync(
+            Arg.Any<BookingRequest>(), Arg.Any<CancellationToken>());
+        await _historyRepository.Received(1).AddAsync(
+            Arg.Is<BookingStatusHistory>(h => h.TransitionCode == "T02"), Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).CommitTransactionAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).RollbackTransactionAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_RepeatedAfterSuccess_ReturnsConflictWithoutDuplicatingSideEffects()
+    {
+        var reservation = DraftReservation();
+        _reservationRepository.GetByIdAsync(_reservationId, Arg.Any<CancellationToken>())
+            .Returns(reservation);
+
+        var first = await _handler.Handle(Command(), CancellationToken.None);
+        var replay = await _handler.Handle(Command(), CancellationToken.None);
+
+        first.IsSuccess.Should().BeTrue();
+        replay.IsSuccess.Should().BeFalse();
+        replay.Error.Code.Should().Be(ErrorCodes.OperationConflict);
+        await _bookingRequestRepository.Received(1).AddAsync(
+            Arg.Any<BookingRequest>(), Arg.Any<CancellationToken>());
+        await _historyRepository.Received(1).AddAsync(
+            Arg.Is<BookingStatusHistory>(h => h.TransitionCode == "T02"), Arg.Any<CancellationToken>());
     }
 }

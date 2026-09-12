@@ -37,7 +37,7 @@ public sealed class GetAvailabilityCalendarByIdQueryHandlerTests
         var existingEntity = new Entity { Id = decryptedGuid, ResourceId = Guid.NewGuid(), TimeZoneId = "UTC" };
         var expectedResponse = new AvailabilityCalendarResponse(
             query.Id, "encrypted-resource-id", "UTC", DateTime.UtcNow, null,
-            AvailabilityCalendarStatus.Active, [], DateTime.UtcNow, null);
+            AvailabilityCalendarStatus.Active, [], 1, DateTime.UtcNow, null);
 
         _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
         _repository.GetByIdWithWindowsAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);

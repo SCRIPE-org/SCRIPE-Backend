@@ -1,4 +1,4 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
@@ -19,7 +19,7 @@ namespace API.IntegrationTests.BackgroundJobs;
 /// </summary>
 public sealed class BookingHoldExpiryJobTests
 {
-    private const string QuotaResourceType = "Venue.MaxReservationsPerMonth";
+    private const string QuotaResourceType = QuotaResourceTypes.Reservation; // VEN-01B shared constant
 
     private readonly IBookingHoldRepository _bookingHoldRepository = Substitute.For<IBookingHoldRepository>();
     private readonly IResourceCapacityBucketRepository _bucketRepository = Substitute.For<IResourceCapacityBucketRepository>();

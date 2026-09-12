@@ -15,19 +15,22 @@ public sealed class GetSchedulableResourcePublicationChecklistQueryHandler
     private readonly IFacilityResourceProfileReader _profileReader;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly IAvailabilityCalendarRepository _calendars;
 
     public GetSchedulableResourcePublicationChecklistQueryHandler(
         ISchedulableResourceRepository repository,
         IIdEncryptionService idEncryption,
         IFacilityResourceProfileReader profileReader,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        IAvailabilityCalendarRepository calendars)
     {
         _repository = repository;
         _idEncryption = idEncryption;
         _profileReader = profileReader;
         _currentUser = currentUser;
         _l = localizer;
+        _calendars = calendars;
     }
 
     public async Task<Result<PublicationChecklistReport>> Handle(
@@ -59,8 +62,10 @@ public sealed class GetSchedulableResourcePublicationChecklistQueryHandler
         // Slice A simplification: "at least one child" (not filtered by archived state) —
         // see PublicationChecklistEvaluator's doc comment.
         var hasChildren = entity.IsComposite && await _repository.HasChildrenAsync(id, ct);
+        var hasCalendar = entity.IsComposite ||
+            await _calendars.HasAnyUsableActiveCalendarAsync(id, DateTime.UtcNow, ct);
 
         return PublicationChecklistEvaluator.Evaluate(
-            entity, profileResult.IsSuccess ? profileResult.Value : null, hasChildren, _l);
+            entity, profileResult.IsSuccess ? profileResult.Value : null, hasChildren, hasCalendar, _l);
     }
 }

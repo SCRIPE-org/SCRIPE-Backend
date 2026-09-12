@@ -13,4 +13,5 @@ public static class PublicationBlockerCodes
     public const string ProfileMissingUsageTypes = "PROFILE_MISSING_USAGE_TYPES";
     public const string CompositeMissingChildren = "COMPOSITE_MISSING_CHILDREN";
     public const string CapacityPolicyInvalid = "CAPACITY_POLICY_INVALID";
+    public const string AvailabilityCalendarMissing = "AVAILABILITY_CALENDAR_MISSING";
 }

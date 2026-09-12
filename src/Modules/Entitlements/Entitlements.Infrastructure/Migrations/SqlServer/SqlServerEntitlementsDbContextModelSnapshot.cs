@@ -3464,6 +3464,10 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("TenantId");
 
+                    b.Property<DateTime?>("UsagePeriodStartUtc")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("UsagePeriodStartUtc");
+
                     b.Property<int>("Used")
                         .HasColumnType("int")
                         .HasColumnName("Used");
@@ -3481,7 +3485,12 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("PoolRootTenantId", "ResourceType", "IsDeleted");
 
-                    b.ToTable("QuotaCounters");
+                    b.ToTable("QuotaCounters", t =>
+                        {
+                            t.HasCheckConstraint("CK_QuotaCounters_Reserved_NonNegative", "[Reserved] >= 0");
+
+                            t.HasCheckConstraint("CK_QuotaCounters_Used_NonNegative", "[Used] >= 0");
+                        });
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.RecommendationRule", b =>

@@ -1,4 +1,4 @@
-using API.Extensions;
+﻿using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Authorization;
 using Core.Application.Common;
@@ -16,8 +16,8 @@ namespace API.Controllers;
 /// <summary>
 /// Reservation lifecycle entry point. T01 creates the single Reservation row — in Draft status —
 /// that carries a booking through its entire lifecycle (Decision Register D-01). Query/read
-/// endpoints and the state-transition action routes (confirm, reschedule, cancel, check-in,
-/// complete, no-show) are later work packages; no backing command exists for them yet.
+/// endpoints and explicit state-transition action routes keep each critical operation independently
+/// authorized and idempotent; arbitrary status PATCH is intentionally not exposed.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -76,6 +76,21 @@ public class ReservationsController : ControllerBase
     }
 
     /// <summary>
+    /// Canonical RSB-owned operational detail for one reservation. Party and Facility enrichment
+    /// remain outside RSB and are represented here only by encrypted stable identifiers.
+    /// </summary>
+    [HttpGet("{id}/operational-detail")]
+    [PermissionRequired("reservations.view")]
+    [ProducesResponseType(typeof(ReservationOperationalDetailResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetOperationalDetail(string id, CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(new GetReservationOperationalDetailQuery(id), ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
     /// T01 — create a booking draft (Reservation in Draft status) for a schedulable resource.
     /// </summary>
     [HttpPost]
@@ -106,5 +121,134 @@ public class ReservationsController : ControllerBase
         }
 
         return Created($"/api/v1/reservations/{result.Value}", new { id = result.Value });
+    }
+
+    /// <summary>
+    /// T06 — confirm a held reservation. Converts the owning BookingHold (Active → Converted) and
+    /// transitions the Reservation (Held → Confirmed) in one transaction, then moves the tenant's
+    /// quota slot from reserved to used. Idempotent on <c>IdempotencyKey</c>: replaying a key returns
+    /// the original result without reconfirming.
+    /// </summary>
+    [HttpPost("{id}/confirm")]
+    [PermissionRequired("reservations.confirm")]
+    [ProducesResponseType(typeof(ConfirmReservationResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> ConfirmReservation(
+          string id,
+          [FromBody] ConfirmReservationRequest request,
+          CancellationToken ct = default)
+    {
+        var command = new ConfirmReservationCommand(id, request.IdempotencyKey);
+
+        var result = await _mediator.Send(command, ct);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>T09 — mark a Confirmed reservation as CheckedIn.</summary>
+    [HttpPost("{id}/check-in")]
+    [PermissionRequired("reservations.check-in")]
+    [ProducesResponseType(typeof(ReservationLifecycleActionResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> CheckInReservation(
+        string id,
+        [FromBody] ReservationLifecycleActionRequest request,
+        CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(
+            new CheckInReservationCommand(id, request.IdempotencyKey), ct);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>T10 — complete a CheckedIn reservation and release its capacity.</summary>
+    [HttpPost("{id}/complete")]
+    [PermissionRequired("reservations.complete")]
+    [ProducesResponseType(typeof(ReservationLifecycleActionResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> CompleteReservation(
+        string id,
+        [FromBody] ReservationLifecycleActionRequest request,
+        CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(
+            new CompleteReservationCommand(id, request.IdempotencyKey), ct);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
+    /// T12 — mark a Confirmed reservation as NoShow, preserving the operator's mandatory reason and
+    /// releasing capacity in the same RSB transaction.
+    /// </summary>
+    [HttpPost("{id}/no-show")]
+    [PermissionRequired("reservations.no-show")]
+    [ProducesResponseType(typeof(ReservationLifecycleActionResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> MarkReservationNoShow(
+        string id,
+        [FromBody] MarkReservationNoShowRequest request,
+        CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(
+            new MarkReservationNoShowCommand(id, request.IdempotencyKey, request.Reason), ct);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>T13 — cancel an eligible pre-arrival reservation, release current capacity, and
+    /// preserve the required operational reason. CheckedIn cancellation is the separate T17 flow.</summary>
+    [HttpPost("{id}/cancel")]
+    [PermissionRequired("reservations.cancel")]
+    [ProducesResponseType(typeof(ReservationLifecycleActionResult), StatusCodes.Status200OK)]
+    public async Task<IActionResult> CancelReservation(string id, [FromBody] CancelReservationRequest request,
+        CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(new CancelReservationCommand(id, request.IdempotencyKey, request.Reason), ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>T14 — atomically move a Confirmed reservation to another interval on its current resource.</summary>
+    [HttpPost("{id}/reschedule")]
+    [PermissionRequired("reservations.reschedule")]
+    [ProducesResponseType(typeof(ReservationLifecycleActionResult), StatusCodes.Status200OK)]
+    public async Task<IActionResult> RescheduleReservation(string id, [FromBody] RescheduleReservationRequest request,
+        CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(new RescheduleReservationCommand(
+            id, request.ResourceId, request.RequestedStartUtc, request.RequestedEndUtc, request.IdempotencyKey), ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>T15 — atomically move a Confirmed reservation to another resource at its current interval.</summary>
+    [HttpPost("{id}/change-resource")]
+    [PermissionRequired("reservations.change-resource")]
+    [ProducesResponseType(typeof(ReservationLifecycleActionResult), StatusCodes.Status200OK)]
+    public async Task<IActionResult> ChangeReservationResource(string id, [FromBody] ChangeReservationResourceRequest request,
+        CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(new ChangeReservationResourceCommand(
+            id, request.TargetResourceId, request.RequestedStartUtc, request.RequestedEndUtc, request.IdempotencyKey), ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }

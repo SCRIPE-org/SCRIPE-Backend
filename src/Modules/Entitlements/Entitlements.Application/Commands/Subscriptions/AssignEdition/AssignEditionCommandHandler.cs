@@ -1,4 +1,5 @@
-// FILE-EXCEPTION: file length
+﻿// FILE-EXCEPTION: file length
+using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Subscriptions;
 using Entitlements.Application.Commands.Subscriptions.AssignEdition;
 using Entitlements.Application.Commands.Subscriptions.ChangeEdition;
@@ -11,7 +12,6 @@ using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Enums;
 using Core.Domain.Events;
-using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -34,7 +34,6 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
     private readonly ICurrentUser _currentUser;
     private readonly ITenantResourceCountProvider _resourceCountProvider;
     private readonly ITrialSnapshotRepository _snapshotRepo;
-    private readonly IQuotaCounterProvisioner _quotaProvisioner;
     private readonly ISubscriptionPricingService _pricingService;
     private readonly IEditionPromotionRepository _promoRepo;
     private readonly ICurrencyExchangeService _currencyExchange;
@@ -56,7 +55,6 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
         ICurrentUser currentUser,
         ITenantResourceCountProvider resourceCountProvider,
         ITrialSnapshotRepository snapshotRepo,
-        IQuotaCounterProvisioner quotaProvisioner,
         ISubscriptionPricingService pricingService,
         IEditionPromotionRepository promoRepo,
         ICurrencyExchangeService currencyExchange,
@@ -78,7 +76,6 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
         _currentUser = currentUser;
         _resourceCountProvider = resourceCountProvider;
         _snapshotRepo = snapshotRepo;
-        _quotaProvisioner = quotaProvisioner;
         _pricingService = pricingService;
         _promoRepo = promoRepo;
         _currencyExchange = currencyExchange;
@@ -484,8 +481,9 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
                 ct
             );
 
-            // Provision QuotaCounter rows based on edition features and AdminPoolMode
-            await _quotaProvisioner.ProvisionAsync(tenantId, effectiveFeatures, parentTenantId, ct);
+            // VEN-01B: quota provisioning removed from this handler. It now rides the
+            // SubscriptionChangedEvent published above, handled by SubscriptionQuotaProvisioningHandler,
+            // so every lifecycle path provisions instead of only the five that remembered to call it.
         }
         else
         {

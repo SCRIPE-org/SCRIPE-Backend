@@ -16,7 +16,7 @@ namespace ResourceSchedulingBooking.Application.Services;
 /// <see cref="AvailabilityPrecedenceResolver"/> — this class never re-implements that logic, only
 /// gathers its inputs and maps its output.
 /// </summary>
-public sealed class AvailabilityProjectionResolver : IAvailabilityProjectionResolver
+public sealed class AvailabilityProjectionResolver : IAvailabilityProjectionResolver, IAvailabilityDecisionResolver
 {
     private readonly IAvailabilityCalendarRepository _calendarRepository;
     private readonly IAvailabilityWindowRepository _windowRepository;
@@ -44,6 +44,16 @@ public sealed class AvailabilityProjectionResolver : IAvailabilityProjectionReso
     public async Task<Result<AvailabilityProjection>> ResolveAsync(
         Guid resourceId, TimeInterval interval, CancellationToken ct = default)
     {
+        var detailed = await ResolveDecisionAsync(resourceId, interval, ct);
+        if (!detailed.IsSuccess) return detailed.Error;
+        return Result.Success(detailed.Value.Decision == AvailabilityDecision.Open
+            ? new AvailabilityProjection(resourceId, new[] { interval })
+            : AvailabilityProjection.Closed(resourceId));
+    }
+
+    public async Task<Result<AvailabilityResolution>> ResolveDecisionAsync(
+        Guid resourceId, TimeInterval interval, CancellationToken ct = default)
+    {
         var calendar = await _calendarRepository.GetActiveForResourceAsync(resourceId, interval.StartUtc, ct);
 
         // No base calendar covering this instant at all — the resource has no open availability
@@ -51,8 +61,13 @@ public sealed class AvailabilityProjectionResolver : IAvailabilityProjectionReso
         // "no matching window => Closed" layer-1 behaviour.
         if (calendar is null)
         {
-            return Result.Success(AvailabilityProjection.Closed(resourceId));
+            return Result.Success(new AvailabilityResolution(
+                AvailabilityDecision.Closed, AvailabilitySourceLayer.BaseCalendar, null, false, false));
         }
+
+        if (calendar.EffectiveTo.HasValue && calendar.EffectiveTo.Value < interval.EndUtc)
+            return Result.Success(new AvailabilityResolution(
+                AvailabilityDecision.Closed, AvailabilitySourceLayer.BaseCalendar, null, false, false));
 
         var tzResult = TimeZoneContext.Create(calendar.TimeZoneId);
         if (!tzResult.IsSuccess)
@@ -83,22 +98,22 @@ public sealed class AvailabilityProjectionResolver : IAvailabilityProjectionReso
         var blackouts = await _blackoutRepository.GetOverlappingAsync(resourceId, interval.StartUtc, interval.EndUtc, ct);
         var maintenanceBlocks = await _maintenanceRepository.GetOverlappingAsync(resourceId, interval.StartUtc, interval.EndUtc, ct);
 
-        var resolution = AvailabilityPrecedenceResolver.Resolve(
-            interval,
-            localStart.DayOfWeek,
-            TimeOnly.FromDateTime(localStart),
-            TimeOnly.FromDateTime(localEnd),
-            windows,
-            exceptions,
-            blackouts,
-            maintenanceBlocks);
+        var localDate = DateOnly.FromDateTime(localStart);
+        var baseOpenIntervals = new List<TimeInterval>();
+        foreach (var window in windows.Where(w => w.DayOfWeek == localStart.DayOfWeek))
+        {
+            var startResult = tz.ToUtc(localDate.ToDateTime(window.StartLocal));
+            if (!startResult.IsSuccess) return startResult.Error;
+            var endResult = tz.ToUtc(localDate.ToDateTime(window.EndLocal));
+            if (!endResult.IsSuccess) return endResult.Error;
 
-        // The projection deliberately claims openness for exactly the requested interval, never
-        // more — ConflictEvaluator.Evaluate only needs "does the union of open intervals fully
-        // cover what was asked", and claiming a broader window here would be unearned (this
-        // resolver was never asked whether the resource is open at any OTHER instant).
-        return Result.Success(resolution.Decision == AvailabilityDecision.Open
-            ? new AvailabilityProjection(resourceId, new[] { interval })
-            : AvailabilityProjection.Closed(resourceId));
+            var clippedStart = startResult.Value > interval.StartUtc ? startResult.Value : interval.StartUtc;
+            var clippedEnd = endResult.Value < interval.EndUtc ? endResult.Value : interval.EndUtc;
+            if (clippedStart < clippedEnd)
+                baseOpenIntervals.Add(new TimeInterval(clippedStart, clippedEnd));
+        }
+
+        return Result.Success(AvailabilityPrecedenceResolver.Resolve(
+            interval, baseOpenIntervals, exceptions, blackouts, maintenanceBlocks));
     }
 }

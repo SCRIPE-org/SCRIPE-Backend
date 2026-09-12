@@ -163,6 +163,13 @@ namespace ResourceSchedulingBooking.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(100)")
                         .HasColumnName("TimeZoneId");
 
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("Version");
+
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId");
@@ -1129,7 +1136,10 @@ namespace ResourceSchedulingBooking.Infrastructure.Migrations.SqlServer
                         .IsUnique()
                         .HasFilter("[TenantId] IS NOT NULL");
 
-                    b.ToTable("ResourceCapacityBuckets");
+                    b.ToTable("ResourceCapacityBuckets", t =>
+                        {
+                            t.HasCheckConstraint("CK_ResourceCapacityBuckets_ConsumedQuantity_NonNegative", "[ConsumedQuantity] >= 0");
+                        });
                 });
 
             modelBuilder.Entity("ResourceSchedulingBooking.Domain.Entities.SchedulableResource", b =>

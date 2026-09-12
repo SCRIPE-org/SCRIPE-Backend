@@ -1,4 +1,4 @@
-
+﻿
 using Core.Application.Abstractions;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
@@ -18,16 +18,25 @@ public sealed class QuotaCounterProvisioner : IQuotaCounterProvisioner
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<QuotaCounterProvisioner> _logger;
 
-    // Mapping: Feature name → ResourceType in QuotaCounter
-    // IMPORTANT: Feature names MUST match FeatureSeeder.cs exactly
-    // IMPORTANT: ResourceType values MUST be lowercase to match Identity module's
-    //            OnResourceCreatedAsync("admin"), GetPoolStatusAsync("admin"), etc.
-    private static readonly Dictionary<string, string> QuotaFeatureMap = new()
+    /// <summary>
+    /// Feature name → <c>QuotaCounter.ResourceType</c>. Feature names MUST match the seeders exactly.
+    ///
+    /// Resource types come from <see cref="QuotaResourceTypes"/> rather than string literals
+    /// (VEN-01B): the consuming module reserves against the same constants, so a mismatch is a
+    /// compile error instead of a silently unenforced quota. Public so the naming contract can be
+    /// asserted by a test — this map and the reserving modules are the two halves of an agreement
+    /// nothing else checks.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, string> QuotaFeatureMap = new Dictionary<string, string>
     {
-        ["Identity.Admins.MaxPerTenant"] = "admin",
-        ["Identity.Roles.MaxPerTenant"] = "role",
-        ["Tenancy.MaxDirectChildren"] = "subtenant",
-        ["Identity.UserGroups.MaxPerTenant"] = "usergroup",
+        ["Identity.Admins.MaxPerTenant"] = QuotaResourceTypes.Admin,
+        ["Identity.Roles.MaxPerTenant"] = QuotaResourceTypes.Role,
+        ["Tenancy.MaxDirectChildren"] = QuotaResourceTypes.SubTenant,
+        ["Identity.UserGroups.MaxPerTenant"] = QuotaResourceTypes.UserGroup,
+
+        // VEN-01B. Absent until now, which is why booking quota was never enforced: no counter row
+        // was ever created for this pair, and TryReserveSlotAsync grants when it finds none.
+        ["Venue.MaxReservationsPerMonth"] = QuotaResourceTypes.Reservation,
     };
 
     // Pool feature names → resource type (lowercase!)
@@ -77,30 +86,31 @@ public sealed class QuotaCounterProvisioner : IQuotaCounterProvisioner
                 if (!int.TryParse(valueStr, out var max))
                     continue;
 
-                var counter = new QuotaCounter
+                // A transient carrier for the pool-mode calculation only — never persisted, and
+                // never a source of Used/Reserved. Provisioning writes limits and nothing else
+                // (D-Q4); see UpsertLimitsAsync for why that is now structural.
+                var limits = new QuotaCounter
                 {
-                    Id = Guid.NewGuid(),
                     TenantId = tenantId,
                     ResourceType = resourceType,
-                    Used = 0,
-                    Reserved = 0,
                     Max = max,
                     PoolRootTenantId = null,
                     PoolMax = -1,
                 };
 
                 // Apply pool mode for Admin and SubTenant resource types
-                ApplyPoolMode(counter, adminPoolMode, tenantId, parentTenantId, effectiveFeatures);
+                ApplyPoolMode(limits, adminPoolMode, tenantId, parentTenantId, effectiveFeatures);
 
-                await repo.UpsertAsync(counter, ct);
+                await repo.UpsertLimitsAsync(
+                    tenantId, resourceType, limits.Max, limits.PoolRootTenantId, limits.PoolMax, ct);
 
                 _logger.LogDebug(
                     "Provisioned QuotaCounter for Tenant {TenantId}: {ResourceType} Max={Max}, PoolRoot={PoolRoot}, PoolMax={PoolMax}",
                     tenantId,
                     resourceType,
-                    counter.Max,
-                    counter.PoolRootTenantId,
-                    counter.PoolMax
+                    limits.Max,
+                    limits.PoolRootTenantId,
+                    limits.PoolMax
                 );
             }
 
@@ -118,6 +128,34 @@ public sealed class QuotaCounterProvisioner : IQuotaCounterProvisioner
                 "Error provisioning QuotaCounters for Tenant {TenantId}",
                 tenantId
             );
+        }
+    }
+
+    /// <summary>
+    /// VEN-01B revocation policy: zero every limit for the tenant, keeping the counter rows.
+    ///
+    /// Max = 0 rather than deleting: a deleted row would read as "no quota regime provisioned" and
+    /// silently RE-ENABLE unlimited booking, the exact inversion of the intent. Retaining the row
+    /// also preserves Used, which VEN-11's monthly reset and reconciliation both need, and leaves
+    /// already-confirmed bookings untouched — this changes what may be created next, not what
+    /// already exists.
+    /// </summary>
+    public async Task RevokeAsync(Guid tenantId, CancellationToken ct = default)
+    {
+        try
+        {
+            using var scope = _serviceProvider.CreateScope();
+            var repo = scope.ServiceProvider.GetRequiredService<IQuotaCounterRepository>();
+
+            var zeroed = await repo.SetMaxForTenantAsync(tenantId, 0, ct);
+
+            _logger.LogInformation(
+                "QuotaCounterProvisioner: revoked {Count} quota counters for Tenant {TenantId} (Max=0, usage retained)",
+                zeroed, tenantId);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error revoking QuotaCounters for Tenant {TenantId}", tenantId);
         }
     }
 

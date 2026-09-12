@@ -27,8 +27,11 @@ public static class DependencyInjection
         services.AddScoped<IEntityExistenceChecker, ResourceSchedulingBookingEntityExistenceChecker>();
 
         // Slice B: booking/hold orchestration services.
-        services.AddScoped<IAvailabilityProjectionResolver, AvailabilityProjectionResolver>();
+        services.AddScoped<AvailabilityProjectionResolver>();
+        services.AddScoped<IAvailabilityProjectionResolver>(sp => sp.GetRequiredService<AvailabilityProjectionResolver>());
+        services.AddScoped<IAvailabilityDecisionResolver>(sp => sp.GetRequiredService<AvailabilityProjectionResolver>());
         services.AddScoped<ICapacityBucketAllocator, CapacityBucketAllocator>();
+        services.AddScoped<ICapacityTransferCoordinator, CapacityTransferCoordinator>();
 
         return services;
     }

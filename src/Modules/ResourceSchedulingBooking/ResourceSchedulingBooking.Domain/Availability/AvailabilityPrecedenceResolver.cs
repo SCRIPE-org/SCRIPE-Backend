@@ -33,83 +33,119 @@ public static class AvailabilityPrecedenceResolver
         IReadOnlyList<MaintenanceBlock> maintenanceBlocks,
         bool privilegedOverride = false)
     {
-        // Layer 1: base calendar.
-        var baseOpen = AvailabilityWindowMatcher.IsOpen(windows, requestedLocalDayOfWeek, requestedLocalStart, requestedLocalEnd);
-        var decision = baseOpen ? AvailabilityDecision.Open : AvailabilityDecision.Closed;
-        var layer = AvailabilitySourceLayer.BaseCalendar;
-        string? reason = null;
+        var baseOpen = AvailabilityWindowMatcher.IsOpen(
+            windows, requestedLocalDayOfWeek, requestedLocalStart, requestedLocalEnd);
+        return Resolve(
+            requestedUtc,
+            baseOpen ? [requestedUtc] : [],
+            exceptions,
+            blackouts,
+            maintenanceBlocks,
+            privilegedOverride);
+    }
 
-        // Layer 2: dated exception overrides the base. Highest Priority wins among overlapping
-        // exceptions; ties keep whichever was seen first (callers should pass a deterministic order).
-        AvailabilityException? chosen = null;
-        foreach (var exception in exceptions)
+    /// <summary>
+    /// Resolves every constant-decision segment of the requested interval. This prevents a partial
+    /// opening exception from making an otherwise closed request appear fully open.
+    /// </summary>
+    public static AvailabilityResolution Resolve(
+        TimeInterval requestedUtc,
+        IReadOnlyList<TimeInterval> baseOpenIntervals,
+        IReadOnlyList<AvailabilityException> exceptions,
+        IReadOnlyList<Blackout> blackouts,
+        IReadOnlyList<MaintenanceBlock> maintenanceBlocks,
+        bool privilegedOverride = false)
+    {
+        var boundaries = new SortedSet<DateTime> { requestedUtc.StartUtc, requestedUtc.EndUtc };
+        AddBoundaries(boundaries, requestedUtc, exceptions.Select(e => (e.StartUtc, e.EndUtc)));
+        AddBoundaries(boundaries, requestedUtc, blackouts.Select(e => (e.StartUtc, e.EndUtc)));
+        AddBoundaries(boundaries, requestedUtc, maintenanceBlocks.Select(e => (e.StartUtc, e.EndUtc)));
+        foreach (var interval in baseOpenIntervals)
         {
-            if (!Overlaps(exception.StartUtc, exception.EndUtc, requestedUtc))
+            if (interval.Overlaps(requestedUtc))
             {
-                continue;
-            }
-
-            if (chosen is null || exception.Priority > chosen.Priority)
-            {
-                chosen = exception;
+                boundaries.Add(Max(interval.StartUtc, requestedUtc.StartUtc));
+                boundaries.Add(Min(interval.EndUtc, requestedUtc.EndUtc));
             }
         }
 
+        AvailabilityResolution? strongestOpen = null;
+        AvailabilityResolution? strongestClosed = null;
+        var ordered = boundaries.ToArray();
+        for (var i = 0; i < ordered.Length - 1; i++)
+        {
+            if (ordered[i] >= ordered[i + 1]) continue;
+            var segment = new TimeInterval(ordered[i], ordered[i + 1]);
+            var resolution = ResolveSegment(
+                segment, baseOpenIntervals, exceptions, blackouts, maintenanceBlocks,
+                privilegedOverride);
+
+            if (resolution.Decision == AvailabilityDecision.Closed)
+                strongestClosed = Stronger(strongestClosed, resolution);
+            else
+                strongestOpen = Stronger(strongestOpen, resolution);
+        }
+
+        return strongestClosed ?? strongestOpen ??
+            new AvailabilityResolution(
+                AvailabilityDecision.Closed, AvailabilitySourceLayer.BaseCalendar, null, false, false);
+    }
+
+    private static AvailabilityResolution ResolveSegment(
+        TimeInterval segment,
+        IReadOnlyList<TimeInterval> baseOpenIntervals,
+        IReadOnlyList<AvailabilityException> exceptions,
+        IReadOnlyList<Blackout> blackouts,
+        IReadOnlyList<MaintenanceBlock> maintenanceBlocks,
+        bool privilegedOverride)
+    {
+        var decision = baseOpenIntervals.Any(i => i.StartUtc <= segment.StartUtc && i.EndUtc >= segment.EndUtc)
+            ? AvailabilityDecision.Open
+            : AvailabilityDecision.Closed;
+        var layer = AvailabilitySourceLayer.BaseCalendar;
+        string? reason = null;
+        var hardEncountered = false;
+        var hardOverridden = false;
+
+        var chosen = exceptions
+            .Where(e => Overlaps(e.StartUtc, e.EndUtc, segment))
+            .OrderByDescending(e => e.Priority)
+            .ThenBy(e => e.Id)
+            .FirstOrDefault();
         if (chosen is not null)
         {
-            decision = chosen.Mode == AvailabilityExceptionMode.Open ? AvailabilityDecision.Open : AvailabilityDecision.Closed;
+            decision = chosen.Mode == AvailabilityExceptionMode.Open
+                ? AvailabilityDecision.Open
+                : AvailabilityDecision.Closed;
             layer = AvailabilitySourceLayer.Exception;
             reason = chosen.Reason;
         }
 
-        // Layer 3: blackout blocks regardless of what the exception decided. A hard block short
-        // -circuits immediately unless privilegedOverride is set, per the binding §7 rule.
-        var hardEncountered = false;
-        var hardOverridden = false;
-        foreach (var blackout in blackouts)
+        foreach (var blackout in blackouts.Where(b => Overlaps(b.StartUtc, b.EndUtc, segment)).OrderBy(b => b.Id))
         {
-            if (!Overlaps(blackout.StartUtc, blackout.EndUtc, requestedUtc))
-            {
-                continue;
-            }
-
-            if (blackout.HardBlock && !privilegedOverride)
-            {
-                return new AvailabilityResolution(AvailabilityDecision.Closed, AvailabilitySourceLayer.Blackout, blackout.Reason, true, false);
-            }
-
             if (blackout.HardBlock)
             {
                 hardEncountered = true;
+                if (!privilegedOverride)
+                    return new AvailabilityResolution(AvailabilityDecision.Closed, AvailabilitySourceLayer.Blackout, blackout.Reason, true, false);
                 hardOverridden = true;
                 continue;
             }
-
             decision = AvailabilityDecision.Closed;
             layer = AvailabilitySourceLayer.Blackout;
             reason = blackout.Reason;
         }
 
-        // Layer 4: maintenance — same treatment, evaluated last.
-        foreach (var block in maintenanceBlocks)
+        foreach (var block in maintenanceBlocks.Where(b => Overlaps(b.StartUtc, b.EndUtc, segment)).OrderBy(b => b.Id))
         {
-            if (!Overlaps(block.StartUtc, block.EndUtc, requestedUtc))
-            {
-                continue;
-            }
-
-            if (block.HardBlock && !privilegedOverride)
-            {
-                return new AvailabilityResolution(AvailabilityDecision.Closed, AvailabilitySourceLayer.Maintenance, block.Reason, true, false);
-            }
-
             if (block.HardBlock)
             {
                 hardEncountered = true;
+                if (!privilegedOverride)
+                    return new AvailabilityResolution(AvailabilityDecision.Closed, AvailabilitySourceLayer.Maintenance, block.Reason, true, false);
                 hardOverridden = true;
                 continue;
             }
-
             decision = AvailabilityDecision.Closed;
             layer = AvailabilitySourceLayer.Maintenance;
             reason = block.Reason;
@@ -117,6 +153,44 @@ public static class AvailabilityPrecedenceResolver
 
         return new AvailabilityResolution(decision, layer, reason, hardEncountered, hardOverridden);
     }
+
+    private static AvailabilityResolution Stronger(
+        AvailabilityResolution? current, AvailabilityResolution candidate) =>
+        current is null || Rank(candidate.DecidingLayer) > Rank(current.Value.DecidingLayer)
+            ? candidate
+            : current.Value with
+            {
+                HardBlockEncountered = current.Value.HardBlockEncountered || candidate.HardBlockEncountered,
+                HardBlockOverridden = current.Value.HardBlockOverridden || candidate.HardBlockOverridden,
+            };
+
+    private static int Rank(AvailabilitySourceLayer layer) => layer switch
+    {
+        AvailabilitySourceLayer.Maintenance => 4,
+        AvailabilitySourceLayer.Blackout => 3,
+        AvailabilitySourceLayer.Exception => 2,
+        _ => 1,
+    };
+
+    private static void AddBoundaries(
+        SortedSet<DateTime> boundaries,
+        TimeInterval requested,
+        IEnumerable<(DateTime Start, DateTime End)> candidates)
+    {
+        foreach (var (startRaw, endRaw) in candidates)
+        {
+            var start = DateTime.SpecifyKind(startRaw, DateTimeKind.Utc);
+            var end = DateTime.SpecifyKind(endRaw, DateTimeKind.Utc);
+            if (start < requested.EndUtc && requested.StartUtc < end)
+            {
+                boundaries.Add(Max(start, requested.StartUtc));
+                boundaries.Add(Min(end, requested.EndUtc));
+            }
+        }
+    }
+
+    private static DateTime Max(DateTime a, DateTime b) => a >= b ? a : b;
+    private static DateTime Min(DateTime a, DateTime b) => a <= b ? a : b;
 
     private static bool Overlaps(DateTime startUtc, DateTime endUtc, TimeInterval requested)
     {

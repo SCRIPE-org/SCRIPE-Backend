@@ -23,6 +23,27 @@ public class AvailabilityCalendarRepository : Repository<Entity, Guid>, IAvailab
             (effectiveTo == null || e.EffectiveFrom < effectiveTo.Value),
             ct);
 
+    public async Task<bool> HasOverlappingActiveCalendarAsync(
+        Guid resourceId, DateTime effectiveFrom, DateTime? effectiveTo, Guid excludeCalendarId,
+        CancellationToken ct = default) =>
+        await AsNoTracking().AnyAsync(e =>
+            e.Id != excludeCalendarId &&
+            e.ResourceId == resourceId &&
+            e.Status == AvailabilityCalendarStatus.Active &&
+            (e.EffectiveTo == null || e.EffectiveTo > effectiveFrom) &&
+            (effectiveTo == null || e.EffectiveFrom < effectiveTo.Value),
+            ct);
+
+    public async Task<bool> HasAnyUsableActiveCalendarAsync(
+        Guid resourceId, DateTime instantUtc, CancellationToken ct = default) =>
+        await AsNoTracking().AnyAsync(e =>
+            e.ResourceId == resourceId &&
+            e.Status == AvailabilityCalendarStatus.Active &&
+            e.EffectiveFrom <= instantUtc &&
+            (e.EffectiveTo == null || e.EffectiveTo > instantUtc) &&
+            e.Windows.Any(),
+            ct);
+
     public async Task<Entity?> GetActiveForResourceAsync(
         Guid resourceId, DateTime instantUtc, CancellationToken ct = default) =>
         await AsNoTracking()
@@ -38,6 +59,18 @@ public class AvailabilityCalendarRepository : Repository<Entity, Guid>, IAvailab
         await AsNoTracking()
             .Include(e => e.Windows)
             .FirstOrDefaultAsync(e => e.Id == id, ct);
+
+    public async Task<Entity?> GetByIdWithWindowsForUpdateAsync(Guid id, CancellationToken ct = default) =>
+        await DbSet
+            .Include(e => e.Windows)
+            .FirstOrDefaultAsync(e => e.Id == id, ct);
+
+    public Task<int> TryAdvanceVersionAsync(Guid id, long expectedVersion, CancellationToken ct = default) =>
+        DbSet
+            .Where(e => e.Id == id && e.Version == expectedVersion)
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(e => e.Version, expectedVersion + 1),
+                ct);
 
     public async Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(
         int page, int pageSize, Guid? resourceId = null, CancellationToken ct = default)

@@ -16,6 +16,13 @@ public interface IAvailabilityCalendarRepository : IRepository<Entity, Guid>
     Task<bool> HasOverlappingActiveCalendarAsync(
         Guid resourceId, DateTime effectiveFrom, DateTime? effectiveTo, CancellationToken ct = default);
 
+    Task<bool> HasOverlappingActiveCalendarAsync(
+        Guid resourceId, DateTime effectiveFrom, DateTime? effectiveTo, Guid excludeCalendarId,
+        CancellationToken ct = default);
+
+    Task<bool> HasAnyUsableActiveCalendarAsync(
+        Guid resourceId, DateTime instantUtc, CancellationToken ct = default);
+
     /// <summary>
     /// The Active calendar governing <paramref name="resourceId"/> at <paramref name="instantUtc"/>
     /// — i.e. <c>EffectiveFrom &lt;= instantUtc &lt; EffectiveTo</c> (or <c>EffectiveTo</c> null,
@@ -33,6 +40,15 @@ public interface IAvailabilityCalendarRepository : IRepository<Entity, Guid>
     /// weekly windows.
     /// </summary>
     Task<Entity?> GetByIdWithWindowsAsync(Guid id, CancellationToken ct = default);
+
+    Task<Entity?> GetByIdWithWindowsForUpdateAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>
+    /// Atomically advances the calendar version when it still equals <paramref name="expectedVersion"/>.
+    /// The caller must keep this guarded update in the same transaction as the corresponding
+    /// calendar/window mutation. Zero rows means a concurrent writer already won.
+    /// </summary>
+    Task<int> TryAdvanceVersionAsync(Guid id, long expectedVersion, CancellationToken ct = default);
 
     /// <summary>Paged availabilityCalendars, optionally scoped to one resource (the natural filter — a calendar always governs exactly one resource).</summary>
     Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(

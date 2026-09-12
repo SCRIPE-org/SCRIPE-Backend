@@ -18,6 +18,7 @@ public sealed class DefineAvailabilityCommandHandlerTests
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IDistributedLock _distributedLock = Substitute.For<IDistributedLock>();
     private readonly DefineAvailabilityCommandHandler _handler;
     private readonly Guid _tenantId = Guid.NewGuid();
     private readonly Guid _resourceId = Guid.NewGuid();
@@ -27,16 +28,24 @@ public sealed class DefineAvailabilityCommandHandlerTests
         _currentUser.EffectiveTenantId.Returns(_tenantId);
         _idEncryption.TryDecrypt("encrypted-resource-id").Returns(_resourceId);
         _resourceRepository.GetByIdAsync(_resourceId, Arg.Any<CancellationToken>())
-            .Returns(new SchedulableResource { Id = _resourceId, TenantId = _tenantId, Name = "Court 1" });
+            .Returns(new SchedulableResource
+            {
+                Id = _resourceId, TenantId = _tenantId, Name = "Court 1",
+                Capacity = new CapacityPolicy { MaxConcurrentUsage = 4 },
+            });
         _calendarRepository.HasOverlappingActiveCalendarAsync(
                 _resourceId, Arg.Any<DateTime>(), Arg.Any<DateTime?>(), Arg.Any<CancellationToken>())
             .Returns(false);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-calendar-id");
         _l[Arg.Any<string>()].Returns("localized message");
         _l[Arg.Any<string>(), Arg.Any<object>()].Returns("localized message");
+        _distributedLock.AcquireAsync(
+                Arg.Any<string>(), Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
+            .Returns(Substitute.For<IAsyncDisposable>());
 
         _handler = new DefineAvailabilityCommandHandler(
-            _calendarRepository, _resourceRepository, _unitOfWork, _idEncryption, _l, _currentUser);
+            _calendarRepository, _resourceRepository, _unitOfWork, _idEncryption, _l, _currentUser,
+            _distributedLock);
     }
 
     private static AvailabilityWindowInput MondayWindow() =>
@@ -186,5 +195,39 @@ public sealed class DefineAvailabilityCommandHandlerTests
         captured.Windows.Single().DayOfWeek.Should().Be(DayOfWeek.Monday);
         captured.Windows.Single().TenantId.Should().Be(_tenantId);
         captured.Windows.Single().ResourceId.Should().Be(_resourceId);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldConvertLocalEffectiveDateToUtc_AndLockPerTenantResource()
+    {
+        Entity? captured = null;
+        await _calendarRepository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());
+        var command = ValidCommand() with
+        {
+            TimeZoneId = "Africa/Cairo",
+            EffectiveFrom = new DateTime(2026, 9, 1),
+        };
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        captured!.EffectiveFrom.Should().Be(new DateTime(2026, 8, 31, 21, 0, 0, DateTimeKind.Utc));
+        await _distributedLock.Received(1).AcquireAsync(
+            $"availability-calendar:{_tenantId}:{_resourceId}",
+            Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnConcurrencyConflict_WhenResourceCalendarLockTimesOut()
+    {
+        _distributedLock.AcquireAsync(
+                Arg.Any<string>(), Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
+            .Returns<IAsyncDisposable>(_ => throw new TimeoutException());
+
+        var result = await _handler.Handle(ValidCommand(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.ConcurrencyConflict);
+        await _calendarRepository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
     }
 }

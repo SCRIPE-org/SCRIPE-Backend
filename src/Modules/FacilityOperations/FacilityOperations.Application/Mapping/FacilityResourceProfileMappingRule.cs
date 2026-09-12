@@ -35,27 +35,22 @@ public sealed class FacilityResourceProfileMappingRule : IDeclaredObjectMappingR
 
         if (destinationType == typeof(FacilityResourceProfileListResponse))
         {
+            var op = MapOperatingPolicy(entity);
             return new FacilityResourceProfileListResponse(
                 _ids.Encrypt(entity.Id),
                 _ids.Encrypt(entity.FacilityId),
                 entity.Code,
                 entity.Name,
                 entity.Description,
-                entity.ResourceKindCode
+                entity.ResourceKindCode,
+                op,
+                entity.UsageTypes.Select(u => new UsageTypeInput(u.Code, u.Label)).ToList()
             );
         }
 
         if (destinationType == typeof(FacilityResourceProfileResponse))
         {
-            var op = entity.OperatingPolicy is null
-                ? null
-                : new OperatingPolicyResponse(
-                    entity.OperatingPolicy.TimeZoneId,
-                    entity.OperatingPolicy.Days,
-                    entity.OperatingPolicy.OpensAt,
-                    entity.OperatingPolicy.ClosesAt,
-                    entity.OperatingPolicy.SetupBufferMinutes,
-                    entity.OperatingPolicy.CleanupBufferMinutes);
+            var op = MapOperatingPolicy(entity);
 
             return new FacilityResourceProfileResponse(
                 _ids.Encrypt(entity.Id),
@@ -73,4 +68,15 @@ public sealed class FacilityResourceProfileMappingRule : IDeclaredObjectMappingR
         throw new InvalidOperationException(
             $"No FacilityResourceProfile mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'.");
     }
+
+    private static OperatingPolicyResponse? MapOperatingPolicy(Entity entity) =>
+        entity.OperatingPolicy is null
+            ? null
+            : new OperatingPolicyResponse(
+                entity.OperatingPolicy.TimeZoneId,
+                entity.OperatingPolicy.Days,
+                entity.OperatingPolicy.OpensAt,
+                entity.OperatingPolicy.ClosesAt,
+                entity.OperatingPolicy.SetupBufferMinutes,
+                entity.OperatingPolicy.CleanupBufferMinutes);
 }

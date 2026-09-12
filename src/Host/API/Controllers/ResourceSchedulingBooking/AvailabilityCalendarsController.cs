@@ -105,4 +105,21 @@ public class AvailabilityCalendarsController : ControllerBase
 
         return Created($"/api/v1/availability-calendars/{result.Value}", new { id = result.Value });
     }
+
+    /// <summary>Replace an availability calendar's complete recurring pattern.</summary>
+    [HttpPut("{id}")]
+    [PermissionRequired("availability-calendars.update")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> ReplaceAvailability(
+        string id, [FromBody] ReplaceAvailabilityCalendarRequest request, CancellationToken ct = default)
+    {
+        var command = new ReplaceAvailabilityCalendarCommand(
+            id, request.TimeZoneId, request.EffectiveFrom, request.EffectiveTo,
+            request.Windows, request.ExpectedVersion);
+        var result = await _mediator.Send(command, ct);
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
+    }
 }

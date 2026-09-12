@@ -21,3 +21,13 @@ public sealed record GetReservationByIdQuery(string Id) : IQuery<Result<Reservat
     public string CacheKey => $"Reservations:{Id}";
     public TimeSpan? Expiration => TimeSpan.FromMinutes(10);
 }
+
+/// <summary>
+/// Bounded same-module projection for the canonical operator detail surface. Kept uncached so a
+/// just-confirmed reservation and an expiring hold are always read from authoritative state.
+/// </summary>
+public sealed record GetReservationOperationalDetailQuery(string Id)
+    : IQuery<Result<ReservationOperationalDetailResponse>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Venue.Enabled";
+}

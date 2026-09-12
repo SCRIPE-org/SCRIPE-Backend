@@ -18,14 +18,17 @@ public sealed class GetSchedulableResourcePublicationChecklistQueryHandlerTests
     private readonly IFacilityResourceProfileReader _profileReader = Substitute.For<IFacilityResourceProfileReader>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
+    private readonly IAvailabilityCalendarRepository _calendars = Substitute.For<IAvailabilityCalendarRepository>();
     private readonly GetSchedulableResourcePublicationChecklistQueryHandler _handler;
     private readonly Guid _tenantId = Guid.NewGuid();
 
     public GetSchedulableResourcePublicationChecklistQueryHandlerTests()
     {
         _currentUser.EffectiveTenantId.Returns(_tenantId);
+        _calendars.HasAnyUsableActiveCalendarAsync(
+            Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>()).Returns(true);
         _handler = new GetSchedulableResourcePublicationChecklistQueryHandler(
-            _repository, _idEncryption, _profileReader, _currentUser, _l);
+            _repository, _idEncryption, _profileReader, _currentUser, _l, _calendars);
     }
 
     [Fact]
@@ -123,5 +126,29 @@ public sealed class GetSchedulableResourcePublicationChecklistQueryHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldBlockLeafPublication_WhenNoUsableCalendarExists()
+    {
+        var id = Guid.NewGuid();
+        var profileId = Guid.NewGuid();
+        var entity = new Entity
+        {
+            Id = id, FacilityResourceProfileId = profileId, Name = "Court 1", UnitCount = 1,
+            Capacity = new CapacityPolicy { MaxConcurrentUsage = 1 },
+        };
+        _idEncryption.TryDecrypt("encrypted-id").Returns(id);
+        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(entity);
+        _profileReader.GetByIdAsync(_tenantId, profileId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success(new FacilityResourceProfileSummary(profileId, _tenantId, "Court 1", true, true, 1)));
+        _calendars.HasAnyUsableActiveCalendarAsync(
+            id, Arg.Any<DateTime>(), Arg.Any<CancellationToken>()).Returns(false);
+
+        var result = await _handler.Handle(
+            new GetSchedulableResourcePublicationChecklistQuery("encrypted-id"), CancellationToken.None);
+
+        result.Value.Blockers.Should().ContainSingle(b =>
+            b.Code == PublicationBlockerCodes.AvailabilityCalendarMissing);
     }
 }
