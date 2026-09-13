@@ -16,6 +16,7 @@
     "quotaCheckBusy": "Another resource is being created for this tenant right now. Please try again in a moment.",
     "compositionCycle": "This parent assignment would make the resource its own ancestor.",
     "hasChildren": "This resource still has child resources registered under it and cannot be deleted.",
+    "hasReservations": "This resource still has bookings recorded against it and cannot be deleted.",
     "notReady": "This resource does not meet the publication checklist yet."
   },
   "publicationChecklist": {

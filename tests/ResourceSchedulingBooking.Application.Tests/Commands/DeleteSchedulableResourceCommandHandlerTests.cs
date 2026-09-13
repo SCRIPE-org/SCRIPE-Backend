@@ -67,6 +67,26 @@ public sealed class DeleteSchedulableResourceCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_ShouldReturnConflict_WhenReservationsReferenceTheResource()
+    {
+        var command = new DeleteSchedulableResourceCommand("encrypted-id");
+        var decryptedGuid = Guid.NewGuid();
+        var existingEntity = new Entity { Id = decryptedGuid };
+
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
+        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository.HasChildrenAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(false);
+        _repository.HasReservationsAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(true);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.HasDependentChildren);
+        _repository.DidNotReceive().Delete(Arg.Any<Entity>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task Handle_ShouldReturnNotFound_WhenIdIsInvalid()
     {
         // Arrange

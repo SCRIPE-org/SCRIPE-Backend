@@ -1,5 +1,6 @@
 using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
+using ResourceSchedulingBooking.Domain.Entities;
 using ResourceSchedulingBooking.Domain.Interfaces;
 using ResourceSchedulingBooking.Domain.Specifications;
 using Microsoft.EntityFrameworkCore;
@@ -68,4 +69,10 @@ public class SchedulableResourceRepository : Repository<Entity, Guid>, ISchedula
 
     public async Task<bool> HasChildrenAsync(Guid schedulableResourceId, CancellationToken ct = default) =>
         await AsNoTracking().AnyAsync(e => e.ParentSchedulableResourceId == schedulableResourceId, ct);
+
+    public async Task<bool> HasReservationsAsync(Guid schedulableResourceId, CancellationToken ct = default) =>
+        await Context.Set<Reservation>()
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .AnyAsync(r => r.ResourceId == schedulableResourceId, ct);
 }

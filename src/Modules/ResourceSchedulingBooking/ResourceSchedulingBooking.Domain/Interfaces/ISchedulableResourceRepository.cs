@@ -25,4 +25,11 @@ public interface ISchedulableResourceRepository : IRepository<Entity, Guid>
     Task<IReadOnlyList<Guid>> GetAncestorIdsAsync(Guid startId, CancellationToken ct = default);
 
     Task<bool> HasChildrenAsync(Guid schedulableResourceId, CancellationToken ct = default);
+
+    /// <summary>
+    /// True when any reservation still references the resource, including soft-deleted rows.
+    /// The physical restrictive foreign key remains until the reservation is purged, so allowing
+    /// the resource to be soft-deleted first would leave a row the purge job can never remove.
+    /// </summary>
+    Task<bool> HasReservationsAsync(Guid schedulableResourceId, CancellationToken ct = default);
 }

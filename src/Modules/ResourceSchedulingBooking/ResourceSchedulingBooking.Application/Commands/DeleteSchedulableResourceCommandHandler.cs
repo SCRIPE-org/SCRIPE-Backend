@@ -52,6 +52,11 @@ public sealed class DeleteSchedulableResourceCommandHandler : IRequestHandler<De
             return Error.Conflict(ErrorCodes.HasDependentChildren, _l["schedulableResource.hasChildren"]);
         }
 
+        if (await _repository.HasReservationsAsync(id, ct))
+        {
+            return Error.Conflict(ErrorCodes.HasDependentChildren, _l["schedulableResource.hasReservations"]);
+        }
+
         _repository.Delete(entity);
         await _unitOfWork.SaveChangesAsync(ct);
 
