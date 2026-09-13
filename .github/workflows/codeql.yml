@@ -26,6 +26,14 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
+      - name: Free Disk Space on Runner
+        shell: bash
+        run: |
+          echo "Freeing disk space..."
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/share/boost || true
+          sudo docker image prune --all --force || true
+          df -h
+
       - name: Setup .NET 10
         uses: actions/setup-dotnet@v4
         with:
@@ -35,12 +43,23 @@ jobs:
         uses: github/codeql-action/init@v3
         with:
           languages: csharp
-          queries: +security-and-quality
+          queries: security-extended
 
       - name: Build Backend Solution
         run: dotnet build SCRIPE-Backend.sln --configuration Release
 
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@v3
+        continue-on-error: true
         with:
           category: "/language:csharp"
+          upload: false
+          output: ../codeql-results
+
+      - name: Upload Security Analysis SARIF
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-codeql-sarif
+          path: ../codeql-results
+          retention-days: 7

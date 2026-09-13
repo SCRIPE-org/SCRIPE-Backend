@@ -47,12 +47,17 @@ jobs:
         run: dotnet build SCRIPE-Backend.sln --no-restore --configuration Release
 
       - name: Run Unit & Application Tests
+        shell: bash
         run: |
-          dotnet test SCRIPE-Backend.sln --no-build --configuration Release \
-            --filter "Category!=Integration" \
-            --collect:"XPlat Code Coverage" \
-            --results-directory ./coverage \
-            --verbosity normal
+          for proj in tests/*/*.csproj; do
+            if [[ "$proj" != *"IntegrationTests"* && "$proj" != *"TestCommon"* ]]; then
+              echo "=== Testing $proj ==="
+              dotnet test "$proj" --no-build --configuration Release \
+                --collect:"XPlat Code Coverage" \
+                --results-directory ./coverage \
+                --verbosity normal
+            fi
+          done
 
       - name: Upload Coverage to Codecov
         uses: codecov/codecov-action@v4
