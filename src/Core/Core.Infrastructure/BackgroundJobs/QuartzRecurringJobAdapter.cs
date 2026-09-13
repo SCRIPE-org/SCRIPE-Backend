@@ -28,7 +28,7 @@ public sealed partial class QuartzRecurringJobAdapter : IJob
         _logger = logger;
     }
 
-    public async Task Execute(IJobExecutionContext context)
+    public async ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken = default)
     {
         var jobTypeName = context.MergedJobDataMap.GetString(JobTypeKey);
         if (string.IsNullOrEmpty(jobTypeName))
@@ -64,7 +64,7 @@ public sealed partial class QuartzRecurringJobAdapter : IJob
         catch (Exception ex)
         {
             LogJobFailed(_logger, ex, jobId);
-            throw new JobExecutionException(ex, refireImmediately: false);
+            throw new JobExecutionException(ex) { RefireImmediately = false };
         }
     }
 

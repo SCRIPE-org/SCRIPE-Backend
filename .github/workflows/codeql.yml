@@ -54,12 +54,12 @@ jobs:
         with:
           category: "/language:csharp"
           upload: false
-          output: ../codeql-results
+          output: codeql-results
 
       - name: Upload Security Analysis SARIF
         uses: actions/upload-artifact@v4
         if: always()
         with:
           name: backend-codeql-sarif
-          path: ../codeql-results
+          path: codeql-results
           retention-days: 7
