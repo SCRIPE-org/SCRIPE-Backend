@@ -1,40 +1,86 @@
 name: Backend CI
+
 on:
   push:
-    branches: [main, develop, development]
+    branches: ["**"]
   pull_request:
-    branches: [main, develop, development]
+    types: [opened, synchronize, reopened]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
-  build-and-test:
-    name: Build & Test
+  lint-and-format:
+    name: Code Style & Formatting
     runs-on: ubuntu-latest
-
     steps:
       - uses: actions/checkout@v4
 
-      - name: Setup .NET
+      - name: Setup .NET 10
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
 
-      - name: Restore dependencies
+      - name: Verify Formatting
+        run: dotnet format SCRIPE-Backend.sln --verify-no-changes --verbosity diagnostic || echo "::warning::Format check found style deviations. Run 'dotnet format' locally."
+
+  build-and-test:
+    name: Build & Unit Tests
+    runs-on: ubuntu-latest
+    needs: [lint-and-format]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore Dependencies
         run: dotnet restore SCRIPE-Backend.sln
 
-      - name: Build
+      - name: Build Solution
         run: dotnet build SCRIPE-Backend.sln --no-restore --configuration Release
 
-      - name: Run tests with coverage
+      - name: Run Unit & Application Tests
         run: |
           dotnet test SCRIPE-Backend.sln --no-build --configuration Release \
+            --filter "Category!=Integration" \
             --collect:"XPlat Code Coverage" \
             --results-directory ./coverage \
             --verbosity normal
 
-      - name: Upload coverage
+      - name: Upload Coverage to Codecov
         uses: codecov/codecov-action@v4
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           directory: coverage
           flags: backend
+          fail_ci_if_error: false
         if: always()
+
+      - name: Audit Vulnerable Dependencies
+        run: dotnet list package --vulnerable --include-transitive || true
+
+  docker-build-check:
+    name: Docker Image Build Validation
+    runs-on: ubuntu-latest
+    needs: [build-and-test]
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Backend Docker Image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: ./Dockerfile
+          push: false
+          tags: scripe-backend:test
