@@ -17,7 +17,7 @@ namespace Hrms.Infrastructure.Migrations.PostgreSql
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.2")
+                .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -158,7 +158,8 @@ namespace Hrms.Infrastructure.Migrations.PostgreSql
 
                     b.Property<string>("StaffMemberId")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
                         .HasColumnName("staff_member_id");
 
                     b.Property<Guid?>("TenantId")
@@ -197,7 +198,8 @@ namespace Hrms.Infrastructure.Migrations.PostgreSql
 
                     b.Property<string>("EmploymentType")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
                         .HasColumnName("employment_type");
 
                     b.Property<DateTime?>("EndDate")
@@ -227,7 +229,8 @@ namespace Hrms.Infrastructure.Migrations.PostgreSql
 
                     b.Property<string>("StaffMemberId")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
                         .HasColumnName("staff_member_id");
 
                     b.Property<DateTime>("StartDate")
@@ -300,7 +303,8 @@ namespace Hrms.Infrastructure.Migrations.PostgreSql
 
                     b.Property<string>("StaffMemberId")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
                         .HasColumnName("staff_member_id");
 
                     b.Property<Guid?>("TenantId")
@@ -329,7 +333,8 @@ namespace Hrms.Infrastructure.Migrations.PostgreSql
 
                     b.Property<string>("AssignmentType")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
                         .HasColumnName("assignment_type");
 
                     b.Property<DateTime>("CreatedAt")
@@ -371,12 +376,14 @@ namespace Hrms.Infrastructure.Migrations.PostgreSql
 
                     b.Property<string>("OrganizationUnitId")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
                         .HasColumnName("organization_unit_id");
 
                     b.Property<string>("StaffMemberId")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
                         .HasColumnName("staff_member_id");
 
                     b.Property<Guid?>("TenantId")
@@ -427,7 +434,8 @@ namespace Hrms.Infrastructure.Migrations.PostgreSql
 
                     b.Property<string>("EndTime")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
                         .HasColumnName("end_time");
 
                     b.Property<bool>("IsActive")
@@ -457,12 +465,14 @@ namespace Hrms.Infrastructure.Migrations.PostgreSql
 
                     b.Property<string>("StaffMemberId")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
                         .HasColumnName("staff_member_id");
 
                     b.Property<string>("StartTime")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
                         .HasColumnName("start_time");
 
                     b.Property<Guid?>("TenantId")
@@ -515,7 +525,8 @@ namespace Hrms.Infrastructure.Migrations.PostgreSql
 
                     b.Property<string>("Level")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
                         .HasColumnName("level");
 
                     b.Property<DateTime?>("ModifiedAt")
@@ -533,7 +544,8 @@ namespace Hrms.Infrastructure.Migrations.PostgreSql
 
                     b.Property<string>("StaffMemberId")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
                         .HasColumnName("staff_member_id");
 
                     b.Property<Guid?>("TenantId")

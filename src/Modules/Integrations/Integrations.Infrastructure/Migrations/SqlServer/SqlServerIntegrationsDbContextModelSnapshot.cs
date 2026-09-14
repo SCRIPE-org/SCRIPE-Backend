@@ -17,7 +17,7 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.2")
+                .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -118,7 +118,7 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("SubscriptionId", "CreatedAt");
 
-                    b.ToTable("WebhookDeliveryLogs", (string)null);
+                    b.ToTable("WebhookDeliveryLogs");
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.WebhookSubscription", b =>
@@ -246,7 +246,7 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("IsActive", "TenantId");
 
-                    b.ToTable("WebhookSubscriptions", (string)null);
+                    b.ToTable("WebhookSubscriptions");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.InboxMessage", b =>
@@ -269,7 +269,7 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_InboxMessages_ProcessedOn");
 
-                    b.ToTable("InboxMessages", null, t =>
+                    b.ToTable("InboxMessages", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -314,7 +314,7 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("OutboxMessages", null, t =>
+                    b.ToTable("OutboxMessages", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -431,7 +431,8 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
 
                     b.Property<string>("Scopes")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)")
                         .HasColumnName("Scopes");
 
                     b.Property<Guid>("TenantId")
@@ -459,7 +460,7 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId", "Prefix");
 
-                    b.ToTable("ApiKeys", (string)null);
+                    b.ToTable("ApiKeys");
                 });
 
             modelBuilder.Entity("Integrations.Domain.Entities.ApiKeyDailyStats", b =>
@@ -526,7 +527,7 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                     b.HasIndex("ApiKeyId", "Date")
                         .IsUnique();
 
-                    b.ToTable("ApiKeyDailyStats", (string)null);
+                    b.ToTable("ApiKeyDailyStats");
                 });
 
             modelBuilder.Entity("Integrations.Domain.Entities.ApiKeyScopeChangeLog", b =>
@@ -574,7 +575,8 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
 
                     b.Property<string>("NewScopes")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)")
                         .HasColumnName("NewScopes");
 
                     b.Property<string>("Notes")
@@ -584,14 +586,15 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
 
                     b.Property<string>("PreviousScopes")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)")
                         .HasColumnName("PreviousScopes");
 
                     b.HasKey("Id");
 
                     b.HasIndex("ApiKeyId", "ChangedAt");
 
-                    b.ToTable("ApiKeyScopeChangeLogs", (string)null);
+                    b.ToTable("ApiKeyScopeChangeLogs");
                 });
 
             modelBuilder.Entity("Integrations.Domain.Entities.ApiKeyUsageLog", b =>
@@ -661,7 +664,7 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("ApiKeyId", "RequestedAt");
 
-                    b.ToTable("ApiKeyUsageLogs", (string)null);
+                    b.ToTable("ApiKeyUsageLogs");
                 });
 
             modelBuilder.Entity("Integrations.Domain.Entities.Integration", b =>
@@ -721,7 +724,7 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
 
                     b.HasKey("Id");
 
-                    b.ToTable("Integrations", (string)null);
+                    b.ToTable("Integrations");
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.WebhookDeliveryLog", b =>
