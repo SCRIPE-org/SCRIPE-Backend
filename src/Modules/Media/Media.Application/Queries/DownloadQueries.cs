@@ -155,7 +155,7 @@ public sealed class DownloadQueryHandler :
             // for an unregistered entity type and for one no module in this deployment can resolve,
             // so a half-configured host fails closed.
             if (await _ownerAuthorizer.CanReadAsync(
-                    candidate.OwnerEntityTypeKey, candidate.OwnerEntityId.Value, ct))
+                    candidate.OwnerEntityTypeKey!, candidate.OwnerEntityId!.Value, ct))
             {
                 return true;
             }
