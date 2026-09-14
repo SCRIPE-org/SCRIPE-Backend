@@ -8,6 +8,8 @@ using CustomFields.Domain.Enums;
 
 namespace CustomFields.Application.Tests.Controllers;
 
+#pragma warning disable CS8600, CS8602, CS8604
+
 /// <summary>
 /// Pins that the controller actually FORWARDS every request property into the command.
 ///
