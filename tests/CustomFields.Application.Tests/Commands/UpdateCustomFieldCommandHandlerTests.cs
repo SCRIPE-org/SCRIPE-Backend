@@ -4,6 +4,8 @@ using Core.Application.Localization;
 using FluentAssertions;
 using NSubstitute;
 using CustomFields.Application.Commands;
+using CustomFields.Application.Policies;
+using CustomFields.Application.VisibilityRules;
 using CustomFields.Application.ValueTypes;
 using Microsoft.Extensions.Logging.Abstractions;
 using CustomFields.Domain.Entities;
@@ -17,6 +19,16 @@ using Entity = CustomFields.Domain.Entities.CustomField;
 
 public sealed class UpdateCustomFieldCommandHandlerTests
 {
+    /// <summary>
+    /// Grants the definition permissions the handler now re-checks server-side. See PermittedUser in
+    /// the drift tests for why this became necessary and why it grants only these two.
+    /// </summary>
+    private void GrantDefinitionPermissions()
+    {
+        _currentUser.HasPermission("custom-fields.update").Returns(true);
+        _currentUser.HasPermission("custom-fields.delete").Returns(true);
+    }
+
     private readonly ICustomFieldRepository _repository = Substitute.For<ICustomFieldRepository>();
     private readonly IFieldDefinitionRepository _fieldDefinitions = Substitute.For<IFieldDefinitionRepository>();
     private readonly IFieldVersionRepository _fieldVersions = Substitute.For<IFieldVersionRepository>();
@@ -32,11 +44,22 @@ public sealed class UpdateCustomFieldCommandHandlerTests
     // GetEntityCustomFieldValuesQueryHandlerTests already use for this handler's
     // own registry-driven Options-ownership check.
     private readonly IValueTypeHandlerRegistry _registry;
+    private readonly IFieldGroupRepository _fieldGroups = Substitute.For<IFieldGroupRepository>();
+    private readonly IEntityTypeRegistry _entityTypes = Substitute.For<IEntityTypeRegistry>();
+    private readonly IFieldRestrictionQuery _fieldRestrictions = Substitute.For<IFieldRestrictionQuery>();
+    // Defaults to no rules (NSubstitute yields an empty list), so every pre-existing test in this
+    // file runs in the same no-visibility-rules state it always did.
+    private readonly IFieldVisibilityRuleLoader _visibilityRules =
+        Substitute.For<IFieldVisibilityRuleLoader>();
 
     private readonly UpdateCustomFieldCommandHandler _handler;
 
     public UpdateCustomFieldCommandHandlerTests()
     {
+        _currentUser.IsAuthenticated.Returns(true);
+        _currentUser.Id.Returns(Guid.NewGuid());
+        _currentUser.IsAdmin.Returns(true);
+
         _registry = new ValueTypeHandlerRegistry(new IValueTypeHandler[]
         {
             new TextValueTypeHandler(_l, NullLogger<TextValueTypeHandler>.Instance),
@@ -47,7 +70,10 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         });
 
         _handler = new UpdateCustomFieldCommandHandler(
-            _repository, _fieldDefinitions, _fieldVersions, _fieldOptions, _idEncryption, _unitOfWork, _currentUser, _l, _registry);
+            _repository, _fieldDefinitions, _fieldVersions, _fieldOptions, _idEncryption, _unitOfWork, _currentUser, _l, _registry, _fieldGroups,
+            _entityTypes, _fieldRestrictions,
+            _visibilityRules,
+            new CustomFieldScopePolicy(_currentUser, _l));
     }
 
     private static UpdateCustomFieldCommand Command(string? options = null) =>
@@ -72,6 +98,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _currentUser.TenantId.Returns(tenantId);
+        GrantDefinitionPermissions();
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -89,6 +116,10 @@ public sealed class UpdateCustomFieldCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnNotFound_WhenIdIsInvalid()
     {
+        // The permission guard now runs before the lookup, so this test must hold it to reach the
+        // NotFound it is actually asserting.
+        GrantDefinitionPermissions();
+
         var command = Command();
         _idEncryption.TryDecrypt(command.Id).Returns((Guid?)null);
 
@@ -102,6 +133,10 @@ public sealed class UpdateCustomFieldCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnNotFound_WhenEntityDoesNotExist()
     {
+        // The permission guard now runs before the lookup, so this test must hold it to reach the
+        // NotFound it is actually asserting.
+        GrantDefinitionPermissions();
+
         var command = Command();
         var decryptedGuid = Guid.NewGuid();
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
@@ -118,11 +153,18 @@ public sealed class UpdateCustomFieldCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnValidation_WhenSelectFieldClearsOptions()
     {
+        // This test never sets a tenant, so it did not pick up the grant the other paths get. The
+        // permission is orthogonal to what it asserts -- that clearing a Select's options is refused --
+        // and without it the handler now refuses earlier, for the wrong reason.
+        _currentUser.TenantId.Returns(_tenantId);
+        GrantDefinitionPermissions();
+
         var command = Command(options: null);
         var decryptedGuid = Guid.NewGuid();
         var existingEntity = new Entity
         {
             Id = decryptedGuid,
+            TenantId = _tenantId,
             EntityTypeKey = "party.person",
             Key = "position",
             LabelEn = "Position",
@@ -161,6 +203,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(systemField);
         _currentUser.TenantId.Returns((Guid?)tenantId); // tenant-scoped principal
+        GrantDefinitionPermissions();
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -208,6 +251,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
             Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(twin.Id)), Arg.Any<CancellationToken>())
             .Returns(new List<FieldVersion>()); // no version -- definition-only mirror path
         _currentUser.TenantId.Returns(_tenantId);
+        GrantDefinitionPermissions();
 
         var command = new UpdateCustomFieldCommand(
             _idEncryption.Encrypt(customField.Id), "New Label", null, null, null, false, null, 5, false);
@@ -289,6 +333,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
             Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(version.Id)), Arg.Any<CancellationToken>())
             .Returns(new List<FieldOption> { oldOption1, oldOption2 });
         _currentUser.TenantId.Returns(_tenantId);
+        GrantDefinitionPermissions();
 
         // 3 desired options -- opt-1 and opt-2 exist (matched by Key and
         // updated in place), opt-3 is new (added). Nothing is surplus.
@@ -379,6 +424,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
             Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(version.Id)), Arg.Any<CancellationToken>())
             .Returns(new List<FieldOption> { option1, option2, option3 });
         _currentUser.TenantId.Returns(_tenantId);
+        GrantDefinitionPermissions();
 
         // Full reorder, same 3 labels, no growth/shrink: "Red\nGreen\nBlue" -> "Blue\nGreen\nRed".
         var command = new UpdateCustomFieldCommand(
@@ -469,6 +515,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
             Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(version.Id)), Arg.Any<CancellationToken>())
             .Returns(new List<FieldOption> { option1, option2, option3 });
         _currentUser.TenantId.Returns(_tenantId);
+        GrantDefinitionPermissions();
 
         var command = new UpdateCustomFieldCommand(
             _idEncryption.Encrypt(customField.Id), "Label", null, null, null, true, "New1", 0, true);
@@ -555,6 +602,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new List<FieldVersion> { version });
         _currentUser.TenantId.Returns(_tenantId);
+        GrantDefinitionPermissions();
 
         // Step 1: shrink 3 options down to 1. Existing = all 3, all Active.
         _fieldOptions.GetByVersionIdsAsync(
@@ -663,6 +711,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
             Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(version.Id)), Arg.Any<CancellationToken>())
             .Returns(new List<FieldOption> { staleOption });
         _currentUser.TenantId.Returns(_tenantId);
+        GrantDefinitionPermissions();
 
         var command = new UpdateCustomFieldCommand(
             _idEncryption.Encrypt(customField.Id), "Shirt Size", null, null, null, false, null, 0, true);
@@ -722,6 +771,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         _fieldOptions.GetByVersionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new List<FieldOption>());
         _currentUser.TenantId.Returns(_tenantId);
+        GrantDefinitionPermissions();
 
         var command = new UpdateCustomFieldCommand(
             _idEncryption.Encrypt(customField.Id), "New Label", null, "New placeholder", "نص جديد", false, null, 0, true);
@@ -751,6 +801,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         _repository.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(customField);
         _fieldDefinitions.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns((FieldDefinition?)null);
         _currentUser.TenantId.Returns(_tenantId);
+        GrantDefinitionPermissions();
 
         var command = new UpdateCustomFieldCommand(
             _idEncryption.Encrypt(customField.Id), "New Label", null, null, null, false, null, 0, true);
@@ -807,6 +858,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new List<FieldVersion> { draftVersion });
         _currentUser.TenantId.Returns(_tenantId);
+        GrantDefinitionPermissions();
 
         var command = new UpdateCustomFieldCommand(
             _idEncryption.Encrypt(customField.Id), "New Label", null, null, null, false, null, 0, true);
@@ -819,6 +871,68 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         _fieldVersions.DidNotReceiveWithAnyArgs().Update(default!);
         await _fieldOptions.DidNotReceiveWithAnyArgs().GetByVersionIdsAsync(default!, default);
         await _fieldOptions.DidNotReceiveWithAnyArgs().AddRangeAsync(default!, default);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldRefuse_WhenAnOpenDraftExistsAlongsideThePublishedVersion()
+    {
+        // A live edit here writes onto `publishedVersion` (see the passing test above), never onto an
+        // open draft -- so it would be silently discarded the moment that draft published and demoted
+        // the version this edit landed on. Refused outright, before any mutation.
+        var customField = new Entity
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            EntityTypeKey = "party.person",
+            Key = "shirt_size",
+            LabelEn = "Old Label",
+            ValueType = CustomFieldValueType.Text,
+        };
+        var twin = new FieldDefinition
+        {
+            Id = customField.Id,
+            TenantId = _tenantId,
+            EntityTypeKey = customField.EntityTypeKey,
+            StableKey = customField.Key,
+            LabelEn = customField.LabelEn,
+            Status = FieldDefinitionStatus.Published,
+        };
+        var publishedVersion = new FieldVersion
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            FieldDefinitionId = twin.Id,
+            VersionNumber = 1,
+            ValueType = CustomFieldValueType.Text,
+            Status = FieldVersionStatus.Published,
+        };
+        var draftVersion = new FieldVersion
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            FieldDefinitionId = twin.Id,
+            VersionNumber = 2,
+            ValueType = CustomFieldValueType.Text,
+            Status = FieldVersionStatus.Draft,
+        };
+
+        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(customField.Id);
+        _repository.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(customField);
+        _fieldDefinitions.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(twin);
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion> { publishedVersion, draftVersion });
+        _currentUser.TenantId.Returns(_tenantId);
+        GrantDefinitionPermissions();
+
+        var command = new UpdateCustomFieldCommand(
+            _idEncryption.Encrypt(customField.Id), "New Label", null, null, null, false, null, 0, true);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error!.Type.Should().Be(ErrorType.Conflict);
+        twin.LabelEn.Should().Be("Old Label");
+        _fieldDefinitions.DidNotReceiveWithAnyArgs().Update(default!);
     }
 
     // Finding 6b: when two Published versions exist at different
@@ -877,6 +991,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         _fieldOptions.GetByVersionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new List<FieldOption>());
         _currentUser.TenantId.Returns(_tenantId);
+        GrantDefinitionPermissions();
 
         var command = new UpdateCustomFieldCommand(
             _idEncryption.Encrypt(customField.Id), "New Label", null, "Updated placeholder", null, false, null, 0, true);
@@ -892,4 +1007,589 @@ public sealed class UpdateCustomFieldCommandHandlerTests
             Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(newerVersion.Id) && !ids.Contains(olderVersion.Id)),
             Arg.Any<CancellationToken>());
     }
+
+    // Wave 5 row 5.2: FieldGroupId lives ONLY on the FieldDefinition twin. Update uses
+    // full-replace semantics for every field on this command -- these tests pin that
+    // FieldGroupId follows the same rule: a request with no FieldGroupId CLEARS the
+    // assignment (does not leave it alone), same as LabelAr/Options/ValidatorKind.
+
+    [Fact]
+    public async Task Handle_ShouldSetTwinFieldGroupId_WhenFieldGroupIdIsValid()
+    {
+        var customField = new Entity
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            EntityTypeKey = "party.person",
+            Key = "shirt_size",
+            LabelEn = "Old Label",
+            ValueType = CustomFieldValueType.Text,
+        };
+        var twin = new FieldDefinition
+        {
+            Id = customField.Id,
+            TenantId = _tenantId,
+            EntityTypeKey = customField.EntityTypeKey,
+            StableKey = customField.Key,
+            LabelEn = customField.LabelEn,
+            Status = FieldDefinitionStatus.Published,
+        };
+        var groupId = Guid.NewGuid();
+        var group = new FieldGroup { Id = groupId, TenantId = _tenantId, EntityTypeKey = "party.person" };
+
+        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(customField.Id);
+        _repository.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(customField);
+        _fieldDefinitions.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(twin);
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion>());
+        _currentUser.TenantId.Returns(_tenantId);
+        GrantDefinitionPermissions();
+        _idEncryption.TryDecrypt("encrypted-group-id").Returns(groupId);
+        _fieldGroups.GetByIdAsync(groupId, Arg.Any<CancellationToken>()).Returns(group);
+
+        var command = new UpdateCustomFieldCommand(
+            _idEncryption.Encrypt(customField.Id), "New Label", null, null, null, false, null, 5, false,
+            FieldGroupId: "encrypted-group-id");
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        twin.FieldGroupId.Should().Be(groupId);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldClearTwinFieldGroupId_WhenRequestOmitsFieldGroupId()
+    {
+        // Full-replace semantics: a twin that was previously grouped must be ungrouped
+        // by an update that doesn't resend the group id -- same as every other field.
+        var customField = new Entity
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            EntityTypeKey = "party.person",
+            Key = "shirt_size",
+            LabelEn = "Old Label",
+            ValueType = CustomFieldValueType.Text,
+        };
+        var twin = new FieldDefinition
+        {
+            Id = customField.Id,
+            TenantId = _tenantId,
+            EntityTypeKey = customField.EntityTypeKey,
+            StableKey = customField.Key,
+            LabelEn = customField.LabelEn,
+            Status = FieldDefinitionStatus.Published,
+            FieldGroupId = Guid.NewGuid(),
+        };
+
+        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(customField.Id);
+        _repository.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(customField);
+        _fieldDefinitions.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(twin);
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion>());
+        _currentUser.TenantId.Returns(_tenantId);
+        GrantDefinitionPermissions();
+
+        var command = new UpdateCustomFieldCommand(
+            _idEncryption.Encrypt(customField.Id), "New Label", null, null, null, false, null, 5, false);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        twin.FieldGroupId.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnNotFound_WhenFieldGroupBelongsToAnotherTenant()
+    {
+        var customField = new Entity
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            EntityTypeKey = "party.person",
+            Key = "shirt_size",
+            LabelEn = "Old Label",
+            ValueType = CustomFieldValueType.Text,
+        };
+        var groupId = Guid.NewGuid();
+        var otherTenantGroup = new FieldGroup { Id = groupId, TenantId = Guid.NewGuid(), EntityTypeKey = "party.person" };
+
+        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(customField.Id);
+        _repository.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(customField);
+        _currentUser.TenantId.Returns(_tenantId);
+        GrantDefinitionPermissions();
+        _idEncryption.TryDecrypt("encrypted-group-id").Returns(groupId);
+        _fieldGroups.GetByIdAsync(groupId, Arg.Any<CancellationToken>()).Returns(otherTenantGroup);
+        _l.NotFound(Arg.Any<string>()).Returns("Not found");
+
+        var command = new UpdateCustomFieldCommand(
+            _idEncryption.Encrypt(customField.Id), "New Label", null, null, null, false, null, 5, false,
+            FieldGroupId: "encrypted-group-id");
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnValidation_WhenFieldGroupEntityTypeDoesNotMatch()
+    {
+        var customField = new Entity
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            EntityTypeKey = "party.person",
+            Key = "shirt_size",
+            LabelEn = "Old Label",
+            ValueType = CustomFieldValueType.Text,
+        };
+        var groupId = Guid.NewGuid();
+        var wrongTypeGroup = new FieldGroup { Id = groupId, TenantId = _tenantId, EntityTypeKey = "party.organization" };
+
+        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(customField.Id);
+        _repository.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(customField);
+        _currentUser.TenantId.Returns(_tenantId);
+        GrantDefinitionPermissions();
+        _idEncryption.TryDecrypt("encrypted-group-id").Returns(groupId);
+        _fieldGroups.GetByIdAsync(groupId, Arg.Any<CancellationToken>()).Returns(wrongTypeGroup);
+
+        var command = new UpdateCustomFieldCommand(
+            _idEncryption.Encrypt(customField.Id), "New Label", null, null, null, false, null, 5, false,
+            FieldGroupId: "encrypted-group-id");
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    // Fix round 1 (I-2, T-5): a caller-supplied FieldGroupId has nowhere to be stored when
+    // no FieldDefinition twin exists yet (CustomField itself carries no such column) -- the
+    // handler must fail loudly rather than silently succeed with 204 having persisted
+    // nothing the caller asked for. Both twin-is-null branches are covered: group supplied
+    // (must error, nothing saved) and group omitted (must still succeed exactly as before,
+    // since every OTHER field in this path is copied from `entity`, which is unaffected by
+    // the twin's absence).
+
+    [Fact]
+    public async Task Handle_ShouldReturnConflict_WhenFieldGroupIdSuppliedButNoTwinExists()
+    {
+        var customField = new Entity
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            EntityTypeKey = "party.person",
+            Key = "shirt_size",
+            LabelEn = "Old Label",
+            ValueType = CustomFieldValueType.Text,
+        };
+        var groupId = Guid.NewGuid();
+        var group = new FieldGroup { Id = groupId, TenantId = _tenantId, EntityTypeKey = "party.person" };
+
+        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(customField.Id);
+        _repository.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(customField);
+        _currentUser.TenantId.Returns(_tenantId);
+        GrantDefinitionPermissions();
+        _idEncryption.TryDecrypt("encrypted-group-id").Returns(groupId);
+        _fieldGroups.GetByIdAsync(groupId, Arg.Any<CancellationToken>()).Returns(group);
+        // No twin configured -- GetByIdAsync on _fieldDefinitions returns null (NSubstitute default).
+
+        var command = new UpdateCustomFieldCommand(
+            _idEncryption.Encrypt(customField.Id), "New Label", null, null, null, false, null, 5, false,
+            FieldGroupId: "encrypted-group-id");
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.OperationConflict);
+        // Nothing was persisted -- the caller must be able to trust that a failed request
+        // never silently drops the group assignment it explicitly asked for.
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        customField.LabelEn.Should().Be("Old Label"); // unchanged in memory too
+    }
+
+    [Fact]
+    public async Task Handle_ShouldSucceed_WhenFieldGroupIdOmittedAndNoTwinExists()
+    {
+        // Regression guard for the pre-existing silent-skip convention: omitting FieldGroupId
+        // entirely must still behave exactly as it did before this fix round -- a twin-less
+        // field's OTHER edits (label, etc.) succeed even though nothing mirrors to a twin.
+        var customField = new Entity
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            EntityTypeKey = "party.person",
+            Key = "shirt_size",
+            LabelEn = "Old Label",
+            ValueType = CustomFieldValueType.Text,
+        };
+
+        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(customField.Id);
+        _repository.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(customField);
+        _currentUser.TenantId.Returns(_tenantId);
+        GrantDefinitionPermissions();
+        // No twin configured, and no FieldGroupId supplied.
+
+        var command = new UpdateCustomFieldCommand(
+            _idEncryption.Encrypt(customField.Id), "New Label", null, null, null, false, null, 5, false);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        customField.LabelEn.Should().Be("New Label");
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        _fieldDefinitions.DidNotReceiveWithAnyArgs().Update(default!);
+    }
+
+    // -- Tier 1 field-level security, ruling R6, the UPDATE half (slice 4) ------
+    //
+    // Same reasoning as CreateCustomFieldCommandHandlerTests' equivalent block, and it
+    // must be pinned here too: guarding create alone would leave the identical
+    // unsavable-record combination reachable by restricting the field first and marking
+    // it required on a later edit.
+
+    private Entity ExistingField(bool required = false) => new()
+    {
+        Id = Guid.NewGuid(),
+        TenantId = _tenantId,
+        EntityTypeKey = "party.person",
+        Key = "shirt_size",
+        LabelEn = "Old Label",
+        ValueType = CustomFieldValueType.Text,
+        IsRequired = required,
+    };
+
+    [Fact]
+    public async Task Handle_ShouldReject_WhenTheEditWouldMakeTheFieldRequiredAndItIsAlreadyRestrictedElsewhere()
+    {
+        var existing = ExistingField(required: false);
+        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(existing.Id);
+        _repository.GetByIdAsync(existing.Id, Arg.Any<CancellationToken>()).Returns(existing);
+        _currentUser.TenantId.Returns(_tenantId);
+        GrantDefinitionPermissions();
+        _entityTypes.Get("party.person")
+            .Returns(new EntityTypeItem("party.person", "PartyKernel", "Person", "شخص", "party-people"));
+        _fieldRestrictions.GetFieldsRestrictedByAnyoneAsync("party-people", Arg.Any<CancellationToken>())
+            .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "shirt_size" });
+
+        var command = new UpdateCustomFieldCommand(
+            _idEncryption.Encrypt(existing.Id), "New Label", null, null, null, true, null, 5, false);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+        // Rejected before any mutation -- the label edit bundled into the same request
+        // must not partially apply.
+        existing.LabelEn.Should().Be("Old Label");
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldSucceed_WhenMakingItRequired_AndNothingRestrictsThisKey()
+    {
+        var existing = ExistingField(required: false);
+        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(existing.Id);
+        _repository.GetByIdAsync(existing.Id, Arg.Any<CancellationToken>()).Returns(existing);
+        _currentUser.TenantId.Returns(_tenantId);
+        GrantDefinitionPermissions();
+        _entityTypes.Get("party.person")
+            .Returns(new EntityTypeItem("party.person", "PartyKernel", "Person", "شخص", "party-people"));
+        _fieldRestrictions.GetFieldsRestrictedByAnyoneAsync("party-people", Arg.Any<CancellationToken>())
+            .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "some_other_field" });
+
+        var command = new UpdateCustomFieldCommand(
+            _idEncryption.Encrypt(existing.Id), "New Label", null, null, null, true, null, 5, false);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        existing.IsRequired.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldNotCheckRestrictions_WhenTheEditLeavesTheFieldNotRequired()
+    {
+        var existing = ExistingField(required: false);
+        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(existing.Id);
+        _repository.GetByIdAsync(existing.Id, Arg.Any<CancellationToken>()).Returns(existing);
+        _currentUser.TenantId.Returns(_tenantId);
+        GrantDefinitionPermissions();
+
+        var command = new UpdateCustomFieldCommand(
+            _idEncryption.Encrypt(existing.Id), "New Label", null, null, null, false, null, 5, false);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        await _fieldRestrictions.DidNotReceiveWithAnyArgs()
+            .GetFieldsRestrictedByAnyoneAsync(default!, default);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldSkipTheCheck_WhenTheEntityTypeResourceCannotBeResolved()
+    {
+        var existing = ExistingField(required: false);
+        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(existing.Id);
+        _repository.GetByIdAsync(existing.Id, Arg.Any<CancellationToken>()).Returns(existing);
+        _currentUser.TenantId.Returns(_tenantId);
+        GrantDefinitionPermissions();
+        _entityTypes.Get("party.person").Returns((EntityTypeItem?)null);
+
+        var command = new UpdateCustomFieldCommand(
+            _idEncryption.Encrypt(existing.Id), "New Label", null, null, null, true, null, 5, false);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        await _fieldRestrictions.DidNotReceiveWithAnyArgs()
+            .GetFieldsRestrictedByAnyoneAsync(default!, default);
+    }
+
+    // ── Wave 5 row 5.3 reverse guards (rulings R6 direction 2, and R15) ─────────────────────────
+    //
+    // Both directions of an invariant must be guarded or it is bypassable by ordering the edits, which
+    // is what Tier 1's own R6 comment says about its pair. Slice 5 refuses creating a rule that
+    // conflicts with a field's flags; these refuse changing the flags to conflict with a rule.
+
+    private static readonly Guid ReverseFieldId = Guid.Parse("ffffffff-0000-0000-0000-000000000001");
+
+    private Entity ArrangeField(bool isRequired = false, bool isActive = true, string key = "reason")
+    {
+        var field = new Entity
+        {
+            Id = ReverseFieldId, TenantId = _tenantId, EntityTypeKey = "party.person", Key = key,
+            LabelEn = "Reason", ValueType = CustomFieldValueType.Text,
+            IsRequired = isRequired, IsActive = isActive,
+        };
+        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(field.Id);
+        _repository.GetByIdAsync(field.Id, Arg.Any<CancellationToken>()).Returns(field);
+        _repository.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .Returns(new List<Entity> { field });
+        _currentUser.TenantId.Returns(_tenantId);
+        GrantDefinitionPermissions();
+        return field;
+    }
+
+    private void ArrangeRules(params (string Target, string Operand)[] rules) =>
+        _visibilityRules.LoadAsync(
+                Arg.Any<IReadOnlyList<Entity>>(),
+                Arg.Any<IReadOnlyDictionary<Guid, FieldVersion>?>(),
+                Arg.Any<CancellationToken>())
+            .Returns(rules.Select(r => new FieldVisibilityRuleInput(
+                r.Target,
+                "{\"version\":1,\"visibleWhen\":{\"fieldKey\":\"" + r.Operand
+                    + "\",\"operator\":\"equals\",\"value\":\"x\"}}",
+                0,
+                Guid.NewGuid())).ToList());
+
+    private UpdateCustomFieldCommand ReverseCommand(bool isRequired, bool isActive) =>
+        new("enc", "Reason", null, null, null, isRequired, null, 0, isActive);
+
+    [Fact]
+    public async Task Handle_ShouldRefuseMakingARuleTargetRequired()
+    {
+        // R6 reverse. A required field a rule can hide is a record the save path demands a value for and
+        // the client cannot supply -- permanently unsavable. Slice 5 refuses the rule-first order; this
+        // is the flag-first order.
+        var field = ArrangeField(isRequired: false);
+        ArrangeRules((Target: "reason", Operand: "status"));
+
+        var result = await _handler.Handle(ReverseCommand(isRequired: true, isActive: true), CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error!.Type.Should().Be(ErrorType.Validation);
+        field.IsRequired.Should().BeFalse();
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldAllowMakingAFieldRequired_WhenNoRuleTargetsIt()
+    {
+        ArrangeField(isRequired: false);
+        ArrangeRules((Target: "other_field", Operand: "status"));
+
+        var result = await _handler.Handle(ReverseCommand(isRequired: true, isActive: true), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldRefuseDeactivatingAFieldUsedAsARuleCondition()
+    {
+        // RULING R15, and this was the gap in the original analysis. Deactivating a field removes it from
+        // the definition set on BOTH paths, so a rule whose operand is deactivated can no longer resolve
+        // a value -- and an unresolvable operand never satisfies a comparison, silently hiding every
+        // field that depends on it. Deactivation is a one-flag, reversible, everyday admin action, far
+        // likelier than deletion, and the tolerant behaviour is invisible until a user reports a missing
+        // field nobody can connect to a checkbox.
+        var field = ArrangeField(key: "status", isActive: true);
+        ArrangeRules((Target: "reason", Operand: "status"));
+
+        var result = await _handler.Handle(
+            ReverseCommand(isRequired: false, isActive: false), CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        field.IsActive.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldAllowDeactivating_WhenNoRuleDependsOnTheField()
+    {
+        ArrangeField(key: "status", isActive: true);
+        ArrangeRules((Target: "reason", Operand: "region"));
+
+        var result = await _handler.Handle(
+            ReverseCommand(isRequired: false, isActive: false), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldNotQueryRules_WhenNeitherFlagMovesDangerously()
+    {
+        // The guard is gated on the flags actually CHANGING in the risky direction, so an ordinary label
+        // edit costs no rule query. Also proves the gate is on the transition rather than the value: a
+        // field that is already required stays editable.
+        ArrangeField(isRequired: true, isActive: true);
+
+        var result = await _handler.Handle(
+            ReverseCommand(isRequired: true, isActive: true), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        await _visibilityRules.DidNotReceive().LoadAsync(
+            Arg.Any<IReadOnlyList<Entity>>(),
+            Arg.Any<IReadOnlyDictionary<Guid, FieldVersion>?>(),
+            Arg.Any<CancellationToken>());
+    }
+
+
+    // -- Wave 6 ruling R10: the classification write path ---------------------------------------
+
+    private static UpdateCustomFieldCommand ClassificationCommand(
+        string encryptedId, FieldSensitivity sensitivity, bool isExportable) =>
+        new(encryptedId, "Label", null, null, null, false, null, 0, true,
+            Sensitivity: sensitivity, IsExportable: isExportable);
+
+    [Fact]
+    public async Task Handle_ShouldPersistTheRequestedClassificationOnTheLiveRow()
+    {
+        var id = Guid.NewGuid();
+        var entity = new Entity
+        {
+            Id = id,
+            TenantId = _tenantId,
+            EntityTypeKey = "party.person",
+            Key = "medical_note",
+            ValueType = CustomFieldValueType.Text,
+            Sensitivity = FieldSensitivity.None,
+            IsExportable = true,
+        };
+        _idEncryption.TryDecrypt("enc").Returns(id);
+        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(entity);
+        _currentUser.TenantId.Returns(_tenantId);
+        GrantDefinitionPermissions();
+
+        var result = await _handler.Handle(
+            ClassificationCommand("enc", FieldSensitivity.Restricted, false), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        entity.Sensitivity.Should().Be(FieldSensitivity.Restricted);
+        entity.IsExportable.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldMirrorTheClassificationOntoTheTwin()
+    {
+        // A classification that applied only to the live row would make the exporter's answer depend
+        // on which of the two tables it happened to read -- and the twin is the one the definition
+        // model is migrating toward.
+        var id = Guid.NewGuid();
+        var entity = new Entity
+        {
+            Id = id,
+            TenantId = _tenantId,
+            EntityTypeKey = "party.person",
+            Key = "medical_note",
+            ValueType = CustomFieldValueType.Text,
+        };
+        var twin = new FieldDefinition
+        {
+            Id = id,
+            TenantId = _tenantId,
+            EntityTypeKey = "party.person",
+            StableKey = "medical_note",
+            LabelEn = "Medical note",
+            Sensitivity = FieldSensitivity.None,
+            IsExportable = true,
+        };
+        _idEncryption.TryDecrypt("enc").Returns(id);
+        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(entity);
+        _fieldDefinitions.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(twin);
+        _currentUser.TenantId.Returns(_tenantId);
+        GrantDefinitionPermissions();
+
+        var result = await _handler.Handle(
+            ClassificationCommand("enc", FieldSensitivity.Confidential, false), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        twin.Sensitivity.Should().Be(FieldSensitivity.Confidential);
+        twin.IsExportable.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReplaceTheClassification_NotMergeIt()
+    {
+        // Full-replace semantics, like every other property on this command. Asserted in the
+        // direction that loses information: a field an admin had marked Restricted and
+        // non-exportable must come back to None/true when the request says so, or an edit form
+        // could never undo a classification.
+        var id = Guid.NewGuid();
+        var entity = new Entity
+        {
+            Id = id,
+            TenantId = _tenantId,
+            EntityTypeKey = "party.person",
+            Key = "medical_note",
+            ValueType = CustomFieldValueType.Text,
+            Sensitivity = FieldSensitivity.Restricted,
+            IsExportable = false,
+        };
+        _idEncryption.TryDecrypt("enc").Returns(id);
+        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(entity);
+        _currentUser.TenantId.Returns(_tenantId);
+        GrantDefinitionPermissions();
+
+        await _handler.Handle(
+            ClassificationCommand("enc", FieldSensitivity.None, true), CancellationToken.None);
+
+        entity.Sensitivity.Should().Be(FieldSensitivity.None);
+        entity.IsExportable.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldRefuse_WhenTheCallerLacksThePermission()
+    {
+        // The negative case, and the whole reason the guard counts as tested.
+        //
+        // Mutation testing caught its absence: deleting the permission check outright SURVIVED the
+        // suite, because every other test here now grants the permission, so a present guard and an
+        // absent one are indistinguishable to them. Granting a permission to make existing tests pass
+        // and stopping there leaves the guard decorative -- which is exactly the failure the P-7
+        // harness exists to surface, made here while closing a gap P-7 reported.
+        var command = Command();
+        var decryptedGuid = Guid.NewGuid();
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
+        _currentUser.TenantId.Returns((Guid?)null);
+        // Deliberately NOT calling GrantDefinitionPermissions().
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.Forbidden);
+    }
+
 }

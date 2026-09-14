@@ -283,6 +283,11 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
 
             query = query.Where(new AdminByTenantScopeSpec(accessibleTenantIds));
         }
+        else
+        {
+            // System/Platform scope with no drill-down -> ONLY system admins (TenantId == null)
+            query = query.Where(a => a.TenantId == null);
+        }
 
         if (!string.IsNullOrEmpty(search))
             query = query.Where(new AdminSearchSpec(search));
@@ -616,6 +621,11 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
             if (accessibleTenantIds.Count == 0)
                 return 0;
             query = query.Where(new AdminByTenantScopeSpec(accessibleTenantIds));
+        }
+        else
+        {
+            // System/Platform scope with no drill-down -> ONLY system admins (TenantId == null)
+            query = query.Where(a => a.TenantId == null);
         }
 
         if (isActive.HasValue)

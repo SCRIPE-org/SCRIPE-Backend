@@ -27,10 +27,21 @@ public sealed record UpdatePartyCommand(
     string DisplayName,
     Guid? LinkedAdminId,
     Guid? LinkedUserId
-) : ICommand, IInvalidatesCache, IRequireFeature
+) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
 {
+    /// <summary>
+    /// Concurrency token for optimistic concurrency control.
+    /// </summary>
+    public byte[]? RowVersion { get; set; }
     public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["Parties:"];
+
+    /// <summary>
+    /// FLS write-path enforcement resource key -- matches the "parties" key
+    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from the controller name. Guards
+    /// <c>DisplayName</c>, the party's real-world display identity.
+    /// </summary>
+    public string RestrictableResource => "parties";
 }
 
 /// <summary>

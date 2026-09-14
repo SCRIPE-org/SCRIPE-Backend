@@ -17,7 +17,7 @@ namespace Integrations.Infrastructure.Migrations.Oracle
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.2")
+                .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -431,7 +431,8 @@ namespace Integrations.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("Scopes")
                         .IsRequired()
-                        .HasColumnType("CLOB")
+                        .HasMaxLength(4000)
+                        .HasColumnType("VARCHAR2(4000)")
                         .HasColumnName("SCOPES");
 
                     b.Property<Guid>("TenantId")
@@ -478,9 +479,8 @@ namespace Integrations.Infrastructure.Migrations.Oracle
                         .HasColumnType("BINARY_DOUBLE")
                         .HasColumnName("AVG_RESPONSE_TIME_MS");
 
-                    b.Property<string>("Date")
-                        .IsRequired()
-                        .HasColumnType("NVARCHAR2(10)")
+                    b.Property<DateTime>("Date")
+                        .HasColumnType("DATE")
                         .HasColumnName("DATE");
 
                     b.Property<DateTime?>("DeletedAt")
@@ -575,7 +575,8 @@ namespace Integrations.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("NewScopes")
                         .IsRequired()
-                        .HasColumnType("CLOB")
+                        .HasMaxLength(4000)
+                        .HasColumnType("VARCHAR2(4000)")
                         .HasColumnName("NEW_SCOPES");
 
                     b.Property<string>("Notes")
@@ -585,7 +586,8 @@ namespace Integrations.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("PreviousScopes")
                         .IsRequired()
-                        .HasColumnType("CLOB")
+                        .HasMaxLength(4000)
+                        .HasColumnType("VARCHAR2(4000)")
                         .HasColumnName("PREVIOUS_SCOPES");
 
                     b.HasKey("Id");

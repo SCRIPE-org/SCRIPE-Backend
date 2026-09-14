@@ -16,4 +16,10 @@ public sealed record UpdateWorkItemRequest(
     DateTime? DueAt,
     Guid? AssignedToId,
     bool? IsActive
-);
+)
+{
+    /// <summary>
+    /// Concurrency token for optimistic concurrency control.
+    /// </summary>
+    public byte[]? RowVersion { get; set; }
+}

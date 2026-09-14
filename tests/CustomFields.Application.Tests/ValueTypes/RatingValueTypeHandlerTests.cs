@@ -1,4 +1,4 @@
-using Core.Application.Common;
+﻿using Core.Application.Common;
 using Core.Application.Localization;
 using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
@@ -126,11 +126,11 @@ public sealed class RatingValueTypeHandlerTests
     public void Write_ShouldSetNumberColumnOnly()
     {
         string? text = "x"; decimal? number = null; bool? boolean = true; DateTime? date = DateTime.UtcNow;
-        DateOnly? dateOnly = new(2020, 1, 1); string? timeZoneId = "sentinel"; string? longText = "sentinel";
+        DateOnly? dateOnly = new(2020, 1, 1); string? timeZoneId = "sentinel"; string? longText = "sentinel"; string? currencyCode = "sentinel";
 
         CreateHandler().Write(4m, new ValueColumnWriter(
             v => text = v, v => number = v, v => boolean = v, v => date = v,
-            v => dateOnly = v, v => timeZoneId = v, v => longText = v));
+            v => dateOnly = v, v => timeZoneId = v, v => longText = v, v => currencyCode = v, _ => { }, _ => { }));
 
         number.Should().Be(4m);
         text.Should().BeNull();
@@ -139,11 +139,12 @@ public sealed class RatingValueTypeHandlerTests
         dateOnly.Should().BeNull();
         timeZoneId.Should().BeNull();
         longText.Should().BeNull();
+        currencyCode.Should().Be("sentinel");
     }
 
     [Fact]
     public void Project_ShouldReturnNumberColumn() =>
-        CreateHandler().Project(new ValueColumnReader(null, 4m, null, null, null, null, null))
+        CreateHandler().Project(new ValueColumnReader(null, 4m, null, null, null, null, null, null, null, null))
             .Should().Be(4m);
 
     [Fact]

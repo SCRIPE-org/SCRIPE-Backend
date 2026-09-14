@@ -45,10 +45,27 @@ public sealed record UpdateFacilityResourceProfileCommand(
     int SetupBufferMinutes,
     int CleanupBufferMinutes,
     IReadOnlyList<UsageTypeInput> UsageTypes
-) : ICommand, IRequireFeature, IInvalidatesCache
+) : ICommand, IRequireFeature, IInvalidatesCache, IHasRestrictableFields
 {
+    /// <summary>
+    /// Concurrency token for optimistic concurrency control.
+    /// </summary>
+    public byte[]? RowVersion { get; set; }
     public string RequiredFeatureName => "Venue.Enabled";
     public string[] CachePrefixesToInvalidate => ["FacilityResourceProfiles:"];
+
+    /// <summary>
+    /// FLS write-path enforcement resource key -- matches the "facilityresourceprofiles" key
+    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from
+    /// <c>FacilityResourceProfilesController</c>. Known limitations: <see cref="Description"/>
+    /// is unconditionally assigned by the handler (no <c>!= null</c> guard), so omitting it
+    /// clears it rather than leaving it untouched -- same accepted trade-off established across
+    /// update command handlers. <see cref="UsageTypes"/> is a structured
+    /// collection of entries -- reflection only sees this top-level property name, not the
+    /// fields inside each entry, so a restriction targeting a field nested inside a usage-type
+    /// entry is not enforceable through this mechanism today.
+    /// </summary>
+    public string RestrictableResource => "facilityresourceprofiles";
 }
 
 /// <summary>Delete a resource profile (soft delete).</summary>

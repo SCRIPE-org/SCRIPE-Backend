@@ -27,8 +27,17 @@ public sealed class DeleteDataInventoryCommandHandler(
         // caller may only delete their OWN tenant's rows, never a shared/global (TenantId =
         // null) reference-data row or another tenant's row that the nullable-tenant query
         // filter would otherwise let them reach and soft-delete/hide with no ownership check.
-        if (currentUser.TenantId.HasValue && item.TenantId != currentUser.TenantId)
+        if (currentUser.TenantId.HasValue)
+        {
+            if (item.TenantId != currentUser.TenantId)
+            {
+                return Error.Forbidden("Forbidden", "Data inventory item does not belong to your tenant");
+            }
+        }
+        else if (!currentUser.IsSuperAdmin)
+        {
             return Error.Forbidden("Forbidden", "Data inventory item does not belong to your tenant");
+        }
 
         repository.Delete(item);
         await unitOfWork.SaveChangesAsync(cancellationToken);

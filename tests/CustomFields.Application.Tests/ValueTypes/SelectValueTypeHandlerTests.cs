@@ -1,4 +1,4 @@
-using Core.Application.Common;
+﻿using Core.Application.Common;
 using Core.Application.Localization;
 using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
@@ -82,11 +82,11 @@ public sealed class SelectValueTypeHandlerTests
         // Sentinels for Wave 3.1 Task 2's three new columns -- unchanged since
         // Select's Write does not touch them (R9: "the three unused ones simply go
         // unwritten by the five existing handlers").
-        DateOnly? dateOnly = new(2020, 1, 1); string? timeZoneId = "sentinel"; string? longText = "sentinel";
+        DateOnly? dateOnly = new(2020, 1, 1); string? timeZoneId = "sentinel"; string? longText = "sentinel"; string? currencyCode = "sentinel";
 
         CreateHandler().Write("Medium", new ValueColumnWriter(
             v => text = v, v => number = v, v => boolean = v, v => date = v,
-            v => dateOnly = v, v => timeZoneId = v, v => longText = v));
+            v => dateOnly = v, v => timeZoneId = v, v => longText = v, v => currencyCode = v, _ => { }, _ => { }));
 
         text.Should().Be("Medium");
         number.Should().BeNull();
@@ -95,11 +95,12 @@ public sealed class SelectValueTypeHandlerTests
         dateOnly.Should().Be(new DateOnly(2020, 1, 1));
         timeZoneId.Should().Be("sentinel");
         longText.Should().Be("sentinel");
+        currencyCode.Should().Be("sentinel");
     }
 
     [Fact]
     public void Project_ShouldReturnTextColumn() =>
-        CreateHandler().Project(new ValueColumnReader("Medium", null, null, null, null, null, null))
+        CreateHandler().Project(new ValueColumnReader("Medium", null, null, null, null, null, null, null, null, null))
             .Should().Be("Medium");
 
     [Fact]

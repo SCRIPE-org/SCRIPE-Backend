@@ -14,10 +14,20 @@ public sealed record UpdateRetentionPolicyCommand(
     int RetentionDays,
     string ExpiryAction,
     bool IsActive
-) : ICommand, IInvalidatesCache, IRequireFeature
+) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
 {
     public byte[]? RowVersion { get; set; }
 
     public string[] CachePrefixesToInvalidate => ["RetentionPolicy:"];
     public string RequiredFeatureName => "Compliance.Enabled";
+
+    /// <summary>
+    /// FLS write-path enforcement resource key -- matches the "complianceretention" key
+    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from
+    /// <c>ComplianceRetentionController</c>. No live PII/financial candidate exists on this
+    /// command (<see cref="RetentionDays"/> and <see cref="ExpiryAction"/> are the only
+    /// fields, both weak); <see cref="ExpiryAction"/> is wired as the restrictable field for
+    /// consistency with the rest of this resource.
+    /// </summary>
+    public string RestrictableResource => "complianceretention";
 }

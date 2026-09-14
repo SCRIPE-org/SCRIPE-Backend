@@ -7,6 +7,7 @@ using CustomFields.Application.Abstractions;
 using CustomFields.Application.DTOs;
 using CustomFields.Application.Helpers;
 using CustomFields.Application.ValueTypes;
+using CustomFields.Application.VisibilityRules;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
@@ -20,7 +21,7 @@ namespace CustomFields.Application.Queries;
 /// permission, and (when an owner id is supplied) the record exists in the
 /// caller's tenant.
 /// </summary>
-public sealed class GetEntityCustomFieldValuesQueryHandler
+public sealed partial class GetEntityCustomFieldValuesQueryHandler
     : IRequestHandler<GetEntityCustomFieldValuesQuery, Result<IReadOnlyList<EntityCustomFieldValueResponse>>>
 {
     private readonly ICustomFieldRepository _definitions;
@@ -35,6 +36,9 @@ public sealed class GetEntityCustomFieldValuesQueryHandler
     private readonly IOptions<CustomFieldsCutoverOptions> _cutoverOptions;
     private readonly IEnumerable<IModuleFeatureProvider> _featureProviders;
     private readonly IValueTypeHandlerRegistry _registry;
+    private readonly ICustomFieldRestrictionResolver _restrictions;
+    private readonly IFieldVisibilityRuleLoader _visibilityRules;
+    private readonly IFieldVisibilityEvaluator _visibility;
 
     public GetEntityCustomFieldValuesQueryHandler(
         ICustomFieldRepository definitions,
@@ -48,7 +52,10 @@ public sealed class GetEntityCustomFieldValuesQueryHandler
         IFeatureChecker featureChecker,
         IOptions<CustomFieldsCutoverOptions> cutoverOptions,
         IEnumerable<IModuleFeatureProvider> featureProviders,
-        IValueTypeHandlerRegistry registry)
+        IValueTypeHandlerRegistry registry,
+        ICustomFieldRestrictionResolver restrictions,
+        IFieldVisibilityRuleLoader visibilityRules,
+        IFieldVisibilityEvaluator visibility)
     {
         _definitions = definitions;
         _values = values;
@@ -62,6 +69,9 @@ public sealed class GetEntityCustomFieldValuesQueryHandler
         _cutoverOptions = cutoverOptions;
         _featureProviders = featureProviders;
         _registry = registry;
+        _restrictions = restrictions;
+        _visibilityRules = visibilityRules;
+        _visibility = visibility;
     }
 
     /// <summary>
@@ -126,7 +136,28 @@ public sealed class GetEntityCustomFieldValuesQueryHandler
             ownerId = decrypted.Value;
         }
 
-        var definitions = await _definitions.GetActiveByEntityTypeAsync(request.EntityTypeKey, ct);
+        var allDefinitions = await _definitions.GetActiveByEntityTypeAsync(request.EntityTypeKey, ct);
+
+        // ── Tier 1 field-level security, read side (pre-plan rulings R1, R2, R3) ──
+        //
+        // THIS shape is why enforcement cannot live in the response middleware. The
+        // middleware nulls JSON properties BY NAME, and this query returns a LIST of
+        // EntityCustomFieldValueResponse where the field's key is a property VALUE
+        // (`Key`) and the datum sits under `Value`. No property is named after the field,
+        // so the only matchable name is `Value` itself -- restricting which would null
+        // every field's value on the entity type. The table-shaped sibling query happens
+        // to be addressable that way; this one is structurally not.
+        //
+        // The entry is omitted rather than value-nulled, so the form does not render a
+        // control for a field the caller may not see. That is also what makes the write
+        // path safe: an omitted definition is one the client never learns about, and the
+        // save handler skips restricted keys rather than treating their absence as a
+        // clear (slice 2).
+        var restrictedKeys = _restrictions.GetRestrictedKeys(entityType.PermissionResource);
+        IReadOnlyList<CustomField> definitions =
+            restrictedKeys.Count == 0
+                ? allDefinitions
+                : allDefinitions.Where(d => !restrictedKeys.Contains(d.Key)).ToList();
 
         // Grouped, not a bare ToDictionary: the global tenant filter surfaces both a
         // tenant-scoped row and a global (TenantId == null) row for the same
@@ -177,63 +208,48 @@ public sealed class GetEntityCustomFieldValuesQueryHandler
             }
         }
 
-        var response = definitions
-            .Select(def => useCutover
-                ? ToResponse(def, entityValuesByFieldId.GetValueOrDefault(def.Id))
-                : ToResponse(def, valuesByFieldId.GetValueOrDefault(def.Id)))
+        // -- Wave 5 row 5.3: visibility rules, read side (ruling R10) ----------------------------
+        //
+        // Values are projected FIRST, into one map, because a rule reads a SIBLING field's value --
+        // so the whole record has to exist in comparable form before any field's visibility can be
+        // decided. Then evaluate once. Then build the responses.
+        var scalarByDefinitionId = new Dictionary<Guid, object?>();
+        // OrdinalIgnoreCase as ruling R16 pins, matching the evaluator's contract and Tier 1's
+        // restriction sets.
+        var valuesByKey = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
+        foreach (var definition in definitions)
+        {
+            var scalar = useCutover
+                ? ProjectScalar(definition, entityValuesByFieldId.GetValueOrDefault(definition.Id))
+                : ProjectScalar(definition, valuesByFieldId.GetValueOrDefault(definition.Id));
+            scalarByDefinitionId[definition.Id] = scalar;
+            valuesByKey[definition.Key] = scalar;
+        }
+
+        // The RESTRICTION-FILTERED definition set, deliberately. A rule whose operand the caller may
+        // not read is refused at configuration time (ruling R7), so filtering cannot change any rule's
+        // outcome -- while evaluating over the UNFILTERED set would let the presence of a dependent
+        // field disclose a restricted operand's value, an inference channel on the boundary Tier 1
+        // exists to hold.
+        var ruleInputs = await _visibilityRules.LoadAsync(definitions, null, ct);
+        var visibility = ruleInputs.Count == 0
+            ? FieldVisibilityResult.NothingHidden
+            : _visibility.Evaluate(ruleInputs, valuesByKey);
+
+        // WHEN THERE IS NO OWNER (the create-form shape) every value above is null, so every
+        // conditional field evaluates to hidden. That is correct for an empty record -- and it is
+        // exactly why the rules themselves travel in the response: the server cannot re-evaluate as
+        // the user types, so the client does it, and reveals the field the moment its operand is
+        // filled. See FieldVisibilityRuleDescriptor.
+        var descriptorsByKey = BuildDescriptorsByTargetKey(ruleInputs);
+
+        return definitions
+            .Select(definition => BuildResponse(
+                definition,
+                scalarByDefinitionId.GetValueOrDefault(definition.Id),
+                visibility.HiddenFieldKeys.Contains(definition.Key),
+                descriptorsByKey.GetValueOrDefault(definition.Key)))
             .ToList();
-
-        return response;
-    }
-
-    // TryGet (not Get): a GET has no user input to reject on an unmapped ValueType --
-    // unlike the write side's clean 400, there's nothing here to return a Validation
-    // error for. Get() throwing InvalidOperationException would turn one corrupt/
-    // out-of-range persisted ValueType into an unhandled 500 for the whole request.
-    // Falling back to null instead reproduces CustomFieldScalarExtractor's deleted
-    // `_ => null` default arm exactly -- true zero-behavior-change, not just
-    // "faithful port that happens to change this one edge case" (task-8 review Item 1).
-    private EntityCustomFieldValueResponse ToResponse(CustomField definition, CustomFieldValue? value)
-    {
-        object? scalar = value is not null && _registry.TryGet(definition.ValueType, out var handler) && handler is not null
-            ? handler.Project(value.ToReader())
-            : null;
-
-        return BuildResponse(definition, scalar);
-    }
-
-    private EntityCustomFieldValueResponse ToResponse(CustomField definition, EntityFieldValue? value)
-    {
-        object? scalar = value is not null && _registry.TryGet(definition.ValueType, out var handler) && handler is not null
-            ? handler.Project(value.ToReader())
-            : null;
-
-        return BuildResponse(definition, scalar);
-    }
-
-    private EntityCustomFieldValueResponse BuildResponse(CustomField definition, object? scalar)
-    {
-        // D18: options list ALWAYS from CustomField.Options, regardless of which
-        // shape the scalar came from -- FieldOption rows go stale on any post-creation
-        // Options edit (D14, Step 1.3), so they are never a safe source for this list.
-        // Wave 2 Step 2.1 Task 9: registry-driven Options-ownership check
-        // (SelectOptionsOwnership.OwnsOptions), replacing the hardcoded
-        // `== CustomFieldValueType.Select` this gate used to compare directly.
-        var options = _registry.OwnsOptions(definition.ValueType)
-            ? CustomFieldOptionsParser.ParseOptions(definition.Options)
-            : null;
-
-        return new EntityCustomFieldValueResponse(
-            _idEncryption.Encrypt(definition.Id),
-            definition.Key,
-            definition.LabelEn,
-            definition.LabelAr,
-            definition.PlaceholderEn,
-            definition.PlaceholderAr,
-            definition.ValueType,
-            definition.IsRequired,
-            options,
-            definition.SortOrder,
-            scalar);
     }
 }
+

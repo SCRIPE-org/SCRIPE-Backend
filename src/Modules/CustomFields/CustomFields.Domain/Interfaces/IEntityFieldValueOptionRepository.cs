@@ -25,4 +25,18 @@ public interface IEntityFieldValueOptionRepository : IRepository<Entity, Guid>
     Task<IReadOnlyList<Entity>> GetByEntityFieldValueIdsAsync(
         IReadOnlyCollection<Guid> entityFieldValueIds,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Selected option ids for a set of value rows, across all tenants, keyed by value id and in
+    /// stored order (Wave 6 row 6.2).
+    ///
+    /// <para>
+    /// The type-change job needs these because a MultiSelect's selections live in this table, not on
+    /// the value row -- so converting away from MultiSelect without reading them would look at an empty
+    /// selection and convert a populated field to nothing. Order is preserved because MultiSelect's
+    /// stored read-order IS selection order.
+    /// </para>
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, IReadOnlyList<Guid>>> GetOptionIdsByValueIdsIgnoringTenantAsync(
+        IReadOnlyCollection<Guid> entityFieldValueIds, CancellationToken ct = default);
 }

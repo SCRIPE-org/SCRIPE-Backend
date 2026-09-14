@@ -6,6 +6,7 @@ using CustomFields.Infrastructure.Persistence;
 using CustomFields.Infrastructure.Persistence.Repositories;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using TestCommon.Authorization;
 
 namespace API.IntegrationTests.CustomFields;
 
@@ -159,6 +160,16 @@ public sealed class EntityFieldValueRepositoryTests : BaseIntegrationTest
         return (fieldDefinitionId, fieldVersionId);
     }
 
+    /// <summary>
+    /// The caller every context in this file is built with. Grants nothing: these tests drive
+    /// EntityFieldValueRepository directly, and the only thing the DbContext reads from the
+    /// current user is <c>TenantId</c> for its tenant query filter.
+    /// </summary>
+    private static FakeCurrentUser RepositoryUser(Guid? tenantId) =>
+        FakeCurrentUser.Authenticated()
+            .WithUsername("entity-field-value-repository-integration-test")
+            .ForTenant(tenantId);
+
     private PostgreSqlCustomFieldsDbContext CreateCustomFieldsContext(Guid? tenantId)
     {
         var options = new DbContextOptionsBuilder<PostgreSqlCustomFieldsDbContext>()
@@ -168,32 +179,6 @@ public sealed class EntityFieldValueRepositoryTests : BaseIntegrationTest
         return new PostgreSqlCustomFieldsDbContext(
             options,
             new DatabaseOptions { Provider = "PostgreSql", ConnectionString = Factory.ConnectionString },
-            new TestCurrentUser(tenantId));
-    }
-
-    private sealed class TestCurrentUser(Guid? tenantId = null) : ICurrentUser
-    {
-        public Guid? Id { get; } = Guid.Parse("77777777-7777-7777-7777-777777777777");
-        public string? Username => "entity-field-value-repository-integration-test";
-        public bool IsAuthenticated => true;
-        public bool IsAdmin => true;
-        public bool IsSuperAdmin => true;
-        public bool IsSystemProtectedAdmin => false;
-        public Guid? TenantId => tenantId;
-        public Guid? ClaimTenantId => tenantId;
-        public string? TenantHierarchyPath => null;
-        public bool IncludeChildTenants => false;
-        public Guid? ContextTenantId => null;
-        public IEnumerable<string> Roles => Array.Empty<string>();
-        public IEnumerable<string> Permissions => Array.Empty<string>();
-        public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } = new Dictionary<string, List<string>>();
-        public IReadOnlyDictionary<string, string> PermissionScopes { get; } = new Dictionary<string, string>();
-        public string? IpAddress => null;
-        public string? UserAgent => null;
-        public bool HasPermission(string permission) => true;
-        public bool HasPermissionForTenant(string permission, Guid? targetTenantId) => true;
-        public bool CanAccessTenant(Guid? targetTenantId) => true;
-        public bool HasRole(string role) => false;
-        public string? GetClaim(string claimType) => null;
+            RepositoryUser(tenantId));
     }
 }

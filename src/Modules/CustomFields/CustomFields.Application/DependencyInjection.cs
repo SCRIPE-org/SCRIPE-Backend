@@ -1,5 +1,10 @@
 using System.Reflection;
+using Core.Application.Abstractions;
+using CustomFields.Application.Abstractions;
+using CustomFields.Application.Policies;
+using CustomFields.Application.Services;
 using CustomFields.Application.ValueTypes;
+using CustomFields.Application.VisibilityRules;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace CustomFields.Application;
@@ -85,6 +90,73 @@ public static class DependencyInjection
         // dependency, same Scoped rationale as every handler above.
         services.AddScoped<IValueTypeHandler, PercentValueTypeHandler>();
         services.AddScoped<IValueTypeHandler, RatingValueTypeHandler>();
+        // Wave 3.3 Backend Task A (rulings R1, R2). Only ILocalizer -- currency-code shape
+        // validation is a hand-rolled bounded check (IsValidCurrencyCode), not an injected
+        // service, same Scoped rationale as every handler above.
+        services.AddScoped<IValueTypeHandler, CurrencyValueTypeHandler>();
+        // Wave 3.3 Backend Task B (rulings R3, R4, R5). Only ILocalizer for all three --
+        // Duration/Time/Color all validate via a hand-rolled bounded check
+        // (TryToDecimal+range, TryParseCanonical, TryNormalize respectively), no
+        // additional injected dependency, same Scoped rationale as every handler above.
+        services.AddScoped<IValueTypeHandler, DurationValueTypeHandler>();
+        services.AddScoped<IValueTypeHandler, TimeValueTypeHandler>();
+        services.AddScoped<IValueTypeHandler, ColorValueTypeHandler>();
+        // Wave 4. The FIRST handlers with dependencies beyond ILocalizer: IEntityTypeRegistry
+        // (singleton, in-memory -- safe for a Scoped consumer to hold), IIdEncryptionService, and
+        // IEntityReadAuthorizer, which is itself Scoped because it reads ICurrentUser and the
+        // per-request DbContexts behind IEntityExistenceRegistry. Scoped is therefore not merely the
+        // house default here but mandatory: a Singleton would capture one caller's identity and apply
+        // their permissions to every later request's reference writes. UserReferenceValueTypeHandler
+        // DERIVES from EntityReferenceValueTypeHandler, so both lines resolve the same four
+        // constructor parameters; the registry keys them apart by their own Type property, which the
+        // derived class overrides.
+        services.AddScoped<IValueTypeHandler, EntityReferenceValueTypeHandler>();
+        services.AddScoped<IValueTypeHandler, UserReferenceValueTypeHandler>();
+        // Wave 3.4. File and Image DERIVE from EntityReferenceValueTypeHandler, so they inherit the
+        // whole Scoped rationale above verbatim -- IEntityReadAuthorizer is per-request, and a
+        // Singleton here would apply one caller's permissions to every later reference write -- plus
+        // one reason of their own: they add IMediaFileOwnershipReader, registered Scoped by
+        // Media.Infrastructure because it reads through the per-request MediaDbContext and its answer
+        // depends on that context's ambient tenant filter. Capturing either dependency beyond a
+        // request would defeat the owner-pair fence these two types exist to apply. RichText has no
+        // dependency beyond ILocalizer (the sanitizer is a static class) and so shares
+        // LongTextValueTypeHandler's rationale instead. All five constructor parameters resolve for
+        // both media lines; the registry keys the two apart by their own Type property.
+        services.AddScoped<IValueTypeHandler, FileValueTypeHandler>();
+        services.AddScoped<IValueTypeHandler, ImageValueTypeHandler>();
+        services.AddScoped<IValueTypeHandler, RichTextValueTypeHandler>();
+
+        // Tier 1 field-level security (pre-plan ruling R1). Scoped, and necessarily so:
+        // it reads ICurrentUser, which is per-request by definition. A Singleton here
+        // would pin the first caller's restricted-field set for the process lifetime --
+        // that is not a captive-dependency nuisance like the ILocalizer case above, it is
+        // one admin's field restrictions silently applied to every other admin.
+        services.AddScoped<ICustomFieldRestrictionResolver, CustomFieldRestrictionResolver>();
+        services.AddScoped<ICustomFieldRequiredFieldsQuery, CustomFieldRequiredFieldsQueryService>();
+        services.AddScoped<ICustomFieldScopePolicy, CustomFieldScopePolicy>();
+
+        // Wave 5 row 5.3 visibility rules. SINGLETON, and deliberately so -- the contrast with
+        // the restriction resolver directly above is the point. That one must be Scoped because it
+        // reads ICurrentUser; this one has no dependencies at all and MUST NOT acquire any, because
+        // a Context rule's outcome must not vary with the caller (ruling R1: per-caller hiding is
+        // field-level security's job). Registering it Singleton makes that a structural fact rather
+        // than a convention -- a future edit that injects ICurrentUser here becomes a captive
+        // dependency that fails at startup instead of quietly leaking a caller-dependent answer.
+        services.AddSingleton<IFieldVisibilityEvaluator, FieldVisibilityEvaluator>();
+
+        // Scoped, unlike the evaluator above: it holds repositories, which hold the
+        // per-request DbContext. The two are separated on purpose -- the evaluator stays
+        // dependency-free so its answer cannot vary with the caller (ruling R1), while all the
+        // I/O lives here.
+        services.AddScoped<IFieldVisibilityRuleLoader, FieldVisibilityRuleLoader>();
+        services.AddScoped<IFieldVisibilityRuleValidator, FieldVisibilityRuleValidator>();
+
+        // Wave 6 row 6.3. Scoped, necessarily: it holds two repositories, which hold the per-request
+        // DbContext. Shared between the usage query and the delete gate so the number an admin was
+        // shown before confirming is the number the server refuses on -- two count implementations
+        // would eventually disagree, and the refusal message would then describe data neither table
+        // holds.
+        services.AddScoped<IFieldUsageProbe, FieldUsageProbe>();
 
         return services;
     }

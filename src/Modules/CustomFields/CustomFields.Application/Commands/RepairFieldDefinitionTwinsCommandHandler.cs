@@ -177,7 +177,7 @@ public sealed class RepairFieldDefinitionTwinsCommandHandler
                 // Task 9; this one was left out-of-scope for that task's file list). Now
                 // shares the same registry-driven SelectOptionsOwnership.OwnsOptions check.
                 var desiredOptions = _registry.OwnsOptions(source.ValueType)
-                    ? FieldDefinitionBundleBuilder.BuildOptions(source.Options, version.Id, source.TenantId)
+                    ? FieldDefinitionBundleBuilder.BuildOptions(source.Options, version.Id, source.TenantId, source.OptionsAr)
                     : (IReadOnlyList<FieldOption>)Array.Empty<FieldOption>();
 
                 var liveByKey = existingOptions.ToDictionary(o => o.Key, StringComparer.Ordinal);

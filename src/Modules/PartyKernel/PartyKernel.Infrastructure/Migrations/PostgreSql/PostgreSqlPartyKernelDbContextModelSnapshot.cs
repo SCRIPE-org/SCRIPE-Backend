@@ -17,7 +17,7 @@ namespace PartyKernel.Infrastructure.Migrations.PostgreSql
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.2")
+                .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -204,7 +204,8 @@ namespace PartyKernel.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("is_deleted");
 
                     b.Property<decimal>("MatchScore")
-                        .HasColumnType("numeric")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
                         .HasColumnName("match_score");
 
                     b.Property<DateTime?>("ModifiedAt")

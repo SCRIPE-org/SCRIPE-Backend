@@ -10,10 +10,16 @@ namespace CustomFields.Domain.Entities;
 /// spec §1 decision D5: "Options are {id, labelEn, labelAr, color, order,
 /// status} and values store the option id" -- the single clearest
 /// anti-pattern the design survey found: storing by label, not id, is the
-/// one thing that breaks rename-without-data-loss). This wave (design spec
-/// §8, Step 1.1 Expand) creates this table only -- nothing reads or writes
-/// it yet; CustomField.Options remains the live storage until a later
-/// wave's Backfill step parses it into rows here.
+/// one thing that breaks rename-without-data-loss).
+///
+/// STATUS (corrected 2026-08-20): this table is LIVE and load-bearing. The
+/// original comment here said "nothing reads or writes it yet" and that
+/// CustomField.Options remained the live storage -- true when the Expand
+/// migration shipped, stale ever since the Backfill step ran.
+/// SaveEntityCustomFieldValuesCommandHandler resolves
+/// EntityFieldValue.ValueOptionId against these rows and maintains
+/// EntityFieldValueOption child rows keyed (EntityFieldValueId,
+/// FieldOptionId). Treat this as the authoritative option storage.
 /// </summary>
 public class FieldOption : AuditableEntity<Guid>, ITenantAwareEntity
 {
@@ -26,6 +32,29 @@ public class FieldOption : AuditableEntity<Guid>, ITenantAwareEntity
 
     /// <summary>Machine key, immutable, unique per FieldVersionId. What EntityFieldValue.ValueOptionId actually points at.</summary>
     public string Key { get; set; } = null!;
+
+    /// <summary>
+    /// Provenance (P-4). Null = hand-authored on this field. Non-null = materialised from that
+    /// <see cref="OptionSetItem"/> when the version was bound to a shared option set.
+    ///
+    /// <para>
+    /// <b>Why the column exists at all.</b> One version may legitimately carry BOTH set-owned and
+    /// hand-authored options -- "the platform country list, plus my two custom entries". Without a
+    /// per-row discriminator, a rebind or a set-version change cannot tell which rows it owns, so it
+    /// would either refuse to reconcile or wipe local additions. Neither is acceptable, and this
+    /// cannot be retrofitted cheaply once values reference these rows, which is why it ships in the
+    /// same migration as the binding column rather than later.
+    /// </para>
+    ///
+    /// <para>
+    /// The FK is deliberately NOT cascading. This row already has a cascading FK to its
+    /// <see cref="FieldVersion"/>, and a second cascade path -- OptionSet to OptionSetVersion to
+    /// OptionSetItem to here -- would converge on this table and produce the SQL Server error 1785
+    /// this module has already shipped twice and documented in
+    /// <c>EntityFieldValueOptionConfiguration</c>.
+    /// </para>
+    /// </summary>
+    public Guid? OptionSetItemId { get; set; }
 
     public string LabelEn { get; set; } = null!;
     public string? LabelAr { get; set; }

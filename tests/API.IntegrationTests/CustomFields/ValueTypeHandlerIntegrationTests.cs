@@ -9,6 +9,7 @@ using CustomFields.Application.DTOs;
 using CustomFields.Application.Queries;
 using CustomFields.Application.Services;
 using CustomFields.Application.ValueTypes;
+using CustomFields.Application.VisibilityRules;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
@@ -18,6 +19,7 @@ using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using TestCommon.Authorization;
 
 namespace API.IntegrationTests.CustomFields;
 
@@ -82,7 +84,7 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
     public async Task Save_ThenGet_ShouldRoundTripTextValue()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
         await CreateFieldAsync(tenantId, currentUser, "notes", "Notes", CustomFieldValueType.Text);
@@ -96,7 +98,7 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
     public async Task Save_ThenGet_ShouldRoundTripNumberValue()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
         await CreateFieldAsync(tenantId, currentUser, "jersey_number", "Jersey Number", CustomFieldValueType.Number);
@@ -110,7 +112,7 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
     public async Task Save_ThenGet_ShouldRoundTripBooleanValue()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
         await CreateFieldAsync(tenantId, currentUser, "is_captain", "Is Captain", CustomFieldValueType.Boolean);
@@ -124,7 +126,7 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
     public async Task Save_ThenGet_ShouldRoundTripDateValue()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
         var joinedOn = new DateTime(2026, 3, 10, 0, 0, 0, DateTimeKind.Utc);
 
@@ -141,7 +143,7 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
     public async Task Save_ThenGet_ShouldRoundTripSelectValue()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
         await CreateFieldAsync(
@@ -164,7 +166,7 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
     public async Task SaveThenGetBulk_ShouldRoundTripAllFiveValueTypes_ForOneOwner_AndReturnNullsForAnUnsavedOwner()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerWithValues = Guid.NewGuid();
         var ownerWithNoValues = Guid.NewGuid();
         var joinedOn = new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc);
@@ -221,7 +223,7 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
     public async Task CreateAndUpdate_ShouldRejectTheSameInvalidSelectOptionsPayload_Identically()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
 
         // Case 1: a Select field submitted with no Options at all. Create must reject
         // with Required/optionsRequired; the identical submission through Update
@@ -300,7 +302,7 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
     public async Task Save_ThenGet_ShouldRoundTripBlankStringAsClearedNull_ForANonRequiredField()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
         await CreateFieldAsync(tenantId, currentUser, "shirt_size", "Shirt Size", CustomFieldValueType.Text);
@@ -407,14 +409,16 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
             new FakeIdEncryptionService(),
             new CustomFieldsUnitOfWork(context),
             new FakeEntityTypeRegistry(),
-            currentUser,
             new PassthroughLocalizer(),
             new FakeFeatureChecker(),
             new FieldDefinitionRepository(context),
             new FieldVersionRepository(context),
             new FieldOptionRepository(context),
             new FieldDefinitionBundleBuilder(registry),
-            registry);
+            registry,
+            new FieldGroupRepository(context),
+            new FakeFieldRestrictionQuery(),
+            new NonScopeIntegrationTestPolicy(currentUser));
     }
 
     private static UpdateCustomFieldCommandHandler BuildUpdateHandler(
@@ -429,7 +433,13 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
             new CustomFieldsUnitOfWork(context),
             currentUser,
             new PassthroughLocalizer(),
-            BuildValueTypeHandlerRegistry());
+            BuildValueTypeHandlerRegistry(),
+            new FieldGroupRepository(context),
+            new FakeEntityTypeRegistry(),
+            new FakeFieldRestrictionQuery(),
+            new FieldVisibilityRuleLoader(
+                new FieldVersionRepository(context), new FieldVisibilityRuleRepository(context)),
+            new NonScopeIntegrationTestPolicy(currentUser));
     }
 
     private static SaveEntityCustomFieldValuesCommandHandler BuildSaveHandler(
@@ -449,7 +459,11 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
             new EntityFieldValueRepository(context),
             new EntityFieldValueOptionRepository(context),
             BuildValueTypeHandlerRegistry(),
-            NullLogger<SaveEntityCustomFieldValuesCommandHandler>.Instance);
+            NullLogger<SaveEntityCustomFieldValuesCommandHandler>.Instance,
+            new CustomFieldRestrictionResolver(currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance),
+            new FieldVisibilityRuleLoader(
+                new FieldVersionRepository(context), new FieldVisibilityRuleRepository(context)),
+            new FieldVisibilityEvaluator());
     }
 
     private static GetEntityCustomFieldValuesQueryHandler BuildGetHandler(
@@ -467,7 +481,12 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
             new FakeFeatureChecker(),
             Options.Create(new CustomFieldsCutoverOptions()), // Enabled defaults to false -- old shape
             Array.Empty<IModuleFeatureProvider>(),
-            BuildValueTypeHandlerRegistry());
+            BuildValueTypeHandlerRegistry(),
+            new CustomFieldRestrictionResolver(
+                currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance),
+            new FieldVisibilityRuleLoader(
+                new FieldVersionRepository(context), new FieldVisibilityRuleRepository(context)),
+            new FieldVisibilityEvaluator());
     }
 
     private static GetBulkEntityCustomFieldValuesQueryHandler BuildBulkGetHandler(
@@ -485,7 +504,12 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
             new FakeFeatureChecker(),
             Options.Create(new CustomFieldsCutoverOptions()), // Enabled defaults to false -- old shape
             Array.Empty<IModuleFeatureProvider>(),
-            BuildValueTypeHandlerRegistry());
+            BuildValueTypeHandlerRegistry(),
+            new CustomFieldRestrictionResolver(
+                currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance),
+            new FieldVisibilityRuleLoader(
+                new FieldVersionRepository(context), new FieldVisibilityRuleRepository(context)),
+            new FieldVisibilityEvaluator());
     }
 
     /// <summary>
@@ -508,6 +532,18 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
         });
     }
 
+    /// <summary>
+    /// The caller these tests run as. Grants exactly the two value permissions this file's
+    /// handlers check for <c>party.person</c>: <c>party-people.view</c> for the single and
+    /// bulk read handlers, <c>party-people.update</c> for the save handler. Create and Update
+    /// need nothing at handler level.
+    /// </summary>
+    private static FakeCurrentUser ValuesEditor(Guid? tenantId) =>
+        FakeCurrentUser.Authenticated()
+            .WithUsername("value-type-handler-integration-test")
+            .ForTenant(tenantId)
+            .WithPermissions("party-people.view", "party-people.update");
+
     private PostgreSqlCustomFieldsDbContext CreateCustomFieldsContext(Guid? tenantId)
     {
         var options = new DbContextOptionsBuilder<PostgreSqlCustomFieldsDbContext>()
@@ -517,39 +553,13 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
         return new PostgreSqlCustomFieldsDbContext(
             options,
             new DatabaseOptions { Provider = "PostgreSql", ConnectionString = Factory.ConnectionString },
-            new TestCurrentUser(tenantId));
+            ValuesEditor(tenantId));
     }
 
     // ------------------------------------------------------------------
     // Hand-written fakes (never NSubstitute -- same convention as every other file in
     // this directory) for every abstraction the handlers under test depend on.
     // ------------------------------------------------------------------
-
-    private sealed class TestCurrentUser(Guid? tenantId = null) : ICurrentUser
-    {
-        public Guid? Id { get; } = Guid.Parse("55555555-5555-5555-5555-555555555555");
-        public string? Username => "value-type-handler-integration-test";
-        public bool IsAuthenticated => true;
-        public bool IsAdmin => true;
-        public bool IsSuperAdmin => true;
-        public bool IsSystemProtectedAdmin => false;
-        public Guid? TenantId => tenantId;
-        public Guid? ClaimTenantId => tenantId;
-        public string? TenantHierarchyPath => null;
-        public bool IncludeChildTenants => false;
-        public Guid? ContextTenantId => null;
-        public IEnumerable<string> Roles => Array.Empty<string>();
-        public IEnumerable<string> Permissions => Array.Empty<string>();
-        public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } = new Dictionary<string, List<string>>();
-        public IReadOnlyDictionary<string, string> PermissionScopes { get; } = new Dictionary<string, string>();
-        public string? IpAddress => null;
-        public string? UserAgent => null;
-        public bool HasPermission(string permission) => true;
-        public bool HasPermissionForTenant(string permission, Guid? targetTenantId) => true;
-        public bool CanAccessTenant(Guid? targetTenantId) => true;
-        public bool HasRole(string role) => false;
-        public string? GetClaim(string claimType) => null;
-    }
 
     private sealed class PassthroughLocalizer : ILocalizer
     {
@@ -603,6 +613,18 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
         public IReadOnlyList<EntityTypeItem> GetAll() => new[] { PartyPerson };
     }
 
+    private sealed class FakeFieldRestrictionQuery : IFieldRestrictionQuery
+    {
+        // Always empty: none of the tests in this file exercise Tier 1 ruling R6's
+        // required-vs-restricted guard (CreateCustomFieldCommandHandler /
+        // UpdateCustomFieldCommandHandler), including the cases here that DO
+        // construct a command with IsRequired: true -- those must keep succeeding,
+        // which "nothing is restricted anywhere" is the correct default for.
+        public Task<IReadOnlySet<string>> GetFieldsRestrictedByAnyoneAsync(
+            string permissionResource, CancellationToken ct) =>
+            Task.FromResult<IReadOnlySet<string>>(new HashSet<string>());
+    }
+
     /// <summary>Unlimited for every tenant/feature -- matches the other 3 files' own
     /// convention for this exact fake (GetLimitAsync returning -1). Used for both
     /// Create's field-count-limit check and (never actually invoked, since the cutover
@@ -623,6 +645,10 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
     /// other 3 files' own fake of this exact name.</summary>
     private sealed class FakeEntityExistenceRegistry : IEntityExistenceRegistry
     {
+        // True for every key, matching ExistsAsync below: this fake exists so the owner-record check
+        // is never the reason a value-type test fails.
+        public bool CanAnswerFor(string entityTypeKey) => true;
+
         public Task<bool> ExistsAsync(string entityTypeKey, Guid entityId, Guid? tenantId, CancellationToken ct) =>
             Task.FromResult(true);
 

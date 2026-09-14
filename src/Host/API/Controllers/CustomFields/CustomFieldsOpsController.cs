@@ -82,6 +82,11 @@ public class CustomFieldsOpsController : ControllerBase
     /// <paramref name="tenantId"/> scope, since the cutover flag itself is
     /// per-tenant -- a global report proves nothing about any one tenant's
     /// readiness. Omitting tenantId preserves the exact prior (global) behavior.
+    /// SuperAdmin-only; re-checked in the handler, not just via this permission
+    /// -- same idiom as every other endpoint on this controller (this handler
+    /// was the one gap: it read cross-tenant rows under only a PlatformOnly
+    /// permission check, which admits any TenantId=null platform admin, not
+    /// just the true super admin).
     /// </summary>
     [HttpGet("reconcile-values")]
     [PermissionRequired("custom-fields.reconcile-values")]
@@ -153,4 +158,30 @@ public class CustomFieldsOpsController : ControllerBase
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
+    /// <summary>
+    /// One-shot, re-runnable backfill of <c>FieldGroup.StableKey</c> (Wave 6 row 6.5).
+    ///
+    /// <para>
+    /// Must be run in every environment BEFORE the contract migration that adds the unique index on
+    /// (TenantId, EntityTypeKey, StableKey). Every pre-existing group carries the column's
+    /// empty-string default until this runs, so the index would reject the second row in any scope.
+    /// </para>
+    ///
+    /// <para>
+    /// Safe to call more than once -- rows that already have a key are skipped, and the ordering is
+    /// deterministic so an interrupted run resumed later assigns the same keys it would have the first
+    /// time. SuperAdmin-only, re-checked in the handler regardless of this permission.
+    /// </para>
+    /// </summary>
+    [HttpPost("backfill-field-group-keys")]
+    [PermissionRequired("custom-fields.backfill-field-group-keys")]
+    [ProducesResponseType(typeof(FieldGroupStableKeyBackfillResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> BackfillFieldGroupStableKeys(CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(new BackfillFieldGroupStableKeysCommand(), ct);
+
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
 }

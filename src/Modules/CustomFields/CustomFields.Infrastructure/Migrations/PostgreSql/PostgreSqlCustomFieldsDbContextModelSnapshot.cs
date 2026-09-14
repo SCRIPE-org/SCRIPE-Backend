@@ -130,6 +130,18 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("boolean")
                         .HasColumnName("is_deleted");
 
+                    b.Property<bool>("IsExportable")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_exportable");
+
+                    b.Property<bool>("IsGloballyAvailable")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_globally_available");
+
                     b.Property<bool>("IsRequired")
                         .HasColumnType("boolean")
                         .HasColumnName("is_required");
@@ -169,6 +181,11 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(4000)")
                         .HasColumnName("options");
 
+                    b.Property<string>("OptionsAr")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("options_ar");
+
                     b.Property<string>("PlaceholderAr")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
@@ -178,6 +195,17 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("placeholder_en");
+
+                    b.Property<string>("ReferenceTargetEntityTypeKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("reference_target_entity_type_key");
+
+                    b.Property<int>("Sensitivity")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("sensitivity");
 
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer")
@@ -207,7 +235,10 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId", "EntityTypeKey", "Key")
                         .IsUnique();
 
-                    b.ToTable("custom_fields");
+                    b.ToTable("custom_fields", t =>
+                        {
+                            t.HasCheckConstraint("CK_custom_fields_tenant_scope", "\"tenant_id\" IS NULL OR \"is_globally_available\" = FALSE");
+                        });
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.CustomFieldValue", b =>
@@ -276,6 +307,11 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("boolean")
                         .HasColumnName("value_boolean");
 
+                    b.Property<string>("ValueCurrencyCode")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("value_currency_code");
+
                     b.Property<DateTime?>("ValueDate")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("value_date");
@@ -293,6 +329,15 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("numeric(18,6)")
                         .HasColumnName("value_number");
 
+                    b.Property<Guid?>("ValueTargetEntityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("value_target_entity_id");
+
+                    b.Property<string>("ValueTargetEntityTypeKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("value_target_entity_type_key");
+
                     b.Property<string>("ValueText")
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)")
@@ -308,6 +353,8 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("CustomFieldId");
 
                     b.HasIndex("TenantId");
+
+                    b.HasIndex("ValueTargetEntityTypeKey", "ValueTargetEntityId");
 
                     b.HasIndex("TenantId", "EntityTypeKey", "OwnerEntityId", "CustomFieldId")
                         .IsUnique();
@@ -390,6 +437,11 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("boolean")
                         .HasColumnName("value_boolean");
 
+                    b.Property<string>("ValueCurrencyCode")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("value_currency_code");
+
                     b.Property<DateTime?>("ValueDate")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("value_date");
@@ -411,6 +463,15 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("value_option_id");
 
+                    b.Property<Guid?>("ValueTargetEntityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("value_target_entity_id");
+
+                    b.Property<string>("ValueTargetEntityTypeKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("value_target_entity_type_key");
+
                     b.Property<string>("ValueText")
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)")
@@ -430,6 +491,8 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId");
 
                     b.HasIndex("ValueOptionId");
+
+                    b.HasIndex("ValueTargetEntityTypeKey", "ValueTargetEntityId");
 
                     b.HasIndex("TenantId", "EntityTypeKey", "OwnerEntityId", "FieldDefinitionId")
                         .IsUnique();
@@ -806,6 +869,12 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("integer")
                         .HasColumnName("sort_order");
 
+                    b.Property<string>("StableKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("stable_key");
+
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
@@ -814,7 +883,8 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId");
 
-                    b.HasIndex("TenantId", "EntityTypeKey");
+                    b.HasIndex("TenantId", "EntityTypeKey", "StableKey")
+                        .IsUnique();
 
                     b.ToTable("field_groups");
                 });
@@ -899,6 +969,10 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(500)")
                         .HasColumnName("notes");
 
+                    b.Property<Guid?>("OptionSetItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("option_set_item_id");
+
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer")
                         .HasColumnName("sort_order");
@@ -913,12 +987,85 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
 
                     b.HasKey("Id");
 
+                    b.HasIndex("OptionSetItemId");
+
                     b.HasIndex("TenantId");
 
                     b.HasIndex("FieldVersionId", "Key")
                         .IsUnique();
 
+                    b.HasIndex("FieldVersionId", "OptionSetItemId")
+                        .IsUnique();
+
                     b.ToTable("field_options");
+                });
+
+            modelBuilder.Entity("CustomFields.Domain.Entities.FieldValueSnapshot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CapturedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("captured_at_utc");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<Guid>("EntityFieldValueId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entity_field_value_id");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at_utc");
+
+                    b.Property<Guid>("FieldDefinitionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("field_definition_id");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<Guid>("JobRunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("job_run_id");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("PriorStateJson")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("prior_state_json");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAtUtc");
+
+                    b.HasIndex("JobRunId");
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("field_value_snapshots");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.FieldVersion", b =>
@@ -991,6 +1138,10 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(500)")
                         .HasColumnName("notes");
 
+                    b.Property<Guid?>("OptionSetVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("option_set_version_id");
+
                     b.Property<string>("PlaceholderAr")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
@@ -1026,6 +1177,8 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("version_number");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("OptionSetVersionId");
 
                     b.HasIndex("TenantId");
 
@@ -1116,6 +1269,282 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                     b.ToTable("field_visibility_rules");
                 });
 
+            modelBuilder.Entity("CustomFields.Domain.Entities.OptionSet", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("concurrency_stamp");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("description");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<bool>("IsSystemManaged")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_system_managed");
+
+                    b.Property<string>("LabelAr")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("label_ar");
+
+                    b.Property<string>("LabelEn")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("label_en");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("StableKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("stable_key");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "StableKey")
+                        .IsUnique();
+
+                    b.ToTable("option_sets");
+                });
+
+            modelBuilder.Entity("CustomFields.Domain.Entities.OptionSetItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Color")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("color");
+
+                    b.Property<Guid>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("concurrency_stamp");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<string>("IconKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("icon_key");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("key");
+
+                    b.Property<string>("LabelAr")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("label_ar");
+
+                    b.Property<string>("LabelEn")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("label_en");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
+                    b.Property<Guid>("OptionSetVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("option_set_version_id");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("OptionSetVersionId", "Key")
+                        .IsUnique();
+
+                    b.ToTable("option_set_items");
+                });
+
+            modelBuilder.Entity("CustomFields.Domain.Entities.OptionSetVersion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("concurrency_stamp");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
+                    b.Property<Guid>("OptionSetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("option_set_id");
+
+                    b.Property<DateTime?>("PublishedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("published_at_utc");
+
+                    b.Property<Guid?>("PublishedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("published_by");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<int>("VersionNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("version_number");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("OptionSetId", "Status");
+
+                    b.HasIndex("OptionSetId", "VersionNumber")
+                        .IsUnique();
+
+                    b.ToTable("option_set_versions");
+                });
+
             modelBuilder.Entity("CustomFields.Domain.Entities.CustomFieldValue", b =>
                 {
                     b.HasOne("CustomFields.Domain.Entities.CustomField", "CustomFieldNavigation")
@@ -1189,6 +1618,11 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("CustomFields.Domain.Entities.OptionSetItem", null)
+                        .WithMany()
+                        .HasForeignKey("OptionSetItemId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.Navigation("FieldVersionNavigation");
                 });
 
@@ -1199,6 +1633,11 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                         .HasForeignKey("FieldDefinitionId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("CustomFields.Domain.Entities.OptionSetVersion", null)
+                        .WithMany()
+                        .HasForeignKey("OptionSetVersionId")
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.Navigation("FieldDefinitionNavigation");
                 });
@@ -1212,6 +1651,28 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
                         .IsRequired();
 
                     b.Navigation("FieldVersionNavigation");
+                });
+
+            modelBuilder.Entity("CustomFields.Domain.Entities.OptionSetItem", b =>
+                {
+                    b.HasOne("CustomFields.Domain.Entities.OptionSetVersion", "OptionSetVersionNavigation")
+                        .WithMany()
+                        .HasForeignKey("OptionSetVersionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("OptionSetVersionNavigation");
+                });
+
+            modelBuilder.Entity("CustomFields.Domain.Entities.OptionSetVersion", b =>
+                {
+                    b.HasOne("CustomFields.Domain.Entities.OptionSet", "OptionSetNavigation")
+                        .WithMany()
+                        .HasForeignKey("OptionSetId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("OptionSetNavigation");
                 });
 #pragma warning restore 612, 618
         }

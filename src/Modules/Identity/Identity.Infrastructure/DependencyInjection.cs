@@ -105,16 +105,16 @@ public static class DependencyInjection
         services.AddScoped<IWebAuthnChallengeRepository, WebAuthnChallengeRepository>();
         services.AddScoped<IQrLoginSessionRepository, QrLoginSessionRepository>();
 
-        // Self-Service Signup Sessions (Phase 3)
+        // Self-Service Signup Sessions
         services.AddScoped<ISignupSessionRepository, SignupSessionRepository>();
 
-        // Wave 2A-02: Identity Context Extensions
+        // Identity Context Extensions (tenant memberships, scope grants, device registrations)
         services.AddScoped<ITenantMembershipRepository, TenantMembershipRepository>();
         services.AddScoped<IScopeGrantRepository, ScopeGrantRepository>();
         services.AddScoped<IDeviceRegistrationRepository, DeviceRegistrationRepository>();
 
 
-        // Webhook System (Phase 10.5 — Persistent Retry Architecture)
+        // Webhook System (persistent retry architecture)
         services.AddScoped<IWebhookDeliveryEngine, Core.Infrastructure.Services.WebhookDeliveryEngine>();
         services.AddScoped<IWebhookService, Core.Infrastructure.Services.WebhookService>();
         services.AddHttpClient(
@@ -240,7 +240,7 @@ public static class DependencyInjection
             TenantHierarchyService
         >();
 
-        // Wave 2A-02: resolves ad-hoc ScopeGrant overrides for DataScopeService (Core.Infrastructure)
+        // Resolves ad-hoc ScopeGrant overrides for DataScopeService (Core.Infrastructure)
         services.AddScoped<
             Core.Application.Abstractions.IScopeGrantResolver,
             Identity.Infrastructure.Services.ScopeGrantResolver
@@ -311,7 +311,15 @@ public static class DependencyInjection
         services.AddScoped<IAutoRegisteredJob>(sp =>
             sp.GetRequiredService<AuthSessionCleanupJob>());
 
-        // Self-Service Signup Session jobs (Phase 3)
+        // Finding F-3: IAuditLogRepository.ArchiveOldRecordsAsync and PurgeExpiredArchivesAsync were
+        // both implemented and NEITHER had a caller anywhere in src/, so the audit archival tier
+        // existed only on paper and audit rows accumulated without bound. Registered here rather than
+        // in Core because IAuditLogRepository needs IAuditDbContext, which only this module provides.
+        services.AddScoped<AuditArchivalJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<AuditArchivalJob>());
+
+        // Self-Service Signup Session jobs
         services.AddScoped<SignupSessionCleanupJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
             sp.GetRequiredService<SignupSessionCleanupJob>());
@@ -320,7 +328,7 @@ public static class DependencyInjection
             sp.GetRequiredService<PendingSignupReaperJob>());
 
 
-        // ── Compliance: Cross-module DSR providers (Phase 14) ───────────────────────
+        // ── Compliance: Cross-module DSR providers ───────────────────────
         // Registered as IEnumerable<T> — Compliance DsrExecutionJob resolves all providers.
         // New modules implementing these interfaces just register here.
         services.AddScoped<Core.Application.Abstractions.Compliance.IUserDataProvider,

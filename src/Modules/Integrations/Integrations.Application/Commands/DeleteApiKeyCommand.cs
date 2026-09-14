@@ -1,5 +1,6 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Domain.Abstractions;
 using Integrations.Application.Abstractions;
@@ -8,9 +9,17 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Integrations.Application.Commands;
 
-public record DeleteApiKeyCommand(string KeyId, Guid TenantId) : ICommand, IRequireFeature
+/// <summary>
+/// Command to delete an API key and associated logs, invalidating relevant API key caches.
+/// </summary>
+public record DeleteApiKeyCommand(string KeyId, Guid TenantId) : ICommand, IRequireFeature, IInvalidatesCache
 {
     public string RequiredFeatureName => "Integrations.Enabled";
+
+    /// <summary>
+    /// Cache prefixes invalidated after successfully deleting an API key.
+    /// </summary>
+    public string[] CachePrefixesToInvalidate => ["ApiKey:"];
 }
 
 public sealed class DeleteApiKeyCommandHandler : IRequestHandler<DeleteApiKeyCommand, Result>

@@ -21,6 +21,7 @@ public sealed class UpdateBranchCommandHandlerTests
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly UpdateBranchCommandHandler _handler;
+    private readonly Guid _ownTenantId = Guid.NewGuid();
 
     public UpdateBranchCommandHandlerTests()
     {
@@ -34,8 +35,9 @@ public sealed class UpdateBranchCommandHandlerTests
         var newBusinessUnitId = Guid.NewGuid();
         var command = new UpdateBranchCommand("encrypted-id", "Updated Name", "encrypted-business-unit-id", "America/Chicago");
         var decryptedGuid = Guid.NewGuid();
-        var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name", BusinessUnitId = Guid.NewGuid() };
+        var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name", BusinessUnitId = Guid.NewGuid(), TenantId = _ownTenantId };
 
+        _currentUser.TenantId.Returns(_ownTenantId);
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _idEncryption.TryDecrypt(command.BusinessUnitId).Returns(newBusinessUnitId);
@@ -146,8 +148,9 @@ public sealed class UpdateBranchCommandHandlerTests
         // Arrange
         var command = new UpdateBranchCommand("encrypted-id", "Updated Name", "not-a-valid-id", null);
         var decryptedGuid = Guid.NewGuid();
-        var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name" };
+        var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name", TenantId = _ownTenantId };
 
+        _currentUser.TenantId.Returns(_ownTenantId);
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _idEncryption.TryDecrypt(command.BusinessUnitId).Returns((Guid?)null);
@@ -170,8 +173,9 @@ public sealed class UpdateBranchCommandHandlerTests
         var command = new UpdateBranchCommand("encrypted-id", "Updated Name", "encrypted-business-unit-id", null);
         var decryptedGuid = Guid.NewGuid();
         var newBusinessUnitId = Guid.NewGuid();
-        var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name" };
+        var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name", TenantId = _ownTenantId };
 
+        _currentUser.TenantId.Returns(_ownTenantId);
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _idEncryption.TryDecrypt(command.BusinessUnitId).Returns(newBusinessUnitId);

@@ -37,10 +37,23 @@ public sealed record UpdateWorkItemCommand(
     DateTime? DueAt,
     Guid? AssignedToId,
     bool IsActive
-) : ICommand, IInvalidatesCache, IRequireFeature
+) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
 {
+    /// <summary>
+    /// Concurrency token for optimistic concurrency control.
+    /// </summary>
+    public byte[]? RowVersion { get; set; }
     public string RequiredFeatureName => "WorkManagement.Enabled";
     public string[] CachePrefixesToInvalidate => ["WorkItems:"];
+
+    /// <summary>
+    /// FLS write-path enforcement resource key -- matches the "workitems" key
+    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from <c>WorkItemsController</c>.
+    /// Known limitation: <see cref="Description"/> is unconditionally assigned by the handler
+    /// (no <c>!= null</c> guard), so omitting it clears it rather than leaving it untouched --
+    /// same accepted trade-off established across update command handlers.
+    /// </summary>
+    public string RestrictableResource => "workitems";
 }
 
 /// <summary>

@@ -14,11 +14,14 @@ public class StaffAssignmentConfiguration : IEntityTypeConfiguration<StaffAssign
         builder.HasIndex(e => e.TenantId);
 
         builder.Property(e => e.StaffMemberId)
-            .IsRequired();
+            .IsRequired()
+            .HasMaxLength(100);
         builder.Property(e => e.OrganizationUnitId)
-            .IsRequired();
+            .IsRequired()
+            .HasMaxLength(100);
         builder.Property(e => e.AssignmentType)
-            .IsRequired();
+            .IsRequired()
+            .HasMaxLength(50);
         builder.Property(e => e.ValidFrom)
             .IsRequired();
 

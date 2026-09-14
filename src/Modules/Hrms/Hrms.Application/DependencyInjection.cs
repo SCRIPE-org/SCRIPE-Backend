@@ -24,6 +24,7 @@ public static class DependencyInjection
         // Answers IEntityExistenceRegistry lookups for this module's 7 entity types
         // (see CoreEntityTypeCatalog for the registered keys).
         services.AddScoped<IEntityExistenceChecker, HrmsEntityExistenceChecker>();
+        services.AddScoped<IEntityLookupProvider, HrmsStaffLookupProvider>();
 
         return services;
     }

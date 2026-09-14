@@ -102,6 +102,13 @@ public sealed class DeleteAdminCommandHandler : IRequestHandler<DeleteAdminComma
         // Store tenant ID before delete for flag recalculation
         var tenantId = admin.TenantId;
 
+        // Raised BEFORE Delete and inside the same unit of work, so the
+        // "identity.admin deleted" record reaches the outbox in the same transaction as the delete
+        // itself — see User.RaiseDeletedEvent. Placed after the guardian check deliberately: a
+        // deletion the guardian refuses has already returned above, so no event is ever recorded for
+        // a delete that did not happen.
+        admin.RaiseDeletedEvent();
+
         _adminRepository.Delete(admin);
         await _unitOfWork.SaveChangesAsync(ct);
 

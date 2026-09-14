@@ -20,4 +20,9 @@ public sealed class UpdateDepartmentRequest
 
     public string? ParentDepartmentId { get; set; }
 
+
+    /// <summary>
+    /// Concurrency token for optimistic concurrency control.
+    /// </summary>
+    public byte[]? RowVersion { get; set; }
 }

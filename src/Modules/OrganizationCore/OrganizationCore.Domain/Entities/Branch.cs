@@ -6,7 +6,14 @@ namespace OrganizationCore.Domain.Entities;
 /// <summary>
 /// Branch entity
 /// </summary>
-public class Branch : AuditableEntity<Guid>, ITenantAwareEntity
+/// <remarks>
+/// Promoted from <c>AuditableEntity&lt;Guid&gt;</c> to <c>AggregateRoot&lt;Guid&gt;</c> so it can raise
+/// <c>EntityDeletedEvent</c> on delete — see <see cref="RaiseDeletedEvent"/>. <c>AggregateRoot</c>
+/// derives from <c>AuditableEntity</c>, so this is additive; it requires
+/// <c>builder.Ignore(e =&gt; e.DomainEvents)</c> in the EF configuration, matching
+/// <c>PartyPersonConfiguration</c>.
+/// </remarks>
+public class Branch : AggregateRoot<Guid>, ITenantAwareEntity
 {
     public Guid? TenantId { get; set; }
 
@@ -15,4 +22,14 @@ public class Branch : AuditableEntity<Guid>, ITenantAwareEntity
     public Guid BusinessUnitId { get; set; }
     public virtual BusinessUnit BusinessUnitNavigation { get; set; } = null!;
     public string? TimeZone { get; set; }
+
+    /// <summary>
+    /// Records that this branch is being deleted, so modules holding a cross-module pointer at it —
+    /// today only CustomFields, for <c>EntityReference</c> values — can clear that pointer. Call
+    /// IMMEDIATELY BEFORE the repository delete, in the same unit of work; see
+    /// <c>PartyKernel.Domain.Entities.PartyPerson.RaiseDeletedEvent</c> for the ordering rationale.
+    /// </summary>
+    public void RaiseDeletedEvent(bool wasSoftDeleted = true) =>
+        AddDomainEvent(new Core.Domain.Events.EntityDeletedEvent(
+            "organization.branch", Id, TenantId, wasSoftDeleted));
 }

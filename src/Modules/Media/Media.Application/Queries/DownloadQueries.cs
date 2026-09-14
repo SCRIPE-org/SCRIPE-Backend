@@ -53,6 +53,21 @@ public record ValidateSessionQuery(string SessionId) : IQuery<string?>;
 /// unauthenticated login page) and system-wide default branding assets — see
 /// <c>IMediaFileRegistrar</c>. Every other file keeps a concrete owning
 /// <c>TenantId</c> and stays tenant-isolated as described above.
+///
+/// <para>
+/// P-2: when a row carries an owning record (<c>MediaFile.OwnerEntityTypeKey</c> and
+/// <c>OwnerEntityId</c>), the tenant filter is no longer sufficient. Being able to view SOME media in
+/// a tenant must not mean being able to fetch a document attached to a record the caller cannot open
+/// -- for a youth sports product that document is about a minor. So an owned file additionally
+/// requires authorization for its owning record, delegated to <c>IEntityReadAuthorizer</c> rather
+/// than decided here: Media has no business knowing what guards a staff member.
+/// </para>
+///
+/// <para>
+/// DENY BY DEFAULT. An owner naming an entity type that no module in this deployment can resolve is
+/// refused, not waved through. Otherwise recording an owner would make a file LESS safe than leaving
+/// it ownerless, which would be a perverse outcome for a column added to tighten access.
+/// </para>
 /// </remarks>
 public record CanAccessFileQuery(string FilePath) : IQuery<bool>;
 
@@ -68,16 +83,19 @@ public sealed class DownloadQueryHandler :
 {
     private readonly IDownloadService _downloadService;
     private readonly IRepository<MediaFile, Guid> _mediaFiles;
+    private readonly IEntityReadAuthorizer _ownerAuthorizer;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="DownloadQueryHandler"/> class.
     /// </summary>
     public DownloadQueryHandler(
         IDownloadService downloadService,
-        IRepository<MediaFile, Guid> mediaFiles)
+        IRepository<MediaFile, Guid> mediaFiles,
+        IEntityReadAuthorizer ownerAuthorizer)
     {
         _downloadService = downloadService;
         _mediaFiles = mediaFiles;
+        _ownerAuthorizer = ownerAuthorizer;
     }
 
     /// <inheritdoc />
@@ -93,11 +111,57 @@ public sealed class DownloadQueryHandler :
         // same transform, since only this side of the comparison is normalized.
         var needle = MediaFilePathNormalizer.Normalize(request.FilePath);
 
-        // AsNoTracking() — NOT AsNoTrackingIgnoreFilters(): the global tenant
-        // filter is the authorization check here.
-        return await _mediaFiles
-            .AsNoTracking()
-            .AnyAsync(f => f.StoragePath == needle || f.PublicUrl == needle, ct);
+        // FindAsync, not AnyAsync: the owner columns are needed to finish the decision, so the rows
+        // themselves have to come back. It reads through the same tenant-filtered DbSet and applies
+        // the same soft-delete guard the previous AnyAsync did — Repository.FindAsync is
+        // DbSet.Where(!IsDeleted).Where(predicate) — so the tenant filter remains the first half of
+        // the authorization check, exactly as before.
+        //
+        // A path can in principle match more than one row (StoragePath on one, PublicUrl on another),
+        // so every candidate is considered and access is granted if ANY of them is reachable. Taking
+        // only the first match would deny a caller who legitimately owns the second.
+        var candidates = await _mediaFiles.FindAsync(
+            f => f.StoragePath == needle || f.PublicUrl == needle, ct);
+
+        if (candidates.Count == 0)
+        {
+            return false;
+        }
+
+        foreach (var candidate in candidates)
+        {
+            var hasType = !string.IsNullOrWhiteSpace(candidate.OwnerEntityTypeKey);
+            var hasId = candidate.OwnerEntityId is not null && candidate.OwnerEntityId != Guid.Empty;
+
+            // No owner recorded at all: library-style media (folder assets, tenant branding).
+            // Behaves exactly as it did before P-2 — the tenant filter above is the whole check.
+            if (!hasType && !hasId)
+            {
+                return true;
+            }
+
+            // Exactly one half recorded. This is DENIED rather than treated as ownerless, which is
+            // the opposite of the obvious reading. The row plainly intends to be owned, so falling
+            // back to "no owner, allow" would let a half-written or tampered row skip the very check
+            // it was meant to be subject to — and there is no id to authorize against, so there is no
+            // safe way to allow it. MediaFileOwner makes this unreachable through the registration
+            // API; this covers a direct database write or a future bug on some other path.
+            if (!hasType || !hasId)
+            {
+                continue;
+            }
+
+            // Owned: the caller must be able to read the owning record. IEntityReadAuthorizer denies
+            // for an unregistered entity type and for one no module in this deployment can resolve,
+            // so a half-configured host fails closed.
+            if (await _ownerAuthorizer.CanReadAsync(
+                    candidate.OwnerEntityTypeKey!, candidate.OwnerEntityId!.Value, ct))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>

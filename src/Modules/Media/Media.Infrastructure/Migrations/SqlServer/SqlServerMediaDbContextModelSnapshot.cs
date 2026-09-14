@@ -230,6 +230,15 @@ namespace Media.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(500)")
                         .HasColumnName("Notes");
 
+                    b.Property<Guid?>("OwnerEntityId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("OwnerEntityId");
+
+                    b.Property<string>("OwnerEntityTypeKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("OwnerEntityTypeKey");
+
                     b.Property<string>("PublicUrl")
                         .IsRequired()
                         .HasMaxLength(2048)
@@ -255,6 +264,8 @@ namespace Media.Infrastructure.Migrations.SqlServer
                     b.HasIndex("FolderId");
 
                     b.HasIndex("TenantId");
+
+                    b.HasIndex("OwnerEntityTypeKey", "OwnerEntityId");
 
                     b.ToTable("MediaFiles");
                 });

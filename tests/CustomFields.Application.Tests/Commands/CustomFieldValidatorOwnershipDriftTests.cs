@@ -3,6 +3,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Commands;
+using CustomFields.Application.VisibilityRules;
 using CustomFields.Application.Services;
 using CustomFields.Application.ValueTypes;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -31,6 +32,25 @@ using Entity = CustomFields.Domain.Entities.CustomField;
 /// </summary>
 public sealed class CustomFieldValidatorOwnershipDriftTests
 {
+    /// <summary>
+    /// An ICurrentUser holding exactly the definition permissions the handler now re-checks.
+    ///
+    /// <para>
+    /// Added when definition CRUD gained the defence-in-depth permission check its sibling value
+    /// handlers already had. A substituted ICurrentUser denies by default, so before that check existed
+    /// these tests passed while holding nothing -- precisely the signal the P-7 harness exists to
+    /// produce. Granting only the permissions under test keeps that signal alive for the next guard.
+    /// </para>
+    /// </summary>
+    private static ICurrentUser PermittedUser(Guid? tenantId = null)
+    {
+        var user = Substitute.For<ICurrentUser>();
+        user.TenantId.Returns(tenantId);
+        user.HasPermission("custom-fields.update").Returns(true);
+        user.HasPermission("custom-fields.delete").Returns(true);
+        return user;
+    }
+
     private const string EntityTypeKey = "party.person";
     private const string FieldKey = "shirt_size";
 
@@ -93,8 +113,6 @@ public sealed class CustomFieldValidatorOwnershipDriftTests
     {
         var entityTypes = Substitute.For<IEntityTypeRegistry>();
         entityTypes.IsRegistered(EntityTypeKey).Returns(true);
-        var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.TenantId.Returns(Guid.NewGuid());
         // Unlimited (-1) so the quota check (which runs BEFORE the validator
         // check in Handle) never short-circuits before the check this test
         // exists to pin -- same convention CustomFieldOptionsOwnershipDriftTests uses.
@@ -106,7 +124,6 @@ public sealed class CustomFieldValidatorOwnershipDriftTests
             Substitute.For<IIdEncryptionService>(),
             Substitute.For<ICustomFieldsUnitOfWork>(),
             entityTypes,
-            currentUser,
             l,
             featureChecker,
             Substitute.For<IFieldDefinitionRepository>(),
@@ -118,7 +135,10 @@ public sealed class CustomFieldValidatorOwnershipDriftTests
             // NullReferenceException before the handler ever gets to return a
             // Result.
             new FieldDefinitionBundleBuilder(registry),
-            registry);
+            registry,
+            Substitute.For<IFieldGroupRepository>(),
+            Substitute.For<IFieldRestrictionQuery>(),
+            CustomFieldScopePolicyTestDouble.AllowManagement());
 
         var command = new CreateCustomFieldCommand(
             EntityTypeKey, FieldKey, "Shirt Size", null, null, null, valueType, false, options, 0, false,
@@ -156,9 +176,14 @@ public sealed class CustomFieldValidatorOwnershipDriftTests
             Substitute.For<IFieldOptionRepository>(),
             idEncryption,
             Substitute.For<ICustomFieldsUnitOfWork>(),
-            Substitute.For<ICurrentUser>(),
+            PermittedUser(),
             l,
-            registry);
+            registry,
+            Substitute.For<IFieldGroupRepository>(),
+            Substitute.For<IEntityTypeRegistry>(),
+            Substitute.For<IFieldRestrictionQuery>(),
+            Substitute.For<IFieldVisibilityRuleLoader>(),
+            CustomFieldScopePolicyTestDouble.AllowManagement());
 
         // Deliberately: UpdateCustomFieldCommand has NO ValueType parameter.
         // The handler must derive the value type it gates against from the

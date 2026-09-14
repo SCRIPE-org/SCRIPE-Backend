@@ -29,4 +29,24 @@ public interface IFieldDefinitionRepository : IRepository<FieldDefinition, Guid>
     /// </summary>
     Task<IReadOnlyList<FieldDefinition>> GetByIdsIgnoringTenantAsync(
         IReadOnlyCollection<Guid> ids, CancellationToken ct = default);
+
+    /// <summary>
+    /// Every non-deleted FieldDefinition currently pointing at the given FieldGroup,
+    /// across ALL tenants (IgnoreQueryFilters). A platform-owned (TenantId == null)
+    /// group can be referenced by FieldDefinition rows belonging to many different
+    /// tenants (design spec: "inherited by every tenant"), so a group delete must sweep
+    /// cross-tenant to actually clear every reference -- same cross-tenant reasoning as
+    /// GetAllIdsIgnoringTenantAsync/GetByIdsIgnoringTenantAsync above.
+    ///
+    /// Used by DeleteFieldGroupCommandHandler to null out FieldGroupId on every
+    /// referencing definition in the SAME SaveChangesAsync call as the group's own
+    /// soft-delete. This is necessary because FieldDefinitionConfiguration's
+    /// OnDelete(DeleteBehavior.SetNull) is a database-level ON DELETE constraint action:
+    /// it only fires for a real SQL DELETE statement, never for the UPDATE a soft-delete
+    /// actually issues (Entity.IsDeleted flip) -- the same class of gap Wave 3.5's
+    /// research found for ClientSetNull. Left unhandled, a soft-deleted group would stay
+    /// invisibly referenced by every field that was in it.
+    /// </summary>
+    Task<IReadOnlyList<FieldDefinition>> GetByFieldGroupIdIgnoringTenantAsync(
+        Guid fieldGroupId, CancellationToken ct = default);
 }

@@ -230,6 +230,15 @@ namespace Media.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("NOTES");
 
+                    b.Property<Guid?>("OwnerEntityId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("OWNER_ENTITY_ID");
+
+                    b.Property<string>("OwnerEntityTypeKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("OWNER_ENTITY_TYPE_KEY");
+
                     b.Property<string>("PublicUrl")
                         .IsRequired()
                         .HasMaxLength(2048)
@@ -255,6 +264,8 @@ namespace Media.Infrastructure.Migrations.Oracle
                     b.HasIndex("FolderId");
 
                     b.HasIndex("TenantId");
+
+                    b.HasIndex("OwnerEntityTypeKey", "OwnerEntityId");
 
                     b.ToTable("MEDIA_FILES");
                 });

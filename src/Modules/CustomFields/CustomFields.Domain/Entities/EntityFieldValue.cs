@@ -30,11 +30,11 @@ public class EntityFieldValue : AuditableEntity<Guid>, ITenantAwareEntity
 
     /// <summary>Same module and DbContext, so a real FK is legal here.</summary>
     public Guid FieldDefinitionId { get; set; }
-    public FieldDefinition FieldDefinitionNavigation { get; set; } = null!;
+    public virtual FieldDefinition FieldDefinitionNavigation { get; set; } = null!;
 
     /// <summary>Which schema version this value was captured under. Same module and DbContext, so a real FK is legal here.</summary>
     public Guid FieldVersionId { get; set; }
-    public FieldVersion FieldVersionNavigation { get; set; } = null!;
+    public virtual FieldVersion FieldVersionNavigation { get; set; } = null!;
 
     /// <summary>Exactly one Value* column is populated per row, chosen by FieldVersion.ValueType -- same convention as CustomFieldValue.</summary>
     public string? ValueText { get; set; }
@@ -62,9 +62,39 @@ public class EntityFieldValue : AuditableEntity<Guid>, ITenantAwareEntity
     /// characters) is enforced in LongTextValueTypeHandler.Validate, not at the DB layer.</summary>
     public string? ValueLongText { get; set; }
 
+    /// <summary>Wave 3.3 Backend Task A (ruling R2): the ISO 4217 alpha-3 currency code paired
+    /// with ValueNumber for a Currency value -- a stored amount is meaningless without its unit,
+    /// so this column exists specifically because (unlike Phone's region, R3) the currency code
+    /// cannot be derived after the fact. HasMaxLength(3) in the configuration -- ISO 4217 codes
+    /// are always exactly three letters, tighter than ValueTimeZoneId's 100. Validated for shape
+    /// only (three uppercase ASCII letters) by CurrencyValueTypeHandler.Validate, following
+    /// CatalogPricing.Domain.PricingEngine.CurrencyPrecision.ValidateCurrencyCode's precedent
+    /// without a cross-module reference to it.</summary>
+    public string? ValueCurrencyCode { get; set; }
+
+    /// <summary>Wave 4: the TARGET entity type an EntityReference/UserReference value points at --
+    /// a key registered in IEntityTypeRegistry, e.g. "hrms.staff-member". Do NOT confuse this with
+    /// EntityTypeKey above: that one is the OWNER record's type (the Admin the field hangs off),
+    /// this one is the referenced record's type (the Employee it points at). Stored on the VALUE and
+    /// not derived from the definition, so a historical value stays interpretable even if the
+    /// definition is later re-pointed -- the same "published field versions remain interpretable for
+    /// historical values" invariant FieldVersionId exists for. HasMaxLength(100) in the
+    /// configuration, matching EntityTypeKey's own width exactly (an entity-type key is an
+    /// entity-type key whichever column it sits in). Never populated for any other value type.</summary>
+    public string? ValueTargetEntityTypeKey { get; set; }
+
+    /// <summary>Wave 4: the referenced record's own id in its own module, paired with
+    /// ValueTargetEntityTypeKey. No cross-module FK -- the same polymorphic-reference convention
+    /// OwnerEntityId already uses, and for the same reason (CustomFields must stay decoupled from
+    /// every other module's schema). The consequence is that nothing at the database level stops the
+    /// target row being deleted out from under a stored reference; see
+    /// EntityReferenceValueTypeHandler's own doc comment for how a read reports that, and why it is
+    /// reported distinguishably rather than as a bare null.</summary>
+    public Guid? ValueTargetEntityId { get; set; }
+
     /// <summary>Populated for a Select value instead of ValueText, per design spec §1 decision D5. Same module and DbContext, so a real FK is legal here.</summary>
     public Guid? ValueOptionId { get; set; }
-    public FieldOption? ValueOptionNavigation { get; set; }
+    public virtual FieldOption? ValueOptionNavigation { get; set; }
 
     /// <summary>App-managed optimistic concurrency token -- see this plan's Global Constraints for why this is a Guid, not a byte[] RowVersion.</summary>
     public Guid ConcurrencyStamp { get; set; } = Guid.NewGuid();

@@ -31,6 +31,7 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
     private readonly IFieldVersionRepository _fieldVersions = Substitute.For<IFieldVersionRepository>();
     private readonly IEntityFieldValueOptionRepository _entityFieldValueOptions = Substitute.For<IEntityFieldValueOptionRepository>();
     private readonly IEntityTypeRegistry _entityTypes = Substitute.For<IEntityTypeRegistry>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
 
     // Wave 2 Step 2.1 Task 10: real registry + real handlers (not mocked), same
@@ -57,9 +58,14 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
 
     public ReconcileEntityFieldValuesQueryHandlerTests()
     {
+        // The reconcile handler is now gated on IsSuperAdmin. Granted here so every test below keeps
+        // exercising the RECONCILIATION REPORT, which is what this file is for; the gate itself needs
+        // its own tests alongside whatever change introduced it.
+        _currentUser.IsSuperAdmin.Returns(true);
+
         _handler = new ReconcileEntityFieldValuesQueryHandler(
             _customFieldValues, _entityFieldValues, _fieldOptions, _fieldVersions, _entityFieldValueOptions,
-            _registry, _entityTypes, _l);
+            _registry, _entityTypes, _currentUser, _l);
 
         // Safe empty defaults so a test that only cares about one side of the
         // comparison doesn't have to wire up every repository explicitly.
@@ -85,7 +91,10 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         DateTime? valueDate = null,
         DateOnly? valueDateOnly = null,
         string? valueTimeZoneId = null,
-        string? valueLongText = null) =>
+        string? valueLongText = null,
+        string? valueCurrencyCode = null,
+        string? valueTargetEntityTypeKey = null,
+        Guid? valueTargetEntityId = null) =>
         new()
         {
             Id = id,
@@ -99,6 +108,9 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
             ValueDateOnly = valueDateOnly,
             ValueTimeZoneId = valueTimeZoneId,
             ValueLongText = valueLongText,
+            ValueCurrencyCode = valueCurrencyCode,
+            ValueTargetEntityTypeKey = valueTargetEntityTypeKey,
+            ValueTargetEntityId = valueTargetEntityId,
         };
 
     private static EntityFieldValue TargetValue(
@@ -113,7 +125,10 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         DateTime? valueDate = null,
         DateOnly? valueDateOnly = null,
         string? valueTimeZoneId = null,
-        string? valueLongText = null) =>
+        string? valueLongText = null,
+        string? valueCurrencyCode = null,
+        string? valueTargetEntityTypeKey = null,
+        Guid? valueTargetEntityId = null) =>
         new()
         {
             Id = id,
@@ -129,6 +144,9 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
             ValueDateOnly = valueDateOnly,
             ValueTimeZoneId = valueTimeZoneId,
             ValueLongText = valueLongText,
+            ValueCurrencyCode = valueCurrencyCode,
+            ValueTargetEntityTypeKey = valueTargetEntityTypeKey,
+            ValueTargetEntityId = valueTargetEntityId,
         };
 
     private static FieldVersion Version(
@@ -168,6 +186,25 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
             TenantId = tenantId,
             OptionLabelSnapshot = "snapshot",
         };
+
+    [Fact]
+    public async Task Handle_ShouldReturnForbidden_WhenNotSuperAdmin()
+    {
+        // The gate this handler's own doc comment calls "defense in depth": the ops endpoint is
+        // already [PermissionRequired] + [AdminOnly] with a PlatformOnly permission, but that only
+        // proves "no tenantId claim", not "is the platform Super Admin" -- so the handler re-checks
+        // IsSuperAdmin itself before touching any repository. Every other test in this file grants
+        // IsSuperAdmin via the constructor's default setup; this is the one that denies it and
+        // proves the refusal actually fires, matching the sibling backfill/repair/sweep command
+        // handlers' own Handle_ShouldReturnForbidden_WhenNotSuperAdmin tests.
+        _currentUser.IsSuperAdmin.Returns(false);
+
+        var result = await _handler.Handle(new ReconcileEntityFieldValuesQuery(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        _customFieldValues.DidNotReceive().AsNoTrackingIgnoreFilters();
+    }
 
     [Fact]
     public async Task Handle_ShouldReportExactRowSetParity_WhenEveryFilteredSourceRowHasAMatchingTarget()
@@ -539,6 +576,72 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         result.IsSuccess.Should().BeTrue();
         result.Value.ScalarMismatches.Should().Be(1);
         result.Value.ScalarMismatchSourceIds.Should().ContainSingle().Which.Should().Be(sourceId);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReportScalarMismatch_ForAFileValue_WhenOnlyTheTargetPairDiverges()
+    {
+        // Wave 3.4 blocker phase (finding P3): File/Image/EntityReference/UserReference
+        // store their ENTIRE value in ValueTargetEntityTypeKey/ValueTargetEntityId --
+        // every other Value* column is null on both sides. Before the fix, scalarsMatch
+        // never looked at that pair, so a File value whose CustomFieldValue row points
+        // at one media file while its EntityFieldValue twin points at a DIFFERENT one
+        // had all compared columns null==null and reported Clean. This is exactly the
+        // divergence the reconcile report exists to catch.
+        var definitionId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        var valueId = Guid.NewGuid();
+        var mediaFileA = Guid.NewGuid();
+        var mediaFileB = Guid.NewGuid();
+
+        var source = SourceValue(
+            valueId, definitionId,
+            valueTargetEntityTypeKey: "media.file", valueTargetEntityId: mediaFileA);
+        var target = TargetValue(
+            valueId, definitionId, versionId,
+            valueTargetEntityTypeKey: "media.file", valueTargetEntityId: mediaFileB);
+
+        _customFieldValues.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
+        _entityFieldValues.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion> { Version(versionId, definitionId, CustomFieldValueType.File) });
+
+        var result = await _handler.Handle(new ReconcileEntityFieldValuesQuery(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.ScalarMismatches.Should().Be(1);
+        result.Value.ScalarMismatchSourceIds.Should().ContainSingle().Which.Should().Be(valueId);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReportScalarMismatch_ForACurrencyValue_WhenOnlyTheCurrencyCodeDiverges()
+    {
+        // Same gap, different stale column: ValueCurrencyCode (Wave 3.3 Task A) was
+        // never added to the hand-enumerated comparison either. ValueNumber (the
+        // amount) matches on both sides here -- only the currency code drifted -- so a
+        // check that omits ValueCurrencyCode would report Clean for a value that
+        // changed units entirely (e.g. USD 10 vs EGP 10 are not the same value).
+        var definitionId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        var valueId = Guid.NewGuid();
+
+        var source = SourceValue(valueId, definitionId, valueNumber: 10m, valueCurrencyCode: "USD");
+        var target = TargetValue(valueId, definitionId, versionId, valueNumber: 10m, valueCurrencyCode: "EGP");
+
+        _customFieldValues.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
+        _entityFieldValues.AsNoTrackingIgnoreFilters()
+            .Returns(new TestAsyncEnumerable<EntityFieldValue>(new[] { target }));
+        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<FieldVersion> { Version(versionId, definitionId, CustomFieldValueType.Currency) });
+
+        var result = await _handler.Handle(new ReconcileEntityFieldValuesQuery(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.ScalarMismatches.Should().Be(1);
+        result.Value.ScalarMismatchSourceIds.Should().ContainSingle().Which.Should().Be(valueId);
     }
 
     [Fact]

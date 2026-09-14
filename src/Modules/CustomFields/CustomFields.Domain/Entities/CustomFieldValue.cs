@@ -18,7 +18,7 @@ public class CustomFieldValue : AuditableEntity<Guid>, ITenantAwareEntity
 
     /// <summary>Owning definition. Same module and DbContext, so a real FK is legal here.</summary>
     public Guid CustomFieldId { get; set; }
-    public CustomField CustomFieldNavigation { get; set; } = null!;
+    public virtual CustomField CustomFieldNavigation { get; set; } = null!;
 
     /// <summary>Denormalized from the definition so owner lookups are a single-table index seek.</summary>
     public string EntityTypeKey { get; set; } = null!;
@@ -39,4 +39,16 @@ public class CustomFieldValue : AuditableEntity<Guid>, ITenantAwareEntity
     public DateOnly? ValueDateOnly { get; set; }   // Date (true calendar date)
     public string? ValueTimeZoneId { get; set; }   // DateTime's IANA zone id, per value
     public string? ValueLongText { get; set; }     // LongText, unbounded (CLOB on Oracle)
+
+    /// <summary>Wave 3.3 Backend Task A (ruling R2). Same reasoning as EntityFieldValue's own
+    /// doc comment on this column: both tables get it, because the read cutover is off in every
+    /// environment, so this table remains the live read source everywhere.</summary>
+    public string? ValueCurrencyCode { get; set; }  // Currency's ISO 4217 alpha-3 code, per value
+
+    /// <summary>Wave 4. Same reasoning as EntityFieldValue's own doc comments on these two columns:
+    /// both tables get the pair, because the read cutover is off in every environment, so this table
+    /// remains the live read source everywhere. ValueTargetEntityTypeKey is the TARGET record's
+    /// entity type, NOT the owner's -- EntityTypeKey above is the owner's.</summary>
+    public string? ValueTargetEntityTypeKey { get; set; }  // EntityReference/UserReference target type
+    public Guid? ValueTargetEntityId { get; set; }         // EntityReference/UserReference target id
 }

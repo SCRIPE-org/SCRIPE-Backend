@@ -1,0 +1,38 @@
+name: "💡 Backend Feature / Command / Query"
+description: Propose a new backend endpoint, aggregate, command, or query.
+title: "[Backend Feat]: "
+labels: ["backend", "enhancement"]
+body:
+  - type: dropdown
+    id: module
+    attributes:
+      label: Target Module
+      options:
+        - Core / Shared Kernel
+        - FacilityOperations
+        - ResourceSchedulingBooking
+        - CatalogPricing
+        - Analytics
+        - Identity
+        - Entitlements
+        - OrganizationCore
+        - PartyKernel
+        - Hrms
+    validations:
+      required: true
+  - type: textarea
+    id: specification
+    attributes:
+      label: Proposed Command / Query & Invariants
+      description: Describe the Command/Query, DTOs, and Aggregate Invariants.
+    validations:
+      required: true
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Architecture Gate
+      options:
+        - label: Follows AstraFlow CQRS and Result pattern (no business exceptions for flow control).
+          required: true
+        - label: Zero cross-module EF navigation properties or foreign keys.
+          required: true

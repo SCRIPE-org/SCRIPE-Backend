@@ -24,6 +24,7 @@ public static class DependencyInjection
         // Answers IEntityExistenceRegistry lookups for this module's 7 entity types
         // (see CoreEntityTypeCatalog for the registered keys).
         services.AddScoped<IEntityExistenceChecker, PartyKernelEntityExistenceChecker>();
+        services.AddScoped<IEntityLookupProvider, PartyPersonLookupProvider>();
 
         return services;
     }

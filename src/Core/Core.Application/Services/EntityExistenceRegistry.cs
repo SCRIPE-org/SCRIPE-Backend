@@ -16,6 +16,10 @@ public sealed class EntityExistenceRegistry : IEntityExistenceRegistry
         _checkers = checkers;
     }
 
+    public bool CanAnswerFor(string entityTypeKey) =>
+        !string.IsNullOrWhiteSpace(entityTypeKey)
+        && _checkers.Any(c => c.HandledKeys.Contains(entityTypeKey, StringComparer.OrdinalIgnoreCase));
+
     public async Task<bool> ExistsAsync(string entityTypeKey, Guid entityId, Guid? tenantId, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(entityTypeKey) || entityId == Guid.Empty)

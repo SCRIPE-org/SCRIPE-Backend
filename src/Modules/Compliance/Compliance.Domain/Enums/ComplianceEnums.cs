@@ -57,4 +57,16 @@ public enum RetentionCategory
     ConsentRecords = 5,
     SessionData = 6,
     AnalyticsData = 7,
+
+    /// <summary>
+    /// Data-subject request records themselves (subject email, requester notes).
+    ///
+    /// <para>
+    /// Added because <c>ComplianceUserDataAnonymizer</c> already contained a working anonymization
+    /// branch for these rows, guarded by the string <c>"DSRHistory"</c> — which was never a member of
+    /// this enum, so the branch was unreachable. Appended at the end so no existing persisted
+    /// <c>RetentionPolicy.Category</c> integer is renumbered.
+    /// </para>
+    /// </summary>
+    DsrRecords = 8,
 }

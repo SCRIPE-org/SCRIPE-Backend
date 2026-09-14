@@ -20,4 +20,9 @@ public sealed class UpdateBusinessUnitRequest
 
     public string? ParentBusinessUnitId { get; set; }
 
+
+    /// <summary>
+    /// Concurrency token for optimistic concurrency control.
+    /// </summary>
+    public byte[]? RowVersion { get; set; }
 }

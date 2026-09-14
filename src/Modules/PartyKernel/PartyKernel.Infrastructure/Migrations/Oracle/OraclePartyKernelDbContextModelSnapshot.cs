@@ -17,7 +17,7 @@ namespace PartyKernel.Infrastructure.Migrations.Oracle
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.2")
+                .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -204,7 +204,8 @@ namespace PartyKernel.Infrastructure.Migrations.Oracle
                         .HasColumnName("IS_DELETED");
 
                     b.Property<decimal>("MatchScore")
-                        .HasColumnType("DECIMAL(18, 2)")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("DECIMAL(18,2)")
                         .HasColumnName("MATCH_SCORE");
 
                     b.Property<DateTime?>("ModifiedAt")

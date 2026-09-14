@@ -17,7 +17,7 @@ namespace Identity.Application.Commands.Admin;
 /// can set the refresh token as httpOnly cookie, making impersonation
 /// survive page reloads.
 /// </summary>
-public sealed class ImpersonateAdminCommandHandler
+public sealed partial class ImpersonateAdminCommandHandler
     : IRequestHandler<ImpersonateAdminCommand, Result<TokenResponse>>
 {
     private readonly IAdminRepository _adminRepository;
@@ -81,7 +81,14 @@ public sealed class ImpersonateAdminCommandHandler
         }
 
         // Security: Prevent accessing admins from other tenants (IDOR protection)
-        if (_currentUser.TenantId.HasValue && admin.TenantId != _currentUser.TenantId)
+        if (_currentUser.TenantId.HasValue)
+        {
+            if (admin.TenantId != _currentUser.TenantId)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin")); // Mask existence
+            }
+        }
+        else if (!_currentUser.IsSystemProtectedAdmin)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin")); // Mask existence
         }
@@ -96,6 +103,41 @@ public sealed class ImpersonateAdminCommandHandler
 
         // 2. Extract token data using the shared security service
         var tokenData = _adminSecurityService.ExtractTokenData(admin);
+
+        // ── TARGET-PRIVILEGE CEILING ─────────────────────────────────────────
+        //
+        // Enforces target privilege ceiling: impersonation mints a token for the
+        // target admin, meaning all permissions, scopes, and field-level security
+        // resolve to the target's effective identity. A caller cannot choose an
+        // identity more privileged than their own.
+        //
+        // Until this gate, the only checks were "the admin exists", "same tenant"
+        // and "is active" — so a tenant admin restricted from `salary` could
+        // impersonate an unrestricted colleague and read it. One API call, no exotic
+        // preconditions, and it defeated role-level, group-level and custom-field
+        // restriction alike because all three read one property.
+        //
+        // Deliberately NOT the alternative fix (keeping the impersonator's
+        // restrictions active during the session): that would split the identity
+        // model in two — restrictions from one admin, permissions and scopes from
+        // another — and would still leave the real hole open, since an admin who can
+        // impersonate someone with broader PERMISSIONS is over-privileged whether or
+        // not their fields are masked.
+        //
+        // The system-protected admin is exempt, for two reasons. It is the
+        // break-glass identity and already holds every permission, so the checks
+        // below can only ever pass for it — and if the permission cache were
+        // degraded, an unexempted check would fail CLOSED and lock the one account
+        // that exists to recover from that. Same exemption the field-projection
+        // middleware and CustomFieldRestrictionResolver already make.
+        if (!_currentUser.IsSystemProtectedAdmin)
+        {
+            var ceilingError = CheckTargetPrivilegeCeiling(admin, tokenData);
+            if (ceilingError is not null)
+            {
+                return ceilingError;
+            }
+        }
 
         // 3. Prime the permission cache for the impersonated admin
         _permissionCache.PrimeCache(
@@ -181,3 +223,5 @@ public sealed class ImpersonateAdminCommandHandler
         );
     }
 }
+
+

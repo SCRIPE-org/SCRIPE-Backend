@@ -121,6 +121,33 @@ public sealed class EntityExistenceRegistryCompletenessTests
         new PluginsEntityExistenceChecker(null!, null!),
     ];
 
+    /// <summary>
+    /// Every <see cref="IEntityLookupProvider"/> composed into this deployment, constructed directly
+    /// with null repositories for the same reason the checkers above are: <c>HandledKeys</c> is a
+    /// constructor-literal list and never touches them.
+    ///
+    /// <para>
+    /// This list exists because <see cref="EntityLookupRegistry"/> dispatches with
+    /// <c>FirstOrDefault(p =&gt; p.HandledKeys.Contains(key))</c>, exactly as
+    /// <see cref="EntityExistenceRegistry"/> does -- so the two failure modes the checker assertions
+    /// below already guard are word-for-word the same here, and were unguarded until Wave 4.2 took the
+    /// provider count from three to six across four modules. A key claimed twice silently resolves to
+    /// whichever provider DI enumerated first; a key claimed but not registered in
+    /// <see cref="IEntityTypeRegistry"/> can never be reached at all, because the registry's first gate
+    /// rejects the unregistered key before it ever looks for a provider -- so the provider is dead code
+    /// that looks alive.
+    /// </para>
+    /// </summary>
+    private static List<IEntityLookupProvider> AllLookupProviders() =>
+    [
+        new HrmsStaffLookupProvider(null!),
+        new PartyPersonLookupProvider(null!),
+        new IdentityUserLookupProvider(null!),
+        new IdentityAdminLookupProvider(null!),
+        new OrganizationTeamLookupProvider(null!),
+        new OrganizationBranchLookupProvider(null!),
+    ];
+
     // Every IModulePermissionProvider behind a key BuildPopulatedTypeRegistry() can produce
     // (the 11 AddXApplication() modules above, plus OrganizationCore/PartyKernel/Hrms which own
     // CoreEntityTypeCatalog's original 20 keys). All 14 are confirmed parameterless -- static
@@ -180,6 +207,56 @@ public sealed class EntityExistenceRegistryCompletenessTests
             .ToList();
 
         duplicates.Should().BeEmpty("each entity-type key must be claimed by exactly one IEntityExistenceChecker");
+    }
+
+    [Fact]
+    [Trait("Category", "RuntimeArchitecture")]
+    public void NoTwoLookupProviders_ClaimTheSameKey()
+    {
+        // The same ambiguity NoTwoCheckers_ClaimTheSameKey guards, on the seam that grew from three
+        // providers to six in Wave 4.2 -- and where the consequence is worse than a wrong existence
+        // answer, because the two providers for a duplicated key would project DIFFERENT fields. Two
+        // Identity providers now sit in one AddIdentityApplication() call and two OrganizationCore
+        // providers in one AddOrganizationCoreApplication() call, which is precisely the arrangement in
+        // which a copy-pasted HandledKeys goes unnoticed: the picker keeps working, on the wrong
+        // projection.
+        var duplicates = AllLookupProviders()
+            .SelectMany(p => p.HandledKeys)
+            .GroupBy(k => k, StringComparer.OrdinalIgnoreCase)
+            .Where(g => g.Count() > 1)
+            .Select(g => g.Key)
+            .ToList();
+
+        duplicates.Should().BeEmpty(
+            "each entity-type key must be claimed by exactly one IEntityLookupProvider, because " +
+            "EntityLookupRegistry dispatches to whichever one DI enumerates first and silently " +
+            "ignores the other");
+    }
+
+    [Fact]
+    [Trait("Category", "RuntimeArchitecture")]
+    public void EveryLookupProviderKey_IsRegisteredInTheTypeRegistry()
+    {
+        // The other direction, and the one no module-level test can prove: a provider's key is a string
+        // literal, and the catalog that has to agree with it lives in another assembly -- for
+        // organization.team and organization.branch, in an INTERNAL class those modules' own test
+        // projects cannot reach. A typo makes the provider unreachable rather than broken, because
+        // EntityLookupRegistry's first gate rejects an unregistered key before it looks for a provider
+        // at all. The symptom is a picker that reports the owning module as unavailable, with a
+        // correctly-registered provider sitting in the container.
+        var typeRegistry = BuildPopulatedTypeRegistry();
+        var registeredKeys = typeRegistry.GetAll().Select(t => t.Key).ToList();
+        var providerKeys = AllLookupProviders().SelectMany(p => p.HandledKeys).ToList();
+
+        // Vacuity guards: either collection empty would make the difference below empty and prove
+        // nothing, the same trap the assertions above are protected from.
+        registeredKeys.Should().NotBeEmpty();
+        providerKeys.Should().NotBeEmpty();
+
+        var unregistered = providerKeys.Except(registeredKeys, StringComparer.OrdinalIgnoreCase).ToList();
+        unregistered.Should().BeEmpty(
+            "every key an IEntityLookupProvider claims must be registered in IEntityTypeRegistry, or " +
+            "the lookup seam refuses the key before it ever reaches the provider");
     }
 
     [Fact]

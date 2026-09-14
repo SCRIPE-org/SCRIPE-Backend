@@ -8,6 +8,7 @@ using CustomFields.Application.Commands;
 using CustomFields.Application.Queries;
 using CustomFields.Application.Services;
 using CustomFields.Application.ValueTypes;
+using CustomFields.Application.VisibilityRules;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
@@ -17,6 +18,7 @@ using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using TestCommon.Authorization;
 
 namespace API.IntegrationTests.CustomFields;
 
@@ -50,7 +52,7 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
     public async Task Get_ShouldReturnOldShapeValue_WhenCutoverConfigKillSwitchIsOff_EvenIfThePerTenantFlagIsOn()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
         await CreateFieldAsync(tenantId, currentUser, CanaryEntityType, "subject", "Subject", CustomFieldValueType.Text);
@@ -87,7 +89,7 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
     public async Task Get_ShouldReturnNewShapeValue_WhenCutoverEnabledForTheCallersTenant()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
         await CreateFieldAsync(tenantId, currentUser, CanaryEntityType, "subject", "Subject", CustomFieldValueType.Text);
@@ -114,7 +116,7 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
     {
         var tenantId = Guid.NewGuid();
         var otherTenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
         await CreateFieldAsync(tenantId, currentUser, CanaryEntityType, "subject", "Subject", CustomFieldValueType.Text);
@@ -143,7 +145,7 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
     public async Task GetBulk_ShouldReadNewShapePerOwner_WhenCutoverEnabled_OneOwnerWithAValueOneWithNone()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
         var ownerWithValue = Guid.NewGuid();
         var ownerWithNoValue = Guid.NewGuid();
 
@@ -193,7 +195,7 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
     public async Task Delete_ShouldSoftDeleteBothTheCustomFieldAndItsFieldDefinitionTwin()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
 
         var fieldId = await CreateFieldAsync(
             tenantId, currentUser, CanaryEntityType, "subject", "Subject", CustomFieldValueType.Text);
@@ -223,7 +225,7 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
     public async Task Reconcile_WithEntityTypeFilter_ShouldOnlyCountRowsForTheRequestedType()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = ValuesEditor(tenantId);
 
         // Two entity types' worth of dual-written rows -- the filtered call below
         // must only see the canary type's one row, not both types' two.
@@ -347,7 +349,12 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
             featureChecker,
             cutoverOptions,
             new[] { new FakeCanaryModuleFeatureProvider() },
-            BuildValueTypeHandlerRegistry());
+            BuildValueTypeHandlerRegistry(),
+            new CustomFieldRestrictionResolver(
+                currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance),
+            new FieldVisibilityRuleLoader(
+                new FieldVersionRepository(context), new FieldVisibilityRuleRepository(context)),
+            new FieldVisibilityEvaluator());
     }
 
     private static GetBulkEntityCustomFieldValuesQueryHandler BuildBulkGetHandler(
@@ -368,7 +375,12 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
             featureChecker,
             cutoverOptions,
             new[] { new FakeCanaryModuleFeatureProvider() },
-            BuildValueTypeHandlerRegistry());
+            BuildValueTypeHandlerRegistry(),
+            new CustomFieldRestrictionResolver(
+                currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance),
+            new FieldVisibilityRuleLoader(
+                new FieldVersionRepository(context), new FieldVisibilityRuleRepository(context)),
+            new FieldVisibilityEvaluator());
     }
 
     private static DeleteCustomFieldCommandHandler BuildDeleteHandler(
@@ -380,6 +392,12 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
             new FakeIdEncryptionService(),
             new CustomFieldsUnitOfWork(context),
             currentUser,
+            // Wave 6 row 6.3's deletion gate, wired to the REAL probe against this test's real
+            // context -- not a substitute. These tests delete definitions that genuinely hold values
+            // in Postgres, so a stubbed probe would report zero and quietly skip the very gate the
+            // production path now runs.
+            new FieldUsageProbe(
+                new EntityFieldValueRepository(context), new CustomFieldValueRepository(context)),
             new PassthroughLocalizer());
     }
 
@@ -394,6 +412,11 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
             new EntityFieldValueOptionRepository(context),
             BuildValueTypeHandlerRegistry(),
             new FakeEntityTypeRegistry(),
+            // The reconcile handler is gated on IsSuperAdmin; PlatformMaintenanceUser is the
+            // one caller in this file that holds the role, so these tests keep exercising the
+            // reconciliation report rather than the gate. The gate itself is covered by
+            // Authorization/CustomFieldsSuperAdminGateTests.
+            PlatformMaintenanceUser(null),
             new PassthroughLocalizer());
     }
 
@@ -406,14 +429,16 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
             new FakeIdEncryptionService(),
             new CustomFieldsUnitOfWork(context),
             new FakeEntityTypeRegistry(),
-            currentUser,
             new PassthroughLocalizer(),
             new FakeFeatureChecker(),
             new FieldDefinitionRepository(context),
             new FieldVersionRepository(context),
             new FieldOptionRepository(context),
             new FieldDefinitionBundleBuilder(registry),
-            registry);
+            registry,
+            new FieldGroupRepository(context),
+            new FakeFieldRestrictionQuery(),
+            new NonScopeIntegrationTestPolicy(currentUser));
     }
 
     private static SaveEntityCustomFieldValuesCommandHandler BuildSaveHandler(
@@ -433,7 +458,11 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
             new EntityFieldValueRepository(context),
             new EntityFieldValueOptionRepository(context),
             BuildValueTypeHandlerRegistry(),
-            NullLogger<SaveEntityCustomFieldValuesCommandHandler>.Instance);
+            NullLogger<SaveEntityCustomFieldValuesCommandHandler>.Instance,
+            new CustomFieldRestrictionResolver(currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance),
+            new FieldVisibilityRuleLoader(
+                new FieldVersionRepository(context), new FieldVisibilityRuleRepository(context)),
+            new FieldVisibilityEvaluator());
     }
 
     /// <summary>
@@ -455,6 +484,33 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
         });
     }
 
+    /// <summary>
+    /// The caller these tests run as. This file registers two entity types -- the canary
+    /// <c>communication.message-template</c> and an unrelated <c>party.person</c> -- and its
+    /// scenarios read and write values on both, so all four value permissions are granted and
+    /// no more. The read handlers check <c>{resource}.view</c>; the save handler checks
+    /// <c>{resource}.update</c>.
+    /// </summary>
+    private static FakeCurrentUser ValuesEditor(Guid? tenantId) =>
+        FakeCurrentUser.Authenticated()
+            .WithUsername("read-cutover-integration-test")
+            .ForTenant(tenantId)
+            .WithPermissions(
+                "message-templates.view",
+                "message-templates.update",
+                "party-people.view",
+                "party-people.update");
+
+    /// <summary>
+    /// The elevated caller the reconciliation handler is constructed with.
+    /// ReconcileEntityFieldValuesQueryHandler refuses a non-Super-Admin outright, and it is
+    /// the only thing in this file that requires the role.
+    /// </summary>
+    private static FakeCurrentUser PlatformMaintenanceUser(Guid? tenantId) =>
+        FakeCurrentUser.SuperAdmin()
+            .WithUsername("read-cutover-integration-test")
+            .ForTenant(tenantId);
+
     private PostgreSqlCustomFieldsDbContext CreateCustomFieldsContext(Guid? tenantId)
     {
         var options = new DbContextOptionsBuilder<PostgreSqlCustomFieldsDbContext>()
@@ -464,7 +520,7 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
         return new PostgreSqlCustomFieldsDbContext(
             options,
             new DatabaseOptions { Provider = "PostgreSql", ConnectionString = Factory.ConnectionString },
-            new TestCurrentUser(tenantId));
+            ValuesEditor(tenantId));
     }
 
     // ------------------------------------------------------------------
@@ -473,32 +529,6 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
     // TenantQueryFilterTests in this directory) for every abstraction the
     // handlers under test depend on.
     // ------------------------------------------------------------------
-
-    private sealed class TestCurrentUser(Guid? tenantId = null) : ICurrentUser
-    {
-        public Guid? Id { get; } = Guid.Parse("77777777-7777-7777-7777-777777777777");
-        public string? Username => "read-cutover-integration-test";
-        public bool IsAuthenticated => true;
-        public bool IsAdmin => true;
-        public bool IsSuperAdmin => true;
-        public bool IsSystemProtectedAdmin => false;
-        public Guid? TenantId => tenantId;
-        public Guid? ClaimTenantId => tenantId;
-        public string? TenantHierarchyPath => null;
-        public bool IncludeChildTenants => false;
-        public Guid? ContextTenantId => null;
-        public IEnumerable<string> Roles => Array.Empty<string>();
-        public IEnumerable<string> Permissions => Array.Empty<string>();
-        public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } = new Dictionary<string, List<string>>();
-        public IReadOnlyDictionary<string, string> PermissionScopes { get; } = new Dictionary<string, string>();
-        public string? IpAddress => null;
-        public string? UserAgent => null;
-        public bool HasPermission(string permission) => true;
-        public bool HasPermissionForTenant(string permission, Guid? targetTenantId) => true;
-        public bool CanAccessTenant(Guid? targetTenantId) => true;
-        public bool HasRole(string role) => false;
-        public string? GetClaim(string claimType) => null;
-    }
 
     private sealed class PassthroughLocalizer : ILocalizer
     {
@@ -559,6 +589,18 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
         };
 
         public IReadOnlyList<EntityTypeItem> GetAll() => new[] { MessageTemplate, PartyPerson };
+    }
+
+    private sealed class FakeFieldRestrictionQuery : IFieldRestrictionQuery
+    {
+        // Always empty: none of the tests in this file exercise Tier 1 ruling R6's
+        // required-vs-restricted guard (CreateCustomFieldCommandHandler /
+        // UpdateCustomFieldCommandHandler), including the cases here that DO
+        // construct a command with IsRequired: true -- those must keep succeeding,
+        // which "nothing is restricted anywhere" is the correct default for.
+        public Task<IReadOnlySet<string>> GetFieldsRestrictedByAnyoneAsync(
+            string permissionResource, CancellationToken ct) =>
+            Task.FromResult<IReadOnlySet<string>>(new HashSet<string>());
     }
 
     /// <summary>Unlimited for every tenant/feature -- used for CreateCustomFieldCommandHandler's
@@ -627,6 +669,10 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
     /// DualWriteIntegrationTests' own fake of this exact name.</summary>
     private sealed class FakeEntityExistenceRegistry : IEntityExistenceRegistry
     {
+        // True for every key, matching ExistsAsync below: this fake exists so the owner-record check
+        // is never the reason a value-type test fails.
+        public bool CanAnswerFor(string entityTypeKey) => true;
+
         public Task<bool> ExistsAsync(string entityTypeKey, Guid entityId, Guid? tenantId, CancellationToken ct) =>
             Task.FromResult(true);
 

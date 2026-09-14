@@ -44,9 +44,17 @@ public sealed class UpdateMessageTemplateCommandHandler
         // (TenantId == null) or another tenant's override — only a platform-level caller (no
         // TenantId) may manage global definitions. Treated as NotFound rather than Forbidden to
         // avoid leaking existence of another tenant's row (matches CustomFields' Update/Delete
-        // guard shape).
-        if (_currentUser.TenantId.HasValue && template.TenantId != _currentUser.TenantId)
+        // guard shape). The null-TenantId branch requires IsSuperAdmin — a null-tenant caller with
+        // no platform grant is not "trusted", matching this session's other ownership-guard fixes.
+        if (_currentUser.TenantId.HasValue)
+        {
+            if (template.TenantId != _currentUser.TenantId)
+                return Error.NotFound("Template not found.");
+        }
+        else if (!_currentUser.IsSuperAdmin)
+        {
             return Error.NotFound("Template not found.");
+        }
 
         // Validate Scriban syntax before saving
         if (!string.IsNullOrWhiteSpace(request.Body))

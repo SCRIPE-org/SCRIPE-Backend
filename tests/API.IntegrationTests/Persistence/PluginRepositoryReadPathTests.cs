@@ -8,6 +8,7 @@ using Plugins.Domain.Entities;
 using Plugins.Domain.Enums;
 using Plugins.Infrastructure.Persistence;
 using Plugins.Infrastructure.Persistence.Repositories;
+using TestCommon.Authorization;
 
 namespace API.IntegrationTests.Persistence;
 
@@ -100,6 +101,17 @@ public sealed class PluginRepositoryReadPathTests : BaseIntegrationTest
         }
     }
 
+    /// <summary>
+    /// The caller every context in this file is built with. Holds no permission and no role:
+    /// these tests assert on repository read paths behind the DbContext tenant query filter,
+    /// which reads only <c>TenantId</c> from the current user. Nothing here consults a
+    /// permission, so nothing is granted.
+    /// </summary>
+    private static FakeCurrentUser PluginReadPathUser(Guid? tenantId) =>
+        FakeCurrentUser.Authenticated()
+            .WithUsername("plugin-read-path-test")
+            .ForTenant(tenantId);
+
     private PostgreSqlPluginsDbContext CreateContext(
         Guid? tenantId = null
     )
@@ -111,7 +123,7 @@ public sealed class PluginRepositoryReadPathTests : BaseIntegrationTest
         return new PostgreSqlPluginsDbContext(
             options,
             CreateDatabaseOptions(),
-            new TestCurrentUser(tenantId)
+            PluginReadPathUser(tenantId)
         );
     }
 
@@ -150,69 +162,5 @@ public sealed class PluginRepositoryReadPathTests : BaseIntegrationTest
             IsLatest = true,
             ReleasedAt = DateTime.UtcNow,
         };
-    }
-
-    private sealed class TestCurrentUser(Guid? tenantId) : ICurrentUser
-    {
-        public Guid? Id { get; } = Guid.Parse("11111111-1111-1111-1111-111111111111");
-
-        public string? Username => "plugin-read-path-test";
-
-        public bool IsAuthenticated => true;
-
-        public bool IsAdmin => true;
-
-        public bool IsSuperAdmin => false;
-
-        public bool IsSystemProtectedAdmin => false;
-
-        public Guid? TenantId => tenantId;
-
-        public Guid? ClaimTenantId => tenantId;
-
-        public string? TenantHierarchyPath => null;
-
-        public bool IncludeChildTenants => false;
-
-        public Guid? ContextTenantId => null;
-
-        public IEnumerable<string> Roles => Array.Empty<string>();
-
-        public IEnumerable<string> Permissions => Array.Empty<string>();
-
-        public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } =
-            new Dictionary<string, List<string>>();
-
-        public IReadOnlyDictionary<string, string> PermissionScopes { get; } =
-            new Dictionary<string, string>();
-
-        public string? IpAddress => null;
-
-        public string? UserAgent => null;
-
-        public bool HasPermission(string permission)
-        {
-            return true;
-        }
-
-        public bool HasPermissionForTenant(string permission, Guid? targetTenantId)
-        {
-            return CanAccessTenant(targetTenantId);
-        }
-
-        public bool CanAccessTenant(Guid? targetTenantId)
-        {
-            return targetTenantId is null || targetTenantId == tenantId;
-        }
-
-        public bool HasRole(string role)
-        {
-            return false;
-        }
-
-        public string? GetClaim(string claimType)
-        {
-            return null;
-        }
     }
 }

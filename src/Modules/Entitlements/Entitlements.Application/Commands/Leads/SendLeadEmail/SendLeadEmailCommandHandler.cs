@@ -4,6 +4,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Emails;
 using Core.Application.Features.Email;
+using Core.Application.Features.Html;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
@@ -78,7 +79,7 @@ public sealed class SendLeadEmailCommandHandler
             return Error.NotFound("lead.not_found", "Lead not found.");
 
         // ── 3. Sanitize admin-authored HTML (strip scripts, event handlers) ────
-        var sanitizedBody = EmailHtmlSanitizer.Sanitize(request.BodyHtml);
+        var sanitizedBody = HtmlAllowlistSanitizer.SanitizeEmail(request.BodyHtml);
 
         // ── 4. Render through ScripeEmailTheme branded wrapper ─────────────────
         var logoUrl = ScripeEmailTheme.LogoUrl(_urlResolver.GetPlatformUrl(string.Empty));

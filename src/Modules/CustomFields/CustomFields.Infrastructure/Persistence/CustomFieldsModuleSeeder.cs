@@ -1,4 +1,6 @@
+using Core.Application.Abstractions;
 using Core.Infrastructure.Architecture;
+using CustomFields.Infrastructure.Persistence.Seeding;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -29,8 +31,12 @@ public class CustomFieldsModuleSeeder : IModuleSeeder
         logger.LogInformation("Applying pending CustomFields migrations...");
         await context.Database.MigrateAsync(ct);
 
-        // Add custom seeding logic here:
-        // await MyEntitySeeder.SeedIfEmptyAsync(context, logger, ct);
+        // Platform option sets built from the vendored ISO 3166-1, ISO 4217 and BCP 47 catalogs.
+        // Reconciling rather than insert-if-empty, so a later data revision lands on every existing
+        // deployment instead of only on fresh ones — see PlatformOptionSetSeeder for the rules.
+        var clock = scope.ServiceProvider.GetService<IDateTimeProvider>();
+        await PlatformOptionSetSeeder.SeedAsync(
+            context, clock?.UtcNow ?? DateTime.UtcNow, logger, ct);
 
         logger.LogInformation("CustomFields seeding complete ✅");
     }

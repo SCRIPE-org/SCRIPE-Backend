@@ -89,6 +89,22 @@ public interface IUserGroupRepository : IRepository<UserGroup, Guid>
     );
 
     /// <summary>
+    /// Every non-deleted <see cref="UserGroupRestriction"/>, on a non-deleted group, whose
+    /// <c>PermissionCode</c> resolves to <paramref name="permissionResource"/> -- across
+    /// ALL groups in ALL tenants. <c>PermissionCode</c> may be stored as a bare resource or
+    /// a full <c>resource.action</c> code (both shapes exist; the Application-layer merge
+    /// that combines role- and group-level restrictions already does a
+    /// <c>PermissionCode.Split('.')[0]</c> to normalize this), so both are matched here.
+    /// Backs Tier 1 field-level-security ruling R6's write-side guard, same purpose as
+    /// <see cref="IRolePermissionRepository.GetActiveWithRestrictedFieldsByResourceAsync"/>
+    /// for the group-restriction half of the merge.
+    /// </summary>
+    Task<List<UserGroupRestriction>> GetActiveRestrictionsByResourceAsync(
+        string permissionResource,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
     /// Count user groups belonging to a specific tenant.
     /// </summary>
     Task<int> CountByTenantIdAsync(Guid tenantId, CancellationToken ct = default);

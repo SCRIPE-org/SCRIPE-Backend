@@ -2,6 +2,7 @@ using Core.Application.Common;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using CustomFields.Application.Abstractions;
 using CustomFields.Application.DTOs;
 using CustomFields.Domain.Interfaces;
 
@@ -15,13 +16,16 @@ public sealed class GetCustomFieldsQueryHandler
 {
     private readonly ICustomFieldRepository _repository;
     private readonly IMapper _mapper;
+    private readonly ICustomFieldScopePolicy _scopePolicy;
 
     public GetCustomFieldsQueryHandler(
         ICustomFieldRepository repository,
-        IMapper mapper)
+        IMapper mapper,
+        ICustomFieldScopePolicy scopePolicy)
     {
         _repository = repository;
         _mapper = mapper;
+        _scopePolicy = scopePolicy;
     }
 
     public async Task<Result<PagedResult<CustomFieldListResponse>>> Handle(
@@ -36,6 +40,18 @@ public sealed class GetCustomFieldsQueryHandler
             ct);
 
         var dtos = _mapper.Map<List<CustomFieldListResponse>>(items);
+        for (var index = 0; index < dtos.Count; index++)
+        {
+            var scope = _scopePolicy.ResolveExistingScope(items[index]);
+            dtos[index] = dtos[index] with
+            {
+                Scope = scope.Scope,
+                IsGlobal = scope.IsGloballyAvailable,
+                IsInherited = scope.IsInherited,
+                CanManage = scope.CanManage,
+            };
+        }
+
         return new PagedResult<CustomFieldListResponse>(
             dtos,
             totalCount,

@@ -74,7 +74,7 @@ public sealed class GetBillingDashboardQueryHandler
         var totalRevenue = invoices.Sum(i => i.Total);
 
         // ── 5. Revenue Trend (last 12 months) ──
-        var trendStart = new DateTime(now.Year, now.Month, 1).AddMonths(-11);
+        var trendStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(-11);
         var revenueTrend = new List<MonthlyRevenuePoint>();
 
         // Get monthly new sub counts from DB aggregate (SEC-02)

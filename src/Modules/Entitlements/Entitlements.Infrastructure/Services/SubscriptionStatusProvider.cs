@@ -59,9 +59,9 @@ public sealed class SubscriptionStatusProvider : ISubscriptionStatusProvider
 
     /// <summary>
     /// Calculates the grace period phase based on edition-aware percentage splits:
-    /// Phase 1 (0-50%): Warning  — full access + banner
-    /// Phase 2 (50-80%): Reduced — read-only + stronger warning
-    /// Phase 3 (80-100%): Fallback — downgraded edition
+    /// Stage 1 (0-50%): Warning  — full access + banner
+    /// Stage 2 (50-80%): Reduced — read-only + stronger warning
+    /// Stage 3 (80-100%): Fallback — downgraded edition
     /// Past 100%: Expired — no access
     /// </summary>
     private static string CalculateGracePhase(DateTime graceEnd, int gracePeriodDays)
@@ -80,9 +80,9 @@ public sealed class SubscriptionStatusProvider : ISubscriptionStatusProvider
 
         return progress switch
         {
-            < 0.50 => "Warning",   // Phase 1: 0-50%
-            < 0.80 => "Reduced",   // Phase 2: 50-80%
-            _ => "Fallback",  // Phase 3: 80-100%
+            < 0.50 => "Warning",   // Stage 1: 0-50%
+            < 0.80 => "Reduced",   // Stage 2: 50-80%
+            _ => "Fallback",  // Stage 3: 80-100%
         };
     }
 

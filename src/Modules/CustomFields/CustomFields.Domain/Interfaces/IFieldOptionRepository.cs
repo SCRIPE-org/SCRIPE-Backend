@@ -18,4 +18,27 @@ public interface IFieldOptionRepository : IRepository<FieldOption, Guid>
     Task<IReadOnlyList<FieldOption>> GetByVersionIdsAsync(
         IReadOnlyCollection<Guid> fieldVersionIds,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Ids of every option belonging to the given versions, including soft-deleted ones
+    /// (Wave 6 row 6.6).
+    ///
+    /// <para>
+    /// Ids only, and soft-deleted rows INCLUDED — a change history has to be able to show the row
+    /// that was removed, which is exactly the row every base-repository helper filters out. Nothing
+    /// but the ids is needed: the audit trail already holds what changed, so materialising the
+    /// entities would be wasted work.
+    /// </para>
+    ///
+    /// <para>
+    /// The tenant query filter is deliberately LEFT ON, unlike the sibling
+    /// <c>GetByVersionIdsAsync</c>/<c>GetByDefinitionIdsAsync</c> reads that call
+    /// <c>AsNoTrackingIgnoreFilters()</c>. Those serve platform-wide backfills; this serves a
+    /// caller-supplied id on a read path.
+    /// </para>
+    /// </summary>
+    Task<IReadOnlyList<Guid>> GetIdsByVersionIdsIncludingDeletedAsync(
+        IReadOnlyCollection<Guid> fieldVersionIds,
+        CancellationToken ct = default);
+
 }

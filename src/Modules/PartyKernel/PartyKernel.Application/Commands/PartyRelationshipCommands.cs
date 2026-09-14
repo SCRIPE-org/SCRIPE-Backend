@@ -29,10 +29,22 @@ public sealed record UpdatePartyRelationshipCommand(
     PartyRelationshipType RelationshipType,
     DateTime ValidFrom,
     DateTime? ValidTo
-) : ICommand, IInvalidatesCache, IRequireFeature
+) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
 {
+    /// <summary>
+    /// Concurrency token for optimistic concurrency control.
+    /// </summary>
+    public byte[]? RowVersion { get; set; }
     public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["PartyRelationships:"];
+
+    /// <summary>
+    /// FLS write-path enforcement resource key -- matches the "partyrelationships" key
+    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from the controller name. Guards
+    /// <c>RelationshipType</c>, which encodes real personal associations (who is related to
+    /// whom and how).
+    /// </summary>
+    public string RestrictableResource => "partyrelationships";
 }
 
 /// <summary>

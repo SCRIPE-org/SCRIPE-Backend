@@ -32,7 +32,7 @@ public class EntityFieldValueOption : AuditableEntity<Guid>, ITenantAwareEntity
     /// FieldDefinition still transitively purges both via the existing
     /// FieldVersion -> EntityFieldValue cascade.</summary>
     public Guid EntityFieldValueId { get; set; }
-    public EntityFieldValue EntityFieldValueNavigation { get; set; } = null!;
+    public virtual EntityFieldValue EntityFieldValueNavigation { get; set; } = null!;
 
     /// <summary>What EntityFieldValue.ValueOptionId points at for Select; here, one row per
     /// selected option for MultiSelect. NoAction, not Cascade -- FieldOption is already
@@ -40,7 +40,7 @@ public class EntityFieldValueOption : AuditableEntity<Guid>, ITenantAwareEntity
     /// would converge two cascade paths on this table from the same FieldVersion ancestor
     /// (SQL Server error 1785). See the configuration for the full reasoning.</summary>
     public Guid FieldOptionId { get; set; }
-    public FieldOption FieldOptionNavigation { get; set; } = null!;
+    public virtual FieldOption FieldOptionNavigation { get; set; } = null!;
 
     /// <summary>The order the user selected in -- information that cannot be recovered later.
     /// Display uses the admin-authored FieldOption.SortOrder instead, so a table column stays

@@ -1,35 +1,34 @@
-## Description
+## 📋 Backend Summary
 
-<!-- Describe what this PR does. Link related issues with "Closes #123". -->
+<!-- Briefly describe the backend changes, entities, commands, or queries modified. -->
 
-## Type of Change
+Closes #<!-- Issue Number -->
 
-- [ ] 🐛 Bug fix (non-breaking change which fixes an issue)
-- [ ] ✨ New feature (non-breaking change which adds functionality)
-- [ ] 💥 Breaking change (fix or feature that causes existing functionality to change)
-- [ ] 📝 Documentation update
-- [ ] ♻️ Refactoring (no functional changes)
-- [ ] 🧪 Tests (adding or updating tests)
-- [ ] 🔧 Configuration / DevOps
+---
 
-## Checklist
+## 🏷️ Change Type
 
-### Required
+- [ ] 🚀 **Feature** (new endpoint, command, query, or event)
+- [ ] 🐛 **Bug Fix** (defect resolution in handler or domain model)
+- [ ] 💥 **Breaking Change** (contract change or database schema alteration)
+- [ ] ⚡ **Performance** (query optimization, caching, index tuning)
+- [ ] 🗄️ **Migration** (new EF Core migration across SqlServer / PostgreSql / Oracle)
 
-- [ ] Code follows backend [architecture rules](https://github.com/seifmoustafa/SCRIPE/blob/development/.agents/rules/backend-architecture.md)
-- [ ] I have run `dotnet build` locally — **0 errors**
-- [ ] I have added/updated unit or integration tests
-- [ ] All tests pass locally
+---
 
-### If Applicable
+## 🛡️ Backend Architectural Checklist
 
-- [ ] I have added/updated database migrations
-- [ ] I have added new background services (`IAutoRegisteredJob`) and registered them in DI
-- [ ] I have added new permissions to `PermissionSeeder.cs`
-- [ ] I have updated relevant documentation
+- [ ] **AstraFlow / CQRS:** Commands and Queries separated, returning `Result<T>`. No business exceptions for flow control.
+- [ ] **Cross-Module Isolation:** Zero EF navigation properties or foreign keys across module boundaries. Only stable Guids.
+- [ ] **Audit Trail & Soft Delete:** New entities inherit from `AuditableEntity`.
+- [ ] **Concurrency:** `RowVersion` included on mutable entities.
+- [ ] **Database Agnostic:** Configured for SQL Server, PostgreSQL, and Oracle without provider-specific hardcoding.
+- [ ] **Tests:** Unit and Application tests added / updated. All tests passing.
 
-## Testing
+---
 
-- [ ] Unit tests pass
-- [ ] Integration tests pass
-- [ ] Manual testing completed
+## 🧪 Verification Evidence
+
+```shell
+dotnet test SCRIPE-Backend.sln --configuration Release
+```

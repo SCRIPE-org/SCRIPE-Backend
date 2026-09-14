@@ -1,6 +1,7 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using Core.Application.Abstractions;
 using Core.Application.Localization;
 using CustomFields.Application.ValueTypes;
 using Microsoft.Extensions.DependencyInjection;
@@ -135,6 +136,65 @@ public sealed class ValueTypeHandlerDescriptorTests
             // "percent" concept -- see PercentValueTypeHandler's own doc
             // comment for why -- so no new line is needed for it here.
             "slider",
+            // Wave 3.3 Backend Task A: Currency also deliberately reuses
+            // "number" (already listed above), same reasoning as Percent's
+            // own entry immediately above -- see CurrencyValueTypeHandler's
+            // own doc comment for why no "currency" FieldConfigType is
+            // invented here. No new line needed for it either.
+            //
+            // Wave 3.3 Backend Task B: Duration also deliberately reuses
+            // "number" (already listed above) -- see
+            // DurationValueTypeHandler's own doc comment. No new line needed
+            // for it either.
+            //
+            // Time's real, honest FieldConfig mapping -- generic-form.tsx
+            // (SCRIPE-Frontend) already declares a "time" member in its
+            // FieldConfig["type"] union (R6), even though nothing routes to
+            // it correctly yet (GenericForm sends it through DatePicker via
+            // an "as any" cast, and DatePicker's own type prop has no "time"
+            // branch). See TimeValueTypeHandler's own doc comment for why
+            // declaring "time" honestly here is still correct, with the real
+            // rendering fix left to this wave's own Frontend batch.
+            "time",
+            // Color's real, honest FieldConfig mapping -- generic-form.tsx
+            // (SCRIPE-Frontend) already declares a "color" member too, also
+            // not yet wired to anything beyond a bare native
+            // <input type="color">. See ColorValueTypeHandler's own doc
+            // comment.
+            "color",
+            // Wave 4: EntityReference and UserReference SHARE this one entry.
+            // "server-select" is already a real member of generic-form.tsx's
+            // FieldConfig["type"] union (verified directly against that file)
+            // and is already routed there to GenericSelect in searchable mode,
+            // so this is the same "reuse a real frontend concept" precedent
+            // every entry above follows -- a reference picker IS a select whose
+            // options come from the server. No "user-select" member exists in
+            // that union, so UserReference deliberately reuses this one rather
+            // than declaring a type nothing renders; the two types differ in
+            // what the admin catalog calls them and in what they offer, not in
+            // the control that draws them.
+            "server-select",
+            // Wave 3.4: File, Image and RichText each declare a NEW member of
+            // generic-form.tsx's FieldConfig["type"] union -- the first entries
+            // in this list that are not "reuse a real frontend concept", and
+            // deliberately so. That precedent is only right when the existing
+            // control produces the RIGHT VALUE SHAPE, and for all three the
+            // nearest-looking existing member does not:
+            //   "file"     -> <Input type="file">, whose value is a browser
+            //                 File object, not a reference to a media row;
+            //   "image"    -> an uploader whose value is a base64 string, same;
+            //   "richtext" -> a real editor, but drawn by GenericForm's own
+            //                 switch reading and writing a BARE STRING, which
+            //                 is exactly the shape RichText refuses.
+            // Pointing at any of those would render a control whose output the
+            // write path 422s -- the "declare a type nothing renders" trap
+            // wearing a disguise. Each handler's own Descriptor doc comment
+            // records the verification against generic-form.tsx. All three need
+            // adding to that union AND to EXTENSION_DRAWN_FIELD_TYPES, or the
+            // core form draws them itself and emits the wrong shape.
+            "media-file",
+            "media-image",
+            "rich-text",
         };
 
     /// <summary>
@@ -200,6 +260,44 @@ public sealed class ValueTypeHandlerDescriptorTests
             // computed true here too.
             [CustomFieldValueType.Percent] = true,
             [CustomFieldValueType.Rating] = false,
+            // Wave 3.3 Backend Task A: Currency's amount renders through the
+            // same "number" input Number/Percent already do, so it has the
+            // same placeholder concept.
+            [CustomFieldValueType.Currency] = true,
+            // Wave 3.3 Backend Task B: Duration renders through the same
+            // "number" input too, so it has a placeholder. Time and Color do
+            // NOT -- matching Date/DateTime's own precedent (native temporal
+            // controls have no placeholder concept in this codebase's
+            // convention) and Rating's own precedent (a picker-style control
+            // that never had a text-entry placeholder to begin with). See
+            // each handler's own doc comment.
+            [CustomFieldValueType.Duration] = true,
+            [CustomFieldValueType.Time] = false,
+            [CustomFieldValueType.Color] = false,
+            // Wave 4: both reference types render through a SEARCH box
+            // (generic-form.tsx routes "server-select" to GenericSelect in
+            // searchable mode), and a search box has a placeholder -- the same
+            // reasoning MultiSelect's own entry above gives for its own
+            // GenericSelect-backed control, not Date/Time/Color's "a native
+            // picker has no text entry" reasoning.
+            [CustomFieldValueType.EntityReference] = true,
+            [CustomFieldValueType.UserReference] = true,
+            // Wave 3.4: FALSE for both media types, and this is the ONE place
+            // their Descriptors depart from the reference family they inherit
+            // from -- a deliberate entry, not a copy of the two lines above.
+            // EntityReference/UserReference declare true because their control
+            // genuinely IS a search box. A media reference has no free text to
+            // prompt for: whichever shape its control settles into -- a picker
+            // over the record's own media, or an uploader that creates the file
+            // with the owner pair already set -- nothing in it is a text input
+            // a placeholder could fill, so true would put a field in the admin
+            // catalog that nothing consumes. Same case DateTime's and Rating's
+            // entries above exist to catch.
+            [CustomFieldValueType.File] = false,
+            [CustomFieldValueType.Image] = false,
+            // RichText DOES have one, following LongText's own entry: an editor
+            // prompts an empty field the same way a textarea does.
+            [CustomFieldValueType.RichText] = true,
         };
 
     /// <summary>
@@ -253,6 +351,104 @@ public sealed class ValueTypeHandlerDescriptorTests
             // numeric scalars, not options lists -- same as Number.
             [CustomFieldValueType.Percent] = false,
             [CustomFieldValueType.Rating] = false,
+            // Wave 3.3 Backend Task A: Currency is a two-piece scalar
+            // (amount + currency code), not an options list -- same as
+            // DateTime's own two-piece value.
+            [CustomFieldValueType.Currency] = false,
+            // Wave 3.3 Backend Task B: Duration, Time and Color are all
+            // plain single-column scalars, none of them owns an options
+            // list -- same as Number/Text/LongText.
+            [CustomFieldValueType.Duration] = false,
+            [CustomFieldValueType.Time] = false,
+            [CustomFieldValueType.Color] = false,
+            // Wave 4: FALSE for both, and load-bearing rather than incidental.
+            // A reference type genuinely does want a piece of definition-level
+            // configuration one day (WHICH entity type may this field point
+            // at), and CustomField.Options is the only definition-level
+            // free-text slot available -- so declaring true here is a real
+            // temptation, not a hypothetical one. It would be wrong: HasOptions
+            // is what SelectOptionsOwnership reads to decide a type is
+            // Select-SHAPED, which would then REQUIRE an Options string at
+            // definition time and route the stored value through Select's own
+            // FieldOption id resolution and the read side's option rendering. A
+            // target-type constraint is not an option list and must not be
+            // modelled as one. See EntityReferenceValueTypeHandler's own doc
+            // comment for what carries the target instead this wave.
+            [CustomFieldValueType.EntityReference] = false,
+            [CustomFieldValueType.UserReference] = false,
+            // Wave 3.4: false for all three, for the reason the two reference
+            // entries above give -- HasOptions is what SelectOptionsOwnership
+            // reads to decide a type is Select-SHAPED, so true would REQUIRE a
+            // definition-level Options string and route the stored value
+            // through Select's own FieldOption id resolution. File and Image
+            // carry a code-owned target allowlist plus an optional definition
+            // pin, neither of which is an option list; RichText carries prose.
+            // Ruling R8.4 kept LongText out of the options and validator
+            // families, and RichText stays out of both for the same reason.
+            [CustomFieldValueType.File] = false,
+            [CustomFieldValueType.Image] = false,
+            [CustomFieldValueType.RichText] = false,
+        };
+
+    /// <summary>
+    /// Wave 4 follow-up: which value types declare the
+    /// <see cref="IEntityTargetedValueTypeHandler"/> capability -- i.e. which may legally carry a
+    /// per-definition target entity type (<c>CustomField.ReferenceTargetEntityTypeKey</c>).
+    ///
+    /// <para>
+    /// Hand-authored ground truth, for the same reason <see cref="ExpectedHasOptions"/> is: the signal
+    /// this table checks (<c>ReferenceTargetOwnership.OwnsTargetEntityType</c>) derives its answer from
+    /// the handler declaring the interface, so comparing it to anything else derived the same way would
+    /// be true by construction. The value of the table is that adding a value type -- or, worse, adding
+    /// the interface to an existing handler -- has to be stated here deliberately.
+    /// </para>
+    ///
+    /// <para>
+    /// A false here is a real claim, not a default. It says the value path will never read a target key
+    /// for this type, so the definition gate must REFUSE one rather than store configuration nothing
+    /// enforces. Flipping one to true without giving that type's handler a real allowlist and a real
+    /// Validate check would be the silent version of that failure.
+    /// </para>
+    /// </summary>
+    private static readonly IReadOnlyDictionary<CustomFieldValueType, bool> ExpectedOwnsTargetEntityType =
+        new Dictionary<CustomFieldValueType, bool>
+        {
+            [CustomFieldValueType.Text] = false,
+            [CustomFieldValueType.Number] = false,
+            [CustomFieldValueType.Boolean] = false,
+            [CustomFieldValueType.Date] = false,
+            [CustomFieldValueType.Select] = false,
+            [CustomFieldValueType.LongText] = false,
+            [CustomFieldValueType.DateTime] = false,
+            [CustomFieldValueType.MultiSelect] = false,
+            [CustomFieldValueType.Email] = false,
+            [CustomFieldValueType.Url] = false,
+            [CustomFieldValueType.Phone] = false,
+            [CustomFieldValueType.Percent] = false,
+            [CustomFieldValueType.Rating] = false,
+            [CustomFieldValueType.Currency] = false,
+            [CustomFieldValueType.Duration] = false,
+            [CustomFieldValueType.Time] = false,
+            [CustomFieldValueType.Color] = false,
+            // The types that point at a record in another entity type, and therefore the only ones a
+            // definition may pin. UserReference inherits the capability from EntityReference rather
+            // than re-declaring it -- see its own doc comment.
+            [CustomFieldValueType.EntityReference] = true,
+            [CustomFieldValueType.UserReference] = true,
+            // Wave 3.4: TRUE for both media types, and INHERITED rather than chosen -- File and Image
+            // extend EntityReferenceValueTypeHandler, so they pick up IEntityTargetedValueTypeHandler
+            // whether or not anyone thought about it. That is exactly the "adding the interface to an
+            // existing handler" case this table's own doc comment warns about, so it is recorded here
+            // deliberately: an admin CAN pin a File field's target, and that is only harmless because
+            // NormalizeTargetEntityTypeKey runs the same single-key media.file allowlist Validate runs
+            // at value time. ReferenceTargetPinTests proves both halves. Flipping either of these to
+            // false would make the definition gate refuse the one key these types accept.
+            [CustomFieldValueType.File] = true,
+            [CustomFieldValueType.Image] = true,
+            // RichText points at nothing -- neither IEntityTargetedValueTypeHandler nor
+            // IReferenceValidatingValueTypeHandler. A target key on it would be configuration nothing
+            // on the value path ever reads.
+            [CustomFieldValueType.RichText] = false,
         };
 
     /// <summary>
@@ -277,6 +473,38 @@ public sealed class ValueTypeHandlerDescriptorTests
         var services = new ServiceCollection();
         services.AddSingleton(Substitute.For<ILocalizer>());
         services.AddSingleton<ILogger<TextValueTypeHandler>>(NullLogger<TextValueTypeHandler>.Instance);
+        // Wave 4: three more dependencies AddCustomFieldsApplication does not itself register, added
+        // for the same reason ILocalizer and ILogger<T> above are -- they belong to Core's own
+        // registration, and a real caller of this extension method has them already.
+        // EntityReferenceValueTypeHandler and UserReferenceValueTypeHandler are the first handlers to
+        // need anything beyond ILocalizer, so this is also the first time this method has had to grow
+        // for a handler's dependencies rather than only for its registration line. Substitutes, not
+        // fakes with behaviour: nothing in THIS file exercises a handler's logic, only its Descriptor
+        // and its presence in the container.
+        services.AddSingleton(Substitute.For<IEntityTypeRegistry>());
+        services.AddSingleton(Substitute.For<IIdEncryptionService>());
+        services.AddSingleton(Substitute.For<IEntityReadAuthorizer>());
+        // Wave 3.4: a fourth dependency AddCustomFieldsApplication does not register -- but NOT for the
+        // same reason as the three above. Those three belong to Core's own registration, so any host
+        // that got as far as calling this extension method has them. IMediaFileOwnershipReader belongs
+        // to a sibling BUSINESS module: its only registration in the whole solution is AddMediaModule
+        // (Media.Infrastructure/DependencyInjection.cs), so a caller of AddCustomFieldsApplication has
+        // it only when the Media module is loaded in the same process. This substitute therefore stands
+        // in for the Media module, not for a registration a real caller is guaranteed to have.
+        // FileValueTypeHandler and ImageValueTypeHandler are the only handlers that take it; without
+        // this line GetServices<IValueTypeHandler>() below throws while activating FileValueTypeHandler,
+        // so every test in this file fails at the shared container build rather than as one clean
+        // completeness-gate assertion.
+        //
+        // That is NOT the failure a Media-less production deployment would hit. Nothing under
+        // src/Host/API configures ValidateOnBuild/ValidateScopes, so such a deployment starts up fine
+        // and then 500s on the FIRST custom-field request -- and takes all 22 value types down with it,
+        // not just the two media ones, because ValueTypeHandlerRegistry is constructed from
+        // IEnumerable<IValueTypeHandler> and so cannot be built at all. What fails that deployment loud
+        // at startup instead is the CustomFields/Media composition guard in
+        // ModuleRegistration.RegisterModules (src/Host/API/Extensions/ModuleRegistration.cs); this test
+        // deliberately does not double as that guard, which is why the substitute is safe here.
+        services.AddSingleton(Substitute.For<IMediaFileOwnershipReader>());
         services.AddCustomFieldsApplication();
 
         var provider = services.BuildServiceProvider();
@@ -409,6 +637,37 @@ public sealed class ValueTypeHandlerDescriptorTests
         handler!.Descriptor.HasOptions.Should().Be(
             ExpectedHasOptions[type],
             $"{type}'s ValueTypeDescriptor.HasOptions must match this test's recorded expectation");
+    }
+
+    /// <summary>
+    /// Wave 4 follow-up: the same completeness-then-value shape as the two Descriptor tables above,
+    /// applied to the target-entity-type capability. Completeness is checked FIRST and independently, so
+    /// a new value type fails by NAMING itself rather than by silently inheriting whichever default an
+    /// exclusion formula would have computed -- the correction ruling R10 made after two identity-driven
+    /// invariants in this file would have failed outright the moment Wave 3.1 shipped.
+    ///
+    /// <para>
+    /// Read through <c>ReferenceTargetOwnership.OwnsTargetEntityType</c> against the REAL container's
+    /// registry, not by testing the handler instance for the interface directly: the helper is what
+    /// every call site actually uses, and routing through it also covers the registry lookup that a
+    /// missing DI registration would break.
+    /// </para>
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(AllValueTypes))]
+    public void OwnsTargetEntityType_ShouldMatchTheRecordedExpectation_ForEveryEnumMember(
+        CustomFieldValueType type)
+    {
+        ExpectedOwnsTargetEntityType.Should().ContainKey(
+            type,
+            $"CustomFieldValueType.{type} has no recorded target-entity-type expectation in this " +
+            "test's ExpectedOwnsTargetEntityType table -- add one (see that field's own doc comment) " +
+            "before this type can ship");
+
+        Registry.OwnsTargetEntityType(type).Should().Be(
+            ExpectedOwnsTargetEntityType[type],
+            $"{type}'s IEntityTargetedValueTypeHandler capability must match this test's recorded " +
+            "expectation");
     }
 
     /// <summary>

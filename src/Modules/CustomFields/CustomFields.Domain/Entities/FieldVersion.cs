@@ -12,9 +12,13 @@ namespace CustomFields.Domain.Entities;
 /// SCRIPE_Ultimate_Master_Blueprint.md Appendix A.12's FieldVersion contract
 /// and copies the "mutable parent + immutable versioned children, exactly
 /// one Published at a time" shape already proven in this codebase by
-/// Entitlements.Domain.Entities.TenantPlan / TenantPlanVersion. This wave
-/// (design spec §8, Step 1.1 Expand) creates this table only -- nothing
-/// reads or writes it yet.
+/// Entitlements.Domain.Entities.TenantPlan / TenantPlanVersion.
+///
+/// STATUS (corrected 2026-08-20): this table is LIVE. The original comment
+/// here said "nothing reads or writes it yet", which was true when the
+/// Expand migration shipped and has been stale since. Versions are created
+/// and read by the create/update handlers, the visibility-rule loader, the
+/// value save path and the schema export.
 /// </summary>
 public class FieldVersion : AuditableEntity<Guid>, ITenantAwareEntity
 {
@@ -27,6 +31,25 @@ public class FieldVersion : AuditableEntity<Guid>, ITenantAwareEntity
 
     /// <summary>1-based, immutable once this version is Published. Unique per FieldDefinitionId.</summary>
     public int VersionNumber { get; set; }
+
+    /// <summary>
+    /// Optional binding to a shared <see cref="OptionSetVersion"/> (P-4). Null = this version owns
+    /// its options outright, which is every version that exists today.
+    ///
+    /// <para>
+    /// Bound to a VERSION rather than to an OptionSet, deliberately: a shared set is edited
+    /// independently of every field using it, so a set-level reference would let a later edit
+    /// retroactively change what values already stored against the old item list mean. Publishing
+    /// set v2 leaves this pointing at v1 until an admin explicitly rebinds.
+    /// </para>
+    ///
+    /// <para>
+    /// A bare scalar with no navigation property, matching <see cref="FieldDefinition.FieldGroupId"/>
+    /// -- the house shape for a nullable same-module FK. (Contrast
+    /// <see cref="FieldDefinitionNavigation"/> above, which is a REQUIRED FK and so does carry one.)
+    /// </para>
+    /// </summary>
+    public Guid? OptionSetVersionId { get; set; }
 
     /// <summary>
     /// Reuses the existing CustomFieldValueType enum unchanged -- this wave

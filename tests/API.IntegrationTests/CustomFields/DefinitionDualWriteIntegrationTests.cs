@@ -4,6 +4,7 @@ using Core.Application.Localization;
 using Core.Infrastructure.Database;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Commands;
+using CustomFields.Application.VisibilityRules;
 using CustomFields.Application.Services;
 using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
@@ -15,6 +16,7 @@ using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using TestCommon.Authorization;
 
 namespace API.IntegrationTests.CustomFields;
 
@@ -47,7 +49,7 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
     public async Task Update_ShouldPropagateLabelPlaceholderSortOrderIsRequiredIsActive_ToARealFieldDefinitionAndFieldVersion()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = DefinitionEditor(tenantId);
 
         var fieldId = await CreateFieldAsync(
             tenantId, currentUser, "jersey_notes", "Jersey Notes", CustomFieldValueType.Text,
@@ -96,7 +98,7 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
     public async Task Update_ShouldReplaceRealFieldOptionRows_WhenEditingASelectFieldsOptions()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = DefinitionEditor(tenantId);
 
         var fieldId = await CreateFieldAsync(
             tenantId, currentUser, "size", "Size", CustomFieldValueType.Select, options: "Small\nMedium\nLarge");
@@ -160,7 +162,7 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
     public async Task Update_ShouldReactivateDeactivatedOptions_AcrossTwoSeparateHandleCallsAgainstTheSameRealDatabase()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = DefinitionEditor(tenantId);
 
         var fieldId = await CreateFieldAsync(
             tenantId, currentUser, "position", "Position", CustomFieldValueType.Select,
@@ -240,7 +242,7 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
     public async Task SweepOrphan_ShouldSoftDeleteFieldDefinitionTwin_ForARealSoftDeletedCustomFieldWithANonDeletedTwin()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = DefinitionEditor(tenantId);
 
         var fieldId = await CreateFieldAsync(
             tenantId, currentUser, "legacy_orphan", "Legacy Orphan", CustomFieldValueType.Text);
@@ -283,7 +285,7 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
     public async Task RepairSync_ShouldResyncARealStaleTwin_ToMatchTheLiveCustomFieldsCurrentState()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = new TestCurrentUser(tenantId);
+        var currentUser = DefinitionEditor(tenantId);
 
         var fieldId = await CreateFieldAsync(
             tenantId, currentUser, "role", "Role", CustomFieldValueType.Select, options: "Old1\nOld2");
@@ -393,14 +395,16 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
             new FakeIdEncryptionService(),
             new CustomFieldsUnitOfWork(context),
             new FakeEntityTypeRegistry(),
-            currentUser,
             new PassthroughLocalizer(),
             new FakeFeatureChecker(),
             new FieldDefinitionRepository(context),
             new FieldVersionRepository(context),
             new FieldOptionRepository(context),
             new FieldDefinitionBundleBuilder(registry),
-            registry);
+            registry,
+            new FieldGroupRepository(context),
+            new FakeFieldRestrictionQuery(),
+            new NonScopeIntegrationTestPolicy(currentUser));
     }
 
     private static UpdateCustomFieldCommandHandler BuildUpdateHandler(
@@ -415,7 +419,13 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
             new CustomFieldsUnitOfWork(context),
             currentUser,
             new PassthroughLocalizer(),
-            BuildValueTypeHandlerRegistry());
+            BuildValueTypeHandlerRegistry(),
+            new FieldGroupRepository(context),
+            new FakeEntityTypeRegistry(),
+            new FakeFieldRestrictionQuery(),
+            new FieldVisibilityRuleLoader(
+                new FieldVersionRepository(context), new FieldVisibilityRuleRepository(context)),
+            new NonScopeIntegrationTestPolicy(currentUser));
     }
 
     /// <summary>
@@ -484,6 +494,29 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
         return services.BuildServiceProvider().GetRequiredService<IServiceScopeFactory>();
     }
 
+    /// <summary>
+    /// The caller the definition-editing tests run as. Grants nothing: neither
+    /// CreateCustomFieldCommandHandler (IsGlobal is false in every command here) nor
+    /// UpdateCustomFieldCommandHandler performs a handler-level authorization check --
+    /// update is gated by the controller's <c>[PermissionRequired("custom-fields.update")]</c>
+    /// attribute instead, which no handler-level test can exercise.
+    /// </summary>
+    private static FakeCurrentUser DefinitionEditor(Guid? tenantId) =>
+        FakeCurrentUser.Authenticated()
+            .WithUsername("definition-dual-write-integration-test")
+            .ForTenant(tenantId);
+
+    /// <summary>
+    /// The elevated caller the sweep and repair tests run as. Both
+    /// SweepOrphanedFieldDefinitionTwinsCommandHandler and
+    /// RepairFieldDefinitionTwinsCommandHandler refuse a non-Super-Admin outright, so the
+    /// Super Admin role is granted here and nowhere else in this file.
+    /// </summary>
+    private static FakeCurrentUser PlatformMaintenanceUser(Guid? tenantId) =>
+        FakeCurrentUser.SuperAdmin()
+            .WithUsername("definition-dual-write-integration-test")
+            .ForTenant(tenantId);
+
     private PostgreSqlCustomFieldsDbContext CreateCustomFieldsContext(Guid? tenantId)
     {
         var options = new DbContextOptionsBuilder<PostgreSqlCustomFieldsDbContext>()
@@ -493,7 +526,7 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
         return new PostgreSqlCustomFieldsDbContext(
             options,
             new DatabaseOptions { Provider = "PostgreSql", ConnectionString = Factory.ConnectionString },
-            new TestCurrentUser(tenantId));
+            DefinitionEditor(tenantId));
     }
 
     // ------------------------------------------------------------------
@@ -501,32 +534,6 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
     // DualWriteIntegrationTests/ReadCutoverIntegrationTests in this
     // directory) for every abstraction the handlers under test depend on.
     // ------------------------------------------------------------------
-
-    private sealed class TestCurrentUser(Guid? tenantId = null) : ICurrentUser
-    {
-        public Guid? Id { get; } = Guid.Parse("66666666-6666-6666-6666-666666666666");
-        public string? Username => "definition-dual-write-integration-test";
-        public bool IsAuthenticated => true;
-        public bool IsAdmin => true;
-        public bool IsSuperAdmin => true;
-        public bool IsSystemProtectedAdmin => false;
-        public Guid? TenantId => tenantId;
-        public Guid? ClaimTenantId => tenantId;
-        public string? TenantHierarchyPath => null;
-        public bool IncludeChildTenants => false;
-        public Guid? ContextTenantId => null;
-        public IEnumerable<string> Roles => Array.Empty<string>();
-        public IEnumerable<string> Permissions => Array.Empty<string>();
-        public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } = new Dictionary<string, List<string>>();
-        public IReadOnlyDictionary<string, string> PermissionScopes { get; } = new Dictionary<string, string>();
-        public string? IpAddress => null;
-        public string? UserAgent => null;
-        public bool HasPermission(string permission) => true;
-        public bool HasPermissionForTenant(string permission, Guid? targetTenantId) => true;
-        public bool CanAccessTenant(Guid? targetTenantId) => true;
-        public bool HasRole(string role) => false;
-        public string? GetClaim(string claimType) => null;
-    }
 
     private sealed class PassthroughLocalizer : ILocalizer
     {
@@ -578,6 +585,18 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
         public EntityTypeItem? Get(string key) => key == PartyPerson.Key ? PartyPerson : null;
 
         public IReadOnlyList<EntityTypeItem> GetAll() => new[] { PartyPerson };
+    }
+
+    private sealed class FakeFieldRestrictionQuery : IFieldRestrictionQuery
+    {
+        // Always empty: none of the tests in this file exercise Tier 1 ruling R6's
+        // required-vs-restricted guard (CreateCustomFieldCommandHandler /
+        // UpdateCustomFieldCommandHandler), including the cases here that DO
+        // construct a command with IsRequired: true -- those must keep succeeding,
+        // which "nothing is restricted anywhere" is the correct default for.
+        public Task<IReadOnlySet<string>> GetFieldsRestrictedByAnyoneAsync(
+            string permissionResource, CancellationToken ct) =>
+            Task.FromResult<IReadOnlySet<string>>(new HashSet<string>());
     }
 
     /// <summary>Unlimited for every tenant/feature -- matches the unit tests' own

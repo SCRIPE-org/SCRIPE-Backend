@@ -1,5 +1,6 @@
 using Core.Application.Common;
 using AstraFlow.Mapper;
+using CustomFields.Application.Abstractions;
 using CustomFields.Application.Queries;
 using CustomFields.Application.DTOs;
 using CustomFields.Domain.Enums;
@@ -13,11 +14,12 @@ public sealed class GetCustomFieldsQueryHandlerTests
 {
     private readonly ICustomFieldRepository _repository = Substitute.For<ICustomFieldRepository>();
     private readonly IMapper _mapper = Substitute.For<IMapper>();
+    private readonly ICustomFieldScopePolicy _scopePolicy = Substitute.For<ICustomFieldScopePolicy>();
     private readonly GetCustomFieldsQueryHandler _handler;
 
     public GetCustomFieldsQueryHandlerTests()
     {
-        _handler = new GetCustomFieldsQueryHandler(_repository, _mapper);
+        _handler = new GetCustomFieldsQueryHandler(_repository, _mapper, _scopePolicy);
     }
 
     [Fact]
@@ -41,6 +43,10 @@ public sealed class GetCustomFieldsQueryHandlerTests
             new("id2", "party.person", "k2", "L2", null, CustomFieldValueType.Text, false, 0, true, DateTime.UtcNow, false),
         };
         _mapper.Map<List<CustomFieldListResponse>>(items).Returns(mappedResponses);
+        _scopePolicy.ResolveExistingScope(globalEntity).Returns(new CustomFieldScopeDecision(
+            CustomFieldScope.Global, null, true, false, false));
+        _scopePolicy.ResolveExistingScope(tenantEntity).Returns(new CustomFieldScopeDecision(
+            CustomFieldScope.Tenant, tenantEntity.TenantId, false, false, false));
 
         var result = await _handler.Handle(query, CancellationToken.None);
 

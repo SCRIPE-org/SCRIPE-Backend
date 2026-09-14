@@ -76,8 +76,17 @@ public sealed class SyncAdminRolesCommandHandler : IRequestHandler<SyncAdminRole
         // roles (including wiping them entirely via an empty assignment list). Mirrors
         // TransferAdminCommandHandler's "Security: Prevent accessing admins from other tenants"
         // check. See SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-7.
-        if (_currentUser.TenantId.HasValue && admin.TenantId != _currentUser.TenantId)
+        if (_currentUser.TenantId.HasValue)
+        {
+            if (admin.TenantId != _currentUser.TenantId)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+            }
+        }
+        else if (!_currentUser.IsSystemProtectedAdmin)
+        {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+        }
 
         // 3. Decrypt and validate all incoming RoleIds
         var requestedAssignments =

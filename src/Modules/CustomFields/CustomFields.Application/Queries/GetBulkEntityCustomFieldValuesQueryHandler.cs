@@ -7,6 +7,7 @@ using CustomFields.Application.Abstractions;
 using CustomFields.Application.DTOs;
 using CustomFields.Application.Helpers;
 using CustomFields.Application.ValueTypes;
+using CustomFields.Application.VisibilityRules;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
@@ -23,7 +24,7 @@ namespace CustomFields.Application.Queries;
 /// (fanning out concurrently over one scoped DbContext previously threw
 /// InvalidOperationException on any page with 2+ rows).
 /// </summary>
-public sealed class GetBulkEntityCustomFieldValuesQueryHandler
+public sealed partial class GetBulkEntityCustomFieldValuesQueryHandler
     : IRequestHandler<GetBulkEntityCustomFieldValuesQuery, Result<BulkEntityCustomFieldValuesResponse>>
 {
     // Mirrors the pagination page-size cap used elsewhere in this codebase
@@ -43,6 +44,9 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandler
     private readonly IOptions<CustomFieldsCutoverOptions> _cutoverOptions;
     private readonly IEnumerable<IModuleFeatureProvider> _featureProviders;
     private readonly IValueTypeHandlerRegistry _registry;
+    private readonly ICustomFieldRestrictionResolver _restrictions;
+    private readonly IFieldVisibilityRuleLoader _visibilityRules;
+    private readonly IFieldVisibilityEvaluator _visibility;
 
     public GetBulkEntityCustomFieldValuesQueryHandler(
         ICustomFieldRepository definitions,
@@ -56,7 +60,10 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandler
         IFeatureChecker featureChecker,
         IOptions<CustomFieldsCutoverOptions> cutoverOptions,
         IEnumerable<IModuleFeatureProvider> featureProviders,
-        IValueTypeHandlerRegistry registry)
+        IValueTypeHandlerRegistry registry,
+        ICustomFieldRestrictionResolver restrictions,
+        IFieldVisibilityRuleLoader visibilityRules,
+        IFieldVisibilityEvaluator visibility)
     {
         _definitions = definitions;
         _values = values;
@@ -70,6 +77,9 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandler
         _cutoverOptions = cutoverOptions;
         _featureProviders = featureProviders;
         _registry = registry;
+        _restrictions = restrictions;
+        _visibilityRules = visibilityRules;
+        _visibility = visibility;
     }
 
     /// <summary>
@@ -109,7 +119,32 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandler
                 _l["customFields.values.tooManyOwnerIds", new { max = MaxOwnerIds }]);
         }
 
-        var definitions = await _definitions.GetActiveByEntityTypeAsync(request.EntityTypeKey, ct);
+        var allDefinitions = await _definitions.GetActiveByEntityTypeAsync(request.EntityTypeKey, ct);
+
+        // ── Tier 1 field-level security, read side (pre-plan rulings R1, R2, R3) ──
+        //
+        // A restricted definition is OMITTED here, once, and every use below therefore
+        // sees only the visible set: the `Columns` header list, both per-owner value
+        // loops, and the empty short-circuit. Filtering in one place rather than at each
+        // use is the point -- a column present whose key is missing from the value map
+        // (or the reverse) is exactly the drift that produces a blank column an operator
+        // cannot explain.
+        //
+        // Omitted, not nulled: this mirrors what the shipped mechanism does for a
+        // screen's static fields (the column disappears), and a labelled column of
+        // blanks would both announce the field's existence and be indistinguishable
+        // from "no value set". The caller cannot tell a restricted field from one that
+        // does not exist, which is the correct trade and the existing behaviour.
+        //
+        // This shape is also addressable by the response middleware, since the field key
+        // IS a JSON property name here -- but the form-shaped sibling query is not, so
+        // enforcement lives in the handlers for both. See ICustomFieldRestrictionResolver.
+        var restrictedKeys = _restrictions.GetRestrictedKeys(entityType.PermissionResource);
+        IReadOnlyList<CustomField> definitions =
+            restrictedKeys.Count == 0
+                ? allDefinitions
+                : allDefinitions.Where(d => !restrictedKeys.Contains(d.Key)).ToList();
+
         if (request.OwnerIds.Count == 0 || definitions.Count == 0)
         {
             // No columns to show, or nothing to show them for -- skip the
@@ -201,66 +236,26 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandler
             }
         }
 
-        var response = new Dictionary<string, IReadOnlyDictionary<string, object?>>();
-        foreach (var ownerId in verifiedIds)
-        {
-            var rawId = idsByGuid[ownerId];
-            var byKey = new Dictionary<string, object?>();
+        // -- Wave 5 row 5.3: visibility rules, read side, PER RECORD (ruling R10) ----------------
+        //
+        // Loaded ONCE, outside the owner loop: rules are configuration and do not vary per record --
+        // only their OUTCOME does. Evaluation itself is CPU-only, so per-record cost is a comparison
+        // per rule, not a query.
+        //
+        // The restriction-FILTERED definition set, for the same reason as the single-owner handler: a
+        // rule whose operand the caller cannot read is refused at configuration time (ruling R7), so
+        // filtering cannot change an outcome, while using the unfiltered set would turn the presence
+        // of a dependent field into an oracle for a restricted operand's value.
+        var ruleInputs = await _visibilityRules.LoadAsync(definitions, null, ct);
 
-            if (useCutover)
-            {
-                var fieldMap = entityValuesByOwner.GetValueOrDefault(ownerId)
-                    ?? new Dictionary<Guid, EntityFieldValue>();
-                foreach (var definition in definitions)
-                {
-                    byKey[definition.Key] = ToScalar(definition, fieldMap.GetValueOrDefault(definition.Id));
-                }
-            }
-            else
-            {
-                var fieldMap = valuesByOwner.GetValueOrDefault(ownerId)
-                    ?? new Dictionary<Guid, CustomFieldValue>();
-                foreach (var definition in definitions)
-                {
-                    byKey[definition.Key] = ToScalar(definition, fieldMap.GetValueOrDefault(definition.Id));
-                }
-            }
-
-            response[rawId] = byKey;
-        }
-
-        return new BulkEntityCustomFieldValuesResponse(definitions.Select(ToColumn).ToList(), response);
+        return BuildResponseMatrix(
+            definitions,
+            verifiedIds,
+            idsByGuid,
+            useCutover,
+            entityValuesByOwner,
+            valuesByOwner,
+            ruleInputs);
     }
-
-    // Wave 2 Step 2.1 Task 9: registry-driven Options-ownership check
-    // (SelectOptionsOwnership.OwnsOptions), replacing the hardcoded
-    // `== CustomFieldValueType.Select` this gate used to compare directly.
-    private CustomFieldColumnResponse ToColumn(CustomField definition) => new(
-        _idEncryption.Encrypt(definition.Id),
-        definition.Key,
-        definition.LabelEn,
-        definition.LabelAr,
-        definition.ValueType,
-        _registry.OwnsOptions(definition.ValueType)
-            ? CustomFieldOptionsParser.ParseOptions(definition.Options)
-            : null,
-        definition.SortOrder);
-
-    // TryGet (not Get): the response for this whole batch (up to MaxOwnerIds = 100
-    // owners) is only returned after the full nested owner/definition loop above
-    // completes. ValueType lives on the shared field definition, so Get() throwing
-    // InvalidOperationException on one corrupt/out-of-range persisted ValueType would
-    // discard every unrelated owner's data in the batch, not just the one field --
-    // strictly worse than the single-owner handler's equivalent case (task-8 review
-    // Item 1). Falling back to null instead reproduces CustomFieldScalarExtractor's
-    // deleted `_ => null` default arm exactly for that one field/owner cell.
-    private object? ToScalar(CustomField definition, CustomFieldValue? value) =>
-        value is not null && _registry.TryGet(definition.ValueType, out var handler) && handler is not null
-            ? handler.Project(value.ToReader())
-            : null;
-
-    private object? ToScalar(CustomField definition, EntityFieldValue? value) =>
-        value is not null && _registry.TryGet(definition.ValueType, out var handler) && handler is not null
-            ? handler.Project(value.ToReader())
-            : null;
 }
+

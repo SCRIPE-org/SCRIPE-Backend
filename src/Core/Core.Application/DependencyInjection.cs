@@ -67,10 +67,13 @@ public static class ApplicationServiceExtensions
                 // 3. FeatureCheck — edition/quota gate before business logic
                 builder.AddOpenBehavior(typeof(FeatureCheckBehavior<,>));
 
-                // 4. WebhookDispatch — fire-after-success dispatch on writes
+                // 4. FieldRestriction — gate against writing a field the caller cannot read, before any mutation
+                builder.AddOpenBehavior(typeof(FieldRestrictionEnforcementBehavior<,>));
+
+                // 5. WebhookDispatch — fire-after-success dispatch on writes
                 builder.AddOpenBehavior(typeof(WebhookDispatchBehavior<,>));
 
-                // 5. Caching     — innermost: cache hit bypasses handler entirely
+                // 6. Caching     — innermost: cache hit bypasses handler entirely
                 builder.AddOpenBehavior(typeof(CachingBehavior<,>));
 
                 // ── Pre-Processors (registered on IServiceCollection directly for open generic) ─
@@ -230,6 +233,21 @@ public static class ApplicationServiceExtensions
         // module's IEntityExistenceChecker needs a live per-request DbContext.
         // Modules self-register their checker(s) via AddScoped<IEntityExistenceChecker, ...>().
         services.AddScoped<IEntityExistenceRegistry, EntityExistenceRegistry>();
+
+        // ── Entity-Lookup Registry (one page of another module's rows, for a picker) ──
+        // Scoped for the same reason as the existence registry above: each module's
+        // IEntityLookupProvider reads through its own per-request DbContext. Unlike that
+        // registry this one DENIES rather than returning an empty page when a key is
+        // unregistered, unprovided, or unpermitted -- an empty picker is a false statement.
+        // Modules self-register via AddScoped<IEntityLookupProvider, ...>().
+        services.AddScoped<IEntityLookupRegistry, EntityLookupRegistry>();
+
+        // ── Entity read authorization (may this caller read THIS row?) ─────────
+        // The single-record companion to the lookup registry above. Composes the
+        // type registry, the caller's permissions and the existence registry, so
+        // a module holding a reference to another module's record can enforce that
+        // record's own read rules without depending on the owning module.
+        services.AddScoped<IEntityReadAuthorizer, EntityReadAuthorizer>();
 
         // ── Domain Event Publisher ─────────────────────────────────────────────
         services.AddScoped<Events.IDomainEventPublisher, Events.ScripeDomainEventPublisher>();

@@ -3,7 +3,7 @@ using Core.Domain.Events;
 namespace Identity.Domain.Events;
 
 /// <summary>
-/// Wave 2A-02: Identity Context Extensions — domain events for tenant-context switching,
+/// Identity context domain events for tenant-context switching,
 /// scoped access grants, and device registration.
 /// </summary>
 

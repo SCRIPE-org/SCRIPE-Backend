@@ -30,6 +30,33 @@ public sealed class EntityFieldValueConfiguration : IEntityTypeConfiguration<Ent
         // instead of VARCHAR2. Do not add a length here without re-reading R8 first.
         builder.Property(v => v.ValueLongText);
 
+        // Wave 3.3 Backend Task A (ruling R2): ISO 4217 alpha-3 codes are always exactly
+        // three letters -- tighter than ValueTimeZoneId's 100 above. HasMaxLength(3) is what
+        // routes this through DatabaseConventions.cs's Oracle string branch as VARCHAR2(3),
+        // not CLOB (same mechanism ValueTimeZoneId's comment above already documents).
+        builder.Property(v => v.ValueCurrencyCode).HasMaxLength(3);
+
+        // Wave 4: the EntityReference/UserReference target pair. HasMaxLength(100) on the key
+        // matches EntityTypeKey's own width above exactly -- an entity-type key is the same kind of
+        // string whichever column it sits in -- and it is what routes this through
+        // DatabaseConventions.cs's Oracle string branch as VARCHAR2(100) rather than CLOB (the same
+        // mechanism ValueTimeZoneId's comment above documents). The id needs no configuration: a
+        // nullable Guid maps cleanly on all three providers with no precision/length decision to
+        // make. Deliberately NO foreign key on either column: the target lives in another module's
+        // DbContext, and a cross-module FK is forbidden by this codebase's architecture (the same
+        // reason OwnerEntityId has none).
+        builder.Property(v => v.ValueTargetEntityTypeKey).HasMaxLength(100);
+
+        // Indexed as a PAIR, not individually, and non-unique. This is the "what still points at
+        // this record" query -- the one EntityReferenceCleanupService runs (via
+        // EntityDeletedEventHandler) to find and clear dangling references when a target row is
+        // deleted (see EntityReferenceValueTypeHandler's own doc comment for the full mechanism). A
+        // single-column index on the key alone would be near-useless (a handful of distinct values
+        // across the whole table); the id alone cannot be looked up without its type, because two
+        // modules may legally mint the same Guid. Column order puts the key first so the index also
+        // serves "every reference to anything of this type".
+        builder.HasIndex(v => new { v.ValueTargetEntityTypeKey, v.ValueTargetEntityId });
+
         builder.Property(v => v.ConcurrencyStamp).IsConcurrencyToken();
 
         // NoAction, not Restrict: EntityFieldValues already has a cascade path to

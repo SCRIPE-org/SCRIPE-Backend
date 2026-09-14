@@ -22,15 +22,9 @@ namespace ResourceSchedulingBooking.Infrastructure.BackgroundJobs;
 /// retries the acquire-side CAS. The next scheduled run re-reads fresh and either finds nothing left
 /// to do or tries again cleanly.
 ///
-/// R-04 (SCRIPE_Wave_2B_Risk_Dependency_and_Carryover_Register.md — "Background jobs silently lose
-/// tenant context", P0-class, explicitly names this job as exposed): this job runs in a DI scope
-/// with no HttpContext, so <c>ICurrentUser.TenantId</c> is always null and the ordinary
-/// ambient-filtered repository accessors would silently collapse to "TenantId == null", never
-/// seeing any real tenant's holds (the exact prior-damage pattern behind
-/// SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-4 / <c>WebhookRetryJob</c>, and historically
-/// <c>PluginDataCleanupJob</c>/<c>PayoutBatchJob</c>). Every read/write here therefore goes through
-/// an explicit <c>IgnoreFilters</c>-suffixed repository method, and tenants are discovered and
-/// looped explicitly rather than processed via one ambient-filtered sweep.
+/// Multi-tenant execution: this background job runs in a background scope with no ambient HttpContext.
+/// Every read/write here therefore explicitly handles tenant discovery and iteration via
+/// repository query methods that safely bypass ambient tenant filters to process all tenant holds.
 ///
 /// Reservation-level transition: <see cref="ReservationStatus.Expired"/>'s own doc comment records
 /// "T08 (future). Set by the hold-expiry background job under a CAS/status guard" — so this job

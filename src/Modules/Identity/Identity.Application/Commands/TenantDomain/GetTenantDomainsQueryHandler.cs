@@ -54,9 +54,19 @@ public sealed class GetTenantDomainsQueryHandler
         // filtered only by the requested tenantId — without this explicit check, any admin holding
         // the ordinary tenants.view permission could read ANY OTHER tenant's domain list, including
         // VerificationToken (the DNS-ownership-proof secret), by changing the route id. Same class
-        // as the already-fixed AddTenantDomainCommandHandler (NEW-P0-11).
-        if (_currentUser.TenantId.HasValue && tenantId != _currentUser.TenantId)
+        // as AddTenantDomainCommandHandler's guard (NEW-P0-11) — and the same null-TenantId gap: a
+        // null claim isn't "trusted", it's an ordinary global role that never cleared
+        // IsSystemProtectedAdmin, so that caller must clear the same bar instead of skipping the
+        // check entirely.
+        if (_currentUser.TenantId.HasValue)
+        {
+            if (tenantId != _currentUser.TenantId)
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+        }
+        else if (!_currentUser.IsSystemProtectedAdmin)
+        {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+        }
 
         var domains = await _domainRepo.GetByTenantIdAsync(tenantId, ct);
 

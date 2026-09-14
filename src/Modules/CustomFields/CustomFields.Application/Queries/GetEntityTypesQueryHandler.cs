@@ -28,7 +28,11 @@ public sealed class GetEntityTypesQueryHandler
                 t.OwningModule,
                 t.DisplayNameEn,
                 t.DisplayNameAr,
-                t.HasFrontendScreen))
+                t.HasFrontendScreen,
+                // The registry has carried this since it was introduced; this projection
+                // simply dropped it, which is what left the frontend with no way to map a
+                // permission resource to its entity types. See the DTO's own remarks.
+                t.PermissionResource))
             .ToList();
 
         return Task.FromResult(Result<IReadOnlyList<EntityTypeResponse>>.Success(items));

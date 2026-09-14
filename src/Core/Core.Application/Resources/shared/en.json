@@ -1,374 +1,384 @@
 {
-      "validation": {
-            "required": "{field} is required",
-            "maxLength": "{field} must not exceed {max} characters",
-            "minLength": "{field} must be at least {min} characters",
-            "range": "{field} must be between {min} and {max}",
-            "email": "Invalid email format",
-            "unique": "{field} already exists",
-            "invalidFormat": "{field} format is invalid",
-            "greaterThan": "{field} must be greater than {value}",
-            "lessThan": "{field} must be less than {value}",
-            "exactLength": "{field} must be exactly {length} characters",
-            "notEqual": "{field} must not be the same as {other}",
-            "mustMatch": "{field} must match {other}",
-            "invalidValue": "Invalid value for {field}",
-            "listEmpty": "At least one {field} must be provided",
-            "alphanumericUnderscore": "{field} can only contain letters, numbers, and underscores",
-            "alphanumericDashUnderscore": "{field} can only contain letters, numbers, underscores, and dashes",
-            "lettersAndUnderscoresOnly": "{field} must be letters and underscores only",
-            "requireUppercase": "Must contain at least one uppercase letter",
-            "requireLowercase": "Must contain at least one lowercase letter",
-            "requireNumber": "Must contain at least one number",
-            "atLeastOneRole": "At least one role must be assigned",
-            "atLeastOneRoleOrGroup": "Every administrator must be assigned at least one role or user group.",
-            "positiveNumber": "{field} must be a positive number",
-            "freePlanMustHaveZeroPrice": "Free plan must have a price of zero",
-            "invalidEnum": "Invalid value for {field}",
-            "futureDate": "{field} must be a future date"
-      },
-      "entity": {
-            "notFound": "{entity} not found",
-            "invalidId": "Invalid {entity} ID",
-            "alreadyExists": "{entity} already exists",
-            "deleteFailed": "Failed to delete {entity}",
-            "createSuccess": "{entity} created successfully",
-            "updateSuccess": "{entity} updated successfully",
-            "deleteSuccess": "{entity} deleted successfully",
-            "cannotDelete": "Cannot delete {entity} because it is in use",
-            "accessDenied": "You do not have access to this {entity}",
-            "unknownType": "Unknown entity type: {type}"
-      },
-      "auth": {
-            "invalidCredentials": "Invalid username or password",
-            "accountLocked": "Account is locked due to multiple failed login attempts. Please try again after {minutes} minutes",
-            "accountDeactivated": "Account is deactivated",
-            "accountNotActivated": "Your account has not been activated yet. Please check your email for the setup link or contact your administrator",
-            "platformAdministration": "Platform Administration",
-            "unauthorized": "You do not have permission to access this resource",
-            "notAuthenticated": "Authentication is required to access this resource",
-            "tokenExpired": "Your session has expired. Please login again",
-            "invalidRefreshToken": "Invalid or expired refresh token. Please login again",
-            "forbidden": "Access to this resource is forbidden",
-            "loginSuccess": "Login successful",
-            "logoutSuccess": "Logout successful",
-            "tokenRefreshed": "Token refreshed successfully",
-            "setupEmailResent": "Account setup email has been resent. Please check your inbox",
-            "tenantSuspended": "Your organization's subscription has been suspended. Please contact your service provider",
-            "tenantCanceled": "Your organization's subscription has been canceled. A new subscription is required to access the system",
-            "tenantDeactivated": "Your organization has been deactivated. Please contact your service provider for assistance"
-      },
-      "password": {
-            "minLength": "Password must be at least {min} characters",
-            "maxLength": "Password must not exceed {max} characters",
-            "uppercase": "Password must contain at least one uppercase letter",
-            "lowercase": "Password must contain at least one lowercase letter",
-            "digit": "Password must contain at least one number",
-            "special": "Password must contain at least one special character",
-            "incorrect": "Current password is incorrect",
-            "changed": "Password changed successfully",
-            "tooCommon": "This password is too common. Please choose a stronger password",
-            "sameAsCurrent": "New password must be different from current password"
-      },
-      "quota": {
-            "exceeded": "{resource} quota limit reached ({current}/{max}). Contact your administrator to increase the limit",
-            "nearLimit": "{resource} is approaching its limit ({current}/{max})",
-            "unlimited": "{resource} has no quota limit",
-            "maxHierarchyDepth": "Maximum tenant hierarchy depth reached (current level: {current}, max allowed: {max}). Contact your administrator to increase the limit",
-            "maxRetailEditions": "Maximum number of retail editions reached ({current}/{max}). Delete unused editions or upgrade your plan"
-      },
-      "feature": {
-            "notAvailable": "This feature is not available for your current plan. Please upgrade your edition to access this feature",
-            "upgradeRequired": "Feature '{feature}' requires a plan upgrade. Contact your administrator",
-            "bulkNotAvailable": "Bulk operations are not available for your current plan",
-            "retailEditionsDisabled": "Creating retail editions is not available for your current plan. Please upgrade to an edition that supports retailer features"
-      },
-      "edition": {
-            "exceedsCreatorLimits": "The retail edition features exceed your own subscription limits. A retail edition cannot grant capabilities beyond what your current plan allows"
-      },
-      "tenant": {
-            "accessDenied": "You do not have access to this tenant",
-            "noSettings": "Tenant settings not found. Please configure your tenant",
-            "invalidContext": "Cannot switch to the specified tenant context",
-            "created": "Tenant created successfully",
-            "updated": "Tenant settings updated successfully",
-            "suspended": "This tenant has been suspended. Contact your administrator",
-            "noSettingsForSystem": "System administrators do not have tenant settings",
-            "noTenantSettingsForSysAdmin": "System administrators do not have tenant settings. Please select a specific tenant",
-            "noSettingsForSystemUseManagement": "System administrators do not have tenant settings. Use the tenant management page to configure specific tenant settings",
-            "cannotDeleteWithChildren": "Cannot delete a tenant that has child tenants. Delete children first",
-            "permissionModifyDenied": "You don't have permission to modify this tenant",
-            "cannotDeleteWithDescendants": "Cannot delete tenant with {count} descendant(s). Set CascadeChildren=true to delete the entire hierarchy",
-            "cascadeDeletePermissionRequired": "You do not have permission to cascade delete tenant hierarchies",
-            "logoUploadFailed": "Failed to upload tenant logo",
-            "settingsVersionConflict": "Expected version {expected} but current is {current}. Another admin may have published changes",
-            "noDraftToPublish": "No draft changes to publish",
-            "versionNotFound": "No audit log entry found for version {version}",
-            "auditLogTenantScoped": "Audit log is tenant-scoped",
-            "safeModeToggled": "Safe mode {status} for tenant"
-      },
-      "file": {
-            "typeNotAllowed": "File type '{extension}' is not allowed. Allowed types: {allowed}",
-            "tooLarge": "File size ({size}) exceeds the maximum allowed size ({max})",
-            "uploadFailed": "File upload failed. Please try again",
-            "uploadSuccess": "File uploaded successfully",
-            "notFound": "File not found",
-            "deleted": "File deleted successfully",
-            "contentMismatch": "File content does not match the declared type '.{extension}'. The file may be corrupted or invalid",
-            "pathTraversal": "Invalid file name. Access outside the designated directory is not allowed"
-      },
-      "security": {
-            "pathTraversal": "Access denied: the requested path is not allowed",
-            "webhookUrlBlocked": "Webhook URL blocked: private or internal network addresses are not allowed",
-            "requestBlocked": "This request has been blocked for security reasons"
-      },
-      "common": {
-            "operationSuccess": "Operation completed successfully",
-            "internalError": "An internal error occurred. Please try again later",
-            "loading": "Loading...",
-            "save": "Save",
-            "cancel": "Cancel",
-            "delete": "Delete",
-            "edit": "Edit",
-            "create": "Create",
-            "search": "Search",
-            "noResults": "No results found",
-            "confirmDelete": "Are you sure you want to delete this {entity}?",
-            "yes": "Yes",
-            "no": "No",
-            "back": "Back",
-            "next": "Next",
-            "submit": "Submit",
-            "reset": "Reset",
-            "close": "Close",
-            "actions": "Actions",
-            "status": "Status",
-            "details": "Details",
-            "all": "All",
-            "active": "Active",
-            "inactive": "Inactive",
-            "enabled": "Enabled",
-            "disabled": "Disabled",
-            "blocked": "Blocked",
-            "unblocked": "Unblocked"
-      },
-      "entities": {
-            "admin": "Admin",
-            "role": "Role",
-            "tenant": "Tenant",
-            "subTenant": "Sub-tenant",
-            "session": "Session",
-            "user": "User",
-            "permission": "Permission",
-            "menu": "Menu",
-            "menuItem": "Menu Item",
-            "menuOverride": "Menu Override",
-            "auditLog": "Audit Log",
-            "setting": "Setting",
-            "notification": "Notification",
-            "userGroup": "User Group",
-            "identityProvider": "Identity Provider",
-            "oauthApplication": "OAuth Application",
-            "subscription": "Subscription",
-            "domain": "Domain"
-      },
-      "fields": {
-            "username": "Username",
-            "password": "Password",
-            "email": "Email",
-            "firstName": "First Name",
-            "lastName": "Last Name",
-            "fullName": "Full Name",
-            "phone": "Phone Number",
-            "address": "Address",
-            "name": "Name",
-            "nameEn": "English Name",
-            "nameAr": "Arabic Name",
-            "displayName": "Display Name",
-            "description": "Description",
-            "title": "Title",
-            "code": "Code",
-            "type": "Type",
-            "status": "Status",
-            "createdAt": "Created At",
-            "updatedAt": "Updated At",
-            "image": "Image",
-            "logo": "Logo",
-            "icon": "Icon",
-            "url": "URL",
-            "order": "Order",
-            "parentId": "Parent",
-            "isActive": "Active",
-            "isBlocked": "Blocked",
-            "tenantName": "Tenant Name",
-            "tenantCode": "Tenant Code",
-            "recipientEmail": "Recipient Email",
-            "recipientType": "Recipient Type",
-            "subject": "Subject",
-            "body": "Body",
-            "tenantId": "Tenant ID",
-            "price": "Price",
-            "currency": "Currency",
-            "billingCycle": "Billing Cycle",
-            "maxUsers": "Max Users",
-            "trialDays": "Trial Days",
-            "editionId": "Edition ID",
-            "subscriptionType": "Subscription Type",
-            "expiryBehavior": "Expiry Behavior",
-            "promoCode": "Promo Code",
-            "endDate": "End Date",
-            "subscriptionId": "Subscription ID",
-            "reason": "Reason"
-      },
-      "plural": {
-            "items": {
-                  "one": "{count} item",
-                  "other": "{count} items"
-            },
-            "results": {
-                  "one": "{count} result found",
-                  "other": "{count} results found"
-            },
-            "records": {
-                  "one": "{count} record",
-                  "other": "{count} records"
-            },
-            "users": {
-                  "one": "{count} user",
-                  "other": "{count} users"
-            }
-      },
-      "system": {
-            "internalError": "An unexpected error occurred. Please contact support if the problem persists",
-            "serviceUnavailable": "Service is temporarily unavailable. Please try again later",
-            "maintenanceMode": "System is under maintenance. Please check back later",
-            "rateLimitExceeded": "Too many requests. Please wait before trying again"
-      },
-      "twoFactor": {
-            "notEnabled": "Two-factor authentication is not enabled",
-            "alreadyEnabled": "2FA is already enabled for this account",
-            "invalidCode": "Invalid 2FA code. Please try again",
-            "setupRequired": "2FA setup has not been initiated. Call Enable2FA first",
-            "notInitiated": "2FA setup has not been initiated",
-            "codeRequired": "Two-factor authentication code is required",
-            "codeAlreadyUsed": "2FA code already used. Please wait for a new code"
-      },
-      "session": {
-            "alreadyRevoked": "Session already revoked",
-            "invalidToken": "Invalid or expired refresh token",
-            "revoked": "Token has been revoked",
-            "expired": "Token has expired"
-      },
-      "otp": {
-            "invalidOrExpired": "Invalid or expired verification code"
-      },
-      "verification": {
-            "emailAlreadyVerified": "Email is already verified",
-            "phoneAlreadyVerified": "Phone is already verified"
-      },
-      "role": {
-            "cannotDeleteSystem": "Cannot delete system roles",
-            "cannotModifySystem": "Cannot modify system roles",
-            "alreadyAssigned": "Role already assigned to this admin for this tenant",
-            "insufficientPriority": "Cannot create a role with priority {priority}. Your minimum priority is {minPriority}",
-            "insufficientPermissions": "Insufficient permissions to create global roles",
-            "permissionEscalation": "Cannot assign permission '{permission}' that you do not have",
-            "platformOnlyPermissionOnTenantRole": "Cannot assign platform-only permission '{permission}' to a tenant-scoped role",
-            "fallbackMustBeSameTenant": "Fallback role must be in the same tenant",
-            "cannotDeleteWithAdmins": "Cannot delete role with {count} assigned admin(s). Provide a fallback role to transfer admins before deletion",
-            "protectedRoleExclusive": "The SYSTEM_SUPER_ADMIN role can only be assigned to the protected system administrator"
-      },
-      "admin": {
-            "cannotImpersonateInactive": "Cannot impersonate an inactive admin",
-            "cannotDeactivateProtected": "Cannot deactivate a protected admin",
-            "canOnlyChangeOwnPassword": "You can only change your own password"
-      },
-      "userGroup": {
-            "tenantRequired": "You must belong to a tenant to perform this operation"
-      },
-      "identityProvider": {
-            "slugAlreadyExists": "A provider with this slug already exists",
-            "authorityNotConfigured": "Authority URL is not configured",
-            "connectionSuccess": "Connection successful",
-            "connectionFailed": "Failed to connect: HTTP {statusCode}",
-            "connectionError": "Connection failed: {error}",
-            "ssoNotEnabled": "Single sign-on identity providers are not included in your current plan"
-      },
-      "oauthApplication": {
-            "publicClientNoSecret": "Public clients do not have a client secret",
-            "secretRegenerated": "Client secret regenerated. Store it securely — it will not be shown again"
-      },
-      "sso": {
-            "noLinkedAccount": "No account is linked to this external identity. Please link your account first in your profile settings",
-            "invalidExternalLogin": "Invalid external login record"
-      },
-      "menu": {
-            "slugAlreadyExists": "Menu item with slug '{slug}' already exists",
-            "permissionRequired": "Permission '{permission}' is required for {scope} scope",
-            "cannotDetermineAdminId": "Cannot determine admin identity for user scope",
-            "tenantRequired": "Organization scope requires a tenant. Super admins should edit the base menu directly",
-            "invalidScope": "Invalid scope: {scope}",
-            "deleteOwnOverrides": "You can only delete your own user-scope overrides",
-            "deleteOwnTenantOverrides": "You can only delete overrides for your own tenant"
-      },
-      "recycleBin": {
-            "unknownEntityType": "Unknown entity type: {type}",
-            "notFound": "Deleted {entity} not found",
-            "noItems": "No items provided for bulk restore"
-      },
-      "email": {
-            "mustBeAuthenticated": "Must be authenticated to send emails",
-            "invalidRecipientType": "Invalid recipient type. Must be 'Admin', 'User', or 'Custom'",
-            "sendSuccess": "Email sent successfully",
-            "sendFailed": "Failed to send email",
-            "templateRenderFailed": "Failed to render email template"
-      },
-      "notification": {
-            "sendSuccess": "Notification sent successfully",
-            "notFoundOrRead": "Notification not found or already read",
-            "markedAllRead": "All notifications marked as read"
-      },
-      "subscription": {
-            "renewSuccess": "Subscription renewed successfully",
-            "convertSuccess": "Trial converted to paid subscription",
-            "suspendSuccess": "Subscription suspended",
-            "resumeSuccess": "Subscription resumed",
-            "cancelSuccess": "Subscription canceled",
-            "restoreSuccess": "Subscription restored to the original plan successfully",
-            "alreadyOnEdition": "Tenant is already on this edition",
-            "alreadyCanceled": "Subscription is already canceled",
-            "cannotAssignRetired": "Cannot assign a retired edition",
-            "downgradeOverflow": "Cannot downgrade: current resources exceed the target edition's limits ({details}). Reduce resources before downgrading",
-            "downgradeImpactWarning": "Downgrading will restrict the following resources: {details}"
-      },
-      "domain": {
-            "customDomainsNotEnabled": "Custom domains are not enabled for this tenant's edition",
-            "invalidFormat": "Invalid domain format. Must be a valid hostname (e.g. app.acme.com)",
-            "reservedPrefix": "The subdomain prefix '{prefix}' is reserved",
-            "alreadyInUse": "The domain '{domain}' is already in use",
-            "quotaExceeded": "Custom domain quota exceeded. Maximum: {max}",
-            "cannotRemoveAuto": "Auto-generated domains cannot be removed",
-            "onlyVerifiedPrimary": "Only verified domains can be set as primary",
-            "tenantSuspended": "This tenant's subscription has been suspended",
-            "tenantDeleted": "This tenant has been deleted",
-            "noDomainsConfigured": "No domains configured for this tenant"
-      },
-      "stripeConnect": {
-            "invalidTenantId": "Invalid tenant ID.",
-            "alreadyOnboarded": "This tenant already has a fully onboarded Stripe Connect account.",
-            "accountNotFound": "Stripe Connect account not found for this tenant.",
-            "apiError": "A payment service error occurred. Please try again later or contact support.",
-            "accountInvalid": "The Stripe account configuration is invalid. Please contact support.",
-            "platformNotConnected": "The platform is not enabled for Connect. Please contact the administrator.",
-            "notFullyOnboarded": "Connect account is not fully onboarded yet.",
-            "commissionRateOutOfRange": "Commission rate must be between 0.00 and 1.00.",
-            "globalCommissionRateOutOfRange": "Commission rate must be between 0% and 50%.",
-            "invalidWebhookSignature": "Invalid webhook signature."
-      },
-      "identityContext": {
-            "noMembership": "You do not have an active membership for this tenant.",
-            "grantNotFound": "Scope grant not found.",
-            "alreadyRevoked": "This scope grant has already been revoked.",
-            "deviceNotFound": "Device registration not found."
-      }
+  "validation": {
+    "required": "{field} is required",
+    "maxLength": "{field} must not exceed {max} characters",
+    "minLength": "{field} must be at least {min} characters",
+    "range": "{field} must be between {min} and {max}",
+    "email": "Invalid email format",
+    "unique": "{field} already exists",
+    "invalidFormat": "{field} format is invalid",
+    "greaterThan": "{field} must be greater than {value}",
+    "lessThan": "{field} must be less than {value}",
+    "exactLength": "{field} must be exactly {length} characters",
+    "notEqual": "{field} must not be the same as {other}",
+    "mustMatch": "{field} must match {other}",
+    "invalidValue": "Invalid value for {field}",
+    "listEmpty": "At least one {field} must be provided",
+    "alphanumericUnderscore": "{field} can only contain letters, numbers, and underscores",
+    "alphanumericDashUnderscore": "{field} can only contain letters, numbers, underscores, and dashes",
+    "lettersAndUnderscoresOnly": "{field} must be letters and underscores only",
+    "requireUppercase": "Must contain at least one uppercase letter",
+    "requireLowercase": "Must contain at least one lowercase letter",
+    "requireNumber": "Must contain at least one number",
+    "atLeastOneRole": "At least one role must be assigned",
+    "atLeastOneRoleOrGroup": "Every administrator must be assigned at least one role or user group.",
+    "positiveNumber": "{field} must be a positive number",
+    "freePlanMustHaveZeroPrice": "Free plan must have a price of zero",
+    "invalidEnum": "Invalid value for {field}",
+    "futureDate": "{field} must be a future date"
+  },
+  "entity": {
+    "notFound": "{entity} not found",
+    "invalidId": "Invalid {entity} ID",
+    "alreadyExists": "{entity} already exists",
+    "deleteFailed": "Failed to delete {entity}",
+    "createSuccess": "{entity} created successfully",
+    "updateSuccess": "{entity} updated successfully",
+    "deleteSuccess": "{entity} deleted successfully",
+    "cannotDelete": "Cannot delete {entity} because it is in use",
+    "accessDenied": "You do not have access to this {entity}",
+    "unknownType": "Unknown entity type: {type}"
+  },
+  "auth": {
+    "invalidCredentials": "Invalid username or password",
+    "accountLocked": "Account is locked due to multiple failed login attempts. Please try again after {minutes} minutes",
+    "accountDeactivated": "Account is deactivated",
+    "accountNotActivated": "Your account has not been activated yet. Please check your email for the setup link or contact your administrator",
+    "platformAdministration": "Platform Administration",
+    "unauthorized": "You do not have permission to access this resource",
+    "notAuthenticated": "Authentication is required to access this resource",
+    "tokenExpired": "Your session has expired. Please login again",
+    "invalidRefreshToken": "Invalid or expired refresh token. Please login again",
+    "forbidden": "Access to this resource is forbidden",
+    "loginSuccess": "Login successful",
+    "logoutSuccess": "Logout successful",
+    "tokenRefreshed": "Token refreshed successfully",
+    "setupEmailResent": "Account setup email has been resent. Please check your inbox",
+    "tenantSuspended": "Your organization's subscription has been suspended. Please contact your service provider",
+    "tenantCanceled": "Your organization's subscription has been canceled. A new subscription is required to access the system",
+    "tenantDeactivated": "Your organization has been deactivated. Please contact your service provider for assistance"
+  },
+  "password": {
+    "minLength": "Password must be at least {min} characters",
+    "maxLength": "Password must not exceed {max} characters",
+    "uppercase": "Password must contain at least one uppercase letter",
+    "lowercase": "Password must contain at least one lowercase letter",
+    "digit": "Password must contain at least one number",
+    "special": "Password must contain at least one special character",
+    "incorrect": "Current password is incorrect",
+    "changed": "Password changed successfully",
+    "tooCommon": "This password is too common. Please choose a stronger password",
+    "sameAsCurrent": "New password must be different from current password"
+  },
+  "quota": {
+    "exceeded": "{resource} quota limit reached ({current}/{max}). Contact your administrator to increase the limit",
+    "nearLimit": "{resource} is approaching its limit ({current}/{max})",
+    "unlimited": "{resource} has no quota limit",
+    "maxHierarchyDepth": "Maximum tenant hierarchy depth reached (current level: {current}, max allowed: {max}). Contact your administrator to increase the limit",
+    "maxRetailEditions": "Maximum number of retail editions reached ({current}/{max}). Delete unused editions or upgrade your plan"
+  },
+  "feature": {
+    "notAvailable": "This feature is not available for your current plan. Please upgrade your edition to access this feature",
+    "upgradeRequired": "Feature '{feature}' requires a plan upgrade. Contact your administrator",
+    "bulkNotAvailable": "Bulk operations are not available for your current plan",
+    "retailEditionsDisabled": "Creating retail editions is not available for your current plan. Please upgrade to an edition that supports retailer features"
+  },
+  "field": {
+    "restrictedWrite": "You do not have permission to modify a restricted field on '{resource}'"
+  },
+  "edition": {
+    "exceedsCreatorLimits": "The retail edition features exceed your own subscription limits. A retail edition cannot grant capabilities beyond what your current plan allows"
+  },
+  "tenant": {
+    "accessDenied": "You do not have access to this tenant",
+    "noSettings": "Tenant settings not found. Please configure your tenant",
+    "invalidContext": "Cannot switch to the specified tenant context",
+    "created": "Tenant created successfully",
+    "updated": "Tenant settings updated successfully",
+    "suspended": "This tenant has been suspended. Contact your administrator",
+    "noSettingsForSystem": "System administrators do not have tenant settings",
+    "noTenantSettingsForSysAdmin": "System administrators do not have tenant settings. Please select a specific tenant",
+    "noSettingsForSystemUseManagement": "System administrators do not have tenant settings. Use the tenant management page to configure specific tenant settings",
+    "cannotDeleteWithChildren": "Cannot delete a tenant that has child tenants. Delete children first",
+    "permissionModifyDenied": "You don't have permission to modify this tenant",
+    "cannotDeleteWithDescendants": "Cannot delete tenant with {count} descendant(s). Set CascadeChildren=true to delete the entire hierarchy",
+    "cascadeDeletePermissionRequired": "You do not have permission to cascade delete tenant hierarchies",
+    "logoUploadFailed": "Failed to upload tenant logo",
+    "settingsVersionConflict": "Expected version {expected} but current is {current}. Another admin may have published changes",
+    "noDraftToPublish": "No draft changes to publish",
+    "versionNotFound": "No audit log entry found for version {version}",
+    "auditLogTenantScoped": "Audit log is tenant-scoped",
+    "safeModeToggled": "Safe mode {status} for tenant"
+  },
+  "file": {
+    "typeNotAllowed": "File type '{extension}' is not allowed. Allowed types: {allowed}",
+    "tooLarge": "File size ({size}) exceeds the maximum allowed size ({max})",
+    "uploadFailed": "File upload failed. Please try again",
+    "uploadSuccess": "File uploaded successfully",
+    "notFound": "File not found",
+    "deleted": "File deleted successfully",
+    "contentMismatch": "File content does not match the declared type '.{extension}'. The file may be corrupted or invalid",
+    "pathTraversal": "Invalid file name. Access outside the designated directory is not allowed"
+  },
+  "security": {
+    "pathTraversal": "Access denied: the requested path is not allowed",
+    "webhookUrlBlocked": "Webhook URL blocked: private or internal network addresses are not allowed",
+    "requestBlocked": "This request has been blocked for security reasons"
+  },
+  "common": {
+    "operationSuccess": "Operation completed successfully",
+    "internalError": "An internal error occurred. Please try again later",
+    "loading": "Loading...",
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "edit": "Edit",
+    "create": "Create",
+    "search": "Search",
+    "noResults": "No results found",
+    "confirmDelete": "Are you sure you want to delete this {entity}?",
+    "yes": "Yes",
+    "no": "No",
+    "back": "Back",
+    "next": "Next",
+    "submit": "Submit",
+    "reset": "Reset",
+    "close": "Close",
+    "actions": "Actions",
+    "status": "Status",
+    "details": "Details",
+    "all": "All",
+    "active": "Active",
+    "inactive": "Inactive",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "blocked": "Blocked",
+    "unblocked": "Unblocked"
+  },
+  "entities": {
+    "admin": "Admin",
+    "role": "Role",
+    "tenant": "Tenant",
+    "subTenant": "Sub-tenant",
+    "session": "Session",
+    "user": "User",
+    "permission": "Permission",
+    "menu": "Menu",
+    "menuItem": "Menu Item",
+    "menuOverride": "Menu Override",
+    "auditLog": "Audit Log",
+    "setting": "Setting",
+    "notification": "Notification",
+    "userGroup": "User Group",
+    "identityProvider": "Identity Provider",
+    "oauthApplication": "OAuth Application",
+    "subscription": "Subscription",
+    "domain": "Domain",
+    "customField": "Custom Field",
+    "fieldGroup": "Field Group",
+    "fieldVisibilityRule": "Visibility Rule"
+  },
+  "fields": {
+    "username": "Username",
+    "password": "Password",
+    "email": "Email",
+    "firstName": "First Name",
+    "lastName": "Last Name",
+    "fullName": "Full Name",
+    "phone": "Phone Number",
+    "address": "Address",
+    "name": "Name",
+    "nameEn": "English Name",
+    "nameAr": "Arabic Name",
+    "displayName": "Display Name",
+    "description": "Description",
+    "title": "Title",
+    "code": "Code",
+    "type": "Type",
+    "status": "Status",
+    "createdAt": "Created At",
+    "updatedAt": "Updated At",
+    "image": "Image",
+    "logo": "Logo",
+    "icon": "Icon",
+    "url": "URL",
+    "order": "Order",
+    "parentId": "Parent",
+    "isActive": "Active",
+    "isBlocked": "Blocked",
+    "tenantName": "Tenant Name",
+    "tenantCode": "Tenant Code",
+    "recipientEmail": "Recipient Email",
+    "recipientType": "Recipient Type",
+    "subject": "Subject",
+    "body": "Body",
+    "tenantId": "Tenant ID",
+    "price": "Price",
+    "currency": "Currency",
+    "billingCycle": "Billing Cycle",
+    "maxUsers": "Max Users",
+    "trialDays": "Trial Days",
+    "editionId": "Edition ID",
+    "subscriptionType": "Subscription Type",
+    "expiryBehavior": "Expiry Behavior",
+    "promoCode": "Promo Code",
+    "endDate": "End Date",
+    "subscriptionId": "Subscription ID",
+    "reason": "Reason"
+  },
+  "plural": {
+    "items": {
+      "one": "{count} item",
+      "other": "{count} items"
+    },
+    "results": {
+      "one": "{count} result found",
+      "other": "{count} results found"
+    },
+    "records": {
+      "one": "{count} record",
+      "other": "{count} records"
+    },
+    "users": {
+      "one": "{count} user",
+      "other": "{count} users"
+    }
+  },
+  "system": {
+    "internalError": "An unexpected error occurred. Please contact support if the problem persists",
+    "serviceUnavailable": "Service is temporarily unavailable. Please try again later",
+    "maintenanceMode": "System is under maintenance. Please check back later",
+    "rateLimitExceeded": "Too many requests. Please wait before trying again"
+  },
+  "twoFactor": {
+    "notEnabled": "Two-factor authentication is not enabled",
+    "alreadyEnabled": "2FA is already enabled for this account",
+    "invalidCode": "Invalid 2FA code. Please try again",
+    "setupRequired": "2FA setup has not been initiated. Call Enable2FA first",
+    "notInitiated": "2FA setup has not been initiated",
+    "codeRequired": "Two-factor authentication code is required",
+    "codeAlreadyUsed": "2FA code already used. Please wait for a new code"
+  },
+  "session": {
+    "alreadyRevoked": "Session already revoked",
+    "invalidToken": "Invalid or expired refresh token",
+    "revoked": "Token has been revoked",
+    "expired": "Token has expired"
+  },
+  "otp": {
+    "invalidOrExpired": "Invalid or expired verification code"
+  },
+  "verification": {
+    "emailAlreadyVerified": "Email is already verified",
+    "phoneAlreadyVerified": "Phone is already verified"
+  },
+  "role": {
+    "cannotDeleteSystem": "Cannot delete system roles",
+    "cannotModifySystem": "Cannot modify system roles",
+    "alreadyAssigned": "Role already assigned to this admin for this tenant",
+    "insufficientPriority": "Cannot create a role with priority {priority}. Your minimum priority is {minPriority}",
+    "insufficientPermissions": "Insufficient permissions to create global roles",
+    "permissionEscalation": "Cannot assign permission '{permission}' that you do not have",
+    "platformOnlyPermissionOnTenantRole": "Cannot assign platform-only permission '{permission}' to a tenant-scoped role",
+    "fallbackMustBeSameTenant": "Fallback role must be in the same tenant",
+    "cannotDeleteWithAdmins": "Cannot delete role with {count} assigned admin(s). Provide a fallback role to transfer admins before deletion",
+    "protectedRoleExclusive": "The SYSTEM_SUPER_ADMIN role can only be assigned to the protected system administrator"
+  },
+  "admin": {
+    "cannotImpersonateInactive": "Cannot impersonate an inactive admin",
+    "cannotImpersonateHigherPrivilege": "You cannot impersonate an administrator who has access you do not have yourself. Ask a platform administrator if you need this.",
+    "cannotDeactivateProtected": "Cannot deactivate a protected admin",
+    "canOnlyChangeOwnPassword": "You can only change your own password"
+  },
+  "userGroup": {
+    "tenantRequired": "You must belong to a tenant to perform this operation"
+  },
+  "fieldRestriction": {
+    "requiredFieldCannotBeRestricted": "Cannot restrict field '{field}': it is currently marked as required. Make it optional first, or choose a different field."
+  },
+  "identityProvider": {
+    "slugAlreadyExists": "A provider with this slug already exists",
+    "authorityNotConfigured": "Authority URL is not configured",
+    "connectionSuccess": "Connection successful",
+    "connectionFailed": "Failed to connect: HTTP {statusCode}",
+    "connectionError": "Connection failed: {error}",
+    "ssoNotEnabled": "Single sign-on identity providers are not included in your current plan"
+  },
+  "oauthApplication": {
+    "publicClientNoSecret": "Public clients do not have a client secret",
+    "secretRegenerated": "Client secret regenerated. Store it securely — it will not be shown again"
+  },
+  "sso": {
+    "noLinkedAccount": "No account is linked to this external identity. Please link your account first in your profile settings",
+    "invalidExternalLogin": "Invalid external login record"
+  },
+  "menu": {
+    "slugAlreadyExists": "Menu item with slug '{slug}' already exists",
+    "permissionRequired": "Permission '{permission}' is required for {scope} scope",
+    "cannotDetermineAdminId": "Cannot determine admin identity for user scope",
+    "tenantRequired": "Organization scope requires a tenant. Super admins should edit the base menu directly",
+    "invalidScope": "Invalid scope: {scope}",
+    "deleteOwnOverrides": "You can only delete your own user-scope overrides",
+    "deleteOwnTenantOverrides": "You can only delete overrides for your own tenant"
+  },
+  "recycleBin": {
+    "unknownEntityType": "Unknown entity type: {type}",
+    "notFound": "Deleted {entity} not found",
+    "noItems": "No items provided for bulk restore"
+  },
+  "email": {
+    "mustBeAuthenticated": "Must be authenticated to send emails",
+    "invalidRecipientType": "Invalid recipient type. Must be 'Admin', 'User', or 'Custom'",
+    "sendSuccess": "Email sent successfully",
+    "sendFailed": "Failed to send email",
+    "templateRenderFailed": "Failed to render email template"
+  },
+  "notification": {
+    "sendSuccess": "Notification sent successfully",
+    "notFoundOrRead": "Notification not found or already read",
+    "markedAllRead": "All notifications marked as read"
+  },
+  "subscription": {
+    "renewSuccess": "Subscription renewed successfully",
+    "convertSuccess": "Trial converted to paid subscription",
+    "suspendSuccess": "Subscription suspended",
+    "resumeSuccess": "Subscription resumed",
+    "cancelSuccess": "Subscription canceled",
+    "restoreSuccess": "Subscription restored to the original plan successfully",
+    "alreadyOnEdition": "Tenant is already on this edition",
+    "alreadyCanceled": "Subscription is already canceled",
+    "cannotAssignRetired": "Cannot assign a retired edition",
+    "downgradeOverflow": "Cannot downgrade: current resources exceed the target edition's limits ({details}). Reduce resources before downgrading",
+    "downgradeImpactWarning": "Downgrading will restrict the following resources: {details}"
+  },
+  "domain": {
+    "customDomainsNotEnabled": "Custom domains are not enabled for this tenant's edition",
+    "invalidFormat": "Invalid domain format. Must be a valid hostname (e.g. app.acme.com)",
+    "reservedPrefix": "The subdomain prefix '{prefix}' is reserved",
+    "alreadyInUse": "The domain '{domain}' is already in use",
+    "quotaExceeded": "Custom domain quota exceeded. Maximum: {max}",
+    "cannotRemoveAuto": "Auto-generated domains cannot be removed",
+    "onlyVerifiedPrimary": "Only verified domains can be set as primary",
+    "tenantSuspended": "This tenant's subscription has been suspended",
+    "tenantDeleted": "This tenant has been deleted",
+    "noDomainsConfigured": "No domains configured for this tenant"
+  },
+  "stripeConnect": {
+    "invalidTenantId": "Invalid tenant ID.",
+    "alreadyOnboarded": "This tenant already has a fully onboarded Stripe Connect account.",
+    "accountNotFound": "Stripe Connect account not found for this tenant.",
+    "apiError": "A payment service error occurred. Please try again later or contact support.",
+    "accountInvalid": "The Stripe account configuration is invalid. Please contact support.",
+    "platformNotConnected": "The platform is not enabled for Connect. Please contact the administrator.",
+    "notFullyOnboarded": "Connect account is not fully onboarded yet.",
+    "commissionRateOutOfRange": "Commission rate must be between 0.00 and 1.00.",
+    "globalCommissionRateOutOfRange": "Commission rate must be between 0% and 50%.",
+    "invalidWebhookSignature": "Invalid webhook signature."
+  },
+  "identityContext": {
+    "noMembership": "You do not have an active membership for this tenant.",
+    "grantNotFound": "Scope grant not found.",
+    "alreadyRevoked": "This scope grant has already been revoked.",
+    "deviceNotFound": "Device registration not found."
+  }
 }
