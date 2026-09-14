@@ -118,4 +118,29 @@ public sealed class GetOperationsCalendarQueryHandlerTests
             block.Status == ReservationStatus.Held &&
             block.HoldExpiresAtUtc.HasValue);
     }
+
+    [Fact]
+    public async Task Handle_UsesFirstValidCairoInstant_WhenDstStartsAtLocalMidnight()
+    {
+        var resourceId = Guid.NewGuid();
+        _ids.TryDecrypt("resource-1").Returns(resourceId);
+        _reservations.GetOperationsCalendarAllocationsAsync(
+                Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Single() == resourceId),
+                new DateTime(2026, 4, 23, 22, 0, 0, DateTimeKind.Utc),
+                new DateTime(2026, 4, 24, 21, 0, 0, DateTimeKind.Utc),
+                _clock.UtcNow,
+                500,
+                Arg.Any<CancellationToken>())
+            .Returns(new OperationsCalendarAllocationPage([], false));
+
+        var result = await _handler.Handle(
+            new GetOperationsCalendarQuery(
+                new DateOnly(2026, 4, 24), "Africa/Cairo", ["resource-1"]),
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.FromUtc.Should().Be(new DateTime(2026, 4, 23, 22, 0, 0, DateTimeKind.Utc));
+        result.Value.ToUtc.Should().Be(new DateTime(2026, 4, 24, 21, 0, 0, DateTimeKind.Utc));
+        result.Value.ToUtc.Subtract(result.Value.FromUtc).Should().Be(TimeSpan.FromHours(23));
+    }
 }

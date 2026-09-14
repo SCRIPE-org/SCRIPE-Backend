@@ -218,6 +218,23 @@ public sealed class DefineAvailabilityCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_ShouldAcceptCairoEffectiveDate_WhenDstStartsAtLocalMidnight()
+    {
+        Entity? captured = null;
+        await _calendarRepository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());
+        var command = ValidCommand() with
+        {
+            TimeZoneId = "Africa/Cairo",
+            EffectiveFrom = new DateTime(2026, 4, 24),
+        };
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        captured!.EffectiveFrom.Should().Be(new DateTime(2026, 4, 23, 22, 0, 0, DateTimeKind.Utc));
+    }
+
+    [Fact]
     public async Task Handle_ShouldReturnConcurrencyConflict_WhenResourceCalendarLockTimesOut()
     {
         _distributedLock.AcquireAsync(

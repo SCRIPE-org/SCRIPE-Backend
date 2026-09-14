@@ -22,13 +22,13 @@ internal static class AvailabilityCalendarValidation
         var tzResult = TimeZoneContext.Create(timeZoneId);
         if (!tzResult.IsSuccess) return tzResult.Error;
 
-        var fromResult = tzResult.Value.ToUtc(effectiveFrom.Date);
+        var fromResult = tzResult.Value.ToUtcStartOfLocalDate(DateOnly.FromDateTime(effectiveFrom));
         if (!fromResult.IsSuccess) return fromResult.Error;
 
         DateTime? toUtc = null;
         if (effectiveTo.HasValue)
         {
-            var toResult = tzResult.Value.ToUtc(effectiveTo.Value.Date);
+            var toResult = tzResult.Value.ToUtcStartOfLocalDate(DateOnly.FromDateTime(effectiveTo.Value));
             if (!toResult.IsSuccess) return toResult.Error;
             toUtc = toResult.Value;
             if (toUtc.Value <= fromResult.Value)

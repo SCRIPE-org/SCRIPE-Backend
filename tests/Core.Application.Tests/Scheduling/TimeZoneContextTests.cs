@@ -87,6 +87,41 @@ public sealed class TimeZoneContextTests
     }
 
     [Fact]
+    public void ToUtcStartOfLocalDate_CairoDstStart_UsesTheFirstValidLocalInstant()
+    {
+        const string cairoZoneId = "Africa/Cairo";
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(cairoZoneId);
+        var date = FindDateWithInvalidMidnight(zone, 2026);
+        var context = TimeZoneContext.Create(cairoZoneId).Value;
+        var midnight = date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified);
+        var firstValidLocal = FindFirstValidLocalMinute(zone, date);
+
+        context.ToUtc(midnight).IsSuccess.Should().BeFalse();
+
+        var result = context.ToUtcStartOfLocalDate(date);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().Be(context.ToUtc(firstValidLocal).Value);
+        context.ToLocal(result.Value).Should().Be(firstValidLocal);
+    }
+
+    [Fact]
+    public void ToUtcStartOfLocalDate_CairoDstEnd_PreservesTheFullFallBackDay()
+    {
+        const string cairoZoneId = "Africa/Cairo";
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(cairoZoneId);
+        var date = FindDateWithAmbiguousLocalTime(zone, 2026);
+        var context = TimeZoneContext.Create(cairoZoneId).Value;
+
+        var start = context.ToUtcStartOfLocalDate(date);
+        var end = context.ToUtcStartOfLocalDate(date.AddDays(1));
+
+        start.IsSuccess.Should().BeTrue();
+        end.IsSuccess.Should().BeTrue();
+        end.Value.Subtract(start.Value).Should().Be(TimeSpan.FromHours(25));
+    }
+
+    [Fact]
     public void ToLocal_RejectsNonUtcInput()
     {
         var context = TimeZoneContext.Create(DstZoneId).Value;
@@ -116,5 +151,38 @@ public sealed class TimeZoneContextTests
         }
 
         throw new InvalidOperationException($"No matching local time found for {zone.Id} in {year}.");
+    }
+
+    private static DateOnly FindDateWithInvalidMidnight(TimeZoneInfo zone, int year)
+    {
+        for (var day = new DateOnly(year, 1, 1); day.Year == year; day = day.AddDays(1))
+        {
+            if (zone.IsInvalidTime(day.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified)))
+            {
+                return day;
+            }
+        }
+
+        throw new InvalidOperationException($"No invalid midnight found for {zone.Id} in {year}.");
+    }
+
+    private static DateOnly FindDateWithAmbiguousLocalTime(TimeZoneInfo zone, int year)
+    {
+        var ambiguous = FindLocalTime(zone, year, zone.IsAmbiguousTime);
+        return DateOnly.FromDateTime(ambiguous);
+    }
+
+    private static DateTime FindFirstValidLocalMinute(TimeZoneInfo zone, DateOnly date)
+    {
+        var candidate = date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified);
+        for (var minute = 0; minute < 24 * 60; minute++, candidate = candidate.AddMinutes(1))
+        {
+            if (!zone.IsInvalidTime(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        throw new InvalidOperationException($"No valid local minute found for {zone.Id} on {date:yyyy-MM-dd}.");
     }
 }

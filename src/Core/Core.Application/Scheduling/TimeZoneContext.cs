@@ -75,6 +75,32 @@ public sealed class TimeZoneContext
         return DateTime.SpecifyKind(converted, DateTimeKind.Utc);
     }
 
+    /// <summary>
+    /// Converts the start of a local calendar date to UTC. When a timezone's DST
+    /// transition skips local midnight, the range begins at that date's first valid
+    /// local minute instead of rejecting the entire date.
+    /// </summary>
+    /// <remarks>
+    /// This method is intentionally for date-boundary ranges only. Operator-entered
+    /// wall-clock times must continue to use <see cref="ToUtc"/>, which rejects a
+    /// nonexistent local time rather than silently moving the requested booking.
+    /// </remarks>
+    public Result<DateTime> ToUtcStartOfLocalDate(DateOnly date)
+    {
+        var local = date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified);
+        for (var minute = 0; minute < 24 * 60; minute++, local = local.AddMinutes(1))
+        {
+            if (!_zone.IsInvalidTime(local))
+            {
+                return ToUtc(local);
+            }
+        }
+
+        return Error.Validation(
+            ErrorCodes.NonexistentLocalTime,
+            $"{date:yyyy-MM-dd} has no valid local time in '{TimeZoneId}'.");
+    }
+
     /// <summary>Converts a UTC instant to this timezone's local wall-clock reading.</summary>
     public DateTime ToLocal(DateTime utc)
     {

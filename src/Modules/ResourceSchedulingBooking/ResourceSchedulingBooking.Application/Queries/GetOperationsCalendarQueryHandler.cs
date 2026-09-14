@@ -61,11 +61,9 @@ public sealed class GetOperationsCalendarQueryHandler
 
         var zoneResult = TimeZoneContext.Create(request.TimeZoneId);
         if (!zoneResult.IsSuccess) return zoneResult.Error;
-        var startLocal = request.DateLocal.Value.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified);
-        var endLocal = request.DateLocal.Value.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified);
-        var fromResult = zoneResult.Value.ToUtc(startLocal);
+        var fromResult = zoneResult.Value.ToUtcStartOfLocalDate(request.DateLocal.Value);
         if (!fromResult.IsSuccess) return fromResult.Error;
-        var toResult = zoneResult.Value.ToUtc(endLocal);
+        var toResult = zoneResult.Value.ToUtcStartOfLocalDate(request.DateLocal.Value.AddDays(1));
         if (!toResult.IsSuccess) return toResult.Error;
 
         var asOfUtc = _clock.UtcNow;
