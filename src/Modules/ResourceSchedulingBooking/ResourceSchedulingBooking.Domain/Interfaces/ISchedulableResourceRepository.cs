@@ -9,7 +9,11 @@ using Entity = Entities.SchedulableResource;
 public interface ISchedulableResourceRepository : IRepository<Entity, Guid>
 {
     Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(
-        int page, int pageSize, string? search = null, CancellationToken ct = default);
+        int page,
+        int pageSize,
+        string? search = null,
+        IReadOnlyCollection<Guid>? facilityResourceProfileIds = null,
+        CancellationToken ct = default);
 
     Task<bool> NameExistsAsync(string name, Guid? excludeId = null, CancellationToken ct = default);
 

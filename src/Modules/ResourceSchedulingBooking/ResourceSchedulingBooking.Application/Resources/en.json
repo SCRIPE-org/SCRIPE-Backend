@@ -17,7 +17,9 @@
     "compositionCycle": "This parent assignment would make the resource its own ancestor.",
     "hasChildren": "This resource still has child resources registered under it and cannot be deleted.",
     "hasReservations": "This resource still has bookings recorded against it and cannot be deleted.",
-    "notReady": "This resource does not meet the publication checklist yet."
+    "notReady": "This resource does not meet the publication checklist yet.",
+    "profileFilterBounds": "Select no more than 100 facility resource profiles for one resource read.",
+    "profileFilterInvalid": "One of the facility resource profile identifiers is invalid."
   },
   "publicationChecklist": {
     "resourceArchived": "The resource is archived and cannot be published.",

@@ -16,13 +16,22 @@ public class SchedulableResourceRepository : Repository<Entity, Guid>, ISchedula
         : base(context) { }
 
     public async Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(
-        int page, int pageSize, string? search = null, CancellationToken ct = default)
+        int page,
+        int pageSize,
+        string? search = null,
+        IReadOnlyCollection<Guid>? facilityResourceProfileIds = null,
+        CancellationToken ct = default)
     {
         var query = AsNoTracking().Where(new NotDeletedSpec<Entity>());
 
         if (!string.IsNullOrEmpty(search))
         {
             query = query.Where(new SchedulableResourceSearchSpec(search));
+        }
+
+        if (facilityResourceProfileIds is { Count: > 0 })
+        {
+            query = query.Where(e => facilityResourceProfileIds.Contains(e.FacilityResourceProfileId));
         }
 
         var totalCount = await query.CountAsync(ct);

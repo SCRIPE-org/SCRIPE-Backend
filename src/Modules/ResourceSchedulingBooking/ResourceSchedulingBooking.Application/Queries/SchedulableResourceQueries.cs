@@ -12,7 +12,8 @@ namespace ResourceSchedulingBooking.Application.Queries;
 public sealed record GetSchedulableResourcesQuery(
 int Page = 1,
 int PageSize = 20,
-string? Search = null
+string? Search = null,
+IReadOnlyList<string>? FacilityResourceProfileIds = null
 ) : IQuery<Result<PagedResult<SchedulableResourceListResponse>>>, IRequireFeature
 {
     public string RequiredFeatureName => "Venue.Enabled";

@@ -42,12 +42,16 @@ public class SchedulableResourcesController : ControllerBase
                 [FromQuery] int page = 1,
                 [FromQuery] int pageSize = 20,
                 [FromQuery] string? search = null,
+                [FromQuery] string[]? facilityResourceProfileIds = null,
                 CancellationToken ct = default)
     {
         // P5.3: Cap pageSize to prevent abuse
         pageSize = Math.Min(pageSize, 100);
 
-        var query = new GetSchedulableResourcesQuery(page, pageSize, search);
+        var profileIds = facilityResourceProfileIds?
+            .SelectMany(value => value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            .ToArray();
+        var query = new GetSchedulableResourcesQuery(page, pageSize, search, profileIds);
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess
