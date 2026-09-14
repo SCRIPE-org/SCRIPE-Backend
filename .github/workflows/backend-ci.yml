@@ -35,6 +35,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Free Disk Space on Runner
+        shell: bash
+        run: |
+          echo "Freeing disk space on runner..."
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/share/boost /usr/local/share/powershell /usr/share/swift || true
+          sudo docker image prune --all --force || true
+          df -h
+
       - name: Setup .NET 10
         uses: actions/setup-dotnet@v4
         with:
