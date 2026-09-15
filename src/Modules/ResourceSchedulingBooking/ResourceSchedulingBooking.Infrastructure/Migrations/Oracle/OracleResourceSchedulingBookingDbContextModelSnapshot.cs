@@ -17,7 +17,7 @@ namespace ResourceSchedulingBooking.Infrastructure.Migrations.Oracle
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.2")
+                .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -434,6 +434,13 @@ namespace ResourceSchedulingBooking.Infrastructure.Migrations.Oracle
                         .HasMaxLength(100)
                         .HasColumnType("VARCHAR2(100)")
                         .HasColumnName("TIME_ZONE_ID");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(19)")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("VERSION");
 
                     b.HasKey("Id");
 
@@ -941,6 +948,13 @@ namespace ResourceSchedulingBooking.Infrastructure.Migrations.Oracle
                         .HasMaxLength(100)
                         .HasColumnType("VARCHAR2(100)")
                         .HasColumnName("TIME_ZONE_ID");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(19)")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("VERSION");
 
                     b.HasKey("Id");
 

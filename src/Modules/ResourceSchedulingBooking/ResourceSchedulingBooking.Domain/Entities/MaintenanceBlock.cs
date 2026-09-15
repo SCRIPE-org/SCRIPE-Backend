@@ -26,6 +26,9 @@ public class MaintenanceBlock : AuditableEntity<Guid>, ITenantAwareEntity
     /// <summary>True when this is a hard safety closure that requires a privileged override to bypass.</summary>
     public bool HardBlock { get; set; }
 
+    /// <summary>Provider-neutral optimistic concurrency token for operator amendments.</summary>
+    public long Version { get; set; } = 1;
+
     /// <summary>Operator-facing reason — surfaced by the conflict engine as a machine-readable-adjacent explanation (Architecture Map §6.5).</summary>
     public string Reason { get; set; } = null!;
 }

@@ -22,6 +22,10 @@ public class MaintenanceBlockConfiguration : IEntityTypeConfiguration<Maintenanc
         builder.Property(e => e.EndUtc).IsRequired();
         builder.Property(e => e.TimeZoneId).IsRequired().HasMaxLength(100);
         builder.Property(e => e.HardBlock).IsRequired();
+        builder.Property(e => e.Version)
+            .IsRequired()
+            .HasDefaultValue(1L)
+            .IsConcurrencyToken();
         builder.Property(e => e.Reason).IsRequired().HasMaxLength(500);
 
         // Test/Security/Migration Matrix §5.4: Index TenantId+ResourceId+StartUtc+EndUtc.
