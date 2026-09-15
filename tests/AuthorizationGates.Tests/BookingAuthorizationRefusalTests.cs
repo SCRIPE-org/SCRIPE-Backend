@@ -5,6 +5,7 @@ using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using ResourceSchedulingBooking.Application.Abstractions;
+using ResourceSchedulingBooking.Application.Authorization;
 using ResourceSchedulingBooking.Application.Commands;
 using ResourceSchedulingBooking.Domain.Interfaces;
 using TestCommon.Authorization;
@@ -42,6 +43,8 @@ public sealed class BookingAuthorizationRefusalTests
     private const string ReservationsCreate = "reservations.create";
     private const string BookingRequestsCreate = "booking-requests.create";
     private const string BookingHoldsCreate = "booking-holds.create";
+    private const string ReservationsConfirm = "reservations.confirm";
+    private const string ReservationsCancel = "reservations.cancel";
 
     private static readonly Guid TenantA = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
 
@@ -163,6 +166,90 @@ public sealed class BookingAuthorizationRefusalTests
         result.Error?.Message.Should().NotBe("booking.permissionDenied");
     }
 
+    // ── Confirm ─────────────────────────────────────────────────────────────────
+
+    [Fact]
+    [AuthorizationRefusal(typeof(ConfirmReservationCommandHandler),
+        "reservations.confirm gates confirming a held reservation")]
+    public async Task ConfirmReservation_ShouldRefuse_WithoutReservationsConfirm()
+    {
+        var caller = FakeCurrentUser.Authenticated()
+            .ForTenant(TenantA)
+            .WithPermissions(ReservationsCreate, BookingRequestsCreate, BookingHoldsCreate);
+
+        var result = await BuildConfirmHandler(caller).Handle(
+            new ConfirmReservationCommand("enc-res-1", "idem-key-confirm"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        result.Error.Message.Should().Be("booking.permissionDenied");
+    }
+
+    [Fact]
+    public async Task ConfirmReservation_ShouldReachPastTheGate_WithReservationsConfirm()
+    {
+        var caller = FakeCurrentUser.Authenticated().ForTenant(TenantA).WithPermissions(ReservationsConfirm);
+
+        var result = await BuildConfirmHandler(caller).Handle(
+            new ConfirmReservationCommand("enc-res-1", "idem-key-confirm"), CancellationToken.None);
+
+        result.Error?.Message.Should().NotBe("booking.permissionDenied");
+    }
+
+    [Fact]
+    public async Task ConfirmReservation_ShouldRefuse_WhenTheCallerHasNoTenantContext()
+    {
+        var caller = FakeCurrentUser.Authenticated().WithPermissions(ReservationsConfirm);
+
+        var result = await BuildConfirmHandler(caller).Handle(
+            new ConfirmReservationCommand("enc-res-1", "idem-key-confirm"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
+    }
+
+    // ── Cancel ──────────────────────────────────────────────────────────────────
+
+    [Fact]
+    [AuthorizationRefusal(typeof(CancelReservationCommandHandler),
+        "reservations.cancel gates cancelling an eligible reservation")]
+    public async Task CancelReservation_ShouldRefuse_WithoutReservationsCancel()
+    {
+        var caller = FakeCurrentUser.Authenticated()
+            .ForTenant(TenantA)
+            .WithPermissions(ReservationsCreate, BookingRequestsCreate, BookingHoldsCreate, ReservationsConfirm);
+
+        var result = await BuildCancelHandler(caller).Handle(
+            new CancelReservationCommand("enc-res-1", "idem-key-cancel", "Customer requested cancellation"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        result.Error.Message.Should().Be("booking.changeOperationPermissionDenied");
+    }
+
+    [Fact]
+    public async Task CancelReservation_ShouldReachPastTheGate_WithReservationsCancel()
+    {
+        var caller = FakeCurrentUser.Authenticated().ForTenant(TenantA).WithPermissions(ReservationsCancel);
+
+        var result = await BuildCancelHandler(caller).Handle(
+            new CancelReservationCommand("enc-res-1", "idem-key-cancel", "Customer requested cancellation"), CancellationToken.None);
+
+        result.Error?.Message.Should().NotBe("booking.changeOperationPermissionDenied");
+    }
+
+    [Fact]
+    public async Task CancelReservation_ShouldRefuse_WhenTheCallerHasNoTenantContext()
+    {
+        var caller = FakeCurrentUser.Authenticated().WithPermissions(ReservationsCancel);
+
+        var result = await BuildCancelHandler(caller).Handle(
+            new CancelReservationCommand("enc-res-1", "idem-key-cancel", "Customer requested cancellation"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
+    }
+
     // ── Handler construction ────────────────────────────────────────────────────
     //
     // The permission gate is the second statement in each Handle, immediately after the tenant
@@ -179,6 +266,13 @@ public sealed class BookingAuthorizationRefusalTests
         RequestedEndUtc: new DateTime(2026, 9, 1, 11, 0, 0, DateTimeKind.Utc),
         Quantity: 1);
 
+    private VenueOperationalScopeGuard ScopeGuard() =>
+        new(
+            Substitute.For<ICurrentUser>(),
+            Substitute.For<IFacilityResourceProfileReader>(),
+            Substitute.For<IOperationalScopeAccessResolver>(),
+            _l);
+
     private CreateBookingDraftCommandHandler BuildDraftHandler(ICurrentUser caller) =>
         new(
             Substitute.For<IReservationRepository>(),
@@ -188,7 +282,8 @@ public sealed class BookingAuthorizationRefusalTests
             _enc,
             Substitute.For<IResourceSchedulingBookingUnitOfWork>(),
             _l,
-            caller);
+            caller,
+            ScopeGuard());
 
     private RequestBookingCommandHandler BuildRequestHandler(ICurrentUser caller) =>
         new(
@@ -198,7 +293,9 @@ public sealed class BookingAuthorizationRefusalTests
             _enc,
             Substitute.For<IResourceSchedulingBookingUnitOfWork>(),
             _l,
-            caller);
+            caller,
+            Substitute.For<ISchedulableResourceRepository>(),
+            ScopeGuard());
 
     private CreateHoldCommandHandler BuildHoldHandler(ICurrentUser caller) =>
         new(
@@ -216,5 +313,40 @@ public sealed class BookingAuthorizationRefusalTests
             Substitute.For<IResourceSchedulingBookingUnitOfWork>(),
             _l,
             caller,
-            NullLogger<CreateHoldCommandHandler>.Instance);
+            NullLogger<CreateHoldCommandHandler>.Instance,
+            ScopeGuard());
+
+    private ConfirmReservationCommandHandler BuildConfirmHandler(ICurrentUser caller) =>
+        new(
+            Substitute.For<IReservationRepository>(),
+            Substitute.For<IBookingHoldRepository>(),
+            Substitute.For<IBookingIdempotencyRecordRepository>(),
+            Substitute.For<IBookingStatusHistoryRepository>(),
+            Substitute.For<ICapacityLedgerEntryRepository>(),
+            Substitute.For<IQuotaCounterService>(),
+            _enc,
+            Substitute.For<IResourceSchedulingBookingUnitOfWork>(),
+            _l,
+            caller,
+            Substitute.For<IDateTimeProvider>(),
+            NullLogger<ConfirmReservationCommandHandler>.Instance,
+            Substitute.For<ISchedulableResourceRepository>(),
+            ScopeGuard());
+
+    private CancelReservationCommandHandler BuildCancelHandler(ICurrentUser caller) =>
+        new(
+            Substitute.For<IReservationRepository>(),
+            Substitute.For<IBookingIdempotencyRecordRepository>(),
+            Substitute.For<IBookingStatusHistoryRepository>(),
+            Substitute.For<ICapacityLedgerEntryRepository>(),
+            Substitute.For<IResourceCapacityBucketRepository>(),
+            Substitute.For<IBookingHoldRepository>(),
+            Substitute.For<IQuotaCounterService>(),
+            _enc,
+            Substitute.For<IResourceSchedulingBookingUnitOfWork>(),
+            _l,
+            caller,
+            NullLogger<CancelReservationCommandHandler>.Instance,
+            Substitute.For<ISchedulableResourceRepository>(),
+            ScopeGuard());
 }

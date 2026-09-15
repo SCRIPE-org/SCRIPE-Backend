@@ -437,6 +437,12 @@ public sealed class AuthorizationRefusalCoverageTests
         // update-permission gate lives in the command handler rather than the controller.
         [typeof(Media.Application.Commands.StartUploadSessionCommandHandler)] =
             "tests/Media.Application.Tests/Commands/StartUploadSessionCommandOwnerPairTests.cs::WithoutUpdatePermissionOnTheOwningRecord_IsRefused",
+
+        // Operational scope grant management commands.
+        [typeof(Identity.Application.Commands.IdentityContext.GrantOperationalScopeCommandHandler)] =
+            "tests/Identity.Application.Tests/OperationalScopeGrantCommandHandlerTests.cs::Grant_RejectsDirectDispatchWithoutScopeManagementPermission",
+        [typeof(Identity.Application.Commands.IdentityContext.RevokeOperationalScopeCommandHandler)] =
+            "tests/Identity.Application.Tests/OperationalScopeGrantCommandHandlerTests.cs::Revoke_RejectsDirectDispatchWithoutScopeManagementPermission",
     };
 
     /// <summary>
