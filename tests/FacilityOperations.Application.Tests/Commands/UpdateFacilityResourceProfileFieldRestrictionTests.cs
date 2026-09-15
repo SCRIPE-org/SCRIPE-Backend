@@ -71,7 +71,7 @@ public sealed class UpdateFacilityResourceProfileFieldRestrictionTests
             .CodeExistsAsync(_facilityId, Arg.Any<string>(), _id, Arg.Any<CancellationToken>())
             .Returns(false);
 
-        _handler = new UpdateFacilityResourceProfileCommandHandler(_repository, _idEncryption, _unitOfWork, _localizer);
+        _handler = new UpdateFacilityResourceProfileCommandHandler(_repository, _idEncryption, _unitOfWork, _localizer, FacilityOperationalScopeGuardTestDouble.Allow());
 
         _behavior = new FieldRestrictionEnforcementBehavior<UpdateFacilityResourceProfileCommand, Result>(
             _restrictedFieldsResolver,

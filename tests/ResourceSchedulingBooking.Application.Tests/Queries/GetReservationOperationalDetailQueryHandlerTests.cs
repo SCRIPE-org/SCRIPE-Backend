@@ -16,6 +16,7 @@ public sealed class GetReservationOperationalDetailQueryHandlerTests
     private readonly IIdEncryptionService _ids = Substitute.For<IIdEncryptionService>();
     private readonly IDateTimeProvider _clock = Substitute.For<IDateTimeProvider>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
+    private readonly ISchedulableResourceRepository _resources = Substitute.For<ISchedulableResourceRepository>();
     private readonly GetReservationOperationalDetailQueryHandler _handler;
 
     public GetReservationOperationalDetailQueryHandlerTests()
@@ -23,7 +24,8 @@ public sealed class GetReservationOperationalDetailQueryHandlerTests
         _localizer[Arg.Any<string>()].Returns("localized");
         _localizer[Arg.Any<string>(), Arg.Any<object>()].Returns("localized");
         _clock.UtcNow.Returns(Utc(2026, 9, 10, 8));
-        _handler = new(_reservations, _holds, _history, _ids, _clock, _localizer);
+        _resources.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new SchedulableResource());
+        _handler = new(_reservations, _holds, _history, _ids, _clock, _localizer, _resources, VenueOperationalScopeGuardTestDouble.Allow());
     }
 
     [Fact]

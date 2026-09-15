@@ -3,6 +3,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
 using ResourceSchedulingBooking.Application.Abstractions;
+using ResourceSchedulingBooking.Application.Authorization;
 using ResourceSchedulingBooking.Domain.Entities;
 using ResourceSchedulingBooking.Domain.Interfaces;
 
@@ -21,6 +22,7 @@ public sealed class CreateSchedulableResourceCommandHandler : IRequestHandler<Cr
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
     private readonly IDistributedLock _distributedLock;
+    private readonly VenueOperationalScopeGuard _scope;
 
     public CreateSchedulableResourceCommandHandler(
         ISchedulableResourceRepository repository,
@@ -30,7 +32,8 @@ public sealed class CreateSchedulableResourceCommandHandler : IRequestHandler<Cr
         IFeatureChecker featureChecker,
         ILocalizer localizer,
         ICurrentUser currentUser,
-        IDistributedLock distributedLock)
+        IDistributedLock distributedLock,
+        VenueOperationalScopeGuard scope)
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -40,6 +43,7 @@ public sealed class CreateSchedulableResourceCommandHandler : IRequestHandler<Cr
         _l = localizer;
         _currentUser = currentUser;
         _distributedLock = distributedLock;
+        _scope = scope;
     }
 
     public async Task<Result<string>> Handle(CreateSchedulableResourceCommand request, CancellationToken ct)
@@ -62,6 +66,11 @@ public sealed class CreateSchedulableResourceCommandHandler : IRequestHandler<Cr
         {
             return profileResult.Error;
         }
+
+        var scopeResult = await _scope.EnsureCanAccessFacilityProfileAsync(
+            tenantId.Value, profileId.Value, ct);
+        if (!scopeResult.IsSuccess)
+            return Result.Failure<string>(scopeResult.Error);
 
         // The quota check-then-insert was a TOCTOU race: two concurrent requests could both
         // read a count under the limit before either committed, silently exceeding
@@ -116,6 +125,9 @@ public sealed class CreateSchedulableResourceCommandHandler : IRequestHandler<Cr
                 {
                     return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("schedulableResource"));
                 }
+                var parentScope = await _scope.EnsureCanAccessAsync(parent, ct);
+                if (!parentScope.IsSuccess)
+                    return Result.Failure<string>(parentScope.Error);
             }
 
             CapacityPolicy? capacity = null;

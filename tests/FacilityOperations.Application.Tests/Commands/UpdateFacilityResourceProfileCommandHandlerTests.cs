@@ -23,7 +23,7 @@ public sealed class UpdateFacilityResourceProfileCommandHandlerTests
 
     public UpdateFacilityResourceProfileCommandHandlerTests()
     {
-        _handler = new UpdateFacilityResourceProfileCommandHandler(_repository, _idEncryption, _unitOfWork, _l);
+        _handler = new UpdateFacilityResourceProfileCommandHandler(_repository, _idEncryption, _unitOfWork, _l, FacilityOperationalScopeGuardTestDouble.Allow());
     }
 
     private static UpdateFacilityResourceProfileCommand ValidCommand(string id = "encrypted-id") =>

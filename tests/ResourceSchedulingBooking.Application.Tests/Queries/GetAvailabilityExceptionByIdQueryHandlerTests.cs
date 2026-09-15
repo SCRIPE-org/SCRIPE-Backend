@@ -19,13 +19,15 @@ public sealed class GetAvailabilityExceptionByIdQueryHandlerTests
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IMapper _mapper = Substitute.For<IMapper>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
+    private readonly ISchedulableResourceRepository _resources = Substitute.For<ISchedulableResourceRepository>();
     private readonly GetAvailabilityExceptionByIdQueryHandler _handler;
 
     public GetAvailabilityExceptionByIdQueryHandlerTests()
     {
         _l[Arg.Any<string>()].Returns("localized message");
         _l[Arg.Any<string>(), Arg.Any<object>()].Returns("localized message");
-        _handler = new GetAvailabilityExceptionByIdQueryHandler(_repository, _idEncryption, _mapper, _l);
+        _resources.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new SchedulableResource());
+        _handler = new GetAvailabilityExceptionByIdQueryHandler(_repository, _idEncryption, _mapper, _l, _resources, VenueOperationalScopeGuardTestDouble.Allow());
     }
 
     [Fact]

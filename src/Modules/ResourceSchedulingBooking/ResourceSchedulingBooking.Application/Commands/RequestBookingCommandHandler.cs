@@ -3,6 +3,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
 using ResourceSchedulingBooking.Application.Abstractions;
+using ResourceSchedulingBooking.Application.Authorization;
 using ResourceSchedulingBooking.Domain.Entities;
 using ResourceSchedulingBooking.Domain.Interfaces;
 
@@ -24,6 +25,8 @@ public sealed class RequestBookingCommandHandler : IRequestHandler<RequestBookin
     private readonly IResourceSchedulingBookingUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
+    private readonly ISchedulableResourceRepository _resources;
+    private readonly VenueOperationalScopeGuard _scope;
 
     public RequestBookingCommandHandler(
         IReservationRepository reservationRepository,
@@ -32,7 +35,9 @@ public sealed class RequestBookingCommandHandler : IRequestHandler<RequestBookin
         IIdEncryptionService idEncryption,
         IResourceSchedulingBookingUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        ISchedulableResourceRepository resources,
+        VenueOperationalScopeGuard scope)
     {
         _reservationRepository = reservationRepository;
         _bookingRequestRepository = bookingRequestRepository;
@@ -41,6 +46,8 @@ public sealed class RequestBookingCommandHandler : IRequestHandler<RequestBookin
         _unitOfWork = unitOfWork;
         _l = localizer;
         _currentUser = currentUser;
+        _resources = resources;
+        _scope = scope;
     }
 
     public async Task<Result<string>> Handle(RequestBookingCommand request, CancellationToken ct)
@@ -67,6 +74,11 @@ public sealed class RequestBookingCommandHandler : IRequestHandler<RequestBookin
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("reservation"));
         }
+
+        var resource = await _resources.GetByIdAsync(reservation.ResourceId, ct);
+        if (resource is null || resource.IsDeleted
+            || !(await _scope.EnsureCanAccessAsync(resource, ct)).IsSuccess)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("reservation"));
 
         // VEN-05: ask the lifecycle matrix rather than hardcoding "must be Draft". Equivalent today
         // — Draft is the only state with an edge to Requested — but it stays correct on its own if

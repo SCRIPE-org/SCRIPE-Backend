@@ -6,6 +6,7 @@ using Core.Domain.Primitives;
 using AstraFlow.Mediator;
 using Microsoft.Extensions.Logging;
 using ResourceSchedulingBooking.Application.Abstractions;
+using ResourceSchedulingBooking.Application.Authorization;
 using ResourceSchedulingBooking.Application.Services;
 using ResourceSchedulingBooking.Domain.ConflictEngine;
 using ResourceSchedulingBooking.Domain.Entities;
@@ -54,6 +55,7 @@ public sealed partial class CreateHoldCommandHandler : IRequestHandler<CreateHol
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
     private readonly ILogger<CreateHoldCommandHandler> _logger;
+    private readonly VenueOperationalScopeGuard _scope;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="CreateHoldCommandHandler"/> class with required domain repositories and services.
@@ -88,7 +90,8 @@ public sealed partial class CreateHoldCommandHandler : IRequestHandler<CreateHol
         IResourceSchedulingBookingUnitOfWork unitOfWork,
         ILocalizer localizer,
         ICurrentUser currentUser,
-        ILogger<CreateHoldCommandHandler> logger)
+        ILogger<CreateHoldCommandHandler> logger,
+        VenueOperationalScopeGuard scope)
     {
         _reservationRepository = reservationRepository;
         _bookingRequestRepository = bookingRequestRepository;
@@ -105,6 +108,7 @@ public sealed partial class CreateHoldCommandHandler : IRequestHandler<CreateHol
         _l = localizer;
         _currentUser = currentUser;
         _logger = logger;
+        _scope = scope;
     }
 
     /// <summary>
@@ -169,6 +173,10 @@ public sealed partial class CreateHoldCommandHandler : IRequestHandler<CreateHol
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("schedulableResource"));
         }
+
+        var scopeResult = await _scope.EnsureCanAccessAsync(resource, ct);
+        if (!scopeResult.IsSuccess)
+            return Result.Failure<CreateHoldResult>(scopeResult.Error);
 
         if (resource.IsComposite || resource.Capacity is null)
         {

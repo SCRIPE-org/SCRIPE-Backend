@@ -2,6 +2,7 @@ using System.Reflection;
 using Core.Application.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 using ResourceSchedulingBooking.Application.Abstractions;
+using ResourceSchedulingBooking.Application.Authorization;
 using ResourceSchedulingBooking.Application.Services;
 
 namespace ResourceSchedulingBooking.Application;
@@ -32,6 +33,7 @@ public static class DependencyInjection
         services.AddScoped<IAvailabilityDecisionResolver>(sp => sp.GetRequiredService<AvailabilityProjectionResolver>());
         services.AddScoped<ICapacityBucketAllocator, CapacityBucketAllocator>();
         services.AddScoped<ICapacityTransferCoordinator, CapacityTransferCoordinator>();
+        services.AddScoped<VenueOperationalScopeGuard>();
 
         return services;
     }

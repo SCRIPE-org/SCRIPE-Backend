@@ -28,7 +28,7 @@ public sealed class GetSchedulableResourcePublicationChecklistQueryHandlerTests
         _calendars.HasAnyUsableActiveCalendarAsync(
             Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>()).Returns(true);
         _handler = new GetSchedulableResourcePublicationChecklistQueryHandler(
-            _repository, _idEncryption, _profileReader, _currentUser, _l, _calendars);
+            _repository, _idEncryption, _profileReader, _currentUser, _l, _calendars, VenueOperationalScopeGuardTestDouble.Allow());
     }
 
     [Fact]

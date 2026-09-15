@@ -3,6 +3,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
 using ResourceSchedulingBooking.Application.Abstractions;
+using ResourceSchedulingBooking.Application.Authorization;
 using ResourceSchedulingBooking.Application.Validation;
 using ResourceSchedulingBooking.Domain.Entities;
 using ResourceSchedulingBooking.Domain.Interfaces;
@@ -21,6 +22,7 @@ public sealed class DefineAvailabilityCommandHandler : IRequestHandler<DefineAva
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
     private readonly IDistributedLock _distributedLock;
+    private readonly VenueOperationalScopeGuard _scope;
 
     public DefineAvailabilityCommandHandler(
         IAvailabilityCalendarRepository calendarRepository,
@@ -29,7 +31,8 @@ public sealed class DefineAvailabilityCommandHandler : IRequestHandler<DefineAva
         IIdEncryptionService idEncryption,
         ILocalizer localizer,
         ICurrentUser currentUser,
-        IDistributedLock distributedLock)
+        IDistributedLock distributedLock,
+        VenueOperationalScopeGuard scope)
     {
         _calendarRepository = calendarRepository;
         _resourceRepository = resourceRepository;
@@ -38,6 +41,7 @@ public sealed class DefineAvailabilityCommandHandler : IRequestHandler<DefineAva
         _l = localizer;
         _currentUser = currentUser;
         _distributedLock = distributedLock;
+        _scope = scope;
     }
 
     public async Task<Result<string>> Handle(DefineAvailabilityCommand request, CancellationToken ct)
@@ -61,6 +65,9 @@ public sealed class DefineAvailabilityCommandHandler : IRequestHandler<DefineAva
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("schedulableResource"));
         }
+        var scopeResult = await _scope.EnsureCanAccessAsync(resource, ct);
+        if (!scopeResult.IsSuccess)
+            return scopeResult.Error;
 
         var validation = AvailabilityCalendarValidation.Validate(
             request.TimeZoneId, request.EffectiveFrom, request.EffectiveTo, request.Windows,

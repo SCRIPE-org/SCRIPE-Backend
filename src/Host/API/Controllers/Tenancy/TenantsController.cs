@@ -358,7 +358,8 @@ public class TenantsController : ControllerBase
             request.CustomFeaturesJson,
             request.SlotConfigJson,
             request.TermsOfServiceUrl,
-            request.PrivacyPolicyUrl
+            request.PrivacyPolicyUrl,
+            VenueOperatorScopeMode: request.VenueOperatorScopeMode
         );
 
         var result = await _mediator.Send(command);

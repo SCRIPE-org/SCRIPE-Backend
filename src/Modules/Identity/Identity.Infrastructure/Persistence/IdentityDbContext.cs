@@ -101,6 +101,7 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
     // Identity Context Extensions (tenant memberships, scope grants, device registrations)
     public DbSet<TenantMembership> TenantMemberships => Set<TenantMembership>();
     public DbSet<ScopeGrant> ScopeGrants => Set<ScopeGrant>();
+    public DbSet<OperationalScopeGrant> OperationalScopeGrants => Set<OperationalScopeGrant>();
     public DbSet<DeviceRegistration> DeviceRegistrations => Set<DeviceRegistration>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

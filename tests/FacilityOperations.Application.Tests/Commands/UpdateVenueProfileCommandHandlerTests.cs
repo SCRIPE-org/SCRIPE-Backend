@@ -22,7 +22,7 @@ public sealed class UpdateVenueProfileCommandHandlerTests
 
     public UpdateVenueProfileCommandHandlerTests()
     {
-        _handler = new UpdateVenueProfileCommandHandler(_repository, _idEncryption, _unitOfWork, _l);
+        _handler = new UpdateVenueProfileCommandHandler(_repository, _idEncryption, _unitOfWork, _l, FacilityOperationalScopeGuardTestDouble.Allow());
     }
 
     [Fact]

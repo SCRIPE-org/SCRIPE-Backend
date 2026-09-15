@@ -4,6 +4,7 @@ using Core.Application.Localization;
 using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using ResourceSchedulingBooking.Application.Abstractions;
+using ResourceSchedulingBooking.Application.Authorization;
 using ResourceSchedulingBooking.Domain.Interfaces;
 
 namespace ResourceSchedulingBooking.Application.Commands;
@@ -17,17 +18,20 @@ public sealed class DeleteSchedulableResourceCommandHandler : IRequestHandler<De
     private readonly IIdEncryptionService _idEncryption;
     private readonly IResourceSchedulingBookingUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
+    private readonly VenueOperationalScopeGuard _scope;
 
     public DeleteSchedulableResourceCommandHandler(
         ISchedulableResourceRepository repository,
         IIdEncryptionService idEncryption,
         IResourceSchedulingBookingUnitOfWork unitOfWork,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        VenueOperationalScopeGuard scope)
     {
         _repository = repository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
+        _scope = scope;
     }
 
     public async Task<Result> Handle(DeleteSchedulableResourceCommand request, CancellationToken ct)
@@ -46,6 +50,9 @@ public sealed class DeleteSchedulableResourceCommandHandler : IRequestHandler<De
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("schedulableResource"));
         }
+        var scopeResult = await _scope.EnsureCanAccessAsync(entity, ct);
+        if (!scopeResult.IsSuccess)
+            return scopeResult.Error;
 
         if (await _repository.HasChildrenAsync(id, ct))
         {

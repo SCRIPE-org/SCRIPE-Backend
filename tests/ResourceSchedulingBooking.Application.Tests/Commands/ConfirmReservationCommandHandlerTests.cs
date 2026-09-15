@@ -35,6 +35,7 @@ public sealed class ConfirmReservationCommandHandlerTests
     private readonly IBookingIdempotencyRecordRepository _idempotencyRepository = Substitute.For<IBookingIdempotencyRecordRepository>();
     private readonly IBookingStatusHistoryRepository _historyRepository = Substitute.For<IBookingStatusHistoryRepository>();
     private readonly ICapacityLedgerEntryRepository _ledgerRepository = Substitute.For<ICapacityLedgerEntryRepository>();
+    private readonly ISchedulableResourceRepository _resourceRepository = Substitute.For<ISchedulableResourceRepository>();
     private readonly IQuotaCounterService _quotaCounterService = Substitute.For<IQuotaCounterService>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IResourceSchedulingBookingUnitOfWork _unitOfWork = Substitute.For<IResourceSchedulingBookingUnitOfWork>();
@@ -65,6 +66,8 @@ public sealed class ConfirmReservationCommandHandlerTests
 
         _reservationRepository.GetByIdAsync(_reservationId, Arg.Any<CancellationToken>())
             .Returns(_ => HeldReservation());
+        _resourceRepository.GetByIdAsync(_resourceId, Arg.Any<CancellationToken>())
+            .Returns(new SchedulableResource { Id = _resourceId, TenantId = _tenantId, Name = "Court 1" });
 
         _bookingHoldRepository.GetActiveByReservationIdAsync(_reservationId, Arg.Any<CancellationToken>())
             .Returns(ActiveHold());
@@ -80,7 +83,8 @@ public sealed class ConfirmReservationCommandHandlerTests
 
         _handler = new ConfirmReservationCommandHandler(
             _reservationRepository, _bookingHoldRepository, _idempotencyRepository, _historyRepository,
-            _ledgerRepository, _quotaCounterService, _idEncryption, _unitOfWork, _l, _currentUser, _clock, _logger);
+            _ledgerRepository, _quotaCounterService, _idEncryption, _unitOfWork, _l, _currentUser, _clock, _logger,
+            _resourceRepository, VenueOperationalScopeGuardTestDouble.Allow());
     }
 
     private Reservation HeldReservation(ReservationStatus status = ReservationStatus.Held)

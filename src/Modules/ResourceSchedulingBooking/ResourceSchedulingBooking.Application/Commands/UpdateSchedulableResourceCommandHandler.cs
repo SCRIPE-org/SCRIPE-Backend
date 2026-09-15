@@ -3,6 +3,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
 using ResourceSchedulingBooking.Application.Abstractions;
+using ResourceSchedulingBooking.Application.Authorization;
 using ResourceSchedulingBooking.Application.Validation;
 using ResourceSchedulingBooking.Domain.Entities;
 using ResourceSchedulingBooking.Domain.Interfaces;
@@ -16,17 +17,20 @@ public sealed class UpdateSchedulableResourceCommandHandler : IRequestHandler<Up
     private readonly IIdEncryptionService _idEncryption;
     private readonly IResourceSchedulingBookingUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
+    private readonly VenueOperationalScopeGuard _scope;
 
     public UpdateSchedulableResourceCommandHandler(
         ISchedulableResourceRepository repository,
         IIdEncryptionService idEncryption,
         IResourceSchedulingBookingUnitOfWork unitOfWork,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        VenueOperationalScopeGuard scope)
     {
         _repository = repository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
+        _scope = scope;
     }
 
     public async Task<Result> Handle(UpdateSchedulableResourceCommand request, CancellationToken ct)
@@ -45,6 +49,9 @@ public sealed class UpdateSchedulableResourceCommandHandler : IRequestHandler<Up
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("schedulableResource"));
         }
+        var scopeResult = await _scope.EnsureCanAccessAsync(entity, ct);
+        if (!scopeResult.IsSuccess)
+            return scopeResult.Error;
 
         if (await _repository.NameExistsAsync(request.Name, id, ct))
         {
@@ -65,6 +72,9 @@ public sealed class UpdateSchedulableResourceCommandHandler : IRequestHandler<Up
             {
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("schedulableResource"));
             }
+            var parentScope = await _scope.EnsureCanAccessAsync(parent, ct);
+            if (!parentScope.IsSuccess)
+                return parentScope.Error;
 
             var ancestorIds = await _repository.GetAncestorIdsAsync(parentId.Value, ct);
             if (CompositionCycleGuard.WouldCreateCycle(id, parentId.Value, ancestorIds))

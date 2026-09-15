@@ -4,6 +4,7 @@ using Core.Application.Localization;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using ResourceSchedulingBooking.Application.DTOs;
+using ResourceSchedulingBooking.Application.Authorization;
 using ResourceSchedulingBooking.Domain.Interfaces;
 
 namespace ResourceSchedulingBooking.Application.Queries;
@@ -16,17 +17,23 @@ public sealed class GetAvailabilityCalendarByIdQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IMapper _mapper;
     private readonly ILocalizer _l;
+    private readonly ISchedulableResourceRepository _resources;
+    private readonly VenueOperationalScopeGuard _scope;
 
     public GetAvailabilityCalendarByIdQueryHandler(
         IAvailabilityCalendarRepository repository,
         IIdEncryptionService idEncryption,
         IMapper mapper,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        ISchedulableResourceRepository resources,
+        VenueOperationalScopeGuard scope)
     {
         _repository = repository;
         _idEncryption = idEncryption;
         _mapper = mapper;
         _l = localizer;
+        _resources = resources;
+        _scope = scope;
     }
 
     public async Task<Result<AvailabilityCalendarResponse>> Handle(
@@ -49,6 +56,9 @@ public sealed class GetAvailabilityCalendarByIdQueryHandler
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("availabilityCalendar"));
         }
+        var resource = await _resources.GetByIdAsync(entity.ResourceId, ct);
+        if (resource is null || resource.IsDeleted || !(await _scope.EnsureCanAccessAsync(resource, ct)).IsSuccess)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("availabilityCalendar"));
 
         return _mapper.Map<AvailabilityCalendarResponse>(entity);
     }

@@ -3,6 +3,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
 using FacilityOperations.Application.Abstractions;
+using FacilityOperations.Application.Authorization;
 using FacilityOperations.Domain.Interfaces;
 
 namespace FacilityOperations.Application.Commands;
@@ -19,6 +20,7 @@ public sealed class CreateVenueProfileCommandHandler : IRequestHandler<CreateVen
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
     private readonly IDistributedLock _distributedLock;
+    private readonly FacilityOperationalScopeGuard _scopeGuard;
 
     public CreateVenueProfileCommandHandler(
         IVenueProfileRepository repository,
@@ -27,7 +29,8 @@ public sealed class CreateVenueProfileCommandHandler : IRequestHandler<CreateVen
         ISiteReader siteReader,
         ILocalizer localizer,
         ICurrentUser currentUser,
-        IDistributedLock distributedLock)
+        IDistributedLock distributedLock,
+        FacilityOperationalScopeGuard scopeGuard)
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -36,6 +39,7 @@ public sealed class CreateVenueProfileCommandHandler : IRequestHandler<CreateVen
         _l = localizer;
         _currentUser = currentUser;
         _distributedLock = distributedLock;
+        _scopeGuard = scopeGuard;
     }
 
     public async Task<Result<string>> Handle(CreateVenueProfileCommand request, CancellationToken ct)
@@ -63,6 +67,10 @@ public sealed class CreateVenueProfileCommandHandler : IRequestHandler<CreateVen
         {
             return siteResult.Error;
         }
+
+        var scopeResult = await _scopeGuard.EnsureCanAccessSiteAsync(tenantId.Value, siteId.Value, ct);
+        if (!scopeResult.IsSuccess)
+            return scopeResult.Error;
 
         // True-concurrent duplicate Code/Name creation was an uncaught-500 path: two simultaneous
         // requests could both pass CodeExistsAsync/NameExistsAsync before either committed, then

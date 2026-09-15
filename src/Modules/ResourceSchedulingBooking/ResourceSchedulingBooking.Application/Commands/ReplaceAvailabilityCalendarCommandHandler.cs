@@ -3,6 +3,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using ResourceSchedulingBooking.Application.Abstractions;
+using ResourceSchedulingBooking.Application.Authorization;
 using ResourceSchedulingBooking.Application.Validation;
 using ResourceSchedulingBooking.Domain.Entities;
 using ResourceSchedulingBooking.Domain.Interfaces;
@@ -19,6 +20,7 @@ public sealed class ReplaceAvailabilityCalendarCommandHandler
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
     private readonly IDistributedLock _distributedLock;
+    private readonly VenueOperationalScopeGuard _scope;
 
     public ReplaceAvailabilityCalendarCommandHandler(
         IAvailabilityCalendarRepository calendars,
@@ -27,7 +29,8 @@ public sealed class ReplaceAvailabilityCalendarCommandHandler
         IIdEncryptionService ids,
         ILocalizer localizer,
         ICurrentUser currentUser,
-        IDistributedLock distributedLock)
+        IDistributedLock distributedLock,
+        VenueOperationalScopeGuard scope)
     {
         _calendars = calendars;
         _resources = resources;
@@ -36,6 +39,7 @@ public sealed class ReplaceAvailabilityCalendarCommandHandler
         _l = localizer;
         _currentUser = currentUser;
         _distributedLock = distributedLock;
+        _scope = scope;
     }
 
     public async Task<Result> Handle(ReplaceAvailabilityCalendarCommand request, CancellationToken ct)
@@ -50,6 +54,11 @@ public sealed class ReplaceAvailabilityCalendarCommandHandler
 
         var snapshot = await _calendars.GetByIdWithWindowsAsync(calendarId.Value, ct);
         if (snapshot is null || snapshot.IsDeleted)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("availabilityCalendar"));
+
+        var scopedResource = await _resources.GetByIdAsync(snapshot.ResourceId, ct);
+        if (scopedResource is null || scopedResource.IsDeleted
+            || !(await _scope.EnsureCanAccessAsync(scopedResource, ct)).IsSuccess)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("availabilityCalendar"));
 
         IAsyncDisposable calendarLock;

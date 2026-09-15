@@ -3,6 +3,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
 using ResourceSchedulingBooking.Application.Abstractions;
+using ResourceSchedulingBooking.Application.Authorization;
 using ResourceSchedulingBooking.Domain.Entities;
 using ResourceSchedulingBooking.Domain.Interfaces;
 
@@ -28,6 +29,7 @@ public sealed class CreateBookingDraftCommandHandler : IRequestHandler<CreateBoo
     private readonly IResourceSchedulingBookingUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
+    private readonly VenueOperationalScopeGuard _scope;
 
     public CreateBookingDraftCommandHandler(
         IReservationRepository reservationRepository,
@@ -37,7 +39,8 @@ public sealed class CreateBookingDraftCommandHandler : IRequestHandler<CreateBoo
         IIdEncryptionService idEncryption,
         IResourceSchedulingBookingUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        VenueOperationalScopeGuard scope)
     {
         _reservationRepository = reservationRepository;
         _resourceRepository = resourceRepository;
@@ -47,6 +50,7 @@ public sealed class CreateBookingDraftCommandHandler : IRequestHandler<CreateBoo
         _unitOfWork = unitOfWork;
         _l = localizer;
         _currentUser = currentUser;
+        _scope = scope;
     }
 
     public async Task<Result<string>> Handle(CreateBookingDraftCommand request, CancellationToken ct)
@@ -75,6 +79,10 @@ public sealed class CreateBookingDraftCommandHandler : IRequestHandler<CreateBoo
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("schedulableResource"));
         }
+
+        var scopeResult = await _scope.EnsureCanAccessAsync(resource, ct);
+        if (!scopeResult.IsSuccess)
+            return scopeResult.Error;
 
         if (request.Quantity < 1)
         {

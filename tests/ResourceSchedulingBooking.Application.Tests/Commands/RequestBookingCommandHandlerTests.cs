@@ -13,6 +13,7 @@ public sealed class RequestBookingCommandHandlerTests
     private readonly IReservationRepository _reservationRepository = Substitute.For<IReservationRepository>();
     private readonly IBookingRequestRepository _bookingRequestRepository = Substitute.For<IBookingRequestRepository>();
     private readonly IBookingStatusHistoryRepository _historyRepository = Substitute.For<IBookingStatusHistoryRepository>();
+    private readonly ISchedulableResourceRepository _resourceRepository = Substitute.For<ISchedulableResourceRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IResourceSchedulingBookingUnitOfWork _unitOfWork = Substitute.For<IResourceSchedulingBookingUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
@@ -21,6 +22,7 @@ public sealed class RequestBookingCommandHandlerTests
 
     private readonly Guid _tenantId = Guid.NewGuid();
     private readonly Guid _reservationId = Guid.NewGuid();
+    private readonly Guid _resourceId = Guid.NewGuid();
 
     public RequestBookingCommandHandlerTests()
     {
@@ -33,9 +35,12 @@ public sealed class RequestBookingCommandHandlerTests
         _reservationRepository.TryTransitionStatusAsync(
                 _reservationId, ReservationStatus.Draft, ReservationStatus.Requested, Arg.Any<CancellationToken>())
             .Returns(1);
+        _resourceRepository.GetByIdAsync(_resourceId, Arg.Any<CancellationToken>())
+            .Returns(new SchedulableResource { Id = _resourceId, TenantId = _tenantId, Name = "Court 1" });
 
         _handler = new RequestBookingCommandHandler(
-            _reservationRepository, _bookingRequestRepository, _historyRepository, _idEncryption, _unitOfWork, _l, _currentUser);
+            _reservationRepository, _bookingRequestRepository, _historyRepository, _idEncryption, _unitOfWork, _l, _currentUser,
+            _resourceRepository, VenueOperationalScopeGuardTestDouble.Allow());
     }
 
     private static RequestBookingCommand Command() => new("encrypted-reservation-id");
@@ -44,6 +49,7 @@ public sealed class RequestBookingCommandHandlerTests
     {
         Id = _reservationId,
         TenantId = _tenantId,
+        ResourceId = _resourceId,
         ReservationNumber = "RES-20260301-ABC123",
     };
 

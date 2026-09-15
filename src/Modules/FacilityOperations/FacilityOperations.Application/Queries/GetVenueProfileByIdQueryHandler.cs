@@ -4,6 +4,7 @@ using Core.Application.Localization;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using FacilityOperations.Application.DTOs;
+using FacilityOperations.Application.Authorization;
 using FacilityOperations.Domain.Interfaces;
 
 namespace FacilityOperations.Application.Queries;
@@ -18,17 +19,20 @@ public sealed class GetVenueProfileByIdQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IMapper _mapper;
     private readonly ILocalizer _l;
+    private readonly FacilityOperationalScopeGuard _scopeGuard;
 
     public GetVenueProfileByIdQueryHandler(
         IVenueProfileRepository repository,
         IIdEncryptionService idEncryption,
         IMapper mapper,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        FacilityOperationalScopeGuard scopeGuard)
     {
         _repository = repository;
         _idEncryption = idEncryption;
         _mapper = mapper;
         _l = localizer;
+        _scopeGuard = scopeGuard;
     }
 
     public async Task<Result<VenueProfileResponse>> Handle(
@@ -49,6 +53,10 @@ public sealed class GetVenueProfileByIdQueryHandler
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("venueProfile"));
         }
+
+        var scopeResult = await _scopeGuard.EnsureCanAccessAsync(entity, ct);
+        if (!scopeResult.IsSuccess)
+            return scopeResult.Error;
 
         return _mapper.Map<VenueProfileResponse>(entity);
     }

@@ -3,6 +3,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
 using ResourceSchedulingBooking.Application.Abstractions;
+using ResourceSchedulingBooking.Application.Authorization;
 using ResourceSchedulingBooking.Application.Queries;
 using ResourceSchedulingBooking.Domain.Entities;
 using ResourceSchedulingBooking.Domain.Interfaces;
@@ -25,6 +26,7 @@ public sealed class PublishSchedulableResourceCommandHandler : IRequestHandler<P
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
     private readonly IAvailabilityCalendarRepository _calendars;
+    private readonly VenueOperationalScopeGuard _scope;
 
     public PublishSchedulableResourceCommandHandler(
         ISchedulableResourceRepository repository,
@@ -33,7 +35,8 @@ public sealed class PublishSchedulableResourceCommandHandler : IRequestHandler<P
         IFacilityResourceProfileReader profileReader,
         ICurrentUser currentUser,
         ILocalizer localizer,
-        IAvailabilityCalendarRepository calendars)
+        IAvailabilityCalendarRepository calendars,
+        VenueOperationalScopeGuard scope)
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -42,6 +45,7 @@ public sealed class PublishSchedulableResourceCommandHandler : IRequestHandler<P
         _currentUser = currentUser;
         _l = localizer;
         _calendars = calendars;
+        _scope = scope;
     }
 
     public async Task<Result> Handle(PublishSchedulableResourceCommand request, CancellationToken ct)
@@ -66,6 +70,9 @@ public sealed class PublishSchedulableResourceCommandHandler : IRequestHandler<P
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("schedulableResource"));
         }
+        var scopeResult = await _scope.EnsureCanAccessAsync(entity, ct);
+        if (!scopeResult.IsSuccess)
+            return scopeResult.Error;
 
         if (entity.PublicationStatus == PublicationStatus.Published)
         {

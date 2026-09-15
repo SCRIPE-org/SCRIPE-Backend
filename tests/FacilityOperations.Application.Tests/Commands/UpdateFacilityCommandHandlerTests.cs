@@ -21,7 +21,7 @@ public sealed class UpdateFacilityCommandHandlerTests
 
     public UpdateFacilityCommandHandlerTests()
     {
-        _handler = new UpdateFacilityCommandHandler(_repository, _idEncryption, _unitOfWork, _l);
+        _handler = new UpdateFacilityCommandHandler(_repository, _idEncryption, _unitOfWork, _l, FacilityOperationalScopeGuardTestDouble.Allow());
     }
 
     [Fact]
@@ -95,6 +95,27 @@ public sealed class UpdateFacilityCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldNotMutate_WhenTheCurrentOperatorIsOutsideTheOperationalScope()
+    {
+        var command = new UpdateFacilityCommand("encrypted-id", "BLD-B", "Updated Name", "Updated Description");
+        var decryptedGuid = Guid.NewGuid();
+        var existingEntity = new Entity { Id = decryptedGuid, TenantId = Guid.NewGuid(), Code = "BLD-A", Name = "Old" };
+        var deniedHandler = new UpdateFacilityCommandHandler(
+            _repository, _idEncryption, _unitOfWork, _l, FacilityOperationalScopeGuardTestDouble.Deny());
+
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
+        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+
+        var result = await deniedHandler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        existingEntity.Code.Should().Be("BLD-A");
+        await _repository.DidNotReceive().CodeExistsAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

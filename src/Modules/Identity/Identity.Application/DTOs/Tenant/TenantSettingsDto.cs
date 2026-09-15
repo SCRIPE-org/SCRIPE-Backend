@@ -1,10 +1,14 @@
 namespace Identity.Application.DTOs.Tenant;
 
+using Identity.Domain.Enums;
+
 /// <summary>
 /// Tenant settings response DTO
 /// </summary>
 public record TenantSettingsResponse
 {
+    /// <summary>Durable Site/Facility/Resource authorization policy for Venue operations.</summary>
+    public VenueOperatorScopeMode VenueOperatorScopeMode { get; init; } = VenueOperatorScopeMode.TenantWide;
     // Quota settings
     public int MaxAdmins { get; init; } = -1;
     public int MaxRoles { get; init; } = -1;
@@ -66,6 +70,9 @@ public record TenantSettingsResponse
 public record UpdateTenantSettingsRequest
 {
     public byte[]? RowVersion { get; set; }
+
+    /// <summary>Null leaves the Venue operational scope policy unchanged.</summary>
+    public VenueOperatorScopeMode? VenueOperatorScopeMode { get; init; }
 
     // Quota settings (null = don't change)
     public int? MaxAdmins { get; init; }

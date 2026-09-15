@@ -4,6 +4,7 @@ using Core.Application.Localization;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using ResourceSchedulingBooking.Application.DTOs;
+using ResourceSchedulingBooking.Application.Authorization;
 using ResourceSchedulingBooking.Domain.Interfaces;
 
 namespace ResourceSchedulingBooking.Application.Queries;
@@ -16,17 +17,23 @@ public sealed class GetAvailabilityExceptionsQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IMapper _mapper;
     private readonly ILocalizer _l;
+    private readonly ISchedulableResourceRepository _resources;
+    private readonly VenueOperationalScopeGuard _scope;
 
     public GetAvailabilityExceptionsQueryHandler(
         IAvailabilityExceptionRepository repository,
         IIdEncryptionService idEncryption,
         IMapper mapper,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        ISchedulableResourceRepository resources,
+        VenueOperationalScopeGuard scope)
     {
         _repository = repository;
         _idEncryption = idEncryption;
         _mapper = mapper;
         _l = localizer;
+        _resources = resources;
+        _scope = scope;
     }
 
     public async Task<Result<PagedResult<AvailabilityExceptionListResponse>>> Handle(
@@ -48,10 +55,18 @@ public sealed class GetAvailabilityExceptionsQueryHandler
 
         var (items, totalCount) = await _repository.GetPagedAsync(request.Page, request.PageSize, resourceId, ct);
 
-        var dtos = _mapper.Map<List<AvailabilityExceptionListResponse>>(items);
+        var authorized = new List<ResourceSchedulingBooking.Domain.Entities.AvailabilityException>();
+        foreach (var exception in items)
+        {
+            var resource = await _resources.GetByIdAsync(exception.ResourceId, ct);
+            if (resource is not null && !resource.IsDeleted && (await _scope.EnsureCanAccessAsync(resource, ct)).IsSuccess)
+                authorized.Add(exception);
+        }
+        var dtos = _mapper.Map<List<AvailabilityExceptionListResponse>>(
+            authorized.Count == items.Count ? items : authorized);
         return new PagedResult<AvailabilityExceptionListResponse>(
             dtos,
-            totalCount,
+            authorized.Count == items.Count ? totalCount : authorized.Count,
             request.Page,
             request.PageSize);
     }

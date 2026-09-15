@@ -48,7 +48,7 @@ public sealed class CreateBookingDraftCommandHandlerTests
 
         _handler = new CreateBookingDraftCommandHandler(
             _reservationRepository, _resourceRepository, _historyRepository, _partyReader,
-            _idEncryption, _unitOfWork, _l, _currentUser);
+            _idEncryption, _unitOfWork, _l, _currentUser, VenueOperationalScopeGuardTestDouble.Allow());
     }
 
     private static CreateBookingDraftCommand ValidCommand(

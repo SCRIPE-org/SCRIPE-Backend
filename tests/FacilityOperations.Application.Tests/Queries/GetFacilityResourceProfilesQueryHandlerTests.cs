@@ -20,7 +20,7 @@ public sealed class GetFacilityResourceProfilesQueryHandlerTests
 
     public GetFacilityResourceProfilesQueryHandlerTests()
     {
-        _handler = new GetFacilityResourceProfilesQueryHandler(_repository, _mapper, _ids, _l);
+        _handler = new GetFacilityResourceProfilesQueryHandler(_repository, _mapper, _ids, _l, FacilityOperationalScopeGuardTestDouble.Allow());
     }
 
     [Fact]

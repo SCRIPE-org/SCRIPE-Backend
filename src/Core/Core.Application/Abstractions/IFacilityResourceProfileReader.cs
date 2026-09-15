@@ -17,7 +17,9 @@ public sealed record FacilityResourceProfileSummary(
     string Name,
     bool IsOperationallyReady,
     bool HasOperatingPolicy,
-    int UsageTypeCount);
+    int UsageTypeCount,
+    Guid FacilityId = default,
+    Guid SiteId = default);
 
 /// <summary>
 /// Cross-module read access to FacilityOperations' FacilityResourceProfile aggregate.

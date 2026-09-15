@@ -58,6 +58,9 @@ public sealed class UpdateMyTenantSettingsCommandHandler
             tenant.Settings
             ?? new Identity.Domain.Entities.TenantSettings { TenantId = tenantId.Value };
 
+        if (request.VenueOperatorScopeMode.HasValue)
+            settings.VenueOperatorScopeMode = request.VenueOperatorScopeMode.Value;
+
         // Apply updates (only if value provided)
         if (request.MaxAdmins.HasValue)
             settings.MaxAdmins = request.MaxAdmins.Value;

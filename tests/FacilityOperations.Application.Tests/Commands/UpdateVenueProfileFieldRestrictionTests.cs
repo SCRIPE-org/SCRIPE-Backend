@@ -64,7 +64,7 @@ public sealed class UpdateVenueProfileFieldRestrictionTests
         _repository.CodeExistsAsync(Arg.Any<string>(), _id, Arg.Any<CancellationToken>()).Returns(false);
         _repository.NameExistsAsync(Arg.Any<string>(), _id, Arg.Any<CancellationToken>()).Returns(false);
 
-        _handler = new UpdateVenueProfileCommandHandler(_repository, _idEncryption, _unitOfWork, _localizer);
+        _handler = new UpdateVenueProfileCommandHandler(_repository, _idEncryption, _unitOfWork, _localizer, FacilityOperationalScopeGuardTestDouble.Allow());
 
         _behavior = new FieldRestrictionEnforcementBehavior<UpdateVenueProfileCommand, Result>(
             _restrictedFieldsResolver,

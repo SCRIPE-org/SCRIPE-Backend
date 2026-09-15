@@ -39,7 +39,8 @@ public sealed class CreateFacilityResourceProfileCommandHandlerTests
             .AcquireAsync(Arg.Any<string>(), Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
             .Returns(Substitute.For<IAsyncDisposable>());
         _handler = new CreateFacilityResourceProfileCommandHandler(
-            _repository, _facilityRepository, _idEncryption, _unitOfWork, _l, _currentUser, _distributedLock);
+            _repository, _facilityRepository, _idEncryption, _unitOfWork, _l, _currentUser, _distributedLock,
+            FacilityOperationalScopeGuardTestDouble.Allow());
     }
 
     private static CreateFacilityResourceProfileCommand ValidCommand(

@@ -22,7 +22,7 @@ public sealed class DeleteFacilityResourceProfileCommandHandlerTests
 
     public DeleteFacilityResourceProfileCommandHandlerTests()
     {
-        _handler = new DeleteFacilityResourceProfileCommandHandler(_repository, _idEncryption, _unitOfWork, _l);
+        _handler = new DeleteFacilityResourceProfileCommandHandler(_repository, _idEncryption, _unitOfWork, _l, FacilityOperationalScopeGuardTestDouble.Allow());
     }
 
     [Fact]

@@ -111,6 +111,7 @@ public static class DependencyInjection
         // Identity Context Extensions (tenant memberships, scope grants, device registrations)
         services.AddScoped<ITenantMembershipRepository, TenantMembershipRepository>();
         services.AddScoped<IScopeGrantRepository, ScopeGrantRepository>();
+        services.AddScoped<IOperationalScopeGrantRepository, OperationalScopeGrantRepository>();
         services.AddScoped<IDeviceRegistrationRepository, DeviceRegistrationRepository>();
 
 
@@ -244,6 +245,10 @@ public static class DependencyInjection
         services.AddScoped<
             Core.Application.Abstractions.IScopeGrantResolver,
             Identity.Infrastructure.Services.ScopeGrantResolver
+        >();
+        services.AddScoped<
+            Core.Application.Abstractions.IOperationalScopeAccessResolver,
+            Identity.Infrastructure.Services.OperationalScopeAccessResolver
         >();
 
         // Register tenant settings enforcement services

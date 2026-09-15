@@ -19,13 +19,17 @@ public sealed class GetBookingHoldsQueryHandlerTests
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IMapper _mapper = Substitute.For<IMapper>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
+    private readonly IReservationRepository _reservations = Substitute.For<IReservationRepository>();
+    private readonly ISchedulableResourceRepository _resources = Substitute.For<ISchedulableResourceRepository>();
     private readonly GetBookingHoldsQueryHandler _handler;
 
     public GetBookingHoldsQueryHandlerTests()
     {
         _l[Arg.Any<string>()].Returns("localized message");
         _l[Arg.Any<string>(), Arg.Any<object>()].Returns("localized message");
-        _handler = new GetBookingHoldsQueryHandler(_repository, _idEncryption, _mapper, _l);
+        _reservations.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new Reservation { ResourceId = Guid.NewGuid() });
+        _resources.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new SchedulableResource());
+        _handler = new GetBookingHoldsQueryHandler(_repository, _idEncryption, _mapper, _l, _reservations, _resources, VenueOperationalScopeGuardTestDouble.Allow());
     }
 
     [Fact]

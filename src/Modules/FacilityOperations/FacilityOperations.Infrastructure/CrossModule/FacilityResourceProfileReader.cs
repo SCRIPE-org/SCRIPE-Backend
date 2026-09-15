@@ -40,6 +40,7 @@ public sealed class FacilityResourceProfileReader : IFacilityResourceProfileRead
         }
 
         var isReady = profile.IsActive;
+        Guid siteId = default;
 
         var facility = await _facilities.GetByIdAsync(profile.FacilityId, ct);
         if (facility is null || facility.TenantId != tenantId || !facility.IsActive)
@@ -53,6 +54,10 @@ public sealed class FacilityResourceProfileReader : IFacilityResourceProfileRead
             {
                 isReady = false;
             }
+            else
+            {
+                siteId = venue.SiteId;
+            }
         }
 
         return new FacilityResourceProfileSummary(
@@ -61,6 +66,8 @@ public sealed class FacilityResourceProfileReader : IFacilityResourceProfileRead
             profile.Name,
             IsOperationallyReady: isReady,
             HasOperatingPolicy: profile.OperatingPolicy is not null,
-            UsageTypeCount: profile.UsageTypes.Count);
+            UsageTypeCount: profile.UsageTypes.Count,
+            FacilityId: facility?.Id ?? default,
+            SiteId: siteId);
     }
 }

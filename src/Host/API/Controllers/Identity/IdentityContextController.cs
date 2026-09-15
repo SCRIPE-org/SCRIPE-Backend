@@ -96,6 +96,25 @@ public class IdentityContextController : ControllerBase
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
+    [HttpPost("operational-scope-grants")]
+    [PermissionRequired("identity_context.scopes_manage")]
+    [ProducesResponseType(StatusCodes.Status201Created)]
+    public async Task<IActionResult> GrantOperationalScope([FromBody] GrantOperationalScopeCommand command)
+    {
+        var result = await _mediator.Send(command);
+        return result.IsSuccess
+            ? Created(string.Empty, new { id = result.Value })
+            : this.ErrorResult(result.Error);
+    }
+
+    [HttpDelete("operational-scope-grants/{grantId}")]
+    [PermissionRequired("identity_context.scopes_manage")]
+    public async Task<IActionResult> RevokeOperationalScope(string grantId)
+    {
+        var result = await _mediator.Send(new RevokeOperationalScopeCommand(grantId));
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
+    }
+
     // ═══════════════════════════════════════════════════════════
     // DEVICES
     // ═══════════════════════════════════════════════════════════

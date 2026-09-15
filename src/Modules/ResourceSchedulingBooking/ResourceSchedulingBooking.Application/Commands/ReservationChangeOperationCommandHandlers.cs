@@ -6,6 +6,7 @@ using Core.Application.Localization;
 using Core.Domain.Primitives;
 using Microsoft.Extensions.Logging;
 using ResourceSchedulingBooking.Application.Abstractions;
+using ResourceSchedulingBooking.Application.Authorization;
 using ResourceSchedulingBooking.Application.Services;
 using ResourceSchedulingBooking.Domain.ConflictEngine;
 using ResourceSchedulingBooking.Domain.Entities;
@@ -37,8 +38,10 @@ public sealed class CancelReservationCommandHandler : ReservationLifecycleAction
         IResourceSchedulingBookingUnitOfWork unitOfWork,
         Core.Application.Localization.ILocalizer localizer,
         ICurrentUser currentUser,
-        ILogger<CancelReservationCommandHandler> logger)
-        : base(reservations, idempotency, history, ledger, buckets, ids, unitOfWork, localizer, currentUser, logger)
+        ILogger<CancelReservationCommandHandler> logger,
+        ISchedulableResourceRepository resources,
+        VenueOperationalScopeGuard scope)
+        : base(reservations, idempotency, history, ledger, buckets, ids, unitOfWork, localizer, currentUser, logger, resources, scope)
     {
         _holds = holds;
         _quota = quota;
@@ -162,6 +165,7 @@ public abstract class ConfirmedReservationChangeCommandHandlerBase
     private readonly Core.Application.Localization.ILocalizer _l;
     private readonly ICurrentUser _currentUser;
     private readonly ILogger _logger;
+    private readonly VenueOperationalScopeGuard _scope;
 
     protected ConfirmedReservationChangeCommandHandlerBase(
         IReservationRepository reservations, ISchedulableResourceRepository resources,
@@ -169,11 +173,12 @@ public abstract class ConfirmedReservationChangeCommandHandlerBase
         ICapacityLedgerEntryRepository ledger, IAvailabilityProjectionResolver availability,
         ICapacityTransferCoordinator transfer, IIdEncryptionService ids,
         IResourceSchedulingBookingUnitOfWork uow, Core.Application.Localization.ILocalizer localizer,
-        ICurrentUser currentUser, ILogger logger)
+        ICurrentUser currentUser, ILogger logger, VenueOperationalScopeGuard scope)
     {
         _reservations = reservations; _resources = resources; _idempotency = idempotency;
         _history = history; _ledger = ledger; _availability = availability; _transfer = transfer;
         _ids = ids; _uow = uow; _l = localizer; _currentUser = currentUser; _logger = logger;
+        _scope = scope;
     }
 
     protected async Task<Result<ReservationLifecycleActionResult>> ExecuteAsync(
@@ -198,6 +203,9 @@ public abstract class ConfirmedReservationChangeCommandHandlerBase
             return Error.Validation(ErrorCodes.InvalidFormat, _l["entity.invalidId", new { entity = _l.Entity("reservation") }]);
         var reservation = await _reservations.GetByIdAsync(reservationId.Value, ct);
         if (reservation is null || reservation.IsDeleted) return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("reservation"));
+        var source = await _resources.GetByIdAsync(reservation.ResourceId, ct);
+        if (source is null || source.IsDeleted || !(await _scope.EnsureCanAccessAsync(source, ct)).IsSuccess)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("reservation"));
         if (reservation.Status != ReservationStatus.Confirmed)
             return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.notEligibleForChangeOperation"]);
         if (requiresSameResource && reservation.ResourceId != targetResourceId.Value)
@@ -210,6 +218,9 @@ public abstract class ConfirmedReservationChangeCommandHandlerBase
 
         var target = await _resources.GetByIdAsync(targetResourceId.Value, ct);
         if (target is null || target.IsDeleted) return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("schedulableResource"));
+        var targetScope = await _scope.EnsureCanAccessAsync(target, ct);
+        if (!targetScope.IsSuccess)
+            return Result.Failure<ReservationLifecycleActionResult>(targetScope.Error);
         if (target.ArchivedAtUtc.HasValue || target.IsComposite || target.Capacity is null || target.PublicationStatus != PublicationStatus.Published)
             return Error.Validation(ErrorCodes.OperationConflict, _l["booking.changeOperationTargetNotBookable"]);
 
@@ -296,8 +307,8 @@ public sealed class RescheduleReservationCommandHandler : ConfirmedReservationCh
         IBookingIdempotencyRecordRepository idempotency, IBookingStatusHistoryRepository history,
         ICapacityLedgerEntryRepository ledger, IAvailabilityProjectionResolver availability, ICapacityTransferCoordinator transfer,
         IIdEncryptionService ids, IResourceSchedulingBookingUnitOfWork uow, Core.Application.Localization.ILocalizer localizer,
-        ICurrentUser currentUser, ILogger<RescheduleReservationCommandHandler> logger)
-        : base(reservations, resources, idempotency, history, ledger, availability, transfer, ids, uow, localizer, currentUser, logger) { }
+        ICurrentUser currentUser, ILogger<RescheduleReservationCommandHandler> logger, VenueOperationalScopeGuard scope)
+        : base(reservations, resources, idempotency, history, ledger, availability, transfer, ids, uow, localizer, currentUser, logger, scope) { }
 
     public Task<Result<ReservationLifecycleActionResult>> Handle(RescheduleReservationCommand request, CancellationToken ct) =>
         ExecuteAsync(request.ReservationId, request.ResourceId, request.RequestedStartUtc, request.RequestedEndUtc,
@@ -312,8 +323,8 @@ public sealed class ChangeReservationResourceCommandHandler : ConfirmedReservati
         IBookingIdempotencyRecordRepository idempotency, IBookingStatusHistoryRepository history,
         ICapacityLedgerEntryRepository ledger, IAvailabilityProjectionResolver availability, ICapacityTransferCoordinator transfer,
         IIdEncryptionService ids, IResourceSchedulingBookingUnitOfWork uow, Core.Application.Localization.ILocalizer localizer,
-        ICurrentUser currentUser, ILogger<ChangeReservationResourceCommandHandler> logger)
-        : base(reservations, resources, idempotency, history, ledger, availability, transfer, ids, uow, localizer, currentUser, logger) { }
+        ICurrentUser currentUser, ILogger<ChangeReservationResourceCommandHandler> logger, VenueOperationalScopeGuard scope)
+        : base(reservations, resources, idempotency, history, ledger, availability, transfer, ids, uow, localizer, currentUser, logger, scope) { }
 
     public Task<Result<ReservationLifecycleActionResult>> Handle(ChangeReservationResourceCommand request, CancellationToken ct) =>
         ExecuteAsync(request.ReservationId, request.TargetResourceId, request.RequestedStartUtc, request.RequestedEndUtc,

@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Scheduling;
 using ResourceSchedulingBooking.Application.DTOs;
+using ResourceSchedulingBooking.Application.Authorization;
 using ResourceSchedulingBooking.Domain.Interfaces;
 
 namespace ResourceSchedulingBooking.Application.Queries;
@@ -19,19 +20,25 @@ public sealed class GetOperationsCalendarQueryHandler
     private readonly ICurrentUser _currentUser;
     private readonly IDateTimeProvider _clock;
     private readonly ILocalizer _l;
+    private readonly ISchedulableResourceRepository _resources;
+    private readonly VenueOperationalScopeGuard _scope;
 
     public GetOperationsCalendarQueryHandler(
         IReservationRepository reservations,
         IIdEncryptionService ids,
         ICurrentUser currentUser,
         IDateTimeProvider clock,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        ISchedulableResourceRepository resources,
+        VenueOperationalScopeGuard scope)
     {
         _reservations = reservations;
         _ids = ids;
         _currentUser = currentUser;
         _clock = clock;
         _l = localizer;
+        _resources = resources;
+        _scope = scope;
     }
 
     public async Task<Result<OperationsCalendarResponse>> Handle(
@@ -59,6 +66,18 @@ public sealed class GetOperationsCalendarQueryHandler
             resourceIds.Add(resourceId.Value);
         }
 
+        // Discovery input is advisory: independently resolve every supplied resource through
+        // the same direct scope guard. Omit unauthorized IDs so a mixed calendar cannot leak
+        // another site's reservation blocks or its resource existence.
+        var authorizedResourceIds = new List<Guid>(resourceIds.Count);
+        foreach (var resourceId in resourceIds)
+        {
+            var resource = await _resources.GetByIdAsync(resourceId, ct);
+            if (resource is not null && !resource.IsDeleted
+                && (await _scope.EnsureCanAccessAsync(resource, ct)).IsSuccess)
+                authorizedResourceIds.Add(resourceId);
+        }
+
         var zoneResult = TimeZoneContext.Create(request.TimeZoneId);
         if (!zoneResult.IsSuccess) return zoneResult.Error;
         var fromResult = zoneResult.Value.ToUtcStartOfLocalDate(request.DateLocal.Value);
@@ -68,7 +87,7 @@ public sealed class GetOperationsCalendarQueryHandler
 
         var asOfUtc = _clock.UtcNow;
         var page = await _reservations.GetOperationsCalendarAllocationsAsync(
-            resourceIds, fromResult.Value, toResult.Value, asOfUtc, MaxBlocks, ct);
+            authorizedResourceIds, fromResult.Value, toResult.Value, asOfUtc, MaxBlocks, ct);
         var blocks = page.Items.Select(item => new OperationsCalendarBlockResponse(
             _ids.Encrypt(item.Reservation.Id),
             item.Reservation.ReservationNumber,

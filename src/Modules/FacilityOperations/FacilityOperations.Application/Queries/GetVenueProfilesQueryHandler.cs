@@ -3,6 +3,7 @@ using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using FacilityOperations.Application.DTOs;
+using FacilityOperations.Application.Authorization;
 using FacilityOperations.Domain.Interfaces;
 
 namespace FacilityOperations.Application.Queries;
@@ -15,13 +16,16 @@ public sealed class GetVenueProfilesQueryHandler
 {
     private readonly IVenueProfileRepository _repository;
     private readonly IMapper _mapper;
+    private readonly FacilityOperationalScopeGuard _scopeGuard;
 
     public GetVenueProfilesQueryHandler(
         IVenueProfileRepository repository,
-        IMapper mapper)
+        IMapper mapper,
+        FacilityOperationalScopeGuard scopeGuard)
     {
         _repository = repository;
         _mapper = mapper;
+        _scopeGuard = scopeGuard;
     }
 
     public async Task<Result<PagedResult<VenueProfileListResponse>>> Handle(
@@ -34,10 +38,18 @@ public sealed class GetVenueProfilesQueryHandler
             request.Search,
             ct);
 
-        var dtos = _mapper.Map<List<VenueProfileListResponse>>(items);
+        var authorized = new List<FacilityOperations.Domain.Entities.VenueProfile>();
+        foreach (var item in items)
+        {
+            if ((await _scopeGuard.EnsureCanAccessAsync(item, ct)).IsSuccess)
+                authorized.Add(item);
+        }
+
+        var visible = authorized.Count == items.Count ? items : authorized;
+        var dtos = _mapper.Map<List<VenueProfileListResponse>>(visible);
         return new PagedResult<VenueProfileListResponse>(
             dtos,
-            totalCount,
+            authorized.Count == items.Count ? totalCount : authorized.Count,
             request.Page,
             request.PageSize);
     }

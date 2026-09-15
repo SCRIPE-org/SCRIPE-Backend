@@ -22,7 +22,7 @@ public sealed class DeleteSchedulableResourceCommandHandlerTests
 
     public DeleteSchedulableResourceCommandHandlerTests()
     {
-        _handler = new DeleteSchedulableResourceCommandHandler(_repository, _idEncryption, _unitOfWork, _l);
+        _handler = new DeleteSchedulableResourceCommandHandler(_repository, _idEncryption, _unitOfWork, _l, VenueOperationalScopeGuardTestDouble.Allow());
     }
 
     [Fact]

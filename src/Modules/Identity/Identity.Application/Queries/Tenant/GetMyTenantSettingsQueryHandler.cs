@@ -45,6 +45,7 @@ public sealed class GetMyTenantSettingsQueryHandler
             return new TenantSettingsResponse
             {
                 Mode = "system",
+                VenueOperatorScopeMode = Identity.Domain.Enums.VenueOperatorScopeMode.TenantWide,
                 // Quotas — use unlimited defaults for system level
                 MaxAdmins = -1,
                 MaxRoles = -1,
@@ -100,6 +101,7 @@ public sealed class GetMyTenantSettingsQueryHandler
 
         return new TenantSettingsResponse
         {
+            VenueOperatorScopeMode = settings?.VenueOperatorScopeMode ?? Identity.Domain.Enums.VenueOperatorScopeMode.TenantWide,
             MaxAdmins = settings?.MaxAdmins ?? -1,
             MaxRoles = settings?.MaxRoles ?? -1,
             MaxSubTenants = settings?.MaxSubTenants ?? -1,

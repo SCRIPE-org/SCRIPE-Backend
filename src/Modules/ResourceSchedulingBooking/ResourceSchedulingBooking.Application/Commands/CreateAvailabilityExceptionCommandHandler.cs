@@ -5,6 +5,7 @@ using Core.Application.Scheduling;
 using Core.Domain.Primitives;
 using AstraFlow.Mediator;
 using ResourceSchedulingBooking.Application.Abstractions;
+using ResourceSchedulingBooking.Application.Authorization;
 using ResourceSchedulingBooking.Domain.Availability;
 using ResourceSchedulingBooking.Domain.Entities;
 using ResourceSchedulingBooking.Domain.Interfaces;
@@ -24,6 +25,7 @@ public sealed class CreateAvailabilityExceptionCommandHandler : IRequestHandler<
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
+    private readonly VenueOperationalScopeGuard _scope;
 
     public CreateAvailabilityExceptionCommandHandler(
         ISchedulableResourceRepository resourceRepository,
@@ -33,7 +35,8 @@ public sealed class CreateAvailabilityExceptionCommandHandler : IRequestHandler<
         IResourceSchedulingBookingUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        VenueOperationalScopeGuard scope)
     {
         _resourceRepository = resourceRepository;
         _exceptionRepository = exceptionRepository;
@@ -43,6 +46,7 @@ public sealed class CreateAvailabilityExceptionCommandHandler : IRequestHandler<
         _idEncryption = idEncryption;
         _l = localizer;
         _currentUser = currentUser;
+        _scope = scope;
     }
 
     public async Task<Result<string>> Handle(CreateAvailabilityExceptionCommand request, CancellationToken ct)
@@ -66,6 +70,9 @@ public sealed class CreateAvailabilityExceptionCommandHandler : IRequestHandler<
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("schedulableResource"));
         }
+        var scopeResult = await _scope.EnsureCanAccessAsync(resource, ct);
+        if (!scopeResult.IsSuccess)
+            return scopeResult.Error;
 
         if (string.IsNullOrWhiteSpace(request.Reason))
         {

@@ -3,6 +3,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using ResourceSchedulingBooking.Application.DTOs;
+using ResourceSchedulingBooking.Application.Authorization;
 using ResourceSchedulingBooking.Domain.Interfaces;
 
 namespace ResourceSchedulingBooking.Application.Queries;
@@ -16,6 +17,8 @@ public sealed class GetReservationOperationalDetailQueryHandler
     private readonly IIdEncryptionService _ids;
     private readonly IDateTimeProvider _clock;
     private readonly ILocalizer _localizer;
+    private readonly ISchedulableResourceRepository _resources;
+    private readonly VenueOperationalScopeGuard _scope;
 
     public GetReservationOperationalDetailQueryHandler(
         IReservationRepository reservations,
@@ -23,7 +26,9 @@ public sealed class GetReservationOperationalDetailQueryHandler
         IBookingStatusHistoryRepository history,
         IIdEncryptionService ids,
         IDateTimeProvider clock,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        ISchedulableResourceRepository resources,
+        VenueOperationalScopeGuard scope)
     {
         _reservations = reservations;
         _holds = holds;
@@ -31,6 +36,8 @@ public sealed class GetReservationOperationalDetailQueryHandler
         _ids = ids;
         _clock = clock;
         _localizer = localizer;
+        _resources = resources;
+        _scope = scope;
     }
 
     public async Task<Result<ReservationOperationalDetailResponse>> Handle(
@@ -50,6 +57,11 @@ public sealed class GetReservationOperationalDetailQueryHandler
         // satellite probing when the reservation is outside the caller's tenant.
         var reservation = await _reservations.GetByIdAsync(reservationId.Value, ct);
         if (reservation is null || reservation.IsDeleted)
+            return Error.NotFound(ErrorCodes.NotFound, _localizer.NotFound("reservation"));
+
+        var resource = await _resources.GetByIdAsync(reservation.ResourceId, ct);
+        if (resource is null || resource.IsDeleted
+            || !(await _scope.EnsureCanAccessAsync(resource, ct)).IsSuccess)
             return Error.NotFound(ErrorCodes.NotFound, _localizer.NotFound("reservation"));
 
         var asOfUtc = _clock.UtcNow;

@@ -380,6 +380,7 @@ public sealed class ReservationLifecycleActionCommandHandlerTests
         public IResourceSchedulingBookingUnitOfWork UnitOfWork { get; } = Substitute.For<IResourceSchedulingBookingUnitOfWork>();
         public ILocalizer Localizer { get; } = Substitute.For<ILocalizer>();
         public ICurrentUser CurrentUser { get; } = Substitute.For<ICurrentUser>();
+        public ISchedulableResourceRepository Resources { get; } = Substitute.For<ISchedulableResourceRepository>();
 
         public Fixture(ReservationStatus source)
         {
@@ -393,6 +394,8 @@ public sealed class ReservationLifecycleActionCommandHandlerTests
 
             Reservations.GetByIdAsync(ReservationId, Arg.Any<CancellationToken>())
                 .Returns(CreateReservation(source));
+            Resources.GetByIdAsync(ResourceId, Arg.Any<CancellationToken>())
+                .Returns(new SchedulableResource { Id = ResourceId, TenantId = TenantId, Name = "Court 1" });
             Reservations.TryTransitionStatusAsync(
                     ReservationId,
                     Arg.Any<ReservationStatus>(),
@@ -436,15 +439,18 @@ public sealed class ReservationLifecycleActionCommandHandlerTests
         {
             Operation.CheckIn => new CheckInReservationCommandHandler(
                     Reservations, Idempotency, History, Ledger, Buckets, IdEncryption, UnitOfWork,
-                    Localizer, CurrentUser, Substitute.For<ILogger<CheckInReservationCommandHandler>>())
+                    Localizer, CurrentUser, Substitute.For<ILogger<CheckInReservationCommandHandler>>(),
+                    Resources, VenueOperationalScopeGuardTestDouble.Allow())
                 .Handle(new CheckInReservationCommand(EncryptedReservationId, IdempotencyKey), ct),
             Operation.Complete => new CompleteReservationCommandHandler(
                     Reservations, Idempotency, History, Ledger, Buckets, IdEncryption, UnitOfWork,
-                    Localizer, CurrentUser, Substitute.For<ILogger<CompleteReservationCommandHandler>>())
+                    Localizer, CurrentUser, Substitute.For<ILogger<CompleteReservationCommandHandler>>(),
+                    Resources, VenueOperationalScopeGuardTestDouble.Allow())
                 .Handle(new CompleteReservationCommand(EncryptedReservationId, IdempotencyKey), ct),
             Operation.NoShow => new MarkReservationNoShowCommandHandler(
                     Reservations, Idempotency, History, Ledger, Buckets, IdEncryption, UnitOfWork,
-                    Localizer, CurrentUser, Substitute.For<ILogger<MarkReservationNoShowCommandHandler>>())
+                    Localizer, CurrentUser, Substitute.For<ILogger<MarkReservationNoShowCommandHandler>>(),
+                    Resources, VenueOperationalScopeGuardTestDouble.Allow())
                 .Handle(new MarkReservationNoShowCommand(EncryptedReservationId, IdempotencyKey, reason), ct),
             _ => throw new ArgumentOutOfRangeException(nameof(operation)),
         };

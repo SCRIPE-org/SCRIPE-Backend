@@ -15,14 +15,17 @@ public sealed class GetOperationsCalendarQueryHandlerTests
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IDateTimeProvider _clock = Substitute.For<IDateTimeProvider>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
+    private readonly ISchedulableResourceRepository _resources = Substitute.For<ISchedulableResourceRepository>();
     private readonly GetOperationsCalendarQueryHandler _handler;
 
     public GetOperationsCalendarQueryHandlerTests()
     {
         _currentUser.EffectiveTenantId.Returns(Guid.NewGuid());
         _clock.UtcNow.Returns(new DateTime(2026, 3, 8, 3, 0, 0, DateTimeKind.Utc));
+        _resources.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(new SchedulableResource { Name = "Court 1" });
         _handler = new GetOperationsCalendarQueryHandler(
-            _reservations, _ids, _currentUser, _clock, _localizer);
+            _reservations, _ids, _currentUser, _clock, _localizer, _resources, VenueOperationalScopeGuardTestDouble.Allow());
     }
 
     [Fact]

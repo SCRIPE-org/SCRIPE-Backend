@@ -44,7 +44,7 @@ public sealed class SearchAvailabilityQueryHandlerTests
             .Returns(Array.Empty<Reservation>());
         _l[Arg.Any<string>()].Returns("localized");
         _handler = new SearchAvailabilityQueryHandler(
-            _resources, _calendars, _reservations, _resolver, _ids, _currentUser, _l);
+            _resources, _calendars, _reservations, _resolver, _ids, _currentUser, _l, VenueOperationalScopeGuardTestDouble.Allow());
     }
 
     private static SearchAvailabilityQuery Query(int quantity = 1) => new(
@@ -86,6 +86,23 @@ public sealed class SearchAvailabilityQueryHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldNotResolveAvailability_WhenResourceIsOutsideTheOperationalScope()
+    {
+        var deniedHandler = new SearchAvailabilityQueryHandler(
+            _resources, _calendars, _reservations, _resolver, _ids, _currentUser, _l,
+            VenueOperationalScopeGuardTestDouble.Deny());
+
+        var result = await deniedHandler.Handle(Query(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await _calendars.DidNotReceive().GetActiveForResourceAsync(
+            Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
+        await _resolver.DidNotReceive().ResolveDecisionAsync(
+            Arg.Any<Guid>(), Arg.Any<Core.Domain.Primitives.TimeInterval>(), Arg.Any<CancellationToken>());
     }
 
     [Theory]

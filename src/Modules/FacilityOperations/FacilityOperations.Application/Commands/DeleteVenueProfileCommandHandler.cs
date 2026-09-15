@@ -4,6 +4,7 @@ using Core.Application.Localization;
 using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using FacilityOperations.Application.Abstractions;
+using FacilityOperations.Application.Authorization;
 using FacilityOperations.Domain.Interfaces;
 
 namespace FacilityOperations.Application.Commands;
@@ -17,17 +18,20 @@ public sealed class DeleteVenueProfileCommandHandler : IRequestHandler<DeleteVen
     private readonly IIdEncryptionService _idEncryption;
     private readonly IFacilityOperationsUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
+    private readonly FacilityOperationalScopeGuard _scopeGuard;
 
     public DeleteVenueProfileCommandHandler(
         IVenueProfileRepository repository,
         IIdEncryptionService idEncryption,
         IFacilityOperationsUnitOfWork unitOfWork,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        FacilityOperationalScopeGuard scopeGuard)
     {
         _repository = repository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
+        _scopeGuard = scopeGuard;
     }
 
     public async Task<Result> Handle(DeleteVenueProfileCommand request, CancellationToken ct)
@@ -46,6 +50,10 @@ public sealed class DeleteVenueProfileCommandHandler : IRequestHandler<DeleteVen
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("venueProfile"));
         }
+
+        var scopeResult = await _scopeGuard.EnsureCanAccessAsync(entity, ct);
+        if (!scopeResult.IsSuccess)
+            return scopeResult.Error;
 
         // A venue that still owns facilities cannot be deleted out from under them —
         // deleting the parent silently would strand the child aggregates.

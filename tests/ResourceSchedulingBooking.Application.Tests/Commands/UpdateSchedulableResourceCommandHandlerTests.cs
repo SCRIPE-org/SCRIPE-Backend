@@ -22,7 +22,7 @@ public sealed class UpdateSchedulableResourceCommandHandlerTests
 
     public UpdateSchedulableResourceCommandHandlerTests()
     {
-        _handler = new UpdateSchedulableResourceCommandHandler(_repository, _idEncryption, _unitOfWork, _l);
+        _handler = new UpdateSchedulableResourceCommandHandler(_repository, _idEncryption, _unitOfWork, _l, VenueOperationalScopeGuardTestDouble.Allow());
     }
 
     private static UpdateSchedulableResourceCommand LeafCommand(string id = "encrypted-id", string? parentId = null) =>

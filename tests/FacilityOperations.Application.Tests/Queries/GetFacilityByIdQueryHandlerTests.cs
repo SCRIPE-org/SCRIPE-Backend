@@ -22,7 +22,7 @@ public sealed class GetFacilityByIdQueryHandlerTests
 
     public GetFacilityByIdQueryHandlerTests()
     {
-        _handler = new GetFacilityByIdQueryHandler(_repository, _idEncryption, _mapper, _l);
+        _handler = new GetFacilityByIdQueryHandler(_repository, _idEncryption, _mapper, _l, FacilityOperationalScopeGuardTestDouble.Allow());
     }
 
     [Fact]

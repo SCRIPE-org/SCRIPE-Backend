@@ -3,6 +3,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
 using FacilityOperations.Application.Abstractions;
+using FacilityOperations.Application.Authorization;
 using FacilityOperations.Domain.Interfaces;
 
 namespace FacilityOperations.Application.Commands;
@@ -14,17 +15,20 @@ public sealed class UpdateFacilityCommandHandler : IRequestHandler<UpdateFacilit
     private readonly IIdEncryptionService _idEncryption;
     private readonly IFacilityOperationsUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
+    private readonly FacilityOperationalScopeGuard _scopeGuard;
 
     public UpdateFacilityCommandHandler(
         IFacilityRepository repository,
         IIdEncryptionService idEncryption,
         IFacilityOperationsUnitOfWork unitOfWork,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        FacilityOperationalScopeGuard scopeGuard)
     {
         _repository = repository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
+        _scopeGuard = scopeGuard;
     }
 
     public async Task<Result> Handle(UpdateFacilityCommand request, CancellationToken ct)
@@ -43,6 +47,10 @@ public sealed class UpdateFacilityCommandHandler : IRequestHandler<UpdateFacilit
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("facility"));
         }
+
+        var scopeResult = await _scopeGuard.EnsureCanAccessAsync(entity, ct);
+        if (!scopeResult.IsSuccess)
+            return scopeResult.Error;
 
         if (await _repository.CodeExistsAsync(entity.VenueProfileId, request.Code, id, ct))
         {

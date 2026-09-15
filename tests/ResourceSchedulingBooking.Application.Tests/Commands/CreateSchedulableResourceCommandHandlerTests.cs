@@ -40,7 +40,7 @@ public sealed class CreateSchedulableResourceCommandHandlerTests
             .Returns(Substitute.For<IAsyncDisposable>());
         _handler = new CreateSchedulableResourceCommandHandler(
             _repository, _idEncryption, _unitOfWork, _profileReader, _featureChecker, _l, _currentUser,
-            _distributedLock);
+            _distributedLock, VenueOperationalScopeGuardTestDouble.Allow());
     }
 
     private static CreateSchedulableResourceCommand LeafCommand(

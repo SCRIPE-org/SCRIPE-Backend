@@ -1,5 +1,6 @@
 using System.Reflection;
 using Core.Application.Abstractions;
+using FacilityOperations.Application.Authorization;
 using FacilityOperations.Application.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -25,6 +26,7 @@ public static class DependencyInjection
         // ── Entity-Type Registry (cross-module entity-type catalog) ────────────
         services.AddSingleton<IEntityTypeCatalog, FacilityOperationsEntityTypeCatalog>();
         services.AddScoped<IEntityExistenceChecker, FacilityOperationsEntityExistenceChecker>();
+        services.AddScoped<FacilityOperationalScopeGuard>();
 
         return services;
     }

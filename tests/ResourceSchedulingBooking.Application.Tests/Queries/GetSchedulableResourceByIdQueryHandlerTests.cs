@@ -23,7 +23,7 @@ public sealed class GetSchedulableResourceByIdQueryHandlerTests
 
     public GetSchedulableResourceByIdQueryHandlerTests()
     {
-        _handler = new GetSchedulableResourceByIdQueryHandler(_repository, _idEncryption, _mapper, _l);
+        _handler = new GetSchedulableResourceByIdQueryHandler(_repository, _idEncryption, _mapper, _l, VenueOperationalScopeGuardTestDouble.Allow());
     }
 
     [Fact]

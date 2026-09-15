@@ -3,6 +3,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
 using FacilityOperations.Application.Abstractions;
+using FacilityOperations.Application.Authorization;
 using FacilityOperations.Domain.Interfaces;
 
 namespace FacilityOperations.Application.Commands;
@@ -20,6 +21,7 @@ public sealed class CreateFacilityCommandHandler : IRequestHandler<CreateFacilit
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
     private readonly IDistributedLock _distributedLock;
+    private readonly FacilityOperationalScopeGuard _scopeGuard;
 
     public CreateFacilityCommandHandler(
         IFacilityRepository repository,
@@ -29,7 +31,8 @@ public sealed class CreateFacilityCommandHandler : IRequestHandler<CreateFacilit
         IFeatureChecker featureChecker,
         ILocalizer localizer,
         ICurrentUser currentUser,
-        IDistributedLock distributedLock)
+        IDistributedLock distributedLock,
+        FacilityOperationalScopeGuard scopeGuard)
     {
         _repository = repository;
         _venueProfileRepository = venueProfileRepository;
@@ -39,6 +42,7 @@ public sealed class CreateFacilityCommandHandler : IRequestHandler<CreateFacilit
         _l = localizer;
         _currentUser = currentUser;
         _distributedLock = distributedLock;
+        _scopeGuard = scopeGuard;
     }
 
     public async Task<Result<string>> Handle(CreateFacilityCommand request, CancellationToken ct)
@@ -63,6 +67,10 @@ public sealed class CreateFacilityCommandHandler : IRequestHandler<CreateFacilit
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("venueProfile"));
         }
+
+        var scopeResult = await _scopeGuard.EnsureCanAccessAsync(venue, ct);
+        if (!scopeResult.IsSuccess)
+            return scopeResult.Error;
 
         // The quota check-then-insert was a TOCTOU race: two concurrent requests could both
         // read a count under the limit before either committed, silently exceeding

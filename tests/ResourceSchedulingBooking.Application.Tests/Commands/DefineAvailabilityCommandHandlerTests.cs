@@ -45,7 +45,7 @@ public sealed class DefineAvailabilityCommandHandlerTests
 
         _handler = new DefineAvailabilityCommandHandler(
             _calendarRepository, _resourceRepository, _unitOfWork, _idEncryption, _l, _currentUser,
-            _distributedLock);
+            _distributedLock, VenueOperationalScopeGuardTestDouble.Allow());
     }
 
     private static AvailabilityWindowInput MondayWindow() =>

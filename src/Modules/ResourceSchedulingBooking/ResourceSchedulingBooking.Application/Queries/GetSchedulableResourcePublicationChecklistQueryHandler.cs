@@ -3,6 +3,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
 using ResourceSchedulingBooking.Domain.Interfaces;
+using ResourceSchedulingBooking.Application.Authorization;
 
 namespace ResourceSchedulingBooking.Application.Queries;
 
@@ -16,6 +17,7 @@ public sealed class GetSchedulableResourcePublicationChecklistQueryHandler
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
     private readonly IAvailabilityCalendarRepository _calendars;
+    private readonly VenueOperationalScopeGuard _scope;
 
     public GetSchedulableResourcePublicationChecklistQueryHandler(
         ISchedulableResourceRepository repository,
@@ -23,7 +25,8 @@ public sealed class GetSchedulableResourcePublicationChecklistQueryHandler
         IFacilityResourceProfileReader profileReader,
         ICurrentUser currentUser,
         ILocalizer localizer,
-        IAvailabilityCalendarRepository calendars)
+        IAvailabilityCalendarRepository calendars,
+        VenueOperationalScopeGuard scope)
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -31,6 +34,7 @@ public sealed class GetSchedulableResourcePublicationChecklistQueryHandler
         _currentUser = currentUser;
         _l = localizer;
         _calendars = calendars;
+        _scope = scope;
     }
 
     public async Task<Result<PublicationChecklistReport>> Handle(
@@ -56,6 +60,9 @@ public sealed class GetSchedulableResourcePublicationChecklistQueryHandler
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("schedulableResource"));
         }
+        var scopeResult = await _scope.EnsureCanAccessAsync(entity, ct);
+        if (!scopeResult.IsSuccess)
+            return scopeResult.Error;
 
         var profileResult = await _profileReader.GetByIdAsync(tenantId.Value, entity.FacilityResourceProfileId, ct);
 

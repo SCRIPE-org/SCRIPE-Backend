@@ -6,6 +6,7 @@ using FluentAssertions;
 using NSubstitute;
 using ResourceSchedulingBooking.Application.Queries;
 using ResourceSchedulingBooking.Application.DTOs;
+using ResourceSchedulingBooking.Domain.Entities;
 using ResourceSchedulingBooking.Domain.Interfaces;
 
 namespace ResourceSchedulingBooking.Application.Tests.Queries;
@@ -18,13 +19,17 @@ public sealed class GetBookingRequestByIdQueryHandlerTests
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IMapper _mapper = Substitute.For<IMapper>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
+    private readonly IReservationRepository _reservations = Substitute.For<IReservationRepository>();
+    private readonly ISchedulableResourceRepository _resources = Substitute.For<ISchedulableResourceRepository>();
     private readonly GetBookingRequestByIdQueryHandler _handler;
 
     public GetBookingRequestByIdQueryHandlerTests()
     {
         _l[Arg.Any<string>()].Returns("localized message");
         _l[Arg.Any<string>(), Arg.Any<object>()].Returns("localized message");
-        _handler = new GetBookingRequestByIdQueryHandler(_repository, _idEncryption, _mapper, _l);
+        _reservations.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new Reservation { ResourceId = Guid.NewGuid() });
+        _resources.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new SchedulableResource());
+        _handler = new GetBookingRequestByIdQueryHandler(_repository, _idEncryption, _mapper, _l, _reservations, _resources, VenueOperationalScopeGuardTestDouble.Allow());
     }
 
     [Fact]

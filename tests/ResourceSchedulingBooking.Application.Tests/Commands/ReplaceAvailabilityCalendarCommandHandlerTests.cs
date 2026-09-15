@@ -46,7 +46,7 @@ public sealed class ReplaceAvailabilityCalendarCommandHandlerTests
         _l[Arg.Any<string>()].Returns("localized");
 
         _handler = new ReplaceAvailabilityCalendarCommandHandler(
-            _calendars, _resources, _unitOfWork, _ids, _l, _currentUser, _lock);
+            _calendars, _resources, _unitOfWork, _ids, _l, _currentUser, _lock, VenueOperationalScopeGuardTestDouble.Allow());
     }
 
     private AvailabilityCalendar Calendar() => new()

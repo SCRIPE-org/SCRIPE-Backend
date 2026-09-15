@@ -4,6 +4,7 @@ using Core.Application.Localization;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using ResourceSchedulingBooking.Application.DTOs;
+using ResourceSchedulingBooking.Application.Authorization;
 using ResourceSchedulingBooking.Domain.Interfaces;
 
 namespace ResourceSchedulingBooking.Application.Queries;
@@ -16,17 +17,26 @@ public sealed class GetBookingHoldByIdQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IMapper _mapper;
     private readonly ILocalizer _l;
+    private readonly IReservationRepository _reservations;
+    private readonly ISchedulableResourceRepository _resources;
+    private readonly VenueOperationalScopeGuard _scope;
 
     public GetBookingHoldByIdQueryHandler(
         IBookingHoldRepository repository,
         IIdEncryptionService idEncryption,
         IMapper mapper,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        IReservationRepository reservations,
+        ISchedulableResourceRepository resources,
+        VenueOperationalScopeGuard scope)
     {
         _repository = repository;
         _idEncryption = idEncryption;
         _mapper = mapper;
         _l = localizer;
+        _reservations = reservations;
+        _resources = resources;
+        _scope = scope;
     }
 
     public async Task<Result<BookingHoldResponse>> Handle(
@@ -49,6 +59,11 @@ public sealed class GetBookingHoldByIdQueryHandler
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("bookingHold"));
         }
+        var reservation = await _reservations.GetByIdAsync(entity.ReservationId, ct);
+        var resource = reservation is null ? null : await _resources.GetByIdAsync(reservation.ResourceId, ct);
+        if (reservation is null || reservation.IsDeleted || resource is null || resource.IsDeleted
+            || !(await _scope.EnsureCanAccessAsync(resource, ct)).IsSuccess)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("bookingHold"));
 
         return _mapper.Map<BookingHoldResponse>(entity);
     }

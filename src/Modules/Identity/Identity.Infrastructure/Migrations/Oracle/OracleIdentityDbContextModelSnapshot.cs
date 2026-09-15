@@ -17,7 +17,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.2")
+                .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -1990,6 +1990,110 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.ToTable("O_AUTH_APPLICATIONS");
                 });
 
+            modelBuilder.Entity("Identity.Domain.Entities.OperationalScopeGrant", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<Guid>("AdminId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ADMIN_ID");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<DateTime?>("ExpiresAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("EXPIRES_AT");
+
+                    b.Property<DateTime>("GrantedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("GRANTED_AT");
+
+                    b.Property<Guid>("GrantedByAdminId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("GRANTED_BY_ADMIN_ID");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<bool>("IsRevoked")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_REVOKED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("REASON");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("REVOKED_AT");
+
+                    b.Property<Guid?>("RevokedByAdminId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("REVOKED_BY_ADMIN_ID");
+
+                    b.Property<Guid>("TargetId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TARGET_ID");
+
+                    b.Property<string>("TargetKind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)")
+                        .HasColumnName("TARGET_KIND");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("IsDeleted");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("AdminId", "TenantId", "TargetKind", "TargetId", "IsRevoked");
+
+                    b.ToTable("OPERATIONAL_SCOPE_GRANTS");
+                });
+
             modelBuilder.Entity("Identity.Domain.Entities.OtpCode", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2889,10 +2993,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnName("BILLING_CYCLE");
 
                     b.Property<DateTime>("CreatedAt")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATED_AT")
-                        .HasDefaultValueSql("GETUTCDATE()");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<int>("Currency")
                         .HasColumnType("NUMBER(10)")
@@ -3803,6 +3905,10 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasMaxLength(500)
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("TERMS_OF_SERVICE_URL");
+
+                    b.Property<int>("VenueOperatorScopeMode")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("VENUE_OPERATOR_SCOPE_MODE");
 
                     b.HasKey("Id");
 
@@ -4994,6 +5100,25 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .WithMany()
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("Identity.Domain.Entities.OperationalScopeGrant", b =>
+                {
+                    b.HasOne("Identity.Domain.Entities.Admin", "Admin")
+                        .WithMany()
+                        .HasForeignKey("AdminId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Identity.Domain.Entities.Tenant", "Tenant")
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Admin");
 
                     b.Navigation("Tenant");
                 });

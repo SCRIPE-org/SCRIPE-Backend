@@ -68,7 +68,7 @@ public sealed class UpdateSchedulableResourceFieldRestrictionTests
         _repository.GetByIdAsync(_id, Arg.Any<CancellationToken>()).Returns(_entity);
         _repository.NameExistsAsync(Arg.Any<string>(), _id, Arg.Any<CancellationToken>()).Returns(false);
 
-        _handler = new UpdateSchedulableResourceCommandHandler(_repository, _idEncryption, _unitOfWork, _localizer);
+        _handler = new UpdateSchedulableResourceCommandHandler(_repository, _idEncryption, _unitOfWork, _localizer, VenueOperationalScopeGuardTestDouble.Allow());
 
         _behavior = new FieldRestrictionEnforcementBehavior<UpdateSchedulableResourceCommand, Result>(
             _restrictedFieldsResolver,

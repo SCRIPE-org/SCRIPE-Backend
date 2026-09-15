@@ -40,7 +40,7 @@ public sealed class CreateAvailabilityExceptionCommandHandlerTests
 
         _handler = new CreateAvailabilityExceptionCommandHandler(
             _resourceRepository, _exceptionRepository, _blackoutRepository, _maintenanceRepository,
-            _unitOfWork, _idEncryption, _l, _currentUser);
+            _unitOfWork, _idEncryption, _l, _currentUser, VenueOperationalScopeGuardTestDouble.Allow());
     }
 
     private CreateAvailabilityExceptionCommand OpenCommand() => new(

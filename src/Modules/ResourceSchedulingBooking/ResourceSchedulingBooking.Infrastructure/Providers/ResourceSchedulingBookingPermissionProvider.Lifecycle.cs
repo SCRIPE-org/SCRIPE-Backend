@@ -236,5 +236,15 @@ public sealed partial class ResourceSchedulingBookingPermissionProvider : IModul
                 Category: "ResourceSchedulingBooking Management",
                 RequiredModule: "ResourceSchedulingBooking"
             ),
+            new(
+                Resource: "venue.scope",
+                Action: "override",
+                DescriptionEn: "Bypass Site, Facility and Resource data-scope filtering within the current tenant. Every use is audited.",
+                DescriptionAr: "تجاوز تصفية نطاق البيانات للموقع والمنشأة والمورد داخل المستأجر الحالي. يتم تدقيق كل استخدام.",
+                NameEn: "Override Venue Operational Scope",
+                NameAr: "تجاوز نطاق تشغيل المنشأة",
+                Category: "ResourceSchedulingBooking Management",
+                RequiredModule: "ResourceSchedulingBooking"
+            ),
         };
 }

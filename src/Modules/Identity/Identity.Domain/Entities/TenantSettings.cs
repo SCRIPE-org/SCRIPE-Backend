@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Identity.Domain.Enums;
 
 namespace Identity.Domain.Entities;
 
@@ -12,6 +13,16 @@ public class TenantSettings : AuditableEntity<Guid>
     /// The tenant these settings belong to
     /// </summary>
     public Guid TenantId { get; set; }
+
+    // ===== VENUE OPERATIONAL ACCESS =====
+
+    /// <summary>
+    /// Governs Site/Facility/Resource access after normal tenant membership, entitlement and
+    /// permission checks. Defaults to TenantWide to preserve legacy installations until an
+    /// administrator explicitly adopts restricted operational scopes.
+    /// </summary>
+    public VenueOperatorScopeMode VenueOperatorScopeMode { get; set; }
+        = VenueOperatorScopeMode.TenantWide;
 
     // ===== QUOTA SETTINGS =====
 

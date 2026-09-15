@@ -22,7 +22,7 @@ public sealed class DeleteVenueProfileCommandHandlerTests
 
     public DeleteVenueProfileCommandHandlerTests()
     {
-        _handler = new DeleteVenueProfileCommandHandler(_repository, _idEncryption, _unitOfWork, _l);
+        _handler = new DeleteVenueProfileCommandHandler(_repository, _idEncryption, _unitOfWork, _l, FacilityOperationalScopeGuardTestDouble.Allow());
     }
 
     [Fact]

@@ -93,7 +93,8 @@ public sealed record UpdateTenantSettingsCommand(
     string? SlotConfigJson = null,
     string? TermsOfServiceUrl = null,
     string? PrivacyPolicyUrl = null,
-    string? DraftDashboardThemeJson = null
+    string? DraftDashboardThemeJson = null,
+    Identity.Domain.Enums.VenueOperatorScopeMode? VenueOperatorScopeMode = null
 ) : IQuery<Result>
 { public byte[]? RowVersion { get; set; } }
 
@@ -141,6 +142,7 @@ public sealed record UpdateMyTenantSettingsCommand(
     string? DraftAuthPagesBrandingJson = null,
     string? TermsOfServiceUrl = null,
     string? PrivacyPolicyUrl = null,
-    string? DraftDashboardThemeJson = null
+    string? DraftDashboardThemeJson = null,
+    Identity.Domain.Enums.VenueOperatorScopeMode? VenueOperatorScopeMode = null
 ) : IQuery<Result>
 { public byte[]? RowVersion { get; set; } }

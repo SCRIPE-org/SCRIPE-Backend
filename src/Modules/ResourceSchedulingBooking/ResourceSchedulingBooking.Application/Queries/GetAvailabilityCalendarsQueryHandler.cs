@@ -4,6 +4,7 @@ using Core.Application.Localization;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using ResourceSchedulingBooking.Application.DTOs;
+using ResourceSchedulingBooking.Application.Authorization;
 using ResourceSchedulingBooking.Domain.Interfaces;
 
 namespace ResourceSchedulingBooking.Application.Queries;
@@ -16,17 +17,23 @@ public sealed class GetAvailabilityCalendarsQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IMapper _mapper;
     private readonly ILocalizer _l;
+    private readonly ISchedulableResourceRepository _resources;
+    private readonly VenueOperationalScopeGuard _scope;
 
     public GetAvailabilityCalendarsQueryHandler(
         IAvailabilityCalendarRepository repository,
         IIdEncryptionService idEncryption,
         IMapper mapper,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        ISchedulableResourceRepository resources,
+        VenueOperationalScopeGuard scope)
     {
         _repository = repository;
         _idEncryption = idEncryption;
         _mapper = mapper;
         _l = localizer;
+        _resources = resources;
+        _scope = scope;
     }
 
     public async Task<Result<PagedResult<AvailabilityCalendarListResponse>>> Handle(
@@ -48,10 +55,18 @@ public sealed class GetAvailabilityCalendarsQueryHandler
 
         var (items, totalCount) = await _repository.GetPagedAsync(request.Page, request.PageSize, resourceId, ct);
 
-        var dtos = _mapper.Map<List<AvailabilityCalendarListResponse>>(items);
+        var authorized = new List<ResourceSchedulingBooking.Domain.Entities.AvailabilityCalendar>();
+        foreach (var calendar in items)
+        {
+            var resource = await _resources.GetByIdAsync(calendar.ResourceId, ct);
+            if (resource is not null && !resource.IsDeleted && (await _scope.EnsureCanAccessAsync(resource, ct)).IsSuccess)
+                authorized.Add(calendar);
+        }
+        var dtos = _mapper.Map<List<AvailabilityCalendarListResponse>>(
+            authorized.Count == items.Count ? items : authorized);
         return new PagedResult<AvailabilityCalendarListResponse>(
             dtos,
-            totalCount,
+            authorized.Count == items.Count ? totalCount : authorized.Count,
             request.Page,
             request.PageSize);
     }

@@ -22,7 +22,7 @@ public sealed class GetVenueProfileByIdQueryHandlerTests
 
     public GetVenueProfileByIdQueryHandlerTests()
     {
-        _handler = new GetVenueProfileByIdQueryHandler(_repository, _idEncryption, _mapper, _l);
+        _handler = new GetVenueProfileByIdQueryHandler(_repository, _idEncryption, _mapper, _l, FacilityOperationalScopeGuardTestDouble.Allow());
     }
 
     [Fact]

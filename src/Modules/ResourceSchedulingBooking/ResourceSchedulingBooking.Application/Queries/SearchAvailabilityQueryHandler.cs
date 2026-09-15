@@ -5,6 +5,7 @@ using Core.Application.Localization;
 using Core.Application.Scheduling;
 using Core.Domain.Primitives;
 using ResourceSchedulingBooking.Application.Abstractions;
+using ResourceSchedulingBooking.Application.Authorization;
 using ResourceSchedulingBooking.Application.DTOs;
 using ResourceSchedulingBooking.Domain.Availability;
 using ResourceSchedulingBooking.Domain.Entities;
@@ -22,6 +23,7 @@ public sealed class SearchAvailabilityQueryHandler
     private readonly IIdEncryptionService _ids;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly VenueOperationalScopeGuard _scope;
 
     public SearchAvailabilityQueryHandler(
         ISchedulableResourceRepository resources,
@@ -30,7 +32,8 @@ public sealed class SearchAvailabilityQueryHandler
         IAvailabilityDecisionResolver resolver,
         IIdEncryptionService ids,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        VenueOperationalScopeGuard scope)
     {
         _resources = resources;
         _calendars = calendars;
@@ -39,6 +42,7 @@ public sealed class SearchAvailabilityQueryHandler
         _ids = ids;
         _currentUser = currentUser;
         _l = localizer;
+        _scope = scope;
     }
 
     public async Task<Result<AvailabilitySearchResponse>> Handle(
@@ -68,6 +72,9 @@ public sealed class SearchAvailabilityQueryHandler
         var resource = await _resources.GetByIdAsync(resourceId.Value, ct);
         if (resource is null || resource.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("schedulableResource"));
+        var scopeResult = await _scope.EnsureCanAccessAsync(resource, ct);
+        if (!scopeResult.IsSuccess)
+            return scopeResult.Error;
         if (resource.ArchivedAtUtc.HasValue || resource.IsComposite ||
             resource.PublicationStatus != PublicationStatus.Published || resource.Capacity is null)
             return Error.Validation(ErrorCodes.OperationConflict, _l["availability.resourceNotSearchable"]);

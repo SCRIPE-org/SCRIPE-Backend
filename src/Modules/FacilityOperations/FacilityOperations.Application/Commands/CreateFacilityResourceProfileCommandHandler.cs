@@ -3,6 +3,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
 using FacilityOperations.Application.Abstractions;
+using FacilityOperations.Application.Authorization;
 using FacilityOperations.Application.Validation;
 using FacilityOperations.Domain.Interfaces;
 
@@ -21,6 +22,7 @@ public sealed class CreateFacilityResourceProfileCommandHandler
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
     private readonly IDistributedLock _distributedLock;
+    private readonly FacilityOperationalScopeGuard _scopeGuard;
 
     public CreateFacilityResourceProfileCommandHandler(
         IFacilityResourceProfileRepository repository,
@@ -29,7 +31,8 @@ public sealed class CreateFacilityResourceProfileCommandHandler
         IFacilityOperationsUnitOfWork unitOfWork,
         ILocalizer localizer,
         ICurrentUser currentUser,
-        IDistributedLock distributedLock)
+        IDistributedLock distributedLock,
+        FacilityOperationalScopeGuard scopeGuard)
     {
         _repository = repository;
         _facilityRepository = facilityRepository;
@@ -38,6 +41,7 @@ public sealed class CreateFacilityResourceProfileCommandHandler
         _l = localizer;
         _currentUser = currentUser;
         _distributedLock = distributedLock;
+        _scopeGuard = scopeGuard;
     }
 
     public async Task<Result<string>> Handle(CreateFacilityResourceProfileCommand request, CancellationToken ct)
@@ -59,6 +63,10 @@ public sealed class CreateFacilityResourceProfileCommandHandler
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("facility"));
         }
+
+        var scopeResult = await _scopeGuard.EnsureCanAccessAsync(facility, ct);
+        if (!scopeResult.IsSuccess)
+            return scopeResult.Error;
 
         // Validate the payload before taking the lock — no reason to hold a distributed lock
         // across avoidable work when the request is already invalid.

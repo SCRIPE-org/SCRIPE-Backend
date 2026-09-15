@@ -3,7 +3,9 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
+using ResourceSchedulingBooking.Application.Authorization;
 using ResourceSchedulingBooking.Application.DTOs;
+using ResourceSchedulingBooking.Domain.Entities;
 using ResourceSchedulingBooking.Domain.Interfaces;
 
 namespace ResourceSchedulingBooking.Application.Queries;
@@ -16,17 +18,26 @@ public sealed class GetBookingRequestsQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IMapper _mapper;
     private readonly ILocalizer _l;
+    private readonly IReservationRepository _reservations;
+    private readonly ISchedulableResourceRepository _resources;
+    private readonly VenueOperationalScopeGuard _scope;
 
     public GetBookingRequestsQueryHandler(
         IBookingRequestRepository repository,
         IIdEncryptionService idEncryption,
         IMapper mapper,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        IReservationRepository reservations,
+        ISchedulableResourceRepository resources,
+        VenueOperationalScopeGuard scope)
     {
         _repository = repository;
         _idEncryption = idEncryption;
         _mapper = mapper;
         _l = localizer;
+        _reservations = reservations;
+        _resources = resources;
+        _scope = scope;
     }
 
     public async Task<Result<PagedResult<BookingRequestListResponse>>> Handle(
@@ -48,10 +59,24 @@ public sealed class GetBookingRequestsQueryHandler
 
         var (items, totalCount) = await _repository.GetPagedAsync(request.Page, request.PageSize, reservationId, ct);
 
-        var dtos = _mapper.Map<List<BookingRequestListResponse>>(items);
+        var authorized = new List<BookingRequest>(items.Count);
+        foreach (var bookingRequest in items)
+        {
+            var reservation = await _reservations.GetByIdAsync(bookingRequest.ReservationId, ct);
+            if (reservation is null || reservation.IsDeleted)
+                continue;
+
+            var resource = await _resources.GetByIdAsync(reservation.ResourceId, ct);
+            if (resource is not null && !resource.IsDeleted
+                && (await _scope.EnsureCanAccessAsync(resource, ct)).IsSuccess)
+                authorized.Add(bookingRequest);
+        }
+
+        var dtos = _mapper.Map<List<BookingRequestListResponse>>(
+            authorized.Count == items.Count ? items : authorized);
         return new PagedResult<BookingRequestListResponse>(
             dtos,
-            totalCount,
+            authorized.Count == items.Count ? totalCount : authorized.Count,
             request.Page,
             request.PageSize);
     }

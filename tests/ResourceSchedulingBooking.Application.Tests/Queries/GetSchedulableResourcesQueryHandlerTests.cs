@@ -22,7 +22,7 @@ public sealed class GetSchedulableResourcesQueryHandlerTests
     public GetSchedulableResourcesQueryHandlerTests()
     {
         _l[Arg.Any<string>()].Returns("localized message");
-        _handler = new GetSchedulableResourcesQueryHandler(_repository, _ids, _mapper, _l);
+        _handler = new GetSchedulableResourcesQueryHandler(_repository, _ids, _mapper, _l, VenueOperationalScopeGuardTestDouble.Allow());
     }
 
     [Fact]

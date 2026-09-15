@@ -5,6 +5,7 @@ using Core.Application.Idempotency;
 using Core.Application.Localization;
 using Microsoft.Extensions.Logging;
 using ResourceSchedulingBooking.Application.Abstractions;
+using ResourceSchedulingBooking.Application.Authorization;
 using ResourceSchedulingBooking.Application.Services;
 using ResourceSchedulingBooking.Domain.Entities;
 using ResourceSchedulingBooking.Domain.Interfaces;
@@ -55,6 +56,8 @@ public sealed class ConfirmReservationCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly IDateTimeProvider _clock;
     private readonly ILogger<ConfirmReservationCommandHandler> _logger;
+    private readonly ISchedulableResourceRepository _resources;
+    private readonly VenueOperationalScopeGuard _scope;
 
     public ConfirmReservationCommandHandler(
         IReservationRepository reservationRepository,
@@ -68,7 +71,9 @@ public sealed class ConfirmReservationCommandHandler
         ILocalizer localizer,
         ICurrentUser currentUser,
         IDateTimeProvider clock,
-        ILogger<ConfirmReservationCommandHandler> logger)
+        ILogger<ConfirmReservationCommandHandler> logger,
+        ISchedulableResourceRepository resources,
+        VenueOperationalScopeGuard scope)
     {
         _reservationRepository = reservationRepository;
         _bookingHoldRepository = bookingHoldRepository;
@@ -82,6 +87,8 @@ public sealed class ConfirmReservationCommandHandler
         _currentUser = currentUser;
         _clock = clock;
         _logger = logger;
+        _resources = resources;
+        _scope = scope;
     }
 
     public async Task<Result<ConfirmReservationResult>> Handle(
@@ -127,6 +134,11 @@ public sealed class ConfirmReservationCommandHandler
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("reservation"));
         }
+
+        var resource = await _resources.GetByIdAsync(reservation.ResourceId, ct);
+        if (resource is null || resource.IsDeleted
+            || !(await _scope.EnsureCanAccessAsync(resource, ct)).IsSuccess)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("reservation"));
 
         // Held only. The lifecycle matrix also permits PendingApproval → Confirmed, but that edge
         // belongs to T05's approval command with its own permission — accepting it here would let

@@ -36,7 +36,8 @@ public sealed class CreateVenueProfileCommandHandlerTests
             .AcquireAsync(Arg.Any<string>(), Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
             .Returns(Substitute.For<IAsyncDisposable>());
         _handler = new CreateVenueProfileCommandHandler(
-            _repository, _idEncryption, _unitOfWork, _siteReader, _l, _currentUser, _distributedLock);
+            _repository, _idEncryption, _unitOfWork, _siteReader, _l, _currentUser, _distributedLock,
+            FacilityOperationalScopeGuardTestDouble.Allow());
     }
 
     private static CreateVenueProfileCommand ValidCommand(string siteId = "encrypted-site-id") =>

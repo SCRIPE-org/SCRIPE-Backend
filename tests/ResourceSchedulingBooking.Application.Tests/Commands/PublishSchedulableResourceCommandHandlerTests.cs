@@ -30,7 +30,7 @@ public sealed class PublishSchedulableResourceCommandHandlerTests
         _calendars.HasAnyUsableActiveCalendarAsync(
             Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>()).Returns(true);
         _handler = new PublishSchedulableResourceCommandHandler(
-            _repository, _idEncryption, _unitOfWork, _profileReader, _currentUser, _l, _calendars);
+            _repository, _idEncryption, _unitOfWork, _profileReader, _currentUser, _l, _calendars, VenueOperationalScopeGuardTestDouble.Allow());
     }
 
     private Entity ReadyLeafResource(Guid id, Guid profileId) => new()

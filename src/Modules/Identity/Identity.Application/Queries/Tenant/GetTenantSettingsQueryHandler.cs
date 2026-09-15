@@ -68,6 +68,7 @@ public sealed class GetTenantSettingsQueryHandler
         var settings = tenant.Settings;
         return new TenantSettingsResponse
         {
+            VenueOperatorScopeMode = settings?.VenueOperatorScopeMode ?? Identity.Domain.Enums.VenueOperatorScopeMode.TenantWide,
             MaxAdmins = settings?.MaxAdmins ?? -1,
             MaxRoles = settings?.MaxRoles ?? -1,
             MaxSubTenants = settings?.MaxSubTenants ?? -1,

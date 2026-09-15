@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute.ExceptionExtensions;
 using ResourceSchedulingBooking.Application.Commands;
+using ResourceSchedulingBooking.Application.Tests.Authorization;
 using ResourceSchedulingBooking.Domain.Entities;
 using ResourceSchedulingBooking.Domain.Interfaces;
 using ResourceSchedulingBooking.Infrastructure.Persistence;
@@ -186,7 +187,9 @@ public sealed class OperationalLifecycleTransactionTests
             new ResourceSchedulingBookingUnitOfWork(context),
             Localizer(),
             currentUser,
-            NullLogger<CheckInReservationCommandHandler>.Instance);
+            NullLogger<CheckInReservationCommandHandler>.Instance,
+            new SchedulableResourceRepository(context),
+            VenueOperationalScopeGuardTestDouble.Allow());
     }
 
     private static CompleteReservationCommandHandler CreateCompleteHandler(
@@ -206,7 +209,9 @@ public sealed class OperationalLifecycleTransactionTests
             new ResourceSchedulingBookingUnitOfWork(context),
             Localizer(),
             currentUser,
-            NullLogger<CompleteReservationCommandHandler>.Instance);
+            NullLogger<CompleteReservationCommandHandler>.Instance,
+            new SchedulableResourceRepository(context),
+            VenueOperationalScopeGuardTestDouble.Allow());
     }
 
     private static MarkReservationNoShowCommandHandler CreateNoShowHandler(
@@ -226,7 +231,9 @@ public sealed class OperationalLifecycleTransactionTests
             new ResourceSchedulingBookingUnitOfWork(context),
             Localizer(),
             currentUser,
-            NullLogger<MarkReservationNoShowCommandHandler>.Instance);
+            NullLogger<MarkReservationNoShowCommandHandler>.Instance,
+            new SchedulableResourceRepository(context),
+            VenueOperationalScopeGuardTestDouble.Allow());
     }
 
     private static ICurrentUser CurrentUser(Guid tenantId, Guid actorId, string permission)

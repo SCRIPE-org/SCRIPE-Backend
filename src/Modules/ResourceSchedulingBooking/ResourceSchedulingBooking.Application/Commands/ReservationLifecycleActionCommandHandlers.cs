@@ -5,6 +5,7 @@ using Core.Application.Idempotency;
 using Core.Application.Localization;
 using Microsoft.Extensions.Logging;
 using ResourceSchedulingBooking.Application.Abstractions;
+using ResourceSchedulingBooking.Application.Authorization;
 using ResourceSchedulingBooking.Application.Services;
 using ResourceSchedulingBooking.Domain.Entities;
 using ResourceSchedulingBooking.Domain.Interfaces;
@@ -31,6 +32,8 @@ public abstract class ReservationLifecycleActionCommandHandlerBase
     protected readonly ILocalizer _l;
     protected readonly ICurrentUser _currentUser;
     protected readonly ILogger _logger;
+    protected readonly ISchedulableResourceRepository _resourceRepository;
+    protected readonly VenueOperationalScopeGuard _scope;
 
     protected ReservationLifecycleActionCommandHandlerBase(
         IReservationRepository reservationRepository,
@@ -42,7 +45,9 @@ public abstract class ReservationLifecycleActionCommandHandlerBase
         IResourceSchedulingBookingUnitOfWork unitOfWork,
         ILocalizer localizer,
         ICurrentUser currentUser,
-        ILogger logger)
+        ILogger logger,
+        ISchedulableResourceRepository resourceRepository,
+        VenueOperationalScopeGuard scope)
     {
         _reservationRepository = reservationRepository;
         _idempotencyRepository = idempotencyRepository;
@@ -54,6 +59,8 @@ public abstract class ReservationLifecycleActionCommandHandlerBase
         _l = localizer;
         _currentUser = currentUser;
         _logger = logger;
+        _resourceRepository = resourceRepository;
+        _scope = scope;
     }
 
     protected sealed record TransitionDefinition(
@@ -135,6 +142,13 @@ public abstract class ReservationLifecycleActionCommandHandlerBase
 
         var reservation = await _reservationRepository.GetByIdAsync(reservationId.Value, ct);
         if (reservation is null || reservation.IsDeleted)
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("reservation"));
+        }
+
+        var resource = await _resourceRepository.GetByIdAsync(reservation.ResourceId, ct);
+        if (resource is null || resource.IsDeleted
+            || !(await _scope.EnsureCanAccessAsync(resource, ct)).IsSuccess)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("reservation"));
         }
@@ -388,7 +402,9 @@ public sealed class CheckInReservationCommandHandler : ReservationLifecycleActio
         IResourceSchedulingBookingUnitOfWork unitOfWork,
         ILocalizer localizer,
         ICurrentUser currentUser,
-        ILogger<CheckInReservationCommandHandler> logger)
+        ILogger<CheckInReservationCommandHandler> logger,
+        ISchedulableResourceRepository resourceRepository,
+        VenueOperationalScopeGuard scope)
         : base(
             reservationRepository,
             idempotencyRepository,
@@ -399,7 +415,9 @@ public sealed class CheckInReservationCommandHandler : ReservationLifecycleActio
             unitOfWork,
             localizer,
             currentUser,
-            logger)
+            logger,
+            resourceRepository,
+            scope)
     {
     }
 
@@ -433,7 +451,9 @@ public sealed class CompleteReservationCommandHandler : ReservationLifecycleActi
         IResourceSchedulingBookingUnitOfWork unitOfWork,
         ILocalizer localizer,
         ICurrentUser currentUser,
-        ILogger<CompleteReservationCommandHandler> logger)
+        ILogger<CompleteReservationCommandHandler> logger,
+        ISchedulableResourceRepository resourceRepository,
+        VenueOperationalScopeGuard scope)
         : base(
             reservationRepository,
             idempotencyRepository,
@@ -444,7 +464,9 @@ public sealed class CompleteReservationCommandHandler : ReservationLifecycleActi
             unitOfWork,
             localizer,
             currentUser,
-            logger)
+            logger,
+            resourceRepository,
+            scope)
     {
     }
 
@@ -479,7 +501,9 @@ public sealed class MarkReservationNoShowCommandHandler : ReservationLifecycleAc
         IResourceSchedulingBookingUnitOfWork unitOfWork,
         ILocalizer localizer,
         ICurrentUser currentUser,
-        ILogger<MarkReservationNoShowCommandHandler> logger)
+        ILogger<MarkReservationNoShowCommandHandler> logger,
+        ISchedulableResourceRepository resourceRepository,
+        VenueOperationalScopeGuard scope)
         : base(
             reservationRepository,
             idempotencyRepository,
@@ -490,7 +514,9 @@ public sealed class MarkReservationNoShowCommandHandler : ReservationLifecycleAc
             unitOfWork,
             localizer,
             currentUser,
-            logger)
+            logger,
+            resourceRepository,
+            scope)
     {
     }
 

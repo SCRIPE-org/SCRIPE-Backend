@@ -41,7 +41,7 @@ public sealed class CreateFacilityCommandHandlerTests
             .Returns(Substitute.For<IAsyncDisposable>());
         _handler = new CreateFacilityCommandHandler(
             _repository, _venueProfileRepository, _idEncryption, _unitOfWork, _featureChecker, _l, _currentUser,
-            _distributedLock);
+            _distributedLock, FacilityOperationalScopeGuardTestDouble.Allow());
     }
 
     private static CreateFacilityCommand ValidCommand(string venueProfileId = "encrypted-venue-id") =>

@@ -22,7 +22,7 @@ public sealed class GetFacilityResourceProfileByIdQueryHandlerTests
 
     public GetFacilityResourceProfileByIdQueryHandlerTests()
     {
-        _handler = new GetFacilityResourceProfileByIdQueryHandler(_repository, _idEncryption, _mapper, _l);
+        _handler = new GetFacilityResourceProfileByIdQueryHandler(_repository, _idEncryption, _mapper, _l, FacilityOperationalScopeGuardTestDouble.Allow());
     }
 
     [Fact]
@@ -80,5 +80,24 @@ public sealed class GetFacilityResourceProfileByIdQueryHandlerTests
         // Assert
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldNotMap_WhenTheCurrentOperatorIsOutsideTheOperationalScope()
+    {
+        var query = new GetFacilityResourceProfileByIdQuery("encrypted-id");
+        var decryptedGuid = Guid.NewGuid();
+        var existingEntity = new Entity { Id = decryptedGuid, TenantId = Guid.NewGuid() };
+        var deniedHandler = new GetFacilityResourceProfileByIdQueryHandler(
+            _repository, _idEncryption, _mapper, _l, FacilityOperationalScopeGuardTestDouble.Deny());
+
+        _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
+        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+
+        var result = await deniedHandler.Handle(query, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        _mapper.DidNotReceive().Map<FacilityResourceProfileResponse>(Arg.Any<Entity>());
     }
 }

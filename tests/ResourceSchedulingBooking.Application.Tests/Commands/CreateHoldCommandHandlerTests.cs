@@ -102,7 +102,7 @@ public sealed class CreateHoldCommandHandlerTests
         _handler = new CreateHoldCommandHandler(
             _reservationRepository, _bookingRequestRepository, _bookingHoldRepository, _idempotencyRepository,
             _historyRepository, _ledgerRepository, _resourceRepository, _availabilityResolver, _capacityAllocator,
-            _quotaCounterService, _idEncryption, _unitOfWork, _l, _currentUser, _logger);
+            _quotaCounterService, _idEncryption, _unitOfWork, _l, _currentUser, _logger, VenueOperationalScopeGuardTestDouble.Allow());
     }
 
     private static DateTime Utc(int hour, int minute) => new(2026, 1, 1, hour, minute, 0, DateTimeKind.Utc);
