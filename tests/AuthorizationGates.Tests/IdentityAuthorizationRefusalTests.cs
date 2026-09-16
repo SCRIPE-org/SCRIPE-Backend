@@ -1,0 +1,437 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using Identity.Application.Abstractions;
+using Identity.Application.Commands.IdentityContext;
+using Identity.Application.Commands.Menu;
+using Identity.Application.Commands.Tenant;
+using Identity.Domain.Entities;
+using Identity.Domain.Interfaces;
+using FluentAssertions;
+using NSubstitute;
+using TestCommon.Authorization;
+
+namespace AuthorizationGates.Tests;
+
+/// <summary>
+/// Refusal coverage for the Identity surfaces where an authority mistake is most expensive:
+/// destroying a tenant hierarchy, revoking another admin's device, and rewriting what a tenant's
+/// admins can navigate to.
+///
+/// <para>
+/// <b>Why these three and not others.</b> Each one is irreversible or privilege-shaped, and each
+/// re-checks authority in its own handler rather than relying only on the controller attribute --
+/// so each has a guard that could be deleted with every existing test still green:
+/// </para>
+/// <list type="bullet">
+///   <item><description>
+///     <c>DeleteTenantCommandHandler</c> cascade-deletes an entire tenant subtree along with its
+///     admins, roles and users. Its second gate (<c>tenants.cascade_delete</c>) is what separates
+///     "delete this tenant" from "delete this tenant and everything under it".
+///   </description></item>
+///   <item><description>
+///     <c>RevokeDeviceCommandHandler</c> is the enforcement point for device revocation, which the
+///     security rules call out by name. Revoking someone else's device is a denial-of-access
+///     primitive; the ownership gate is the only thing standing between any authenticated caller
+///     and every registered device in the system, since the device id is the only input.
+///   </description></item>
+///   <item><description>
+///     <c>SaveMenuOverrideCommandHandler</c> and <c>DeleteMenuOverrideCommandHandler</c> decide
+///     what an entire tenant's admins can see and reach. Their gates are per-scope -- a personal
+///     override and a tenant-wide one need different permissions -- which is exactly the kind of
+///     distinction a blanket-permissive caller erases.
+///   </description></item>
+/// </list>
+///
+/// <para>
+/// <b>Two of these handlers are the vacuous-assertion trap in the flesh</b>, and the tests are
+/// written around it. <c>DeleteTenantCommandHandler</c> returns
+/// <c>ErrorCodes.Forbidden</c> from <i>two</i> different refusals -- a plan feature gate and the
+/// permission gate -- and <c>DeleteMenuOverrideCommandHandler</c> returns it from <i>three</i>.
+/// Asserting only <c>Error.Code == Forbidden</c> would pass if the permission gate were deleted
+/// and any other refusal happened to fire, certifying a bypass. So every assertion below pins the
+/// localization key as well, which is unique per refusal, and the positive controls assert the
+/// specific key is <i>absent</i> rather than that the call succeeded.
+/// </para>
+/// </summary>
+public sealed class IdentityAuthorizationRefusalTests
+{
+    private static readonly Guid TenantA = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+    private static readonly Guid TenantB = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+    private static readonly Guid CallerId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+    private static readonly Guid OtherAdminId = Guid.Parse("22222222-2222-2222-2222-222222222222");
+
+    private readonly PassthroughLocalizer _l = new();
+    private readonly FakeIdEncryptionService _enc = new();
+
+    // ── Tenant cascade delete ───────────────────────────────────────────────────
+
+    [Fact]
+    [AuthorizationRefusal(typeof(DeleteTenantCommandHandler),
+        "tenants.cascade_delete gates destroying a tenant's descendants along with it")]
+    public async Task CascadeDeleteTenant_ShouldRefuse_WithoutTheCascadeDeletePermission()
+    {
+        // Holds tenants.delete, so the plain delete path is open to this caller. The only thing
+        // missing is the separate cascade permission -- which is the whole distinction under test.
+        var caller = FakeCurrentUser.Authenticated()
+            .WithId(CallerId)
+            .ForTenant(TenantA)
+            .WithPermissions("tenants.delete");
+
+        var result = await BuildDeleteTenantHandler(caller, TenantWithOneChild())
+            .Handle(new DeleteTenantCommand(TenantA.ToString(), CascadeChildren: true), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.Forbidden);
+
+        // The load-bearing half of the assertion. This handler has a second Forbidden -- the plan
+        // feature gate -- and without pinning the key, deleting the permission gate would leave
+        // this test green the moment any other refusal fired.
+        result.Error.Message.Should().Be("tenant.cascadeDeletePermissionRequired");
+    }
+
+    [Fact]
+    public async Task CascadeDeleteTenant_ShouldReachPastTheGate_WithTheCascadeDeletePermission()
+    {
+        // The positive control. Same caller, same tenant, same command -- one extra permission.
+        var caller = FakeCurrentUser.Authenticated()
+            .WithId(CallerId)
+            .ForTenant(TenantA)
+            .WithPermissions("tenants.delete", "tenants.cascade_delete");
+
+        var result = await BuildDeleteTenantHandler(caller, TenantWithOneChild())
+            .Handle(new DeleteTenantCommand(TenantA.ToString(), CascadeChildren: true), CancellationToken.None);
+
+        // Asserting the absence of THIS refusal rather than overall success: past the gate the
+        // handler runs on substitute repositories and may well fail further down, which is fine
+        // and is not what this test is about.
+        result.Error?.Message.Should().NotBe("tenant.cascadeDeletePermissionRequired");
+    }
+
+    [Fact]
+    public async Task CascadeDeleteTenant_ShouldRefuse_ForACallerHoldingTheNonCascadeDeletePermissionOnly()
+    {
+        // Guards against the "grant the permission and never test denial" shape from the other
+        // side: it shows that holding the adjacent, similarly-named permission is not enough.
+        // A gate accidentally rewritten to check "tenants.delete" would pass the test above and
+        // fail this one.
+        var caller = FakeCurrentUser.Authenticated()
+            .WithId(CallerId)
+            .ForTenant(TenantA)
+            .WithPermissions("tenants.delete", "tenants.create", "tenants.update", "tenants.view");
+
+        var result = await BuildDeleteTenantHandler(caller, TenantWithOneChild())
+            .Handle(new DeleteTenantCommand(TenantA.ToString(), CascadeChildren: true), CancellationToken.None);
+
+        result.Error.Message.Should().Be("tenant.cascadeDeletePermissionRequired");
+    }
+
+    // ── Device revocation ───────────────────────────────────────────────────────
+
+    [Fact]
+    [AuthorizationRefusal(typeof(RevokeDeviceCommandHandler),
+        "a device may only be revoked by its owner, or by the system protected admin")]
+    public async Task RevokeDevice_ShouldRefuse_WhenTheDeviceBelongsToAnotherAdmin()
+    {
+        var deviceId = Guid.NewGuid();
+        var devices = Substitute.For<IDeviceRegistrationRepository>();
+        devices.GetByIdAsync(deviceId, Arg.Any<CancellationToken>())
+            .Returns(new DeviceRegistration { Id = deviceId, AdminId = OtherAdminId });
+
+        // Deliberately over-endowed except in the one dimension that matters: this caller holds
+        // every identity-context permission there is and is a Super Admin. Neither buys access to
+        // a device it does not own, because the gate is ownership plus the system protected admin.
+        var caller = FakeCurrentUser.SuperAdmin()
+            .WithId(CallerId)
+            .ForTenant(TenantA)
+            .WithPermissions("identity-context.view", "identity-context.revoke_device");
+
+        var result = await BuildRevokeDeviceHandler(caller, devices)
+            .Handle(new RevokeDeviceCommand(deviceId.ToString()), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+
+        // ErrorType, not Error.Code. This handler returns the legacy parameterless
+        // Error.Forbidden(), whose code is the literal "Error.Forbidden" rather than
+        // ErrorCodes.Forbidden and whose message is a hard-coded English string instead of a
+        // localization key -- unlike every other refusal in this file. Asserting the type pins the
+        // semantics that matter here; asserting the code would pin an inconsistency this test has
+        // no business freezing.
+        result.Error.Type.Should().Be(ErrorType.Forbidden);
+
+        // And nothing was written. A refusal that still mutated the row would be a worse bug than
+        // no refusal at all, and the status code alone cannot see it.
+        devices.DidNotReceive().Update(Arg.Any<DeviceRegistration>());
+    }
+
+    [Fact]
+    public async Task RevokeDevice_ShouldSucceed_ForTheDevicesOwnAdmin()
+    {
+        // Positive control: identical call, only the owner differs.
+        var deviceId = Guid.NewGuid();
+        var devices = Substitute.For<IDeviceRegistrationRepository>();
+        var device = new DeviceRegistration { Id = deviceId, AdminId = CallerId };
+        devices.GetByIdAsync(deviceId, Arg.Any<CancellationToken>()).Returns(device);
+
+        // Note this caller holds NO permissions and no role at all: ownership is the authority.
+        var owner = FakeCurrentUser.Authenticated().WithId(CallerId).ForTenant(TenantA);
+
+        var result = await BuildRevokeDeviceHandler(owner, devices)
+            .Handle(new RevokeDeviceCommand(deviceId.ToString()), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        device.IsRevoked.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task RevokeDevice_ShouldSucceed_ForTheSystemProtectedAdminOnAnothersDevice()
+    {
+        // The second half of the gate's disjunction. Without this, a gate rewritten to check only
+        // ownership would still pass every other test in this section.
+        var deviceId = Guid.NewGuid();
+        var devices = Substitute.For<IDeviceRegistrationRepository>();
+        var device = new DeviceRegistration { Id = deviceId, AdminId = OtherAdminId };
+        devices.GetByIdAsync(deviceId, Arg.Any<CancellationToken>()).Returns(device);
+
+        var systemAdmin = FakeCurrentUser.SystemProtectedAdmin().WithId(CallerId);
+
+        var result = await BuildRevokeDeviceHandler(systemAdmin, devices)
+            .Handle(new RevokeDeviceCommand(deviceId.ToString()), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        device.IsRevoked.Should().BeTrue();
+    }
+
+    // ── Menu overrides, per scope ───────────────────────────────────────────────
+
+    [Fact]
+    [AuthorizationRefusal(typeof(SaveMenuOverrideCommandHandler),
+        "menus.customize_tenant gates a tenant-wide menu override; menus.customize only covers a personal one")]
+    public async Task SaveTenantMenuOverride_ShouldRefuse_WhenCallerHoldsOnlyThePersonalScopePermission()
+    {
+        // The exact confusion a permissive caller hides: two similarly-named permissions guarding
+        // two different blast radii. This caller may customize its own menu and is asking to
+        // rewrite the menu for the whole tenant.
+        var caller = FakeCurrentUser.Authenticated()
+            .WithId(CallerId)
+            .ForTenant(TenantA)
+            .WithPermissions("menus.customize");
+
+        var result = await BuildSaveMenuOverrideHandler(caller).Handle(
+            new SaveMenuOverrideCommand(
+                MenuItemId: Guid.NewGuid(),
+                Scope: MenuOverrideScope.Tenant,
+                NameEnOverride: "Renamed",
+                NameArOverride: null,
+                OrderOverride: null,
+                ParentMenuItemIdOverride: null,
+                IsHidden: false),
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        result.Error.Message.Should().Be("menu.permissionRequired");
+    }
+
+    [Fact]
+    public async Task SavePersonalMenuOverride_ShouldReachPastTheGate_WithThePersonalScopePermission()
+    {
+        // Same caller, same permission, same handler -- only the scope changes. Together with the
+        // test above this pins the gate to the scope rather than to the permission's mere presence.
+        var caller = FakeCurrentUser.Authenticated()
+            .WithId(CallerId)
+            .ForTenant(TenantA)
+            .WithPermissions("menus.customize");
+
+        var result = await BuildSaveMenuOverrideHandler(caller).Handle(
+            new SaveMenuOverrideCommand(
+                MenuItemId: Guid.NewGuid(),
+                Scope: MenuOverrideScope.User,
+                NameEnOverride: "Renamed",
+                NameArOverride: null,
+                OrderOverride: null,
+                ParentMenuItemIdOverride: null,
+                IsHidden: false),
+            CancellationToken.None);
+
+        result.Error?.Message.Should().NotBe("menu.permissionRequired");
+    }
+
+    [Fact]
+    [AuthorizationRefusal(typeof(DeleteMenuOverrideCommandHandler),
+        "a personal menu override may only be deleted by the admin it belongs to")]
+    public async Task DeleteMenuOverride_ShouldRefuse_ForAnotherAdminsPersonalOverride()
+    {
+        var overrideId = Guid.NewGuid();
+        var overrides = Substitute.For<ITenantMenuOverrideRepository>();
+        overrides.GetByIdAsync(overrideId, Arg.Any<CancellationToken>())
+            .Returns(new TenantMenuOverride
+            {
+                Id = overrideId,
+                Scope = MenuOverrideScope.User,
+                AdminId = OtherAdminId,
+                TenantId = TenantA,
+            });
+
+        // Holds the permission the scope requires. The refusal must come from ownership.
+        var caller = FakeCurrentUser.Authenticated()
+            .WithId(CallerId)
+            .ForTenant(TenantA)
+            .WithPermissions("menus.customize", "menus.customize_tenant");
+
+        var result = await BuildDeleteMenuOverrideHandler(caller, overrides)
+            .Handle(new DeleteMenuOverrideCommand(overrideId), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.Forbidden);
+
+        // This handler has three distinct Forbidden returns. The key is the only thing that says
+        // which one fired, and therefore the only thing that says the ownership check exists.
+        result.Error.Message.Should().Be("menu.deleteOwnOverrides");
+        overrides.DidNotReceive().Delete(Arg.Any<TenantMenuOverride>());
+    }
+
+    [Fact]
+    [AuthorizationRefusal(typeof(DeleteMenuOverrideCommandHandler),
+        "a tenant-scoped menu override may only be deleted from within its own tenant")]
+    public async Task DeleteMenuOverride_ShouldRefuse_ForAnotherTenantsTenantScopedOverride()
+    {
+        var overrideId = Guid.NewGuid();
+        var overrides = Substitute.For<ITenantMenuOverrideRepository>();
+        overrides.GetByIdAsync(overrideId, Arg.Any<CancellationToken>())
+            .Returns(new TenantMenuOverride
+            {
+                Id = overrideId,
+                Scope = MenuOverrideScope.Tenant,
+                TenantId = TenantB,
+            });
+
+        var caller = FakeCurrentUser.Authenticated()
+            .WithId(CallerId)
+            .ForTenant(TenantA)
+            .WithPermissions("menus.customize", "menus.customize_tenant");
+
+        var result = await BuildDeleteMenuOverrideHandler(caller, overrides)
+            .Handle(new DeleteMenuOverrideCommand(overrideId), CancellationToken.None);
+
+        result.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        result.Error.Message.Should().Be("menu.deleteOwnTenantOverrides");
+        overrides.DidNotReceive().Delete(Arg.Any<TenantMenuOverride>());
+    }
+
+    [Fact]
+    public async Task DeleteMenuOverride_ShouldSucceed_ForTheCallersOwnTenantScopedOverride()
+    {
+        // Positive control for both menu-delete refusals above: the same caller, permission and
+        // scope, differing only in whose tenant the row belongs to.
+        var overrideId = Guid.NewGuid();
+        var row = new TenantMenuOverride
+        {
+            Id = overrideId,
+            Scope = MenuOverrideScope.Tenant,
+            TenantId = TenantA,
+        };
+        var overrides = Substitute.For<ITenantMenuOverrideRepository>();
+        overrides.GetByIdAsync(overrideId, Arg.Any<CancellationToken>()).Returns(row);
+
+        var caller = FakeCurrentUser.Authenticated()
+            .WithId(CallerId)
+            .ForTenant(TenantA)
+            .WithPermissions("menus.customize_tenant");
+
+        var result = await BuildDeleteMenuOverrideHandler(caller, overrides)
+            .Handle(new DeleteMenuOverrideCommand(overrideId), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        overrides.Received(1).Delete(row);
+    }
+
+    // ── Handler construction ────────────────────────────────────────────────────
+    //
+    // Substitutes throughout, except for the localizer and the id encryption, which are the
+    // passthrough doubles this folder already shares. The gate under test is always reached before
+    // any write, so on the refusal path nothing downstream is touched; on the positive-control path
+    // the substitutes return their defaults and the handler stops at its next check, which is why
+    // those assertions read the absence of a specific refusal rather than overall success.
+
+    /// <summary>
+    /// A tenant carrying exactly one child, which is the precondition that makes
+    /// <c>DeleteTenantCommandHandler</c> reach its cascade gates at all.
+    /// </summary>
+    private static Tenant TenantWithOneChild() => new()
+    {
+        Id = TenantA,
+        HierarchyPath = $"/{TenantA}/",
+        ChildTenants = [new Tenant { Id = Guid.NewGuid() }],
+    };
+
+    private DeleteTenantCommandHandler BuildDeleteTenantHandler(ICurrentUser caller, Tenant tenant)
+    {
+        var tenants = Substitute.For<ITenantRepository>();
+        tenants.GetByIdAsync(tenant.Id, Arg.Any<string[]>(), Arg.Any<CancellationToken>())
+            .Returns(tenant);
+        tenants.GetDescendantIdsAsync(tenant.Id, Arg.Any<CancellationToken>())
+            .Returns([.. tenant.ChildTenants.Select(c => c.Id)]);
+
+        var dataScope = Substitute.For<IDataScopeService>();
+        // Null means "all tenants" in this service's contract, so the data-scope check upstream of
+        // the gates is a pass. Leaving it as the substitute default (null task result) would refuse
+        // for the wrong reason and make the refusal tests below meaningless.
+        dataScope.GetAccessibleTenantIdsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns((IReadOnlyList<Guid>?)null);
+
+        var features = Substitute.For<IFeatureChecker>();
+        // The plan feature gate sits immediately BEFORE the permission gate and returns the same
+        // error code. Enabling it here is what forces the permission gate to be the refusal the
+        // tests observe.
+        features.IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        return new DeleteTenantCommandHandler(
+            tenants,
+            Substitute.For<IAdminRepository>(),
+            Substitute.For<IRoleRepository>(),
+            Substitute.For<IUserRepository>(),
+            _enc,
+            Substitute.For<IIdentityUnitOfWork>(),
+            dataScope,
+            Substitute.For<IAuditService>(),
+            caller,
+            Substitute.For<IAdminPermissionCache>(),
+            features,
+            Substitute.For<ITenantQuotaService>(),
+            Substitute.For<ITenantPermissionRepository>(),
+            Substitute.For<ITenantDomainRepository>(),
+            _l);
+    }
+
+    private RevokeDeviceCommandHandler BuildRevokeDeviceHandler(
+        ICurrentUser caller, IDeviceRegistrationRepository devices) =>
+        new(
+            devices,
+            Substitute.For<IIdentityUnitOfWork>(),
+            caller,
+            _enc,
+            Substitute.For<AstraFlow.Mediator.IPublisher>(),
+            _l);
+
+    private SaveMenuOverrideCommandHandler BuildSaveMenuOverrideHandler(ICurrentUser caller)
+    {
+        var menuItems = Substitute.For<IMenuItemRepository>();
+        // The handler resolves the menu item before it checks authority, so an unfound item would
+        // short-circuit to NotFound and the gate would never be reached.
+        menuItems.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(callInfo => new MenuItem { Id = callInfo.Arg<Guid>() });
+
+        return new SaveMenuOverrideCommandHandler(
+            Substitute.For<ITenantMenuOverrideRepository>(),
+            menuItems,
+            caller,
+            Substitute.For<IIdentityUnitOfWork>(),
+            _l);
+    }
+
+    private DeleteMenuOverrideCommandHandler BuildDeleteMenuOverrideHandler(
+        ICurrentUser caller, ITenantMenuOverrideRepository overrides) =>
+        new(overrides, caller, Substitute.For<IIdentityUnitOfWork>(), _l);
+}

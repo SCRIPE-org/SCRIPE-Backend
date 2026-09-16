@@ -35,4 +35,32 @@ public sealed class ResourceSchedulingBookingEntityExistenceChecker(
             _ => false,
         };
     }
+
+    public async Task<IReadOnlySet<Guid>> ExistsBatchAsync(
+        string entityTypeKey, IReadOnlyCollection<Guid> entityIds, Guid? tenantId, CancellationToken ct)
+    {
+        if (entityIds.Count == 0)
+        {
+            return new HashSet<Guid>();
+        }
+
+        IReadOnlyList<Guid> found = entityTypeKey switch
+        {
+            "resourceschedulingbooking.schedulable-resource" =>
+                (await schedulableResources.FindAsync(e => entityIds.Contains(e.Id), ct)).Select(e => e.Id).ToList(),
+            "resourceschedulingbooking.reservation" =>
+                (await reservations.FindAsync(e => entityIds.Contains(e.Id), ct)).Select(e => e.Id).ToList(),
+            "resourceschedulingbooking.blackout" =>
+                (await blackouts.FindAsync(e => entityIds.Contains(e.Id), ct)).Select(e => e.Id).ToList(),
+            "resourceschedulingbooking.maintenance-block" =>
+                (await maintenanceBlocks.FindAsync(e => entityIds.Contains(e.Id), ct)).Select(e => e.Id).ToList(),
+            "resourceschedulingbooking.availability-calendar" =>
+                (await availabilityCalendars.FindAsync(e => entityIds.Contains(e.Id), ct)).Select(e => e.Id).ToList(),
+            "resourceschedulingbooking.availability-exception" =>
+                (await availabilityExceptions.FindAsync(e => entityIds.Contains(e.Id), ct)).Select(e => e.Id).ToList(),
+            _ => [],
+        };
+
+        return found.ToHashSet();
+    }
 }

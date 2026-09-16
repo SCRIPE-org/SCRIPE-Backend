@@ -3,24 +3,37 @@ using Core.Application.Abstractions.Seeding;
 namespace ResourceSchedulingBooking.Infrastructure.Providers;
 
 /// <summary>
-/// ResourceSchedulingBooking module permission provider.
-///
-/// Owns all CRUD permissions for SchedulableResources and supplies them
-/// to the global PermissionSeeder via the IModulePermissionProvider DI pattern.
-///
-/// ARCHITECTURE: Zero dependency on Identity's PermissionSeeder.cs.
-/// Adding new entities: append PermissionDefinition entries here.
-/// The DatabaseSeeder discovers all providers at startup via
-///   GetServices&lt;IModulePermissionProvider&gt;()
-///
-/// OWNED RESOURCES: schedulable-resources, availability-calendars, availability-exceptions,
-/// reservations, booking-requests, booking-holds, blackouts, maintenance-blocks
+/// Defines and registers access control permissions for the ResourceSchedulingBooking module.
 /// </summary>
-public sealed class ResourceSchedulingBookingPermissionProvider : IModulePermissionProvider
+/// <remarks>
+/// Owns permission definitions for bookable resource management, operational calendars,
+/// reservation lifecycles, and scheduled maintenance windows. Discovered at application startup
+/// via <see cref="IModulePermissionProvider"/> for automatic database permission seeding.
+/// </remarks>
+public sealed partial class ResourceSchedulingBookingPermissionProvider : IModulePermissionProvider
 {
+    /// <summary>
+    /// Gets the unique logical module name associated with these permissions.
+    /// </summary>
     public string ModuleName => "ResourceSchedulingBooking";
 
-    public IReadOnlyList<PermissionDefinition> GetPermissions() =>
+    /// <summary>
+    /// Returns the complete list of permission definitions owned by the ResourceSchedulingBooking module.
+    /// </summary>
+    /// <returns>A read-only list containing all resource, availability, and lifecycle permission definitions.</returns>
+    public IReadOnlyList<PermissionDefinition> GetPermissions()
+    {
+        var permissions = new List<PermissionDefinition>();
+        permissions.AddRange(GetCorePermissions());
+        permissions.AddRange(GetLifecyclePermissions());
+        return permissions.AsReadOnly();
+    }
+
+    /// <summary>
+    /// Retrieves permission definitions governing schedulable resources and base availability configurations.
+    /// </summary>
+    /// <returns>A collection of permission definitions covering resources, weekly calendars, and exception rules.</returns>
+    private static IEnumerable<PermissionDefinition> GetCorePermissions() =>
         new List<PermissionDefinition>
         {
             // ── SchedulableResource Management ──
@@ -65,12 +78,7 @@ public sealed class ResourceSchedulingBookingPermissionProvider : IModulePermiss
                 RequiredModule: "ResourceSchedulingBooking"
             ),
 
-            // ── Availability Management (Slice B) ──
-            // Read (.view) rows were added alongside the GET endpoints that back them (Slice B
-            // read-side work package). Continues the generic shipped convention (no module-kebab
-            // prefix) per the Decision Register D-02 2026-08-07 changelog entry: Slice B does not
-            // retroactively apply D-02's {module-kebab}.{capability}.{view|manage} shape to this
-            // module.
+            // ── Availability Management ──
             new(
                 Resource: "availability-calendars",
                 Action: "create",
@@ -131,180 +139,5 @@ public sealed class ResourceSchedulingBookingPermissionProvider : IModulePermiss
                 Category: "ResourceSchedulingBooking Management",
                 RequiredModule: "ResourceSchedulingBooking"
             ),
-
-            // ── Booking Lifecycle (Slice B: T01-T04) ──
-            // Only the "create" action each of the 3 commands actually performs is listed — same
-            // rationale as Availability Management above (D-02 2026-08-07 changelog entry).
-            new(
-                Resource: "reservations",
-                Action: "create",
-                DescriptionEn: "Create a booking draft (Reservation) for a schedulable resource.",
-                DescriptionAr: "إنشاء مسودة حجز (Reservation) لمورد قابل للجدولة.",
-                NameEn: "Create Reservation Draft",
-                NameAr: "إنشاء مسودة حجز",
-                Category: "ResourceSchedulingBooking Management",
-                RequiredModule: "ResourceSchedulingBooking"
-            ),
-            new(
-                Resource: "reservations",
-                Action: "view",
-                DescriptionEn: "View reservations and their booking details.",
-                DescriptionAr: "عرض الحجوزات وتفاصيلها.",
-                NameEn: "View Reservations",
-                NameAr: "عرض الحجوزات",
-                Category: "ResourceSchedulingBooking Management",
-                RequiredModule: "ResourceSchedulingBooking"
-            ),
-            // Pre-existing gap, unrelated to today's work — found by
-            // EntityExistenceRegistryCompletenessTests.EveryRegisteredEntityType_HasViewAndUpdatePermissionsSeeded,
-            // which only started checking this specific invariant today.
-            // "reservations" has been registered as a custom-fields entity type
-            // (resourceschedulingbooking.reservation) since an earlier phase, but
-            // never had an .update permission at all — SaveEntityCustomFieldValuesCommandHandler
-            // requires "{resource}.update" unconditionally, so every custom-field
-            // value save against a reservation has 403'd for every role, including
-            // SuperAdmin, since the day that entity type was registered. Does not
-            // grant authority over the reservation's own booking fields.
-            new(
-                Resource: "reservations",
-                Action: "update",
-                DescriptionEn: "Update custom field values recorded against a reservation.",
-                DescriptionAr: "تحديث قيم الحقول المخصصة المسجلة على الحجز.",
-                NameEn: "Update Reservation Custom Fields",
-                NameAr: "تحديث الحقول المخصصة للحجز",
-                Category: "ResourceSchedulingBooking Management",
-                RequiredModule: "ResourceSchedulingBooking"
-            ),
-            new(
-                Resource: "booking-requests",
-                Action: "create",
-                DescriptionEn: "Submit a booking draft as a formal request.",
-                DescriptionAr: "تقديم مسودة الحجز كطلب رسمي.",
-                NameEn: "Request Booking",
-                NameAr: "تقديم طلب حجز",
-                Category: "ResourceSchedulingBooking Management",
-                RequiredModule: "ResourceSchedulingBooking"
-            ),
-            new(
-                Resource: "booking-requests",
-                Action: "view",
-                DescriptionEn: "View booking requests.",
-                DescriptionAr: "عرض طلبات الحجز.",
-                NameEn: "View Booking Requests",
-                NameAr: "عرض طلبات الحجز",
-                Category: "ResourceSchedulingBooking Management",
-                RequiredModule: "ResourceSchedulingBooking"
-            ),
-            new(
-                Resource: "booking-holds",
-                Action: "create",
-                DescriptionEn: "Create a hold — atomically allocate capacity and a quota slot for a booking request.",
-                DescriptionAr: "إنشاء حجز مؤقت — تخصيص السعة وحصة الحصة لطلب الحجز بشكل ذري.",
-                NameEn: "Create Booking Hold",
-                NameAr: "إنشاء حجز مؤقت",
-                Category: "ResourceSchedulingBooking Management",
-                RequiredModule: "ResourceSchedulingBooking"
-            ),
-            new(
-                Resource: "booking-holds",
-                Action: "view",
-                DescriptionEn: "View booking holds.",
-                DescriptionAr: "عرض الحجوزات المؤقتة.",
-                NameEn: "View Booking Holds",
-                NameAr: "عرض الحجوزات المؤقتة",
-                Category: "ResourceSchedulingBooking Management",
-                RequiredModule: "ResourceSchedulingBooking"
-            ),
-
-            // ── Blackout Management ──
-            // Blackout is an ordinary operational record (Architecture Map §7 precedence-chain
-            // layer 3) with no create/view-only constraint, so it follows the full four-action
-            // schedulable-resources shape above rather than the create/view-only shape used by
-            // reservations/booking-requests/booking-holds.
-            new(
-                Resource: "blackouts",
-                Action: "view",
-                DescriptionEn: "View the list of blackouts and their basic information.",
-                DescriptionAr: "عرض قائمة فترات الإغلاق ومعلوماتها الأساسية.",
-                NameEn: "View Blackouts",
-                NameAr: "عرض فترات الإغلاق",
-                Category: "ResourceSchedulingBooking Management",
-                RequiredModule: "ResourceSchedulingBooking"
-            ),
-            new(
-                Resource: "blackouts",
-                Action: "create",
-                DescriptionEn: "Create new blackout records.",
-                DescriptionAr: "إنشاء سجلات جديدة لفترات الإغلاق.",
-                NameEn: "Create Blackout",
-                NameAr: "إنشاء فترة الإغلاق",
-                Category: "ResourceSchedulingBooking Management",
-                RequiredModule: "ResourceSchedulingBooking"
-            ),
-            new(
-                Resource: "blackouts",
-                Action: "update",
-                DescriptionEn: "Modify existing blackout details.",
-                DescriptionAr: "تعديل تفاصيل فترة الإغلاق الحالية.",
-                NameEn: "Update Blackout",
-                NameAr: "تعديل فترة الإغلاق",
-                Category: "ResourceSchedulingBooking Management",
-                RequiredModule: "ResourceSchedulingBooking"
-            ),
-            new(
-                Resource: "blackouts",
-                Action: "delete",
-                DescriptionEn: "Delete a blackout record (soft delete).",
-                DescriptionAr: "حذف سجل فترة الإغلاق (حذف مؤقت).",
-                NameEn: "Delete Blackout",
-                NameAr: "حذف فترة الإغلاق",
-                Category: "ResourceSchedulingBooking Management",
-                RequiredModule: "ResourceSchedulingBooking"
-            ),
-
-            // ── MaintenanceBlock Management ──
-            // MaintenanceBlock is structurally a twin of Blackout (Architecture Map §7
-            // precedence-chain layer 4) and is likewise an ordinary operational record, so it
-            // gets the same full four-action shape.
-            new(
-                Resource: "maintenance-blocks",
-                Action: "view",
-                DescriptionEn: "View the list of maintenanceBlocks and their basic information.",
-                DescriptionAr: "عرض قائمة فترات الصيانة ومعلوماتها الأساسية.",
-                NameEn: "View MaintenanceBlocks",
-                NameAr: "عرض فترات الصيانة",
-                Category: "ResourceSchedulingBooking Management",
-                RequiredModule: "ResourceSchedulingBooking"
-            ),
-            new(
-                Resource: "maintenance-blocks",
-                Action: "create",
-                DescriptionEn: "Create new maintenanceBlock records.",
-                DescriptionAr: "إنشاء سجلات جديدة لفترات الصيانة.",
-                NameEn: "Create MaintenanceBlock",
-                NameAr: "إنشاء فترة الصيانة",
-                Category: "ResourceSchedulingBooking Management",
-                RequiredModule: "ResourceSchedulingBooking"
-            ),
-            new(
-                Resource: "maintenance-blocks",
-                Action: "update",
-                DescriptionEn: "Modify existing maintenanceBlock details.",
-                DescriptionAr: "تعديل تفاصيل فترة الصيانة الحالية.",
-                NameEn: "Update MaintenanceBlock",
-                NameAr: "تعديل فترة الصيانة",
-                Category: "ResourceSchedulingBooking Management",
-                RequiredModule: "ResourceSchedulingBooking"
-            ),
-            new(
-                Resource: "maintenance-blocks",
-                Action: "delete",
-                DescriptionEn: "Delete a maintenanceBlock record (soft delete).",
-                DescriptionAr: "حذف سجل فترة الصيانة (حذف مؤقت).",
-                NameEn: "Delete MaintenanceBlock",
-                NameAr: "حذف فترة الصيانة",
-                Category: "ResourceSchedulingBooking Management",
-                RequiredModule: "ResourceSchedulingBooking"
-            ),
-        }.AsReadOnly();
+        };
 }

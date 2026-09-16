@@ -27,10 +27,21 @@ public sealed record UpdateContactPointCommand(
     ContactPointType Type,
     string Value,
     bool IsPrimary
-) : ICommand, IInvalidatesCache, IRequireFeature
+) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
 {
+    /// <summary>
+    /// Concurrency token for optimistic concurrency control.
+    /// </summary>
+    public byte[]? RowVersion { get; set; }
     public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["ContactPoints:"];
+
+    /// <summary>
+    /// FLS write-path enforcement resource key -- matches the "contactpoints" key
+    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from the controller name. Guards
+    /// <c>Value</c>, the actual contact detail (email/phone/etc) this record carries.
+    /// </summary>
+    public string RestrictableResource => "contactpoints";
 }
 
 /// <summary>

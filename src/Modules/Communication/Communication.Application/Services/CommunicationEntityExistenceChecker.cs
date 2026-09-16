@@ -30,4 +30,45 @@ public sealed class CommunicationEntityExistenceChecker(
             _ => false,
         };
     }
+
+    public async Task<IReadOnlySet<Guid>> ExistsBatchAsync(
+        string entityTypeKey, IReadOnlyCollection<Guid> entityIds, Guid? tenantId, CancellationToken ct)
+    {
+        if (entityIds.Count == 0)
+        {
+            return new HashSet<Guid>();
+        }
+
+        IReadOnlyList<Guid> found = entityTypeKey switch
+        {
+            // IMessageTemplateRepository does not derive from IRepository<TEntity,TId> (it's a
+            // hand-rolled interface), so it has no FindAsync to translate into a single
+            // WHERE Id IN (...) query -- fall back to a SEQUENTIAL per-id GetByIdAsync loop
+            // instead. Still N round trips, but never concurrent ones, so it does not
+            // reproduce the "second operation on this context instance" bug this method
+            // exists to fix.
+            "communication.message-template" =>
+                await FindExistingSequentiallyAsync(entityIds, messageTemplates.GetByIdAsync, ct),
+            _ => [],
+        };
+
+        return found.ToHashSet();
+    }
+
+    private static async Task<List<Guid>> FindExistingSequentiallyAsync<T>(
+        IReadOnlyCollection<Guid> entityIds,
+        Func<Guid, CancellationToken, Task<T?>> getByIdAsync,
+        CancellationToken ct)
+        where T : class
+    {
+        var found = new List<Guid>(entityIds.Count);
+        foreach (var id in entityIds)
+        {
+            if (await getByIdAsync(id, ct) is not null)
+            {
+                found.Add(id);
+            }
+        }
+        return found;
+    }
 }

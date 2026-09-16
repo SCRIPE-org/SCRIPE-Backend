@@ -65,8 +65,15 @@ public sealed class AddTenantDomainCommandHandler
         // holding the ordinary tenants.update permission could add a custom domain to ANY
         // OTHER tenant by changing the route id. See
         // SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-11.
-        if (_currentUser.TenantId.HasValue && tenantId != _currentUser.TenantId)
+        if (_currentUser.TenantId.HasValue)
+        {
+            if (tenantId != _currentUser.TenantId)
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+        }
+        else if (!_currentUser.IsSystemProtectedAdmin)
+        {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+        }
 
         var tenant = await _tenantRepo.GetByIdAsync(tenantId, ct: ct);
         if (tenant == null || tenant.IsDeleted)

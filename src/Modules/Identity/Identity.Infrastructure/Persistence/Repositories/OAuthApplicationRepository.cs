@@ -54,7 +54,11 @@ public class OAuthApplicationRepository
 
         if (tenantId.HasValue)
         {
-            query = query.Where(oa => oa.TenantId == null || oa.TenantId == tenantId.Value);
+            query = query.Where(oa => oa.TenantId == tenantId.Value);
+        }
+        else
+        {
+            query = query.Where(oa => oa.TenantId == null);
         }
 
         if (!string.IsNullOrWhiteSpace(search))

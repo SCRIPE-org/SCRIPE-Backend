@@ -588,6 +588,21 @@ public sealed class AuditLogRepository : IAuditLogRepository
         if (!string.IsNullOrEmpty(filter.EntityType))
             query = query.Where(a => a.EntityType == filter.EntityType);
 
+        // Deliberately NOT guarded on Count > 0: an empty list means the caller resolved a set and
+        // it came back empty, which must match nothing. Falling through to "no filter" there would
+        // hand back every audit row in scope -- the exact opposite of what the caller asked for.
+        if (filter.EntityTypes is not null)
+        {
+            var entityTypes = filter.EntityTypes;
+            query = query.Where(a => a.EntityType != null && entityTypes.Contains(a.EntityType));
+        }
+
+        if (filter.EntityIds is not null)
+        {
+            var entityIds = filter.EntityIds;
+            query = query.Where(a => a.EntityId != null && entityIds.Contains(a.EntityId));
+        }
+
         if (!string.IsNullOrEmpty(filter.CorrelationId))
             query = query.Where(a => a.CorrelationId == filter.CorrelationId);
 
@@ -621,7 +636,7 @@ public sealed class AuditLogRepository : IAuditLogRepository
     )
     {
         if (tenantIds == null)
-            return query; // null = no filter (super admin sees all)
+            return query.Where(a => a.TenantId == null); // System admin without drill-down sees only platform audit logs
 
         return query.Where(new AuditByTenantScopeSpec(tenantIds));
     }

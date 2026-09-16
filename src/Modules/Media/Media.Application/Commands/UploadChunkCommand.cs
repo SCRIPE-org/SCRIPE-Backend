@@ -183,6 +183,15 @@ public sealed class UploadChunkCommandHandler(
                 PublicUrl = $"/uploads/{metadata.TenantId}/{finalFileName}",
                 FolderId = metadata.FolderId,
                 TenantId = metadata.TenantId,
+
+                // The owner pair (P-2), carried through from session start rather than
+                // re-resolved here — see UploadSessionMetadata's doc comment. Both columns
+                // come from the same metadata field pair, so a null OwnerEntityTypeKey and a
+                // non-null OwnerEntityId (or vice versa) cannot happen: StartUploadSessionCommandHandler
+                // only ever writes both or neither.
+                OwnerEntityTypeKey = metadata.OwnerEntityTypeKey,
+                OwnerEntityId = metadata.OwnerEntityId,
+
                 CreatedAt = DateTime.UtcNow
             };
 

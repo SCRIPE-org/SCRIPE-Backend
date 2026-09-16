@@ -230,6 +230,15 @@ namespace Media.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(500)")
                         .HasColumnName("notes");
 
+                    b.Property<Guid?>("OwnerEntityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_entity_id");
+
+                    b.Property<string>("OwnerEntityTypeKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("owner_entity_type_key");
+
                     b.Property<string>("PublicUrl")
                         .IsRequired()
                         .HasMaxLength(2048)
@@ -255,6 +264,8 @@ namespace Media.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("FolderId");
 
                     b.HasIndex("TenantId");
+
+                    b.HasIndex("OwnerEntityTypeKey", "OwnerEntityId");
 
                     b.ToTable("media_files");
                 });

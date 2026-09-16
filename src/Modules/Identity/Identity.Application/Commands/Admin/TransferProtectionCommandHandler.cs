@@ -65,8 +65,17 @@ public sealed class TransferProtectionCommandHandler : IRequestHandler<TransferP
         // arbitrary OTHER tenant the new protected guardian of that tenant. Mirrors
         // TransferAdminCommandHandler's "Security: Prevent accessing admins from other tenants"
         // check. See SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-8.
-        if (_currentUser.TenantId.HasValue && toAdmin.TenantId != _currentUser.TenantId)
+        if (_currentUser.TenantId.HasValue)
+        {
+            if (toAdmin.TenantId != _currentUser.TenantId)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+            }
+        }
+        else if (!_currentUser.IsSystemProtectedAdmin)
+        {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+        }
 
         // Load the currently protected admin for this tenant scope
         var fromAdmin = await _adminRepository.GetProtectedAdminAsync(toAdmin.TenantId, ct);

@@ -28,10 +28,10 @@ public class TenantSubscription : AuditableEntity<Guid>
     /// <summary>When this subscription ends (null = indefinite).</summary>
     public DateTime? EndDate { get; set; }
 
-    /// <summary>Phase 2: When the trial period expires.</summary>
+    /// <summary>When the trial period expires.</summary>
     public DateTime? TrialEndsAt { get; set; }
 
-    /// <summary>Phase 2: Grace period end after trial/payment failure.</summary>
+    /// <summary>Grace period end after trial/payment failure.</summary>
     public DateTime? GracePeriodEndsAt { get; set; }
 
     /// <summary>What happens when this subscription expires. Default = use fallback if available.</summary>

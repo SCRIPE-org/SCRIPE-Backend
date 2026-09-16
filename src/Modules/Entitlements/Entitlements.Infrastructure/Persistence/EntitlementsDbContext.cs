@@ -110,11 +110,14 @@ public abstract class EntitlementsDbContext : BaseDbContext
     /// UPPERCASE on Oracle — see DatabaseConventions.ApplyConventions, invoked from
     /// BaseDbContext.OnModelCreating before this method runs), so each branch below references
     /// the column name as it actually exists for that provider.
-    /// Oracle intentionally gets no filter: BaseDbContext already avoids IsDeleted-based global
-    /// query filters because "the Oracle EF Core provider has issues with boolean handling in
-    /// query filters", and this module's EditionPromotionConfiguration / Identity's
-    /// WebhookDeliveryLogConfiguration both document that Oracle doesn't support filtered
-    /// indexes either. The index still exists for Oracle — it just applies to all rows,
+    /// Oracle intentionally gets no filter here: BaseDbContext already avoids IsDeleted-based
+    /// global query filters because "the Oracle EF Core provider has issues with boolean
+    /// handling in query filters". Separately, and empirically confirmed by generating the
+    /// Oracle DDL offline (see reports/SCRIPE_CustomFields_Oracle_HasFilter_Finding.md in the
+    /// superproject): Oracle's EF Core provider accepts HasFilter(...) into the model — it is
+    /// not rejected — and then silently drops it when generating DDL, neither emitting a WHERE
+    /// clause nor raising an error. So even if a filter were supplied here for Oracle, it would
+    /// not take effect. The index still exists for Oracle — it just applies to all rows,
     /// including soft-deleted/inactive ones, so reusing a key after delete/deactivation on
     /// Oracle requires clearing out the old row first.
     /// </summary>

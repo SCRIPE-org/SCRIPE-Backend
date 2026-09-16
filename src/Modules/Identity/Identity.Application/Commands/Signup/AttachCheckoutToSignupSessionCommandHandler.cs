@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 namespace Identity.Application.Commands.Signup;
 
 /// <summary>
-/// Handles AttachCheckoutToSignupSessionCommand — saga Phase 2 wiring on the Identity side.
+/// Handles AttachCheckoutToSignupSessionCommand for attaching checkout sessions to self-service signup flows.
 ///
 /// Stores the Stripe checkout session ID as ActiveCheckoutSessionId (the webhook's
 /// correlation key — R9: the signupRef never goes to Stripe), snapshots the plan

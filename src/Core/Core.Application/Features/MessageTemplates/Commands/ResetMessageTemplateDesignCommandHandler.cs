@@ -50,9 +50,17 @@ public sealed class ResetMessageTemplateDesignCommandHandler
 
         // Same ownership guard as UpdateMessageTemplateCommandHandler: a tenant-scoped caller
         // must never mutate a shared global template or another tenant's row. Treated as
-        // NotFound, not Forbidden, to avoid leaking existence of another tenant's template.
-        if (_currentUser.TenantId.HasValue && template.TenantId != _currentUser.TenantId)
+        // NotFound, not Forbidden, to avoid leaking existence of another tenant's template. The
+        // null-TenantId branch requires IsSuperAdmin, same reasoning as that handler.
+        if (_currentUser.TenantId.HasValue)
+        {
+            if (template.TenantId != _currentUser.TenantId)
+                return Error.NotFound("Template not found.");
+        }
+        else if (!_currentUser.IsSuperAdmin)
+        {
             return Error.NotFound("Template not found.");
+        }
 
         template.DesignVariables = PlatformDefaultDesignVariables;
         template.Version += 1;

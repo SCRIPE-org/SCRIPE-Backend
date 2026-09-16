@@ -275,6 +275,13 @@ public static class ErrorCodes
     public const string UnknownEntityType = "ENTITY_UNKNOWN_TYPE";
 
     // ──────────────────────────────────────────────
+    //  Field-Level Security
+    // ──────────────────────────────────────────────
+
+    /// <summary>Write rejected because it touches a field restricted for the caller's role</summary>
+    public const string FieldRestricted = "FIELD_RESTRICTED";
+
+    // ──────────────────────────────────────────────
     //  Billing
     // ──────────────────────────────────────────────
 

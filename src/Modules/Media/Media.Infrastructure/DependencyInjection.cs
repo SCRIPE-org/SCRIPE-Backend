@@ -66,6 +66,14 @@ public static class DependencyInjection
         // IFileService/IImageService without depending on Media.Domain/Media.Application.
         services.AddScoped<IMediaFileRegistrar, MediaFileRegistrar>();
 
+        // Cross-module port (Core.Application.Abstractions) — lets a consumer verify that a media
+        // file is OWNED BY the record it is about to be referenced from, without depending on
+        // Media.Domain/Media.Application. Scoped, not singleton: it resolves
+        // IRepository<MediaFile, Guid>, which is itself scoped over the per-request MediaDbContext,
+        // and its answer depends on that context's ambient tenant filter — a longer lifetime would
+        // capture one request's tenant scope and hand it to every later caller.
+        services.AddScoped<IMediaFileOwnershipReader, MediaFileOwnershipReader>();
+
         // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)
         services.AddScoped<MediaSoftDeleteCleanupJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>

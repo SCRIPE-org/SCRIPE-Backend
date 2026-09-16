@@ -1,3 +1,4 @@
+using Npgsql;
 using Respawn;
 using Respawn.Graph;
 using Xunit;
@@ -19,7 +20,10 @@ public abstract class BaseIntegrationTest : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        _respawner = await Respawner.CreateAsync(Factory.ConnectionString, new RespawnerOptions
+        await using var connection = new NpgsqlConnection(Factory.ConnectionString);
+        await connection.OpenAsync();
+
+        _respawner = await Respawner.CreateAsync(connection, new RespawnerOptions
         {
             DbAdapter = DbAdapter.Postgres,
             TablesToIgnore = new Table[] { "__EFMigrationsHistory" }
@@ -30,7 +34,9 @@ public abstract class BaseIntegrationTest : IAsyncLifetime
     {
         if (_respawner != null)
         {
-            await _respawner.ResetAsync(Factory.ConnectionString);
+            await using var connection = new NpgsqlConnection(Factory.ConnectionString);
+            await connection.OpenAsync();
+            await _respawner.ResetAsync(connection);
         }
     }
 }

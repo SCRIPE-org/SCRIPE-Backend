@@ -22,10 +22,23 @@ public sealed record UpdateFacilityCommand(
     string Code,
     string Name,
     string? Description
-) : ICommand, IRequireFeature, IInvalidatesCache
+) : ICommand, IRequireFeature, IInvalidatesCache, IHasRestrictableFields
 {
+    /// <summary>
+    /// Concurrency token for optimistic concurrency control.
+    /// </summary>
+    public byte[]? RowVersion { get; set; }
     public string RequiredFeatureName => "Venue.Enabled";
     public string[] CachePrefixesToInvalidate => ["Facilities:"];
+
+    /// <summary>
+    /// FLS write-path enforcement resource key -- matches the "facilities" key
+    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from <c>FacilitiesController</c>.
+    /// Known limitation: <see cref="Description"/> is unconditionally assigned by the handler
+    /// (no <c>!= null</c> guard), so omitting it clears it rather than leaving it untouched --
+    /// same accepted trade-off established across update command handlers.
+    /// </summary>
+    public string RestrictableResource => "facilities";
 }
 
 /// <summary>Delete a facility (soft delete). Blocked while it still owns any resource profile.</summary>

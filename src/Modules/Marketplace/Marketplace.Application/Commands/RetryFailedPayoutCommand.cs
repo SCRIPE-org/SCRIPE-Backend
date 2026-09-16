@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.Common;
 
 namespace Marketplace.Application.Commands;
@@ -25,7 +26,26 @@ public sealed record RetryFailedPayoutCommand(
     Guid PayoutId,
     /// <summary>Optional external payment reference (bank transfer ID, etc.) for this retry attempt.</summary>
     string? ExternalReference
-) : ICommand<bool>, IRequireFeature
+) : ICommand<bool>, IRequireFeature, IHasRestrictableFields
 {
     public string RequiredFeatureName => "Marketplace.Enabled";
+
+    /// <summary>
+    /// FLS write-path enforcement resource key -- same "appfinancials" fallback key as
+    /// <see cref="ProcessPayoutCommand"/> (both are fronted by <c>AppFinancialsController</c>,
+    /// which carries no explicit <c>[Resource]</c> attribute); this is this command's own,
+    /// distinct <see cref="IHasRestrictableFields"/> implementation for field-level security enforcement.
+    /// </summary>
+    public string RestrictableResource => "appfinancials";
+
+    /// <summary>
+    /// Exposes <see cref="ExternalReference"/> under the domain/read-DTO field name
+    /// (<see cref="Marketplace.Domain.Entities.DeveloperPayout.StripeTransferId"/>) so
+    /// <see cref="Core.Application.Behaviors.FieldRestrictionEnforcementBehavior{TRequest,TResponse}"/>'s
+    /// per-property reflection can see this write under the same name an admin would configure a
+    /// restriction against. Purely additive -- see <see cref="ProcessPayoutCommand.StripeTransferId"/>
+    /// for the identical rationale; <see cref="PayoutSettlementExecutor"/>'s own guard is shared but
+    /// untouched by either command's marker wiring.
+    /// </summary>
+    public string? StripeTransferId => ExternalReference;
 }

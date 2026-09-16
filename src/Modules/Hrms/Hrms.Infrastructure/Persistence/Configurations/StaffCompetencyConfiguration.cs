@@ -14,11 +14,13 @@ public class StaffCompetencyConfiguration : IEntityTypeConfiguration<StaffCompet
         builder.HasIndex(e => e.TenantId);
 
         builder.Property(e => e.StaffMemberId)
-            .IsRequired();
+            .IsRequired()
+            .HasMaxLength(100);
         builder.Property(e => e.CompetencyName)
             .IsRequired()
             .HasMaxLength(200);
         builder.Property(e => e.Level)
-            .IsRequired();
+            .IsRequired()
+            .HasMaxLength(50);
     }
 }

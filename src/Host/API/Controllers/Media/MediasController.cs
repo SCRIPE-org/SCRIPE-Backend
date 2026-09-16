@@ -148,11 +148,26 @@ public class MediasController : ControllerBase
     }
 
     /// <summary>
-    /// Start a new chunked upload session
+    /// Start a new chunked upload session.
+    ///
+    /// <para>
+    /// Optionally attach the completed file to a record by sending both
+    /// <c>ownerEntityTypeKey</c> and <c>ownerEntityId</c> — the same optional owner pair
+    /// <c>UploadsController</c>'s <c>/uploads/image</c> and <c>/uploads/video</c> accept, on
+    /// the same terms: omit both for a library-style asset (today's behaviour, unchanged);
+    /// supply both to attach the file, validated by
+    /// <see cref="StartUploadSessionCommandHandler"/> before this call returns and carried
+    /// through the session to the <c>MediaFile</c> row <see cref="UploadChunkCommand"/> creates
+    /// when the last chunk lands.
+    /// </para>
     /// </summary>
     [HttpPost("upload/session")]
     [PermissionRequired("medias.create")]
     [ProducesResponseType(typeof(StartUploadSessionResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> StartUploadSession(
         [FromBody] StartUploadSessionRequest request,
         CancellationToken ct = default)
@@ -164,7 +179,9 @@ public class MediasController : ControllerBase
             request.ContentType,
             request.Size,
             request.TotalChunks,
-            request.FolderId
+            request.FolderId,
+            request.OwnerEntityTypeKey,
+            request.OwnerEntityId
         );
 
         var result = await _mediator.Send(command, ct);
@@ -209,10 +226,23 @@ public class MediasController : ControllerBase
     }
 }
 
+/// <summary>Request body for <see cref="MediasController.StartUploadSession"/>.</summary>
+/// <param name="Name">Original file name.</param>
+/// <param name="ContentType">MIME content type of the file being uploaded.</param>
+/// <param name="Size">Declared total size in bytes, checked against edition limits.</param>
+/// <param name="TotalChunks">Number of chunks the client will upload.</param>
+/// <param name="FolderId">Optional Media folder to file the completed upload under.</param>
+/// <param name="OwnerEntityTypeKey">
+/// Optional owner pair (P-2) — see <see cref="MediasController.StartUploadSession"/>. A key
+/// registered in <c>IEntityTypeRegistry</c>, or null/omitted for a library-style asset.
+/// </param>
+/// <param name="OwnerEntityId">The owning record's ENCRYPTED id, required together with <paramref name="OwnerEntityTypeKey"/>.</param>
 public sealed record StartUploadSessionRequest(
     string Name,
     string ContentType,
     long Size,
     int TotalChunks,
-    Guid? FolderId
+    Guid? FolderId,
+    string? OwnerEntityTypeKey = null,
+    string? OwnerEntityId = null
 );

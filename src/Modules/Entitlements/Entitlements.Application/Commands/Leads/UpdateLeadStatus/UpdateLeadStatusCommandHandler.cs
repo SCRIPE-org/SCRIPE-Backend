@@ -3,6 +3,7 @@ using Core.Application.Common;
 using Core.Application.Emails;
 using Core.Application.Features.Email;
 using AstraFlow.Mediator;
+using Core.Application.Features.Html;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Emails;
 using Entitlements.Domain.Entities;
@@ -164,7 +165,7 @@ public sealed class UpdateLeadStatusCommandHandler
             // is never trusted: the body goes through the sanitizer and the branded shell, and
             // the subject is encoded before it reaches the HTML title/preheader.
             var safeSubject = H(request.EmailSubjectOverride);
-            var sanitizedBody = EmailHtmlSanitizer.Sanitize(request.EmailBodyOverride);
+            var sanitizedBody = HtmlAllowlistSanitizer.SanitizeEmail(request.EmailBodyOverride);
 
             // No resolved lead locale is available yet (see rtl note on the shared-builder call
             // below); the override shell matches that same default until one is threaded through.

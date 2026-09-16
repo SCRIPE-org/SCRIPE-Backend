@@ -17,7 +17,7 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.2")
+                .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -431,7 +431,8 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
 
                     b.Property<string>("Scopes")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
                         .HasColumnName("scopes");
 
                     b.Property<Guid>("TenantId")
@@ -574,7 +575,8 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
 
                     b.Property<string>("NewScopes")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
                         .HasColumnName("new_scopes");
 
                     b.Property<string>("Notes")
@@ -584,7 +586,8 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
 
                     b.Property<string>("PreviousScopes")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
                         .HasColumnName("previous_scopes");
 
                     b.HasKey("Id");

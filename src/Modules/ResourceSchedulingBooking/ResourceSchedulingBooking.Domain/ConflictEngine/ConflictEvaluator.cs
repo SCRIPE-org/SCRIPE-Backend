@@ -3,14 +3,11 @@ using ResourceSchedulingBooking.Domain.Entities;
 namespace ResourceSchedulingBooking.Domain.ConflictEngine;
 
 /// <summary>
-/// The pure conflict-evaluation core (Wave 2B Implementation Master Plan §4, "B.2 The conflict
-/// engine"). Decides whether an <see cref="AllocationRequest"/> is legal given already-observed
+/// The pure conflict-evaluation core for resource scheduling and booking allocations.
+/// Decides whether an <see cref="AllocationRequest"/> is legal given already-observed
 /// state. This class never touches a database, never takes a lock, and never retries — it makes
 /// the yes/no decision and explains it; persistence supplies the observed inputs and enforces
-/// atomicity around them (Architecture Map §6.3/§6.4). Fully unit-testable without a database,
-/// which is the point (Decision Register D-06/D-08): live-provider concurrency tests are
-/// environment-deferred in this repository, so this is the part of the integrity core that must
-/// be provable correct today.
+/// atomicity around them. Fully unit-testable without a database.
 ///
 /// Slice B scope (Decision Register, 2026-08-07 changelog entry): only
 /// <see cref="ResourceAllocationMode.SingleUnit"/> (Exclusive) and

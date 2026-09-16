@@ -115,16 +115,15 @@ public sealed class ChangeUserPlanCommandHandler
             StartedAt = DateTime.UtcNow,
             IsAutoRenew = currentSub.IsAutoRenew,
             Notes = $"Plan changed from previous subscription (sub {currentSubId}). Billing: {billingCycle}",
-        };
-
-        // Set expiry based on billing cycle
-        newSub.ExpiresAt = billingCycle switch
-        {
-            PlanBillingCycle.Monthly => DateTime.UtcNow.AddMonths(1),
-            PlanBillingCycle.Yearly => DateTime.UtcNow.AddYears(1),
-            PlanBillingCycle.Lifetime => null,
-            PlanBillingCycle.Free => null,
-            _ => DateTime.UtcNow.AddMonths(1),
+            // Set expiry based on billing cycle
+            ExpiresAt = billingCycle switch
+            {
+                PlanBillingCycle.Monthly => DateTime.UtcNow.AddMonths(1),
+                PlanBillingCycle.Yearly => DateTime.UtcNow.AddYears(1),
+                PlanBillingCycle.Lifetime => null,
+                PlanBillingCycle.Free => null,
+                _ => DateTime.UtcNow.AddMonths(1),
+            }
         };
 
         // TODO: Version pinning will be added when TenantPlanVersion entity

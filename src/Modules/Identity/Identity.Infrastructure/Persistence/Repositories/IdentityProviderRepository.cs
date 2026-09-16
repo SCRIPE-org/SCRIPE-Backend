@@ -123,10 +123,13 @@ public class IdentityProviderRepository
     {
         var query = AsNoTracking().AsQueryable();
 
-        // Filter by tenant scope: show system-wide (null) + tenant-specific
         if (tenantId.HasValue)
         {
-            query = query.Where(ip => ip.TenantId == null || ip.TenantId == tenantId.Value);
+            query = query.Where(ip => ip.TenantId == tenantId.Value);
+        }
+        else
+        {
+            query = query.Where(ip => ip.TenantId == null);
         }
 
         if (!string.IsNullOrWhiteSpace(search))

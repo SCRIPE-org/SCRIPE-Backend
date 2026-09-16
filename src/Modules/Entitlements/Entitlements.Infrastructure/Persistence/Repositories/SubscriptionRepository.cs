@@ -356,7 +356,7 @@ public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISub
     public async Task<IReadOnlyList<(DateTime Month, int Count)>> GetMonthlyNewSubscriptionCountsAsync(
         int months, CancellationToken ct = default)
     {
-        var cutoff = new DateTime(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1)
+        var cutoff = new DateTime(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1, 0, 0, 0, DateTimeKind.Utc)
             .AddMonths(-(months - 1));
 
         var groups = await AsNoTrackingIgnoreFilters()
@@ -372,7 +372,7 @@ public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISub
             .ToListAsync(ct);
 
         return groups
-            .Select(g => (new DateTime(g.Year, g.Month, 1), g.Count))
+            .Select(g => (new DateTime(g.Year, g.Month, 1, 0, 0, 0, DateTimeKind.Utc), g.Count))
             .ToList();
     }
 

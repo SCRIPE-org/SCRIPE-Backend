@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
@@ -1431,7 +1431,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                 table: "GatewayPriceMappings",
                 columns: new[] { "edition_price_id", "gateway" },
                 unique: true,
-                filter: "[IsActive] = 1");
+                filter: "\"is_active\" = true");
 
             migrationBuilder.CreateIndex(
                 name: "IX_GatewayPriceMappings_gateway_plan_id",
@@ -1624,7 +1624,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                 table: "TenantPaymentGateways",
                 columns: new[] { "tenant_id", "gateway" },
                 unique: true,
-                filter: "\"IsDeleted\" = 0");
+                filter: "\"is_deleted\" = false");
 
             migrationBuilder.CreateIndex(
                 name: "IX_TenantPlanFeatures_tenant_feature_definition_id",

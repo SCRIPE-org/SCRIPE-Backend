@@ -65,13 +65,19 @@ public class CustomFieldRepository : Repository<Entity, Guid>, ICustomFieldRepos
         CancellationToken ct = default)
     {
         // NOTE: this intentionally does NOT filter out soft-deleted rows. The DB
-        // unique index IX_CustomFields_(TenantId,EntityTypeKey,Key) still contains
-        // soft-deleted rows, so excluding them here would let the app-level check
-        // pass while SaveChanges then throws a unique-constraint violation (unhandled
-        // 500). Counting soft-deleted rows keeps this check consistent with the DB
-        // constraint and returns a clean Conflict. The key frees up once the
-        // soft-delete cleanup job purges the row.
-        return await AsNoTracking()
+        // unique index on (TenantId, EntityTypeKey, Key) has no HasFilter, so it
+        // still counts soft-deleted rows -- excluding them here would let the
+        // app-level check pass while SaveChanges then throws a unique-constraint
+        // violation. The key only truly frees up once the soft-delete cleanup job
+        // purges the row.
+        //
+        // Deliberately NOT using the base AsNoTracking() helper: it applies
+        // Where(!IsDeleted) (Repository<TEntity,TId>.AsNoTracking), which is exactly
+        // the exclusion this check must not have. Query DbSet directly instead -- it
+        // still runs under the tenant global query filter (applied at the EF model
+        // level in CustomFieldsDbContext.ApplyTenantFilters), just without the
+        // repository's own extra soft-delete filter.
+        return await DbSet.AsNoTracking()
             .AnyAsync(
                 e => e.EntityTypeKey == entityTypeKey
                     && e.Key == key
@@ -79,6 +85,21 @@ public class CustomFieldRepository : Repository<Entity, Guid>, ICustomFieldRepos
                 ct);
     }
 
+    public async Task<bool> TenantKeyExistsAsync(
+        string entityTypeKey,
+        string key,
+        CancellationToken ct = default)
+    {
+        // Intentional platform-only cross-tenant preflight. Normal read/write
+        // paths keep query filters on; this prevents a new global definition
+        // from colliding with any existing tenant definition.
+        return await DbSet.IgnoreQueryFilters()
+            .AnyAsync(
+                field => field.TenantId.HasValue
+                    && field.EntityTypeKey == entityTypeKey
+                    && field.Key == key,
+                ct);
+    }
     public async Task<IReadOnlyList<Entity>> GetActiveByEntityTypeAsync(
         string entityTypeKey,
         CancellationToken ct = default)
@@ -88,5 +109,40 @@ public class CustomFieldRepository : Repository<Entity, Guid>, ICustomFieldRepos
             .OrderBy(e => e.SortOrder)
             .ThenBy(e => e.Key)
             .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<Entity>> GetAllLiveIgnoringTenantAsync(CancellationToken ct = default)
+    {
+        return await AsNoTrackingIgnoreFilters()
+            .OrderBy(e => e.CreatedAt)
+            .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<Guid>> GetAllDeletedIdsIgnoringTenantAsync(CancellationToken ct = default)
+    {
+        // Deliberately NOT using AsNoTrackingIgnoreFilters() -- that helper's
+        // own !IsDeleted exclusion (Repository<TEntity,TId>.AsNoTrackingIgnoreFilters)
+        // would return nothing here, since this method wants ONLY the deleted
+        // rows. Query DbSet directly with IgnoreQueryFilters() for the
+        // cross-tenant sweep, same reasoning KeyExistsAsync already uses for
+        // bypassing the base helper.
+        return await DbSet.IgnoreQueryFilters()
+            .Where(e => e.IsDeleted)
+            .Select(e => e.Id)
+            .ToListAsync(ct);
+    }
+
+    public async Task<Entity?> GetByIdIncludingDeletedAsync(
+        Guid id, CancellationToken ct = default)
+    {
+        // DbSet directly, NOT AsNoTracking() -- that helper appends its own !IsDeleted exclusion,
+        // which is precisely what this method exists to skip. IgnoreQueryFilters is NOT called, so
+        // the tenant filter still applies.
+        return await DbSet.AsNoTracking().FirstOrDefaultAsync(e => e.Id == id, ct);
+    }
+
+    public async Task<Entity?> GetByIdIgnoringTenantAsync(Guid id, CancellationToken ct = default)
+    {
+        return await AsQueryableIgnoreFilters().FirstOrDefaultAsync(e => e.Id == id, ct);
     }
 }

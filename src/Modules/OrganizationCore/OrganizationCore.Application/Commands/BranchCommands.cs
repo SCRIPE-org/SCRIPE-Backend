@@ -25,10 +25,22 @@ public sealed record UpdateBranchCommand(
     string Name,
     string BusinessUnitId,
     string? TimeZone
-) : ICommand, IInvalidatesCache, IRequireFeature
+) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
 {
+    /// <summary>
+    /// Concurrency token for optimistic concurrency control.
+    /// </summary>
+    public byte[]? RowVersion { get; set; }
     public string RequiredFeatureName => "OrganizationCore.Enabled";
     public string[] CachePrefixesToInvalidate => ["Branches:"];
+
+    /// <summary>
+    /// FLS write-path enforcement resource key -- matches the "branches" key
+    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from <c>BranchesController</c>. Guards
+    /// <c>Name</c>. <see cref="TimeZone"/> is locale/config, not a restrictable business field,
+    /// so it is intentionally out of scope here.
+    /// </summary>
+    public string RestrictableResource => "branches";
 }
 
 /// <summary>

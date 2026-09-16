@@ -29,10 +29,20 @@ public sealed record UpdateStaffAssignmentCommand(
     string AssignmentType,
     DateTime ValidFrom,
     DateTime? ValidTo
-) : ICommand, IInvalidatesCache, IRequireFeature
+) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
 {
+    /// <summary>
+    /// Concurrency token for optimistic concurrency control.
+    /// </summary>
+    public byte[]? RowVersion { get; set; }
     public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["StaffAssignments:"];
+
+    /// <summary>
+    /// FLS write-path enforcement resource key -- matches the "staffassignments" key
+    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from the controller name.
+    /// </summary>
+    public string RestrictableResource => "staffassignments";
 }
 
 /// <summary>

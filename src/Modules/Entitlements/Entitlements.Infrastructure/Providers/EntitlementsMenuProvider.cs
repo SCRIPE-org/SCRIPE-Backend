@@ -6,15 +6,14 @@ namespace Entitlements.Infrastructure.Providers;
 /// <summary>
 /// Entitlements module menu provider.
 ///
-/// Contributes Entitlements-specific navigation groups to the "admin" workspace.
-/// The WorkspaceSeeder de-duplicates by Key, so sharing Key = "admin" with
-/// Identity and Compliance is safe.
+/// Declares the "billing" workspace — the primary billing, plans, payments,
+/// and revenue management workspace shown in the Nexus primary rail.
 ///
-/// WORKSPACE KEY: "admin"  |  GROUP SORT ORDERS: 3 (Entitlements), 4 (Payments)
+/// WORKSPACE KEY: "billing"  |  SORT ORDER: 3
+/// COLOR: OKLCH hue 270 (violet)
 ///
 /// SLUG CANON: Slugs here are the stable natural keys used for smart-sync.
-/// They MUST match the slugs in MenuItemSeeder.SeedIfEmptyAsync (the fallback)
-/// so that the upsert is idempotent regardless of which path runs.
+/// They MUST match the slugs in MenuItemSeeder so that the upsert is idempotent.
 /// </summary>
 public sealed class EntitlementsMenuProvider : IModuleMenuProvider
 {
@@ -43,7 +42,7 @@ public sealed class EntitlementsMenuProvider : IModuleMenuProvider
                 Slug: "entitlements-group",
                 NameEn: "Billing & Revenue",
                 NameAr: "الفواتير والإيرادات",
-                Icon: "CreditCard",
+                Icon: "CircleDollarSign",
                 SortOrder: 1,
                 Children: new List<MenuItemDefinition>
                 {
@@ -52,7 +51,7 @@ public sealed class EntitlementsMenuProvider : IModuleMenuProvider
                         NameEn: "Billing Hub",
                         NameAr: "مركز الفوترة والخطط",
                         Route: "/entitlements/billing-hub",
-                        Icon: "DollarSign",
+                        Icon: "LayoutDashboard",
                         SortOrder: 1,
                         Resource: "billing",
                         RequiresPlatformContext: true
@@ -71,7 +70,7 @@ public sealed class EntitlementsMenuProvider : IModuleMenuProvider
                         NameEn: "Revenue Analytics",
                         NameAr: "تحليلات الإيرادات",
                         Route: "/entitlements/analytics",
-                        Icon: "LineChart",
+                        Icon: "TrendingUp",
                         SortOrder: 3,
                         Resource: "revenue_analytics",
                         RequiresPlatformContext: true
@@ -85,7 +84,7 @@ public sealed class EntitlementsMenuProvider : IModuleMenuProvider
                 Slug: "plans-features-group",
                 NameEn: "Plans & Features",
                 NameAr: "الخطط والميزات",
-                Icon: "Crown",
+                Icon: "Package",
                 SortOrder: 2,
                 Children: new List<MenuItemDefinition>
                 {
@@ -137,7 +136,7 @@ public sealed class EntitlementsMenuProvider : IModuleMenuProvider
                         NameEn: "Payment Gateways",
                         NameAr: "بوابات الدفع",
                         Route: "/payment-gateways",
-                        Icon: "CreditCard",
+                        Icon: "WalletCards",
                         SortOrder: 1,
                         Resource: "payment_gateways",
                         RequiresPlatformContext: true
@@ -157,7 +156,7 @@ public sealed class EntitlementsMenuProvider : IModuleMenuProvider
                         NameEn: "Commissions",
                         NameAr: "العمولات",
                         Route: "/entitlements/commissions",
-                        Icon: "BarChart3",
+                        Icon: "BadgePercent",
                         SortOrder: 3,
                         Resource: "commissions",
                         RequiresPlatformContext: true
@@ -177,7 +176,7 @@ public sealed class EntitlementsMenuProvider : IModuleMenuProvider
                         NameEn: "Commission Invoices",
                         NameAr: "فواتير العمولات",
                         Route: "/entitlements/commission-invoices",
-                        Icon: "Receipt",
+                        Icon: "ReceiptText",
                         SortOrder: 5,
                         Resource: "commissions",
                         RequiresPlatformContext: true
@@ -191,7 +190,7 @@ public sealed class EntitlementsMenuProvider : IModuleMenuProvider
                 Slug: "sales-crm-group",
                 NameEn: "Sales CRM",
                 NameAr: "إدارة المبيعات",
-                Icon: "Users2",
+                Icon: "Target",
                 SortOrder: 4,
                 Children: new List<MenuItemDefinition>
                 {
@@ -214,7 +213,7 @@ public sealed class EntitlementsMenuProvider : IModuleMenuProvider
                 Slug: "onboarding-group",
                 NameEn: "Onboarding & Setup",
                 NameAr: "الإعداد والتثبيت",
-                Icon: "Sparkles",
+                Icon: "Rocket",
                 SortOrder: 5,
                 Children: new List<MenuItemDefinition>
                 {

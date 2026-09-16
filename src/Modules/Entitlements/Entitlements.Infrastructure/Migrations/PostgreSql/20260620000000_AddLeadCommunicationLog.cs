@@ -1,11 +1,14 @@
 using System;
+using Entitlements.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
 namespace Entitlements.Infrastructure.Migrations.PostgreSql
 {
-    /// <inheritdoc />
+    [DbContext(typeof(PostgreSqlEntitlementsDbContext))]
+    [Migration("20260620000000_AddLeadCommunicationLog")]
     public partial class AddLeadCommunicationLog : Migration
     {
         /// <inheritdoc />
@@ -46,7 +49,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         name: "FK_LeadCommunicationLogs_PlatformLeads_LeadId",
                         column: x => x.LeadId,
                         principalTable: "PlatformLeads",
-                        principalColumn: "Id",
+                        principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
                 });
 

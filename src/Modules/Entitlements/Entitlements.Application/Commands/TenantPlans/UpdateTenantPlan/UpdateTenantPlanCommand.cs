@@ -8,6 +8,17 @@ using Core.Application.Common;
 namespace Entitlements.Application.Commands.TenantPlans.UpdateTenantPlan;
 
 /// <summary>Update an existing tenant plan (replaces feature and price lists).</summary>
+/// <remarks>
+/// Implements <see cref="IBlanketRestrictedWrite"/> rather than the precise per-property
+/// <see cref="IHasRestrictableFields"/> check: <see cref="Features"/> and <see cref="Prices"/>
+/// are full-replace child collections (soft-delete-all-then-rebuild, per the handler), so no
+/// named property maps to an individual feature/price field, and <c>Prices</c> carries a genuine
+/// financial <c>Amount</c> with no per-entry visibility. Per
+/// <c>SCRIPE_FieldLevelSecurity_Write_Path_Finding.md</c> §4b/§10, this is structurally forced --
+/// any restriction configured on the "tenantplans" resource refuses the entire write. Candidates
+/// for documentation purposes: <see cref="Description"/>, <see cref="DisplayNameEn"/>,
+/// <see cref="DisplayNameAr"/>, <see cref="Prices"/>.
+/// </remarks>
 public sealed record UpdateTenantPlanCommand(
     string Id,
     string TenantId,
@@ -36,10 +47,18 @@ public sealed record UpdateTenantPlanCommand(
     int SortOrder,
     IReadOnlyList<UpsertTenantPlanFeatureRequest>? Features,
     IReadOnlyList<UpsertTenantPlanPriceRequest>? Prices
-) : ICommand, IInvalidatesCache, IWebhookEmitter
+) : ICommand, IInvalidatesCache, IWebhookEmitter, IBlanketRestrictedWrite
 {
     public byte[]? RowVersion { get; set; }
 
     public string[] CachePrefixesToInvalidate => ["TenantPlans:"];
     public string WebhookEventType => "tenant_plan.updated";
+
+    /// <summary>
+    /// FLS write-path enforcement resource key -- matches the "tenantplans" key
+    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from <c>TenantPlansController</c>
+    /// (lowercased controller name minus the "Controller" suffix; no explicit
+    /// <c>[Resource]</c> attribute).
+    /// </summary>
+    public string RestrictableResource => "tenantplans";
 }

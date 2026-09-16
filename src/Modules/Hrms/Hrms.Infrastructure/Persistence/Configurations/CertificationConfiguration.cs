@@ -14,7 +14,8 @@ public class CertificationConfiguration : IEntityTypeConfiguration<Certification
         builder.HasIndex(e => e.TenantId);
 
         builder.Property(e => e.StaffMemberId)
-            .IsRequired();
+            .IsRequired()
+            .HasMaxLength(100);
         builder.Property(e => e.Name)
             .IsRequired()
             .HasMaxLength(200);

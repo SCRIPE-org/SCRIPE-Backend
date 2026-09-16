@@ -24,10 +24,23 @@ string Id,
 string Name,
 string? Description,
 bool IsActive
-) : ICommand, IInvalidatesCache, IRequireFeature
+) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
 {
+    /// <summary>
+    /// Concurrency token for optimistic concurrency control.
+    /// </summary>
+    public byte[]? RowVersion { get; set; }
     public string[] CachePrefixesToInvalidate => ["Medias:"];
     public string RequiredFeatureName => "Media.Enabled";
+
+    /// <summary>
+    /// FLS write-path enforcement resource key -- matches the "medias" key
+    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from <c>MediasController</c>. Known
+    /// limitation: <see cref="Description"/> is unconditionally assigned by the handler (no
+    /// <c>!= null</c> guard), so omitting it clears it rather than leaving it untouched -- same
+    /// accepted trade-off established across update command handlers.
+    /// </summary>
+    public string RestrictableResource => "medias";
 }
 
 /// <summary>

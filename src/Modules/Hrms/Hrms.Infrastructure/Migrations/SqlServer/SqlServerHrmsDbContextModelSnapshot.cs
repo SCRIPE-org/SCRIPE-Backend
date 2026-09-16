@@ -17,7 +17,7 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.2")
+                .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -42,7 +42,7 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_InboxMessages_ProcessedOn");
 
-                    b.ToTable("InboxMessages", null, t =>
+                    b.ToTable("InboxMessages", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -87,7 +87,7 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
                     b.HasIndex("ProcessedOn")
                         .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
 
-                    b.ToTable("OutboxMessages", null, t =>
+                    b.ToTable("OutboxMessages", t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -158,7 +158,8 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
 
                     b.Property<string>("StaffMemberId")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
                         .HasColumnName("StaffMemberId");
 
                     b.Property<Guid?>("TenantId")
@@ -169,7 +170,7 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("Certifications", (string)null);
+                    b.ToTable("Certifications");
                 });
 
             modelBuilder.Entity("Hrms.Domain.Entities.EmploymentRecord", b =>
@@ -197,7 +198,8 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
 
                     b.Property<string>("EmploymentType")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
                         .HasColumnName("EmploymentType");
 
                     b.Property<DateTime?>("EndDate")
@@ -227,7 +229,8 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
 
                     b.Property<string>("StaffMemberId")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
                         .HasColumnName("StaffMemberId");
 
                     b.Property<DateTime>("StartDate")
@@ -242,7 +245,7 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("EmploymentRecords", (string)null);
+                    b.ToTable("EmploymentRecords");
                 });
 
             modelBuilder.Entity("Hrms.Domain.Entities.Qualification", b =>
@@ -300,7 +303,8 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
 
                     b.Property<string>("StaffMemberId")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
                         .HasColumnName("StaffMemberId");
 
                     b.Property<Guid?>("TenantId")
@@ -317,7 +321,7 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("Qualifications", (string)null);
+                    b.ToTable("Qualifications");
                 });
 
             modelBuilder.Entity("Hrms.Domain.Entities.StaffAssignment", b =>
@@ -329,7 +333,8 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
 
                     b.Property<string>("AssignmentType")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
                         .HasColumnName("AssignmentType");
 
                     b.Property<DateTime>("CreatedAt")
@@ -371,12 +376,14 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
 
                     b.Property<string>("OrganizationUnitId")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
                         .HasColumnName("OrganizationUnitId");
 
                     b.Property<string>("StaffMemberId")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
                         .HasColumnName("StaffMemberId");
 
                     b.Property<Guid?>("TenantId")
@@ -395,7 +402,7 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("StaffAssignments", (string)null);
+                    b.ToTable("StaffAssignments");
                 });
 
             modelBuilder.Entity("Hrms.Domain.Entities.StaffAvailability", b =>
@@ -427,7 +434,8 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
 
                     b.Property<string>("EndTime")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
                         .HasColumnName("EndTime");
 
                     b.Property<bool>("IsActive")
@@ -457,12 +465,14 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
 
                     b.Property<string>("StaffMemberId")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
                         .HasColumnName("StaffMemberId");
 
                     b.Property<string>("StartTime")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
                         .HasColumnName("StartTime");
 
                     b.Property<Guid?>("TenantId")
@@ -473,7 +483,7 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("StaffAvailabilities", (string)null);
+                    b.ToTable("StaffAvailabilities");
                 });
 
             modelBuilder.Entity("Hrms.Domain.Entities.StaffCompetency", b =>
@@ -515,7 +525,8 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
 
                     b.Property<string>("Level")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
                         .HasColumnName("Level");
 
                     b.Property<DateTime?>("ModifiedAt")
@@ -533,7 +544,8 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
 
                     b.Property<string>("StaffMemberId")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
                         .HasColumnName("StaffMemberId");
 
                     b.Property<Guid?>("TenantId")
@@ -544,7 +556,7 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("StaffCompetencies", (string)null);
+                    b.ToTable("StaffCompetencies");
                 });
 
             modelBuilder.Entity("Hrms.Domain.Entities.StaffMember", b =>
@@ -625,7 +637,7 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("StaffMembers", (string)null);
+                    b.ToTable("StaffMembers");
                 });
 #pragma warning restore 612, 618
         }

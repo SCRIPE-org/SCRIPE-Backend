@@ -40,7 +40,12 @@ public static class ServiceExtensions
             }
         });
 
-        // Add basic API services — serialize enums as strings (e.g. "User" not 0)
+        // Add basic API services — serialize enums as strings (e.g. "User" not 0),
+        // and ALL response properties as camelCase (the frontend TypeScript contracts are camelCase
+        // throughout; without this, types NOT registered in AppJsonContext, such as
+        // FieldVersionsResponse/FieldVersionSummary, serialized as PascalCase and the frontend
+        // received undefined for every camelCase key access, silently breaking feature flows like
+        // the option-set binding dialog's version resolution).
         var mvcBuilder = services
             .AddControllers(options =>
             {
@@ -54,6 +59,13 @@ public static class ServiceExtensions
             })
             .AddJsonOptions(options =>
             {
+                // Global camelCase — matches all frontend TypeScript response types. AppJsonContext's
+                // own CamelCase attribute only covers the explicitly-listed hot-path DTOs; this
+                // policy is the fallback for every other response type the source generator does not
+                // own.
+                options.JsonSerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase;
+                options.JsonSerializerOptions.Converters.Add(
+                    new CustomFields.Application.DTOs.CustomFieldScopeJsonConverter());
                 options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
                 // P1.9: Register source-generated serialization metadata for hot DTOs
                 options.JsonSerializerOptions.TypeInfoResolverChain.Insert(
@@ -77,6 +89,7 @@ public static class ServiceExtensions
                 options.AssumeDefaultVersionWhenUnspecified = true;
                 options.ReportApiVersions = true;
             })
+            .AddMvc()
             .AddApiExplorer(options =>
             {
                 options.GroupNameFormat = "'v'VVV";
@@ -87,9 +100,11 @@ public static class ServiceExtensions
         // Call: services.AddCorsConfiguration(configuration);
 
         // Register Field-Level Security services
+        // (relocated from API.Filters into Core.Application so the write-path
+        // FieldRestrictionEnforcementBehavior can consume the same resolver)
         services.AddScoped<
-            API.Filters.IRestrictedFieldsResolver,
-            API.Filters.RestrictedFieldsResolver
+            Core.Application.Abstractions.IRestrictedFieldsResolver,
+            Core.Application.Services.RestrictedFieldsResolver
         >();
 
         // Register EncryptedGuidModelBinder for MVC model binding resolution

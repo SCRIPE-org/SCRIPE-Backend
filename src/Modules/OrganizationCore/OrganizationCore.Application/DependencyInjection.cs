@@ -25,6 +25,20 @@ public static class DependencyInjection
         // (see CoreEntityTypeCatalog for the registered keys).
         services.AddScoped<IEntityExistenceChecker, OrganizationCoreEntityExistenceChecker>();
 
+        // Makes organization.team and organization.branch selectable from another module's
+        // picker, and resolvable by id so a stored EntityReference can render a name. Scoped, same as
+        // the existence checker above and for the same reason -- each holds a repository, which holds
+        // the per-request DbContext.
+        //
+        // Two providers rather than one handling both keys, matching the one-provider-per-target shape
+        // of the other four: the two projections differ (a branch carries its TimeZone, a team has no
+        // comparable field on the row) and each class's doc comment has to own its own decision. The
+        // module's four remaining entity types -- legal-entity, business-unit, site, department -- have
+        // no picker asking for them yet, and a provider claiming a key it cannot project would only
+        // stop the registry reporting that dependency as genuinely unavailable.
+        services.AddScoped<IEntityLookupProvider, OrganizationTeamLookupProvider>();
+        services.AddScoped<IEntityLookupProvider, OrganizationBranchLookupProvider>();
+
         return services;
     }
 

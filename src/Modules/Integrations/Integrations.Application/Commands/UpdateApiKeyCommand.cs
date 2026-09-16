@@ -1,12 +1,16 @@
 using AstraFlow.Mediator;
-using Core.Application.Common;
 using Core.Application.Abstractions;
+using Core.Application.Caching;
+using Core.Application.Common;
 using Core.Domain.Abstractions;
 using Integrations.Application.Abstractions;
 using Integrations.Domain.Entities;
 
 namespace Integrations.Application.Commands;
 
+/// <summary>
+/// Command to update an API key configuration and metadata.
+/// </summary>
 public record UpdateApiKeyCommand(
     string KeyId,
     Guid TenantId,
@@ -21,9 +25,30 @@ public record UpdateApiKeyCommand(
     string? IpWhitelist,
     string ChangedByUserId,
     string ChangedByUserName
-) : ICommand, IRequireFeature
+) : ICommand, IRequireFeature, IHasRestrictableFields, IInvalidatesCache
 {
+    /// <summary>
+    /// Concurrency token for optimistic concurrency control.
+    /// </summary>
+    public byte[]? RowVersion { get; set; }
     public string RequiredFeatureName => "Integrations.Enabled";
+
+    /// <summary>
+    /// Cache prefixes invalidated after updating an API key.
+    /// </summary>
+    public string[] CachePrefixesToInvalidate => ["ApiKey:"];
+
+    /// <summary>
+    /// FLS write-path enforcement resource key -- matches the "integrations" key
+    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from <c>IntegrationsController</c> (the
+    /// same resource key as <see cref="UpdateIntegrationCommand"/> -- both write through the
+    /// Integrations controller with no per-command <c>[Resource]</c> override). All four
+    /// restriction candidates (<see cref="Name"/>, <see cref="Description"/>,
+    /// <see cref="Scopes"/>, <see cref="IpWhitelist"/>) are already fully patch-safe -- the
+    /// handler guards each with <c>!= null</c> (or <c>.HasValue</c> for the numeric fields), so
+    /// omitting a field leaves it untouched rather than clearing it.
+    /// </summary>
+    public string RestrictableResource => "integrations";
 }
 
 public sealed class UpdateApiKeyCommandHandler : IRequestHandler<UpdateApiKeyCommand, Result>
@@ -84,7 +109,7 @@ public sealed class UpdateApiKeyCommandHandler : IRequestHandler<UpdateApiKeyCom
             key.QuotaResetDay = Math.Clamp(request.QuotaResetDay.Value, 1, 28); // Safety clamp
         if (request.AlertThresholdPercent.HasValue)
             key.AlertThresholdPercent = Math.Clamp(request.AlertThresholdPercent.Value, 0, 100);
-        key.IpWhitelist = request.IpWhitelist; // null = allow all
+        if (request.IpWhitelist != null) key.IpWhitelist = request.IpWhitelist;
 
         await _unitOfWork.SaveChangesAsync(ct);
 

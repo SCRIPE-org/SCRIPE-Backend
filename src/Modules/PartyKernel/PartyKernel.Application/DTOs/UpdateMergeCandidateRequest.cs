@@ -28,4 +28,9 @@ public sealed class UpdateMergeCandidateRequest
 
     public string? Reason { get; set; }
 
+
+    /// <summary>
+    /// Concurrency token for optimistic concurrency control.
+    /// </summary>
+    public byte[]? RowVersion { get; set; }
 }

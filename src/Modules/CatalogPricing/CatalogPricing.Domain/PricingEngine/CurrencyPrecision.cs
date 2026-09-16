@@ -33,7 +33,16 @@ public static class CurrencyPrecision
 
     private static readonly HashSet<string> ThreeDecimalCurrencies = new(StringComparer.Ordinal)
     {
-        "BHD", "JOD", "KWD", "OMR", "TND",
+        // ISO 4217 assigns three minor units to exactly these seven active currencies.
+        // IQD and LYD were missing until this was found while vendoring the standard, so
+        // Iraqi and Libyan dinar prices rounded to two decimals and lost their fils/dirhams.
+        //
+        // NOT sourced from the vendored ISO 4217 data in Core.Domain.ReferenceData, and that
+        // is deliberate: the vendored set carries CLDR *formatting* digits, which diverge from
+        // the standard's minor units on purpose -- it reports 0 for IQD. Wiring it in here
+        // would turn a rounding bug into a truncation bug. Its own field is named for display
+        // and documented as unsafe for money for exactly this reason.
+        "BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND",
     };
 
     /// <summary>ISO 4217 minor-unit decimal digits for <paramref name="currencyCode"/>. Unknown

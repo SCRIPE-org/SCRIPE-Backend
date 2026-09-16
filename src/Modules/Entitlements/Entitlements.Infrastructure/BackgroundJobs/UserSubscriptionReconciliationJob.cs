@@ -23,7 +23,7 @@ namespace Entitlements.Infrastructure.BackgroundJobs;
 ///
 ///   3. Auto-Renew:       finds UserSubscriptions where Status == Active and ExpiresAt &lt;= now
 ///                        and IsAutoRenew == true → extends ExpiresAt by one billing cycle
-///                        (no payment taken — admin-managed renewals; Stripe Connect in Phase 10)
+///                        (no payment taken — admin-managed renewals)
 ///
 /// Per-subscription failure isolation: each record is processed in its own try/catch.
 /// A failure on one subscription never blocks others.
@@ -160,7 +160,7 @@ public sealed class UserSubscriptionReconciliationJob : IAutoRegisteredJob
 
             // ── Step 3: Auto-Renew (extend ExpiresAt by one billing cycle) ───
             // NOTE: No payment is taken here — auto-renew is admin-managed in Tier 2.
-            // Stripe Connect billing for Tier 2 is reserved for Phase 10.
+            // Automated billing processor integration is handled separately.
             var autoRenewSubs = await db.Set<UserSubscription>()
                 .IgnoreQueryFilters()
                 .Where(s =>

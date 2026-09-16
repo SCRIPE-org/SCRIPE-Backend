@@ -61,6 +61,61 @@ public static class ModuleRegistration
         // Collect mediator assembly markers for active modules
         var mediatorAssemblies = new List<Type> { typeof(ModuleRegistration) };
 
+        // Cross-module DI guard inputs. A handler with a REQUIRED constructor dependency on
+        // another module's interface resolves fine in monolith (every module registers) but
+        // throws a DI resolution failure at first request -- not at startup -- when the two
+        // modules land in different MODULE_NAME processes. Fail loud below instead, naming the
+        // missing module, before any traffic can hit it.
+        var identityActive = isMonolith || moduleName.Equals("Identity", StringComparison.OrdinalIgnoreCase);
+        var customFieldsActive = isMonolith || moduleName.Equals("CustomFields", StringComparison.OrdinalIgnoreCase);
+        var resourceSchedulingBookingActive = isMonolith || moduleName.Equals("ResourceSchedulingBooking", StringComparison.OrdinalIgnoreCase);
+        var partyKernelActive = isMonolith || moduleName.Equals("PartyKernel", StringComparison.OrdinalIgnoreCase);
+        var facilityOperationsActive = isMonolith || moduleName.Equals("FacilityOperations", StringComparison.OrdinalIgnoreCase);
+        var organizationCoreActive = isMonolith || moduleName.Equals("OrganizationCore", StringComparison.OrdinalIgnoreCase);
+        var mediaActive = isMonolith || moduleName.Equals("Media", StringComparison.OrdinalIgnoreCase);
+
+        if (identityActive != customFieldsActive)
+        {
+            throw new InvalidOperationException(
+                "FATAL: Identity and CustomFields modules must be deployed together. " +
+                "Identity.Application's AssignPermissionsToRoleCommandHandler/SetGroupRestrictionsCommandHandler require " +
+                "CustomFields' ICustomFieldRequiredFieldsQuery, and CustomFields.Application's CreateCustomFieldCommandHandler/" +
+                "UpdateCustomFieldCommandHandler require Identity's IFieldRestrictionQuery -- both are field-level security " +
+                "guards, so running with only one side present would silently drop a security check instead of failing loud. " +
+                $"Currently active: Identity={identityActive}, CustomFields={customFieldsActive}. Add the missing module to " +
+                $"Architecture:ServerRoles:{rawModuleName}:Services, or run monolith.");
+        }
+
+        if (customFieldsActive && !mediaActive)
+        {
+            throw new InvalidOperationException(
+                "FATAL: CustomFields module is active but Media is not. " +
+                "CustomFields.Application's FileValueTypeHandler/ImageValueTypeHandler require Media's " +
+                "IMediaFileOwnershipReader -- registered only by AddMediaModule -- to enforce the owner-pair " +
+                "fence that stops a File/Image custom field from referencing a media row owned by another " +
+                "record or tenant, so running without Media would drop a tenant-isolation check rather than " +
+                "merely lose a feature. Nor would it degrade quietly: ValueTypeHandlerRegistry is built from " +
+                "IEnumerable<IValueTypeHandler>, so the unresolvable port breaks EVERY custom-field read and " +
+                "write at first request, not just the two media value types. " +
+                $"Currently active: CustomFields={customFieldsActive}, Media={mediaActive}. Add \"Media\" to " +
+                $"Architecture:ServerRoles:{rawModuleName}:Services, or run monolith.");
+        }
+
+        if (resourceSchedulingBookingActive && !partyKernelActive)
+        {
+            throw new InvalidOperationException(
+                "FATAL: ResourceSchedulingBooking module is active but PartyKernel is not. " +
+                "CreateBookingDraftCommandHandler requires PartyKernel's IPartyReader to validate the booking's party id " +
+                $"fail-closed. Add \"PartyKernel\" to Architecture:ServerRoles:{rawModuleName}:Services, or run monolith.");
+        }
+
+        if (facilityOperationsActive && !organizationCoreActive)
+        {
+            throw new InvalidOperationException(
+                "FATAL: FacilityOperations module is active but OrganizationCore is not. " +
+                "CreateVenueProfileCommandHandler requires OrganizationCore's ISiteReader to validate the venue's site id " +
+                $"fail-closed. Add \"OrganizationCore\" to Architecture:ServerRoles:{rawModuleName}:Services, or run monolith.");
+        }
 
         if (isMonolith || moduleName.Equals("Identity", StringComparison.OrdinalIgnoreCase))
         {
@@ -198,9 +253,36 @@ public class DynamicModuleName
             if (rawName.Equals("Identity", StringComparison.OrdinalIgnoreCase) ||
                 rawName.Equals("Auth", StringComparison.OrdinalIgnoreCase))
             {
-                // Identity and Auth roles default to loading both Identity and Entitlements
+                // Identity and Auth roles default to loading Identity, Entitlements,
+                // CustomFields, and Media -- Identity's role/group-permission handlers require
+                // CustomFields' ICustomFieldRequiredFieldsQuery (field-level security guard), see the
+                // Identity/CustomFields DI guard in RegisterModules.
                 _activeServices.Add("Identity");
                 _activeServices.Add("Entitlements");
+                _activeServices.Add("CustomFields");
+                // Pulling in CustomFields pulls in its own required dependency: FileValueTypeHandler
+                // and ImageValueTypeHandler require Media's IMediaFileOwnershipReader (the File/Image
+                // owner-pair fence), see the CustomFields/Media DI guard in RegisterModules.
+                _activeServices.Add("Media");
+            }
+            else if (rawName.Equals("CustomFields", StringComparison.OrdinalIgnoreCase))
+            {
+                // CustomFields' handlers require Identity's IFieldRestrictionQuery (the other
+                // half of the same field-level security guard).
+                _activeServices.Add("Identity");
+                // FileValueTypeHandler/ImageValueTypeHandler require Media's IMediaFileOwnershipReader
+                // (the File/Image owner-pair fence).
+                _activeServices.Add("Media");
+            }
+            else if (rawName.Equals("ResourceSchedulingBooking", StringComparison.OrdinalIgnoreCase))
+            {
+                // CreateBookingDraftCommandHandler requires PartyKernel's IPartyReader.
+                _activeServices.Add("PartyKernel");
+            }
+            else if (rawName.Equals("FacilityOperations", StringComparison.OrdinalIgnoreCase))
+            {
+                // CreateVenueProfileCommandHandler requires OrganizationCore's ISiteReader.
+                _activeServices.Add("OrganizationCore");
             }
         }
     }

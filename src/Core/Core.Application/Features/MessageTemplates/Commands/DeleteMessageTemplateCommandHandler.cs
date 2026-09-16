@@ -41,9 +41,17 @@ public sealed class DeleteMessageTemplateCommandHandler
             return Error.NotFound("Template not found.");
 
         // Ownership guard: see UpdateMessageTemplateCommandHandler — a tenant-scoped caller must
-        // never delete a shared global template or another tenant's override.
-        if (_currentUser.TenantId.HasValue && template.TenantId != _currentUser.TenantId)
+        // never delete a shared global template or another tenant's override. The null-TenantId
+        // branch requires IsSuperAdmin, same reasoning as that handler.
+        if (_currentUser.TenantId.HasValue)
+        {
+            if (template.TenantId != _currentUser.TenantId)
+                return Error.NotFound("Template not found.");
+        }
+        else if (!_currentUser.IsSuperAdmin)
+        {
             return Error.NotFound("Template not found.");
+        }
 
         await _repo.DeleteAsync(template, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);

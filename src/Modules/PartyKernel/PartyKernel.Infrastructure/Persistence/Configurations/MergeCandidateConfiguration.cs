@@ -30,7 +30,8 @@ public class MergeCandidateConfiguration : IEntityTypeConfiguration<MergeCandida
         builder.Property(e => e.Status)
             .IsRequired();
         builder.Property(e => e.MatchScore)
-            .IsRequired();
+            .IsRequired()
+            .HasPrecision(18, 2);
 
         builder.Property(e => e.Reason)
             .HasMaxLength(500);

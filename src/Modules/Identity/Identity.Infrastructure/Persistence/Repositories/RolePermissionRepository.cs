@@ -146,4 +146,27 @@ public class RolePermissionRepository : IRolePermissionRepository
 
         return deleted;
     }
+
+    /// <inheritdoc />
+    public async Task<List<RolePermission>> GetActiveWithRestrictedFieldsByResourceAsync(
+        string permissionResource,
+        CancellationToken ct = default
+    )
+    {
+        // No global IsDeleted query filter exists in this codebase (Oracle boolean-filter
+        // limitation -- see BaseDbContext's own note), so both the row and its role are
+        // filtered explicitly, same discipline every other method in this class already
+        // follows. RolePermission has no TenantId of its own, so there is no ambient
+        // tenant filter to worry about here -- this genuinely reads across every tenant,
+        // which is the point (see IFieldRestrictionQuery's own doc comment for why).
+        var resourceLower = permissionResource.ToLower();
+        return await _context
+            .RolePermissions.Where(rp =>
+                !rp.IsDeleted
+                && !rp.Role.IsDeleted
+                && rp.RestrictedFieldsJson != null
+                && rp.Permission.Resource.ToLower() == resourceLower
+            )
+            .ToListAsync(ct);
+    }
 }

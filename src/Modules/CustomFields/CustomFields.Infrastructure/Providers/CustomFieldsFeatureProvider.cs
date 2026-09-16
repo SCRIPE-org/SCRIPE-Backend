@@ -1,4 +1,5 @@
 using Core.Application.Abstractions.Seeding;
+using CustomFields.Application.Abstractions;
 
 namespace CustomFields.Infrastructure.Providers;
 
@@ -19,5 +20,10 @@ public sealed class CustomFieldsFeatureProvider : IModuleFeatureProvider
 
         new("CustomFields.Fields.MaxPerTenant", "Max Custom Fields", "الحد الأقصى للحقول المخصصة",
             "Maximum custom fields per entity context per tenant (-1 = unlimited, 0 = none)", null, "Numeric", "0", "Quotas", 1002),
+
+        new(CustomFieldsCutoverFlags.FlagNameFor("communication.message-template"),
+            "CustomFields Read Cutover (Message Templates)", "تحويل قراءة الحقول المخصصة (قوالب الرسائل)",
+            "Wave 1 Step 1.4 canary: serve message-template custom field values from the new EntityFieldValue table instead of CustomFieldValue. Defaults off.",
+            null, "Boolean", "false", "Migration", 1003),
     ];
 }

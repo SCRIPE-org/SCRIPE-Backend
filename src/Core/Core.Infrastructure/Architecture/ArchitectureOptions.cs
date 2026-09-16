@@ -87,12 +87,32 @@ public class ArchitectureOptions
         }
         else
         {
-            // Default fallback for Identity/Auth
+            // Default fallback -- kept in sync with DynamicModuleName's fallback in
+            // API.Extensions.ModuleRegistration, which is the source of truth for what
+            // actually registers. This copy only affects Monolith/ServerRole/Microservice
+            // classification below, but a mismatch here would misreport a composite role
+            // (e.g. CustomFields alone, which also pulls in Identity) as Microservice.
             if (string.Equals(moduleName, "Identity", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(moduleName, "Auth", StringComparison.OrdinalIgnoreCase))
             {
                 services.Add("Identity");
                 services.Add("Entitlements");
+                services.Add("CustomFields");
+            }
+            else if (string.Equals(moduleName, "CustomFields", StringComparison.OrdinalIgnoreCase))
+            {
+                services.Add("CustomFields");
+                services.Add("Identity");
+            }
+            else if (string.Equals(moduleName, "ResourceSchedulingBooking", StringComparison.OrdinalIgnoreCase))
+            {
+                services.Add("ResourceSchedulingBooking");
+                services.Add("PartyKernel");
+            }
+            else if (string.Equals(moduleName, "FacilityOperations", StringComparison.OrdinalIgnoreCase))
+            {
+                services.Add("FacilityOperations");
+                services.Add("OrganizationCore");
             }
             else
             {

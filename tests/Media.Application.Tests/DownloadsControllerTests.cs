@@ -62,7 +62,12 @@ public sealed class DownloadsControllerTests
         // no permission check at all). Tests targeting the new permission logic
         // override these explicitly.
         _currentUser.IsAuthenticated.Returns(true);
-        _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
+
+        // The one permission this controller actually consults, named rather than Arg.Any. A
+        // blanket permit answers true to permissions the controller never asks about, so a gate
+        // rewritten to check the wrong string would still pass every test in this file -- the
+        // failure mode the P-7 authorization harness exists to remove.
+        _currentUser.HasPermission("medias.view").Returns(true);
 
         _controller = new DownloadsController(_mediator, _currentUser, Substitute.For<ILogger<DownloadsController>>())
         {

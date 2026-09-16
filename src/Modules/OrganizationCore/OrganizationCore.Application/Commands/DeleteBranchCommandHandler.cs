@@ -53,7 +53,16 @@ public sealed class DeleteBranchCommandHandler : IRequestHandler<DeleteBranchCom
         // Same-shape guard as the fixed Compliance F-35 defect: the ambient tenant filter
         // intentionally lets a null-tenant (global/shared) row pass through for every tenant, so
         // it alone does not stop a tenant-scoped caller from deleting a row that isn't theirs.
-        if (_currentUser.TenantId.HasValue && entity.TenantId != _currentUser.TenantId)
+        if (_currentUser.TenantId.HasValue)
+        {
+            if (entity.TenantId != _currentUser.TenantId)
+            {
+                return Error.Forbidden(
+                    ErrorCodes.TenantAccessDenied,
+                    _l["entity.accessDenied", new { entity = _l.Entity("branch") }]);
+            }
+        }
+        else if (!_currentUser.IsSuperAdmin)
         {
             return Error.Forbidden(
                 ErrorCodes.TenantAccessDenied,
@@ -69,6 +78,12 @@ public sealed class DeleteBranchCommandHandler : IRequestHandler<DeleteBranchCom
                 ErrorCodes.HasDependentChildren,
                 _l["entity.cannotDelete", new { entity = _l.Entity("branch") }]);
         }
+
+        // Raised BEFORE Delete and inside the same unit of work, so the "organization.branch
+        // deleted" record reaches the outbox in the same transaction as the delete -- see
+        // PartyKernel.Domain.Entities.PartyPerson.RaiseDeletedEvent for the ordering rationale, and
+        // Branch.RaiseDeletedEvent for what this lets CustomFields clear.
+        entity.RaiseDeletedEvent();
 
         _repository.Delete(entity);
         await _unitOfWork.SaveChangesAsync(ct);

@@ -23,16 +23,19 @@ public sealed class SetGroupRestrictionsCommandHandler
     private readonly IUserGroupRepository _repo;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
+    private readonly ICustomFieldRequiredFieldsQuery _requiredFields;
 
     public SetGroupRestrictionsCommandHandler(
         IUserGroupRepository repo,
         IIdEncryptionService idEncryption,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ICustomFieldRequiredFieldsQuery requiredFields
     )
     {
         _repo = repo;
         _idEncryption = idEncryption;
         _l = localizer;
+        _requiredFields = requiredFields;
     }
 
     public async Task<Result> Handle(SetGroupRestrictionsCommand request, CancellationToken ct)
@@ -51,6 +54,40 @@ public sealed class SetGroupRestrictionsCommandHandler
                 ErrorCodes.NotFound,
                 _l["entity.notFound", new { entity = _l.Entity("userGroup") }]
             );
+
+        // Tier 1 field-level security, ruling R6, the GROUP-RESTRICTION half of the
+        // guard -- same reasoning as AssignPermissionsToRoleCommandHandler's, and it
+        // must sit on this path too: group restrictions UNION with role restrictions
+        // (never override or reduce), so a required field left unguarded here is just
+        // as reachable as leaving the role path unguarded. `PermissionCode` here may be
+        // a bare resource or a dotted `resource.action` code -- the same
+        // `Split('.')[0]` normalization the merge in AdminSecurityService already
+        // applies is reproduced here so both shapes resolve to the same resource this
+        // command's own persistence path stores against.
+        foreach (var restriction in request.Restrictions)
+        {
+            if (restriction.RestrictedFields.Count == 0)
+            {
+                continue;
+            }
+
+            var resource = restriction.PermissionCode.Split('.')[0];
+            var requiredKeys =
+                await _requiredFields.GetRequiredFieldKeysAsync(resource, ct)
+                ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            var conflicting = restriction.RestrictedFields.Where(requiredKeys.Contains).ToList();
+            if (conflicting.Count > 0)
+            {
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    _l[
+                        "fieldRestriction.requiredFieldCannotBeRestricted",
+                        new { field = string.Join(", ", conflicting) }
+                    ]
+                );
+            }
+        }
 
         var restrictions = request.Restrictions.Select(
             r => new Identity.Domain.Entities.UserGroupRestriction

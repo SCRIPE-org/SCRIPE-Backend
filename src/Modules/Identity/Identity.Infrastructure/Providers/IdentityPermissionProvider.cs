@@ -841,7 +841,7 @@ public sealed class IdentityPermissionProvider : IModulePermissionProvider
                 "تعديل الملف الشخصي",
                 "Profile"
             ),
-            // ═══ IDENTITY CONTEXT (Wave 2A-02: tenant context, scoped grants, devices) ═══
+            // ═══ IDENTITY CONTEXT (tenant context, scoped grants, devices) ═══
             new PermissionDefinition(
                 "identity_context",
                 "switch",

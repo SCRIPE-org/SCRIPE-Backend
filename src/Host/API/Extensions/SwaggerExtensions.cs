@@ -1,7 +1,7 @@
 
 using System.Reflection;
 using Core.Infrastructure.Architecture;
-using Microsoft.OpenApi.Models;
+using Microsoft.OpenApi;
 
 namespace API.Extensions;
 
@@ -132,18 +132,11 @@ public static class SwaggerExtensions
             );
 
             c.AddSecurityRequirement(
-                new OpenApiSecurityRequirement
+                _ => new OpenApiSecurityRequirement
                 {
                     {
-                        new OpenApiSecurityScheme
-                        {
-                            Reference = new OpenApiReference
-                            {
-                                Type = ReferenceType.SecurityScheme,
-                                Id = "Bearer",
-                            },
-                        },
-                        Array.Empty<string>()
+                        new OpenApiSecuritySchemeReference("Bearer"),
+                        new List<string>()
                     },
                 }
             );

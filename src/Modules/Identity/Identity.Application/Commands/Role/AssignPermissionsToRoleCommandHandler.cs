@@ -28,6 +28,7 @@ public sealed class AssignPermissionsToRoleCommandHandler
     private readonly IAdminPermissionCache _permissionCache;
     private readonly ICacheService _cacheService;
     private readonly ILocalizer _l;
+    private readonly ICustomFieldRequiredFieldsQuery _requiredFields;
 
     public AssignPermissionsToRoleCommandHandler(
         IRoleRepository roleRepository,
@@ -40,7 +41,8 @@ public sealed class AssignPermissionsToRoleCommandHandler
         ITenantGuardianService guardianService,
         IAdminPermissionCache permissionCache,
         ICacheService cacheService,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ICustomFieldRequiredFieldsQuery requiredFields
     )
     {
         _roleRepository = roleRepository;
@@ -54,6 +56,7 @@ public sealed class AssignPermissionsToRoleCommandHandler
         _permissionCache = permissionCache;
         _cacheService = cacheService;
         _l = localizer;
+        _requiredFields = requiredFields;
     }
 
     public async Task<Result<bool>> Handle(
@@ -146,6 +149,55 @@ public sealed class AssignPermissionsToRoleCommandHandler
                     restrictions
                 )
             );
+        }
+
+        // Tier 1 field-level security, ruling R6, the ROLE-RESTRICTION half of the guard.
+        // A currently-required custom field may not be added to a restriction list: a
+        // save can never omit it, so a caller restricted from supplying it would be
+        // holding a role that makes every record of that entity type unsavable to them.
+        // Checked here, before step 4's nuke-and-pave, so a rejection leaves the role's
+        // existing permissions untouched -- consistent with every other validation gate
+        // above running before any mutation. Grouped by resource so a role naming the
+        // same resource on more than one permission (e.g. both .view and .update) costs
+        // one lookup, not one per assignment.
+        var resourcesWithRestrictions = validAssignments
+            .Where(a => a.Restrictions is { Count: > 0 })
+            .Select(a => permissionsById[a.PermissionId].Resource)
+            .Distinct(StringComparer.OrdinalIgnoreCase);
+        foreach (var resource in resourcesWithRestrictions)
+        {
+            // Never null by contract (see ICustomFieldRequiredFieldsQuery), but
+            // defended anyway: a bug in an implementation must not turn into an
+            // unhandled NullReferenceException on a request that would otherwise
+            // succeed cleanly.
+            var requiredKeys =
+                await _requiredFields.GetRequiredFieldKeysAsync(resource, ct)
+                ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var (permissionId, _, restrictions) in validAssignments)
+            {
+                if (restrictions is not { Count: > 0 })
+                {
+                    continue;
+                }
+                if (!string.Equals(
+                        permissionsById[permissionId].Resource, resource, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                var conflicting = restrictions.Where(requiredKeys.Contains).ToList();
+                if (conflicting.Count > 0)
+                {
+                    return Error.Validation(
+                        ErrorCodes.ValidationFailed,
+                        _l[
+                            "fieldRestriction.requiredFieldCannotBeRestricted",
+                            new { field = string.Join(", ", conflicting) }
+                        ]
+                    );
+                }
+            }
         }
 
         // 3. Fetch existing permissions for Audit (AsNoTracking - purely for diffing)

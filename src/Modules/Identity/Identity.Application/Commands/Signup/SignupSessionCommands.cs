@@ -48,8 +48,8 @@ public sealed record ResumeSignupSessionQuery(string SignupRef) : IQuery<ResumeS
 public sealed record PrepareChangePlanCommand(string SignupRef) : ICommand<PrepareChangePlanResult>;
 
 /// <summary>
-/// Host-dispatched after Entitlements creates the Stripe Checkout Session (saga Phase 2):
-/// records the checkout session ID on the SignupSession (the R9 correlation key the
+/// Host-dispatched after Entitlements creates the Stripe Checkout Session:
+/// records the checkout session ID on the SignupSession (the correlation key the
 /// activation webhook matches), snapshots the chosen plan, and transitions
 /// Pending → AwaitingPayment. The signupRef itself never goes to Stripe.
 /// </summary>

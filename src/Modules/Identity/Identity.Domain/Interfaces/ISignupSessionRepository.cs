@@ -35,7 +35,7 @@ public interface ISignupSessionRepository
 
     /// <summary>
     /// Load sessions in the given status older than the given threshold.
-    /// Used by the reaper's orphan scan (Pending sessions whose Phase 2 never completed).
+    /// Used by the reaper's orphan scan to identify sessions where checkout initiation never completed.
     /// </summary>
     Task<IReadOnlyList<Identity.Domain.Entities.SignupSession>> GetStaleByStatusAsync(
         Identity.Domain.Entities.SignupSessionStatus status, DateTime olderThan, CancellationToken ct = default);

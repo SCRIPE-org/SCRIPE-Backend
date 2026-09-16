@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.Common;
 
 namespace Plugins.Application.Commands.PluginDataStore;
@@ -17,7 +18,16 @@ public sealed record SetPluginDataCommand(
     string Key,
     string ValueJson,
     Guid CallerInstallationId
-) : ICommand, IRequireFeature
+) : ICommand, IRequireFeature, IHasRestrictableFields
 {
     public string RequiredFeatureName => "Plugins.Enabled";
+
+    /// <summary>
+    /// FLS write-path enforcement resource key -- matches the "plugindatastore" key
+    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from <c>PluginDataStoreController</c>
+    /// (lowercased controller name minus the "Controller" suffix; the controller carries no
+    /// explicit <c>[Resource]</c> attribute). Own controller, not shared with the
+    /// <c>plugincatalog</c> surface. Restriction candidate: <see cref="ValueJson"/>.
+    /// </summary>
+    public string RestrictableResource => "plugindatastore";
 }

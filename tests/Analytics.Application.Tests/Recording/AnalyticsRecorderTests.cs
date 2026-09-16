@@ -241,9 +241,15 @@ public sealed class AnalyticsRecorderTests
         public string? IpAddress { get; set; }
         public string? UserAgent { get; set; }
 
-        public bool HasPermission(string permission) => true;
-        public bool HasPermissionForTenant(string permission, Guid? targetTenantId) => true;
-        public bool CanAccessTenant(Guid? targetTenantId) => true;
+        // Deny by default, matching TestCommon.Authorization.FakeCurrentUser. AnalyticsRecorder
+        // asks none of these -- it only reads EffectiveTenantId, which is the whole point of this
+        // double -- so answering true bought nothing and would silently authorize any permission
+        // check added to the recorder later. The harness's FakeCurrentUser cannot be used here
+        // because it implements TenantId itself, which is exactly the default-interface-method
+        // precedence these tests exist to exercise.
+        public bool HasPermission(string permission) => false;
+        public bool HasPermissionForTenant(string permission, Guid? targetTenantId) => false;
+        public bool CanAccessTenant(Guid? targetTenantId) => false;
         public bool HasRole(string role) => false;
         public string? GetClaim(string claimType) => null;
     }

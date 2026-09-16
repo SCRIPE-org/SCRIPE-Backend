@@ -15,7 +15,8 @@ namespace Identity.Infrastructure.Persistence.Seeding;
 /// Strategy:
 ///   • Slug is the natural sync key — stable, globally unique, never change once deployed.
 ///   • New slugs → INSERT (IsSystem = true)
-///   • Existing system items (IsSystem = true) → UPDATE metadata only (name, icon, order, href)
+///   • Existing system items (IsSystem = true) → UPDATE metadata only (name, icon, order, href,
+///     resource, feature flag, context requirements, parent, workspace)
 ///   • Custom items (IsSystem = false) → NEVER modified by this seeder
 ///   • Hierarchy: Children are inserted with ParentMenuItemId set to the parent's DB Id.
 ///   • WorkspaceId: resolved from Workspace.Key after WorkspaceSeeder has run.
@@ -118,6 +119,7 @@ public static class MenuItemSeeder
                     if (existing.Order != def.SortOrder) { existing.Order = def.SortOrder; changed = true; }
                     if (existing.Href != def.Route) { existing.Href = def.Route; changed = true; }
                     if (existing.Resource != def.Resource) { existing.Resource = def.Resource; changed = true; }
+                    if (existing.FeatureFlag != def.FeatureFlag) { existing.FeatureFlag = def.FeatureFlag; changed = true; }
                     if (existing.RequiresTenantContext != def.RequiresTenantContext)
                     {
                         existing.RequiresTenantContext = def.RequiresTenantContext;
@@ -165,6 +167,7 @@ public static class MenuItemSeeder
                     Href = def.Route,
                     Order = def.SortOrder,
                     Resource = def.Resource,
+                    FeatureFlag = def.FeatureFlag,
                     ParentMenuItemId = parentId,
                     WorkspaceId = workspaceId,
                     RequiresTenantContext = def.RequiresTenantContext,

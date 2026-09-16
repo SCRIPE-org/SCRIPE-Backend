@@ -17,4 +17,9 @@ public sealed class UpdateTeamRequest
 
     public string DepartmentId { get; set; } = null!;
 
+
+    /// <summary>
+    /// Concurrency token for optimistic concurrency control.
+    /// </summary>
+    public byte[]? RowVersion { get; set; }
 }
