@@ -22,6 +22,16 @@ public sealed record FacilityResourceProfileSummary(
     Guid SiteId = default);
 
 /// <summary>
+/// Minimal hierarchy coordinates for a set-based operational-scope decision. The Facility
+/// module remains the authority for these facts; consumers receive no Facility entity or
+/// persistence access.
+/// </summary>
+public sealed record FacilityResourceProfileScopeTarget(
+    Guid FacilityResourceProfileId,
+    Guid FacilityId,
+    Guid SiteId);
+
+/// <summary>
 /// Cross-module read access to FacilityOperations' FacilityResourceProfile aggregate.
 ///
 /// FacilityOperations is a mandatory dependency for ResourceSchedulingBooking (same fail-closed
@@ -35,4 +45,14 @@ public interface IFacilityResourceProfileReader
 {
     Task<Result<FacilityResourceProfileSummary>> GetByIdAsync(
         Guid tenantId, Guid facilityResourceProfileId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Returns only same-tenant, resolvable profile hierarchy coordinates for a bounded
+    /// collection of profile identities. Missing and foreign identities are omitted so callers
+    /// cannot distinguish their existence.
+    /// </summary>
+    Task<IReadOnlyList<FacilityResourceProfileScopeTarget>> GetOperationalScopeTargetsAsync(
+        Guid tenantId,
+        IReadOnlyCollection<Guid> facilityResourceProfileIds,
+        CancellationToken ct = default);
 }

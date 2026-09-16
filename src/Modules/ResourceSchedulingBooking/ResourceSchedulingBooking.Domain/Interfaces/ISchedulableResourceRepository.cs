@@ -21,6 +21,12 @@ public interface ISchedulableResourceRepository : IRepository<Entity, Guid>
     Task<int> CountForTenantAsync(CancellationToken ct = default);
 
     /// <summary>
+    /// The Facility profile identities referenced by active RSB resources. This is intentionally
+    /// scalar-only: callers must resolve operational hierarchy/scope through Core contracts.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> GetFacilityResourceProfileIdsAsync(CancellationToken ct = default);
+
+    /// <summary>
     /// Walks Parent links from <paramref name="startId"/> to the root, returning every ancestor
     /// id encountered (not including <paramref name="startId"/> itself). Used by the composition
     /// cycle guard: assigning a parent whose ancestor chain contains the resource itself would

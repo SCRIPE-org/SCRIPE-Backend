@@ -2,6 +2,8 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using FacilityOperations.Domain.Interfaces;
+using FacilityOperations.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace FacilityOperations.Infrastructure.CrossModule;
 
@@ -17,15 +19,18 @@ public sealed class FacilityResourceProfileReader : IFacilityResourceProfileRead
     private readonly IFacilityResourceProfileRepository _profiles;
     private readonly IFacilityRepository _facilities;
     private readonly IVenueProfileRepository _venueProfiles;
+    private readonly FacilityOperationsDbContext _context;
 
     public FacilityResourceProfileReader(
         IFacilityResourceProfileRepository profiles,
         IFacilityRepository facilities,
-        IVenueProfileRepository venueProfiles)
+        IVenueProfileRepository venueProfiles,
+        FacilityOperationsDbContext context)
     {
         _profiles = profiles;
         _facilities = facilities;
         _venueProfiles = venueProfiles;
+        _context = context;
     }
 
     public async Task<Result<FacilityResourceProfileSummary>> GetByIdAsync(
@@ -69,5 +74,34 @@ public sealed class FacilityResourceProfileReader : IFacilityResourceProfileRead
             UsageTypeCount: profile.UsageTypes.Count,
             FacilityId: facility?.Id ?? default,
             SiteId: siteId);
+    }
+
+    public async Task<IReadOnlyList<FacilityResourceProfileScopeTarget>> GetOperationalScopeTargetsAsync(
+        Guid tenantId,
+        IReadOnlyCollection<Guid> facilityResourceProfileIds,
+        CancellationToken ct = default)
+    {
+        var ids = facilityResourceProfileIds.Where(id => id != Guid.Empty).Distinct().ToArray();
+        if (ids.Length == 0)
+        {
+            return [];
+        }
+
+        // This query stays entirely in Facility Operations. It deliberately emits only scalar
+        // hierarchy facts, preserving the existing single-item reader's fail-closed posture for
+        // a missing Facility/Venue while enabling a consumer to scope-filter before pagination.
+        return await (
+            from profile in _context.FacilityResourceProfiles.AsNoTracking()
+            join facility in _context.Facilities.AsNoTracking() on profile.FacilityId equals facility.Id
+            join venue in _context.VenueProfiles.AsNoTracking() on facility.VenueProfileId equals venue.Id
+            where ids.Contains(profile.Id)
+                  && profile.TenantId == tenantId
+                  && facility.TenantId == tenantId
+                  && venue.TenantId == tenantId
+            select new FacilityResourceProfileScopeTarget(
+                profile.Id,
+                facility.Id,
+                facility.IsActive && venue.IsActive ? venue.SiteId : Guid.Empty))
+            .ToListAsync(ct);
     }
 }

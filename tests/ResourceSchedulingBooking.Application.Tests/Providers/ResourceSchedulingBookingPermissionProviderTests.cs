@@ -25,7 +25,7 @@ public class ResourceSchedulingBookingPermissionProviderTests
     }
 
     [Fact]
-    public void GetPermissions_ReturnsExactlyThirtyFourDefinitions()
+    public void GetPermissions_ReturnsExactlyThirtyFiveDefinitions()
     {
         // 4 (schedulable-resources) + 3 (availability-calendars) + 3 (availability-exceptions)
         // + 4 (reservations) + 2 (booking-requests) + 2 (booking-holds) + 4 (blackouts)
@@ -51,8 +51,10 @@ public class ResourceSchedulingBookingPermissionProviderTests
         // Venue Operator Slice 6 adds cancellation, reschedule and resource-change authorities,
         // bringing the total to 33. These mutate allocation or lifecycle state and therefore
         // cannot be covered by reservations.update. Operational scope override is a separately
-        // auditable exception authority, taking the total to 34.
-        _sut.GetPermissions().Should().HaveCount(34);
+        // auditable exception authority, taking the total to 34. Venue Attention Center adds its
+        // own read authority rather than treating any underlying operational-record permission as
+        // permission to inspect the aggregate projection, taking the total to 35.
+        _sut.GetPermissions().Should().HaveCount(35);
     }
 
     [Fact]

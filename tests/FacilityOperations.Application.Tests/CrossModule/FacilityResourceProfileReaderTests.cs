@@ -16,7 +16,9 @@ public sealed class FacilityResourceProfileReaderTests
 
     public FacilityResourceProfileReaderTests()
     {
-        _reader = new FacilityResourceProfileReader(_profiles, _facilities, _venueProfiles);
+        // The tests below exercise the existing single-profile path only. That path remains
+        // repository-based; the scoped batch projection owns the DbContext dependency.
+        _reader = new FacilityResourceProfileReader(_profiles, _facilities, _venueProfiles, null!);
     }
 
     private (Guid tenantId, Guid facilityId, Guid venueId, Guid profileId) FullyReadyChain(

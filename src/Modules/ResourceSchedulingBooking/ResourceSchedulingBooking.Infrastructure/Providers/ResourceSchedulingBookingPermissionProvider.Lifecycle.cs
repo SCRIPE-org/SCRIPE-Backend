@@ -11,6 +11,16 @@ public sealed partial class ResourceSchedulingBookingPermissionProvider : IModul
     private static IEnumerable<PermissionDefinition> GetLifecyclePermissions() =>
         new List<PermissionDefinition>
         {
+            new(
+                Resource: "venue-attention",
+                Action: "view",
+                DescriptionEn: "View truthful, operationally-scoped Venue attention signals.",
+                DescriptionAr: "عرض إشارات الانتباه التشغيلية للمنشأة ضمن نطاق البيانات المسموح.",
+                NameEn: "View Venue Attention",
+                NameAr: "عرض تنبيهات تشغيل المنشأة",
+                Category: "ResourceSchedulingBooking Management",
+                RequiredModule: "ResourceSchedulingBooking"
+            ),
             // ── Booking Lifecycle (Reservations, Requests, Holds) ──
             new(
                 Resource: "reservations",

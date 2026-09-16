@@ -65,5 +65,14 @@ public sealed class ResourceSchedulingBookingMenuProvider : IModuleMenuProvider
                 SortOrder: 7,
                 Resource: "reservations"
             ),
+            new(
+                Slug: "attention-center",
+                NameEn: "Attention Center",
+                NameAr: "مركز الانتباه",
+                Route: "/venue/attention",
+                Icon: "ShieldAlert",
+                SortOrder: 8,
+                Resource: "venue-attention"
+            ),
         }.AsReadOnly();
 }

@@ -51,6 +51,13 @@ public class SchedulableResourceRepository : Repository<Entity, Guid>, ISchedula
     public async Task<int> CountForTenantAsync(CancellationToken ct = default) =>
         await CountAsync((System.Linq.Expressions.Expression<Func<Entity, bool>>?)null, ct);
 
+    public async Task<IReadOnlyList<Guid>> GetFacilityResourceProfileIdsAsync(CancellationToken ct = default) =>
+        await AsNoTracking()
+            .Where(e => !e.IsDeleted)
+            .Select(e => e.FacilityResourceProfileId)
+            .Distinct()
+            .ToListAsync(ct);
+
     public async Task<IReadOnlyList<Guid>> GetAncestorIdsAsync(Guid startId, CancellationToken ct = default)
     {
         var ancestors = new List<Guid>();

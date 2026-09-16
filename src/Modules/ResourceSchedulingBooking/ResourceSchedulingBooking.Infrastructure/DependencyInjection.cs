@@ -57,6 +57,7 @@ public static class DependencyInjection
         services.AddScoped<IAvailabilityExceptionRepository, AvailabilityExceptionRepository>();
         services.AddScoped<IBlackoutRepository, BlackoutRepository>();
         services.AddScoped<IMaintenanceBlockRepository, MaintenanceBlockRepository>();
+        services.AddScoped<IVenueAttentionRepository, VenueAttentionRepository>();
 
         // Register repositories — Slice B booking lifecycle core
         services.AddScoped<IReservationRepository, ReservationRepository>();

@@ -22,4 +22,14 @@ public interface IOperationalScopeAccessResolver
         Guid tenantId,
         OperationalScopeTarget target,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Set-based counterpart to <see cref="CanAccessAsync"/> for paged operational read models.
+    /// Implementations must preserve the same tenant-wide, restricted, grant, owner and audited
+    /// override policy while allowing callers to filter before counting and paging.
+    /// </summary>
+    Task<IReadOnlyCollection<Guid>> GetAccessibleResourceIdsAsync(
+        Guid tenantId,
+        IReadOnlyCollection<OperationalScopeTarget> targets,
+        CancellationToken ct = default);
 }
