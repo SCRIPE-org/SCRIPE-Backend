@@ -166,7 +166,7 @@ public sealed record ChangePlanRequest(
     string? Currency
 );
 
-/// <summary>Request body for POST /signup/contact-sales (Phase 5).</summary>
+/// <summary>Request body for POST /signup/contact-sales.</summary>
 public sealed record ContactSalesRequest(
     string CompanyName,
     string ContactName,

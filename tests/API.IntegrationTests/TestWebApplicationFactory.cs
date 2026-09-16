@@ -9,6 +9,9 @@ using Entitlements.Infrastructure.Persistence;
 using Compliance.Infrastructure.Persistence;
 using Marketplace.Infrastructure.Persistence;
 using Plugins.Infrastructure.Persistence;
+using CustomFields.Infrastructure.Persistence;
+using Hrms.Infrastructure.Persistence;
+using WorkManagement.Infrastructure.Persistence;
 
 namespace API.IntegrationTests;
 
@@ -18,7 +21,7 @@ namespace API.IntegrationTests;
 /// </summary>
 public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _dbContainer = new PostgreSqlBuilder()
+    private readonly PostgreSqlContainer _dbContainer = new PostgreSqlBuilder("postgres:16-alpine")
         .WithDatabase("scripe_test")
         .Build();
 
@@ -39,7 +42,10 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
                 typeof(EntitlementsDbContext), typeof(SqlServerEntitlementsDbContext), typeof(OracleEntitlementsDbContext), typeof(PostgreSqlEntitlementsDbContext),
                 typeof(ComplianceDbContext), typeof(SqlServerComplianceDbContext), typeof(OracleComplianceDbContext), typeof(PostgreSqlComplianceDbContext),
                 typeof(MarketplaceDbContext), typeof(SqlServerMarketplaceDbContext), typeof(OracleMarketplaceDbContext), typeof(PostgreSqlMarketplaceDbContext),
-                typeof(PluginsDbContext), typeof(SqlServerPluginsDbContext), typeof(OraclePluginsDbContext), typeof(PostgreSqlPluginsDbContext)
+                typeof(PluginsDbContext), typeof(SqlServerPluginsDbContext), typeof(OraclePluginsDbContext), typeof(PostgreSqlPluginsDbContext),
+                typeof(CustomFieldsDbContext), typeof(SqlServerCustomFieldsDbContext), typeof(OracleCustomFieldsDbContext), typeof(PostgreSqlCustomFieldsDbContext),
+                typeof(HrmsDbContext), typeof(SqlServerHrmsDbContext), typeof(OracleHrmsDbContext), typeof(PostgreSqlHrmsDbContext),
+                typeof(WorkManagementDbContext), typeof(SqlServerWorkManagementDbContext), typeof(OracleWorkManagementDbContext), typeof(PostgreSqlWorkManagementDbContext)
             };
 
             var toRemove = services.Where(d =>
@@ -74,7 +80,7 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
             };
             services.AddSingleton(testDbOptions);
 
-            var modules = new[] { "Identity", "Entitlements", "Compliance", "Marketplace", "Plugins" };
+            var modules = new[] { "Identity", "Entitlements", "Compliance", "Marketplace", "Plugins", "CustomFields", "Hrms", "WorkManagement" };
             foreach (var module in modules)
             {
                 services.AddKeyedSingleton<DatabaseOptions>(module, testDbOptions);
@@ -95,6 +101,15 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
             services.AddDbContext<PostgreSqlPluginsDbContext>(opt => opt.UseNpgsql(connStr));
             services.AddScoped<PluginsDbContext>(sp => sp.GetRequiredService<PostgreSqlPluginsDbContext>());
 
+            services.AddDbContext<PostgreSqlCustomFieldsDbContext>(opt => opt.UseNpgsql(connStr));
+            services.AddScoped<CustomFieldsDbContext>(sp => sp.GetRequiredService<PostgreSqlCustomFieldsDbContext>());
+
+            services.AddDbContext<PostgreSqlHrmsDbContext>(opt => opt.UseNpgsql(connStr));
+            services.AddScoped<HrmsDbContext>(sp => sp.GetRequiredService<PostgreSqlHrmsDbContext>());
+
+            services.AddDbContext<PostgreSqlWorkManagementDbContext>(opt => opt.UseNpgsql(connStr));
+            services.AddScoped<WorkManagementDbContext>(sp => sp.GetRequiredService<PostgreSqlWorkManagementDbContext>());
+
             // Ensure database is created and seeded
             var sp = services.BuildServiceProvider();
             using var scope = sp.CreateScope();
@@ -113,6 +128,15 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
 
             var dbPlugins = scope.ServiceProvider.GetRequiredService<PluginsDbContext>();
             dbPlugins.Database.Migrate();
+
+            var dbCustomFields = scope.ServiceProvider.GetRequiredService<CustomFieldsDbContext>();
+            dbCustomFields.Database.Migrate();
+
+            var dbHrms = scope.ServiceProvider.GetRequiredService<HrmsDbContext>();
+            dbHrms.Database.Migrate();
+
+            var dbWorkManagement = scope.ServiceProvider.GetRequiredService<WorkManagementDbContext>();
+            dbWorkManagement.Database.Migrate();
         });
 
         builder.UseEnvironment("Testing");

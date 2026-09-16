@@ -74,7 +74,14 @@ public sealed class TransferAdminCommandHandler : IRequestHandler<TransferAdminC
         // Note: Since we ignored filters, we MUST manually verify tenant access if not super admin
         // But the Controller/Policy already ensures only authorized users reach here.
         // For extra safety:
-        if (_currentUser.TenantId.HasValue && admin.TenantId != _currentUser.TenantId)
+        if (_currentUser.TenantId.HasValue)
+        {
+            if (admin.TenantId != _currentUser.TenantId)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+            }
+        }
+        else if (!_currentUser.IsSystemProtectedAdmin)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         }

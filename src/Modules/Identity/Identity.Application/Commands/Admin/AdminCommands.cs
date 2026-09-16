@@ -16,13 +16,22 @@ public sealed record UpdateAdminCommand(
     string? Email,
     string? Notes,
     bool? IsActive
-) : ICommand, IWebhookEmitter, IInvalidatesCache
+) : ICommand, IWebhookEmitter, IInvalidatesCache, IHasRestrictableFields
 {
     public byte[]? RowVersion { get; set; }
 
     public string[] CachePrefixesToInvalidate => ["Admin:"];
 
     public string WebhookEventType => "admin.updated";
+
+    /// <summary>
+    /// FLS write-path enforcement resource key -- matches the "admins" key
+    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from <c>AdminsController</c>
+    /// (lowercased controller name minus the "Controller" suffix; the controller carries no
+    /// explicit <c>[Resource]</c> attribute). See
+    /// <c>SCRIPE_FieldLevelSecurity_Write_Path_Finding.md</c> §4a.
+    /// </summary>
+    public string RestrictableResource => "admins";
 }
 
 /// <summary>

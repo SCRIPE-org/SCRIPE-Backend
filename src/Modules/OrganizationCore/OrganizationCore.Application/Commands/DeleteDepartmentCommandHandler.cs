@@ -53,7 +53,16 @@ public sealed class DeleteDepartmentCommandHandler : IRequestHandler<DeleteDepar
         // Same-shape guard as the fixed Compliance F-35 defect: the ambient tenant filter
         // intentionally lets a null-tenant (global/shared) row pass through for every tenant, so
         // it alone does not stop a tenant-scoped caller from deleting a row that isn't theirs.
-        if (_currentUser.TenantId.HasValue && entity.TenantId != _currentUser.TenantId)
+        if (_currentUser.TenantId.HasValue)
+        {
+            if (entity.TenantId != _currentUser.TenantId)
+            {
+                return Error.Forbidden(
+                    ErrorCodes.TenantAccessDenied,
+                    _l["entity.accessDenied", new { entity = _l.Entity("department") }]);
+            }
+        }
+        else if (!_currentUser.IsSuperAdmin)
         {
             return Error.Forbidden(
                 ErrorCodes.TenantAccessDenied,

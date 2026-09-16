@@ -10,37 +10,66 @@ using Media.Domain.Entities;
 namespace Media.Application.Commands;
 
 /// <summary>
-/// Command to start a chunked file upload session.
+/// Command to initialize a chunked file upload session for media assets.
 /// </summary>
+/// <param name="TenantId">The unique identifier of the owning tenant.</param>
+/// <param name="Name">The original filename of the asset being uploaded.</param>
+/// <param name="ContentType">The MIME content type of the file payload.</param>
+/// <param name="Size">The total declared size of the file in bytes.</param>
+/// <param name="TotalChunks">The total count of sequential chunks required to complete the upload.</param>
+/// <param name="FolderId">The optional destination media folder identifier within the tenant scope.</param>
+/// <param name="OwnerEntityTypeKey">
+/// An optional entity type classification key registered in <see cref="IEntityTypeRegistry"/>,
+/// paired with <paramref name="OwnerEntityId"/> to bind the asset directly to an owning record.
+/// </param>
+/// <param name="OwnerEntityId">The encrypted entity identifier of the owning domain record.</param>
 public record StartUploadSessionCommand(
     Guid TenantId,
     string Name,
     string ContentType,
     long Size,
     int TotalChunks,
-    Guid? FolderId
+    Guid? FolderId,
+    string? OwnerEntityTypeKey = null,
+    string? OwnerEntityId = null
 ) : ICommand<StartUploadSessionResult>, IRequireFeature
 {
+    /// <summary>
+    /// Gets the name of the feature entitlement required to initiate media uploads.
+    /// </summary>
     public string RequiredFeatureName => "Media.Enabled";
 }
 
 /// <summary>
-/// Result of starting a chunked file upload session.
+/// Result returned upon successful creation and initialization of a chunked upload session.
 /// </summary>
+/// <param name="SessionId">The unique identifier assigned to the new upload session.</param>
 public record StartUploadSessionResult(Guid SessionId);
 
 /// <summary>
-/// Handler for <see cref="StartUploadSessionCommand"/>.
+/// Coordinates validation, quota checks, ownership verification, and disk initialization
+/// for incoming chunked media upload requests.
 /// </summary>
-public sealed class StartUploadSessionCommandHandler(
+public sealed partial class StartUploadSessionCommandHandler(
     IFeatureChecker featureChecker,
     IMediaStorageUsageReader storageUsageReader,
     IRepository<MediaFolder, Guid> folderRepository,
-    ICurrentUser currentUser)
+    ICurrentUser currentUser,
+    IEntityTypeRegistry entityTypes,
+    IEntityExistenceRegistry existence,
+    IIdEncryptionService idEncryption,
+    ILocalizer l)
     : IRequestHandler<StartUploadSessionCommand, Result<StartUploadSessionResult>>
 {
     private const long BytesPerMegabyte = 1024L * 1024L;
 
+    /// <summary>
+    /// Handles the chunked upload session initiation by validating inputs, verifying quota limits,
+    /// authorizing optional entity ownership, and preparing the on-disk temporary staging directory.
+    /// </summary>
+    /// <param name="request">The start upload session command.</param>
+    /// <param name="ct">A token to monitor for cancellation requests.</param>
+    /// <returns>A result containing the created session identifier, or a validation/authorization failure.</returns>
     public async Task<Result<StartUploadSessionResult>> Handle(
         StartUploadSessionCommand request,
         CancellationToken ct)
@@ -71,6 +100,14 @@ public sealed class StartUploadSessionCommandHandler(
                 return Result.Failure<StartUploadSessionResult>(
                     Error.NotFound(ErrorCodes.NotFound, "The target media folder was not found."));
             }
+        }
+
+        // Validate and authorize any declared owner entity before creating the session directory
+        // on disk to prevent unauthorized callers from creating orphaned staging sessions.
+        var ownerResult = await ResolveOwnerAsync(request, tenantId.Value, ct);
+        if (ownerResult.Failure is not null)
+        {
+            return Result.Failure<StartUploadSessionResult>(ownerResult.Failure);
         }
 
         var maxFileSizeMb = await featureChecker.GetLimitAsync(
@@ -122,7 +159,9 @@ public sealed class StartUploadSessionCommandHandler(
                 request.ContentType,
                 request.Size,
                 request.TotalChunks,
-                request.FolderId);
+                request.FolderId,
+                ownerResult.Owner?.EntityTypeKey,
+                ownerResult.Owner?.EntityId);
 
             var metadataPath = Path.Combine(tempDir, "metadata.json");
             var json = JsonSerializer.Serialize(metadata);
@@ -138,6 +177,11 @@ public sealed class StartUploadSessionCommandHandler(
         }
     }
 
+    /// <summary>
+    /// Validates the scalar properties of the start upload session command.
+    /// </summary>
+    /// <param name="request">The command to validate.</param>
+    /// <returns>An error describing the first invalid field, or null if all fields are valid.</returns>
     private static Error? Validate(StartUploadSessionCommand request)
     {
         if (string.IsNullOrWhiteSpace(request.Name) || request.Name.Length > 200)
@@ -169,6 +213,10 @@ public sealed class StartUploadSessionCommandHandler(
         return null;
     }
 
+    /// <summary>
+    /// Safely attempts to clean up a staging directory following a failed session initialization.
+    /// </summary>
+    /// <param name="path">The file system path to remove.</param>
     private static void TryDeleteDirectory(string path)
     {
         try
@@ -180,19 +228,34 @@ public sealed class StartUploadSessionCommandHandler(
         }
         catch
         {
-            // Best-effort cleanup; a scheduled cleanup process can remove abandoned sessions.
+            // Best-effort cleanup; abandoned staging folders are purged by scheduled background maintenance.
         }
     }
 }
 
 /// <summary>
-/// Metadata for an active upload session.
+/// Metadata for an active upload session, persisted to disk between chunk uploads
+/// and retrieved upon session completion.
 /// </summary>
+/// <param name="TenantId">The tenant owning the session.</param>
+/// <param name="Name">The original filename.</param>
+/// <param name="ContentType">The MIME content type.</param>
+/// <param name="Size">The declared total size in bytes.</param>
+/// <param name="TotalChunks">The total chunk count.</param>
+/// <param name="FolderId">The optional destination folder identifier.</param>
+/// <param name="OwnerEntityTypeKey">
+/// The canonical owner entity type key previously validated at session initiation, or null for general library assets.
+/// </param>
+/// <param name="OwnerEntityId">
+/// The decrypted owner entity identifier previously validated at session initiation, or null for general library assets.
+/// </param>
 public record UploadSessionMetadata(
     Guid TenantId,
     string Name,
     string ContentType,
     long Size,
     int TotalChunks,
-    Guid? FolderId
+    Guid? FolderId,
+    string? OwnerEntityTypeKey = null,
+    Guid? OwnerEntityId = null
 );

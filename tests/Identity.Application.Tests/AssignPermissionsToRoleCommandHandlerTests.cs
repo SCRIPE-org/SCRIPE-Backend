@@ -31,6 +31,8 @@ public sealed class AssignPermissionsToRoleCommandHandlerTests
         Substitute.For<IAdminPermissionCache>();
     private readonly ICacheService _cacheService = Substitute.For<ICacheService>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
+    private readonly ICustomFieldRequiredFieldsQuery _requiredFields =
+        Substitute.For<ICustomFieldRequiredFieldsQuery>();
 
     [Fact]
     public async Task Handle_ShouldBatchLoadPermissionsAndCollapseDuplicateAssignments()
@@ -108,6 +110,115 @@ public sealed class AssignPermissionsToRoleCommandHandlerTests
         _permissionCache.Received(1).InvalidateByRole(roleId);
     }
 
+    // -- Tier 1 field-level security, ruling R6, the ROLE-RESTRICTION half (slice 4) --
+    //
+    // A currently-required custom field may not be added to a role's restricted-field
+    // set: a save can never omit it, so a caller holding this role would be unable to
+    // save any record of that entity type. These cases pin the guard that rejects the
+    // configuration before it can be persisted.
+
+    private static Role SomeRole(Guid roleId) =>
+        new() { Id = roleId, Code = "TenantAdmin", NameEn = "Tenant Admin", NameAr = "Tenant Admin" };
+
+    [Fact]
+    public async Task Handle_ShouldReject_WhenARestrictedFieldIsCurrentlyRequired()
+    {
+        var roleId = Guid.NewGuid();
+        var permissionId = Guid.NewGuid();
+        _idEncryption.TryDecrypt("role-token").Returns(roleId);
+        _idEncryption.TryDecrypt("permission-token").Returns(permissionId);
+        _currentUser.Permissions.Returns(new[] { "party-people.update" });
+        _roleRepository.GetByIdAsync(roleId, Arg.Any<CancellationToken>()).Returns(SomeRole(roleId));
+        _guardianService.ValidateRolePermissionChange(roleId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
+        _permissionRepository
+            .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new[] { new Permission { Id = permissionId, Resource = "party-people", Action = "update" } });
+        _requiredFields.GetRequiredFieldKeysAsync("party-people", Arg.Any<CancellationToken>())
+            .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "salary" });
+
+        var handler = CreateHandler();
+
+        var result = await handler.Handle(
+            new AssignPermissionsToRoleCommand(
+                "role-token",
+                new[] { new PermissionAssignment("permission-token", null, ["salary"]) }
+            ),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+        // Rejected before step 4's nuke-and-pave -- the role's existing permissions
+        // must be untouched.
+        await _roleRepository.DidNotReceive()
+            .RemoveAllPermissionsDirectAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldSucceed_WhenTheRestrictedFieldIsNotCurrentlyRequired()
+    {
+        var roleId = Guid.NewGuid();
+        var permissionId = Guid.NewGuid();
+        _idEncryption.TryDecrypt("role-token").Returns(roleId);
+        _idEncryption.TryDecrypt("permission-token").Returns(permissionId);
+        _currentUser.Permissions.Returns(new[] { "party-people.update" });
+        _roleRepository.GetByIdAsync(roleId, Arg.Any<CancellationToken>()).Returns(SomeRole(roleId));
+        _guardianService.ValidateRolePermissionChange(roleId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
+        _permissionRepository
+            .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new[] { new Permission { Id = permissionId, Resource = "party-people", Action = "update" } });
+        _rolePermissionRepository.GetByRoleIdAsync(roleId, Arg.Any<CancellationToken>())
+            .Returns(new List<RolePermission>());
+        _requiredFields.GetRequiredFieldKeysAsync("party-people", Arg.Any<CancellationToken>())
+            .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "some_other_field" });
+
+        var handler = CreateHandler();
+
+        var result = await handler.Handle(
+            new AssignPermissionsToRoleCommand(
+                "role-token",
+                new[] { new PermissionAssignment("permission-token", null, ["salary"]) }
+            ),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldNotCheckRequiredFields_WhenNoAssignmentCarriesARestriction()
+    {
+        var roleId = Guid.NewGuid();
+        var permissionId = Guid.NewGuid();
+        _idEncryption.TryDecrypt("role-token").Returns(roleId);
+        _idEncryption.TryDecrypt("permission-token").Returns(permissionId);
+        _currentUser.Permissions.Returns(new[] { "party-people.update" });
+        _roleRepository.GetByIdAsync(roleId, Arg.Any<CancellationToken>()).Returns(SomeRole(roleId));
+        _guardianService.ValidateRolePermissionChange(roleId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
+        _permissionRepository
+            .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new[] { new Permission { Id = permissionId, Resource = "party-people", Action = "update" } });
+        _rolePermissionRepository.GetByRoleIdAsync(roleId, Arg.Any<CancellationToken>())
+            .Returns(new List<RolePermission>());
+
+        var handler = CreateHandler();
+
+        var result = await handler.Handle(
+            new AssignPermissionsToRoleCommand(
+                "role-token",
+                new[] { new PermissionAssignment("permission-token", null, null) }
+            ),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        await _requiredFields.DidNotReceiveWithAnyArgs()
+            .GetRequiredFieldKeysAsync(default!, default);
+    }
+
     private AssignPermissionsToRoleCommandHandler CreateHandler()
     {
         return new AssignPermissionsToRoleCommandHandler(
@@ -121,7 +232,8 @@ public sealed class AssignPermissionsToRoleCommandHandlerTests
             _guardianService,
             _permissionCache,
             _cacheService,
-            _localizer
+            _localizer,
+            _requiredFields
         );
     }
 }

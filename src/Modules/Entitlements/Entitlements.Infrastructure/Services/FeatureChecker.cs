@@ -192,8 +192,7 @@ public sealed class FeatureChecker : IFeatureChecker
 
     /// <summary>
     /// Merge features across multiple active subscriptions.
-    /// Phase 1: only Base subscription exists, so this is a simple pass-through.
-    /// Phase 2: applies merge rules (Boolean=OR, Numeric=MAX).
+    /// Applies merge rules across subscriptions (Boolean=OR, Numeric=MAX).
     /// </summary>
     private static Dictionary<string, string> MergeSubscriptionFeatures(
         IReadOnlyList<TenantSubscription> subscriptions

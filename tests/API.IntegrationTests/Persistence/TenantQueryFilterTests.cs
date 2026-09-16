@@ -19,6 +19,7 @@ using Microsoft.EntityFrameworkCore.Storage;
 using Plugins.Domain.Entities;
 using Plugins.Domain.Enums;
 using Plugins.Infrastructure.Persistence;
+using TestCommon.Authorization;
 using WorkManagement.Domain.Entities;
 using WorkManagement.Infrastructure.Persistence;
 
@@ -302,7 +303,7 @@ public sealed class TenantQueryFilterTests : BaseIntegrationTest
         return new PostgreSqlHrmsDbContext(
             options,
             CreateDatabaseOptions(),
-            new TestCurrentUser(tenantId)
+            TenantFilterUser(tenantId)
         );
     }
 
@@ -315,7 +316,7 @@ public sealed class TenantQueryFilterTests : BaseIntegrationTest
         return new PostgreSqlWorkManagementDbContext(
             options,
             CreateDatabaseOptions(),
-            new TestCurrentUser(tenantId)
+            TenantFilterUser(tenantId)
         );
     }
 
@@ -330,7 +331,7 @@ public sealed class TenantQueryFilterTests : BaseIntegrationTest
         return new PostgreSqlEntitlementsDbContext(
             options,
             CreateDatabaseOptions(),
-            new TestCurrentUser(tenantId)
+            TenantFilterUser(tenantId)
         );
     }
 
@@ -345,7 +346,7 @@ public sealed class TenantQueryFilterTests : BaseIntegrationTest
         return new PostgreSqlMarketplaceDbContext(
             options,
             CreateDatabaseOptions(),
-            new TestCurrentUser(tenantId)
+            TenantFilterUser(tenantId)
         );
     }
 
@@ -360,7 +361,7 @@ public sealed class TenantQueryFilterTests : BaseIntegrationTest
         return new PostgreSqlPluginsDbContext(
             options,
             CreateDatabaseOptions(),
-            new TestCurrentUser(tenantId)
+            TenantFilterUser(tenantId)
         );
     }
 
@@ -375,7 +376,7 @@ public sealed class TenantQueryFilterTests : BaseIntegrationTest
         return new PostgreSqlComplianceDbContext(
             options,
             CreateDatabaseOptions(),
-            new TestCurrentUser(tenantId)
+            TenantFilterUser(tenantId)
         );
     }
 
@@ -388,9 +389,21 @@ public sealed class TenantQueryFilterTests : BaseIntegrationTest
         return new PostgreSqlCustomFieldsDbContext(
             options,
             CreateDatabaseOptions(),
-            new TestCurrentUser(tenantId)
+            TenantFilterUser(tenantId)
         );
     }
+
+    /// <summary>
+    /// The caller every context in this file is built with. Deliberately holds no permission
+    /// and no role: these tests assert on the DbContext tenant query filter, which reads
+    /// nothing from <see cref="Core.Application.Abstractions.ICurrentUser"/> except
+    /// <c>TenantId</c>. Granting anything here would be noise that implies the filter consults
+    /// authorization when it does not.
+    /// </summary>
+    private static FakeCurrentUser TenantFilterUser(Guid? tenantId) =>
+        FakeCurrentUser.Authenticated()
+            .WithUsername("tenant-filter-test")
+            .ForTenant(tenantId);
 
     private DatabaseOptions CreateDatabaseOptions()
     {
@@ -457,69 +470,5 @@ public sealed class TenantQueryFilterTests : BaseIntegrationTest
             InstalledAt = DateTime.UtcNow,
             InstalledByUserId = Guid.Parse("22222222-2222-2222-2222-222222222222"),
         };
-    }
-
-    private sealed class TestCurrentUser(Guid? tenantId) : ICurrentUser
-    {
-        public Guid? Id { get; } = Guid.Parse("11111111-1111-1111-1111-111111111111");
-
-        public string? Username => "tenant-filter-test";
-
-        public bool IsAuthenticated => true;
-
-        public bool IsAdmin => true;
-
-        public bool IsSuperAdmin => false;
-
-        public bool IsSystemProtectedAdmin => false;
-
-        public Guid? TenantId => tenantId;
-
-        public Guid? ClaimTenantId => tenantId;
-
-        public string? TenantHierarchyPath => null;
-
-        public bool IncludeChildTenants => false;
-
-        public Guid? ContextTenantId => null;
-
-        public IEnumerable<string> Roles => Array.Empty<string>();
-
-        public IEnumerable<string> Permissions => Array.Empty<string>();
-
-        public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } =
-            new Dictionary<string, List<string>>();
-
-        public IReadOnlyDictionary<string, string> PermissionScopes { get; } =
-            new Dictionary<string, string>();
-
-        public string? IpAddress => null;
-
-        public string? UserAgent => null;
-
-        public bool HasPermission(string permission)
-        {
-            return true;
-        }
-
-        public bool HasPermissionForTenant(string permission, Guid? targetTenantId)
-        {
-            return CanAccessTenant(targetTenantId);
-        }
-
-        public bool CanAccessTenant(Guid? targetTenantId)
-        {
-            return targetTenantId is null || targetTenantId == tenantId;
-        }
-
-        public bool HasRole(string role)
-        {
-            return false;
-        }
-
-        public string? GetClaim(string claimType)
-        {
-            return null;
-        }
     }
 }

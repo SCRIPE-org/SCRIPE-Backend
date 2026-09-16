@@ -6,6 +6,7 @@ using Marketplace.Application.Commands;
 using Marketplace.Domain.Entities;
 using Marketplace.Infrastructure.Persistence;
 using Marketplace.Infrastructure.Persistence.Repositories;
+using TestCommon.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
@@ -134,7 +135,7 @@ public sealed class MarketplaceCategoryRepositoryTests : BaseIntegrationTest
                 new AppListingRepository(context),
                 new DeveloperProfileRepository(context),
                 new AppCategoryRepository(context),
-                new TestCurrentUser(tenantId),
+                MarketplaceCategoryUser(tenantId),
                 new MarketplaceUnitOfWork(context)
             );
 
@@ -259,6 +260,19 @@ public sealed class MarketplaceCategoryRepositoryTests : BaseIntegrationTest
         }
     }
 
+    /// <summary>
+    /// The caller these tests run as. Holds no permission and no role, and that is sufficient:
+    /// the DbContext tenant filter reads only <c>TenantId</c>, and
+    /// <c>CreateAppListingCommandHandler</c> — the one handler exercised here — authorizes
+    /// purely by comparing the developer profile's tenant against the caller's, never by
+    /// asking for a permission. Granting one would misrepresent what that handler checks.
+    /// </summary>
+    private static FakeCurrentUser MarketplaceCategoryUser(Guid? tenantId) =>
+        FakeCurrentUser.Authenticated()
+            .WithUsername("marketplace-category-test")
+            .WithRequestOrigin("127.0.0.1", "marketplace-category-test")
+            .ForTenant(tenantId);
+
     private PostgreSqlMarketplaceDbContext CreateContext(
         Guid? tenantId = null
     )
@@ -270,7 +284,7 @@ public sealed class MarketplaceCategoryRepositoryTests : BaseIntegrationTest
         return new PostgreSqlMarketplaceDbContext(
             options,
             CreateDatabaseOptions(),
-            tenantId.HasValue ? new TestCurrentUser(tenantId.Value) : null
+            tenantId.HasValue ? MarketplaceCategoryUser(tenantId.Value) : null
         );
     }
 
@@ -337,56 +351,5 @@ public sealed class MarketplaceCategoryRepositoryTests : BaseIntegrationTest
             AppListingId = listingId,
             AppCategoryId = categoryId,
         };
-    }
-
-    private sealed class TestCurrentUser(Guid? tenantId) : ICurrentUser
-    {
-        public Guid? Id { get; } = Guid.Parse("22222222-2222-2222-2222-222222222222");
-
-        public string? Username => "marketplace-category-test";
-
-        public bool IsAuthenticated => true;
-
-        public bool IsAdmin => true;
-
-        public bool IsSuperAdmin => false;
-
-        public bool IsSystemProtectedAdmin => false;
-
-        public Guid? TenantId => tenantId;
-
-        public Guid? ClaimTenantId => tenantId;
-
-        public string? TenantHierarchyPath => null;
-
-        public bool IncludeChildTenants => false;
-
-        public Guid? ContextTenantId => null;
-
-        public IEnumerable<string> Roles => Array.Empty<string>();
-
-        public IEnumerable<string> Permissions => Array.Empty<string>();
-
-        public bool HasPermission(string permission) => true;
-
-        public bool HasPermissionForTenant(string permission, Guid? targetTenantId) =>
-            CanAccessTenant(targetTenantId);
-
-        public bool CanAccessTenant(Guid? targetTenantId) =>
-            targetTenantId is null || targetTenantId == tenantId;
-
-        public bool HasRole(string role) => false;
-
-        public string? GetClaim(string claimType) => null;
-
-        public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } =
-            new Dictionary<string, List<string>>();
-
-        public IReadOnlyDictionary<string, string> PermissionScopes { get; } =
-            new Dictionary<string, string>();
-
-        public string? IpAddress => "127.0.0.1";
-
-        public string? UserAgent => "marketplace-category-test";
     }
 }

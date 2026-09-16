@@ -21,6 +21,7 @@ public sealed class UpdateTeamCommandHandlerTests
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly UpdateTeamCommandHandler _handler;
+    private readonly Guid _ownTenantId = Guid.NewGuid();
 
     public UpdateTeamCommandHandlerTests()
     {
@@ -34,8 +35,9 @@ public sealed class UpdateTeamCommandHandlerTests
         var newDepartmentId = Guid.NewGuid();
         var command = new UpdateTeamCommand("encrypted-id", "Updated Name", "encrypted-department-id");
         var decryptedGuid = Guid.NewGuid();
-        var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name", DepartmentId = Guid.NewGuid() };
+        var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name", DepartmentId = Guid.NewGuid(), TenantId = _ownTenantId };
 
+        _currentUser.TenantId.Returns(_ownTenantId);
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _idEncryption.TryDecrypt(command.DepartmentId).Returns(newDepartmentId);
@@ -146,8 +148,9 @@ public sealed class UpdateTeamCommandHandlerTests
         var command = new UpdateTeamCommand("encrypted-id", "Updated Name", "encrypted-department-id");
         var decryptedGuid = Guid.NewGuid();
         var newDepartmentId = Guid.NewGuid();
-        var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name" };
+        var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name", TenantId = _ownTenantId };
 
+        _currentUser.TenantId.Returns(_ownTenantId);
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _idEncryption.TryDecrypt(command.DepartmentId).Returns(newDepartmentId);

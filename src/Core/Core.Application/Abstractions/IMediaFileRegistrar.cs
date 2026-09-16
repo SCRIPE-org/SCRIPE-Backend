@@ -52,6 +52,16 @@ public interface IMediaFileRegistrar
 /// null for anything that isn't meant to be publicly/cross-tenant visible.
 /// </param>
 /// <param name="FolderId">Optional Media folder to file this under.</param>
+/// <param name="Owner">
+/// The record this file is attached to, when it is attached to one (P-2). Null for library-style
+/// media -- folder assets, tenant branding -- which has no owning record.
+///
+/// <para>
+/// A single optional parameter rather than two, deliberately. Two trailing optionals could be
+/// half-supplied -- a type key with no id, or an id with no type -- and neither the compiler nor any
+/// call site would flag it. A <see cref="MediaFileOwner"/> cannot be constructed half-populated.
+/// </para>
+/// </param>
 public sealed record MediaFileRegistration(
     string Name,
     string FileName,
@@ -60,4 +70,19 @@ public sealed record MediaFileRegistration(
     string StoragePath,
     string PublicUrl,
     Guid? TenantId,
-    Guid? FolderId = null);
+    Guid? FolderId = null,
+    MediaFileOwner? Owner = null);
+
+/// <summary>
+/// The record a media file is attached to.
+///
+/// <para>
+/// Both halves are required, which is the entire reason this type exists: an owner reference that
+/// could name a type without an id, or an id without a type, would be unenforceable, and the
+/// enforcement path would have to choose between failing open and refusing a file nobody meant to
+/// restrict.
+/// </para>
+/// </summary>
+/// <param name="EntityTypeKey">A key registered in <see cref="IEntityTypeRegistry"/>. An unregistered key is refused at retrieval, not at registration.</param>
+/// <param name="EntityId">The owning record's id.</param>
+public sealed record MediaFileOwner(string EntityTypeKey, Guid EntityId);

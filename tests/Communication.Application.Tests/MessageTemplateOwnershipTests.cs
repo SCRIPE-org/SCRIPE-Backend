@@ -190,7 +190,8 @@ public sealed class MessageTemplateOwnershipTests
             template.Id = templateId;
             _idEncryption.TryDecrypt("enc-id").Returns(templateId);
             _repo.GetByIdAsync(templateId, Arg.Any<CancellationToken>()).Returns(template);
-            _currentUser.TenantId.Returns((Guid?)null); // platform-level admin
+            _currentUser.TenantId.Returns((Guid?)null);
+            _currentUser.IsSuperAdmin.Returns(true); // platform-level caller, not merely tenant-less
 
             var result = await CreateHandler().Handle(Command(), CancellationToken.None);
 
@@ -237,6 +238,7 @@ public sealed class MessageTemplateOwnershipTests
             _idEncryption.TryDecrypt("enc-id").Returns(templateId);
             _repo.GetByIdAsync(templateId, Arg.Any<CancellationToken>()).Returns(template);
             _currentUser.TenantId.Returns((Guid?)null);
+            _currentUser.IsSuperAdmin.Returns(true); // platform-level caller, not merely tenant-less
 
             var result = await CreateHandler().Handle(new DeleteMessageTemplateCommand("enc-id"), CancellationToken.None);
 
@@ -372,6 +374,7 @@ public sealed class MessageTemplateOwnershipTests
             template.Id = templateId;
             _templateRepository.GetByIdAsync(templateId, Arg.Any<CancellationToken>()).Returns(template);
             _currentUser.TenantId.Returns((Guid?)null);
+            _currentUser.IsSuperAdmin.Returns(true); // platform-level caller, not merely tenant-less
             var logger = Substitute.For<ILogger<ArchiveMessageTemplateCommandHandler>>();
             var handler = new ArchiveMessageTemplateCommandHandler(_templateRepository, _unitOfWork, logger, _currentUser);
 

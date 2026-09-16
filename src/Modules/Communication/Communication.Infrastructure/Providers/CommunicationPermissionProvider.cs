@@ -66,7 +66,7 @@ public sealed class CommunicationPermissionProvider : IModulePermissionProvider
                 "عرض قوالب رسائل البريد الإلكتروني/الرسائل القصيرة.",
                 "View Templates",
                 "عرض القوالب",
-                "Messaging",
+                "Message Templates",
                 "Communication",
                 RequiredFeature: "Communication.EmailTemplates.Enabled"
             ),
@@ -77,7 +77,7 @@ public sealed class CommunicationPermissionProvider : IModulePermissionProvider
                 "إنشاء قوالب رسائل جديدة.",
                 "Create Template",
                 "إنشاء قالب",
-                "Messaging",
+                "Message Templates",
                 "Communication",
                 RequiredFeature: "Communication.EmailTemplates.Enabled"
             ),
@@ -88,7 +88,7 @@ public sealed class CommunicationPermissionProvider : IModulePermissionProvider
                 "تعديل قوالب الرسائل الحالية.",
                 "Update Template",
                 "تعديل قالب",
-                "Messaging",
+                "Message Templates",
                 "Communication",
                 RequiredFeature: "Communication.EmailTemplates.Enabled"
             ),
@@ -99,7 +99,7 @@ public sealed class CommunicationPermissionProvider : IModulePermissionProvider
                 "حذف قوالب الرسائل.",
                 "Delete Template",
                 "حذف قالب",
-                "Messaging",
+                "Message Templates",
                 "Communication",
                 RequiredFeature: "Communication.EmailTemplates.Enabled"
             ),
@@ -111,7 +111,7 @@ public sealed class CommunicationPermissionProvider : IModulePermissionProvider
                 "عرض سجل البريد المرسل والبحث عن المستلمين.",
                 "View Emails",
                 "عرض الرسائل",
-                "Messaging",
+                "Manual Emails",
                 "Communication",
                 RequiredFeature: "Communication.ManualEmails.Enabled"
             ),
@@ -122,7 +122,7 @@ public sealed class CommunicationPermissionProvider : IModulePermissionProvider
                 "تأليف وإرسال رسائل بريد إلكتروني يدوياً للمشرفين أو المستخدمين.",
                 "Send Email",
                 "إرسال بريد إلكتروني",
-                "Messaging",
+                "Manual Emails",
                 "Communication",
                 RequiredFeature: "Communication.ManualEmails.Enabled"
             )

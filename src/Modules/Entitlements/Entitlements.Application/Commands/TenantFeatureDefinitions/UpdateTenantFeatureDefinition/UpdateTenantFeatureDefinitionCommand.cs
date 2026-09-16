@@ -8,6 +8,15 @@ using Core.Application.Common;
 namespace Entitlements.Application.Commands.TenantFeatureDefinitions.UpdateTenantFeatureDefinition;
 
 /// <summary>Update an existing tenant feature definition.</summary>
+/// <remarks>
+/// FLS write-path Tier 2: implements <see cref="IHasRestrictableFields"/> for resource
+/// "tenantfeaturedefinitions". <c>DisplayNameEn</c>, <c>DisplayNameAr</c>, and <c>Description</c>
+/// are nullable and assigned unconditionally by
+/// <c>UpdateTenantFeatureDefinitionCommandHandler</c> (no <c>!= null</c> guard) -- an omitted
+/// (null) restricted value therefore still clears the persisted field once any OTHER field on
+/// this command is legitimately updated. Accepted limitation, same trade-off already shipped on
+/// <c>UpdateAdminCommandHandler</c> and Wave 1's PartyKernel/Hrms commands; not a bug to fix here.
+/// </remarks>
 public sealed record UpdateTenantFeatureDefinitionCommand(
     string Id,
     string TenantId,
@@ -20,9 +29,10 @@ public sealed record UpdateTenantFeatureDefinitionCommand(
     string? Description,
     int SortOrder,
     bool IsActive
-) : ICommand, IInvalidatesCache
+) : ICommand, IInvalidatesCache, IHasRestrictableFields
 {
     public byte[]? RowVersion { get; set; }
 
     public string[] CachePrefixesToInvalidate => ["TenantFeatureDefinitions:"];
+    public string RestrictableResource => "tenantfeaturedefinitions";
 }

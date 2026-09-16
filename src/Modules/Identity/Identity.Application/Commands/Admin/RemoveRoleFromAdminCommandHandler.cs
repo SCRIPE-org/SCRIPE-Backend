@@ -68,8 +68,17 @@ public sealed class RemoveRoleFromAdminCommandHandler
         // ordinary admins.assign_roles permission could remove another tenant's admin's role
         // assignment. Mirrors TransferAdminCommandHandler's "Security: Prevent accessing admins
         // from other tenants" check. See SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-6.
-        if (_currentUser.TenantId.HasValue && admin.TenantId != _currentUser.TenantId)
+        if (_currentUser.TenantId.HasValue)
+        {
+            if (admin.TenantId != _currentUser.TenantId)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+            }
+        }
+        else if (!_currentUser.IsSystemProtectedAdmin)
+        {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+        }
 
         var assignment = admin.AdminRoles.FirstOrDefault(ar =>
             ar.RoleId == roleId.Value && ar.TenantId == tenantId

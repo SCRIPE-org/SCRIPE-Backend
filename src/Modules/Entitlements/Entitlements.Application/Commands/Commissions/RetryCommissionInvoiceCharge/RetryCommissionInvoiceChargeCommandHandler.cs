@@ -34,8 +34,18 @@ public sealed class RetryCommissionInvoiceChargeCommandHandler(
         // admin holding commissions.manage could force-retry ANY tenant's commission invoice
         // by id. See SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-3.
         var invoice = await invoices.GetForSystemChargeAsync(invoiceId, cancellationToken);
-        if (invoice is null || (currentUser.TenantId.HasValue && invoice.TenantId != currentUser.TenantId))
+        if (invoice is null)
             return Result.Failure(Error.NotFound("Invoice.NotFound", "Invoice not found."));
+
+        if (currentUser.TenantId.HasValue)
+        {
+            if (invoice.TenantId != currentUser.TenantId)
+                return Result.Failure(Error.NotFound("Invoice.NotFound", "Invoice not found."));
+        }
+        else if (!currentUser.IsSystemProtectedAdmin)
+        {
+            return Result.Failure(Error.NotFound("Invoice.NotFound", "Invoice not found."));
+        }
 
         if (invoice.Status is CommissionInvoiceStatus.Paid or CommissionInvoiceStatus.Waived)
         {

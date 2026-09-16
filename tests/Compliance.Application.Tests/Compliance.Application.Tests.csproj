@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -8,13 +8,19 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="coverlet.collector" Version="6.0.4" />
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="coverlet.collector" Version="10.0.1" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.10.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
-    <PackageReference Include="FluentAssertions" Version="7.*" />
-    <PackageReference Include="NSubstitute" Version="5.*" />
-    <PackageReference Include="AstraFlow.Testing" Version="1.9.0" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.0" />
+    <PackageReference Include="AwesomeAssertions" Version="8.0.2" />
+    <PackageReference Include="NSubstitute" Version="6.*" />
+    <PackageReference Include="AstraFlow.Testing" Version="1.12.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Same in-memory provider CustomFields.Application.Tests uses, so the REAL EF
+         configurations and the ambient tenant filter are exercised rather than mocked. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.12" />
   </ItemGroup>
 
   <ItemGroup>
@@ -24,6 +30,10 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Core\Core.Application\Core.Application.csproj" />
     <ProjectReference Include="..\..\src\Modules\Compliance\Compliance.Application\Compliance.Application.csproj" />
+    <!-- Wave 6 findings F-1/F-2: the retention anonymizer and the enforcement job both live in
+         Infrastructure, and both carried defects that only a behavioural test can catch.
+         Identity.Application.Tests already references its own Infrastructure for the same reason. -->
+    <ProjectReference Include="..\..\src\Modules\Compliance\Compliance.Infrastructure\Compliance.Infrastructure.csproj" />
     <ProjectReference Include="..\TestCommon\TestCommon.csproj" />
   </ItemGroup>
 

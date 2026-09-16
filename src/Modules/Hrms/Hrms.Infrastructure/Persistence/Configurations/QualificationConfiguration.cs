@@ -14,7 +14,8 @@ public class QualificationConfiguration : IEntityTypeConfiguration<Qualification
         builder.HasIndex(e => e.TenantId);
 
         builder.Property(e => e.StaffMemberId)
-            .IsRequired();
+            .IsRequired()
+            .HasMaxLength(100);
         builder.Property(e => e.Title)
             .IsRequired()
             .HasMaxLength(200);

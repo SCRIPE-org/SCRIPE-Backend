@@ -32,4 +32,24 @@ public sealed class PluginsEntityExistenceChecker(
             _ => false,
         };
     }
+
+    public async Task<IReadOnlySet<Guid>> ExistsBatchAsync(
+        string entityTypeKey, IReadOnlyCollection<Guid> entityIds, Guid? tenantId, CancellationToken ct)
+    {
+        if (entityIds.Count == 0)
+        {
+            return new HashSet<Guid>();
+        }
+
+        IReadOnlyList<Guid> found = entityTypeKey switch
+        {
+            "plugins.installation" => (await installations.FindAsync(e => entityIds.Contains(e.Id), ct))
+                .Select(e => e.Id).ToList(),
+            "plugins.definition" => (await definitions.FindAsync(e => entityIds.Contains(e.Id), ct))
+                .Select(e => e.Id).ToList(),
+            _ => [],
+        };
+
+        return found.ToHashSet();
+    }
 }

@@ -23,10 +23,21 @@ public sealed record UpdateTeamCommand(
     string Id,
     string Name,
     string DepartmentId
-) : ICommand, IInvalidatesCache, IRequireFeature
+) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
 {
+    /// <summary>
+    /// Concurrency token for optimistic concurrency control.
+    /// </summary>
+    public byte[]? RowVersion { get; set; }
     public string RequiredFeatureName => "OrganizationCore.Enabled";
     public string[] CachePrefixesToInvalidate => ["Teams:"];
+
+    /// <summary>
+    /// FLS write-path enforcement resource key -- matches the "teams" key
+    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from <c>TeamsController</c>. Guards
+    /// <c>Name</c>, a mandatory field with no nullable/omission-clears component.
+    /// </summary>
+    public string RestrictableResource => "teams";
 }
 
 /// <summary>

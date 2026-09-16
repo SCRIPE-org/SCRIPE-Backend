@@ -19,9 +19,9 @@ namespace Identity.Application.Commands.Tenant;
 
 /// <summary>
 /// Handler for CreateTenantCommand.
-/// Implements a two-phase Saga pattern:
-///   Phase 1 (Identity): Create Tenant + TenantSettings + 2 Roles + Admin user (no permissions yet)
-///   Phase 2 (Saga / Entitlements): Assign edition via AssignEditionCommand
+/// Implements a multi-step Saga pattern:
+///   1. Identity: Create Tenant + TenantSettings + 2 Roles + Admin user (no permissions yet)
+///   2. Entitlements: Assign edition via AssignEditionCommand
 ///     → creates TenantSubscription → publishes SubscriptionChangedEvent
 ///     → Identity.SubscriptionChangedEventHandler syncs permissions from edition features
 ///     → SyncSuperAdminRolePermissionsAsync populates the super admin role
@@ -255,7 +255,7 @@ public sealed class CreateTenantCommandHandler : IRequestHandler<CreateTenantCom
                     IsActive = true,
                     // Guardian protection flags
                     IsTenantSuperAdmin = true,
-                    IsPermissionLocked = false, // Phase 1: UNLOCKED so Guardian trigger allows permission inserts later
+                    IsPermissionLocked = false, // Unlocked initially so Guardian trigger allows permission inserts later
                 };
                 // No RolePermissions added here — SubscriptionChangedEventHandler will populate them.
 
@@ -315,10 +315,10 @@ public sealed class CreateTenantCommandHandler : IRequestHandler<CreateTenantCom
 
                 await _adminRepository.AddAsync(superAdminUser, cancellationToken);
 
-                // ── Phase 1: Save with permissions UNLOCKED ──
+                // ── Initial Save with permissions unlocked ──
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-                // ── Phase 2: Now LOCK the SuperAdmin role permissions ──
+                // ── Lock the SuperAdmin role permissions after creation ──
                 superAdminRole.IsPermissionLocked = true;
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
             }, ct);

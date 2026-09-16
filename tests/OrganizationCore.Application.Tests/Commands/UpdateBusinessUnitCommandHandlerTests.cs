@@ -21,6 +21,7 @@ public sealed class UpdateBusinessUnitCommandHandlerTests
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly UpdateBusinessUnitCommandHandler _handler;
+    private readonly Guid _ownTenantId = Guid.NewGuid();
 
     public UpdateBusinessUnitCommandHandlerTests()
     {
@@ -35,8 +36,9 @@ public sealed class UpdateBusinessUnitCommandHandlerTests
         var newParentBusinessUnitId = Guid.NewGuid();
         var command = new UpdateBusinessUnitCommand("encrypted-id", "Updated Name", "encrypted-legal-entity-id", "encrypted-parent-id");
         var decryptedGuid = Guid.NewGuid();
-        var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name", LegalEntityId = Guid.NewGuid() };
+        var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name", LegalEntityId = Guid.NewGuid(), TenantId = _ownTenantId };
 
+        _currentUser.TenantId.Returns(_ownTenantId);
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _idEncryption.TryDecrypt(command.LegalEntityId).Returns(newLegalEntityId);
@@ -154,8 +156,9 @@ public sealed class UpdateBusinessUnitCommandHandlerTests
         var command = new UpdateBusinessUnitCommand("encrypted-id", "Updated Name", "encrypted-legal-entity-id", null);
         var decryptedGuid = Guid.NewGuid();
         var legalEntityId = Guid.NewGuid();
-        var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name" };
+        var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name", TenantId = _ownTenantId };
 
+        _currentUser.TenantId.Returns(_ownTenantId);
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _idEncryption.TryDecrypt(command.LegalEntityId).Returns(legalEntityId);
@@ -182,8 +185,9 @@ public sealed class UpdateBusinessUnitCommandHandlerTests
         var decryptedGuid = Guid.NewGuid();
         var legalEntityId = Guid.NewGuid();
         var parentBusinessUnitId = Guid.NewGuid();
-        var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name" };
+        var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name", TenantId = _ownTenantId };
 
+        _currentUser.TenantId.Returns(_ownTenantId);
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _idEncryption.TryDecrypt(command.LegalEntityId).Returns(legalEntityId);
@@ -212,9 +216,10 @@ public sealed class UpdateBusinessUnitCommandHandlerTests
         // Arrange -- self-parenting: PUT with parentBusinessUnitId == the unit's own id.
         var decryptedGuid = Guid.NewGuid();
         var legalEntityId = Guid.NewGuid();
-        var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name" };
+        var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name", TenantId = _ownTenantId };
         var command = new UpdateBusinessUnitCommand("encrypted-id", "Updated Name", "encrypted-legal-entity-id", "encrypted-self-id");
 
+        _currentUser.TenantId.Returns(_ownTenantId);
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _idEncryption.TryDecrypt(command.LegalEntityId).Returns(legalEntityId);
@@ -242,10 +247,11 @@ public sealed class UpdateBusinessUnitCommandHandlerTests
         var unitId = Guid.NewGuid();
         var proposedParentId = Guid.NewGuid();
         var legalEntityId = Guid.NewGuid();
-        var existingEntity = new Entity { Id = unitId, Name = "Old Name" };
+        var existingEntity = new Entity { Id = unitId, Name = "Old Name", TenantId = _ownTenantId };
         var proposedParent = new Entity { Id = proposedParentId };
         var command = new UpdateBusinessUnitCommand("encrypted-id", "Updated Name", "encrypted-legal-entity-id", "encrypted-parent-id");
 
+        _currentUser.TenantId.Returns(_ownTenantId);
         _idEncryption.TryDecrypt(command.Id).Returns(unitId);
         _repository.GetByIdAsync(unitId, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _idEncryption.TryDecrypt(command.LegalEntityId).Returns(legalEntityId);
@@ -274,10 +280,11 @@ public sealed class UpdateBusinessUnitCommandHandlerTests
         var unitId = Guid.NewGuid();
         var proposedParentId = Guid.NewGuid();
         var legalEntityId = Guid.NewGuid();
-        var existingEntity = new Entity { Id = unitId, Name = "Old Name" };
+        var existingEntity = new Entity { Id = unitId, Name = "Old Name", TenantId = _ownTenantId };
         var proposedParent = new Entity { Id = proposedParentId };
         var command = new UpdateBusinessUnitCommand("encrypted-id", "Updated Name", "encrypted-legal-entity-id", "encrypted-parent-id");
 
+        _currentUser.TenantId.Returns(_ownTenantId);
         _idEncryption.TryDecrypt(command.Id).Returns(unitId);
         _repository.GetByIdAsync(unitId, Arg.Any<CancellationToken>()).Returns(existingEntity);
         _idEncryption.TryDecrypt(command.LegalEntityId).Returns(legalEntityId);

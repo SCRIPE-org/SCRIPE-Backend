@@ -16,6 +16,8 @@ namespace Marketplace.Application.Services;
 /// indirectly via DeveloperProfileId -> DeveloperProfile.TenantId). This mirrors the
 /// deliberate decision recorded on the entity-type registration: custom-field values
 /// against an app listing get stamped with whoever is writing, not the listing's tenant.
+/// AppListing entity reference resolution should account for indirect developer tenancy
+/// when configuring cross-module entity reference pickers.
 ///
 /// "marketplace.app-review" resolves AppReview the same direct-by-id way; AppReview does
 /// carry its own non-null TenantId so the ambient EF query filter enforces tenant scoping
@@ -39,5 +41,27 @@ public sealed class MarketplaceEntityExistenceChecker(
             "marketplace.app-review" => await appReviews.GetByIdAsync(entityId, ct) is not null,
             _ => false,
         };
+    }
+
+    public async Task<IReadOnlySet<Guid>> ExistsBatchAsync(
+        string entityTypeKey, IReadOnlyCollection<Guid> entityIds, Guid? tenantId, CancellationToken ct)
+    {
+        if (entityIds.Count == 0)
+        {
+            return new HashSet<Guid>();
+        }
+
+        IReadOnlyList<Guid> found = entityTypeKey switch
+        {
+            "marketplace.developer-profile" => (await developerProfiles.FindAsync(e => entityIds.Contains(e.Id), ct))
+                .Select(e => e.Id).ToList(),
+            "marketplace.applisting" => (await appListings.FindAsync(e => entityIds.Contains(e.Id), ct))
+                .Select(e => e.Id).ToList(),
+            "marketplace.app-review" => (await appReviews.FindAsync(e => entityIds.Contains(e.Id), ct))
+                .Select(e => e.Id).ToList(),
+            _ => [],
+        };
+
+        return found.ToHashSet();
     }
 }

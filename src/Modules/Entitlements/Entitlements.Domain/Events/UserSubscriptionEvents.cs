@@ -60,7 +60,7 @@ public record UserSubscriptionTrialConvertedEvent(
 
 /// <summary>
 /// Raised when a user changes (upgrades/downgrades) their plan.
-/// Stripe-ready: In Phase 10 this event will trigger Stripe proration webhook dispatch.
+/// Can be consumed by payment integration to trigger billing proration webhooks.
 /// </summary>
 public record UserSubscriptionPlanChangedEvent(
     Guid OldSubscriptionId,

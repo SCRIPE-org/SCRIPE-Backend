@@ -46,4 +46,34 @@ public sealed class PartyKernelEntityExistenceChecker(
             _ => false,
         };
     }
+
+    public async Task<IReadOnlySet<Guid>> ExistsBatchAsync(
+        string entityTypeKey, IReadOnlyCollection<Guid> entityIds, Guid? tenantId, CancellationToken ct)
+    {
+        if (entityIds.Count == 0)
+        {
+            return new HashSet<Guid>();
+        }
+
+        IReadOnlyList<Guid> found = entityTypeKey switch
+        {
+            "party.party" => (await parties.FindAsync(e => entityIds.Contains(e.Id), ct))
+                .Select(e => e.Id).ToList(),
+            "party.person" => (await partyPeople.FindAsync(e => entityIds.Contains(e.Id), ct))
+                .Select(e => e.Id).ToList(),
+            "party.organization" => (await partyOrganizations.FindAsync(e => entityIds.Contains(e.Id), ct))
+                .Select(e => e.Id).ToList(),
+            "party.role" => (await partyRoles.FindAsync(e => entityIds.Contains(e.Id), ct))
+                .Select(e => e.Id).ToList(),
+            "party.relationship" => (await partyRelationships.FindAsync(e => entityIds.Contains(e.Id), ct))
+                .Select(e => e.Id).ToList(),
+            "party.contact-point" => (await contactPoints.FindAsync(e => entityIds.Contains(e.Id), ct))
+                .Select(e => e.Id).ToList(),
+            "party.merge-candidate" => (await mergeCandidates.FindAsync(e => entityIds.Contains(e.Id), ct))
+                .Select(e => e.Id).ToList(),
+            _ => [],
+        };
+
+        return found.ToHashSet();
+    }
 }

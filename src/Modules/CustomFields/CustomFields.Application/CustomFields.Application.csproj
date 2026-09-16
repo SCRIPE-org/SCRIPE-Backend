@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -16,7 +16,7 @@
     <!-- Needed for DbUpdateException, caught by CreateCustomFieldCommandHandler to
          translate a concurrent unique-constraint race into a typed Conflict result.
          Same pattern already used by Identity.Application.csproj. -->
-    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.12" />
     <ProjectReference Include="..\CustomFields.Domain\CustomFields.Domain.csproj" />
     <ProjectReference Include="..\..\..\Core\Core.Application\Core.Application.csproj" />
   </ItemGroup>

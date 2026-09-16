@@ -22,4 +22,9 @@ public sealed class UpdatePartyOrganizationRequest
 
     public string? TaxId { get; set; }
 
+
+    /// <summary>
+    /// Concurrency token for optimistic concurrency control.
+    /// </summary>
+    public byte[]? RowVersion { get; set; }
 }

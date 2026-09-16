@@ -83,7 +83,7 @@ public sealed class CustomFieldsControllerStatusMappingTests
         _mediator.Send(Arg.Any<DeleteCustomFieldCommand>(), Arg.Any<CancellationToken>())
             .Returns(Result.Failure(ForbiddenError()));
 
-        var actionResult = await _controller.DeleteCustomField("encrypted-id", CancellationToken.None);
+        var actionResult = await _controller.DeleteCustomField("encrypted-id", force: false, CancellationToken.None);
 
         var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status403Forbidden);

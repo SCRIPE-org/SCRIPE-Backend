@@ -1,0 +1,18 @@
+# SCRIPE Backend Code Ownership
+
+* @SCRIPE-org/backend-leads
+
+# Core & Infrastructure
+/src/Core/ @SCRIPE-org/backend-leads
+/src/Host/ @SCRIPE-org/backend-leads
+/Directory.Build.* @SCRIPE-org/backend-leads
+/Dockerfile @SCRIPE-org/devops-team
+/.github/ @SCRIPE-org/devops-team
+
+# Domain Modules
+/src/Modules/Identity/ @SCRIPE-org/backend-security
+/src/Modules/Entitlements/ @SCRIPE-org/backend-security
+/src/Modules/FacilityOperations/ @SCRIPE-org/backend-leads
+/src/Modules/ResourceSchedulingBooking/ @SCRIPE-org/backend-leads
+/src/Modules/CatalogPricing/ @SCRIPE-org/backend-leads
+/src/Modules/Analytics/ @SCRIPE-org/backend-leads

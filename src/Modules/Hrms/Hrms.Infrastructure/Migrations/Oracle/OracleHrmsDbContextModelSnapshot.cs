@@ -17,7 +17,7 @@ namespace Hrms.Infrastructure.Migrations.Oracle
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.2")
+                .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -158,7 +158,8 @@ namespace Hrms.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("StaffMemberId")
                         .IsRequired()
-                        .HasColumnType("CLOB")
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
                         .HasColumnName("STAFF_MEMBER_ID");
 
                     b.Property<Guid?>("TenantId")
@@ -197,7 +198,8 @@ namespace Hrms.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("EmploymentType")
                         .IsRequired()
-                        .HasColumnType("CLOB")
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
                         .HasColumnName("EMPLOYMENT_TYPE");
 
                     b.Property<DateTime?>("EndDate")
@@ -227,7 +229,8 @@ namespace Hrms.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("StaffMemberId")
                         .IsRequired()
-                        .HasColumnType("CLOB")
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
                         .HasColumnName("STAFF_MEMBER_ID");
 
                     b.Property<DateTime>("StartDate")
@@ -300,7 +303,8 @@ namespace Hrms.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("StaffMemberId")
                         .IsRequired()
-                        .HasColumnType("CLOB")
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
                         .HasColumnName("STAFF_MEMBER_ID");
 
                     b.Property<Guid?>("TenantId")
@@ -329,7 +333,8 @@ namespace Hrms.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("AssignmentType")
                         .IsRequired()
-                        .HasColumnType("CLOB")
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
                         .HasColumnName("ASSIGNMENT_TYPE");
 
                     b.Property<DateTime>("CreatedAt")
@@ -371,12 +376,14 @@ namespace Hrms.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("OrganizationUnitId")
                         .IsRequired()
-                        .HasColumnType("CLOB")
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
                         .HasColumnName("ORGANIZATION_UNIT_ID");
 
                     b.Property<string>("StaffMemberId")
                         .IsRequired()
-                        .HasColumnType("CLOB")
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
                         .HasColumnName("STAFF_MEMBER_ID");
 
                     b.Property<Guid?>("TenantId")
@@ -427,7 +434,8 @@ namespace Hrms.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("EndTime")
                         .IsRequired()
-                        .HasColumnType("CLOB")
+                        .HasMaxLength(10)
+                        .HasColumnType("VARCHAR2(10)")
                         .HasColumnName("END_TIME");
 
                     b.Property<bool>("IsActive")
@@ -457,12 +465,14 @@ namespace Hrms.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("StaffMemberId")
                         .IsRequired()
-                        .HasColumnType("CLOB")
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
                         .HasColumnName("STAFF_MEMBER_ID");
 
                     b.Property<string>("StartTime")
                         .IsRequired()
-                        .HasColumnType("CLOB")
+                        .HasMaxLength(10)
+                        .HasColumnType("VARCHAR2(10)")
                         .HasColumnName("START_TIME");
 
                     b.Property<Guid?>("TenantId")
@@ -515,7 +525,8 @@ namespace Hrms.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("Level")
                         .IsRequired()
-                        .HasColumnType("CLOB")
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
                         .HasColumnName("LEVEL");
 
                     b.Property<DateTime?>("ModifiedAt")
@@ -533,7 +544,8 @@ namespace Hrms.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("StaffMemberId")
                         .IsRequired()
-                        .HasColumnType("CLOB")
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
                         .HasColumnName("STAFF_MEMBER_ID");
 
                     b.Property<Guid?>("TenantId")

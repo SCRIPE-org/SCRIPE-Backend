@@ -22,4 +22,9 @@ public sealed class UpdateEmploymentRecordRequest
 
     public DateTime? EndDate { get; set; }
 
+
+    /// <summary>
+    /// Concurrency token for optimistic concurrency control.
+    /// </summary>
+    public byte[]? RowVersion { get; set; }
 }

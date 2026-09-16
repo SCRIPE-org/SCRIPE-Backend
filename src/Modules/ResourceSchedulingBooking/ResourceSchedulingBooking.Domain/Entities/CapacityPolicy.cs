@@ -6,6 +6,7 @@ namespace ResourceSchedulingBooking.Domain.Entities;
 /// of its own — its bookable capacity is the aggregate of its children, which is a Slice B
 /// conflict-engine concern, not modeled here.
 /// </summary>
+// ARCH-EXEMPT: Owned value object configured via OwnsOne (NOT AuditableEntity)
 public class CapacityPolicy
 {
     public ResourceAllocationMode AllocationMode { get; set; } = ResourceAllocationMode.SingleUnit;

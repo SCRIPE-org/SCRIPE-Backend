@@ -47,7 +47,14 @@ public sealed class PublishMessageTemplateCommandHandler : IRequestHandler<Publi
         // Ownership guard: see UpdateMessageTemplateCommandHandler (Core.Application) — a
         // tenant-scoped caller must never publish a new version of a shared global template or
         // another tenant's override.
-        if (_currentUser.TenantId.HasValue && template.TenantId != _currentUser.TenantId)
+        if (_currentUser.TenantId.HasValue)
+        {
+            if (template.TenantId != _currentUser.TenantId)
+            {
+                return Result.Failure(Error.NotFound("Template not found."));
+            }
+        }
+        else if (!_currentUser.IsSuperAdmin)
         {
             return Result.Failure(Error.NotFound("Template not found."));
         }

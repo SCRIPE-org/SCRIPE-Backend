@@ -85,7 +85,8 @@ public sealed class DomainExceptionHandler<TRequest, TResponse, TException>
         ex is InvalidOperationException
            or UnauthorizedAccessException
            or KeyNotFoundException
-           or ArgumentException;
+           or ArgumentException
+        || ex.GetType().Name == "DbUpdateConcurrencyException";
 
     /// <summary>
     /// Maps a handled domain exception to a typed <see cref="Error"/>. Order matters:
@@ -98,6 +99,8 @@ public sealed class DomainExceptionHandler<TRequest, TResponse, TException>
             KeyNotFoundException => Error.NotFound(ErrorCodes.NotFound, exception.Message),
             UnauthorizedAccessException => Error.Forbidden(ErrorCodes.Forbidden, exception.Message),
             ArgumentException => Error.Validation(ErrorCodes.ValidationFailed, exception.Message),
+            _ when exception.GetType().Name == "DbUpdateConcurrencyException" =>
+                Error.Conflict(ErrorCodes.ConcurrencyConflict, "The entity was modified or deleted by another operation."),
             InvalidOperationException => Error.Conflict(ErrorCodes.OperationConflict, exception.Message),
             _ => Error.Problem(ErrorCodes.InternalError, exception.Message),
         };

@@ -30,4 +30,24 @@ public interface ICustomFieldValueRepository : IRepository<Entity, Guid>
         string entityTypeKey,
         IReadOnlyCollection<Guid> ownerIds,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// How many legacy values one definition holds, tenant-scoped (Wave 6 row 6.3).
+    ///
+    /// <para>
+    /// <c>CustomFieldValue</c> is the pre-Wave-1 table, still dual-written. It is counted separately
+    /// from <c>EntityFieldValue</c> rather than summed into it because the two are not guaranteed to
+    /// agree — the reconciliation report exists precisely because they can drift — and a gate that
+    /// silently summed them would report a number matching neither table.
+    /// </para>
+    /// </summary>
+    Task<int> CountForFieldAsync(Guid customFieldId, CancellationToken ct = default);
+
+    /// <summary>
+    /// The same count across every tenant. Only correct for a platform-owned definition — see
+    /// <c>IEntityFieldValueRepository.CountByEntityTypeForDefinitionIgnoringTenantAsync</c> for why
+    /// a tenant-scoped count is wrong there.
+    /// </summary>
+    Task<int> CountForFieldIgnoringTenantAsync(Guid customFieldId, CancellationToken ct = default);
+
 }

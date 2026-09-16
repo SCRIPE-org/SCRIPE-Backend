@@ -38,8 +38,20 @@ public sealed record UpdateDeveloperProfileCommand(
     string Website,
     string SupportEmail,
     string Bio
-) : ICommand<bool>
-{ public byte[]? RowVersion { get; set; } }
+) : ICommand<bool>, IHasRestrictableFields
+{
+    public byte[]? RowVersion { get; set; }
+
+    /// <summary>
+    /// FLS write-path enforcement resource key -- matches the "developerprofile" key
+    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from
+    /// <c>DeveloperProfileController</c> (no <c>[Resource]</c> override). Guards
+    /// <see cref="DeveloperName"/>, <see cref="SupportEmail"/>, and <see cref="Bio"/> -- all
+    /// mandatory fields with no nullable/omission-clears component, so precision is free here.
+    /// <see cref="Website"/> is a public URL, not a restriction candidate.
+    /// </summary>
+    public string RestrictableResource => "developerprofile";
+}
 
 /// <summary>Admin-only command that marks a developer as verified, enabling paid app publishing.</summary>
 public sealed record VerifyDeveloperCommand(Guid Id) : ICommand<bool>;
@@ -74,8 +86,21 @@ public sealed record UpdateAppListingCommand(
     string Description,
     string IconUrl,
     string Version
-) : ICommand<bool>
-{ public byte[]? RowVersion { get; set; } }
+) : ICommand<bool>, IHasRestrictableFields
+{
+    public byte[]? RowVersion { get; set; }
+
+    /// <summary>
+    /// FLS write-path enforcement resource key -- matches the "appcatalog" key
+    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from <c>AppCatalogController</c> (no
+    /// <c>[Resource]</c> override -- shared with <see cref="SetAppPricingCommand"/>, which the
+    /// same controller also fronts, so a restriction on this key affects both writes). Guards
+    /// <see cref="Description"/>, a mandatory field with no nullable/omission-clears component.
+    /// <see cref="Name"/>, <see cref="Tagline"/>, <see cref="IconUrl"/>, and
+    /// <see cref="Version"/> are cosmetic metadata, not restriction candidates.
+    /// </summary>
+    public string RestrictableResource => "appcatalog";
+}
 
 /// <summary>Makes an app listing visible in the public storefront.</summary>
 public sealed record PublishAppListingCommand(Guid Id) : ICommand<bool>;
@@ -94,13 +119,27 @@ public sealed record DeleteAppListingCommand(Guid Id) : ICommand<bool>;
 // ═══════════════════════════════════════════════════════════════
 
 /// <summary>Sets or updates the pricing configuration for an app listing (upsert behavior).</summary>
+/// <remarks>
+/// <see cref="Price"/>, <see cref="Currency"/>, and <see cref="TrialDays"/> are all non-nullable
+/// on this command record -- there is no per-field presence signal structurally possible, so no
+/// individual property maps to "the price was actually sent" the way
+/// <see cref="IHasRestrictableFields"/> requires. Implements <see cref="IBlanketRestrictedWrite"/>
+/// instead, same reasoning as <c>SetEditionPricesCommand</c>: any FLS restriction configured on
+/// the resolved resource refuses the entire write. Resource key is "appcatalog" --
+/// <c>AppCatalogController</c> carries no <c>[Resource]</c> attribute, so it resolves via the
+/// fallback and is shared with <see cref="UpdateAppListingCommand"/>, which the same controller
+/// also fronts -- a restriction on this key affects both writes.
+/// </remarks>
 public sealed record SetAppPricingCommand(
     Guid AppListingId,
     PricingModel Model,
     decimal Price,
     string Currency,
     int TrialDays
-) : ICommand<Guid>;
+) : ICommand<Guid>, IBlanketRestrictedWrite
+{
+    public string RestrictableResource => "appcatalog";
+}
 
 // ═══════════════════════════════════════════════════════════════
 //  APP CATEGORY COMMANDS
@@ -125,8 +164,19 @@ public sealed record UpdateAppCategoryCommand(
     string Icon,
     string Description,
     int SortOrder
-) : ICommand<bool>
-{ public byte[]? RowVersion { get; set; } }
+) : ICommand<bool>, IHasRestrictableFields
+{
+    public byte[]? RowVersion { get; set; }
+
+    /// <summary>
+    /// FLS write-path enforcement resource key -- matches the "appcategory" key
+    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from <c>AppCategoryController</c> (no
+    /// <c>[Resource]</c> override). Low-sensitivity taxonomy row -- <see cref="Description"/> is
+    /// wired as the restrictable field for consistency with the rest of this resource; a
+    /// mandatory field with no nullable/omission-clears component.
+    /// </summary>
+    public string RestrictableResource => "appcategory";
+}
 
 /// <summary>Soft-deletes a marketplace category (listings are unaffected).</summary>
 public sealed record DeleteAppCategoryCommand(Guid Id) : ICommand<bool>;

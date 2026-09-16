@@ -67,7 +67,14 @@ public sealed class UpdateWorkItemCommandHandler : IRequestHandler<UpdateWorkIte
         // never a shared global (TenantId=null) or another tenant's task. Treat as
         // NotFound to avoid leaking existence. System principals (no TenantId) may
         // manage global tasks.
-        if (_currentUser.TenantId.HasValue && entity.TenantId != _currentUser.TenantId)
+        if (_currentUser.TenantId.HasValue)
+        {
+            if (entity.TenantId != _currentUser.TenantId)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("workItem"));
+            }
+        }
+        else if (!_currentUser.IsSuperAdmin)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("workItem"));
         }

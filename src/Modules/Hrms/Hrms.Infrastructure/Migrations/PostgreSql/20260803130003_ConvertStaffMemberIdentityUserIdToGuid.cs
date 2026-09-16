@@ -19,27 +19,15 @@ namespace Hrms.Infrastructure.Migrations.PostgreSql
                 "WHERE identity_user_id IS NOT NULL " +
                 "AND identity_user_id !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';");
 
-            migrationBuilder.AlterColumn<Guid>(
-                name: "identity_user_id",
-                table: "StaffMembers",
-                type: "uuid",
-                nullable: true,
-                oldClrType: typeof(string),
-                oldType: "text",
-                oldNullable: true);
+            migrationBuilder.Sql(
+                "ALTER TABLE \"StaffMembers\" ALTER COLUMN identity_user_id TYPE uuid USING identity_user_id::uuid;");
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.AlterColumn<string>(
-                name: "identity_user_id",
-                table: "StaffMembers",
-                type: "text",
-                nullable: true,
-                oldClrType: typeof(Guid),
-                oldType: "uuid",
-                oldNullable: true);
+            migrationBuilder.Sql(
+                "ALTER TABLE \"StaffMembers\" ALTER COLUMN identity_user_id TYPE text;");
         }
     }
 }

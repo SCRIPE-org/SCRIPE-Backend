@@ -36,4 +36,14 @@ public class CustomFieldValueRepository : Repository<Entity, Guid>, ICustomField
             .Where(v => v.EntityTypeKey == entityTypeKey && ownerIds.Contains(v.OwnerEntityId))
             .ToListAsync(ct);
     }
+
+    public async Task<int> CountForFieldAsync(Guid customFieldId, CancellationToken ct = default) =>
+        // Tenant filter and !IsDeleted both applied by the base helper.
+        await AsNoTracking().CountAsync(v => v.CustomFieldId == customFieldId, ct);
+
+    public async Task<int> CountForFieldIgnoringTenantAsync(
+        Guid customFieldId, CancellationToken ct = default) =>
+        // Tenant filter dropped, !IsDeleted kept. Correct only for a platform-owned definition.
+        await AsNoTrackingIgnoreFilters().CountAsync(v => v.CustomFieldId == customFieldId, ct);
+
 }

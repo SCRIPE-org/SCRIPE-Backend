@@ -18,10 +18,20 @@ public sealed record UpdateRegulationCommand(
     string? DefaultRetentionJson,
     string? ReferenceUrl,
     bool IsActive
-) : ICommand, IInvalidatesCache, IRequireFeature
+) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
 {
     public byte[]? RowVersion { get; set; }
 
     public string[] CachePrefixesToInvalidate => ["Regulation:"];
     public string RequiredFeatureName => "Compliance.Enabled";
+
+    /// <summary>
+    /// FLS write-path enforcement resource key -- matches the "complianceregulations" key
+    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from
+    /// <c>ComplianceRegulationsController</c> (shared with <c>UpdateConsentPurposeCommand</c> --
+    /// same controller, no <c>[Resource]</c> override, so a restriction on this key affects
+    /// both writes). No live PII/financial candidate exists on this command; <see cref="Name"/>
+    /// is wired as the restrictable field for consistency with the rest of this resource.
+    /// </summary>
+    public string RestrictableResource => "complianceregulations";
 }

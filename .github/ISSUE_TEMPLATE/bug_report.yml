@@ -1,0 +1,57 @@
+name: "🐛 Backend Bug Report"
+description: Report a bug in the .NET 10 modular monolith backend.
+title: "[Backend Bug]: "
+labels: ["backend", "bug", "triage"]
+body:
+  - type: dropdown
+    id: module
+    attributes:
+      label: Target Backend Module
+      options:
+        - Core / Shared Kernel
+        - Identity
+        - Entitlements
+        - Compliance
+        - OrganizationCore
+        - PartyKernel
+        - Hrms
+        - FacilityOperations
+        - ResourceSchedulingBooking
+        - CatalogPricing
+        - Analytics
+        - Communication
+        - Integrations
+        - Media
+        - CustomFields
+        - WorkManagement
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: What is happening?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction Steps & Endpoint / Query
+      placeholder: |
+        Endpoint: POST /api/v1/...
+        Payload: { ... }
+        Error: 500 Internal Server Error
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Stack Trace / Error Details
+      render: shell
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Quality Check
+      options:
+        - label: I have verified this behavior does not violate cross-module DbContext boundaries.
+          required: true

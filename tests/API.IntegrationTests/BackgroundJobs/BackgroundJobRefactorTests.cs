@@ -111,12 +111,12 @@ public sealed class BackgroundJobRefactorTests
     }
 
     [Fact]
-    public void HangfireWithNonSqlProviderRequiresExplicitInMemoryOptIn()
+    public void HangfireWithUnsupportedProviderThrowsException()
     {
         var configuration = BuildConfiguration(
             "Hangfire",
-            databaseProvider: "Oracle",
-            connectionString: "Data Source=//localhost:1521/XEPDB1;User Id=SCRIPE;Password=scripe;");
+            databaseProvider: "Sqlite",
+            connectionString: "Data Source=test.db;");
 
         var services = new ServiceCollection();
 
@@ -124,7 +124,24 @@ public sealed class BackgroundJobRefactorTests
             .Invoking(s => s.AddBackgroundJobsConfiguration(configuration))
             .Should()
             .Throw<InvalidOperationException>()
-            .WithMessage("*Hangfire provider requires SQL Server storage*");
+            .WithMessage("*Hangfire provider cannot initialize persistent storage*");
+    }
+
+    [Theory]
+    [InlineData("SqlServer", "Server=localhost;Database=TestDb;Trusted_Connection=True;")]
+    [InlineData("PostgreSql", "Host=localhost;Database=TestDb;Username=postgres;Password=postgres;")]
+    [InlineData("Oracle", "Data Source=//localhost:1521/XEPDB1;User Id=SCRIPE;Password=scripe;")]
+    public void HangfireSupportsAllConfiguredDatabaseProviders(string dbProvider, string connStr)
+    {
+        var configuration = BuildConfiguration(
+            "Hangfire",
+            databaseProvider: dbProvider,
+            connectionString: connStr);
+
+        var services = new ServiceCollection();
+        services.AddBackgroundJobsConfiguration(configuration);
+
+        services.Should().Contain(d => d.ServiceType == typeof(JobStorage));
     }
 
     [Fact]

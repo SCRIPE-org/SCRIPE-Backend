@@ -35,9 +35,22 @@ public record UpdateMessageTemplateCommand(
     string? DesignVariables,
     string? Category,
     string? Tags
-) : ICommand, IRequireFeature
+) : ICommand, IRequireFeature, IBlanketRestrictedWrite
 {
     public string RequiredFeatureName => "Communication.EmailTemplates.Enabled";
+
+    /// <summary>
+    /// FLS write-path enforcement resource key. Matches the fallback
+    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from the route-data controller value
+    /// (<c>MessageTemplatesController</c>, from the class name -- not the kebab-case
+    /// <c>[Route("message-templates")]</c> URL) -- "messagetemplates", no hyphen, same derivation
+    /// already proven by the shipped <c>TenantPaymentGatewaysController</c> -> "tenantpaymentgateways"
+    /// precedent. <see cref="IBlanketRestrictedWrite"/> rather than the precise marker: Subject,
+    /// Body, IsActive, Description, PlaceholderSchema, DesignVariables, Category, and Tags are all
+    /// assigned unconditionally by the handler with no null-check path at all -- there is no "leave
+    /// unchanged" option, same reasoning as <c>UpdateEditionCommand</c> in Tier 2 Wave 2.
+    /// </summary>
+    public string RestrictableResource => "messagetemplates";
 }
 
 public record DeleteMessageTemplateCommand(string Id) : ICommand, IRequireFeature

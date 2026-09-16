@@ -37,8 +37,10 @@ public static class CurrencyHelper
     private static readonly HashSet<string> ThreeDecimalCurrencies = new(StringComparer.OrdinalIgnoreCase)
     {
         "BHD", // Bahraini Dinar
+        "IQD", // Iraqi Dinar
         "JOD", // Jordanian Dinar
         "KWD", // Kuwaiti Dinar
+        "LYD", // Libyan Dinar
         "OMR", // Omani Rial
         "TND", // Tunisian Dinar
     };

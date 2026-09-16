@@ -20,6 +20,7 @@ public sealed class UpdateLegalEntityCommandHandlerTests
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly UpdateLegalEntityCommandHandler _handler;
+    private readonly Guid _ownTenantId = Guid.NewGuid();
 
     public UpdateLegalEntityCommandHandlerTests()
     {
@@ -32,8 +33,9 @@ public sealed class UpdateLegalEntityCommandHandlerTests
         // Arrange
         var command = new UpdateLegalEntityCommand("encrypted-id", "Updated Name", "REG-456", "CA", "America/Toronto");
         var decryptedGuid = Guid.NewGuid();
-        var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name", Country = "US" };
+        var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name", Country = "US", TenantId = _ownTenantId };
 
+        _currentUser.TenantId.Returns(_ownTenantId);
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
 

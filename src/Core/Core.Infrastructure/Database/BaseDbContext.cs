@@ -87,10 +87,15 @@ public abstract class BaseDbContext : DbContext
     /// <summary>
     /// Register model finalizing conventions.
     /// SQL Server cascade/SetNull fix runs AFTER all entity configurations.
+    /// Global UTC DateTime converters ensure DateTimeKind.Utc consistency across PostgreSQL, SQL Server, and Oracle.
     /// </summary>
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         base.ConfigureConventions(configurationBuilder);
+
+        // Enforce DateTimeKind.Utc globally for all DateTime and DateTime? entity properties
+        configurationBuilder.Properties<DateTime>().HaveConversion<Core.Infrastructure.Database.Converters.UtcDateTimeConverter>();
+        configurationBuilder.Properties<DateTime?>().HaveConversion<Core.Infrastructure.Database.Converters.NullableUtcDateTimeConverter>();
 
         if (Provider == DatabaseProvider.SqlServer)
         {
@@ -307,6 +312,19 @@ public abstract class BaseDbContext : DbContext
     )
         where TEntity : class
     {
+        var entityBuilder = modelBuilder.Entity<TEntity>();
+        var existingFilters = entityBuilder.Metadata.GetDeclaredQueryFilters().ToList();
+
+        // If the entity already has an explicit query filter inspecting TenantId
+        // (configured deliberately in a derived DbContext), honor it and do not overwrite.
+        foreach (var existingFilter in existingFilters)
+        {
+            if (existingFilter.Expression?.ToString().Contains("TenantId") == true)
+            {
+                return;
+            }
+        }
+
         // This lambda references 'this.CurrentTenantId' which EF Core evaluates per-query.
         // System admins without drill-down context see only TenantId=null data.
         // With drill-down (X-Tenant-Context header), CurrentTenantId returns the context tenant.
@@ -321,14 +339,54 @@ public abstract class BaseDbContext : DbContext
             )!
         );
 
+        // Check if entity has an explicit global availability flag (e.g. CustomField.IsGloballyAvailable)
+        var globalProp = typeof(TEntity).GetProperty("IsGloballyAvailable")
+            ?? typeof(TEntity).GetProperty("IsGlobal");
+
+        var nullGuid = Expression.Constant(null, typeof(Guid?));
+        Expression tenantMatch;
+
+        if (globalProp != null && globalProp.PropertyType == typeof(bool))
+        {
+            // Entity supports global inheritance (e.g. CustomField):
+            // In tenant scope: match entity's tenantId == currentTenantId OR (tenantId == null && isGlobal == true)
+            var isGlobalExpr = Expression.Call(
+                typeof(EF),
+                nameof(EF.Property),
+                new[] { typeof(bool) },
+                parameter,
+                Expression.Constant(globalProp.Name)
+            );
+            tenantMatch = Expression.OrElse(
+                Expression.Equal(tenantId, currentTenantId),
+                Expression.AndAlso(
+                    Expression.Equal(tenantId, nullGuid),
+                    Expression.Equal(isGlobalExpr, Expression.Constant(true))
+                )
+            );
+        }
+        else
+        {
+            // Strictly tenant-owned entity (e.g. Role, Admin, UserGroup, Invoice, etc.):
+            // In tenant scope: ONLY match entity's tenantId == currentTenantId
+            tenantMatch = Expression.Equal(tenantId, currentTenantId);
+        }
+
+        // Provider-agnostic relational logic:
+        // Platform scope (CurrentTenantId == null) -> ONLY TenantId == null
+        // Tenant scope (CurrentTenantId != null) -> tenantMatch
         var tenantFilterBody = Expression.OrElse(
-            Expression.Equal(tenantId, Expression.Constant(null, typeof(Guid?))),
-            Expression.Equal(tenantId, currentTenantId)
+            Expression.AndAlso(
+                Expression.Equal(currentTenantId, nullGuid),
+                Expression.Equal(tenantId, nullGuid)
+            ),
+            Expression.AndAlso(
+                Expression.NotEqual(currentTenantId, nullGuid),
+                tenantMatch
+            )
         );
 
-        var entityBuilder = modelBuilder.Entity<TEntity>();
-
-        foreach (var existingFilter in entityBuilder.Metadata.GetDeclaredQueryFilters())
+        foreach (var existingFilter in existingFilters)
         {
             var existingExpression = existingFilter.Expression;
             if (existingExpression is null)

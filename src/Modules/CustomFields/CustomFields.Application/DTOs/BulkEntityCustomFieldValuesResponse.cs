@@ -14,6 +14,9 @@ public sealed record CustomFieldColumnResponse(
     string? LabelAr,
     CustomFieldValueType ValueType,
     string[]? Options,
+    /// <summary>Arabic option labels, positionally aligned with <c>Options</c>. See
+    /// <c>EntityCustomFieldValueResponse.OptionsAr</c> for why this is a parallel array.</summary>
+    string[]? OptionsAr,
     int SortOrder
 );
 
@@ -29,5 +32,19 @@ public sealed record CustomFieldColumnResponse(
 /// </summary>
 public sealed record BulkEntityCustomFieldValuesResponse(
     IReadOnlyList<CustomFieldColumnResponse> Columns,
-    IReadOnlyDictionary<string, IReadOnlyDictionary<string, object?>> ValuesByOwnerId
+    IReadOnlyDictionary<string, IReadOnlyDictionary<string, object?>> ValuesByOwnerId,
+    /// <summary>
+    /// Per owner, the field keys a visibility rule hides for THAT record -- Wave 5 row 5.3, ruling
+    /// R10. Absent owners have no hidden fields.
+    ///
+    /// A PARALLEL CHANNEL, deliberately, rather than any of the alternatives. A column exists once per
+    /// result set while visibility varies per ROW, so hiding cannot be expressed by dropping a column.
+    /// And expressing it as a MISSING KEY inside <c>ValuesByOwnerId</c> would overload an absence that
+    /// already means two other things (no stored value, and an owner that failed the existence gate),
+    /// besides breaking the invariant that every surviving definition has an entry for every owner.
+    ///
+    /// The hidden field's value in <c>ValuesByOwnerId</c> is null, so a client that ignores this
+    /// channel renders an empty cell -- correct, just without knowing why.
+    /// </summary>
+    IReadOnlyDictionary<string, IReadOnlySet<string>>? HiddenKeysByOwnerId = null
 );

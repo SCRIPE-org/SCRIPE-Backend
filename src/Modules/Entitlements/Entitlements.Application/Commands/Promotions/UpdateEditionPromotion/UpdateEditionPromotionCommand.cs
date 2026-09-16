@@ -7,6 +7,13 @@ using Core.Application.Common;
 namespace Entitlements.Application.Commands.Promotions.UpdateEditionPromotion;
 
 /// <summary>Update a promotion.</summary>
+/// <remarks>
+/// Fully patch-safe against current source -- every property the handler applies is guarded
+/// (<c>Name</c>/<c>Description</c> via <c>!= null</c>, <c>IsActive</c>/<c>ValidUntil</c>/
+/// <c>MaxRedemptions</c> via <c>.HasValue</c>), so the precise per-property
+/// <see cref="IHasRestrictableFields"/> check applies with no gap. Candidates:
+/// <see cref="Name"/>, <see cref="Description"/>.
+/// </remarks>
 public sealed record UpdateEditionPromotionCommand(
     string PromotionId,
     string? Name,
@@ -14,11 +21,19 @@ public sealed record UpdateEditionPromotionCommand(
     bool? IsActive,
     DateTime? ValidUntil,
     int? MaxRedemptions
-) : ICommand, IWebhookEmitter, IInvalidatesCache
+) : ICommand, IWebhookEmitter, IInvalidatesCache, IHasRestrictableFields
 {
     public byte[]? RowVersion { get; set; }
 
     public string[] CachePrefixesToInvalidate => ["EditionPromotion:"];
 
     public string WebhookEventType => "promotion.updated";
+
+    /// <summary>
+    /// FLS write-path enforcement resource key -- matches the "promotions" key
+    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from <c>PromotionsController</c>
+    /// (lowercased controller name minus the "Controller" suffix; no explicit
+    /// <c>[Resource]</c> attribute).
+    /// </summary>
+    public string RestrictableResource => "promotions";
 }

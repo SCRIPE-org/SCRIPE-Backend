@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Domain.Events;
 using FluentAssertions;
 using NSubstitute;
 using OrganizationCore.Application.Commands;
@@ -20,6 +21,7 @@ public sealed class DeleteTeamCommandHandlerTests
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly DeleteTeamCommandHandler _handler;
+    private readonly Guid _ownTenantId = Guid.NewGuid();
 
     public DeleteTeamCommandHandlerTests()
     {
@@ -32,8 +34,9 @@ public sealed class DeleteTeamCommandHandlerTests
         // Arrange
         var command = new DeleteTeamCommand("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
-        var existingEntity = new Entity { Id = decryptedGuid };
+        var existingEntity = new Entity { Id = decryptedGuid, TenantId = _ownTenantId };
 
+        _currentUser.TenantId.Returns(_ownTenantId);
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
 
@@ -45,6 +48,31 @@ public sealed class DeleteTeamCommandHandlerTests
 
         _repository.Received(1).Delete(existingEntity);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_RaisesEntityDeletedEvent_BeforeDeletingSoAReferenceCanBeCleared()
+    {
+        // A stored EntityReference/UserReference value pointing at this team must be cleared when
+        // it is deleted -- see Team.RaiseDeletedEvent. The event must be on the entity BEFORE
+        // Delete runs, in the same unit of work, so it reaches the outbox in the same transaction
+        // as the delete itself (same ordering as DeletePartyPersonCommandHandler).
+        var command = new DeleteTeamCommand("encrypted-id");
+        var decryptedGuid = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var existingEntity = new Entity { Id = decryptedGuid, TenantId = tenantId };
+
+        _currentUser.TenantId.Returns(tenantId);
+        _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
+        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+
+        await _handler.Handle(command, CancellationToken.None);
+
+        existingEntity.DomainEvents.Should().HaveCount(1);
+        var raised = existingEntity.DomainEvents.Single().Should().BeOfType<EntityDeletedEvent>().Subject;
+        raised.EntityTypeKey.Should().Be("organization.team");
+        raised.EntityId.Should().Be(decryptedGuid);
+        raised.TenantId.Should().Be(tenantId);
     }
 
     [Fact]

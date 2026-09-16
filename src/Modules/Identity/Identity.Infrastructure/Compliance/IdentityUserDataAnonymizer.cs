@@ -73,24 +73,43 @@ public class IdentityUserDataAnonymizer(
         }
     }
 
-    public async Task<int> EnforceRetentionPolicyAsync(Guid tenantId, string category, int retentionDays, string expiryAction, CancellationToken ct = default)
+    /// <summary>
+    /// Enforces one retention category over Identity's own tables.
+    ///
+    /// <para>
+    /// <b>Categories this module holds no data for are DECLINED, not answered with zero.</b> The
+    /// <c>LoginHistory</c> branch previously returned a hardcoded <c>100</c> with the comment
+    /// <c>// Simulated</c> and a log line stating a deletion had occurred. Nothing was deleted, and
+    /// that number was written verbatim onto a persisted <c>RetentionExecution</c> row as
+    /// <c>RecordsDeleted</c> and served to administrators as evidence the obligation was met. A
+    /// missing feature leaves a gap; a placeholder count manufactures a compliance record.
+    /// </para>
+    ///
+    /// <para>
+    /// Identity has no login-history table. Login and failed-login events are <c>AuditLog</c> rows,
+    /// which belong to the <c>AuditLogs</c> category and to whichever component owns audit retention
+    /// — not here. So this declines the category and says why, which surfaces the misconfigured
+    /// policy instead of hiding it behind a plausible number.
+    /// </para>
+    /// </summary>
+    public async Task<RetentionEnforcementOutcome> EnforceRetentionPolicyAsync(Guid tenantId, string category, int retentionDays, string expiryAction, CancellationToken ct = default)
     {
         var cutoffDate = DateTime.UtcNow.AddDays(-retentionDays);
         var recordsProcessed = 0;
 
+        // Compared against the one category this module genuinely enforces. Everything else is
+        // declined by name -- including LoginHistory, which used to be answered with a fiction.
+        if (category != RetentionCategoryNames.UserProfile)
+        {
+            return RetentionEnforcementOutcome.NotApplicable(
+                category == RetentionCategoryNames.LoginHistory
+                    ? "Identity has no login-history table. Login events are AuditLog rows and belong "
+                      + "to the AuditLogs category, not to Identity."
+                    : $"Identity holds no data for category '{category}'.");
+        }
+
         try
         {
-            if (category == "LoginHistory")
-            {
-                if (expiryAction.Equals("Delete", StringComparison.OrdinalIgnoreCase))
-                {
-                    // Simulated deletion of login history since Identity doesn't have an explicit LoginHistory table in this snapshot
-                    // In a real app, this would delete rows from LoginAttempts or similar
-                    logger.LogInformation("[Identity] Deleted LoginHistory older than {Days} days for tenant {TenantId}", retentionDays, tenantId);
-                    recordsProcessed = 100; // Simulated
-                }
-            }
-            else if (category == "UserProfile")
             {
                 // Soft deleted users past retention period
                 var deletedUsers = await context.Users
@@ -120,9 +139,30 @@ public class IdentityUserDataAnonymizer(
         }
         catch (Exception ex)
         {
+            // Logged for context, then RETHROWN. Swallowing it and returning a count reported a failed
+            // enforcement as a successful one: RetentionEnforcementJob only marks an execution
+            // unsuccessful when an anonymizer THROWS.
             logger.LogError(ex, "[Identity] Retention enforcement failed for category {Category}", category);
+            throw;
         }
 
-        return recordsProcessed;
+        return RetentionEnforcementOutcome.Processed(recordsProcessed);
     }
+}
+
+/// <summary>
+/// The <c>RetentionCategory</c> member names Identity recognises, as strings.
+///
+/// <para>
+/// Identity cannot reference <c>Compliance.Domain</c>, so the vocabulary genuinely cannot be
+/// compiler-checked here — which is exactly how the previous code came to test for a name that was
+/// never a member. Naming them in one place at least makes the coupling visible and greppable, and
+/// <c>RetentionCategoryNameDriftTests</c> pins them against the real enum from a test project that
+/// can see both.
+/// </para>
+/// </summary>
+internal static class RetentionCategoryNames
+{
+    internal const string UserProfile = "UserProfile";
+    internal const string LoginHistory = "LoginHistory";
 }

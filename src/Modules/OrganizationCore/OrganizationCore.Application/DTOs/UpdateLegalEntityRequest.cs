@@ -29,4 +29,9 @@ public sealed class UpdateLegalEntityRequest
 
     public string? DefaultTimeZone { get; set; }
 
+
+    /// <summary>
+    /// Concurrency token for optimistic concurrency control.
+    /// </summary>
+    public byte[]? RowVersion { get; set; }
 }

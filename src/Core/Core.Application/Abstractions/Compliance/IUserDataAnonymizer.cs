@@ -24,9 +24,25 @@ public interface IUserDataAnonymizer
     /// <summary>
     /// Enforces a retention policy for the given category across all module data for the tenant.
     /// Implementation should find data older than retentionDays and apply the expiryAction (Anonymize/Delete).
-    /// Returns the number of records processed.
+    ///
+    /// <para>
+    /// <b><paramref name="category"/> is a stringified <c>RetentionCategory</c> member name.</b> It
+    /// arrives as a string because <c>RetentionCategory</c> lives in Compliance's domain and Core
+    /// cannot reference a module — so the vocabulary is NOT compiler-checked at this seam. Every
+    /// implementer must therefore compare against a known set and return
+    /// <see cref="RetentionEnforcementOutcome.NotApplicable"/> for anything it does not recognise,
+    /// rather than falling through to a silent zero. Two implementers previously hand-wrote category
+    /// strings that matched no member, and both went unnoticed because a silent zero is
+    /// indistinguishable from "nothing was old enough".
+    /// </para>
+    ///
+    /// <para>
+    /// Must NOT report work it did not do. A count is written verbatim onto a persisted
+    /// <c>RetentionExecution</c> row and shown to administrators as evidence a retention obligation
+    /// was met; a placeholder number there is a fabricated compliance record.
+    /// </para>
     /// </summary>
-    Task<int> EnforceRetentionPolicyAsync(
+    Task<RetentionEnforcementOutcome> EnforceRetentionPolicyAsync(
         Guid tenantId,
         string category,
         int retentionDays,

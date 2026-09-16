@@ -50,6 +50,24 @@ public sealed class MediaFileRegistrar : IMediaFileRegistrar
                 PublicUrl = MediaFilePathNormalizer.Normalize(registration.PublicUrl),
                 FolderId = registration.FolderId,
                 TenantId = registration.TenantId,
+
+                // Both halves of the owner pair, or neither — read from the one
+                // MediaFileOwner value rather than from two separate inputs, so a
+                // half-populated pair is not representable here. That is not a
+                // stylistic preference: MediaFile.OwnerEntityTypeKey's own doc
+                // comment promises the pair is only ever written as a unit, and
+                // CanAccessFileQuery (DownloadQueries.cs) DENIES a row with exactly
+                // one half set rather than treating it as unowned. Splitting the
+                // read into two independent assignments is the one way this class
+                // could produce a row that check refuses outright.
+                //
+                // A null Owner means library-style media — folder assets, tenant
+                // branding, anything with no owning record — which is the shape
+                // every pre-P-2 caller registers and which must keep behaving
+                // exactly as it did: null pair, tenant filter alone decides access.
+                OwnerEntityTypeKey = registration.Owner?.EntityTypeKey,
+                OwnerEntityId = registration.Owner?.EntityId,
+
                 CreatedAt = DateTime.UtcNow,
             };
 
