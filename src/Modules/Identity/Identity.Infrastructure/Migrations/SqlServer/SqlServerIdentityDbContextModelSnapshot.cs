@@ -17,7 +17,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.2")
+                .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -2889,10 +2889,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnName("BillingCycle");
 
                     b.Property<DateTime>("CreatedAt")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
-                        .HasColumnName("CreatedAt")
-                        .HasDefaultValueSql("GETUTCDATE()");
+                        .HasColumnName("CreatedAt");
 
                     b.Property<int>("Currency")
                         .HasColumnType("int")
@@ -3138,6 +3136,11 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(100)")
                         .HasColumnName("Code");
 
+                    b.Property<string>("CountryCode")
+                        .HasMaxLength(2)
+                        .HasColumnType("nvarchar(2)")
+                        .HasColumnName("CountryCode");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("CreatedAt");
@@ -3222,6 +3225,11 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)")
                         .HasColumnName("SuspensionType");
+
+                    b.Property<string>("TimeZone")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("TimeZone");
 
                     b.HasKey("Id");
 

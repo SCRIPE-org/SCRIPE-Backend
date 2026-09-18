@@ -17,5 +17,8 @@ public sealed record TenantListResponse(
     string? SubscriptionStatus = null,
     // ── Domain quick-view ──
     string? PrimaryDomain = null,
-    int DomainCount = 0
+    int DomainCount = 0,
+    // ── Geographic Location & Timezone (Approach 1) ──
+    string? CountryCode = null,
+    string? TimeZone = null
 );

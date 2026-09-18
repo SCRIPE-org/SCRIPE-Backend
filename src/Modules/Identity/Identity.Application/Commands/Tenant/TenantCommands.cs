@@ -33,7 +33,11 @@ public sealed record CreateTenantCommand(
 
     // Step 4: Custom Negotiated Price (enterprise/contact-sales deals)
     decimal? NegotiatedAmount = null,   // Custom deal price; null = use standard edition price
-    string? NegotiatedCurrency = null   // Currency for the negotiated amount; null = falls back to Currency
+    string? NegotiatedCurrency = null,  // Currency for the negotiated amount; null = falls back to Currency
+
+    // Step 5: Geographic Location & Timezone (Approach 1)
+    string? CountryCode = null,
+    string? TimeZone = null
 ) : ICommand<CreateTenantResult>, IWebhookEmitter
 {
     public string WebhookEventType => "tenant.created";
@@ -62,7 +66,9 @@ public sealed record UpdateTenantCommand(
     string Name,
     string? Description,
     string? Address,
-    bool IsActive
+    bool IsActive,
+    string? CountryCode = null,
+    string? TimeZone = null
 ) : ICommand, IWebhookEmitter, IInvalidatesCache
 {
     public byte[]? RowVersion { get; set; }

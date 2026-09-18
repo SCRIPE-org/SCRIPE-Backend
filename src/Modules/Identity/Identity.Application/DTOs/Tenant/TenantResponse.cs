@@ -32,5 +32,8 @@ public sealed record TenantResponse(
     string? SubscriptionStatus = null,
     bool HasOverrideAdjustments = false,
     // ── Admin Info ──
-    string? AdminEmail = null
+    string? AdminEmail = null,
+    // ── Geographic Location & Timezone (Approach 1) ──
+    string? CountryCode = null,
+    string? TimeZone = null
 );

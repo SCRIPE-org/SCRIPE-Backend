@@ -279,7 +279,9 @@ public sealed class IdentityMappingRule : IDeclaredObjectMappingRule
             src.EditionName,
             src.EditionEndDate,
             PrimaryDomain: src.Domains?.FirstOrDefault(d => d.IsPrimary)?.Domain,
-            DomainCount: src.Domains?.Count ?? 0);
+            DomainCount: src.Domains?.Count ?? 0,
+            CountryCode: src.CountryCode,
+            TimeZone: src.TimeZone);
 
     private TenantListResponse ToTenantList(Tenant src) =>
         new(
@@ -290,7 +292,9 @@ public sealed class IdentityMappingRule : IDeclaredObjectMappingRule
             src.HierarchyLevel,
             src.IsActive,
             PrimaryDomain: src.Domains?.FirstOrDefault(d => d.IsPrimary)?.Domain,
-            DomainCount: src.Domains?.Count ?? 0);
+            DomainCount: src.Domains?.Count ?? 0,
+            CountryCode: src.CountryCode,
+            TimeZone: src.TimeZone);
 
     private TenantTreeNode ToTenantTreeNode(Tenant src, IMapper mapper) =>
         new()

@@ -448,7 +448,9 @@ public class TenantsController : ControllerBase
             request.Currency,
             request.PromotionId,
             request.PromoCode,
-            request.SkipPayment
+            request.SkipPayment,
+            CountryCode: request.CountryCode,
+            TimeZone: request.TimeZone
         );
 
         var result = await _mediator.Send(command);
@@ -555,7 +557,9 @@ public class TenantsController : ControllerBase
             request.Name,
             request.Description,
             request.Address,
-            request.IsActive ?? true
+            request.IsActive ?? true,
+            request.CountryCode,
+            request.TimeZone
         );
 
         var result = await _mediator.Send(command);

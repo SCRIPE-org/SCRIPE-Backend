@@ -38,6 +38,17 @@ public class AdminOnlyAttribute : AuthorizeAttribute
 }
 
 /// <summary>
+/// Require platform admin authentication (admin claim with no tenant ID)
+/// </summary>
+public class PlatformAdminOnlyAttribute : AuthorizeAttribute
+{
+    public PlatformAdminOnlyAttribute()
+    {
+        Policy = "PlatformAdminPolicy";
+    }
+}
+
+/// <summary>
 /// Require user (client) authentication only
 /// </summary>
 public class UserOnlyAttribute : AuthorizeAttribute

@@ -9,6 +9,8 @@ public sealed record UpdateTenantRequest(
     [Required][MaxLength(200)] string Name,
     [MaxLength(500)] string? Description,
     [MaxLength(500)] string? Address,
-    bool? IsActive
+    bool? IsActive,
+    [MaxLength(2)] string? CountryCode = null,
+    [MaxLength(50)] string? TimeZone = null
 )
 { public byte[]? RowVersion { get; set; } }

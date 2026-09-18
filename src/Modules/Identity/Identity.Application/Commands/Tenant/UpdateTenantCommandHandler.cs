@@ -77,6 +77,10 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
         tenant.Name = request.Name;
         tenant.Description = request.Description;
         tenant.Address = request.Address;
+        if (request.CountryCode is not null)
+            tenant.CountryCode = request.CountryCode.ToUpperInvariant();
+        if (request.TimeZone is not null)
+            tenant.TimeZone = request.TimeZone;
         tenant.IsActive = request.IsActive;
 
         await _unitOfWork.SaveChangesAsync(ct);

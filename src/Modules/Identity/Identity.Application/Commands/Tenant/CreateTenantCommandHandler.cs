@@ -98,6 +98,8 @@ public sealed class CreateTenantCommandHandler : IRequestHandler<CreateTenantCom
             Code = request.Code.ToUpperInvariant(),
             Description = request.Description,
             Address = request.Address,
+            CountryCode = request.CountryCode?.ToUpperInvariant(),
+            TimeZone = request.TimeZone,
             IsActive = true,
             HierarchyLevel = 0,
             HierarchyPath = "/",

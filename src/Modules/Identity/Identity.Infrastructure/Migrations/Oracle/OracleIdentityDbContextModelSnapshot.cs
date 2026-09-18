@@ -17,7 +17,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.2")
+                .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -2889,10 +2889,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnName("BILLING_CYCLE");
 
                     b.Property<DateTime>("CreatedAt")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CREATED_AT")
-                        .HasDefaultValueSql("GETUTCDATE()");
+                        .HasColumnName("CREATED_AT");
 
                     b.Property<int>("Currency")
                         .HasColumnType("NUMBER(10)")
@@ -3138,6 +3136,11 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(100)")
                         .HasColumnName("CODE");
 
+                    b.Property<string>("CountryCode")
+                        .HasMaxLength(2)
+                        .HasColumnType("VARCHAR2(2)")
+                        .HasColumnName("COUNTRY_CODE");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("CREATED_AT");
@@ -3222,6 +3225,11 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasMaxLength(50)
                         .HasColumnType("VARCHAR2(50)")
                         .HasColumnName("SUSPENSION_TYPE");
+
+                    b.Property<string>("TimeZone")
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("TIME_ZONE");
 
                     b.HasKey("Id");
 

@@ -27,5 +27,9 @@ public sealed record CreateTenantRequest(
     string? Currency,                // USD, EUR, etc.
     string? PromotionId,             // Encrypted promotion ID
     string? PromoCode,               // Promo code string
-    bool SkipPayment = false         // Admin override — skip payment processing
+    bool SkipPayment = false,        // Admin override — skip payment processing
+
+    // Step 4: Geographic Location & Timezone (Approach 1)
+    [MaxLength(2)] string? CountryCode = null,
+    [MaxLength(50)] string? TimeZone = null
 );

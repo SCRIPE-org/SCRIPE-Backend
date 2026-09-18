@@ -111,7 +111,7 @@ public static class HealthCheckExtensions
         {
             Predicate = check => check.Tags.Contains("deep"),
             ResponseWriter = WriteDetailedJsonResponse,
-        }).RequireAuthorization();
+        }).RequireAuthorization("PlatformAdminPolicy");
 
         return app;
     }
