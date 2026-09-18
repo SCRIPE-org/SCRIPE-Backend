@@ -1,0 +1,84 @@
+using API.Extensions;
+using Asp.Versioning;
+using AstraFlow.Mediator;
+using Core.Application.Authorization;
+using Core.Application.Common;
+using Core.Infrastructure.Architecture;
+using Finance.Application.Commands;
+using Finance.Application.DTOs;
+using Finance.Application.Queries;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+
+namespace API.Controllers;
+
+/// <summary>
+/// Finance-owned Venue customer receivables. Booking and Pricing references are opaque stable
+/// identifiers; this controller never treats a booking status as payment truth.
+/// </summary>
+[ApiController]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/finance/customer-invoices")]
+[BelongsToModule("Finance")]
+[Authorize]
+[AdminOnly]
+[EnableRateLimiting("per-user")]
+public sealed class CustomerInvoicesController : ControllerBase
+{
+    private readonly ISender _mediator;
+
+    public CustomerInvoicesController(ISender mediator) => _mediator = mediator;
+
+    [HttpGet]
+    [PermissionRequired("finance.receivables.view")]
+    [ProducesResponseType(typeof(PagedResult<CustomerInvoiceListResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetCustomerInvoices(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? reservationId = null,
+        [FromQuery] string? payerPartyId = null,
+        CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(
+            new GetCustomerInvoicesQuery(page, Math.Clamp(pageSize, 1, 100), reservationId, payerPartyId), ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    [HttpGet("{id}")]
+    [PermissionRequired("finance.receivables.view")]
+    [ProducesResponseType(typeof(CustomerInvoiceResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetCustomerInvoice(string id, CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(new GetCustomerInvoiceByIdQuery(id), ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    [HttpPost]
+    [PermissionRequired("finance.receivables.create")]
+    [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> IssueCustomerInvoice(
+        [FromBody] IssueCustomerInvoiceRequest request,
+        CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(new IssueCustomerInvoiceCommand(
+            request.CustomerPartyId,
+            request.PayerPartyId,
+            request.ReservationId,
+            request.PriceSnapshotId,
+            request.SchedulableResourceId,
+            request.FacilityResourceProfileId,
+            request.CurrencyCode,
+            request.DueAtUtc,
+            request.Source,
+            request.SourceReference,
+            request.Lines), ct);
+
+        return result.IsSuccess
+            ? Created($"/api/v1/finance/customer-invoices/{result.Value}", new { id = result.Value })
+            : this.ErrorResult(result.Error);
+    }
+}

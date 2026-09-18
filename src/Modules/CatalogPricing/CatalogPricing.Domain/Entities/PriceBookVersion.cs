@@ -32,4 +32,8 @@ public class PriceBookVersion : AuditableEntity<Guid>, ITenantAwareEntity
     public DateTime? EffectiveToUtc { get; set; }
 
     public DateTime? PublishedAtUtc { get; set; }
+
+    /// <summary>Idempotency key for the explicit resource-price authoring operation, when this
+    /// version was authored through that workflow. Historic versions remain null.</summary>
+    public string? ConfigurationIdempotencyKey { get; set; }
 }

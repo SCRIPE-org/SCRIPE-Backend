@@ -80,13 +80,15 @@ public sealed record ConfirmReservationResult(string ReservationId, string Booki
 /// result without reconfirming or double-counting the quota. Valid from <c>Held</c> only; the
 /// lifecycle also permits <c>PendingApproval → Confirmed</c>, but that is T05's approval command.
 ///
-/// Does NOT bind a price snapshot (D-19/D-23): <c>CatalogPricing</c> has no application layer and
-/// no <c>PriceSnapshot</c> entity yet, so <c>Reservation.PriceSnapshotId</c> is left null for the
-/// VEN-08 work package to fill in additively.
+/// When <paramref name="PriceQuoteId"/> is supplied, the handler captures CatalogPricing's
+/// immutable snapshot and binds only its opaque id through a guarded RSB update. The optional
+/// transport field preserves existing non-commercial/legacy confirmations while commercial
+/// callers move to the quote-backed path; RSB never reads CatalogPricing persistence.
 /// </summary>
 public sealed record ConfirmReservationCommand(
     string ReservationId,
-    string IdempotencyKey
+    string IdempotencyKey,
+    string? PriceQuoteId = null
 ) : ICommand<ConfirmReservationResult>, IRequireFeature, IInvalidatesCache
 {
     public string RequiredFeatureName => "Venue.Enabled";
@@ -151,7 +153,8 @@ public sealed record CancelReservationCommand(string ReservationId, string Idemp
 
 /// <summary>T14 Confirmed -> Confirmed interval mutation after an atomic capacity transfer.</summary>
 public sealed record RescheduleReservationCommand(
-    string ReservationId, string ResourceId, DateTime RequestedStartUtc, DateTime RequestedEndUtc, string IdempotencyKey)
+    string ReservationId, string ResourceId, DateTime RequestedStartUtc, DateTime RequestedEndUtc,
+    string IdempotencyKey, string? PriceQuoteId = null)
     : ICommand<ReservationLifecycleActionResult>, IRequireFeature, IInvalidatesCache
 {
     public string RequiredFeatureName => "Venue.Enabled";
@@ -160,7 +163,8 @@ public sealed record RescheduleReservationCommand(
 
 /// <summary>T15 Confirmed -> Confirmed resource mutation after an atomic capacity transfer.</summary>
 public sealed record ChangeReservationResourceCommand(
-    string ReservationId, string TargetResourceId, DateTime RequestedStartUtc, DateTime RequestedEndUtc, string IdempotencyKey)
+    string ReservationId, string TargetResourceId, DateTime RequestedStartUtc, DateTime RequestedEndUtc,
+    string IdempotencyKey, string? PriceQuoteId = null)
     : ICommand<ReservationLifecycleActionResult>, IRequireFeature, IInvalidatesCache
 {
     public string RequiredFeatureName => "Venue.Enabled";

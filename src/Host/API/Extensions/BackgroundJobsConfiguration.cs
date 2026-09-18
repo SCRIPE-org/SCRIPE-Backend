@@ -7,6 +7,7 @@ using Hangfire.SqlServer;
 using Quartz;
 using Hangfire.PostgreSql;
 using Hangfire.Oracle.Core;
+using Finance.Infrastructure.BackgroundJobs;
 
 namespace API.Extensions;
 

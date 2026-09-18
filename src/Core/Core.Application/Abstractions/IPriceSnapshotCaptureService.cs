@@ -1,0 +1,93 @@
+using Core.Application.Common;
+
+namespace Core.Application.Abstractions;
+
+/// <summary>
+/// Neutral CatalogPricing contract for the controlled booking-confirmation workflow. No Catalog
+/// aggregate or persistence type crosses this boundary.
+/// </summary>
+public sealed record PriceSnapshotCaptureRequest(
+    Guid TenantId,
+    Guid PriceQuoteId,
+    Guid ReservationId,
+    Guid ResourceId,
+    Guid PayerPartyId,
+    int Quantity,
+    DateTime RequestedStartUtc,
+    DateTime RequestedEndUtc,
+    string IdempotencyKey,
+    Guid? ActorId);
+
+public sealed record PriceSnapshotCaptureResult(Guid PriceSnapshotId, bool WasIdempotentReplay);
+
+/// <summary>Read-only, minimal commercial commitment fact used by Finance to issue a receivable.
+/// CatalogPricing remains the only owner of the snapshot and its lines.</summary>
+public sealed record ConfirmedPriceSnapshotSummary(
+    Guid PriceSnapshotId,
+    Guid TenantId,
+    Guid ReservationId,
+    Guid ResourceId,
+    Guid PayerPartyId,
+    string CurrencyCode,
+    decimal GrandTotal,
+    bool IsBound);
+
+/// <summary>
+/// Stable, neutral classification for immutable commercial lines. This belongs to the Core
+/// contract rather than exposing CatalogPricing's persistence enum to Finance.
+/// </summary>
+public enum CommercialSnapshotLineKind
+{
+    Charge = 0,
+    Discount = 1,
+    Tax = 2,
+    RoundingAdjustment = 3,
+    Fee = 4,
+}
+
+/// <summary>One immutable line from a bound commercial snapshot.</summary>
+public sealed record ConfirmedPriceSnapshotLine(
+    Guid PriceSnapshotLineId,
+    string Description,
+    CommercialSnapshotLineKind Kind,
+    decimal Amount,
+    int SortOrder);
+
+/// <summary>
+/// Full immutable snapshot fact required to materialize a Finance receivable. It is intentionally
+/// a read contract: no CatalogPricing entity, repository, or DbContext crosses the boundary.
+/// </summary>
+public sealed record ConfirmedPriceSnapshotDetail(
+    ConfirmedPriceSnapshotSummary Summary,
+    decimal SubtotalAmount,
+    decimal DiscountAmount,
+    decimal TaxAmount,
+    decimal RoundingAdjustment,
+    IReadOnlyList<ConfirmedPriceSnapshotLine> Lines);
+
+public interface IPriceSnapshotCaptureService
+{
+    Task<Result<PriceSnapshotCaptureResult>> CapturePendingAsync(
+        PriceSnapshotCaptureRequest request,
+        CancellationToken ct = default);
+
+    Task<Result> MarkBoundAsync(
+        Guid tenantId,
+        Guid priceSnapshotId,
+        Guid reservationId,
+        Guid? actorId,
+        CancellationToken ct = default);
+}
+
+public interface IPriceSnapshotFinanceReader
+{
+    Task<Result<ConfirmedPriceSnapshotSummary>> GetConfirmedAsync(
+        Guid tenantId,
+        Guid priceSnapshotId,
+        CancellationToken ct = default);
+
+    Task<Result<ConfirmedPriceSnapshotDetail>> GetConfirmedDetailAsync(
+        Guid tenantId,
+        Guid priceSnapshotId,
+        CancellationToken ct = default);
+}

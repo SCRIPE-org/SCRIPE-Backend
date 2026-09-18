@@ -1,0 +1,37 @@
+using Core.Domain.Abstractions;
+
+namespace CatalogPricing.Domain.Entities;
+
+/// <summary>
+/// Immutable Catalog-owned commercial commitment. Booking, Party and Facility references are
+/// stable identifiers only; this aggregate never carries cross-module EF relationships.
+/// </summary>
+public class PriceSnapshot : AuditableEntity<Guid>, ITenantAwareEntity
+{
+    public Guid? TenantId { get; set; }
+
+    public Guid PriceQuoteId { get; set; }
+    public Guid OfferingId { get; set; }
+
+    public Guid ReservationId { get; set; }
+    public Guid ResourceId { get; set; }
+    public Guid PayerPartyId { get; set; }
+
+    public int Quantity { get; set; }
+    public DateTime RequestedStartUtc { get; set; }
+    public DateTime RequestedEndUtc { get; set; }
+    public string CurrencyCode { get; set; } = null!;
+
+    public decimal SubtotalAmount { get; set; }
+    public decimal DiscountAmount { get; set; }
+    public decimal TaxAmount { get; set; }
+    public decimal RoundingAdjustment { get; set; }
+    public decimal GrandTotal { get; set; }
+
+    /// <summary>Stable replay key for the controlled confirmation orchestration.</summary>
+    public string CaptureIdempotencyKey { get; set; } = null!;
+    public PriceSnapshotStatus Status { get; set; } = PriceSnapshotStatus.PendingBinding;
+    public DateTime CapturedAtUtc { get; set; }
+    public DateTime? BoundAtUtc { get; set; }
+    public Guid? BoundByActorId { get; set; }
+}

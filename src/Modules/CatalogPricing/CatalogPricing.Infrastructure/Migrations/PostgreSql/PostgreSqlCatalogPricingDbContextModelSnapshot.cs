@@ -17,7 +17,7 @@ namespace CatalogPricing.Infrastructure.Migrations.PostgreSql
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.2")
+                .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -385,6 +385,10 @@ namespace CatalogPricing.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("integer")
                         .HasColumnName("status");
 
+                    b.Property<Guid?>("TaxCategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tax_category_id");
+
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
@@ -393,11 +397,15 @@ namespace CatalogPricing.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("CatalogItemId");
 
+                    b.HasIndex("TaxCategoryId");
+
                     b.HasIndex("TenantId");
 
                     b.HasIndex("TenantId", "CatalogItemId");
 
                     b.HasIndex("TenantId", "Status");
+
+                    b.HasIndex("TenantId", "TaxCategoryId");
 
                     b.ToTable("offerings");
                 });
@@ -667,6 +675,11 @@ namespace CatalogPricing.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("CalculationIdempotencyKey")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("calculation_idempotency_key");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -756,6 +769,10 @@ namespace CatalogPricing.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("numeric(18,4)")
                         .HasColumnName("rounding_adjustment");
 
+                    b.Property<Guid?>("SchedulableResourceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("schedulable_resource_id");
+
                     b.Property<int>("Status")
                         .HasColumnType("integer")
                         .HasColumnName("status");
@@ -782,10 +799,15 @@ namespace CatalogPricing.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("ExpiresAtUtc", "Status");
 
+                    b.HasIndex("TenantId", "CalculationIdempotencyKey")
+                        .IsUnique();
+
                     b.HasIndex("TenantId", "PartyId");
 
                     b.HasIndex("TenantId", "QuoteNumber")
                         .IsUnique();
+
+                    b.HasIndex("TenantId", "SchedulableResourceId");
 
                     b.ToTable("price_quotes");
                 });
@@ -868,6 +890,339 @@ namespace CatalogPricing.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("PriceQuoteId", "SortOrder");
 
                     b.ToTable("price_quote_lines");
+                });
+
+            modelBuilder.Entity("CatalogPricing.Domain.Entities.PriceQuoteOverride", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<decimal>("AdjustmentAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("adjustment_amount");
+
+                    b.Property<DateTime>("AppliedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("applied_at_utc");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<string>("IdempotencyKey")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
+                    b.Property<decimal>("OriginalGrandTotal")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("original_grand_total");
+
+                    b.Property<decimal>("OverriddenGrandTotal")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("overridden_grand_total");
+
+                    b.Property<Guid>("PriceQuoteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("price_quote_id");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PriceQuoteId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "IdempotencyKey")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "PriceQuoteId")
+                        .IsUnique();
+
+                    b.ToTable("price_quote_overrides");
+                });
+
+            modelBuilder.Entity("CatalogPricing.Domain.Entities.PriceSnapshot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("BoundAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("bound_at_utc");
+
+                    b.Property<Guid?>("BoundByActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("bound_by_actor_id");
+
+                    b.Property<string>("CaptureIdempotencyKey")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("capture_idempotency_key");
+
+                    b.Property<DateTime>("CapturedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("captured_at_utc");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("CurrencyCode")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character(3)")
+                        .HasColumnName("currency_code")
+                        .IsFixedLength();
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<decimal>("DiscountAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("discount_amount");
+
+                    b.Property<decimal>("GrandTotal")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("grand_total");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
+                    b.Property<Guid>("OfferingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("offering_id");
+
+                    b.Property<Guid>("PayerPartyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("payer_party_id");
+
+                    b.Property<Guid>("PriceQuoteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("price_quote_id");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("quantity");
+
+                    b.Property<DateTime>("RequestedEndUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_end_utc");
+
+                    b.Property<DateTime>("RequestedStartUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_start_utc");
+
+                    b.Property<Guid>("ReservationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reservation_id");
+
+                    b.Property<Guid>("ResourceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("resource_id");
+
+                    b.Property<decimal>("RoundingAdjustment")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("rounding_adjustment");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
+
+                    b.Property<decimal>("SubtotalAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("subtotal_amount");
+
+                    b.Property<decimal>("TaxAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("tax_amount");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PriceQuoteId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "CaptureIdempotencyKey")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "ResourceId");
+
+                    b.HasIndex("TenantId", "ReservationId", "Status");
+
+                    b.ToTable("price_snapshots");
+                });
+
+            modelBuilder.Entity("CatalogPricing.Domain.Entities.PriceSnapshotLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("amount");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<int>("LineType")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_type");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
+                    b.Property<Guid>("PriceSnapshotId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("price_snapshot_id");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("PriceSnapshotId", "SortOrder")
+                        .IsUnique();
+
+                    b.ToTable("price_snapshot_lines");
                 });
 
             modelBuilder.Entity("CatalogPricing.Domain.Entities.PricingRule", b =>
@@ -1233,6 +1588,11 @@ namespace CatalogPricing.Infrastructure.Migrations.PostgreSql
                         .HasForeignKey("CatalogItemId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("CatalogPricing.Domain.Entities.TaxCategory", null)
+                        .WithMany()
+                        .HasForeignKey("TaxCategoryId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("CatalogPricing.Domain.Entities.PriceBookVersion", b =>
@@ -1274,6 +1634,33 @@ namespace CatalogPricing.Infrastructure.Migrations.PostgreSql
                         .WithMany()
                         .HasForeignKey("PriceQuoteId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CatalogPricing.Domain.Entities.PriceQuoteOverride", b =>
+                {
+                    b.HasOne("CatalogPricing.Domain.Entities.PriceQuote", null)
+                        .WithMany()
+                        .HasForeignKey("PriceQuoteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CatalogPricing.Domain.Entities.PriceSnapshot", b =>
+                {
+                    b.HasOne("CatalogPricing.Domain.Entities.PriceQuote", null)
+                        .WithMany()
+                        .HasForeignKey("PriceQuoteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CatalogPricing.Domain.Entities.PriceSnapshotLine", b =>
+                {
+                    b.HasOne("CatalogPricing.Domain.Entities.PriceSnapshot", null)
+                        .WithMany()
+                        .HasForeignKey("PriceSnapshotId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

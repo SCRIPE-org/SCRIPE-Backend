@@ -10,5 +10,33 @@
     "createSuccess": "تم إنشاء {entity} بنجاح",
     "updateSuccess": "تم تحديث {entity} بنجاح",
     "deleteSuccess": "تم حذف {entity} بنجاح"
+  },
+  "pricing": {
+    "snapshotInputInvalid": "طلب لقطة السعر غير صالح.",
+    "snapshotIdempotencyConflict": "مفتاح تكرار لقطة السعر مرتبط بالفعل بوقائع تجارية مختلفة.",
+    "quoteUnavailableForSnapshot": "عرض السعر لم يعد نشطاً أو انتهت صلاحيته.",
+    "quoteDoesNotMatchReservation": "عرض السعر لا يطابق الوقائع التجارية للحجز.",
+    "quoteLinesRequired": "يجب أن يحتوي عرض السعر على بند مسعّر واحد على الأقل قبل التقاطه.",
+    "snapshotNotFound": "لقطة السعر غير موجودة.",
+    "snapshotCannotBind": "لا يمكن ربط لقطة السعر هذه بالحجز.",
+    "tenantRequired": "يلزم تحديد سياق المستأجر.",
+    "permissionDenied": "ليس لديك صلاحية لحساب عرض سعر.",
+    "idempotencyKeyInvalid": "يلزم مفتاح تكرار غير فارغ لا يتجاوز 120 حرفاً.",
+    "quoteInputInvalid": "يجب أن يحتوي طلب عرض السعر على معرّفات صحيحة وأوقات UTC وكمية وانتهاء صلاحية صريح مستقبلي.",
+    "currencyInvalid": "يجب أن تكون العملة رمز ISO مكوّناً من ثلاثة أحرف.",
+    "offeringNotFound": "لم يتم العثور على عرض الإيجار أو المورد المنشور.",
+    "partyNotFound": "لم يتم العثور على الطرف المستخدم في التسعير.",
+    "rentalDurationInvalid": "الفترة المطلوبة لا تفي بقواعد مدة الإيجار.",
+    "conditionalRulesUnsupported": "يحتوي هذا العرض على قواعد تسعير مشروطة لا يمكن للحاسبة الحتمية الحالية تقييمها.",
+    "noApplicablePrice": "لا يوجد سعر نشط ينطبق على عرض السعر هذا.",
+    "taxUnavailable": "فئة الضريبة المهيأة غير متاحة لعرض السعر هذا.",
+    "quoteIdempotencyConflict": "تعذر حفظ عرض السعر. أعد المحاولة باستخدام مفتاح التكرار نفسه.",
+    "quoteIdempotencyMismatch": "استُخدم مفتاح التكرار هذا بالفعل مع وقائع عرض سعر مختلفة.",
+    "overridePermissionDenied": "ليس لديك صلاحية لتجاوز عرض السعر.",
+    "overrideActorRequired": "يلزم وجود مشغّل مسجل الدخول لتجاوز عرض السعر.",
+    "overrideInputInvalid": "يلزم تعديل غير صفري وسبب لا يتجاوز 500 حرف ومفتاح تكرار صالح.",
+    "overrideIdempotencyMismatch": "استُخدم مفتاح تكرار التجاوز هذا بالفعل مع وقائع مختلفة.",
+    "quoteAlreadyOverridden": "يحتوي عرض السعر هذا بالفعل على تجاوز يدوي.",
+    "overrideWouldMakeTotalNegative": "سيجعل هذا التعديل إجمالي عرض السعر سالباً."
   }
 }

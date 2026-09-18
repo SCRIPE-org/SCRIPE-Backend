@@ -14,6 +14,51 @@ public sealed class ReservationStatusTransitionTests
     private static readonly DateTime SlotEnd = new(2026, 3, 1, 10, 0, 0, DateTimeKind.Utc);
 
     [Fact]
+    public async Task ConcurrentSnapshotBinds_ExactlyOneWins_AndCannotOverwriteCommercialTruth()
+    {
+        const int callers = 12;
+        await using var harness = new ReservationRepositoryTestHarness();
+        var tenantId = Guid.NewGuid();
+        var resourceId = await harness.SeedResourceAsync(tenantId);
+        var reservationId = await harness.SeedReservationAsync(
+            tenantId, resourceId, SlotStart, SlotEnd, ReservationStatus.Held);
+        var snapshotIds = Enumerable.Range(0, callers).Select(_ => Guid.NewGuid()).ToArray();
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var attempts = snapshotIds.Select(async snapshotId =>
+        {
+            await start.Task;
+            await using var context = harness.CreateContext(tenantId);
+            return await harness.CreateRepository(context).TryBindPriceSnapshotAsync(reservationId, snapshotId);
+        }).ToArray();
+
+        start.SetResult();
+        var rowsAffected = await Task.WhenAll(attempts);
+
+        rowsAffected.Count(rows => rows == 1).Should().Be(1);
+        rowsAffected.Count(rows => rows == 0).Should().Be(callers - 1);
+        snapshotIds.Should().Contain((await harness.ReadReservationAsync(tenantId, reservationId))!.PriceSnapshotId!.Value);
+    }
+
+    [Fact]
+    public async Task SnapshotBind_CannotCrossTenantBoundary()
+    {
+        await using var harness = new ReservationRepositoryTestHarness();
+        var ownerTenantId = Guid.NewGuid();
+        var otherTenantId = Guid.NewGuid();
+        var resourceId = await harness.SeedResourceAsync(ownerTenantId);
+        var reservationId = await harness.SeedReservationAsync(
+            ownerTenantId, resourceId, SlotStart, SlotEnd, ReservationStatus.Held);
+
+        await using var otherTenantContext = harness.CreateContext(otherTenantId);
+        var affected = await harness.CreateRepository(otherTenantContext)
+            .TryBindPriceSnapshotAsync(reservationId, Guid.NewGuid());
+
+        affected.Should().Be(0);
+        (await harness.ReadReservationAsync(ownerTenantId, reservationId))!.PriceSnapshotId.Should().BeNull();
+    }
+
+    [Fact]
     public async Task ConcurrentDraftToRequestedTransitions_ExactlyOneWins()
     {
         const int callers = 12;
@@ -245,5 +290,42 @@ public sealed class ReservationStatusTransitionTests
         var persisted = (await harness.ReadReservationAsync(ownerTenantId, reservationId))!;
         persisted.ResourceId.Should().Be(sourceResourceId);
         persisted.RequestedStartUtc.Should().Be(SlotStart);
+    }
+
+    [Fact]
+    public async Task ConfirmedCommercialAllocationChange_AdvancesSnapshotOnlyWithTheExpectedAllocation()
+    {
+        await using var harness = new ReservationRepositoryTestHarness();
+        var tenantId = Guid.NewGuid();
+        var sourceResourceId = await harness.SeedResourceAsync(tenantId);
+        var targetResourceId = await harness.SeedResourceAsync(tenantId);
+        var reservationId = await harness.SeedReservationAsync(
+            tenantId, sourceResourceId, SlotStart, SlotEnd, ReservationStatus.Confirmed);
+        var previousSnapshotId = Guid.NewGuid();
+        var replacementSnapshotId = Guid.NewGuid();
+        await using (var seedContext = harness.CreateContext(tenantId))
+        {
+            var reservation = await seedContext.Reservations.FindAsync(reservationId);
+            reservation.Should().NotBeNull();
+            reservation.PriceSnapshotId = previousSnapshotId;
+            await seedContext.SaveChangesAsync();
+        }
+
+        await using var context = harness.CreateContext(tenantId);
+        var affected = await harness.CreateRepository(context).TryUpdateConfirmedAllocationAndPriceSnapshotAsync(
+            reservationId, sourceResourceId, SlotStart, SlotEnd, previousSnapshotId,
+            targetResourceId, SlotStart.AddHours(1), SlotEnd.AddHours(1), replacementSnapshotId);
+
+        affected.Should().Be(1);
+        var persisted = (await harness.ReadReservationAsync(tenantId, reservationId))!;
+        persisted.ResourceId.Should().Be(targetResourceId);
+        persisted.PriceSnapshotId.Should().Be(replacementSnapshotId);
+
+        await using var staleContext = harness.CreateContext(tenantId);
+        var staleAffected = await harness.CreateRepository(staleContext).TryUpdateConfirmedAllocationAndPriceSnapshotAsync(
+            reservationId, sourceResourceId, SlotStart, SlotEnd, previousSnapshotId,
+            sourceResourceId, SlotStart, SlotEnd, Guid.NewGuid());
+        staleAffected.Should().Be(0);
+        (await harness.ReadReservationAsync(tenantId, reservationId))!.PriceSnapshotId.Should().Be(replacementSnapshotId);
     }
 }

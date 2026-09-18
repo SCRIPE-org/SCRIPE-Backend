@@ -29,6 +29,13 @@ public class OfferingConfiguration : IEntityTypeConfiguration<Offering>
 
         builder.Property(e => e.DefaultCurrencyCode).IsRequired().HasMaxLength(3).IsFixedLength();
 
+        builder.Property(e => e.TaxCategoryId).IsRequired(false);
+        builder.HasOne<TaxCategory>()
+            .WithMany()
+            .HasForeignKey(e => e.TaxCategoryId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(e => new { e.TenantId, e.TaxCategoryId });
+
         builder.Property(e => e.PricingUnit).IsRequired();
     }
 }

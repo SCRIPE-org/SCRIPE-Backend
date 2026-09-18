@@ -1,4 +1,6 @@
 using Core.Domain.Abstractions;
+using Core.Domain.Events;
+using Core.Domain.Primitives;
 
 namespace ResourceSchedulingBooking.Domain.Entities;
 
@@ -14,7 +16,7 @@ namespace ResourceSchedulingBooking.Domain.Entities;
 /// <c>IPartyReader</c> at write time, never FK'd (no cross-module EF navigation/FK, `AGENTS.md` §6.1).
 /// <see cref="ResourceId"/> is a same-module ordinary FK to <see cref="SchedulableResource"/>.
 /// </summary>
-public class Reservation : AuditableEntity<Guid>, ITenantAwareEntity
+public class Reservation : AggregateRoot<Guid>, ITenantAwareEntity
 {
     public Guid? TenantId { get; set; }
 
@@ -105,6 +107,61 @@ public class Reservation : AuditableEntity<Guid>, ITenantAwareEntity
         }
 
         Status = to;
+    }
+
+    /// <summary>
+    /// Records the durable commercial handoff after T06 has bound a snapshot on this reservation.
+    /// The surrounding RSB unit of work captures this neutral event in its transactional outbox,
+    /// so Finance can materialize a receivable after commit without reading RSB persistence.
+    /// </summary>
+    public void RecordCommercialSnapshotBound(
+        Guid facilityResourceProfileId)
+    {
+        if (TenantId is not Guid tenantId || PriceSnapshotId is not Guid priceSnapshotId ||
+            Status != ReservationStatus.Confirmed || facilityResourceProfileId == Guid.Empty)
+        {
+            throw new InvalidOperationException(
+                "A commercial snapshot event requires a confirmed, tenant-owned reservation with a bound snapshot and facility profile.");
+        }
+
+        AddDomainEvent(new ReservationCommercialSnapshotBoundEvent(
+            tenantId,
+            Id,
+            priceSnapshotId,
+            ResourceId,
+            facilityResourceProfileId,
+            CustomerPartyId,
+            PayerPartyId));
+    }
+
+    /// <summary>
+    /// Records the commercial consequence of a successful T14/T15 allocation CAS. The price
+    /// snapshots remain CatalogPricing-owned immutable evidence; this aggregate carries only their
+    /// opaque identifiers and emits a neutral event for Finance's corrective ledger.
+    /// </summary>
+    public void RecordCommercialSnapshotChanged(
+        Guid previousPriceSnapshotId,
+        Guid facilityResourceProfileId,
+        string transitionCode,
+        Guid? changedByActorId)
+    {
+        if (TenantId is not Guid tenantId || tenantId == Guid.Empty ||
+            previousPriceSnapshotId == Guid.Empty || PriceSnapshotId is not Guid priceSnapshotId ||
+            priceSnapshotId == Guid.Empty || facilityResourceProfileId == Guid.Empty ||
+            string.IsNullOrWhiteSpace(transitionCode))
+        {
+            throw new InvalidOperationException("A confirmed reservation with valid commercial facts is required.");
+        }
+
+        AddDomainEvent(new ReservationCommercialSnapshotChangedEvent(
+            tenantId,
+            Id,
+            previousPriceSnapshotId,
+            priceSnapshotId,
+            ResourceId,
+            facilityResourceProfileId,
+            transitionCode,
+            changedByActorId));
     }
 
     private string FormatAllowed()

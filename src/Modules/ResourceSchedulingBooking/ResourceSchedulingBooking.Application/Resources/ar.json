@@ -82,6 +82,8 @@
     "changeOperationNoChange": "حدد موعدًا أو موردًا مختلفًا قبل تأكيد تغيير الحجز.",
     "changeOperationCombinedMoveNotSupported": "تغيير المورد والموعد معًا غير مدعوم من هذا الإجراء.",
     "changeOperationTargetNotBookable": "المورد الهدف المحدد غير متاح للحجز.",
+    "changeOperationPriceQuoteRequired": "يلزم عرض سعر جديد محسوب من الخادم قبل تغيير هذا الحجز المسعّر.",
+    "changeOperationPriceQuoteUnexpected": "لا يمكن تطبيق عرض سعر على حجز ليس له التزام تجاري قائم.",
     "cancellationReasonRequired": "يجب إدخال سبب لإلغاء هذا الحجز.",
     "cancellationReasonTooLong": "يجب ألا يتجاوز سبب الإلغاء 1000 حرف.",
     "checkInConcurrentUpdate": "غيّر مشغّل آخر هذا الحجز قبل اكتمال تسجيل الوصول. تم الاحتفاظ بالحالة الحالية.",

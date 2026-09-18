@@ -32,6 +32,11 @@ public class Offering : AuditableEntity<Guid>, ITenantAwareEntity
     /// "decimal + explicit ISO currency" — never implicitly converted).</summary>
     public string DefaultCurrencyCode { get; set; } = null!;
 
+    /// <summary>Optional same-module tax category. Null means this offering has no configured
+    /// tax treatment; a quote then reports zero tax explicitly rather than inferring a country or
+    /// rate.</summary>
+    public Guid? TaxCategoryId { get; set; }
+
     /// <summary>The billable unit convention (Architecture Map §8's <c>PricingRequest.Quantity</c>
     /// input is resolved against this).</summary>
     public PricingUnit PricingUnit { get; set; } = PricingUnit.PerHour;

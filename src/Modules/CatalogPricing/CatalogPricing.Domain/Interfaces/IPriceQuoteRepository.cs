@@ -12,9 +12,19 @@ public interface IPriceQuoteRepository : IRepository<Entity, Guid>
     /// the tenant (ambient query filter scopes this).</summary>
     Task<bool> QuoteNumberExistsAsync(string quoteNumber, CancellationToken ct = default);
 
-    /// <summary>Quotes still <see cref="PriceQuoteStatus.Active"/> whose <c>ExpiresAtUtc</c> is at or
-    /// before <paramref name="asOfUtc"/> — the input set for a future expiry sweep job, mirroring
-    /// <c>ResourceSchedulingBooking</c>'s own <c>BookingHoldExpiryJob</c> pattern. Not itself invoked
-    /// by any job in this work package (no commands/jobs are built here).</summary>
-    Task<IReadOnlyList<Entity>> GetExpiredActiveQuotesAsync(DateTime asOfUtc, CancellationToken ct = default);
+    /// <summary>Tenant discovery for the quote-expiry sweep. The sweep runs with no ambient tenant,
+    /// so the repository deliberately bypasses its query filter and returns only explicit tenants.</summary>
+    Task<IReadOnlyList<Guid>> GetDistinctTenantIdsWithExpiredActiveQuotesAsync(DateTime asOfUtc, CancellationToken ct = default);
+
+    /// <summary>Expiry candidates for one explicit tenant. The job must advance each candidate with
+    /// <see cref="TryExpireAsync"/> rather than trusting this read against a concurrent bind.</summary>
+    Task<IReadOnlyList<Entity>> GetExpiredActiveQuotesForTenantAsync(Guid tenantId, DateTime asOfUtc, CancellationToken ct = default);
+
+    /// <summary>Active-to-expired compare-and-set. Zero rows means a competing confirmation/bind
+    /// or another job instance already won and must not be overwritten.</summary>
+    Task<int> TryExpireAsync(Guid tenantId, Guid quoteId, DateTime asOfUtc, CancellationToken ct = default);
+
+    /// <summary>Returns the persisted calculation for a client idempotency key within the ambient
+    /// tenant boundary. Historic quotes without a key are never returned.</summary>
+    Task<Entity?> GetByCalculationIdempotencyKeyAsync(string idempotencyKey, CancellationToken ct = default);
 }

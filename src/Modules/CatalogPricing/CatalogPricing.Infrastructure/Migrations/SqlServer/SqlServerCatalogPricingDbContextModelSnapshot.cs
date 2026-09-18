@@ -17,7 +17,7 @@ namespace CatalogPricing.Infrastructure.Migrations.SqlServer
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.2")
+                .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -386,6 +386,10 @@ namespace CatalogPricing.Infrastructure.Migrations.SqlServer
                         .HasColumnType("int")
                         .HasColumnName("Status");
 
+                    b.Property<Guid?>("TaxCategoryId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("TaxCategoryId");
+
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("TenantId");
@@ -394,11 +398,15 @@ namespace CatalogPricing.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("CatalogItemId");
 
+                    b.HasIndex("TaxCategoryId");
+
                     b.HasIndex("TenantId");
 
                     b.HasIndex("TenantId", "CatalogItemId");
 
                     b.HasIndex("TenantId", "Status");
+
+                    b.HasIndex("TenantId", "TaxCategoryId");
 
                     b.ToTable("Offerings");
                 });
@@ -671,6 +679,11 @@ namespace CatalogPricing.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("Id");
 
+                    b.Property<string>("CalculationIdempotencyKey")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)")
+                        .HasColumnName("CalculationIdempotencyKey");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("CreatedAt");
@@ -760,6 +773,10 @@ namespace CatalogPricing.Infrastructure.Migrations.SqlServer
                         .HasColumnType("decimal(18,4)")
                         .HasColumnName("RoundingAdjustment");
 
+                    b.Property<Guid?>("SchedulableResourceId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("SchedulableResourceId");
+
                     b.Property<int>("Status")
                         .HasColumnType("int")
                         .HasColumnName("Status");
@@ -786,11 +803,17 @@ namespace CatalogPricing.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("ExpiresAtUtc", "Status");
 
+                    b.HasIndex("TenantId", "CalculationIdempotencyKey")
+                        .IsUnique()
+                        .HasFilter("[TenantId] IS NOT NULL AND [CalculationIdempotencyKey] IS NOT NULL");
+
                     b.HasIndex("TenantId", "PartyId");
 
                     b.HasIndex("TenantId", "QuoteNumber")
                         .IsUnique()
                         .HasFilter("[TenantId] IS NOT NULL");
+
+                    b.HasIndex("TenantId", "SchedulableResourceId");
 
                     b.ToTable("PriceQuotes");
                 });
@@ -873,6 +896,342 @@ namespace CatalogPricing.Infrastructure.Migrations.SqlServer
                     b.HasIndex("PriceQuoteId", "SortOrder");
 
                     b.ToTable("PriceQuoteLines");
+                });
+
+            modelBuilder.Entity("CatalogPricing.Domain.Entities.PriceQuoteOverride", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("ActorId");
+
+                    b.Property<decimal>("AdjustmentAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)")
+                        .HasColumnName("AdjustmentAmount");
+
+                    b.Property<DateTime>("AppliedAtUtc")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("AppliedAtUtc");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("CreatedAt");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("CreatedBy");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("DeletedAt");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("DeletedBy");
+
+                    b.Property<string>("IdempotencyKey")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)")
+                        .HasColumnName("IdempotencyKey");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsActive");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsDeleted");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("ModifiedAt");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("ModifiedBy");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("Notes");
+
+                    b.Property<decimal>("OriginalGrandTotal")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)")
+                        .HasColumnName("OriginalGrandTotal");
+
+                    b.Property<decimal>("OverriddenGrandTotal")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)")
+                        .HasColumnName("OverriddenGrandTotal");
+
+                    b.Property<Guid>("PriceQuoteId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("PriceQuoteId");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("Reason");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("TenantId");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PriceQuoteId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasFilter("[TenantId] IS NOT NULL");
+
+                    b.HasIndex("TenantId", "PriceQuoteId")
+                        .IsUnique()
+                        .HasFilter("[TenantId] IS NOT NULL");
+
+                    b.ToTable("PriceQuoteOverrides");
+                });
+
+            modelBuilder.Entity("CatalogPricing.Domain.Entities.PriceSnapshot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
+
+                    b.Property<DateTime?>("BoundAtUtc")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("BoundAtUtc");
+
+                    b.Property<Guid?>("BoundByActorId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("BoundByActorId");
+
+                    b.Property<string>("CaptureIdempotencyKey")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)")
+                        .HasColumnName("CaptureIdempotencyKey");
+
+                    b.Property<DateTime>("CapturedAtUtc")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("CapturedAtUtc");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("CreatedAt");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("CreatedBy");
+
+                    b.Property<string>("CurrencyCode")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("nchar(3)")
+                        .HasColumnName("CurrencyCode")
+                        .IsFixedLength();
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("DeletedAt");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("DeletedBy");
+
+                    b.Property<decimal>("DiscountAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)")
+                        .HasColumnName("DiscountAmount");
+
+                    b.Property<decimal>("GrandTotal")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)")
+                        .HasColumnName("GrandTotal");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsActive");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsDeleted");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("ModifiedAt");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("ModifiedBy");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("Notes");
+
+                    b.Property<Guid>("OfferingId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("OfferingId");
+
+                    b.Property<Guid>("PayerPartyId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("PayerPartyId");
+
+                    b.Property<Guid>("PriceQuoteId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("PriceQuoteId");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("int")
+                        .HasColumnName("Quantity");
+
+                    b.Property<DateTime>("RequestedEndUtc")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("RequestedEndUtc");
+
+                    b.Property<DateTime>("RequestedStartUtc")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("RequestedStartUtc");
+
+                    b.Property<Guid>("ReservationId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("ReservationId");
+
+                    b.Property<Guid>("ResourceId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("ResourceId");
+
+                    b.Property<decimal>("RoundingAdjustment")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)")
+                        .HasColumnName("RoundingAdjustment");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int")
+                        .HasColumnName("Status");
+
+                    b.Property<decimal>("SubtotalAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)")
+                        .HasColumnName("SubtotalAmount");
+
+                    b.Property<decimal>("TaxAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)")
+                        .HasColumnName("TaxAmount");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("TenantId");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PriceQuoteId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "CaptureIdempotencyKey")
+                        .IsUnique()
+                        .HasFilter("[TenantId] IS NOT NULL");
+
+                    b.HasIndex("TenantId", "ResourceId");
+
+                    b.HasIndex("TenantId", "ReservationId", "Status");
+
+                    b.ToTable("PriceSnapshots");
+                });
+
+            modelBuilder.Entity("CatalogPricing.Domain.Entities.PriceSnapshotLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)")
+                        .HasColumnName("Amount");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("CreatedAt");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("CreatedBy");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("DeletedAt");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("DeletedBy");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("Description");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsActive");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsDeleted");
+
+                    b.Property<int>("LineType")
+                        .HasColumnType("int")
+                        .HasColumnName("LineType");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("ModifiedAt");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("ModifiedBy");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("Notes");
+
+                    b.Property<Guid>("PriceSnapshotId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("PriceSnapshotId");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int")
+                        .HasColumnName("SortOrder");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("TenantId");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("PriceSnapshotId", "SortOrder")
+                        .IsUnique();
+
+                    b.ToTable("PriceSnapshotLines");
                 });
 
             modelBuilder.Entity("CatalogPricing.Domain.Entities.PricingRule", b =>
@@ -1240,6 +1599,11 @@ namespace CatalogPricing.Infrastructure.Migrations.SqlServer
                         .HasForeignKey("CatalogItemId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("CatalogPricing.Domain.Entities.TaxCategory", null)
+                        .WithMany()
+                        .HasForeignKey("TaxCategoryId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("CatalogPricing.Domain.Entities.PriceBookVersion", b =>
@@ -1281,6 +1645,33 @@ namespace CatalogPricing.Infrastructure.Migrations.SqlServer
                         .WithMany()
                         .HasForeignKey("PriceQuoteId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CatalogPricing.Domain.Entities.PriceQuoteOverride", b =>
+                {
+                    b.HasOne("CatalogPricing.Domain.Entities.PriceQuote", null)
+                        .WithMany()
+                        .HasForeignKey("PriceQuoteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CatalogPricing.Domain.Entities.PriceSnapshot", b =>
+                {
+                    b.HasOne("CatalogPricing.Domain.Entities.PriceQuote", null)
+                        .WithMany()
+                        .HasForeignKey("PriceQuoteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CatalogPricing.Domain.Entities.PriceSnapshotLine", b =>
+                {
+                    b.HasOne("CatalogPricing.Domain.Entities.PriceSnapshot", null)
+                        .WithMany()
+                        .HasForeignKey("PriceSnapshotId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

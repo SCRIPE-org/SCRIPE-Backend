@@ -138,6 +138,15 @@ public class ReservationRepository : Repository<Entity, Guid>, IReservationRepos
             .SetProperty(e => e.Status, to), ct);
     }
 
+    public async Task<int> TryBindPriceSnapshotAsync(
+        Guid reservationId, Guid priceSnapshotId, CancellationToken ct = default) =>
+        await DbSet
+            .Where(e => e.Id == reservationId &&
+                        e.Status == ReservationStatus.Held &&
+                        e.PriceSnapshotId == null)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(e => e.PriceSnapshotId, priceSnapshotId), ct);
+
     public async Task<int> TryUpdateConfirmedAllocationAsync(
         Guid reservationId,
         Guid expectedResourceId,
@@ -158,6 +167,31 @@ public class ReservationRepository : Repository<Entity, Guid>, IReservationRepos
                 .SetProperty(e => e.ResourceId, targetResourceId)
                 .SetProperty(e => e.RequestedStartUtc, targetStartUtc)
                 .SetProperty(e => e.RequestedEndUtc, targetEndUtc), ct);
+
+    public async Task<int> TryUpdateConfirmedAllocationAndPriceSnapshotAsync(
+        Guid reservationId,
+        Guid expectedResourceId,
+        DateTime expectedStartUtc,
+        DateTime expectedEndUtc,
+        Guid expectedPriceSnapshotId,
+        Guid targetResourceId,
+        DateTime targetStartUtc,
+        DateTime targetEndUtc,
+        Guid targetPriceSnapshotId,
+        CancellationToken ct = default) =>
+        await DbSet
+            .Where(e =>
+                e.Id == reservationId &&
+                e.Status == ReservationStatus.Confirmed &&
+                e.ResourceId == expectedResourceId &&
+                e.RequestedStartUtc == expectedStartUtc &&
+                e.RequestedEndUtc == expectedEndUtc &&
+                e.PriceSnapshotId == expectedPriceSnapshotId)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(e => e.ResourceId, targetResourceId)
+                .SetProperty(e => e.RequestedStartUtc, targetStartUtc)
+                .SetProperty(e => e.RequestedEndUtc, targetEndUtc)
+                .SetProperty(e => e.PriceSnapshotId, targetPriceSnapshotId), ct);
 
     public async Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(
         int page, int pageSize, Guid? resourceId = null, CancellationToken ct = default)

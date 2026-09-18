@@ -16,12 +16,18 @@ public class PriceQuoteConfiguration : IEntityTypeConfiguration<PriceQuote>
         // Architecture Map §13.1 / Test-Security-Migration Matrix §5.4: PriceQuote unique
         // (TenantId, QuoteNumber).
         builder.HasIndex(e => new { e.TenantId, e.QuoteNumber }).IsUnique();
+        builder.Property(e => e.CalculationIdempotencyKey).HasMaxLength(120);
+        builder.HasIndex(e => new { e.TenantId, e.CalculationIdempotencyKey }).IsUnique();
 
         builder.Property(e => e.OfferingId).IsRequired();
         builder.HasOne<Offering>()
             .WithMany()
             .HasForeignKey(e => e.OfferingId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        // Cross-module RSB id — indexed, never FK'd.
+        builder.Property(e => e.SchedulableResourceId);
+        builder.HasIndex(e => new { e.TenantId, e.SchedulableResourceId });
 
         // Cross-module id (PartyKernel PartyId) — indexed, never FK'd (AGENTS.md §6.1).
         builder.Property(e => e.PartyId).IsRequired();

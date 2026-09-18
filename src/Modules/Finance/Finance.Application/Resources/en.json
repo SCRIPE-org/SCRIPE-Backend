@@ -1,0 +1,56 @@
+{
+  "validation": {
+    "required": "{field} is required",
+    "maxLength": "{field} must not exceed {max} characters",
+    "minLength": "{field} must be at least {min} characters"
+  },
+  "entity": {
+    "notFound": "{entity} not found",
+    "alreadyExists": "{entity} already exists",
+    "createSuccess": "{entity} created successfully",
+    "updateSuccess": "{entity} updated successfully",
+    "deleteSuccess": "{entity} deleted successfully"
+  },
+  "finance": {
+    "tenantRequired": "A tenant context is required.",
+    "permissionDenied": "You do not have permission for this finance operation.",
+    "actorRequired": "An authenticated actor is required to record a payment.",
+    "invalidId": "One or more supplied identifiers are invalid.",
+    "recordNotFound": "Finance record not found.",
+    "partyNotFound": "Customer or payer not found.",
+    "resourceProfileRequired": "A facility resource profile is required for a resource-linked finance record.",
+    "currencyInvalid": "Currency must be a three-letter ISO code.",
+    "idempotencyKeyInvalid": "A non-empty idempotency key of at most 120 characters is required.",
+    "invoiceLinesRequired": "At least one invoice line is required.",
+    "invoiceLinesLimit": "An invoice may contain at most 100 lines.",
+    "lineDescriptionRequired": "Each invoice line needs a description.",
+    "invoiceLineInvalid": "Invoice line quantity and amounts are invalid.",
+    "discountExceedsLine": "A line discount cannot exceed its gross amount.",
+    "sourceReferenceInvalid": "The source or source reference exceeds its allowed length.",
+    "snapshotMismatch": "The confirmed commercial snapshot does not match this receivable.",
+    "invoiceNumberConflict": "Could not allocate a unique invoice number. Please retry.",
+    "paymentAmountPositive": "Payment amount must be greater than zero.",
+    "paymentMethodInvalid": "Payment method is invalid.",
+    "textTooLong": "One or more optional text fields are too long.",
+    "paymentIdempotencyConflict": "The payment could not be recorded. Please retry with the same idempotency key.",
+    "allocationAmountPositive": "Allocation amount must be greater than zero.",
+    "voidedRecordCannotAllocate": "A voided payment or invoice cannot be allocated.",
+    "currencyMismatch": "Payment and invoice currencies must match.",
+    "payerMismatch": "Payment and invoice payer must match.",
+    "reservationMismatch": "Payment and invoice reservation references must match.",
+    "resourceProfileMismatch": "Payment and invoice operational resource profiles must match.",
+    "allocationExceedsBalance": "Allocation exceeds the available payment or outstanding invoice balance.",
+    "allocationStale": "Another allocation changed this payment or invoice. Refresh and retry.",
+    "allocationConflict": "The allocation could not be completed because the balances changed. Refresh and retry."
+    ,"receiptIdempotencyConflict": "This receipt idempotency key belongs to a different payment or could not be completed."
+    ,"voidedRecordCannotReceipt": "A voided payment cannot receive a receipt."
+    ,"refundAmountPositive": "Refund amount must be greater than zero."
+    ,"refundDetailsInvalid": "A refund requires a reason and valid text lengths."
+    ,"voidedRecordCannotRefund": "A voided payment or invoice cannot be refunded."
+    ,"refundRelationshipMismatch": "Payment and invoice are not eligible for a refund together."
+    ,"refundExceedsCollectedAmount": "Refund exceeds the collected amount allocated from this payment to this invoice."
+    ,"refundIdempotencyConflict": "This refund idempotency key belongs to a different refund or amount."
+    ,"refundStale": "Another operation changed this payment or invoice. Refresh and retry."
+    ,"refundConflict": "The refund could not be completed because settlement balances changed. Refresh and retry."
+  }
+}

@@ -141,7 +141,7 @@ public class ReservationsController : ControllerBase
           [FromBody] ConfirmReservationRequest request,
           CancellationToken ct = default)
     {
-        var command = new ConfirmReservationCommand(id, request.IdempotencyKey);
+        var command = new ConfirmReservationCommand(id, request.IdempotencyKey, request.PriceQuoteId);
 
         var result = await _mediator.Send(command, ct);
 
@@ -236,7 +236,7 @@ public class ReservationsController : ControllerBase
         CancellationToken ct = default)
     {
         var result = await _mediator.Send(new RescheduleReservationCommand(
-            id, request.ResourceId, request.RequestedStartUtc, request.RequestedEndUtc, request.IdempotencyKey), ct);
+            id, request.ResourceId, request.RequestedStartUtc, request.RequestedEndUtc, request.IdempotencyKey, request.PriceQuoteId), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -248,7 +248,7 @@ public class ReservationsController : ControllerBase
         CancellationToken ct = default)
     {
         var result = await _mediator.Send(new ChangeReservationResourceCommand(
-            id, request.TargetResourceId, request.RequestedStartUtc, request.RequestedEndUtc, request.IdempotencyKey), ct);
+            id, request.TargetResourceId, request.RequestedStartUtc, request.RequestedEndUtc, request.IdempotencyKey, request.PriceQuoteId), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }

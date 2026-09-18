@@ -10,5 +10,33 @@
     "createSuccess": "{entity} created successfully",
     "updateSuccess": "{entity} updated successfully",
     "deleteSuccess": "{entity} deleted successfully"
+  },
+  "pricing": {
+    "snapshotInputInvalid": "The price snapshot request is invalid.",
+    "snapshotIdempotencyConflict": "This snapshot idempotency key is already associated with different commercial facts.",
+    "quoteUnavailableForSnapshot": "The quote is no longer active or has expired.",
+    "quoteDoesNotMatchReservation": "The quote does not match the reservation commercial facts.",
+    "quoteLinesRequired": "A quote must contain at least one priced line before it can be captured.",
+    "snapshotNotFound": "Price snapshot not found.",
+    "snapshotCannotBind": "This price snapshot cannot be bound to the reservation.",
+    "tenantRequired": "A tenant context is required.",
+    "permissionDenied": "You do not have permission to calculate a price quote.",
+    "idempotencyKeyInvalid": "A non-empty idempotency key of at most 120 characters is required.",
+    "quoteInputInvalid": "The quote inputs must contain valid identifiers, UTC times, quantity, and a future explicit expiry.",
+    "currencyInvalid": "Currency must be a three-letter ISO code.",
+    "offeringNotFound": "The published rental offering or resource was not found.",
+    "partyNotFound": "The pricing party was not found.",
+    "rentalDurationInvalid": "The requested interval does not meet the rental duration rules.",
+    "conditionalRulesUnsupported": "This offering has conditional pricing rules that the current deterministic calculator cannot evaluate.",
+    "noApplicablePrice": "No active price applies to this quote.",
+    "taxUnavailable": "The configured tax category is unavailable for this quote.",
+    "quoteIdempotencyConflict": "The quote could not be saved. Retry with the same idempotency key.",
+    "quoteIdempotencyMismatch": "This idempotency key was already used for different quote facts.",
+    "overridePermissionDenied": "You do not have permission to override a price quote.",
+    "overrideActorRequired": "A signed-in operator is required to override a price quote.",
+    "overrideInputInvalid": "A non-zero adjustment, a reason of at most 500 characters, and a valid idempotency key are required.",
+    "overrideIdempotencyMismatch": "This override idempotency key was already used with different facts.",
+    "quoteAlreadyOverridden": "This quote already has a manual override.",
+    "overrideWouldMakeTotalNegative": "This adjustment would make the quote total negative."
   }
 }

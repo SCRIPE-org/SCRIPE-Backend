@@ -17,7 +17,7 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.2")
+                .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -386,6 +386,10 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("STATUS");
 
+                    b.Property<Guid?>("TaxCategoryId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TAX_CATEGORY_ID");
+
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("TENANT_ID");
@@ -394,11 +398,15 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("CatalogItemId");
 
+                    b.HasIndex("TaxCategoryId");
+
                     b.HasIndex("TenantId");
 
                     b.HasIndex("TenantId", "CatalogItemId");
 
                     b.HasIndex("TenantId", "Status");
+
+                    b.HasIndex("TenantId", "TaxCategoryId");
 
                     b.ToTable("OFFERINGS");
                 });
@@ -671,6 +679,11 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("ID");
 
+                    b.Property<string>("CalculationIdempotencyKey")
+                        .HasMaxLength(120)
+                        .HasColumnType("VARCHAR2(120)")
+                        .HasColumnName("CALCULATION_IDEMPOTENCY_KEY");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("CREATED_AT");
@@ -760,6 +773,10 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
                         .HasColumnType("DECIMAL(18,4)")
                         .HasColumnName("ROUNDING_ADJUSTMENT");
 
+                    b.Property<Guid?>("SchedulableResourceId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("SCHEDULABLE_RESOURCE_ID");
+
                     b.Property<int>("Status")
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("STATUS");
@@ -786,11 +803,17 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("ExpiresAtUtc", "Status");
 
+                    b.HasIndex("TenantId", "CalculationIdempotencyKey")
+                        .IsUnique()
+                        .HasFilter("\"TENANT_ID\" IS NOT NULL AND \"CALCULATION_IDEMPOTENCY_KEY\" IS NOT NULL");
+
                     b.HasIndex("TenantId", "PartyId");
 
                     b.HasIndex("TenantId", "QuoteNumber")
                         .IsUnique()
                         .HasFilter("\"TENANT_ID\" IS NOT NULL");
+
+                    b.HasIndex("TenantId", "SchedulableResourceId");
 
                     b.ToTable("PRICE_QUOTES");
                 });
@@ -873,6 +896,342 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
                     b.HasIndex("PriceQuoteId", "SortOrder");
 
                     b.ToTable("PRICE_QUOTE_LINES");
+                });
+
+            modelBuilder.Entity("CatalogPricing.Domain.Entities.PriceQuoteOverride", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ACTOR_ID");
+
+                    b.Property<decimal>("AdjustmentAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("DECIMAL(18,4)")
+                        .HasColumnName("ADJUSTMENT_AMOUNT");
+
+                    b.Property<DateTime>("AppliedAtUtc")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("APPLIED_AT_UTC");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<string>("IdempotencyKey")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("VARCHAR2(120)")
+                        .HasColumnName("IDEMPOTENCY_KEY");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<decimal>("OriginalGrandTotal")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("DECIMAL(18,4)")
+                        .HasColumnName("ORIGINAL_GRAND_TOTAL");
+
+                    b.Property<decimal>("OverriddenGrandTotal")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("DECIMAL(18,4)")
+                        .HasColumnName("OVERRIDDEN_GRAND_TOTAL");
+
+                    b.Property<Guid>("PriceQuoteId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("PRICE_QUOTE_ID");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("REASON");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PriceQuoteId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasFilter("\"TENANT_ID\" IS NOT NULL");
+
+                    b.HasIndex("TenantId", "PriceQuoteId")
+                        .IsUnique()
+                        .HasFilter("\"TENANT_ID\" IS NOT NULL");
+
+                    b.ToTable("PRICE_QUOTE_OVERRIDES");
+                });
+
+            modelBuilder.Entity("CatalogPricing.Domain.Entities.PriceSnapshot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<DateTime?>("BoundAtUtc")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("BOUND_AT_UTC");
+
+                    b.Property<Guid?>("BoundByActorId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("BOUND_BY_ACTOR_ID");
+
+                    b.Property<string>("CaptureIdempotencyKey")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("VARCHAR2(120)")
+                        .HasColumnName("CAPTURE_IDEMPOTENCY_KEY");
+
+                    b.Property<DateTime>("CapturedAtUtc")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CAPTURED_AT_UTC");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<string>("CurrencyCode")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("VARCHAR2(3)")
+                        .HasColumnName("CURRENCY_CODE")
+                        .IsFixedLength();
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<decimal>("DiscountAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("DECIMAL(18,4)")
+                        .HasColumnName("DISCOUNT_AMOUNT");
+
+                    b.Property<decimal>("GrandTotal")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("DECIMAL(18,4)")
+                        .HasColumnName("GRAND_TOTAL");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<Guid>("OfferingId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("OFFERING_ID");
+
+                    b.Property<Guid>("PayerPartyId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("PAYER_PARTY_ID");
+
+                    b.Property<Guid>("PriceQuoteId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("PRICE_QUOTE_ID");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("QUANTITY");
+
+                    b.Property<DateTime>("RequestedEndUtc")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("REQUESTED_END_UTC");
+
+                    b.Property<DateTime>("RequestedStartUtc")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("REQUESTED_START_UTC");
+
+                    b.Property<Guid>("ReservationId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("RESERVATION_ID");
+
+                    b.Property<Guid>("ResourceId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("RESOURCE_ID");
+
+                    b.Property<decimal>("RoundingAdjustment")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("DECIMAL(18,4)")
+                        .HasColumnName("ROUNDING_ADJUSTMENT");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("STATUS");
+
+                    b.Property<decimal>("SubtotalAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("DECIMAL(18,4)")
+                        .HasColumnName("SUBTOTAL_AMOUNT");
+
+                    b.Property<decimal>("TaxAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("DECIMAL(18,4)")
+                        .HasColumnName("TAX_AMOUNT");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PriceQuoteId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "CaptureIdempotencyKey")
+                        .IsUnique()
+                        .HasFilter("\"TENANT_ID\" IS NOT NULL");
+
+                    b.HasIndex("TenantId", "ResourceId");
+
+                    b.HasIndex("TenantId", "ReservationId", "Status");
+
+                    b.ToTable("PRICE_SNAPSHOTS");
+                });
+
+            modelBuilder.Entity("CatalogPricing.Domain.Entities.PriceSnapshotLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("DECIMAL(18,4)")
+                        .HasColumnName("AMOUNT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("DESCRIPTION");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<int>("LineType")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("LINE_TYPE");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<Guid>("PriceSnapshotId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("PRICE_SNAPSHOT_ID");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("SORT_ORDER");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("PriceSnapshotId", "SortOrder")
+                        .IsUnique();
+
+                    b.ToTable("PRICE_SNAPSHOT_LINES");
                 });
 
             modelBuilder.Entity("CatalogPricing.Domain.Entities.PricingRule", b =>
@@ -1240,6 +1599,11 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
                         .HasForeignKey("CatalogItemId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("CatalogPricing.Domain.Entities.TaxCategory", null)
+                        .WithMany()
+                        .HasForeignKey("TaxCategoryId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("CatalogPricing.Domain.Entities.PriceBookVersion", b =>
@@ -1281,6 +1645,33 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
                         .WithMany()
                         .HasForeignKey("PriceQuoteId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CatalogPricing.Domain.Entities.PriceQuoteOverride", b =>
+                {
+                    b.HasOne("CatalogPricing.Domain.Entities.PriceQuote", null)
+                        .WithMany()
+                        .HasForeignKey("PriceQuoteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CatalogPricing.Domain.Entities.PriceSnapshot", b =>
+                {
+                    b.HasOne("CatalogPricing.Domain.Entities.PriceQuote", null)
+                        .WithMany()
+                        .HasForeignKey("PriceQuoteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CatalogPricing.Domain.Entities.PriceSnapshotLine", b =>
+                {
+                    b.HasOne("CatalogPricing.Domain.Entities.PriceSnapshot", null)
+                        .WithMany()
+                        .HasForeignKey("PriceSnapshotId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

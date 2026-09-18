@@ -21,6 +21,7 @@ using Analytics.Infrastructure;
 using FacilityOperations.Infrastructure;
 using ResourceSchedulingBooking.Infrastructure;
 using CatalogPricing.Infrastructure;
+using Finance.Infrastructure;
 
 namespace API.Extensions;
 

@@ -1,0 +1,29 @@
+using System.Reflection;
+using AstraFlow.Mapper;
+using Microsoft.Extensions.DependencyInjection;
+using Core.Application.Abstractions;
+using Finance.Application.Authorization;
+
+namespace Finance.Application;
+
+/// <summary>
+/// Finance Application layer DI registration
+/// </summary>
+public static class DependencyInjection
+{
+    /// <summary>
+    /// Add Finance Application services.
+    /// </summary>
+    public static IServiceCollection AddFinanceApplication(
+        this IServiceCollection services)
+    {
+        services.AddScoped<FinanceOperationalScopeGuard>();
+
+        return services;
+    }
+
+    /// <summary>
+    /// Get assembly for SCRIPE mediator registration
+    /// </summary>
+    public static Assembly GetAssembly() => typeof(DependencyInjection).Assembly;
+}

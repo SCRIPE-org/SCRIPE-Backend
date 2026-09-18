@@ -66,6 +66,7 @@ services:
       - ServiceDiscovery__Services__FacilityOperations=http://facility-operations:8080
       - ServiceDiscovery__Services__ResourceSchedulingBooking=http://resource-scheduling-booking:8080
       - ServiceDiscovery__Services__CatalogPricing=http://catalog-pricing:8080
+      - ServiceDiscovery__Services__Finance=http://finance:8080
       # Observability: send telemetry to Aspire Dashboard
       - Observability__OtlpEndpoint=http://aspire-dashboard:18889
     depends_on:
@@ -458,6 +459,28 @@ services:
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
       - Database__Modules__CatalogPricing__ConnectionString=Server=host.docker.internal\SEIF;Database=CatalogPricing;User Id=sa;Password=15987412;TrustServerCertificate=True;
+    depends_on:
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - scripe-network
+
+
+ # ── Finance Module -- Port 5020 (uses SQL Server) ──
+  finance:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "5020:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - MODULE_NAME=Finance
+      - Cache__RedisConnectionString=redis:6379
+      - EventBus__RabbitMqHost=rabbitmq
+      - Database__Modules__Finance__ConnectionString=Server=host.docker.internal\SEIF;Database=Finance;User Id=sa;Password=15987412;TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started

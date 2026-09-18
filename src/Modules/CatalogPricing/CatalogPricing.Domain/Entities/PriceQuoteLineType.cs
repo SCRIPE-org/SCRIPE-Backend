@@ -26,4 +26,7 @@ public enum PriceQuoteLineType
 
     /// <summary>An add-on or supplementary fee (Architecture Map §8's <c>AddOnAmounts</c>).</summary>
     Fee = 4,
+
+    /// <summary>Explicit, auditable operator adjustment. It never replaces calculated lines.</summary>
+    ManualAdjustment = 5,
 }

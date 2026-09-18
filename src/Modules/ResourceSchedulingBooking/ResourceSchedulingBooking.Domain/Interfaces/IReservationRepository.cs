@@ -101,6 +101,15 @@ public interface IReservationRepository : IRepository<Entity, Guid>
         Guid reservationId, ReservationStatus from, ReservationStatus to, CancellationToken ct = default);
 
     /// <summary>
+    /// Binds the opaque CatalogPricing snapshot id exactly once while the reservation remains
+    /// Held. This is deliberately a separate guarded persistence primitive: a normal tracked
+    /// assignment would allow a racing confirmation or stale request to overwrite a snapshot
+    /// after the commercial fact has become immutable.
+    /// </summary>
+    Task<int> TryBindPriceSnapshotAsync(
+        Guid reservationId, Guid priceSnapshotId, CancellationToken ct = default);
+
+    /// <summary>
     /// T14/T15's guarded, status-preserving allocation mutation. The expected source allocation is
     /// part of the SQL predicate, so two concurrent moves of a Confirmed reservation cannot both
     /// succeed merely because its status stays Confirmed.
@@ -113,6 +122,23 @@ public interface IReservationRepository : IRepository<Entity, Guid>
         Guid targetResourceId,
         DateTime targetStartUtc,
         DateTime targetEndUtc,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// T14/T15's commercial companion to the allocation CAS. It atomically changes the current
+    /// opaque snapshot reference only while the expected allocation and prior snapshot still win,
+    /// preventing a stale commercial change from overwriting a concurrent move.
+    /// </summary>
+    Task<int> TryUpdateConfirmedAllocationAndPriceSnapshotAsync(
+        Guid reservationId,
+        Guid expectedResourceId,
+        DateTime expectedStartUtc,
+        DateTime expectedEndUtc,
+        Guid expectedPriceSnapshotId,
+        Guid targetResourceId,
+        DateTime targetStartUtc,
+        DateTime targetEndUtc,
+        Guid targetPriceSnapshotId,
         CancellationToken ct = default);
 
     /// <summary>Paged reservations, optionally scoped to one resource (the natural filter — a reservation always books exactly one resource).</summary>

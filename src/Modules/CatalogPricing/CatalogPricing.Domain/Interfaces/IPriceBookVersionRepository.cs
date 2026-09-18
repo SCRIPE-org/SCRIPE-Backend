@@ -20,4 +20,8 @@ public interface IPriceBookVersionRepository : IRepository<Entity, Guid>
     /// contains <paramref name="asOfUtc"/>, or null when none is effective. A future Application
     /// handler maps this into a <c>CandidatePriceBook</c> for the pricing engine.</summary>
     Task<Entity?> GetEffectiveVersionAsync(Guid priceBookId, DateTime asOfUtc, CancellationToken ct = default);
+
+    /// <summary>Reads a prior explicit resource-price configuration replay key in the ambient
+    /// tenant. This is not a general-purpose version lookup.</summary>
+    Task<Entity?> GetByConfigurationIdempotencyKeyAsync(string idempotencyKey, CancellationToken ct = default);
 }

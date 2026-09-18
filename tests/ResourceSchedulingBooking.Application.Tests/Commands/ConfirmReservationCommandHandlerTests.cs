@@ -1,6 +1,7 @@
 ﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Domain.Events;
 using Microsoft.Extensions.Logging;
 using NSubstitute.ExceptionExtensions;
 using ResourceSchedulingBooking.Application.Abstractions;
@@ -37,6 +38,7 @@ public sealed class ConfirmReservationCommandHandlerTests
     private readonly ICapacityLedgerEntryRepository _ledgerRepository = Substitute.For<ICapacityLedgerEntryRepository>();
     private readonly ISchedulableResourceRepository _resourceRepository = Substitute.For<ISchedulableResourceRepository>();
     private readonly IQuotaCounterService _quotaCounterService = Substitute.For<IQuotaCounterService>();
+    private readonly IPriceSnapshotCaptureService _priceSnapshots = Substitute.For<IPriceSnapshotCaptureService>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IResourceSchedulingBookingUnitOfWork _unitOfWork = Substitute.For<IResourceSchedulingBookingUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
@@ -61,13 +63,20 @@ public sealed class ConfirmReservationCommandHandlerTests
             .Returns((BookingIdempotencyRecord?)null);
 
         _idEncryption.TryDecrypt("encrypted-reservation-id").Returns(_reservationId);
+        _idEncryption.TryDecrypt("encrypted-quote-id").Returns(Guid.NewGuid());
         _idEncryption.Encrypt(_reservationId).Returns("encrypted-reservation-id");
         _idEncryption.Encrypt(_holdId).Returns("encrypted-hold-id");
 
         _reservationRepository.GetByIdAsync(_reservationId, Arg.Any<CancellationToken>())
             .Returns(_ => HeldReservation());
         _resourceRepository.GetByIdAsync(_resourceId, Arg.Any<CancellationToken>())
-            .Returns(new SchedulableResource { Id = _resourceId, TenantId = _tenantId, Name = "Court 1" });
+            .Returns(new SchedulableResource
+            {
+                Id = _resourceId,
+                TenantId = _tenantId,
+                FacilityResourceProfileId = Guid.NewGuid(),
+                Name = "Court 1",
+            });
 
         _bookingHoldRepository.GetActiveByReservationIdAsync(_reservationId, Arg.Any<CancellationToken>())
             .Returns(ActiveHold());
@@ -84,7 +93,7 @@ public sealed class ConfirmReservationCommandHandlerTests
         _handler = new ConfirmReservationCommandHandler(
             _reservationRepository, _bookingHoldRepository, _idempotencyRepository, _historyRepository,
             _ledgerRepository, _quotaCounterService, _idEncryption, _unitOfWork, _l, _currentUser, _clock, _logger,
-            _resourceRepository, VenueOperationalScopeGuardTestDouble.Allow());
+            _resourceRepository, VenueOperationalScopeGuardTestDouble.Allow(), _priceSnapshots);
     }
 
     private Reservation HeldReservation(ReservationStatus status = ReservationStatus.Held)
@@ -95,6 +104,9 @@ public sealed class ConfirmReservationCommandHandlerTests
             TenantId = _tenantId,
             ResourceId = _resourceId,
             ReservationNumber = "RES-20260301-ABC123",
+            PayerPartyId = Guid.NewGuid(),
+            RequestedStartUtc = NowUtc.AddDays(1),
+            RequestedEndUtc = NowUtc.AddDays(1).AddHours(1),
             Quantity = 1,
         };
 
@@ -142,6 +154,30 @@ public sealed class ConfirmReservationCommandHandlerTests
         await _reservationRepository.Received(1).TryTransitionStatusAsync(
             _reservationId, ReservationStatus.Held, ReservationStatus.Confirmed, Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).CommitTransactionAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_WithPriceQuote_CapturesAndBindsSnapshotBeforeLifecycleTransition()
+    {
+        var snapshotId = Guid.NewGuid();
+        var reservation = HeldReservation();
+        _reservationRepository.GetByIdAsync(_reservationId, Arg.Any<CancellationToken>()).Returns(reservation);
+        _priceSnapshots.CapturePendingAsync(Arg.Any<PriceSnapshotCaptureRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new PriceSnapshotCaptureResult(snapshotId, WasIdempotentReplay: false));
+        _reservationRepository.TryBindPriceSnapshotAsync(_reservationId, snapshotId, Arg.Any<CancellationToken>())
+            .Returns(1);
+
+        var result = await _handler.Handle(
+            new ConfirmReservationCommand("encrypted-reservation-id", IdemKey, "encrypted-quote-id"),
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        await _reservationRepository.Received(1).TryBindPriceSnapshotAsync(
+            _reservationId, snapshotId, Arg.Any<CancellationToken>());
+        await _priceSnapshots.Received(1).MarkBoundAsync(
+            _tenantId, snapshotId, _reservationId, Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
+        reservation.DomainEvents.Should().ContainSingle()
+            .Which.Should().BeOfType<ReservationCommercialSnapshotBoundEvent>();
     }
 
     [Fact]

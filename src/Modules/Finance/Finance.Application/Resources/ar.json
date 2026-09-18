@@ -1,0 +1,56 @@
+{
+  "validation": {
+    "required": "{field} مطلوب",
+    "maxLength": "{field} يجب ألا يتجاوز {max} حرف",
+    "minLength": "{field} يجب أن يكون على الأقل {min} حرف"
+  },
+  "entity": {
+    "notFound": "{entity} غير موجود",
+    "alreadyExists": "{entity} موجود بالفعل",
+    "createSuccess": "تم إنشاء {entity} بنجاح",
+    "updateSuccess": "تم تحديث {entity} بنجاح",
+    "deleteSuccess": "تم حذف {entity} بنجاح"
+  },
+  "finance": {
+    "tenantRequired": "يلزم تحديد سياق المستأجر.",
+    "permissionDenied": "ليس لديك صلاحية لتنفيذ هذه العملية المالية.",
+    "actorRequired": "يلزم وجود مستخدم مصادق عليه لتسجيل الدفعة.",
+    "invalidId": "واحد أو أكثر من المعرّفات المرسلة غير صالح.",
+    "recordNotFound": "السجل المالي غير موجود.",
+    "partyNotFound": "العميل أو الدافع غير موجود.",
+    "resourceProfileRequired": "يلزم ملف مورد منشأة للسجل المالي المرتبط بمورد.",
+    "currencyInvalid": "يجب أن تكون العملة رمز ISO مكوّناً من ثلاثة أحرف.",
+    "idempotencyKeyInvalid": "يلزم مفتاح تكرار غير فارغ لا يتجاوز 120 حرفاً.",
+    "invoiceLinesRequired": "يلزم إدخال بند فاتورة واحد على الأقل.",
+    "invoiceLinesLimit": "لا يمكن أن تحتوي الفاتورة على أكثر من 100 بند.",
+    "lineDescriptionRequired": "يحتاج كل بند فاتورة إلى وصف.",
+    "invoiceLineInvalid": "كمية أو مبالغ بند الفاتورة غير صالحة.",
+    "discountExceedsLine": "لا يمكن أن يتجاوز خصم البند قيمته الإجمالية.",
+    "sourceReferenceInvalid": "يتجاوز المصدر أو مرجع المصدر الطول المسموح به.",
+    "snapshotMismatch": "لقطة الالتزام التجاري المؤكدة لا تطابق هذا المستحق.",
+    "invoiceNumberConflict": "تعذر إنشاء رقم فاتورة فريد. يرجى إعادة المحاولة.",
+    "paymentAmountPositive": "يجب أن يكون مبلغ الدفعة أكبر من صفر.",
+    "paymentMethodInvalid": "طريقة الدفع غير صالحة.",
+    "textTooLong": "حقل نصي اختياري واحد أو أكثر طويل جداً.",
+    "paymentIdempotencyConflict": "تعذر تسجيل الدفعة. يرجى إعادة المحاولة باستخدام مفتاح التكرار نفسه.",
+    "allocationAmountPositive": "يجب أن يكون مبلغ التخصيص أكبر من صفر.",
+    "voidedRecordCannotAllocate": "لا يمكن تخصيص دفعة أو فاتورة ملغاة.",
+    "currencyMismatch": "يجب أن تتطابق عملة الدفعة والفاتورة.",
+    "payerMismatch": "يجب أن يتطابق دافع الدفعة والفاتورة.",
+    "reservationMismatch": "يجب أن تتطابق مراجع حجز الدفعة والفاتورة.",
+    "resourceProfileMismatch": "يجب أن تتطابق ملفات المورد التشغيلية للدفعة والفاتورة.",
+    "allocationExceedsBalance": "يتجاوز التخصيص رصيد الدفعة المتاح أو الرصيد المستحق في الفاتورة.",
+    "allocationStale": "غيّر تخصيص آخر هذه الدفعة أو الفاتورة. حدّث الصفحة وأعد المحاولة.",
+    "allocationConflict": "تعذر إكمال التخصيص لأن الأرصدة تغيرت. حدّث الصفحة وأعد المحاولة."
+    ,"receiptIdempotencyConflict": "مفتاح تكرار الإيصال هذا مرتبط بدفعة أخرى أو تعذر إكماله."
+    ,"voidedRecordCannotReceipt": "لا يمكن إصدار إيصال لدفعة ملغاة."
+    ,"refundAmountPositive": "يجب أن يكون مبلغ الاسترداد أكبر من صفر."
+    ,"refundDetailsInvalid": "يتطلب الاسترداد سبباً وأطوال نصوص صالحة."
+    ,"voidedRecordCannotRefund": "لا يمكن استرداد دفعة أو فاتورة ملغاة."
+    ,"refundRelationshipMismatch": "الدفعة والفاتورة غير مؤهلتين للاسترداد معاً."
+    ,"refundExceedsCollectedAmount": "يتجاوز الاسترداد المبلغ المحصل والمخصص من هذه الدفعة لهذه الفاتورة."
+    ,"refundIdempotencyConflict": "مفتاح تكرار الاسترداد هذا مرتبط باسترداد أو مبلغ مختلف."
+    ,"refundStale": "غيّرت عملية أخرى هذه الدفعة أو الفاتورة. حدّث الصفحة وأعد المحاولة."
+    ,"refundConflict": "تعذر إكمال الاسترداد لأن أرصدة التسوية تغيرت. حدّث الصفحة وأعد المحاولة."
+  }
+}

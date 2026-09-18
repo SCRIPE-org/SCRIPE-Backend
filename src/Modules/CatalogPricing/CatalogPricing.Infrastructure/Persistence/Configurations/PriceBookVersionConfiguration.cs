@@ -30,5 +30,7 @@ public class PriceBookVersionConfiguration : IEntityTypeConfiguration<PriceBookV
         builder.HasIndex(e => new { e.PriceBookId, e.Status, e.EffectiveFromUtc, e.EffectiveToUtc });
 
         builder.Property(e => e.PublishedAtUtc).IsRequired(false);
+        builder.Property(e => e.ConfigurationIdempotencyKey).HasMaxLength(120);
+        builder.HasIndex(e => new { e.TenantId, e.ConfigurationIdempotencyKey }).IsUnique();
     }
 }

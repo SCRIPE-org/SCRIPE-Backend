@@ -63,7 +63,7 @@ public class PriceQuoteRepositoryTests
     }
 
     [Fact]
-    public async Task GetExpiredActiveQuotesAsync_ValidationPath_OnlyReturnsActiveAndPastExpiry()
+    public async Task ExpiryDiscoveryAndTenantCandidates_OnlyReturnActivePastExpiryRows()
     {
         await using var context = CatalogPricingTestDbContextFactory.Create(TenantId);
         var repo = new PriceQuoteRepository(context);
@@ -78,8 +78,10 @@ public class PriceQuoteRepositoryTests
         await repo.AddAsync(stillActive);
         await context.SaveChangesAsync();
 
-        var results = await repo.GetExpiredActiveQuotesAsync(now);
+        var tenantIds = await repo.GetDistinctTenantIdsWithExpiredActiveQuotesAsync(now);
+        var results = await repo.GetExpiredActiveQuotesForTenantAsync(TenantId, now);
 
+        tenantIds.Should().ContainSingle().Which.Should().Be(TenantId);
         results.Should().ContainSingle(q => q.QuoteNumber == "Q-EXPIRED-ACTIVE");
     }
 }

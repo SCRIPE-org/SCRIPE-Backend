@@ -1,0 +1,36 @@
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Finance.Application.DTOs;
+
+namespace Finance.Application.Queries;
+
+public sealed record GetCustomerInvoicesQuery(
+    int Page,
+    int PageSize,
+    string? ReservationId = null,
+    string? PayerPartyId = null) : IQuery<Result<PagedResult<CustomerInvoiceListResponse>>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Venue.Enabled";
+}
+
+public sealed record GetCustomerInvoiceByIdQuery(string Id)
+    : IQuery<Result<CustomerInvoiceResponse>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Venue.Enabled";
+}
+
+public sealed record GetRecordedPaymentsQuery(
+    int Page,
+    int PageSize,
+    string? ReservationId = null,
+    string? PayerPartyId = null) : IQuery<Result<PagedResult<RecordedPaymentResponse>>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Venue.Enabled";
+}
+
+public sealed record GetRecordedPaymentByIdQuery(string Id)
+    : IQuery<Result<RecordedPaymentResponse>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Venue.Enabled";
+}

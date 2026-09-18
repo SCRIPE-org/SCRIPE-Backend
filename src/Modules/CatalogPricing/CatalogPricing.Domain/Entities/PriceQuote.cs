@@ -18,8 +18,17 @@ public class PriceQuote : AuditableEntity<Guid>, ITenantAwareEntity
     /// <summary>Operator/customer-facing human-readable identifier. Unique per tenant.</summary>
     public string QuoteNumber { get; set; } = null!;
 
+    /// <summary>Client idempotency key for the persisted quote calculation. Nullable only for
+    /// historic rows created before this operational path existed; new quotes always carry it.</summary>
+    public string? CalculationIdempotencyKey { get; set; }
+
     /// <summary>Same-module reference to the offering priced.</summary>
     public Guid OfferingId { get; set; }
+
+    /// <summary>Cross-module RSB resource id used when this quote was calculated. This remains
+    /// an opaque identifier, never a foreign key, so a quote cannot later be bound to a different
+    /// resource after rental-offering configuration changes.</summary>
+    public Guid? SchedulableResourceId { get; set; }
 
     /// <summary>Cross-module id (PartyKernel <c>PartyId</c>) — who the quote was calculated for.
     /// Indexed, never FK'd.</summary>

@@ -61,11 +61,17 @@ public static class DependencyInjection
         services.AddScoped<ITaxCategoryRepository, TaxCategoryRepository>();
         services.AddScoped<IPriceQuoteRepository, PriceQuoteRepository>();
         services.AddScoped<IPriceQuoteLineRepository, PriceQuoteLineRepository>();
+        services.AddScoped<IPriceQuoteOverrideRepository, PriceQuoteOverrideRepository>();
+        services.AddScoped<IPriceSnapshotRepository, PriceSnapshotRepository>();
+        services.AddScoped<IPriceSnapshotLineRepository, PriceSnapshotLineRepository>();
 
         // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)
         services.AddScoped<CatalogPricingSoftDeleteCleanupJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
             sp.GetRequiredService<CatalogPricingSoftDeleteCleanupJob>());
+
+        services.AddScoped<PriceQuoteExpiryJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp => sp.GetRequiredService<PriceQuoteExpiryJob>());
 
         // Register module in the Module Registry
         services.AddSingleton<IModuleRegistration>(new CatalogPricingModuleRegistration());

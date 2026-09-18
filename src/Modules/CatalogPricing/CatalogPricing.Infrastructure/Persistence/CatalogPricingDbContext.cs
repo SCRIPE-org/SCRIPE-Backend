@@ -39,6 +39,9 @@ public abstract class CatalogPricingDbContext : BaseDbContext
     public DbSet<TaxCategory> TaxCategories => Set<TaxCategory>();
     public DbSet<PriceQuote> PriceQuotes => Set<PriceQuote>();
     public DbSet<PriceQuoteLine> PriceQuoteLines => Set<PriceQuoteLine>();
+    public DbSet<PriceQuoteOverride> PriceQuoteOverrides => Set<PriceQuoteOverride>();
+    public DbSet<PriceSnapshot> PriceSnapshots => Set<PriceSnapshot>();
+    public DbSet<PriceSnapshotLine> PriceSnapshotLines => Set<PriceSnapshotLine>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -82,6 +82,8 @@
     "changeOperationNoChange": "Select a different schedule or resource before confirming this booking change.",
     "changeOperationCombinedMoveNotSupported": "Changing the resource and schedule together is not supported by this action.",
     "changeOperationTargetNotBookable": "The selected target resource is not available for booking.",
+    "changeOperationPriceQuoteRequired": "A fresh server-calculated price quote is required before changing this priced reservation.",
+    "changeOperationPriceQuoteUnexpected": "A price quote cannot be applied to a reservation that has no existing commercial commitment.",
     "cancellationReasonRequired": "A reason is required to cancel this reservation.",
     "cancellationReasonTooLong": "The cancellation reason must not exceed 1000 characters.",
     "checkInConcurrentUpdate": "Another operator changed this reservation before check-in completed. The current state has been preserved.",

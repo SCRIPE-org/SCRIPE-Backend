@@ -35,6 +35,7 @@ public static class DependencyInjection
         services.AddScoped<ICapacityTransferCoordinator, CapacityTransferCoordinator>();
         services.AddScoped<VenueOperationalScopeGuard>();
         services.AddScoped<ResourceBlockAuthoringService>();
+        services.AddScoped<ISchedulableResourceReader, SchedulableResourceReader>();
 
         return services;
     }

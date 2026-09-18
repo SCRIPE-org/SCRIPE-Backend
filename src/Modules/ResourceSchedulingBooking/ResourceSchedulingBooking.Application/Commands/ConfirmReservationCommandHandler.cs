@@ -58,6 +58,7 @@ public sealed class ConfirmReservationCommandHandler
     private readonly ILogger<ConfirmReservationCommandHandler> _logger;
     private readonly ISchedulableResourceRepository _resources;
     private readonly VenueOperationalScopeGuard _scope;
+    private readonly IPriceSnapshotCaptureService _priceSnapshots;
 
     public ConfirmReservationCommandHandler(
         IReservationRepository reservationRepository,
@@ -73,7 +74,8 @@ public sealed class ConfirmReservationCommandHandler
         IDateTimeProvider clock,
         ILogger<ConfirmReservationCommandHandler> logger,
         ISchedulableResourceRepository resources,
-        VenueOperationalScopeGuard scope)
+        VenueOperationalScopeGuard scope,
+        IPriceSnapshotCaptureService priceSnapshots)
     {
         _reservationRepository = reservationRepository;
         _bookingHoldRepository = bookingHoldRepository;
@@ -89,6 +91,7 @@ public sealed class ConfirmReservationCommandHandler
         _logger = logger;
         _resources = resources;
         _scope = scope;
+        _priceSnapshots = priceSnapshots;
     }
 
     public async Task<Result<ConfirmReservationResult>> Handle(
@@ -127,6 +130,17 @@ public sealed class ConfirmReservationCommandHandler
         if (!reservationId.HasValue)
         {
             return Error.Validation(ErrorCodes.InvalidFormat, _l["entity.invalidId", new { entity = _l.Entity("reservation") }]);
+        }
+
+        Guid? priceQuoteId = null;
+        if (!string.IsNullOrWhiteSpace(request.PriceQuoteId))
+        {
+            priceQuoteId = _idEncryption.TryDecrypt(request.PriceQuoteId);
+            if (!priceQuoteId.HasValue)
+            {
+                return Error.Validation(ErrorCodes.InvalidFormat,
+                    _l["entity.invalidId", new { entity = _l.Entity("priceQuote") }]);
+            }
         }
 
         var reservation = await _reservationRepository.GetByIdAsync(reservationId.Value, ct);
@@ -177,6 +191,39 @@ public sealed class ConfirmReservationCommandHandler
                 return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.noActiveHold"]);
             }
 
+            Guid? priceSnapshotId = null;
+            if (priceQuoteId.HasValue)
+            {
+                var snapshot = await _priceSnapshots.CapturePendingAsync(new PriceSnapshotCaptureRequest(
+                    tenantId.Value,
+                    priceQuoteId.Value,
+                    reservation.Id,
+                    reservation.ResourceId,
+                    reservation.PayerPartyId,
+                    reservation.Quantity,
+                    reservation.RequestedStartUtc,
+                    reservation.RequestedEndUtc,
+                    request.IdempotencyKey,
+                    _currentUser.Id), ct);
+                if (!snapshot.IsSuccess)
+                {
+                    await _unitOfWork.RollbackTransactionAsync(ct);
+                    return Result.Failure<ConfirmReservationResult>(snapshot.Error);
+                }
+
+                priceSnapshotId = snapshot.Value.PriceSnapshotId;
+                var snapshotBound = await _reservationRepository.TryBindPriceSnapshotAsync(
+                    reservation.Id, priceSnapshotId.Value, ct);
+                if (snapshotBound == 0)
+                {
+                    await _unitOfWork.RollbackTransactionAsync(ct);
+                    return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.notEligibleForConfirmation"]);
+                }
+
+                // ExecuteUpdate does not update the tracked reservation used below for audit/result.
+                reservation.PriceSnapshotId = priceSnapshotId;
+            }
+
             var transitioned = await _reservationRepository.TryTransitionStatusAsync(
                 reservation.Id, ReservationStatus.Held, ReservationStatus.Confirmed, ct);
             if (transitioned == 0)
@@ -191,6 +238,12 @@ public sealed class ConfirmReservationCommandHandler
             // ExecuteUpdate does not feed the change tracker; bring the tracked instance back in line
             // through the domain guard rather than by assignment (VEN-05).
             reservation.TransitionTo(ReservationStatus.Confirmed);
+
+            // The outbox event is attached to the tracked reservation and therefore persists in the
+            // same RSB transaction as T06/history/idempotency. Finance consumes it asynchronously;
+            // no Finance persistence or distributed transaction crosses this boundary.
+            if (priceSnapshotId.HasValue)
+                reservation.RecordCommercialSnapshotBound(resource.FacilityResourceProfileId);
 
             // Zero delta on purpose: confirmation transfers an allocation rather than changing one.
             // Recorded so the ledger can explain why this hold went inactive without a release.
@@ -228,6 +281,11 @@ public sealed class ConfirmReservationCommandHandler
 
             await _unitOfWork.CommitTransactionAsync(ct);
 
+            if (priceSnapshotId.HasValue)
+            {
+                await MarkPriceSnapshotBoundAsync(tenantId.Value, priceSnapshotId.Value, reservation.Id, ct);
+            }
+
             // After the commit, and outside it. See the class doc: a quota confirm has no inverse, so
             // it must not run before a transaction that might still roll back.
             await ConfirmQuotaSlotAsync(tenantId.Value, reservation.Id, ct);
@@ -261,6 +319,30 @@ public sealed class ConfirmReservationCommandHandler
                 "confirmation ({ResourceType}) failed. The counter now holds a stale reserved slot and understates " +
                 "usage by one; RECONCILIATION REQUIRED. The booking itself is valid and must not be reversed.",
                 reservationId, tenantId, QuotaResourceType);
+        }
+    }
+
+    private async Task MarkPriceSnapshotBoundAsync(
+        Guid tenantId, Guid priceSnapshotId, Guid reservationId, CancellationToken ct)
+    {
+        try
+        {
+            var result = await _priceSnapshots.MarkBoundAsync(
+                tenantId, priceSnapshotId, reservationId, _currentUser.Id, ct);
+            if (!result.IsSuccess)
+            {
+                _logger.LogError(
+                    "Reservation {ReservationId} committed for tenant {TenantId}, but price snapshot {PriceSnapshotId} " +
+                    "could not be marked bound. Code={ErrorCode}; reconciliation required.",
+                    reservationId, tenantId, priceSnapshotId, result.Error.Code);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex,
+                "Reservation {ReservationId} committed for tenant {TenantId}, but price snapshot {PriceSnapshotId} " +
+                "could not be marked bound; reconciliation required.",
+                reservationId, tenantId, priceSnapshotId);
         }
     }
 }

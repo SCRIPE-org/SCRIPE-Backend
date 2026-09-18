@@ -38,4 +38,9 @@ public class PriceBookVersionRepository : Repository<Entity, Guid>, IPriceBookVe
                 (e.EffectiveToUtc == null || asOfUtc < e.EffectiveToUtc))
             .OrderByDescending(e => e.EffectiveFromUtc)
             .FirstOrDefaultAsync(ct);
+
+    public async Task<Entity?> GetByConfigurationIdempotencyKeyAsync(string idempotencyKey, CancellationToken ct = default) =>
+        await AsNoTracking().FirstOrDefaultAsync(
+            entity => entity.ConfigurationIdempotencyKey == idempotencyKey,
+            ct);
 }

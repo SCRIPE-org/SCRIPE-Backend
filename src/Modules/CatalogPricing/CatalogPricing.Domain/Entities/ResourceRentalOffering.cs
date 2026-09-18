@@ -16,6 +16,17 @@ public class ResourceRentalOffering : AuditableEntity<Guid>, ITenantAwareEntity
     /// <summary>Same-module 1:1 reference to the offering this specializes.</summary>
     public Guid OfferingId { get; set; }
 
+    /// <summary>
+    /// Current tenant-standard price book for this rental. This is a same-module relationship;
+    /// older rentals may remain null until explicitly configured and are therefore unpriceable.
+    /// Replacing a price points here to a new book and archives the old one, preserving every
+    /// published version as immutable commercial evidence.
+    /// </summary>
+    public Guid? PriceBookId { get; set; }
+
+    /// <summary>Optimistic concurrency token for operational price configuration changes.</summary>
+    public long Version { get; set; } = 1;
+
     /// <summary>Cross-module id (<c>ResourceSchedulingBooking.SchedulableResource</c>) — indexed,
     /// never FK'd.</summary>
     public Guid ResourceId { get; set; }
