@@ -6,7 +6,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Entities;
-using FluentAssertions;
+using AwesomeAssertions;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Passkey;
 using Identity.Application.DTOs.Admin;

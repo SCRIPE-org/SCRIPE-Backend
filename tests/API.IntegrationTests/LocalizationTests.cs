@@ -1,7 +1,7 @@
 
 using System.Globalization;
 using Core.Infrastructure.Localization;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;

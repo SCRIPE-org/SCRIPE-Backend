@@ -1,7 +1,7 @@
 using Entitlements.Application.Queries.Billing.GetSignupCheckoutStatus;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 
 namespace Entitlements.Application.Tests;

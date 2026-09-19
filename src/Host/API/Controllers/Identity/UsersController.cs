@@ -1,6 +1,8 @@
 using API.Extensions;
+using API.Helpers;
 using Asp.Versioning;
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
@@ -24,10 +26,12 @@ namespace API.Controllers;
 public class UsersController : ControllerBase
 {
     private readonly ISender _mediator;
+    private readonly IIdEncryptionService _idEncryption;
 
-    public UsersController(ISender mediator)
+    public UsersController(ISender mediator, IIdEncryptionService idEncryption)
     {
         _mediator = mediator;
+        _idEncryption = idEncryption;
     }
 
     /// <summary>
@@ -166,9 +170,10 @@ public class UsersController : ControllerBase
     [AdminOnly]
     [PermissionRequired("users.update")]
     [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
-    public async Task<IActionResult> BulkActivate([FromBody] IEnumerable<Guid> ids)
+    public async Task<IActionResult> BulkActivate([FromBody] BulkIdsRequest ids)
     {
-        var command = new BulkUpdateUsersStatusCommand(ids, true);
+        var decryptedIds = DecryptIds(ids);
+        var command = new BulkUpdateUsersStatusCommand(decryptedIds, true);
         var result = await _mediator.Send(command);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
@@ -180,9 +185,10 @@ public class UsersController : ControllerBase
     [AdminOnly]
     [PermissionRequired("users.update")]
     [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
-    public async Task<IActionResult> BulkDeactivate([FromBody] IEnumerable<Guid> ids)
+    public async Task<IActionResult> BulkDeactivate([FromBody] BulkIdsRequest ids)
     {
-        var command = new BulkUpdateUsersStatusCommand(ids, false);
+        var decryptedIds = DecryptIds(ids);
+        var command = new BulkUpdateUsersStatusCommand(decryptedIds, false);
         var result = await _mediator.Send(command);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
@@ -194,11 +200,21 @@ public class UsersController : ControllerBase
     [AdminOnly]
     [PermissionRequired("users.delete")]
     [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
-    public async Task<IActionResult> BulkDelete([FromBody] IEnumerable<Guid> ids)
+    public async Task<IActionResult> BulkDelete([FromBody] BulkIdsRequest ids)
     {
-        var command = new BulkDeleteUsersCommand(ids);
+        var decryptedIds = DecryptIds(ids);
+        var command = new BulkDeleteUsersCommand(decryptedIds);
         var result = await _mediator.Send(command);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    private List<Guid> DecryptIds(IEnumerable<string> ids)
+    {
+        return ids
+            .Select(id => _idEncryption.TryDecrypt(id) ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty))
+            .Where(g => g != Guid.Empty)
+            .Distinct()
+            .ToList();
     }
 
     /// <summary>

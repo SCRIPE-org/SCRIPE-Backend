@@ -10,7 +10,7 @@ using Core.Domain.Entities;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NSubstitute;
-using FluentAssertions;
+using AwesomeAssertions;
 using Xunit;
 
 namespace Communication.Application.Tests;

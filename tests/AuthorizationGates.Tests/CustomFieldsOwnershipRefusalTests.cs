@@ -8,7 +8,7 @@ using CustomFields.Application.OptionSets;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 using TestCommon.Authorization;
 

@@ -1,5 +1,5 @@
 using CatalogPricing.Infrastructure.Providers;
-using FluentAssertions;
+using AwesomeAssertions;
 
 namespace CatalogPricing.Application.Tests.Providers;
 

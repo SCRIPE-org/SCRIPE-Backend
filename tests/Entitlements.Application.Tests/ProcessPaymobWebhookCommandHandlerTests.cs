@@ -6,7 +6,7 @@ using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Billing.ProcessPaymobWebhook;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using NSubstitute;

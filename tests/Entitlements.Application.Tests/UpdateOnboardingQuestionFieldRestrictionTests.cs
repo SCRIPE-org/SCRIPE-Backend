@@ -8,7 +8,7 @@ using Entitlements.Application.Commands.Onboarding.Questions.UpdateOnboardingQue
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Query;
 using NSubstitute;

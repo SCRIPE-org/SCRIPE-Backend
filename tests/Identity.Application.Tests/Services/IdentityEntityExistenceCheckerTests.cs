@@ -1,7 +1,7 @@
 using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 
 namespace Identity.Application.Tests.Services;

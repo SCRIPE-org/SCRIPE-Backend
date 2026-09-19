@@ -6,7 +6,7 @@ using Core.Application.Features.MessageTemplates.Commands;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 
 namespace Core.Application.Tests.Features.MessageTemplates;

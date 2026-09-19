@@ -7,7 +7,7 @@ using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Features.UpdateFeature;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 using TestCommon.Helpers;
 

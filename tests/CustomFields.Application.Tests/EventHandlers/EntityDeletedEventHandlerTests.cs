@@ -4,7 +4,7 @@ using CustomFields.Application.EventHandlers;
 using CustomFields.Application.Tests.TestSupport;
 using CustomFields.Domain.Entities;
 using CustomFields.Infrastructure.Services;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;

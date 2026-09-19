@@ -2,7 +2,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
-using FluentAssertions;
+using AwesomeAssertions;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Admin;
 using Identity.Application.DTOs.Auth;

@@ -11,7 +11,7 @@ using Entitlements.Application.Abstractions;
 
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using FluentAssertions;
+using AwesomeAssertions;
 using AstraFlow.Mediator;
 using Microsoft.Extensions.Logging;
 using NSubstitute;

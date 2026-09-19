@@ -2,7 +2,7 @@ using Core.Application.Abstractions;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
 using Entitlements.Infrastructure.Payment;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;

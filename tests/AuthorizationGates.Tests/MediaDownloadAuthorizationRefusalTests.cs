@@ -1,7 +1,7 @@
 using API.Controllers;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
-using FluentAssertions;
+using AwesomeAssertions;
 using Media.Application.Queries;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;

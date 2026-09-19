@@ -1,5 +1,5 @@
 using Core.Application.Abstractions;
-using FluentAssertions;
+using AwesomeAssertions;
 using Identity.Application;
 using Identity.Application.Services;
 using Microsoft.Extensions.DependencyInjection;

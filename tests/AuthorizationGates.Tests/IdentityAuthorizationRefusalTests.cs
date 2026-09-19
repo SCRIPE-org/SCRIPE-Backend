@@ -7,7 +7,7 @@ using Identity.Application.Commands.Menu;
 using Identity.Application.Commands.Tenant;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 using TestCommon.Authorization;
 

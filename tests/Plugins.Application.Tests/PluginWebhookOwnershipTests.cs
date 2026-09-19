@@ -9,7 +9,7 @@ using Plugins.Application.Commands.PluginDataStore;
 using Plugins.Domain.Entities;
 using Plugins.Domain.Enums;
 using Plugins.Domain.Interfaces;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 using Xunit;
 

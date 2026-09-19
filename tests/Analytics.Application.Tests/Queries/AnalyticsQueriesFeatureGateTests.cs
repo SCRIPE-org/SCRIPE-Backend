@@ -1,6 +1,6 @@
 using Core.Application.Abstractions;
 using Analytics.Application.Queries;
-using FluentAssertions;
+using AwesomeAssertions;
 
 namespace Analytics.Application.Tests.Queries;
 

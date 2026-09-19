@@ -7,7 +7,7 @@ using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
-using FluentAssertions;
+using AwesomeAssertions;
 using Plugins.Application.Abstractions;
 using Plugins.Application.Commands.UpgradePlugin;
 using Plugins.Domain.Entities;

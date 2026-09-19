@@ -1,6 +1,6 @@
 using CustomFields.Application.VisibilityRules;
 using CustomFields.Domain.Enums;
-using FluentAssertions;
+using AwesomeAssertions;
 
 namespace CustomFields.Application.Tests.VisibilityRules;
 

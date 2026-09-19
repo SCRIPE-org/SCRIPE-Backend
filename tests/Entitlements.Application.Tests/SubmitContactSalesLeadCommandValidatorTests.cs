@@ -1,6 +1,6 @@
 using System.Linq;
 using Entitlements.Application.Commands.Leads.SubmitContactSalesLead;
-using FluentAssertions;
+using AwesomeAssertions;
 
 namespace Entitlements.Application.Tests;
 

@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using ResourceSchedulingBooking.Infrastructure.Providers;
 
 namespace ResourceSchedulingBooking.Application.Tests.Providers;

@@ -1,5 +1,5 @@
 using Core.Application.Abstractions;
-using FluentAssertions;
+using AwesomeAssertions;
 using Xunit;
 
 namespace Core.Application.Tests.Abstractions;

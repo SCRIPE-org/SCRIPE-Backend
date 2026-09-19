@@ -1,6 +1,6 @@
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
-using FluentAssertions;
+using AwesomeAssertions;
 using Xunit;
 
 namespace CustomFields.Application.Tests.Domain;

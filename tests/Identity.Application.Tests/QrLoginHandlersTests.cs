@@ -1,7 +1,7 @@
 using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
-using FluentAssertions;
+using AwesomeAssertions;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.QrLogin;
 using Identity.Application.DTOs.Auth;

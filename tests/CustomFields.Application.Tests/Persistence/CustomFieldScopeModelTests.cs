@@ -1,7 +1,7 @@
 using Core.Infrastructure.Database;
 using CustomFields.Domain.Entities;
 using CustomFields.Infrastructure.Persistence;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;

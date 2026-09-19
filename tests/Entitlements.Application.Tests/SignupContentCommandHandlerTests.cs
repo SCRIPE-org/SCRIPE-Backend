@@ -4,7 +4,7 @@ using Entitlements.Application.Commands.SignupContent.CreateSignupCustomerLogo;
 using Entitlements.Application.Commands.SignupContent.CreateSignupTrustMark;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 
 namespace Entitlements.Application.Tests;

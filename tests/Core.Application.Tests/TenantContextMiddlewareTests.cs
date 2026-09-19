@@ -1,7 +1,7 @@
 using API.Middleware;
 using Core.Application.Abstractions;
 using Core.Infrastructure.Services;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;

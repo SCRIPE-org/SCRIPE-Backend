@@ -3,7 +3,7 @@ using Core.Application.Localization;
 using Analytics.Application.Queries;
 using Analytics.Domain.Entities;
 using Analytics.Domain.Interfaces;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 
 namespace Analytics.Application.Tests.Queries;

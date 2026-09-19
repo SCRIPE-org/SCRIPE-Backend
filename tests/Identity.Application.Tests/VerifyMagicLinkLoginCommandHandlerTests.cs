@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using AstraFlow.Mapper;
 using Core.Application.Abstractions;
-using FluentAssertions;
+using AwesomeAssertions;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
 using Identity.Application.DTOs.Auth;

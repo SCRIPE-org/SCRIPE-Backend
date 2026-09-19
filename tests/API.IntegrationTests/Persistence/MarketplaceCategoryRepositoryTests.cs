@@ -1,7 +1,7 @@
 
 using Core.Application.Abstractions;
 using Core.Infrastructure.Database;
-using FluentAssertions;
+using AwesomeAssertions;
 using Marketplace.Application.Commands;
 using Marketplace.Domain.Entities;
 using Marketplace.Infrastructure.Persistence;

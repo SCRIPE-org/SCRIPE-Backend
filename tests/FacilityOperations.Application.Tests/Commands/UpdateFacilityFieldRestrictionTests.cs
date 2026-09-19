@@ -2,7 +2,7 @@ using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using FluentAssertions;
+using AwesomeAssertions;
 using FacilityOperations.Application.Abstractions;
 using FacilityOperations.Application.Commands;
 using FacilityOperations.Domain.Interfaces;

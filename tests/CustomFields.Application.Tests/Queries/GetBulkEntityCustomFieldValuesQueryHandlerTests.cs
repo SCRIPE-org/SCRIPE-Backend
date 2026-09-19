@@ -10,7 +10,7 @@ using CustomFields.Application.Services;
 using Microsoft.Extensions.Logging.Abstractions;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
 

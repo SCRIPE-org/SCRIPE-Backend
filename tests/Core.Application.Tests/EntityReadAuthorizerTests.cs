@@ -1,6 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Services;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Xunit;

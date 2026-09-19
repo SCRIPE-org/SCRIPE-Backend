@@ -8,7 +8,7 @@ using Marketplace.Application.Abstractions;
 using Marketplace.Application.Commands;
 using Marketplace.Domain.Entities;
 using Marketplace.Domain.Interfaces;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 using Xunit;
 

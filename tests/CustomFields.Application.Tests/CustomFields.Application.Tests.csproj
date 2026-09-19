@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -14,7 +14,7 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.10.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.0" />
-    <PackageReference Include="AwesomeAssertions" Version="8.0.2" />
+    <PackageReference Include="AwesomeAssertions" Version="9.6.0" />
     <PackageReference Include="NSubstitute" Version="6.*" />
     <PackageReference Include="AstraFlow.Testing" Version="1.12.0" />
     <!-- Test-only, in-process EF provider (no Docker/external DB) used to exercise the real
@@ -30,7 +30,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Core/Core.Application/Core.Application.csproj" />
     <!-- Real (non-mocked) IIdEncryptionService, used to prove the actual
-         thrown-exception behavior of malformed-id decryption end to end —
+         thrown-exception behavior of malformed-id decryption end to end �
          see CustomFieldsIdDecryptionTests.cs. -->
     <ProjectReference Include="../../src/Core/Core.Infrastructure/Core.Infrastructure.csproj" />
     <ProjectReference Include="../../src/Modules/CustomFields/CustomFields.Application/CustomFields.Application.csproj" />

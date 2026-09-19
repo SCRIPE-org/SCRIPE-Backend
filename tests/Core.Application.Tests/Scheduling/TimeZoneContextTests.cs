@@ -1,6 +1,6 @@
 using Core.Application.Localization;
 using Core.Application.Scheduling;
-using FluentAssertions;
+using AwesomeAssertions;
 using Xunit;
 
 namespace Core.Application.Tests.Scheduling;

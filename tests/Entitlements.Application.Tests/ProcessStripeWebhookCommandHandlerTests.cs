@@ -14,7 +14,7 @@ using Entitlements.Application.Constants;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Events;
 using Entitlements.Domain.Interfaces;
-using FluentAssertions;
+using AwesomeAssertions;
 using AstraFlow.Mediator;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;

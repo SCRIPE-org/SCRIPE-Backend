@@ -7,7 +7,7 @@ using Entitlements.Application.Constants;
 using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using FluentAssertions;
+using AwesomeAssertions;
 using AstraFlow.Mediator;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;

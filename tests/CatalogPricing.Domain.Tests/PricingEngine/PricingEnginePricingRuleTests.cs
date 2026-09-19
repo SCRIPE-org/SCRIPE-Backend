@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using CatalogPricing.Domain.PricingEngine;
 using static CatalogPricing.Domain.Tests.PricingEngine.PricingEngineTestFixtures;
 

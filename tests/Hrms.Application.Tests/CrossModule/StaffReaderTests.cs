@@ -1,5 +1,5 @@
 using Core.Application.Localization;
-using FluentAssertions;
+using AwesomeAssertions;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Interfaces;
 using Hrms.Infrastructure.CrossModule;

@@ -1,6 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Localization;
-using FluentAssertions;
+using AwesomeAssertions;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
 using Identity.Domain.Entities;

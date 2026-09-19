@@ -2,7 +2,7 @@ using System.Linq.Expressions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 using WorkManagement.Application.Commands;
 using WorkManagement.Domain.Enums;

@@ -7,7 +7,7 @@ using Entitlements.Domain.Interfaces;
 using Entitlements.Infrastructure.Payment;
 using Entitlements.Infrastructure.Persistence;
 using Entitlements.Infrastructure.Persistence.Repositories;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Storage;

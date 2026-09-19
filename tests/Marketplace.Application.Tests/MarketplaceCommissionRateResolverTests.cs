@@ -2,7 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Core.Application.Abstractions;
-using FluentAssertions;
+using AwesomeAssertions;
 using Marketplace.Application.Services;
 using Marketplace.Domain.Entities;
 using Marketplace.Domain.Interfaces;

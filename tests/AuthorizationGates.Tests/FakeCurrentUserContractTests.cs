@@ -1,5 +1,5 @@
 using Core.Application.Abstractions;
-using FluentAssertions;
+using AwesomeAssertions;
 using TestCommon.Authorization;
 
 namespace AuthorizationGates.Tests;

@@ -1,7 +1,7 @@
 using CatalogPricing.Application.Tests.TestSupport;
 using CatalogPricing.Domain.Entities;
 using CatalogPricing.Infrastructure.Persistence.Repositories;
-using FluentAssertions;
+using AwesomeAssertions;
 
 namespace CatalogPricing.Application.Tests.Repositories;
 

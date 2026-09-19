@@ -2,7 +2,7 @@ using Core.Application.Common;
 using Entitlements.Application.Queries.Onboarding.GetOnboardingFlow;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 
 namespace Entitlements.Application.Tests;

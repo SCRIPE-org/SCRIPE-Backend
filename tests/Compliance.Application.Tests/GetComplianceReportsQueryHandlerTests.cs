@@ -3,7 +3,7 @@ using Compliance.Application.Queries.Reports;
 using Compliance.Domain.Entities;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 
 namespace Compliance.Application.Tests;

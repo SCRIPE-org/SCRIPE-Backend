@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 using AstraFlow.Mediator;
 using Core.Application.Common;

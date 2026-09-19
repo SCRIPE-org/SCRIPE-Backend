@@ -14,7 +14,7 @@ using Entitlements.Infrastructure.Providers;
 using FacilityOperations.Application;
 using FacilityOperations.Application.Services;
 using FacilityOperations.Infrastructure.Providers;
-using FluentAssertions;
+using AwesomeAssertions;
 using Hrms.Application.Services;
 using Hrms.Infrastructure.Providers;
 using Identity.Application;

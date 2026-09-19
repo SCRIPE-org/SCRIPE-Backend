@@ -5,7 +5,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using Xunit;
-using FluentAssertions;
+using AwesomeAssertions;
 using Core.Domain.Abstractions;
 using System.Threading;
 

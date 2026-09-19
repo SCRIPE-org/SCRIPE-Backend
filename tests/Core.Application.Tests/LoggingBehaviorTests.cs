@@ -2,7 +2,7 @@
 using System.Diagnostics;
 using Core.Application.Behaviors;
 using Core.Application.Common;
-using FluentAssertions;
+using AwesomeAssertions;
 using AstraFlow.Mediator;
 using Microsoft.Extensions.Logging;
 using NSubstitute;

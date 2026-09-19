@@ -6,7 +6,7 @@ using CustomFields.Application.DTOs;
 using CustomFields.Application.Queries;
 using CustomFields.Application.SchemaPortability;
 using CustomFields.Domain.Interfaces;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 
 namespace CustomFields.Application.Tests.Queries;

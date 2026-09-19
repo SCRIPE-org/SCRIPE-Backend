@@ -1,5 +1,5 @@
 using System.Linq;
-using FluentAssertions;
+using AwesomeAssertions;
 using Identity.Application.Commands.Signup;
 
 namespace Identity.Application.Tests;

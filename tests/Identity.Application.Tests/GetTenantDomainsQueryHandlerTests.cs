@@ -2,7 +2,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Settings;
-using FluentAssertions;
+using AwesomeAssertions;
 using Identity.Application.Commands.TenantDomain;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;

@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Identity.Infrastructure.Services;
 using Microsoft.Extensions.Caching.Memory;
 

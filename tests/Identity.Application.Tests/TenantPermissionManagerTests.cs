@@ -1,5 +1,5 @@
 using Core.Domain.Abstractions;
-using FluentAssertions;
+using AwesomeAssertions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Identity.Infrastructure.Services;

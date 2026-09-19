@@ -1,7 +1,7 @@
 
 using Core.Application.Behaviors;
 using Core.Application.Common;
-using FluentAssertions;
+using AwesomeAssertions;
 using FluentValidation;
 using FluentValidation.Results;
 using AstraFlow.Mediator;

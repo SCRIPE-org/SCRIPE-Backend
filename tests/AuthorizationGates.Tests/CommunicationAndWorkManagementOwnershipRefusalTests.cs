@@ -8,7 +8,7 @@ using Core.Application.Features.MessageTemplates.Commands;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using WorkManagement.Application.Abstractions;

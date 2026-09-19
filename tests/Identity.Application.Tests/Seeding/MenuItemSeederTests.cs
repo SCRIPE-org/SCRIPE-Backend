@@ -1,5 +1,5 @@
 using Core.Application.Abstractions.Seeding;
-using FluentAssertions;
+using AwesomeAssertions;
 using Identity.Application.Tests.TestSupport;
 using Identity.Infrastructure.Persistence.Seeding;
 using Microsoft.EntityFrameworkCore;

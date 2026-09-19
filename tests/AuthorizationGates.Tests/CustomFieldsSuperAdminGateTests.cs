@@ -6,7 +6,7 @@ using CustomFields.Application.FieldVersions;
 using CustomFields.Application.TypeChange;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using TestCommon.Authorization;

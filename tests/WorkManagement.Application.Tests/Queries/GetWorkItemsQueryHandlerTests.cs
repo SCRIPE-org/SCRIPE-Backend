@@ -1,5 +1,5 @@
 using AstraFlow.Mapper;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 using WorkManagement.Application.DTOs;
 using WorkManagement.Application.Queries;

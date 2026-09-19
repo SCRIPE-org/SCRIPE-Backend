@@ -4,7 +4,7 @@ using Entitlements.Application.Commands.Onboarding.DeleteAnswerOption;
 using Entitlements.Application.Commands.Onboarding.UpdateAnswerOption;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 
 namespace Entitlements.Application.Tests;

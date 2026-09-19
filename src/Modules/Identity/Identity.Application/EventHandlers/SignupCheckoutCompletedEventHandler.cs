@@ -111,7 +111,7 @@ public sealed class SignupCheckoutCompletedEventHandler
                 var tenantName = tenant?.Name ?? sessionEmail;
                 var subdomain = tenant?.Code?.ToLowerInvariant() ?? string.Empty;
                 var loginUrl = string.IsNullOrWhiteSpace(subdomain) || string.IsNullOrWhiteSpace(_tenancySettings.PlatformDomain)
-                    ? $"https://app.{_tenancySettings.PlatformDomain ?? "scripe.io"}"
+                    ? $"https://app.{_tenancySettings.PlatformDomain ?? "scripe.org"}"
                     : $"https://{subdomain}.{_tenancySettings.PlatformDomain}";
 
                 var finalizeUrl =

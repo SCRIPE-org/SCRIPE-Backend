@@ -7,7 +7,7 @@ using Entitlements.Application.Commands.Onboarding.UpdateAnswerOptionConditions;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 using TestCommon.Helpers;
 using Xunit;

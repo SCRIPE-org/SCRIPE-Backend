@@ -1,7 +1,7 @@
 
 using Core.Application.Abstractions;
 using Core.Infrastructure.Database;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Plugins.Domain.Entities;

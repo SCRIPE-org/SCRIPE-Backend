@@ -1,7 +1,7 @@
 using System.Linq;
 using System.Reflection;
 using Core.Application.Abstractions;
-using FluentAssertions;
+using AwesomeAssertions;
 using Xunit;
 
 namespace Core.Application.Tests.Abstractions;

@@ -1,5 +1,5 @@
 using API.Security;
-using FluentAssertions;
+using AwesomeAssertions;
 
 namespace API.IntegrationTests.Security;
 

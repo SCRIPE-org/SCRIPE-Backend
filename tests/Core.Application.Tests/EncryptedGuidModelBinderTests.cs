@@ -1,7 +1,7 @@
 using API.Extensions;
 using Core.Application.Abstractions;
 using Core.Infrastructure.Services;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Abstractions;
 using Microsoft.AspNetCore.Mvc.ModelBinding;

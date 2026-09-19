@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Infrastructure.Database;
 using Identity.Infrastructure.Compliance;

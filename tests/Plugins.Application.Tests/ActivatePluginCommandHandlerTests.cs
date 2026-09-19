@@ -9,7 +9,7 @@ using Plugins.Domain.Events;
 using Plugins.Domain.Interfaces;
 using Core.Application.Common;
 using Core.Application.Events;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 using Xunit;
 

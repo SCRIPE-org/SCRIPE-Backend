@@ -9,7 +9,7 @@ using Core.Domain.Enums;
 using Core.Infrastructure.Database;
 using Entitlements.Domain.Entities;
 using Entitlements.Infrastructure.Persistence;
-using FluentAssertions;
+using AwesomeAssertions;
 using Hrms.Domain.Entities;
 using Hrms.Infrastructure.Persistence;
 using Marketplace.Domain.Entities;

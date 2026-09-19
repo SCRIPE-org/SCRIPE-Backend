@@ -1,5 +1,5 @@
 using Core.Application.Localization;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 using PartyKernel.Domain.Entities;
 using PartyKernel.Domain.Interfaces;

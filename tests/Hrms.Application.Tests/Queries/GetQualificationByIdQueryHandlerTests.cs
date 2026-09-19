@@ -2,7 +2,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mapper;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 using Hrms.Application.Queries;
 using Hrms.Application.DTOs;

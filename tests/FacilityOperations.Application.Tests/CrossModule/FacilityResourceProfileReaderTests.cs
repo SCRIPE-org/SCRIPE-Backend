@@ -1,5 +1,5 @@
 using Core.Application.Localization;
-using FluentAssertions;
+using AwesomeAssertions;
 using FacilityOperations.Domain.Entities;
 using FacilityOperations.Domain.Interfaces;
 using FacilityOperations.Infrastructure.CrossModule;

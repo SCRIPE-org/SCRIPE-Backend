@@ -7,7 +7,7 @@ using Core.Application.Localization;
 using Core.Domain.Enums;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
-using FluentAssertions;
+using AwesomeAssertions;
 using Xunit;
 
 namespace Communication.Application.Tests;

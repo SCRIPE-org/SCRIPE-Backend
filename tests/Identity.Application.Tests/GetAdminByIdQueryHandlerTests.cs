@@ -1,7 +1,7 @@
 using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
-using FluentAssertions;
+using AwesomeAssertions;
 using Identity.Application.DTOs.Admin;
 using Identity.Application.Queries.Admin;
 using Identity.Domain.Entities;

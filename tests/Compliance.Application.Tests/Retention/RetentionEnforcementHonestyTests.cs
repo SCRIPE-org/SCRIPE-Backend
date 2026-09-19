@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Compliance.Domain.Enums;
 using Compliance.Infrastructure.Persistence;
 using Compliance.Infrastructure.Providers;

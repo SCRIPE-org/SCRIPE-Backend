@@ -2,7 +2,7 @@ using Core.Application.Abstractions;
 using Entitlements.Application.Queries.Leads.GetLeadCommunicationLogs;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 
 namespace Entitlements.Application.Tests;

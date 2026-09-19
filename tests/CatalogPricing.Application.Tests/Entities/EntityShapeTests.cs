@@ -1,7 +1,7 @@
 using Core.Domain.Abstractions;
 using Core.Domain.Primitives;
 using CatalogPricing.Domain.Entities;
-using FluentAssertions;
+using AwesomeAssertions;
 
 namespace CatalogPricing.Application.Tests.Entities;
 

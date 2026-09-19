@@ -1,6 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Events;
-using FluentAssertions;
+using AwesomeAssertions;
 using Identity.Application.Events;
 using Identity.Domain.Events;
 using NSubstitute;

@@ -3,7 +3,7 @@ using Core.Application.Authorization;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Queries.Analytics.ExportAnalytics;
 using Entitlements.Domain.Interfaces;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 using TestCommon.Authorization;
 

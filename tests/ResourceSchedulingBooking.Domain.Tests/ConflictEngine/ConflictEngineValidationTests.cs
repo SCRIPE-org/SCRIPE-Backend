@@ -1,5 +1,5 @@
 using Core.Domain.Primitives;
-using FluentAssertions;
+using AwesomeAssertions;
 using ResourceSchedulingBooking.Domain.ConflictEngine;
 using ResourceSchedulingBooking.Domain.Entities;
 using static ResourceSchedulingBooking.Domain.Tests.ConflictEngine.ConflictEngineTestFixtures;

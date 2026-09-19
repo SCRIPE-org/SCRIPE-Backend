@@ -10,7 +10,7 @@ using Core.Application.Abstractions.Seeding;
 using Core.Application.Common;
 using Entitlements.Domain.Entities;
 using Entitlements.Infrastructure.Persistence.Seeding;
-using FluentAssertions;
+using AwesomeAssertions;
 using Xunit;
 
 namespace Core.Application.Tests;

@@ -1,7 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 using ResourceSchedulingBooking.Application.Queries;
 using ResourceSchedulingBooking.Domain.Entities;

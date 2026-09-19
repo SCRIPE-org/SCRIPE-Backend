@@ -2,7 +2,7 @@ using Core.Application.Abstractions;
 using CustomFields.Application.Services;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 
 namespace CustomFields.Application.Tests.Services;

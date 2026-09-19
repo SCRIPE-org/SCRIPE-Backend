@@ -6,7 +6,7 @@ using Entitlements.Application.Commands.TenantPlans.CreateTenantPlan;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 
 namespace Entitlements.Application.Tests;

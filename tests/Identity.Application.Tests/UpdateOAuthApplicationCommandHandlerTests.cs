@@ -4,7 +4,7 @@ using Identity.Application.Abstractions;
 using Identity.Application.Commands.OAuthApplication;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 using OpenIddict.Abstractions;
 

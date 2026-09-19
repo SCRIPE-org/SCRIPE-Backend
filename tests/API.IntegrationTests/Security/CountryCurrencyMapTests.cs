@@ -1,6 +1,6 @@
 using Core.Application.Helpers;
 using Core.Domain.Enums;
-using FluentAssertions;
+using AwesomeAssertions;
 
 namespace API.IntegrationTests.Security;
 

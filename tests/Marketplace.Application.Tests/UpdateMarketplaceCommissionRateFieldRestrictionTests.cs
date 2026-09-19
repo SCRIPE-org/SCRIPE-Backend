@@ -11,7 +11,7 @@ using Marketplace.Application.Abstractions;
 using Marketplace.Application.Commands.UpdateMarketplaceCommissionRate;
 using Marketplace.Domain.Entities;
 using Marketplace.Domain.Interfaces;
-using FluentAssertions;
+using AwesomeAssertions;
 using Core.Application.Localization;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
