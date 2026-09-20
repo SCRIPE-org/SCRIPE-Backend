@@ -37,6 +37,16 @@
     "overrideInputInvalid": "يلزم تعديل غير صفري وسبب لا يتجاوز 500 حرف ومفتاح تكرار صالح.",
     "overrideIdempotencyMismatch": "استُخدم مفتاح تكرار التجاوز هذا بالفعل مع وقائع مختلفة.",
     "quoteAlreadyOverridden": "يحتوي عرض السعر هذا بالفعل على تجاوز يدوي.",
-    "overrideWouldMakeTotalNegative": "سيجعل هذا التعديل إجمالي عرض السعر سالباً."
+    "overrideWouldMakeTotalNegative": "سيجعل هذا التعديل إجمالي عرض السعر سالباً.",
+    "configurationPermissionDenied": "ليست لديك صلاحية لتهيئة تسعير تأجير المورد.",
+    "configurationInputInvalid": "تتطلب تهيئة سعر المورد توقيت UTC صالحاً وعملة وسعراً وقواعد مدة ومفتاح تكرار صالحاً.",
+    "configurationNotFound": "لم يتم العثور على هدف تسعير المورد المنشور.",
+    "configurationAmbiguous": "لدى المورد تهيئة تسعير تأجير ملتبسة يجب إصلاحها قبل تغييرها.",
+    "configurationConcurrent": "تم تغيير تهيئة سعر المورد بالتزامن. حدّث البيانات وحاول مرة أخرى.",
+    "configurationIdempotencyMismatch": "استُخدم مفتاح تكرار التهيئة هذا بالفعل مع وقائع تسعير مختلفة.",
+    "commercialViewPermissionDenied": "ليست لديك صلاحية لعرض تفاصيل التسعير التجارية.",
+    "taxPermissionDenied": "ليست لديك صلاحية لإدارة فئات الضريبة أو تعييناتها.",
+    "taxInputInvalid": "تتطلب فئة الضريبة اسماً ورمزاً ونسبة بين 0٪ و100٪.",
+    "taxCodeExists": "توجد بالفعل فئة ضريبة بهذا الرمز."
   }
 }

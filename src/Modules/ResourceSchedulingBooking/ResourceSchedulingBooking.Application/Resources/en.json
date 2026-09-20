@@ -95,6 +95,7 @@
     "capacityReleaseInconsistent": "The reservation's capacity allocation is inconsistent, so this operation could not be completed safely.",
     "capacityReleaseBusy": "The reservation's capacity changed concurrently. Reload and try the operation again.",
     "noActiveHold": "This reservation has no active hold — its allocation has already lapsed, so it cannot be confirmed.",
+    "priceQuoteRequired": "A fresh server-calculated price quote is required before confirmation.",
     "compositeNotBookable": "Composite resources cannot be booked directly in this release.",
     "crossMidnightNotSupported": "A booking whose local start and end fall on different calendar days is not supported yet.",
     "availabilityNotOpen": "This resource is not open for booking during the requested period.",

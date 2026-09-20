@@ -1,6 +1,9 @@
+using Asp.Versioning;
+using API.Extensions;
 using AstraFlow.Mediator;
 using CatalogPricing.Application.Commands;
 using CatalogPricing.Application.DTOs;
+using CatalogPricing.Application.Queries;
 using Core.Application.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -11,6 +14,17 @@ namespace API.Controllers.CatalogPricing;
 [Route("api/v{version:apiVersion}/catalog-pricing/resource-rental-prices")]
 public sealed class ResourceRentalPricingController(ISender mediator) : ControllerBase
 {
+    /// <summary>Returns the authoritative configured standard rate for one operationally scoped resource.</summary>
+    [HttpGet("{schedulableResourceId}")]
+    [PermissionRequired("catalog-pricing.view-commercials.view")]
+    [ProducesResponseType(typeof(ResourceRentalPriceConfigurationDetailResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Get(string schedulableResourceId, CancellationToken ct = default)
+    {
+        var result = await mediator.Send(new GetResourceRentalPriceConfigurationQuery(schedulableResourceId), ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
     /// <summary>Creates the initial or replacement standard rate for one scoped, published resource.</summary>
     [HttpPost]
     [PermissionRequired("catalog-pricing.create-price-book-version.manage")]
@@ -20,7 +34,7 @@ public sealed class ResourceRentalPricingController(ISender mediator) : Controll
         var result = await mediator.Send(new ConfigureResourceRentalPriceCommand(
             request.SchedulableResourceId, request.DisplayName, request.CurrencyCode, request.UnitPrice,
             request.EffectiveFromUtc, request.MinDurationMinutes, request.MaxDurationMinutes,
-            request.IncrementMinutes, request.IdempotencyKey), ct);
+            request.IncrementMinutes, request.TaxCategoryId, request.IdempotencyKey), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }

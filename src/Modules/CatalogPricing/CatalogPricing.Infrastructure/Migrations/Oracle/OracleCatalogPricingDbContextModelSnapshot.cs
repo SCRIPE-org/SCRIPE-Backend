@@ -507,6 +507,11 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("ID");
 
+                    b.Property<string>("ConfigurationIdempotencyKey")
+                        .HasMaxLength(120)
+                        .HasColumnType("VARCHAR2(120)")
+                        .HasColumnName("CONFIGURATION_IDEMPOTENCY_KEY");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("CREATED_AT");
@@ -575,6 +580,10 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "ConfigurationIdempotencyKey")
+                        .IsUnique()
+                        .HasFilter("\"TENANT_ID\" IS NOT NULL AND \"CONFIGURATION_IDEMPOTENCY_KEY\" IS NOT NULL");
 
                     b.HasIndex("TenantId", "PriceBookId", "VersionNumber")
                         .IsUnique()
@@ -1396,6 +1405,10 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("OFFERING_ID");
 
+                    b.Property<Guid?>("PriceBookId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("PRICE_BOOK_ID");
+
                     b.Property<Guid>("ResourceId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("RESOURCE_ID");
@@ -1404,9 +1417,18 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("TENANT_ID");
 
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(19)")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("VERSION");
+
                     b.HasKey("Id");
 
                     b.HasIndex("OfferingId");
+
+                    b.HasIndex("PriceBookId");
 
                     b.HasIndex("ResourceId");
 
@@ -1415,6 +1437,8 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
                     b.HasIndex("TenantId", "OfferingId")
                         .IsUnique()
                         .HasFilter("\"TENANT_ID\" IS NOT NULL");
+
+                    b.HasIndex("TenantId", "PriceBookId");
 
                     b.ToTable("RESOURCE_RENTAL_OFFERINGS");
                 });
@@ -1691,6 +1715,11 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
                         .HasForeignKey("OfferingId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("CatalogPricing.Domain.Entities.PriceBook", null)
+                        .WithMany()
+                        .HasForeignKey("PriceBookId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 #pragma warning restore 612, 618
         }

@@ -17,4 +17,7 @@ public class ResourceRentalOfferingRepository : Repository<Entity, Guid>, IResou
 
     public async Task<IReadOnlyList<Entity>> GetByResourceIdAsync(Guid resourceId, CancellationToken ct = default) =>
         await AsNoTracking().Where(e => e.ResourceId == resourceId).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<Entity>> GetByResourceIdForUpdateAsync(Guid resourceId, CancellationToken ct = default) =>
+        await AsQueryable().Where(e => e.ResourceId == resourceId).ToListAsync(ct);
 }

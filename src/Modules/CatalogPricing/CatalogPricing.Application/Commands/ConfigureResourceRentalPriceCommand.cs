@@ -18,6 +18,7 @@ public sealed record ConfigureResourceRentalPriceCommand(
     int? MinDurationMinutes,
     int? MaxDurationMinutes,
     int? IncrementMinutes,
+    string? TaxCategoryId,
     string IdempotencyKey)
     : ICommand<ResourceRentalPriceConfigurationResponse>, IRequireFeature, IInvalidatesCache
 {

@@ -13,9 +13,9 @@ namespace CatalogPricing.Infrastructure.Providers;
 /// <c>WorkspaceSeeder</c> smart-syncs (upserts) by <c>Workspace.Key</c>, so multiple providers
 /// declaring the identical "venue" definition is safe and expected.
 ///
-/// This work package builds no controllers or pages yet (Domain + Infrastructure only — see the
-/// work-package report), so <see cref="GetMenuItems"/> is empty. A later Application/frontend work
-/// package adds catalog/pricing screens under <c>/venue/...</c> here.
+/// The focused resource-pricing page is deliberately an operational configuration surface rather
+/// than a generic catalog CRUD area. Server-side commands retain the stronger three-permission
+/// configuration check; this menu resource controls only visibility.
 /// </summary>
 public sealed class CatalogPricingMenuProvider : IModuleMenuProvider
 {
@@ -36,5 +36,15 @@ public sealed class CatalogPricingMenuProvider : IModuleMenuProvider
     );
 
     public IReadOnlyList<MenuItemDefinition> GetMenuItems() =>
-        new List<MenuItemDefinition>().AsReadOnly();
+        new List<MenuItemDefinition>
+        {
+            new(
+                Slug: "venue-resource-pricing",
+                NameEn: "Resource Pricing",
+                NameAr: "تسعير الموارد",
+                Icon: "BadgeDollarSign",
+                Route: "/venue/pricing",
+                Resource: "catalog-pricing.view-commercials",
+                SortOrder: 70),
+        }.AsReadOnly();
 }

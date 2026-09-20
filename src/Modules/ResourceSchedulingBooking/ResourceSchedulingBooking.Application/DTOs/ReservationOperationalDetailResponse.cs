@@ -15,6 +15,8 @@ public sealed record ReservationOperationalDetailResponse(
     DateTime RequestedEndUtc,
     int Quantity,
     string CustomerPartyId,
+    string PayerPartyId,
+    string? PriceSnapshotId,
     DateTime CreatedAt,
     DateTime? ModifiedAt,
     DateTime AsOfUtc,

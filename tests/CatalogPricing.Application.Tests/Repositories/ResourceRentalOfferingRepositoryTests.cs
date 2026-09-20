@@ -60,4 +60,31 @@ public class ResourceRentalOfferingRepositoryTests
 
         results.Should().ContainSingle(r => r.ResourceId == sharedResourceId);
     }
+
+    [Fact]
+    public async Task GetByResourceIdForUpdateAsync_TracksThePersistedVersionForOptimisticConcurrency()
+    {
+        await using var context = CatalogPricingTestDbContextFactory.Create(TenantId);
+        var repo = new ResourceRentalOfferingRepository(context);
+        var resourceId = Guid.NewGuid();
+        var rental = new ResourceRentalOffering
+        {
+            Id = Guid.NewGuid(), TenantId = TenantId, OfferingId = Guid.NewGuid(), ResourceId = resourceId,
+            PriceBookId = Guid.NewGuid(), Version = 1,
+        };
+        await repo.AddAsync(rental);
+        await context.SaveChangesAsync();
+        context.ChangeTracker.Clear();
+
+        var found = await repo.GetByResourceIdForUpdateAsync(resourceId);
+
+        found.Should().ContainSingle();
+        context.Entry(found[0]).State.Should().Be(Microsoft.EntityFrameworkCore.EntityState.Unchanged);
+        context.Entry(found[0]).Property(item => item.Version).OriginalValue.Should().Be(1);
+
+        found[0].Version++;
+
+        context.Entry(found[0]).Property(item => item.Version).OriginalValue.Should().Be(1,
+            "the database predicate must compare against the persisted version, not the incremented value");
+    }
 }

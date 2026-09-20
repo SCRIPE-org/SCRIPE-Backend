@@ -148,3 +148,9 @@ public sealed record PaymentRefundResponse(
     string Reason,
     DateTime RefundedAtUtc,
     bool WasIdempotentReplay = false);
+
+public sealed record RecordedPaymentTimelineResponse(
+    RecordedPaymentResponse Payment,
+    IReadOnlyList<PaymentAllocationResponse> Allocations,
+    IReadOnlyList<PaymentReceiptResponse> Receipts,
+    IReadOnlyList<PaymentRefundResponse> Refunds);

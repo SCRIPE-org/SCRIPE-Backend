@@ -37,6 +37,16 @@
     "overrideInputInvalid": "A non-zero adjustment, a reason of at most 500 characters, and a valid idempotency key are required.",
     "overrideIdempotencyMismatch": "This override idempotency key was already used with different facts.",
     "quoteAlreadyOverridden": "This quote already has a manual override.",
-    "overrideWouldMakeTotalNegative": "This adjustment would make the quote total negative."
+    "overrideWouldMakeTotalNegative": "This adjustment would make the quote total negative.",
+    "configurationPermissionDenied": "You do not have permission to configure resource rental pricing.",
+    "configurationInputInvalid": "The resource price configuration requires valid UTC timing, currency, rate, duration rules, and idempotency key.",
+    "configurationNotFound": "The published resource pricing target was not found.",
+    "configurationAmbiguous": "The resource has an ambiguous rental pricing configuration that must be repaired before it can be changed.",
+    "configurationConcurrent": "The resource price configuration changed concurrently. Refresh and try again.",
+    "configurationIdempotencyMismatch": "This configuration idempotency key was already used with different pricing facts.",
+    "commercialViewPermissionDenied": "You do not have permission to view commercial pricing details.",
+    "taxPermissionDenied": "You do not have permission to manage tax categories or assignments.",
+    "taxInputInvalid": "A tax category requires a name, code, and a rate from 0% to 100%.",
+    "taxCodeExists": "A tax category with this code already exists."
   }
 }

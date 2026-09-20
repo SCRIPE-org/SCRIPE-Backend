@@ -218,6 +218,47 @@ public sealed class GetRecordedPaymentByIdQueryHandler
     }
 }
 
+/// <summary>Returns append-only allocation, receipt, and refund evidence for one scoped payment.</summary>
+public sealed class GetRecordedPaymentTimelineQueryHandler(
+    IRecordedPaymentRepository payments,
+    IPaymentAllocationRepository allocations,
+    IPaymentReceiptRepository receipts,
+    IPaymentRefundRepository refunds,
+    FinanceOperationalScopeGuard scope,
+    ICurrentUser currentUser,
+    IIdEncryptionService ids,
+    ILocalizer localizer)
+    : IRequestHandler<GetRecordedPaymentTimelineQuery, Result<RecordedPaymentTimelineResponse>>
+{
+    private const string Permission = "finance.payments.view";
+
+    public async Task<Result<RecordedPaymentTimelineResponse>> Handle(GetRecordedPaymentTimelineQuery request, CancellationToken ct)
+    {
+        var tenant = FinanceHandlerSupport.RequireTenantAndPermission(currentUser, Permission, localizer);
+        if (!tenant.IsSuccess)
+            return tenant.Error;
+        var id = FinanceHandlerSupport.ResolveRequiredId(request.Id, ids, localizer);
+        if (!id.IsSuccess)
+            return Error.NotFound(ErrorCodes.NotFound, localizer["finance.recordNotFound"]);
+
+        var payment = await payments.GetByIdAsync(id.Value, ct);
+        if (payment is null || payment.IsDeleted)
+            return Error.NotFound(ErrorCodes.NotFound, localizer["finance.recordNotFound"]);
+        var scopeResult = await scope.EnsureCanAccessAsync(tenant.Value, payment.FacilityResourceProfileId, ct);
+        if (!scopeResult.IsSuccess)
+            return scopeResult.Error;
+
+        var allocationRows = await allocations.GetByPaymentIdAsync(payment.Id, ct);
+        var receiptRows = await receipts.GetByRecordedPaymentIdAsync(payment.Id, ct);
+        var refundRows = await refunds.GetByRecordedPaymentIdAsync(payment.Id, ct);
+        return new RecordedPaymentTimelineResponse(
+            FinanceResponseMapper.ToPayment(payment, ids),
+            allocationRows.Select(item => FinanceResponseMapper.ToAllocation(item, ids)).ToArray(),
+            receiptRows.Select(item => FinanceResponseMapper.ToReceipt(item, ids)).ToArray(),
+            refundRows.Select(item => FinanceResponseMapper.ToRefund(item, ids)).ToArray());
+    }
+}
+
 internal static class FinanceQuerySupport
 {
     public static Result<FinanceListFilters> ResolveFilters(

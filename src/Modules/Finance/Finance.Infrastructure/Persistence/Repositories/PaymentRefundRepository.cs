@@ -16,4 +16,8 @@ public sealed class PaymentRefundRepository(FinanceDbContext context)
             .Where(entity => entity.RecordedPaymentId == paymentId && entity.CustomerInvoiceId == invoiceId)
             .Select(entity => (decimal?)entity.Amount)
             .SumAsync(ct) ?? 0m;
+
+    public async Task<IReadOnlyList<PaymentRefund>> GetByRecordedPaymentIdAsync(Guid paymentId, CancellationToken ct = default) =>
+        await AsNoTracking().Where(entity => entity.RecordedPaymentId == paymentId)
+            .OrderBy(entity => entity.RefundedAtUtc).ToListAsync(ct);
 }

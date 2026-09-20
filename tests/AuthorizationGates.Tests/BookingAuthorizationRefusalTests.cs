@@ -178,7 +178,7 @@ public sealed class BookingAuthorizationRefusalTests
             .WithPermissions(ReservationsCreate, BookingRequestsCreate, BookingHoldsCreate);
 
         var result = await BuildConfirmHandler(caller).Handle(
-            new ConfirmReservationCommand("enc-res-1", "idem-key-confirm"), CancellationToken.None);
+            new ConfirmReservationCommand("enc-res-1", "idem-key-confirm", "enc-quote-1"), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
@@ -191,7 +191,7 @@ public sealed class BookingAuthorizationRefusalTests
         var caller = FakeCurrentUser.Authenticated().ForTenant(TenantA).WithPermissions(ReservationsConfirm);
 
         var result = await BuildConfirmHandler(caller).Handle(
-            new ConfirmReservationCommand("enc-res-1", "idem-key-confirm"), CancellationToken.None);
+            new ConfirmReservationCommand("enc-res-1", "idem-key-confirm", "enc-quote-1"), CancellationToken.None);
 
         result.Error?.Message.Should().NotBe("booking.permissionDenied");
     }
@@ -202,7 +202,7 @@ public sealed class BookingAuthorizationRefusalTests
         var caller = FakeCurrentUser.Authenticated().WithPermissions(ReservationsConfirm);
 
         var result = await BuildConfirmHandler(caller).Handle(
-            new ConfirmReservationCommand("enc-res-1", "idem-key-confirm"), CancellationToken.None);
+            new ConfirmReservationCommand("enc-res-1", "idem-key-confirm", "enc-quote-1"), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);

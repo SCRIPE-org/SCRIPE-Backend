@@ -34,3 +34,9 @@ public sealed record GetRecordedPaymentByIdQuery(string Id)
 {
     public string RequiredFeatureName => "Venue.Enabled";
 }
+
+public sealed record GetRecordedPaymentTimelineQuery(string Id)
+    : IQuery<Result<RecordedPaymentTimelineResponse>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Venue.Enabled";
+}

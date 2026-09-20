@@ -132,15 +132,16 @@ public sealed class ConfirmReservationCommandHandler
             return Error.Validation(ErrorCodes.InvalidFormat, _l["entity.invalidId", new { entity = _l.Entity("reservation") }]);
         }
 
-        Guid? priceQuoteId = null;
-        if (!string.IsNullOrWhiteSpace(request.PriceQuoteId))
+        if (string.IsNullOrWhiteSpace(request.PriceQuoteId))
         {
-            priceQuoteId = _idEncryption.TryDecrypt(request.PriceQuoteId);
-            if (!priceQuoteId.HasValue)
-            {
-                return Error.Validation(ErrorCodes.InvalidFormat,
-                    _l["entity.invalidId", new { entity = _l.Entity("priceQuote") }]);
-            }
+            return Error.Validation(ErrorCodes.Required, _l["booking.priceQuoteRequired"]);
+        }
+
+        var priceQuoteId = _idEncryption.TryDecrypt(request.PriceQuoteId);
+        if (!priceQuoteId.HasValue)
+        {
+            return Error.Validation(ErrorCodes.InvalidFormat,
+                _l["entity.invalidId", new { entity = _l.Entity("priceQuote") }]);
         }
 
         var reservation = await _reservationRepository.GetByIdAsync(reservationId.Value, ct);
@@ -191,38 +192,34 @@ public sealed class ConfirmReservationCommandHandler
                 return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.noActiveHold"]);
             }
 
-            Guid? priceSnapshotId = null;
-            if (priceQuoteId.HasValue)
+            var snapshot = await _priceSnapshots.CapturePendingAsync(new PriceSnapshotCaptureRequest(
+                tenantId.Value,
+                priceQuoteId.Value,
+                reservation.Id,
+                reservation.ResourceId,
+                reservation.PayerPartyId,
+                reservation.Quantity,
+                reservation.RequestedStartUtc,
+                reservation.RequestedEndUtc,
+                request.IdempotencyKey,
+                _currentUser.Id), ct);
+            if (!snapshot.IsSuccess)
             {
-                var snapshot = await _priceSnapshots.CapturePendingAsync(new PriceSnapshotCaptureRequest(
-                    tenantId.Value,
-                    priceQuoteId.Value,
-                    reservation.Id,
-                    reservation.ResourceId,
-                    reservation.PayerPartyId,
-                    reservation.Quantity,
-                    reservation.RequestedStartUtc,
-                    reservation.RequestedEndUtc,
-                    request.IdempotencyKey,
-                    _currentUser.Id), ct);
-                if (!snapshot.IsSuccess)
-                {
-                    await _unitOfWork.RollbackTransactionAsync(ct);
-                    return Result.Failure<ConfirmReservationResult>(snapshot.Error);
-                }
-
-                priceSnapshotId = snapshot.Value.PriceSnapshotId;
-                var snapshotBound = await _reservationRepository.TryBindPriceSnapshotAsync(
-                    reservation.Id, priceSnapshotId.Value, ct);
-                if (snapshotBound == 0)
-                {
-                    await _unitOfWork.RollbackTransactionAsync(ct);
-                    return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.notEligibleForConfirmation"]);
-                }
-
-                // ExecuteUpdate does not update the tracked reservation used below for audit/result.
-                reservation.PriceSnapshotId = priceSnapshotId;
+                await _unitOfWork.RollbackTransactionAsync(ct);
+                return Result.Failure<ConfirmReservationResult>(snapshot.Error);
             }
+
+            var priceSnapshotId = snapshot.Value.PriceSnapshotId;
+            var snapshotBound = await _reservationRepository.TryBindPriceSnapshotAsync(
+                reservation.Id, priceSnapshotId, ct);
+            if (snapshotBound == 0)
+            {
+                await _unitOfWork.RollbackTransactionAsync(ct);
+                return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.notEligibleForConfirmation"]);
+            }
+
+            // ExecuteUpdate does not update the tracked reservation used below for audit/result.
+            reservation.PriceSnapshotId = priceSnapshotId;
 
             var transitioned = await _reservationRepository.TryTransitionStatusAsync(
                 reservation.Id, ReservationStatus.Held, ReservationStatus.Confirmed, ct);
@@ -242,8 +239,7 @@ public sealed class ConfirmReservationCommandHandler
             // The outbox event is attached to the tracked reservation and therefore persists in the
             // same RSB transaction as T06/history/idempotency. Finance consumes it asynchronously;
             // no Finance persistence or distributed transaction crosses this boundary.
-            if (priceSnapshotId.HasValue)
-                reservation.RecordCommercialSnapshotBound(resource.FacilityResourceProfileId);
+            reservation.RecordCommercialSnapshotBound(resource.FacilityResourceProfileId);
 
             // Zero delta on purpose: confirmation transfers an allocation rather than changing one.
             // Recorded so the ledger can explain why this hold went inactive without a release.
@@ -281,10 +277,7 @@ public sealed class ConfirmReservationCommandHandler
 
             await _unitOfWork.CommitTransactionAsync(ct);
 
-            if (priceSnapshotId.HasValue)
-            {
-                await MarkPriceSnapshotBoundAsync(tenantId.Value, priceSnapshotId.Value, reservation.Id, ct);
-            }
+            await MarkPriceSnapshotBoundAsync(tenantId.Value, priceSnapshotId, reservation.Id, ct);
 
             // After the commit, and outside it. See the class doc: a quota confirm has no inverse, so
             // it must not run before a transaction that might still roll back.

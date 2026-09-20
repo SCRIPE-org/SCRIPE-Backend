@@ -86,6 +86,13 @@ public sealed class ConfirmReservationCommandHandlerTests
         _reservationRepository.TryTransitionStatusAsync(
                 _reservationId, ReservationStatus.Held, ReservationStatus.Confirmed, Arg.Any<CancellationToken>())
             .Returns(1);
+        _priceSnapshots.CapturePendingAsync(Arg.Any<PriceSnapshotCaptureRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new PriceSnapshotCaptureResult(Guid.NewGuid(), WasIdempotentReplay: false));
+        _priceSnapshots.MarkBoundAsync(
+            _tenantId, Arg.Any<Guid>(), _reservationId, Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
+        _reservationRepository.TryBindPriceSnapshotAsync(
+            _reservationId, Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(1);
 
         _l[Arg.Any<string>()].Returns("localized message");
         _l[Arg.Any<string>(), Arg.Any<object>()].Returns("localized message");
@@ -139,7 +146,7 @@ public sealed class ConfirmReservationCommandHandlerTests
         ExpiresAtUtc = NowUtc.AddMinutes(10),
     };
 
-    private static ConfirmReservationCommand Command() => new("encrypted-reservation-id", IdemKey);
+    private static ConfirmReservationCommand Command() => new("encrypted-reservation-id", IdemKey, "encrypted-quote-id");
 
     // ─────────────────────── happy path ───────────────────────
 
@@ -178,6 +185,20 @@ public sealed class ConfirmReservationCommandHandlerTests
             _tenantId, snapshotId, _reservationId, Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
         reservation.DomainEvents.Should().ContainSingle()
             .Which.Should().BeOfType<ReservationCommercialSnapshotBoundEvent>();
+    }
+
+    [Fact]
+    public async Task Handle_RequiresAServerPriceQuoteBeforeItConvertsTheHold()
+    {
+        var result = await _handler.Handle(
+            new ConfirmReservationCommand("encrypted-reservation-id", IdemKey, ""),
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        await _bookingHoldRepository.DidNotReceive().TryConvertAsync(
+            Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
+        await _priceSnapshots.DidNotReceive().CapturePendingAsync(
+            Arg.Any<PriceSnapshotCaptureRequest>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

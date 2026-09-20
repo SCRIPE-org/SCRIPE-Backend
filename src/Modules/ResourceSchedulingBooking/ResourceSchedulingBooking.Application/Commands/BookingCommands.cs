@@ -80,15 +80,14 @@ public sealed record ConfirmReservationResult(string ReservationId, string Booki
 /// result without reconfirming or double-counting the quota. Valid from <c>Held</c> only; the
 /// lifecycle also permits <c>PendingApproval → Confirmed</c>, but that is T05's approval command.
 ///
-/// When <paramref name="PriceQuoteId"/> is supplied, the handler captures CatalogPricing's
-/// immutable snapshot and binds only its opaque id through a guarded RSB update. The optional
-/// transport field preserves existing non-commercial/legacy confirmations while commercial
-/// callers move to the quote-backed path; RSB never reads CatalogPricing persistence.
+/// A server-calculated <paramref name="PriceQuoteId"/> is required. The handler captures
+/// CatalogPricing's immutable snapshot and binds only its opaque id through a guarded RSB update;
+/// RSB never reads CatalogPricing persistence and payment remains outside this transition.
 /// </summary>
 public sealed record ConfirmReservationCommand(
     string ReservationId,
     string IdempotencyKey,
-    string? PriceQuoteId = null
+    string PriceQuoteId
 ) : ICommand<ConfirmReservationResult>, IRequireFeature, IInvalidatesCache
 {
     public string RequiredFeatureName => "Venue.Enabled";

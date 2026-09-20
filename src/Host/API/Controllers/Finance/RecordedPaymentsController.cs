@@ -55,6 +55,16 @@ public sealed class RecordedPaymentsController : ControllerBase
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
+    [HttpGet("{id}/timeline")]
+    [PermissionRequired("finance.payments.view")]
+    [ProducesResponseType(typeof(RecordedPaymentTimelineResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetTimeline(string id, CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(new GetRecordedPaymentTimelineQuery(id), ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
     [HttpPost]
     [PermissionRequired("finance.payments.create")]
     [ProducesResponseType(typeof(RecordedPaymentResponse), StatusCodes.Status201Created)]

@@ -507,6 +507,11 @@ namespace CatalogPricing.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("Id");
 
+                    b.Property<string>("ConfigurationIdempotencyKey")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)")
+                        .HasColumnName("ConfigurationIdempotencyKey");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("CreatedAt");
@@ -575,6 +580,10 @@ namespace CatalogPricing.Infrastructure.Migrations.SqlServer
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "ConfigurationIdempotencyKey")
+                        .IsUnique()
+                        .HasFilter("[TenantId] IS NOT NULL AND [ConfigurationIdempotencyKey] IS NOT NULL");
 
                     b.HasIndex("TenantId", "PriceBookId", "VersionNumber")
                         .IsUnique()
@@ -1396,6 +1405,10 @@ namespace CatalogPricing.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("OfferingId");
 
+                    b.Property<Guid?>("PriceBookId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("PriceBookId");
+
                     b.Property<Guid>("ResourceId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("ResourceId");
@@ -1404,9 +1417,18 @@ namespace CatalogPricing.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("TenantId");
 
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("Version");
+
                     b.HasKey("Id");
 
                     b.HasIndex("OfferingId");
+
+                    b.HasIndex("PriceBookId");
 
                     b.HasIndex("ResourceId");
 
@@ -1415,6 +1437,8 @@ namespace CatalogPricing.Infrastructure.Migrations.SqlServer
                     b.HasIndex("TenantId", "OfferingId")
                         .IsUnique()
                         .HasFilter("[TenantId] IS NOT NULL");
+
+                    b.HasIndex("TenantId", "PriceBookId");
 
                     b.ToTable("ResourceRentalOfferings");
                 });
@@ -1691,6 +1715,11 @@ namespace CatalogPricing.Infrastructure.Migrations.SqlServer
                         .HasForeignKey("OfferingId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("CatalogPricing.Domain.Entities.PriceBook", null)
+                        .WithMany()
+                        .HasForeignKey("PriceBookId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 #pragma warning restore 612, 618
         }

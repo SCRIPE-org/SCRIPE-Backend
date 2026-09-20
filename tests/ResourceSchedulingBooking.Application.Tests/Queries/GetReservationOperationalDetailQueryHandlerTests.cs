@@ -39,8 +39,12 @@ public sealed class GetReservationOperationalDetailQueryHandlerTests
         var reservationId = Guid.NewGuid();
         var resourceId = Guid.NewGuid();
         var customerId = Guid.NewGuid();
+        var payerId = Guid.NewGuid();
+        var snapshotId = Guid.NewGuid();
         var holdId = Guid.NewGuid();
         var reservation = Reservation(reservationId, resourceId, customerId, ReservationStatus.Held);
+        reservation.PayerPartyId = payerId;
+        reservation.PriceSnapshotId = snapshotId;
         var hold = new BookingHold
         {
             Id = holdId, ReservationId = reservationId, Status = BookingHoldStatus.Active,
@@ -53,6 +57,8 @@ public sealed class GetReservationOperationalDetailQueryHandlerTests
         _ids.Encrypt(reservationId).Returns("reservation-1");
         _ids.Encrypt(resourceId).Returns("resource-1");
         _ids.Encrypt(customerId).Returns("party-1");
+        _ids.Encrypt(payerId).Returns("payer-1");
+        _ids.Encrypt(snapshotId).Returns("snapshot-1");
         _ids.Encrypt(holdId).Returns("hold-1");
         _reservations.GetByIdAsync(reservationId, Arg.Any<CancellationToken>()).Returns(reservation);
         _holds.GetActiveByReservationIdAsync(reservationId, Arg.Any<CancellationToken>()).Returns(hold);
@@ -66,6 +72,8 @@ public sealed class GetReservationOperationalDetailQueryHandlerTests
         result.Value.ActiveHold!.Id.Should().Be("hold-1");
         result.Value.History.Select(item => item.TransitionCode).Should().Equal("T01", "T04");
         result.Value.CustomerPartyId.Should().Be("party-1");
+        result.Value.PayerPartyId.Should().Be("payer-1");
+        result.Value.PriceSnapshotId.Should().Be("snapshot-1");
         result.Value.ResourceId.Should().Be("resource-1");
     }
 

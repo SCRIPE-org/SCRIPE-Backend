@@ -505,6 +505,11 @@ namespace CatalogPricing.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("ConfigurationIdempotencyKey")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("configuration_idempotency_key");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -573,6 +578,9 @@ namespace CatalogPricing.Infrastructure.Migrations.PostgreSql
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "ConfigurationIdempotencyKey")
+                        .IsUnique();
 
                     b.HasIndex("TenantId", "PriceBookId", "VersionNumber")
                         .IsUnique();
@@ -1387,6 +1395,10 @@ namespace CatalogPricing.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("offering_id");
 
+                    b.Property<Guid?>("PriceBookId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("price_book_id");
+
                     b.Property<Guid>("ResourceId")
                         .HasColumnType("uuid")
                         .HasColumnName("resource_id");
@@ -1395,9 +1407,18 @@ namespace CatalogPricing.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
 
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("version");
+
                     b.HasKey("Id");
 
                     b.HasIndex("OfferingId");
+
+                    b.HasIndex("PriceBookId");
 
                     b.HasIndex("ResourceId");
 
@@ -1405,6 +1426,8 @@ namespace CatalogPricing.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "OfferingId")
                         .IsUnique();
+
+                    b.HasIndex("TenantId", "PriceBookId");
 
                     b.ToTable("resource_rental_offerings");
                 });
@@ -1680,6 +1703,11 @@ namespace CatalogPricing.Infrastructure.Migrations.PostgreSql
                         .HasForeignKey("OfferingId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("CatalogPricing.Domain.Entities.PriceBook", null)
+                        .WithMany()
+                        .HasForeignKey("PriceBookId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 #pragma warning restore 612, 618
         }
