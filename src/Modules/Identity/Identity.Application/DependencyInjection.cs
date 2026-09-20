@@ -19,6 +19,9 @@ public static class DependencyInjection
     {
         // Register role audit service
         services.AddScoped<IRoleAuditService, RoleAuditService>();
+
+        // Register account setup & activation service (cooldown, rate limiting, token dispatch)
+        services.AddScoped<IAccountSetupService, AccountSetupService>();
         // NOTE: IdentityMappingRule is auto-discovered by AddAstraFlowMapper via assembly scanning.
         // Do NOT register it manually here — that causes a duplicate-pair startup error.
 

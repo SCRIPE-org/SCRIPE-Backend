@@ -1429,4 +1429,107 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
         result.IsSuccess.Should().BeTrue();
         existing.ValueText.Should().Be("L");
     }
+
+    [Fact]
+    public async Task Handle_ShouldReturnForbidden_WhenCallerLacksViewSensitivePermissionAndSubmitsSensitiveField()
+    {
+        _currentUser.HasPermission("custom-fields.view-sensitive").Returns(false);
+        _currentUser.IsSystemProtectedAdmin.Returns(false);
+
+        var sensitiveField = new Entity
+        {
+            Id = Guid.NewGuid(),
+            EntityTypeKey = "party.person",
+            Key = "ssn",
+            LabelEn = "SSN",
+            ValueType = CustomFieldValueType.Text,
+            Sensitivity = FieldSensitivity.Confidential,
+            IsActive = true
+        };
+        _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .Returns(new List<Entity> { sensitiveField });
+
+        var result = await _handler.Handle(
+            Command(new() { ["ssn"] = "123-45-6789" }), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.Forbidden);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldPreserveExistingSensitiveField_WhenCallerLacksViewSensitivePermissionAndSubmitsOtherFields()
+    {
+        _currentUser.HasPermission("custom-fields.view-sensitive").Returns(false);
+        _currentUser.IsSystemProtectedAdmin.Returns(false);
+
+        var sensitiveFieldId = Guid.NewGuid();
+        var sensitiveDef = new Entity
+        {
+            Id = sensitiveFieldId,
+            EntityTypeKey = "party.person",
+            Key = "ssn",
+            LabelEn = "SSN",
+            ValueType = CustomFieldValueType.Text,
+            Sensitivity = FieldSensitivity.Confidential,
+            IsActive = true
+        };
+        var normalField = TextField(required: false);
+
+        var existingSensitiveValue = new ValueEntity
+        {
+            Id = Guid.NewGuid(),
+            CustomFieldId = sensitiveFieldId,
+            OwnerEntityId = OwnerId,
+            ValueText = "encrypted-secret"
+        };
+        var existingNormalValue = new ValueEntity
+        {
+            Id = Guid.NewGuid(),
+            CustomFieldId = normalField.Id,
+            OwnerEntityId = OwnerId,
+            ValueText = "M"
+        };
+
+        _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .Returns(new List<Entity> { sensitiveDef, normalField });
+        _values.GetByOwnerAsync("party.person", OwnerId, Arg.Any<CancellationToken>())
+            .Returns(new List<ValueEntity> { existingSensitiveValue, existingNormalValue });
+
+        var result = await _handler.Handle(
+            Command(new() { ["shirt_size"] = "XL" }), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        existingNormalValue.ValueText.Should().Be("XL");
+        existingSensitiveValue.ValueText.Should().Be("encrypted-secret");
+    }
+
+    [Fact]
+    public async Task Handle_ShouldAllowSavingSensitiveField_WhenCallerHasViewSensitivePermission()
+    {
+        _currentUser.HasPermission("custom-fields.view-sensitive").Returns(true);
+        _currentUser.IsSystemProtectedAdmin.Returns(false);
+
+        var sensitiveFieldId = Guid.NewGuid();
+        var sensitiveDef = new Entity
+        {
+            Id = sensitiveFieldId,
+            EntityTypeKey = "party.person",
+            Key = "ssn",
+            LabelEn = "SSN",
+            ValueType = CustomFieldValueType.Text,
+            Sensitivity = FieldSensitivity.Confidential,
+            IsActive = true
+        };
+
+        _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .Returns(new List<Entity> { sensitiveDef });
+        _values.GetByOwnerAsync("party.person", OwnerId, Arg.Any<CancellationToken>())
+            .Returns(new List<ValueEntity>());
+
+        var result = await _handler.Handle(
+            Command(new() { ["ssn"] = "987-65-4321" }), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        await _values.Received(1).AddAsync(Arg.Is<ValueEntity>(v => v.CustomFieldId == sensitiveFieldId), Arg.Any<CancellationToken>());
+    }
 }

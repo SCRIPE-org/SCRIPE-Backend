@@ -6,6 +6,7 @@ using AwesomeAssertions;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
 using Identity.Application.Options;
+using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using AstraFlow.Mapper;
@@ -82,7 +83,8 @@ public sealed class IdentityPreAuthEncryptedIdTests
             Localizer(),
             Substitute.For<IMapper>(),
             Substitute.For<ILogger<AdminLoginCommandHandler>>(),
-            Substitute.For<IEmailSender>());
+            Substitute.For<IEmailSender>(),
+            Substitute.For<IAccountSetupService>());
 
         var command = new AdminLoginCommand("someone", "pw", badTenantId, "device", "127.0.0.1");
 

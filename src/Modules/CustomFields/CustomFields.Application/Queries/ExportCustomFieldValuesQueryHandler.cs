@@ -9,6 +9,7 @@ using AstraFlow.Mediator;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
+using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
 using Microsoft.Extensions.Options;
 
@@ -157,9 +158,11 @@ public sealed partial class ExportCustomFieldValuesQueryHandler
 
         // Tier-1 field-level security -- THE security-critical line. See the type doc's gate 4.
         var restrictedKeys = _restrictions.GetRestrictedKeys(entityType.PermissionResource);
+        var canViewSensitive = _currentUser.IsSystemProtectedAdmin || _currentUser.HasPermission("custom-fields.view-sensitive");
         var definitions = (restrictedKeys.Count == 0
                 ? allDefinitions
                 : allDefinitions.Where(d => !restrictedKeys.Contains(d.Key)))
+            .Where(d => canViewSensitive || d.Sensitivity < FieldSensitivity.Confidential)
             .OrderBy(d => d.SortOrder)
             .ThenBy(d => d.Key, StringComparer.Ordinal)
             .ToList();

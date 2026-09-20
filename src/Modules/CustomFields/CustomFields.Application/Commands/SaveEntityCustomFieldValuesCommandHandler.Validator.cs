@@ -3,6 +3,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using CustomFields.Application.Abstractions;
 using CustomFields.Domain.Entities;
+using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
 
 namespace CustomFields.Application.Commands;
@@ -20,7 +21,8 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
         EntityTypeItem EntityType,
         Guid OwnerId,
         IReadOnlyList<CustomField> Definitions,
-        IReadOnlySet<string> RestrictedKeys);
+        IReadOnlySet<string> RestrictedKeys,
+        bool CanViewSensitive);
 
     /// <summary>
     /// Encapsulates the security, permission, entity existence, and input validation
@@ -128,11 +130,29 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
             }
         }
 
+        var canViewSensitive = _currentUser.IsSystemProtectedAdmin || _currentUser.HasPermission("custom-fields.view-sensitive");
+        if (!canViewSensitive)
+        {
+            var sensitiveIncomingKeys = request.Values.Keys
+                .Where(k => definitionsByKey.TryGetValue(k, out var def) && def.Sensitivity >= FieldSensitivity.Confidential)
+                .ToList();
+            if (sensitiveIncomingKeys.Count > 0)
+            {
+                return Error.Forbidden(
+                    ErrorCodes.Forbidden,
+                    _l[
+                        "customFields.values.forbiddenRestrictedFields",
+                        new { keys = string.Join(", ", sensitiveIncomingKeys) }
+                    ]);
+            }
+        }
+
         return new SaveCustomFieldValuesValidatedContext(
             entityType,
             ownerId,
             definitions,
-            restrictedKeys);
+            restrictedKeys,
+            canViewSensitive);
     }
 }
 }

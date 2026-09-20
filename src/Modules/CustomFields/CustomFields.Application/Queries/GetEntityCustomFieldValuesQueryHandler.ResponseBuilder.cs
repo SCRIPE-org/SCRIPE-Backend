@@ -104,6 +104,14 @@ public sealed partial class GetEntityCustomFieldValuesQueryHandler
             ? CustomFieldOptionsParser.ParseOptions(definition.OptionsAr)
             : null;
 
+        var isMasked = false;
+        var displayValue = isHidden ? null : scalar;
+        if (!isHidden && definition.Sensitivity >= FieldSensitivity.Confidential && scalar is not null && !string.IsNullOrEmpty(scalar.ToString()))
+        {
+            isMasked = true;
+            displayValue = "••••••••";
+        }
+
         return new EntityCustomFieldValueResponse(
             _idEncryption.Encrypt(definition.Id),
             definition.Key,
@@ -118,11 +126,13 @@ public sealed partial class GetEntityCustomFieldValuesQueryHandler
             definition.SortOrder,
             // Nulled when hidden, providing server-side confidentiality. Client rule evaluation
             // serves as a dynamic presentation hint.
-            isHidden ? null : scalar,
+            displayValue,
             isHidden,
             rules,
             // Entity reference picker hints: resolved through the registry capability helper.
             // Null for non-reference types, and preserved when hidden so clients can render controls once revealed.
-            _registry.ResolveTargetEntityType(definition.ValueType, definition.ReferenceTargetEntityTypeKey));
+            _registry.ResolveTargetEntityType(definition.ValueType, definition.ReferenceTargetEntityTypeKey),
+            definition.Sensitivity,
+            isMasked);
     }
 }

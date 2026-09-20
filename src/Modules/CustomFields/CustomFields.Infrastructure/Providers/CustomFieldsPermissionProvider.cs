@@ -140,6 +140,16 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 Category: "CustomFields Management",
                 RequiredModule: "CustomFields"
             ),
+            new(
+                Resource: "custom-fields",
+                Action: "view-sensitive",
+                DescriptionEn: "View and reveal unmasked values of sensitive and confidential custom fields with audit logging.",
+                DescriptionAr: "عرض وكشف القيم غير المحجوبة للحقول المخصصة الحساسة والسرية مع تسجيل التدقيق.",
+                NameEn: "View Sensitive CustomField Values",
+                NameAr: "عرض قيم الحقول المخصصة الحساسة",
+                Category: "CustomFields Management",
+                RequiredModule: "CustomFields"
+            ),
 
             new(
                 Resource: "custom-fields",

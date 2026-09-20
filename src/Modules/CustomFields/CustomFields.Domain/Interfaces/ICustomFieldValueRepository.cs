@@ -41,6 +41,15 @@ public interface ICustomFieldValueRepository : IRepository<Entity, Guid>
         CancellationToken ct = default);
 
     /// <summary>
+    /// Stored values for a collection of owner records ignoring ambient tenant filters.
+    /// Used for bulk custom field value queries in platform/global scope.
+    /// </summary>
+    Task<IReadOnlyList<Entity>> GetByOwnersIgnoringTenantAsync(
+        string entityTypeKey,
+        IReadOnlyCollection<Guid> ownerIds,
+        CancellationToken ct = default);
+
+    /// <summary>
     /// How many legacy values one definition holds, tenant-scoped (Wave 6 row 6.3).
     ///
     /// <para>

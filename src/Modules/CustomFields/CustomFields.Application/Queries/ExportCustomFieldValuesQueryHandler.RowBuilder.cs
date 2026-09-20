@@ -71,19 +71,47 @@ public sealed partial class ExportCustomFieldValuesQueryHandler
 
     /// <summary>
     /// Projects a scalar value from a legacy CustomFieldValue using the registered value type handler.
+    /// Masks values as "••••••••" when sensitivity is Confidential or Restricted.
     /// </summary>
-    private object? ProjectScalar(CustomField definition, CustomFieldValue? value) =>
-        value is not null && _registry.TryGet(definition.ValueType, out var handler) && handler is not null
-            ? handler.Project(value.ToReader())
-            : null;
+    private object? ProjectScalar(CustomField definition, CustomFieldValue? value)
+    {
+        if (value is null || !_registry.TryGet(definition.ValueType, out var handler) || handler is null)
+        {
+            return null;
+        }
+
+        var scalar = handler.Project(value.ToReader());
+        if (definition.Sensitivity >= CustomFields.Domain.Enums.FieldSensitivity.Confidential
+            && scalar is not null
+            && !string.IsNullOrEmpty(scalar.ToString()))
+        {
+            return "••••••••";
+        }
+
+        return scalar;
+    }
 
     /// <summary>
     /// Projects a scalar value from a typed EntityFieldValue using the registered value type handler.
+    /// Masks values as "••••••••" when sensitivity is Confidential or Restricted.
     /// </summary>
-    private object? ProjectScalar(CustomField definition, EntityFieldValue? value) =>
-        value is not null && _registry.TryGet(definition.ValueType, out var handler) && handler is not null
-            ? handler.Project(value.ToReader())
-            : null;
+    private object? ProjectScalar(CustomField definition, EntityFieldValue? value)
+    {
+        if (value is null || !_registry.TryGet(definition.ValueType, out var handler) || handler is null)
+        {
+            return null;
+        }
+
+        var scalar = handler.Project(value.ToReader());
+        if (definition.Sensitivity >= CustomFields.Domain.Enums.FieldSensitivity.Confidential
+            && scalar is not null
+            && !string.IsNullOrEmpty(scalar.ToString()))
+        {
+            return "••••••••";
+        }
+
+        return scalar;
+    }
 
     /// <summary>
     /// Renders a projected scalar as plain display text, never a typed value -- see

@@ -248,6 +248,50 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
             .FirstOrDefaultAsync(a => a.Id == id, ct);
     }
 
+    public async Task<Admin?> GetByIdForAccountSetupAsync(Guid id, CancellationToken ct = default)
+    {
+        return await AsQueryableIgnoreFilters()
+            .Include(a => a.Tenant)
+            .FirstOrDefaultAsync(a => a.Id == id, ct);
+    }
+
+    public async Task<bool> ExistsIgnoreFiltersAsync(
+        Guid id,
+        Guid? tenantId = null,
+        CancellationToken ct = default)
+    {
+        var query = AsNoTrackingIgnoreFilters()
+            .Where(a => a.Id == id && !a.IsDeleted);
+
+        if (tenantId.HasValue)
+        {
+            query = query.Where(a => a.TenantId == tenantId.Value);
+        }
+
+        return await query.AnyAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<Guid>> GetExistingIdsIgnoreFiltersAsync(
+        IReadOnlyCollection<Guid> ids,
+        Guid? tenantId = null,
+        CancellationToken ct = default)
+    {
+        if (ids.Count == 0)
+        {
+            return Array.Empty<Guid>();
+        }
+
+        var query = AsNoTrackingIgnoreFilters()
+            .Where(a => ids.Contains(a.Id) && !a.IsDeleted);
+
+        if (tenantId.HasValue)
+        {
+            query = query.Where(a => a.TenantId == tenantId.Value);
+        }
+
+        return await query.Select(a => a.Id).ToListAsync(ct);
+    }
+
     public async Task<(IReadOnlyList<Admin> Items, int TotalCount)> GetPagedAsync(
         int page,
         int pageSize,

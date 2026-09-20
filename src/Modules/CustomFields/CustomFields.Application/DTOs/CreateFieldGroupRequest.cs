@@ -15,7 +15,7 @@ public sealed record CreateFieldGroupRequest(
     /// Absent from <c>UpdateFieldGroupRequest</c> on purpose: a re-import matches on this value, so a
     /// rename would silently turn an update into a create against a previously exported bundle.
     /// </summary>
-    [Required][MaxLength(100)][RegularExpression("^[a-z][a-z0-9_]*$")] string StableKey,
+    [Required][MaxLength(100)][RegularExpression("^[a-z][a-z0-9_]*$", ErrorMessage = "StableKey must start with a lowercase letter and contain only lowercase letters, numbers, and underscores (e.g. 'personal_info').")] string StableKey,
     [Required][MaxLength(200)] string LabelEn,
     [MaxLength(200)] string? LabelAr,
     int SortOrder,

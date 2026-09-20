@@ -21,19 +21,22 @@ public sealed class SetupAccountCustomFieldService : ISetupAccountCustomFieldSer
     private readonly ICustomFieldsUnitOfWork _unitOfWork;
     private readonly IValueTypeHandlerRegistry _registry;
     private readonly ILogger<SetupAccountCustomFieldService> _logger;
+    private readonly IFieldEncryptionService? _fieldEncryption;
 
     public SetupAccountCustomFieldService(
         ICustomFieldRepository definitions,
         ICustomFieldValueRepository values,
         ICustomFieldsUnitOfWork unitOfWork,
         IValueTypeHandlerRegistry registry,
-        ILogger<SetupAccountCustomFieldService> logger)
+        ILogger<SetupAccountCustomFieldService> logger,
+        IFieldEncryptionService? fieldEncryption = null)
     {
         _definitions = definitions;
         _values = values;
         _unitOfWork = unitOfWork;
         _registry = registry;
         _logger = logger;
+        _fieldEncryption = fieldEncryption;
     }
 
     public async Task<IReadOnlyList<SetupCustomFieldDto>> GetFieldsForSetupAsync(
@@ -63,6 +66,13 @@ public sealed class SetupAccountCustomFieldService : ISetupAccountCustomFieldSer
                 && handler is not null)
             {
                 scalar = handler.Project(valueRow.ToReader());
+                if (_fieldEncryption != null && definition.Sensitivity >= CustomFields.Domain.Enums.FieldSensitivity.Confidential)
+                {
+                    if (scalar is string strVal && _fieldEncryption.IsEncrypted(strVal))
+                    {
+                        scalar = _fieldEncryption.Decrypt(strVal);
+                    }
+                }
             }
 
             result.Add(new SetupCustomFieldDto(
@@ -163,6 +173,18 @@ public sealed class SetupAccountCustomFieldService : ISetupAccountCustomFieldSer
             }
 
             handler.Write(validatedScalar, row.ToWriter());
+
+            if (_fieldEncryption != null && definition.Sensitivity >= CustomFields.Domain.Enums.FieldSensitivity.Confidential)
+            {
+                if (row.ValueText != null)
+                {
+                    row.ValueText = _fieldEncryption.Encrypt(row.ValueText);
+                }
+                if (row.ValueLongText != null)
+                {
+                    row.ValueLongText = _fieldEncryption.Encrypt(row.ValueLongText);
+                }
+            }
 
             if (isNewRow)
             {

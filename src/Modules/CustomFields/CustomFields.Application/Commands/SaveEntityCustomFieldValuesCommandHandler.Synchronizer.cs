@@ -16,6 +16,7 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
     private readonly IEntityFieldValueRepository _entityFieldValues;
     private readonly IEntityFieldValueOptionRepository _entityFieldValueOptions;
     private readonly IValueTypeHandlerRegistry _registry;
+    private readonly IFieldEncryptionService? _fieldEncryption;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="EntityFieldValueSynchronizer"/> class.
@@ -23,11 +24,13 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
     public EntityFieldValueSynchronizer(
         IEntityFieldValueRepository entityFieldValues,
         IEntityFieldValueOptionRepository entityFieldValueOptions,
-        IValueTypeHandlerRegistry registry)
+        IValueTypeHandlerRegistry registry,
+        IFieldEncryptionService? fieldEncryption = null)
     {
         _entityFieldValues = entityFieldValues;
         _entityFieldValueOptions = entityFieldValueOptions;
         _registry = registry;
+        _fieldEncryption = fieldEncryption;
     }
 
     /// <summary>
@@ -66,6 +69,19 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
         };
 
         handler.Write(validatedScalar, efv.ToWriter());
+
+        if (_fieldEncryption != null && definition.Sensitivity >= CustomFields.Domain.Enums.FieldSensitivity.Confidential)
+        {
+            if (efv.ValueText != null)
+            {
+                efv.ValueText = _fieldEncryption.Encrypt(efv.ValueText);
+            }
+            if (efv.ValueLongText != null)
+            {
+                efv.ValueLongText = _fieldEncryption.Encrypt(efv.ValueLongText);
+            }
+        }
+
         efv.ValueOptionId = null;
 
         IReadOnlyList<(Guid FieldOptionId, string Label)> desiredChildRows =

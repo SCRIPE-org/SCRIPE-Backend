@@ -17,6 +17,7 @@ using Microsoft.Extensions.Logging;
 using System.Diagnostics;
 using AdminEntity = Identity.Domain.Entities.Admin;
 using System.Linq;
+using Identity.Application.Services;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -34,13 +35,11 @@ namespace Identity.Application.Commands.Auth;
 ///     Prevents the workspace picker infinite loop.
 ///
 ///   Case B — Platform login (no tenantId, not isPlatformAdmin):
-///     Step 1: Look for platform admin (TenantId = null) — if found, authenticate directly.
-///     Step 2: Search all tenants by email.
-///       • 0 matches  → invalid credentials
-///       • 1 match    → authenticate directly for that tenant
-///       • N matches  → validate password once, return workspace list (RequiresWorkspaceSelection = true)
-///         The frontend then shows the workspace picker; the user selects one and calls login again
-///         with the chosen encrypted tenantId — that hits Case A above.
+///   Case B — Credentials-first discovery (no tenantId provided):
+///     Finds all workspaces for the given identifier (email or username).
+///     If multiple workspaces exist, validates password against all and returns
+///     a workspace selection list for the user to choose from.
+///     If only one exists, authenticates directly.
 /// </summary>
 public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand, Result<TokenResponse>>
 {
@@ -63,6 +62,7 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
     private readonly IMapper _mapper;
     private readonly ILogger<AdminLoginCommandHandler> _logger;
     private readonly IEmailSender _emailSender;
+    private readonly IAccountSetupService _accountSetupService;
 
     public AdminLoginCommandHandler(
         IAdminRepository adminRepository,
@@ -83,7 +83,8 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
         ILocalizer localizer,
         IMapper mapper,
         ILogger<AdminLoginCommandHandler> logger,
-        IEmailSender emailSender
+        IEmailSender emailSender,
+        IAccountSetupService accountSetupService
     )
     {
         _adminRepository = adminRepository;
@@ -105,6 +106,7 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
         _mapper = mapper;
         _logger = logger;
         _emailSender = emailSender;
+        _accountSetupService = accountSetupService;
     }
 
     public async Task<Result<TokenResponse>> Handle(AdminLoginCommand request, CancellationToken ct)
@@ -300,6 +302,14 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
         // ── Security Check: If no password is verified for any workspace, return invalid credentials ──
         if (passwordVerifiedAdmins.Count == 0)
         {
+            // If the user's account is pending first-time setup (unactivated),
+            // they don't have an established password yet. If this email matches
+            // a single unactivated account, trigger the auto-resend activation flow.
+            if (allAdmins.Count == 1 && !allAdmins[0].IsAccountActivated)
+            {
+                return await AuthenticateSingleAdminAsync(allAdmins[0], request, sw.ElapsedMilliseconds, totalSw, ct);
+            }
+
             await _auditService.LogLoginAttemptAsync(request.Identifier, false, false,
                 "Invalid credentials - no password verified for any workspace", ct);
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
@@ -415,8 +425,9 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
 
         if (!admin.IsAccountActivated)
         {
-            await _auditService.LogLoginAttemptAsync(request.Identifier, false, true, "Account not yet activated", ct);
-            return Error.Unauthorized(ErrorCodes.AccountNotActivated, _l["auth.accountNotActivated"]);
+            await _auditService.LogLoginAttemptAsync(request.Identifier, false, true, "Account not yet activated - triggering setup resend check", ct);
+            var resendResult = await _accountSetupService.ResendSetupEmailAsync(admin, ct);
+            return Error.Unauthorized(ErrorCodes.AccountNotActivated, resendResult.Message);
         }
 
         if (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)

@@ -8,7 +8,7 @@ namespace CustomFields.Application.DTOs;
 /// </summary>
 public sealed record CreateCustomFieldRequest(
     [Required][MaxLength(100)] string EntityTypeKey,
-    [Required][MaxLength(100)][RegularExpression("^[a-z][a-z0-9_]*$")] string Key,
+    [Required][MaxLength(100)][RegularExpression("^[a-z][a-z0-9_]*$", ErrorMessage = "Key must start with a lowercase letter and contain only lowercase letters, numbers, and underscores (e.g. 'national_id').")] string Key,
     [Required][MaxLength(200)] string LabelEn,
     [MaxLength(200)] string? LabelAr,
     [MaxLength(200)] string? PlaceholderEn,

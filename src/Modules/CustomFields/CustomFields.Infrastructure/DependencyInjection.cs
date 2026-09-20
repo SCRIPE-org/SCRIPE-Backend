@@ -140,6 +140,10 @@ public static class DependencyInjection
         services.AddScoped<CustomFields.Application.Abstractions.IEntityReferenceCleanupService,
             Services.EntityReferenceCleanupService>();
 
+        // Authenticated AES-256-GCM encryption at rest for sensitive/restricted custom fields.
+        services.AddSingleton<CustomFields.Application.Abstractions.IFieldEncryptionService,
+            Services.FieldEncryptionService>();
+
         // Finding F-5: CustomFields registered NO DSR participant, so a data-subject access request
         // returned nothing from custom fields and an erasure request left every value row intact --
         // while the DSR machinery reported success. DsrModuleExecution is keyed by module name, so

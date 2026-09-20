@@ -140,10 +140,12 @@ public sealed partial class GetBulkEntityCustomFieldValuesQueryHandler
         // IS a JSON property name here -- but the form-shaped sibling query is not, so
         // enforcement lives in the handlers for both. See ICustomFieldRestrictionResolver.
         var restrictedKeys = _restrictions.GetRestrictedKeys(entityType.PermissionResource);
+        var canViewSensitive = _currentUser.IsSystemProtectedAdmin || _currentUser.HasPermission("custom-fields.view-sensitive");
         IReadOnlyList<CustomField> definitions =
-            restrictedKeys.Count == 0
-                ? allDefinitions
-                : allDefinitions.Where(d => !restrictedKeys.Contains(d.Key)).ToList();
+            allDefinitions
+                .Where(d => (restrictedKeys.Count == 0 || !restrictedKeys.Contains(d.Key))
+                         && (canViewSensitive || d.Sensitivity < FieldSensitivity.Confidential))
+                .ToList();
 
         if (request.OwnerIds.Count == 0 || definitions.Count == 0)
         {

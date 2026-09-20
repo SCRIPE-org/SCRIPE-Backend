@@ -39,6 +39,15 @@ public interface IEntityFieldValueRepository : IRepository<Entity, Guid>
         CancellationToken ct = default);
 
     /// <summary>
+    /// Stored values for a collection of owner records ignoring ambient tenant filters.
+    /// Used for bulk custom field value queries in platform/global scope.
+    /// </summary>
+    Task<IReadOnlyList<Entity>> GetByOwnersIgnoringTenantAsync(
+        string entityTypeKey,
+        IReadOnlyCollection<Guid> ownerIds,
+        CancellationToken ct = default);
+
+    /// <summary>
     /// Every EntityFieldValue.Id currently in the table, across ALL tenants
     /// (IgnoreQueryFilters -- a deliberate cross-tenant sweep, same
     /// reasoning as IFieldDefinitionRepository.GetAllIdsIgnoringTenantAsync
