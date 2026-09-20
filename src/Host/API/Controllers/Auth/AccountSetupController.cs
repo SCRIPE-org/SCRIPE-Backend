@@ -1,21 +1,22 @@
-
 using API.Extensions;
 using Asp.Versioning;
+using Core.Application.Abstractions;
 using Core.Application.Authorization;
+using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Infrastructure.Architecture;
-using global::Identity.Application.Commands.Auth;
+using Identity.Application.Commands.Auth;
 using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
-using Core.Application.Common;
 namespace API.Controllers;
 
 /// <summary>
 /// Public account setup endpoints for the token-based admin activation flow.
 /// No authentication required — the setup token serves as proof of identity.
+/// Pure CQRS controller — dispatches all queries and commands via MediatR.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -27,7 +28,9 @@ public class AccountSetupController : ControllerBase
     private readonly ISender _mediator;
     private readonly ILocalizer _l;
 
-    public AccountSetupController(ISender mediator, ILocalizer localizer)
+    public AccountSetupController(
+        ISender mediator,
+        ILocalizer localizer)
     {
         _mediator = mediator;
         _l = localizer;
@@ -40,9 +43,9 @@ public class AccountSetupController : ControllerBase
     [HttpGet("validate")]
     [AllowAnonymous]
     [ProducesResponseType(typeof(SetupTokenInfo), StatusCodes.Status200OK)]
-    public async Task<IActionResult> ValidateToken([FromQuery] string token)
+    public async Task<IActionResult> ValidateToken([FromQuery] string token, CancellationToken ct)
     {
-        var result = await _mediator.Send(new ValidateSetupTokenQuery(token));
+        var result = await _mediator.Send(new ValidateSetupTokenQuery(token), ct);
 
         if (!result.IsSuccess)
         {
@@ -53,20 +56,44 @@ public class AccountSetupController : ControllerBase
     }
 
     /// <summary>
-    /// Activate an admin account by setting the password.
+    /// Get custom field definitions and current values for an account being set up.
+    /// Validates the token first to identify the admin and tenant.
+    /// </summary>
+    [HttpGet("custom-fields")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(IReadOnlyList<SetupCustomFieldDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetCustomFields([FromQuery] string token, CancellationToken ct)
+    {
+        var result = await _mediator.Send(new GetSetupAccountCustomFieldsQuery(token), ct);
+
+        if (!result.IsSuccess)
+        {
+            return this.ErrorResult(result.Error);
+        }
+
+        return Ok(result.Value);
+    }
+
+    /// <summary>
+    /// Activate an admin account by setting the password, updating profile, and saving custom fields.
     /// Consumes the one-time setup token.
     /// </summary>
     [HttpPost("activate")]
     [AllowAnonymous]
     [ProducesResponseType(typeof(ActivateAccountResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> ActivateAccount([FromBody] ActivateAccountRequest request)
+    public async Task<IActionResult> ActivateAccount([FromBody] ActivateAccountRequest request, CancellationToken ct)
     {
         var result = await _mediator.Send(new ActivateAccountCommand(
             request.Token,
             request.Password,
-            request.ConfirmPassword
-        ));
+            request.ConfirmPassword,
+            request.FirstName,
+            request.LastName,
+            request.PhoneNumber,
+            request.ProfileImageUrl,
+            request.CustomFieldValues
+        ), ct);
 
         if (!result.IsSuccess)
         {
@@ -80,24 +107,19 @@ public class AccountSetupController : ControllerBase
 
         return Ok(result.Value);
     }
+
     /// <summary>
     /// Resend the account setup email for an admin who hasn't activated yet.
     /// Generates a new token (invalidating the old one).
-    /// Requires admins.update — the doc comment here previously claimed "only system
-    /// admins" while the bare [Authorize] enforced nothing beyond "any authenticated
-    /// principal" (SF-3). The handler's own admin lookup is already tenant-filtered, so
-    /// admins.update plus that ambient scoping together match the claimed intent: a
-    /// caller can only resend setup emails for admins that are both permission-eligible
-    /// and within their own tenant.
     /// </summary>
     [HttpPost("resend")]
     [PermissionRequired("admins.update")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> ResendSetupEmail([FromBody] ResendSetupEmailRequest request)
+    public async Task<IActionResult> ResendSetupEmail([FromBody] ResendSetupEmailRequest request, CancellationToken ct)
     {
-        var result = await _mediator.Send(new ResendAccountSetupEmailCommand(request.AdminId));
+        var result = await _mediator.Send(new ResendAccountSetupEmailCommand(request.AdminId), ct);
 
         if (!result.IsSuccess)
         {
@@ -114,7 +136,12 @@ public class AccountSetupController : ControllerBase
 public sealed record ActivateAccountRequest(
     string Token,
     string Password,
-    string ConfirmPassword
+    string ConfirmPassword,
+    string? FirstName = null,
+    string? LastName = null,
+    string? PhoneNumber = null,
+    string? ProfileImageUrl = null,
+    Dictionary<string, object?>? CustomFieldValues = null
 );
 
 /// <summary>

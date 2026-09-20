@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Settings;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
 namespace Identity.Infrastructure.Services;
@@ -9,10 +10,10 @@ namespace Identity.Infrastructure.Services;
 /// Production-ready tenant URL resolver.
 ///
 /// Strategy:
-/// - If FrontendBaseUrl contains "localhost" → DEV MODE:
-///   Always use FrontendBaseUrl + ?_tenant={code} (subdomains don't work on localhost).
-/// - Otherwise → PRODUCTION MODE:
-///   Resolve the tenant's primary verified domain and build https://{domain}/...
+/// - If running in Development environment OR FrontendBaseUrl contains "localhost":
+///   DEV MODE: Always use DevFrontendBaseUrl (http://localhost:3000) + ?_tenant={code}.
+/// - Otherwise:
+///   PRODUCTION MODE: Resolve the tenant's primary verified domain and build https://{domain}/...
 ///   If no primary domain found, falls back to auto-domain ({code}.{platformDomain}).
 ///   If even that fails, falls back to FrontendBaseUrl + ?_tenant={code}.
 /// </summary>
@@ -20,23 +21,31 @@ public sealed class TenantUrlResolver : ITenantUrlResolver
 {
     private readonly ITenantDomainRepository _domainRepo;
     private readonly TenancySettings _tenancySettings;
+    private readonly IHostEnvironment? _env;
 
     public TenantUrlResolver(
         ITenantDomainRepository domainRepo,
-        IOptions<TenancySettings> tenancySettings)
+        IOptions<TenancySettings> tenancySettings,
+        IHostEnvironment? env = null)
     {
         _domainRepo = domainRepo;
         _tenancySettings = tenancySettings.Value;
+        _env = env;
     }
 
     /// <inheritdoc />
     public async Task<string> GetFrontendBaseUrlAsync(Guid tenantId, CancellationToken ct = default)
     {
-        var baseUrl = _tenancySettings.FrontendBaseUrl.TrimEnd('/');
+        var isDev = IsDevMode();
+        var devBase = !string.IsNullOrWhiteSpace(_tenancySettings.DevFrontendBaseUrl)
+            ? _tenancySettings.DevFrontendBaseUrl.TrimEnd('/')
+            : "http://localhost:3000";
 
-        // DEV MODE: localhost doesn't support subdomains — always use base URL
-        if (IsDevMode(baseUrl))
-            return baseUrl;
+        // DEV MODE: localhost doesn't support subdomains — always use dev base URL
+        if (isDev)
+            return devBase;
+
+        var baseUrl = _tenancySettings.FrontendBaseUrl.TrimEnd('/');
 
         // PRODUCTION: Resolve tenant's primary domain
         var domains = await _domainRepo.GetByTenantIdAsync(tenantId, ct);
@@ -73,15 +82,19 @@ public sealed class TenantUrlResolver : ITenantUrlResolver
     public async Task<string> GetTenantUrlAsync(
         Guid tenantId, string tenantCode, string path, CancellationToken ct = default)
     {
-        var baseUrl = _tenancySettings.FrontendBaseUrl.TrimEnd('/');
         path = path.TrimStart('/');
 
         // DEV MODE: Use query param for tenant scoping
-        if (IsDevMode(baseUrl))
+        if (IsDevMode())
         {
+            var devBase = !string.IsNullOrWhiteSpace(_tenancySettings.DevFrontendBaseUrl)
+                ? _tenancySettings.DevFrontendBaseUrl.TrimEnd('/')
+                : "http://localhost:3000";
             var separator = path.Contains('?') ? "&" : "?";
-            return $"{baseUrl}/{path}{separator}_tenant={tenantCode}";
+            return $"{devBase}/{path}{separator}_tenant={tenantCode}";
         }
+
+        var baseUrl = _tenancySettings.FrontendBaseUrl.TrimEnd('/');
 
         // PRODUCTION: Use tenant's domain (subdomain-based routing)
         var tenantBaseUrl = await GetFrontendBaseUrlAsync(tenantId, ct);
@@ -98,17 +111,27 @@ public sealed class TenantUrlResolver : ITenantUrlResolver
     /// <inheritdoc />
     public string GetPlatformUrl(string path)
     {
-        var baseUrl = _tenancySettings.FrontendBaseUrl.TrimEnd('/');
         path = path.TrimStart('/');
+        var baseUrl = IsDevMode()
+            ? (!string.IsNullOrWhiteSpace(_tenancySettings.DevFrontendBaseUrl)
+                ? _tenancySettings.DevFrontendBaseUrl.TrimEnd('/')
+                : "http://localhost:3000")
+            : _tenancySettings.FrontendBaseUrl.TrimEnd('/');
+
         return $"{baseUrl}/{path}";
     }
 
     /// <summary>
-    /// Detects dev mode by checking if FrontendBaseUrl is localhost.
+    /// Detects dev mode by checking if environment is Development or FrontendBaseUrl is localhost.
     /// </summary>
-    private static bool IsDevMode(string baseUrl)
+    private bool IsDevMode()
     {
+        if (_env != null && _env.IsDevelopment())
+            return true;
+
+        var baseUrl = _tenancySettings.FrontendBaseUrl;
         return baseUrl.Contains("localhost", StringComparison.OrdinalIgnoreCase)
                || baseUrl.Contains("127.0.0.1", StringComparison.Ordinal);
     }
 }
+

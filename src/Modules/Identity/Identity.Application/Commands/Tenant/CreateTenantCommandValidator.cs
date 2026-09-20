@@ -58,6 +58,27 @@ public class CreateTenantCommandValidator : AbstractValidator<CreateTenantComman
                 ]
             );
 
+        RuleFor(v => v.AdminFirstName)
+            .MaximumLength(100)
+            .When(v => !string.IsNullOrEmpty(v.AdminFirstName))
+            .WithMessage(
+                l["validation.maxLength", new { field = l["fields.firstName"], max = 100 }]
+            );
+
+        RuleFor(v => v.AdminLastName)
+            .MaximumLength(100)
+            .When(v => !string.IsNullOrEmpty(v.AdminLastName))
+            .WithMessage(
+                l["validation.maxLength", new { field = l["fields.lastName"], max = 100 }]
+            );
+
+        RuleFor(v => v.AdminPhoneNumber)
+            .MaximumLength(20)
+            .When(v => !string.IsNullOrEmpty(v.AdminPhoneNumber))
+            .WithMessage(
+                l["validation.maxLength", new { field = l["fields.phoneNumber"], max = 20 }]
+            );
+
         // Step 3: Edition & Billing
         // GAP-C2 FIX: Edition is REQUIRED — even for free tiers.
         // Permissions come exclusively from the edition's features via the SubscriptionChangedEvent bridge.

@@ -37,7 +37,18 @@ public sealed record CreateTenantCommand(
 
     // Step 5: Geographic Location & Timezone (Approach 1)
     string? CountryCode = null,
-    string? TimeZone = null
+    string? TimeZone = null,
+
+    // Step 6: Operational Archetype / Organization Category (Option B)
+    string? OrganizationType = null,
+
+    // Step 7: Administrator Profile (Option A)
+    string? AdminFirstName = null,
+    string? AdminLastName = null,
+    string? AdminPhoneNumber = null,
+
+    // Step 8: Administrator Custom Field Values
+    Dictionary<string, object?>? AdminCustomFieldValues = null
 ) : ICommand<CreateTenantResult>, IWebhookEmitter
 {
     public string WebhookEventType => "tenant.created";

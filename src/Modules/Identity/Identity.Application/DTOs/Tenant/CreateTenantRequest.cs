@@ -31,5 +31,17 @@ public sealed record CreateTenantRequest(
 
     // Step 4: Geographic Location & Timezone (Approach 1)
     [MaxLength(2)] string? CountryCode = null,
-    [MaxLength(50)] string? TimeZone = null
+    [MaxLength(50)] string? TimeZone = null,
+
+    // Step 5: Operational Archetype / Organization Category (Option B)
+    [MaxLength(50)] string? OrganizationType = null,
+
+    // Step 6: Administrator Name & Phone
+    [MaxLength(100)] string? AdminFirstName = null,
+    [MaxLength(100)] string? AdminLastName = null,
+    [MaxLength(20)] string? AdminPhoneNumber = null,
+    [MaxLength(20)] string? AdminPhone = null,
+
+    // Step 7: Administrator Custom Field Values
+    Dictionary<string, object?>? AdminCustomFieldValues = null
 );

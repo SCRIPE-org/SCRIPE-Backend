@@ -383,6 +383,10 @@ public sealed class CreateAdminCommandHandler : IRequestHandler<CreateAdminComma
                         accountSetupUrl = _urlResolver.GetPlatformUrl(setupPath);
                     }
 
+                    _logger.LogInformation(
+                        "[DEV] Account setup URL for admin {AdminId} ({Username}): {SetupUrl}",
+                        admin.Id, username, accountSetupUrl);
+
                     var tenantName = resolvedTenant?.Name ?? "SCRIPE Platform";
                     await _emailSender.ForRole(EmailSenderRole.Support).SendTemplatedEmailAsync(
                         request.Email.Trim().ToLowerInvariant(),

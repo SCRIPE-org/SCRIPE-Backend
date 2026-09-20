@@ -436,21 +436,26 @@ public class TenantsController : ControllerBase
     public async Task<IActionResult> CreateTenant([FromBody] CreateTenantRequest request)
     {
         var command = new CreateTenantCommand(
-            request.Name,
-            request.Code,
-            request.ParentTenantId,
-            request.Description,
-            request.Address,
-            request.AdminEmail,
-            request.AdminUsername,
-            request.EditionId ?? string.Empty,
-            request.SubscriptionType,
-            request.Currency,
-            request.PromotionId,
-            request.PromoCode,
-            request.SkipPayment,
+            Name: request.Name,
+            Code: request.Code,
+            ParentTenantId: request.ParentTenantId,
+            Description: request.Description,
+            Address: request.Address,
+            AdminEmail: request.AdminEmail,
+            AdminUsername: request.AdminUsername,
+            AdminFirstName: request.AdminFirstName,
+            AdminLastName: request.AdminLastName,
+            AdminPhoneNumber: request.AdminPhoneNumber ?? request.AdminPhone,
+            EditionId: request.EditionId ?? string.Empty,
+            SubscriptionType: request.SubscriptionType,
+            Currency: request.Currency,
+            PromotionId: request.PromotionId,
+            PromoCode: request.PromoCode,
+            SkipPayment: request.SkipPayment,
             CountryCode: request.CountryCode,
-            TimeZone: request.TimeZone
+            TimeZone: request.TimeZone,
+            OrganizationType: request.OrganizationType,
+            AdminCustomFieldValues: request.AdminCustomFieldValues
         );
 
         var result = await _mediator.Send(command);

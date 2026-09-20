@@ -27,6 +27,16 @@ public class CustomFieldValueRepository : Repository<Entity, Guid>, ICustomField
             .ToListAsync(ct);
     }
 
+    public async Task<IReadOnlyList<Entity>> GetByOwnerIgnoringTenantAsync(
+        string entityTypeKey,
+        Guid ownerId,
+        CancellationToken ct = default)
+    {
+        return await AsQueryableIgnoreFilters()
+            .Where(v => v.EntityTypeKey == entityTypeKey && v.OwnerEntityId == ownerId)
+            .ToListAsync(ct);
+    }
+
     public async Task<IReadOnlyList<Entity>> GetByOwnersAsync(
         string entityTypeKey,
         IReadOnlyCollection<Guid> ownerIds,

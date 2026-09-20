@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
@@ -15,11 +16,17 @@ public sealed class ValidateSetupTokenQueryHandler : IRequestHandler<ValidateSet
 {
     private readonly IAdminRepository _adminRepository;
     private readonly ITenantPasswordValidator _passwordValidator;
+    private readonly IIdEncryptionService _idEncryption;
 
-    public ValidateSetupTokenQueryHandler(IAdminRepository adminRepository, ITenantPasswordValidator passwordValidator)
+    public ValidateSetupTokenQueryHandler(
+        IAdminRepository adminRepository,
+        ITenantPasswordValidator passwordValidator,
+        IIdEncryptionService idEncryption
+    )
     {
         _adminRepository = adminRepository;
         _passwordValidator = passwordValidator;
+        _idEncryption = idEncryption;
     }
 
     public async Task<Result<SetupTokenInfo>> Handle(ValidateSetupTokenQuery request, CancellationToken ct)
@@ -58,7 +65,13 @@ public sealed class ValidateSetupTokenQueryHandler : IRequestHandler<ValidateSet
             PasswordMinLength: policy.MinLength,
             PasswordRequireUppercase: policy.RequireUppercase,
             PasswordRequireNumber: policy.RequireNumber,
-            PasswordRequireSpecial: policy.RequireSpecial
+            PasswordRequireSpecial: policy.RequireSpecial,
+            AdminId: _idEncryption.Encrypt(admin.Id),
+            FirstName: admin.FirstName,
+            LastName: admin.LastName,
+            PhoneNumber: admin.PhoneNumber,
+            ProfileImageUrl: admin.ProfileImageUrl,
+            TenantId: admin.TenantId
         );
     }
 

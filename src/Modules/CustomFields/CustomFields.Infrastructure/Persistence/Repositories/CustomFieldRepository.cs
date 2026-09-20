@@ -111,6 +111,20 @@ public class CustomFieldRepository : Repository<Entity, Guid>, ICustomFieldRepos
             .ToListAsync(ct);
     }
 
+    public async Task<IReadOnlyList<Entity>> GetActiveForTenantOrGlobalAsync(
+        string entityTypeKey,
+        Guid? tenantId,
+        CancellationToken ct = default)
+    {
+        return await AsNoTrackingIgnoreFilters()
+            .Where(e => e.EntityTypeKey == entityTypeKey
+                && e.IsActive
+                && ((tenantId != null && e.TenantId == tenantId) || (e.TenantId == null && e.IsGloballyAvailable)))
+            .OrderBy(e => e.SortOrder)
+            .ThenBy(e => e.Key)
+            .ToListAsync(ct);
+    }
+
     public async Task<IReadOnlyList<Entity>> GetAllLiveIgnoringTenantAsync(CancellationToken ct = default)
     {
         return await AsNoTrackingIgnoreFilters()
