@@ -150,6 +150,16 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 Category: "CustomFields Management",
                 RequiredModule: "CustomFields"
             ),
+            new(
+                Resource: "custom-fields",
+                Action: "manage-keys",
+                DescriptionEn: "Manage tenant encryption keys, trigger rewrap migrations, and inspect cryptographic audit logs.",
+                DescriptionAr: "إدارة مفاتيح تشفير المؤسسة وبدء عمليات إعادة التغليف وتدقيق سجلات التشفير.",
+                NameEn: "Manage CustomField Encryption Keys",
+                NameAr: "إدارة مفاتيح تشفير الحقول المخصصة",
+                Category: "CustomFields Management",
+                RequiredModule: "CustomFields"
+            ),
 
             new(
                 Resource: "custom-fields",

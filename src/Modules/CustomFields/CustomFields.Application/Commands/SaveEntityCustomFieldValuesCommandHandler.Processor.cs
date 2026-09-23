@@ -131,13 +131,43 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
 
             if (_fieldEncryption != null && definition.Sensitivity >= FieldSensitivity.Confidential)
             {
+                var targetTenantId = row.TenantId ?? _currentUser.EffectiveTenantId ?? Guid.Empty;
+                var tenantCode = "default";
+                string? tenantSecret = null;
+                int? tenantVersion = null;
+
+                if (_tenantKeys != null && targetTenantId != Guid.Empty)
+                {
+                    var tKey = await _tenantKeys.GetByTenantIdAsync(targetTenantId, ct);
+                    if (tKey != null && tKey.Status == EncryptionKeyStatus.Active && !string.IsNullOrEmpty(tKey.EncryptedTenantSecret))
+                    {
+                        tenantCode = tKey.TenantCode;
+                        tenantVersion = tKey.ActiveVersion;
+                        tenantSecret = _fieldEncryption.DecryptTenantSecret(tKey.EncryptedTenantSecret);
+                    }
+                }
+
                 if (row.ValueText != null)
                 {
-                    row.ValueText = _fieldEncryption.Encrypt(row.ValueText);
+                    row.ValueText = _fieldEncryption.Encrypt(
+                        row.ValueText,
+                        targetTenantId,
+                        tenantCode,
+                        ownerId,
+                        definition.Id,
+                        tenantVersion,
+                        tenantSecret);
                 }
                 if (row.ValueLongText != null)
                 {
-                    row.ValueLongText = _fieldEncryption.Encrypt(row.ValueLongText);
+                    row.ValueLongText = _fieldEncryption.Encrypt(
+                        row.ValueLongText,
+                        targetTenantId,
+                        tenantCode,
+                        ownerId,
+                        definition.Id,
+                        tenantVersion,
+                        tenantSecret);
                 }
             }
 

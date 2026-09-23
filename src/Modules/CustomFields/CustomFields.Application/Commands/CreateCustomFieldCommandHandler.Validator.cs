@@ -19,7 +19,7 @@ namespace CustomFields.Application.Commands;
 /// <param name="OptionSetItems">The materialized option set items if bound.</param>
 /// <param name="ReferenceTargetEntityTypeKey">The validated target entity type key for reference fields.</param>
 /// <param name="ResolvedFieldGroupId">The resolved field group identifier if assigned.</param>
-internal sealed record CreateCustomFieldValidatedContext(
+public sealed record CreateCustomFieldValidatedContext(
     Guid? ResolvedTenantId,
     bool IsGloballyAvailable,
     Guid? ResolvedOptionSetVersionId,
@@ -32,7 +32,7 @@ internal sealed record CreateCustomFieldValidatedContext(
 /// option set binding, uniqueness checks, and Tier 1 field-level restrictions
 /// for <see cref="CreateCustomFieldCommandHandler"/>.
 /// </summary>
-internal sealed class CreateCustomFieldValidator
+public sealed class CreateCustomFieldValidator
 {
     private readonly IEntityTypeRegistry _entityTypes;
     private readonly IValueTypeHandlerRegistry _registry;
@@ -46,6 +46,8 @@ internal sealed class CreateCustomFieldValidator
     private readonly IFieldGroupRepository _fieldGroups;
     private readonly IFieldRestrictionQuery _fieldRestrictions;
     private readonly ILocalizer _l;
+    private readonly ITenantEncryptionKeyRepository? _tenantKeys;
+    private readonly IKeyManagementProvider? _platformKeyProvider;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="CreateCustomFieldValidator"/> class.
@@ -62,7 +64,9 @@ internal sealed class CreateCustomFieldValidator
         IOptionSetItemRepository? items,
         IFieldGroupRepository fieldGroups,
         IFieldRestrictionQuery fieldRestrictions,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        ITenantEncryptionKeyRepository? tenantKeys = null,
+        IKeyManagementProvider? platformKeyProvider = null)
     {
         _entityTypes = entityTypes;
         _registry = registry;
@@ -76,6 +80,8 @@ internal sealed class CreateCustomFieldValidator
         _fieldGroups = fieldGroups;
         _fieldRestrictions = fieldRestrictions;
         _l = localizer;
+        _tenantKeys = tenantKeys;
+        _platformKeyProvider = platformKeyProvider;
     }
 
     /// <summary>
@@ -226,6 +232,29 @@ internal sealed class CreateCustomFieldValidator
                         ErrorCodes.ValidationFailed,
                         _l["customFields.requiredFieldIsRestricted", new { key = request.Key }]);
                 }
+            }
+        }
+
+        if (request.Sensitivity >= FieldSensitivity.Confidential)
+        {
+            if (resolvedTenantId is { } secTenantId)
+            {
+                if (_tenantKeys is not null)
+                {
+                    var tenantKey = await _tenantKeys.GetByTenantIdAsync(secTenantId, ct);
+                    if (tenantKey is null || tenantKey.Status != EncryptionKeyStatus.Active)
+                    {
+                        return Error.Validation(
+                            "CUSTOM_FIELDS_ENCRYPTION_KEY_REQUIRED",
+                            _l["customFields.encryptionKeyRequired", "Tenant encryption key must be initialized and active before creating confidential or secret custom fields."]);
+                    }
+                }
+            }
+            else if (_platformKeyProvider is not null && _platformKeyProvider.GetActiveKeyId() == 0)
+            {
+                return Error.Validation(
+                    "PLATFORM_ENCRYPTION_KEY_REQUIRED",
+                    _l["customFields.platformKeyRequired", "Platform encryption key must be active before creating global confidential or secret custom fields."]);
             }
         }
 

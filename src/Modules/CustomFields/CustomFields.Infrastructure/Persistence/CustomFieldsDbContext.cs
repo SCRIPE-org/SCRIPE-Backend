@@ -41,6 +41,9 @@ public abstract class CustomFieldsDbContext : BaseDbContext
     public DbSet<OptionSetVersion> OptionSetVersions => Set<OptionSetVersion>();
     public DbSet<OptionSetItem> OptionSetItems => Set<OptionSetItem>();
     public DbSet<FieldValueSnapshot> FieldValueSnapshots => Set<FieldValueSnapshot>();
+    public DbSet<CustomFieldTenantEncryptionKey> CustomFieldTenantEncryptionKeys => Set<CustomFieldTenantEncryptionKey>();
+    public DbSet<CustomFieldMigrationSession> CustomFieldMigrationSessions => Set<CustomFieldMigrationSession>();
+    public DbSet<CustomFieldEncryptionAuditLog> CustomFieldEncryptionAuditLogs => Set<CustomFieldEncryptionAuditLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

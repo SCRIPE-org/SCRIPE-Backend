@@ -29,6 +29,7 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler : IRequest
     private readonly ILogger<SaveEntityCustomFieldValuesCommandHandler> _logger;
 
     private readonly IFieldEncryptionService? _fieldEncryption;
+    private readonly ITenantEncryptionKeyRepository? _tenantKeys;
 
     private readonly SaveCustomFieldValuesValidator _validator;
     private readonly SaveCustomFieldValuesContextLoader _contextLoader;
@@ -52,7 +53,8 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler : IRequest
         ICustomFieldRestrictionResolver restrictions,
         IFieldVisibilityRuleLoader visibilityRules,
         IFieldVisibilityEvaluator visibility,
-        IFieldEncryptionService? fieldEncryption = null)
+        IFieldEncryptionService? fieldEncryption = null,
+        ITenantEncryptionKeyRepository? tenantKeys = null)
     {
         _values = values;
         _currentUser = currentUser;
@@ -61,6 +63,7 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler : IRequest
         _registry = registry;
         _logger = logger;
         _fieldEncryption = fieldEncryption;
+        _tenantKeys = tenantKeys;
 
         _validator = new SaveCustomFieldValuesValidator(
             entityTypes, currentUser, idEncryption, existence, definitions, restrictions, localizer);
