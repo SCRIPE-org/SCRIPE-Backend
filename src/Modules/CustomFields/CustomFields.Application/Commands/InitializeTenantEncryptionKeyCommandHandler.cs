@@ -63,7 +63,7 @@ public sealed class InitializeTenantEncryptionKeyCommandHandler
 
         if (tenant is null)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l["customFields.tenantNotFound", "Tenant not found."]);
+            return Error.Validation("TENANT_CONTEXT_REQUIRED", _l["customFields.tenantContextRequiredForInitialization", "Tenant context is required to initialize a tenant cryptographic key. Please switch to a specific tenant."]);
         }
 
         if (_currentUser.EffectiveTenantId.HasValue &&

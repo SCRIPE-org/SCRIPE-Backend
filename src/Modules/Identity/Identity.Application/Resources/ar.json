@@ -1,0 +1,26 @@
+{
+  "validation": {
+    "required": "{field} مطلوب",
+    "maxLength": "{field} يجب ألا يتجاوز {max} حرف",
+    "minLength": "{field} يجب أن يكون على الأقل {min} حرف"
+  },
+  "entity": {
+    "notFound": "{entity} غير موجود",
+    "alreadyExists": "{entity} موجود بالفعل",
+    "createSuccess": "تم إنشاء {entity} بنجاح",
+    "updateSuccess": "تم تحديث {entity} بنجاح",
+    "deleteSuccess": "تم حذف {entity} بنجاح"
+  },
+  "workspace": {
+    "keyAlreadyExists": "مساحة العمل ذات المفتاح '{key}' موجودة بالفعل",
+    "notFound": "مساحة العمل غير موجودة",
+    "cannotDeleteSystem": "لا يمكن حذف مساحة عمل النظام"
+  },
+  "dashboardPreset": {
+    "noThemeToSave": "لم يتم تكوين سمة لوحة معلومات لحفظها كإعداد مسبق.",
+    "cannotDeleteSystem": "لا يمكن حذف الإعدادات المسبقة للنظام.",
+    "notOwner": "يمكنك فقط حذف الإعدادات المسبقة التي تملكها.",
+    "emptyTheme": "لا يحتوي هذا الإعداد المسبق على بيانات سمة لتطبيقها.",
+    "notVisible": "هذا الإعداد المسبق غير متاح لمؤسستك."
+  }
+}

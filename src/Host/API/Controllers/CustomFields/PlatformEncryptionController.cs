@@ -3,6 +3,7 @@ using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
+using CustomFields.Application.Commands;
 using CustomFields.Application.DTOs;
 using CustomFields.Application.Queries;
 using Microsoft.AspNetCore.Authorization;
@@ -40,5 +41,19 @@ public class PlatformEncryptionController : ControllerBase
     {
         var result = await _mediator.Send(new GetPlatformKeyringStatusQuery(), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
+    /// Platform SuperAdmin endpoint to initiate or resume a cluster-wide rewrap migration.
+    /// </summary>
+    [HttpPost("cluster-rewrap")]
+    [PermissionRequired("system.security.manage")]
+    [ProducesResponseType(typeof(MigrationSessionDto), StatusCodes.Status202Accepted)]
+    public async Task<IActionResult> StartClusterRewrap(
+        [FromBody] StartClusterRewrapMigrationCommand command,
+        CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(command, ct);
+        return result.IsSuccess ? Accepted(result.Value) : this.ErrorResult(result.Error);
     }
 }

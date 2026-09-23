@@ -18,7 +18,10 @@ public sealed record TenantEncryptionStatusDto(
     int UpToDateValues,
     int OutdatedValues,
     IReadOnlyList<KeyDistributionItemDto> Distribution,
-    MigrationSessionDto? ActiveSession);
+    MigrationSessionDto? ActiveSession,
+    bool IsPlatformKeyring = false,
+    string? Algorithm = null,
+    int? MinDecryptionVersion = null);
 
 /// <summary>
 /// Aggregate distribution bucket of encrypted values by platform and tenant key versions.

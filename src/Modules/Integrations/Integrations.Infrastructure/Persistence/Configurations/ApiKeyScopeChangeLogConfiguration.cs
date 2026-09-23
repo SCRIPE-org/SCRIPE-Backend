@@ -10,8 +10,8 @@ public class ApiKeyScopeChangeLogConfiguration : IEntityTypeConfiguration<ApiKey
     {
         builder.HasKey(x => x.Id);
 
-        builder.Property(x => x.PreviousScopes).IsRequired().HasMaxLength(4000);
-        builder.Property(x => x.NewScopes).IsRequired().HasMaxLength(4000);
+        builder.Property(x => x.PreviousScopes).IsRequired();
+        builder.Property(x => x.NewScopes).IsRequired();
         builder.Property(x => x.ChangedByUserId).HasMaxLength(100).IsRequired();
         builder.Property(x => x.ChangedByUserName).HasMaxLength(100);
 

@@ -66,7 +66,7 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler : IRequest
         _tenantKeys = tenantKeys;
 
         _validator = new SaveCustomFieldValuesValidator(
-            entityTypes, currentUser, idEncryption, existence, definitions, restrictions, localizer);
+            entityTypes, currentUser, idEncryption, existence, definitions, restrictions, localizer, tenantKeys);
         _contextLoader = new SaveCustomFieldValuesContextLoader(
             fieldVersions, fieldOptions, values, entityFieldValues, entityFieldValueOptions,
             visibilityRules, visibility, registry, logger);

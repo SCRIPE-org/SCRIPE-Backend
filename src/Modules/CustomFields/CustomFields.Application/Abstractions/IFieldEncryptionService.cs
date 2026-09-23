@@ -28,7 +28,8 @@ public interface IFieldEncryptionService
         Guid entityId,
         Guid fieldDefinitionId,
         int? tenantVersion = null,
-        string? customTenantSecret = null);
+        string? customTenantSecret = null,
+        int? platformKeyId = null);
 
     /// <summary>
     /// Decrypts a ciphertext value using binary envelope framing (v2) and validates AAD context binding.

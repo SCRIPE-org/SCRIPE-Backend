@@ -14,7 +14,7 @@ namespace CustomFields.Application.Services;
 /// custom field values during public account setup token flows.
 /// Bypasses interactive user permissions and scopes data strictly to the token-verified tenant and owner.
 /// </summary>
-public sealed class SetupAccountCustomFieldService : ISetupAccountCustomFieldService
+public sealed partial class SetupAccountCustomFieldService : ISetupAccountCustomFieldService
 {
     private readonly ICustomFieldRepository _definitions;
     private readonly ICustomFieldValueRepository _values;
@@ -29,7 +29,8 @@ public sealed class SetupAccountCustomFieldService : ISetupAccountCustomFieldSer
         ICustomFieldsUnitOfWork unitOfWork,
         IValueTypeHandlerRegistry registry,
         ILogger<SetupAccountCustomFieldService> logger,
-        IFieldEncryptionService? fieldEncryption = null)
+        IFieldEncryptionService? fieldEncryption = null,
+        ITenantEncryptionKeyRepository? tenantKeys = null)
     {
         _definitions = definitions;
         _values = values;
@@ -37,6 +38,7 @@ public sealed class SetupAccountCustomFieldService : ISetupAccountCustomFieldSer
         _registry = registry;
         _logger = logger;
         _fieldEncryption = fieldEncryption;
+        _tenantKeys = tenantKeys;
     }
 
     public async Task<IReadOnlyList<SetupCustomFieldDto>> GetFieldsForSetupAsync(
@@ -56,6 +58,7 @@ public sealed class SetupAccountCustomFieldService : ISetupAccountCustomFieldSer
             .GroupBy(v => v.CustomFieldId)
             .ToDictionary(g => g.Key, g => g.OrderByDescending(v => v.TenantId.HasValue).First());
 
+        var (tenantCode, _, tenantSecret) = await ResolveTenantEncryptionContextAsync(tenantId, ct);
         var result = new List<SetupCustomFieldDto>(definitions.Count);
 
         foreach (var definition in definitions)
@@ -70,7 +73,7 @@ public sealed class SetupAccountCustomFieldService : ISetupAccountCustomFieldSer
                 {
                     if (scalar is string strVal && _fieldEncryption.IsEncrypted(strVal))
                     {
-                        scalar = _fieldEncryption.Decrypt(strVal);
+                        scalar = _fieldEncryption.Decrypt(strVal, tenantId ?? Guid.Empty, tenantCode, ownerId, definition.Id, tenantSecret);
                     }
                 }
             }
@@ -92,107 +95,5 @@ public sealed class SetupAccountCustomFieldService : ISetupAccountCustomFieldSer
         }
 
         return result;
-    }
-
-    public async Task<Result> SaveFieldsFromSetupAsync(
-        string entityTypeKey,
-        Guid ownerId,
-        Guid? tenantId,
-        IReadOnlyDictionary<string, object?> values,
-        CancellationToken ct = default)
-    {
-        var definitions = await _definitions.GetActiveForTenantOrGlobalAsync(entityTypeKey, tenantId, ct);
-        if (definitions.Count == 0)
-        {
-            return Result.Success();
-        }
-
-        var existingRows = await _values.GetByOwnerIgnoringTenantAsync(entityTypeKey, ownerId, ct);
-        var existingByFieldId = existingRows
-            .GroupBy(v => v.CustomFieldId)
-            .ToDictionary(g => g.Key, g => g.OrderByDescending(v => v.TenantId.HasValue).First());
-
-        foreach (var definition in definitions)
-        {
-            if (!_registry.TryGet(definition.ValueType, out var handler) || handler is null)
-            {
-                _logger.LogWarning("Unsupported custom field value type {ValueType} for field {Key}", definition.ValueType, definition.Key);
-                continue;
-            }
-
-            var hasIncomingValue = values.TryGetValue(definition.Key, out var raw);
-            object? scalar = null;
-
-            if (hasIncomingValue)
-            {
-                var (extracted, wasExtractable) = handler.Parse(raw);
-                if (!wasExtractable)
-                {
-                    return Error.Validation(
-                        ErrorCodes.InvalidFormat,
-                        $"Invalid format for custom field '{definition.LabelEn}'.");
-                }
-                scalar = extracted;
-            }
-            else if (existingByFieldId.TryGetValue(definition.Id, out var existingRow))
-            {
-                scalar = handler.Project(existingRow.ToReader());
-            }
-
-            if (definition.IsRequired && handler.IsEmpty(scalar))
-            {
-                return Error.Validation(
-                    ErrorCodes.Required,
-                    $"Field '{definition.LabelEn}' is required.");
-            }
-
-            if (!hasIncomingValue && !existingByFieldId.ContainsKey(definition.Id))
-            {
-                continue;
-            }
-
-            var isNewRow = !existingByFieldId.TryGetValue(definition.Id, out var row);
-            row ??= new CustomFieldValue
-            {
-                Id = Guid.NewGuid(),
-                TenantId = tenantId,
-                EntityTypeKey = entityTypeKey,
-                OwnerEntityId = ownerId,
-                CustomFieldId = definition.Id,
-            };
-
-            object? validatedScalar = null;
-            if (!handler.IsEmpty(scalar))
-            {
-                var validated = handler.Validate(scalar, definition);
-                if (validated.IsFailure)
-                {
-                    return validated.Error;
-                }
-                validatedScalar = validated.Value;
-            }
-
-            handler.Write(validatedScalar, row.ToWriter());
-
-            if (_fieldEncryption != null && definition.Sensitivity >= CustomFields.Domain.Enums.FieldSensitivity.Confidential)
-            {
-                if (row.ValueText != null)
-                {
-                    row.ValueText = _fieldEncryption.Encrypt(row.ValueText);
-                }
-                if (row.ValueLongText != null)
-                {
-                    row.ValueLongText = _fieldEncryption.Encrypt(row.ValueLongText);
-                }
-            }
-
-            if (isNewRow)
-            {
-                await _values.AddAsync(row, ct);
-            }
-        }
-
-        await _unitOfWork.SaveChangesAsync(ct);
-        return Result.Success();
     }
 }

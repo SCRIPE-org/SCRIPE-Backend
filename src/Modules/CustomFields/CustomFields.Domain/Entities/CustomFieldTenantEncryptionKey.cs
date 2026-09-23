@@ -38,5 +38,5 @@ public class CustomFieldTenantEncryptionKey : AuditableEntity<Guid>, ITenantAwar
     public string? LastRotatedBy { get; set; }
 
     /// <summary>Concurrency control token for optimistic locking.</summary>
-    public byte[] RowVersion { get; set; } = [];
+    public byte[] RowVersion { get; set; } = Guid.NewGuid().ToByteArray();
 }

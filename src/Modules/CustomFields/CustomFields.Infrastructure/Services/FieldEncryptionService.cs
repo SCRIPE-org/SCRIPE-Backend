@@ -60,14 +60,17 @@ public sealed partial class FieldEncryptionService : IFieldEncryptionService
         Guid entityId,
         Guid fieldDefinitionId,
         int? tenantVersion = null,
-        string? customTenantSecret = null)
+        string? customTenantSecret = null,
+        int? platformKeyId = null)
     {
         if (string.IsNullOrEmpty(plainText) || IsEncrypted(plainText)) return plainText;
 
-        var platformKeyId = (uint)_keyProvider.GetActiveKeyId();
+        var pKeyId = (uint)(platformKeyId.HasValue && platformKeyId.Value > 0
+            ? platformKeyId.Value
+            : _keyProvider.GetActiveKeyId());
         var tVersion = (ushort)(tenantVersion ?? 1);
 
-        var fieldKey = DeriveFieldKey((int)platformKeyId, tVersion, tenantCode, fieldDefinitionId, customTenantSecret);
+        var fieldKey = DeriveFieldKey((int)pKeyId, tVersion, tenantCode, fieldDefinitionId, customTenantSecret);
         var aad = BuildAad(tenantId, entityId, fieldDefinitionId);
 
         var plainBytes = Encoding.UTF8.GetBytes(plainText);
@@ -82,73 +85,10 @@ public sealed partial class FieldEncryptionService : IFieldEncryptionService
             aesGcm.Encrypt(nonce, plainBytes, cipherBytes, tag, aad);
         }
 
-        var payload = PackV2Envelope(platformKeyId, tVersion, nonce, tag, cipherBytes);
+        var payload = PackV2Envelope(pKeyId, tVersion, nonce, tag, cipherBytes);
         return Convert.ToBase64String(payload);
     }
 
-    public string Decrypt(
-        string cipherText,
-        Guid tenantId,
-        string tenantCode,
-        Guid entityId,
-        Guid fieldDefinitionId,
-        string? customTenantSecret = null)
-    {
-        var format = DetectFormat(cipherText);
-        if (format == EncryptionPayloadFormat.Plaintext) return cipherText;
-        if (format == EncryptionPayloadFormat.LegacyV1Text) return DecryptLegacyV1(cipherText);
-
-        try
-        {
-            var payload = Convert.FromBase64String(cipherText);
-            if (!TryUnpackV2Envelope(payload, out var platformKeyId, out var tenantVer, out var nonce, out var tag, out var cipherBytes))
-            {
-                _logger.LogWarning("Malformed v2 envelope payload for entity {EntityId}.", entityId);
-                return cipherText;
-            }
-
-            var minVer = _keyProvider.GetMinDecryptionVersion();
-            if (platformKeyId < minVer)
-            {
-                _logger.LogError("Platform key ID {KeyId} is below minimum allowed version {MinVer}. Key is decommissioned.", platformKeyId, minVer);
-                return "[KEY_DECOMMISSIONED]";
-            }
-
-            var fieldKey = DeriveFieldKey((int)platformKeyId, tenantVer, tenantCode, fieldDefinitionId, customTenantSecret);
-            var aad = BuildAad(tenantId, entityId, fieldDefinitionId);
-
-            var plainBytes = new byte[cipherBytes.Length];
-            using (var aesGcm = new AesGcm(fieldKey, TagSize))
-            {
-                aesGcm.Decrypt(nonce, cipherBytes, tag, plainBytes, aad);
-            }
-
-            return Encoding.UTF8.GetString(plainBytes);
-        }
-        catch (CryptographicException ex)
-        {
-            _logger.LogError(ex, "Authentication tag or AAD mismatch decrypting field {FieldId} on entity {EntityId}.", fieldDefinitionId, entityId);
-            return "[ENCRYPTED_VALUE_UNREADABLE]";
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Unexpected error decrypting custom field envelope.");
-            return "[ENCRYPTED_VALUE_UNREADABLE]";
-        }
-    }
-
-    public bool CanDecrypt(
-        string cipherText,
-        Guid tenantId,
-        string tenantCode,
-        Guid entityId,
-        Guid fieldDefinitionId,
-        string? customTenantSecret = null)
-    {
-        if (!IsEncrypted(cipherText)) return true;
-        var result = Decrypt(cipherText, tenantId, tenantCode, entityId, fieldDefinitionId, customTenantSecret);
-        return result != "[ENCRYPTED_VALUE_UNREADABLE]" && result != "[KEY_DECOMMISSIONED]";
-    }
 
     public int ParsePlatformKeyId(string cipherText)
     {
@@ -186,37 +126,6 @@ public sealed partial class FieldEncryptionService : IFieldEncryptionService
         return HKDF.Expand(HashAlgorithmName.SHA256, prk, 32, info);
     }
 
-    private string DecryptLegacyV1(string cipherText)
-    {
-        try
-        {
-            var base64 = cipherText[LegacyV1Prefix.Length..];
-            var payload = Convert.FromBase64String(base64);
-            if (payload.Length < NonceSize + TagSize) return cipherText;
-
-            var nonce = new byte[NonceSize];
-            var tag = new byte[TagSize];
-            var cipherLen = payload.Length - NonceSize - TagSize;
-            var cipherBytes = new byte[cipherLen];
-
-            Buffer.BlockCopy(payload, 0, nonce, 0, NonceSize);
-            Buffer.BlockCopy(payload, NonceSize, tag, 0, TagSize);
-            Buffer.BlockCopy(payload, NonceSize + TagSize, cipherBytes, 0, cipherLen);
-
-            var plainBytes = new byte[cipherLen];
-            using (var aesGcm = new AesGcm(_legacyDerivedKey, TagSize))
-            {
-                aesGcm.Decrypt(nonce, cipherBytes, tag, plainBytes);
-            }
-            return Encoding.UTF8.GetString(plainBytes);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to decrypt legacy v1 custom field payload.");
-            return "[ENCRYPTED_VALUE_UNREADABLE]";
-        }
-    }
-
     public string Encrypt(string plainText) => Encrypt(plainText, Guid.Empty, "default", Guid.Empty, Guid.Empty, 1);
-    public string Decrypt(string cipherText) => Decrypt(cipherText, Guid.Empty, "default", Guid.Empty, Guid.Empty);
 }
+

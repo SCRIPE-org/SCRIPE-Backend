@@ -10,21 +10,28 @@ namespace CustomFields.Infrastructure.BackgroundJobs;
 
 /// <summary>
 /// Background job that performs zero-downtime, cursor-batched ciphertext rewraps
-/// across key rotation migration sessions without table locks.
+/// across key rotation migration sessions (both tenant-specific and cluster-wide) without table locks.
 /// </summary>
 [JobOwnership("CustomFields")]
-public class TenantKeyRewrapJob(
+public partial class TenantKeyRewrapJob(
     CustomFieldsDbContext context,
     IFieldEncryptionService encryptionService,
     ILogger<TenantKeyRewrapJob> logger
 ) : IAutoRegisteredJob
 {
+    /// <summary>Unique background job identifier.</summary>
     public string JobId => "custom-fields-tenant-key-rewrap";
-    public string CronExpression => "*/1 * * * *"; // Every minute
+
+    /// <summary>Recurring execution cron schedule (every minute).</summary>
+    public string CronExpression => "*/1 * * * *";
 
     private const int BatchSize = 100;
     private const int ThrottleMs = 25;
 
+    /// <summary>
+    /// Executes the background rewrap job, picking up the next pending or running migration session.
+    /// </summary>
+    /// <param name="ct">Cancellation token.</param>
     public async Task ExecuteAsync(CancellationToken ct = default)
     {
         var session = await context.CustomFieldMigrationSessions
@@ -44,7 +51,14 @@ public class TenantKeyRewrapJob(
 
         try
         {
-            await ProcessRewrapBatchAsync(session, ct);
+            if (session.TenantId.HasValue)
+            {
+                await ProcessTenantRewrapBatchAsync(session, ct);
+            }
+            else
+            {
+                await ProcessClusterRewrapBatchAsync(session, ct);
+            }
         }
         catch (Exception ex)
         {
@@ -52,109 +66,6 @@ public class TenantKeyRewrapJob(
             session.Status = MigrationSessionStatus.Failed;
             session.ErrorMessage = ex.Message;
             session.CompletedAt = DateTime.UtcNow;
-            await context.SaveChangesAsync(ct);
-        }
-    }
-
-    private async Task ProcessRewrapBatchAsync(CustomFieldMigrationSession session, CancellationToken ct)
-    {
-        var tenantKey = session.TenantId.HasValue
-            ? await context.CustomFieldTenantEncryptionKeys
-                .IgnoreQueryFilters()
-                .FirstOrDefaultAsync(k => k.TenantId == session.TenantId.Value, ct)
-            : null;
-
-        var rawSecret = tenantKey != null && !string.IsNullOrEmpty(tenantKey.EncryptedTenantSecret)
-            ? encryptionService.DecryptTenantSecret(tenantKey.EncryptedTenantSecret, session.ToPlatformKeyId)
-            : null;
-
-        var query = context.EntityFieldValues
-            .IgnoreQueryFilters()
-            .Where(v => v.TenantId == session.TenantId && v.ValueText != null && v.ValueText != "");
-
-        if (session.TotalRecords == 0)
-        {
-            session.TotalRecords = await query.CountAsync(ct);
-            if (session.TotalRecords == 0)
-            {
-                session.Status = MigrationSessionStatus.Completed;
-                session.CompletedAt = DateTime.UtcNow;
-                await context.SaveChangesAsync(ct);
-                return;
-            }
-        }
-
-        var candidateValues = await query
-            .OrderBy(v => v.Id)
-            .Skip(session.ProcessedRecords + session.FailedRecords)
-            .Take(BatchSize)
-            .ToListAsync(ct);
-
-        if (candidateValues.Count == 0)
-        {
-            session.Status = MigrationSessionStatus.Completed;
-            session.CompletedAt = DateTime.UtcNow;
-            await context.SaveChangesAsync(ct);
-            return;
-        }
-
-        foreach (var valueRow in candidateValues)
-        {
-            if (ct.IsCancellationRequested) return;
-
-            if (!encryptionService.IsEncrypted(valueRow.ValueText))
-            {
-                session.ProcessedRecords++;
-                continue;
-            }
-
-            var currentKeyId = encryptionService.ParsePlatformKeyId(valueRow.ValueText!);
-            var currentTenantVer = encryptionService.ParseTenantKeyVersion(valueRow.ValueText!);
-
-            if (currentKeyId == session.ToPlatformKeyId && currentTenantVer == session.ToTenantVersion)
-            {
-                session.ProcessedRecords++;
-                continue;
-            }
-
-            var decrypted = encryptionService.Decrypt(
-                valueRow.ValueText!,
-                valueRow.TenantId ?? Guid.Empty,
-                session.TenantCode,
-                valueRow.OwnerEntityId,
-                valueRow.FieldDefinitionId,
-                rawSecret);
-
-            if (decrypted == "[ENCRYPTED_VALUE_UNREADABLE]" || decrypted == "[KEY_DECOMMISSIONED]")
-            {
-                session.FailedRecords++;
-                continue;
-            }
-
-            var rewrapped = encryptionService.Encrypt(
-                decrypted,
-                valueRow.TenantId ?? Guid.Empty,
-                session.TenantCode,
-                valueRow.OwnerEntityId,
-                valueRow.FieldDefinitionId,
-                session.ToTenantVersion,
-                rawSecret);
-
-            valueRow.ValueText = rewrapped;
-            session.ProcessedRecords++;
-        }
-
-        await context.SaveChangesAsync(ct);
-        await Task.Delay(ThrottleMs, ct);
-
-        if (session.ProcessedRecords + session.FailedRecords >= session.TotalRecords)
-        {
-            session.Status = MigrationSessionStatus.Completed;
-            session.CompletedAt = DateTime.UtcNow;
-            if (session.FailedRecords > 0)
-            {
-                session.ErrorMessage = $"{session.FailedRecords} records failed verification during rewrap.";
-            }
             await context.SaveChangesAsync(ct);
         }
     }

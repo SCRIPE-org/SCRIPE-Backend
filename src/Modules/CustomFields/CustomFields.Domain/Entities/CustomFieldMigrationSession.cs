@@ -50,5 +50,5 @@ public class CustomFieldMigrationSession : AuditableEntity<Guid>, ITenantAwareEn
     public string? ErrorMessage { get; set; }
 
     /// <summary>Concurrency control token for optimistic locking.</summary>
-    public byte[] RowVersion { get; set; } = [];
+    public byte[] RowVersion { get; set; } = Guid.NewGuid().ToByteArray();
 }

@@ -46,6 +46,7 @@ public sealed class CreateTenantCommandHandler : IRequestHandler<CreateTenantCom
     private readonly IAuditService _auditService;
     private readonly ILogger<CreateTenantCommandHandler> _logger;
     private readonly ISetupAccountCustomFieldService? _customFieldService;
+    private readonly ITenantCryptographicProvisioner? _cryptoProvisioner;
 
     public CreateTenantCommandHandler(
         ITenantRepository tenantRepository,
@@ -64,7 +65,8 @@ public sealed class CreateTenantCommandHandler : IRequestHandler<CreateTenantCom
         ITenantUrlResolver urlResolver,
         IAuditService auditService,
         ILogger<CreateTenantCommandHandler> logger,
-        ISetupAccountCustomFieldService? customFieldService = null
+        ISetupAccountCustomFieldService? customFieldService = null,
+        ITenantCryptographicProvisioner? cryptoProvisioner = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -84,6 +86,7 @@ public sealed class CreateTenantCommandHandler : IRequestHandler<CreateTenantCom
         _auditService = auditService;
         _logger = logger;
         _customFieldService = customFieldService;
+        _cryptoProvisioner = cryptoProvisioner;
     }
 
     public async Task<Result<CreateTenantResult>> Handle(CreateTenantCommand request, CancellationToken ct)
@@ -365,6 +368,31 @@ public sealed class CreateTenantCommandHandler : IRequestHandler<CreateTenantCom
         await _quotaService.OnResourceCreatedAsync(tenant.Id, "admin", ct);
         await _quotaService.OnResourceCreatedAsync(tenant.Id, "role", ct);
         await _quotaService.OnResourceCreatedAsync(tenant.Id, "role", ct); // x2: super admin + default
+
+        // === AUTO-PROVISION TENANT CRYPTOGRAPHIC ENVELOPE KEY ===
+        if (_cryptoProvisioner != null)
+        {
+            try
+            {
+                var provResult = await _cryptoProvisioner.ProvisionTenantKeyAsync(tenant.Id, tenant.Code, ct);
+                if (provResult.IsFailure)
+                {
+                    _logger.LogWarning(
+                        "Auto-provisioning cryptographic key for tenant {TenantId} failed: {Error}",
+                        tenant.Id,
+                        provResult.Error.Message
+                    );
+                }
+            }
+            catch (Exception provEx)
+            {
+                _logger.LogWarning(
+                    provEx,
+                    "Unexpected error during cryptographic key auto-provisioning for tenant {TenantId}",
+                    tenant.Id
+                );
+            }
+        }
 
         // === PERSIST INITIAL ADMINISTRATOR CUSTOM FIELD VALUES ===
         if (_customFieldService != null && request.AdminCustomFieldValues is { Count: > 0 })

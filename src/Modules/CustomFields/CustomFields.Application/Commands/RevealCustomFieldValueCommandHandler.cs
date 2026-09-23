@@ -115,24 +115,33 @@ public sealed class RevealCustomFieldValueCommandHandler
             && await _featureChecker.IsEnabledAsync(tid, CustomFieldsCutoverFlags.FlagNameFor(request.EntityTypeKey), ct);
 
         object? projectedValue = null;
+        Guid? rowTenantId = null;
         if (useCutover)
         {
             var efvs = await _entityFieldValues.GetByOwnerAsync(request.EntityTypeKey, ownerId, ct);
             var efv = efvs.FirstOrDefault(v => v.FieldDefinitionId == definition.Id);
-            if (efv is not null && _registry.TryGet(definition.ValueType, out var handler) && handler is not null)
-                projectedValue = handler.Project(efv.ToReader());
+            if (efv is not null)
+            {
+                rowTenantId = efv.TenantId;
+                if (_registry.TryGet(definition.ValueType, out var handler) && handler is not null)
+                    projectedValue = handler.Project(efv.ToReader());
+            }
         }
         else
         {
             var cfvs = await _values.GetByOwnerAsync(request.EntityTypeKey, ownerId, ct);
             var cfv = cfvs.FirstOrDefault(v => v.CustomFieldId == definition.Id);
-            if (cfv is not null && _registry.TryGet(definition.ValueType, out var handler) && handler is not null)
-                projectedValue = handler.Project(cfv.ToReader());
+            if (cfv is not null)
+            {
+                rowTenantId = cfv.TenantId;
+                if (_registry.TryGet(definition.ValueType, out var handler) && handler is not null)
+                    projectedValue = handler.Project(cfv.ToReader());
+            }
         }
 
         if (projectedValue is string strVal && _fieldEncryption.IsEncrypted(strVal))
         {
-            var targetTenantId = tenantId ?? Guid.Empty;
+            var targetTenantId = rowTenantId ?? tenantId ?? Guid.Empty;
             var tenantCode = "default";
             string? tenantSecret = null;
 
@@ -152,7 +161,7 @@ public sealed class RevealCustomFieldValueCommandHandler
             {
                 var auditLog = new CustomFieldEncryptionAuditLog
                 {
-                    TenantId = tenantId,
+                    TenantId = targetTenantId != Guid.Empty ? targetTenantId : tenantId,
                     TenantCode = tenantCode,
                     FieldDefinitionId = definition.Id,
                     EntityId = ownerId,

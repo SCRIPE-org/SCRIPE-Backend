@@ -25,7 +25,8 @@
     "positiveNumber": "{field} يجب أن يكون رقمًا موجبًا",
     "freePlanMustHaveZeroPrice": "الخطة المجانية يجب أن يكون سعرها صفرًا",
     "invalidEnum": "قيمة غير صالحة لـ {field}",
-    "futureDate": "{field} يجب أن يكون تاريخًا مستقبليًا"
+    "futureDate": "{field} يجب أن يكون تاريخًا مستقبليًا",
+    "invalidEmail": "صيغة البريد الإلكتروني غير صالحة"
   },
   "entity": {
     "notFound": "{entity} غير موجود",
@@ -186,6 +187,7 @@
     "lastName": "اسم العائلة",
     "fullName": "الاسم الكامل",
     "phone": "رقم الهاتف",
+    "phoneNumber": "رقم الهاتف",
     "address": "العنوان",
     "name": "الاسم",
     "nameEn": "الاسم بالإنجليزية",
@@ -380,5 +382,15 @@
     "grantNotFound": "منح النطاق غير موجود.",
     "alreadyRevoked": "تم إلغاء منح النطاق هذا مسبقًا.",
     "deviceNotFound": "تسجيل الجهاز غير موجود."
+  },
+  "onboarding": {
+    "recommendation": {
+      "reason": {
+        "scale": "يتناسب مع نطاق عملياتك ({scale}) مع إمكانيات {edition}.",
+        "covers": "يتضمن دعماً كاملاً لأولويتك: {priority} في {edition}.",
+        "contact_sales": "وفقاً لنطاقك ومتطلباتك، يتطلب {edition} استشارة مع فريقنا.",
+        "general": "الخيار الأنسب لملف مؤسستك هو {edition}."
+      }
+    }
   }
 }

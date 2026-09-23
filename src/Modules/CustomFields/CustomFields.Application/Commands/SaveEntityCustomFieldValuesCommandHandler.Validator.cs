@@ -37,6 +37,7 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
         private readonly ICustomFieldRepository _definitions;
         private readonly ICustomFieldRestrictionResolver _restrictions;
         private readonly ILocalizer _l;
+        private readonly ITenantEncryptionKeyRepository? _tenantKeys;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="SaveCustomFieldValuesValidator"/> class.
@@ -48,7 +49,8 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
             IEntityExistenceRegistry existence,
             ICustomFieldRepository definitions,
             ICustomFieldRestrictionResolver restrictions,
-            ILocalizer localizer)
+            ILocalizer localizer,
+            ITenantEncryptionKeyRepository? tenantKeys = null)
         {
             _entityTypes = entityTypes;
             _currentUser = currentUser;
@@ -57,6 +59,7 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
             _definitions = definitions;
             _restrictions = restrictions;
             _l = localizer;
+            _tenantKeys = tenantKeys;
         }
 
         /// <summary>
@@ -144,6 +147,25 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
                         "customFields.values.forbiddenRestrictedFields",
                         new { keys = string.Join(", ", sensitiveIncomingKeys) }
                     ]);
+            }
+        }
+
+        var sensitiveDefinitions = definitionsByKey.Values
+            .Where(def => def.Sensitivity >= FieldSensitivity.Confidential && request.Values.ContainsKey(def.Key))
+            .ToList();
+
+        if (sensitiveDefinitions.Count > 0 && _tenantKeys != null)
+        {
+            var targetTenantId = tenantId ?? sensitiveDefinitions.FirstOrDefault(d => d.TenantId.HasValue)?.TenantId;
+            if (targetTenantId.HasValue)
+            {
+                var tenantKey = await _tenantKeys.GetByTenantIdAsync(targetTenantId.Value, ct);
+                if (tenantKey is null || tenantKey.Status != EncryptionKeyStatus.Active)
+                {
+                    return Error.Validation(
+                        "CUSTOM_FIELDS_ENCRYPTION_KEY_REQUIRED",
+                        _l["customFields.encryptionKeyRequired", "Tenant encryption key must be initialized and active before saving confidential or secret custom field values."]);
+                }
             }
         }
 

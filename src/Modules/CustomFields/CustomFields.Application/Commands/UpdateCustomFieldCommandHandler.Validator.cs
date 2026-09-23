@@ -13,25 +13,13 @@ namespace CustomFields.Application.Commands;
 
 public sealed partial class UpdateCustomFieldCommandHandler
 {
-    /// <summary>
-    /// Context containing validated custom field entity, normalized reference target, blueprint twin, and field group ID.
-    /// </summary>
-    /// <param name="Entity">The loaded custom field entity.</param>
-    /// <param name="ReferenceTargetEntityTypeKey">Normalized reference target entity type key, if applicable.</param>
-    /// <param name="Twin">The associated blueprint twin definition, if found.</param>
-    /// <param name="ResolvedFieldGroupId">The resolved field group identifier or null if unassigned.</param>
     private sealed record UpdateCustomFieldValidatedContext(
         CustomField Entity,
         string? ReferenceTargetEntityTypeKey,
         FieldDefinition? Twin,
         Guid? ResolvedFieldGroupId);
 
-    /// <summary>
-    /// Encapsulates permission verification, input validation, scope validation,
-    /// field group validation, draft locking, Tier 1 security, and visibility rule invariant
-    /// pre-checks for <see cref="UpdateCustomFieldCommandHandler"/>.
-    /// </summary>
-    private sealed class UpdateCustomFieldValidator
+    private sealed partial class UpdateCustomFieldValidator
     {
         private readonly ICustomFieldRepository _repository;
         private readonly IFieldDefinitionRepository _fieldDefinitions;
@@ -45,10 +33,9 @@ public sealed partial class UpdateCustomFieldCommandHandler
         private readonly IFieldRestrictionQuery _fieldRestrictions;
         private readonly IFieldVisibilityRuleLoader _visibilityRules;
         private readonly ICustomFieldScopePolicy _scopePolicy;
+        private readonly ITenantEncryptionKeyRepository? _tenantKeys;
+        private readonly IKeyManagementProvider? _platformKeyProvider;
 
-        /// <summary>
-        /// Initializes a new instance of the <see cref="UpdateCustomFieldValidator"/> class.
-        /// </summary>
         public UpdateCustomFieldValidator(
             ICustomFieldRepository repository,
             IFieldDefinitionRepository fieldDefinitions,
@@ -61,7 +48,9 @@ public sealed partial class UpdateCustomFieldCommandHandler
             IEntityTypeRegistry entityTypes,
             IFieldRestrictionQuery fieldRestrictions,
             IFieldVisibilityRuleLoader visibilityRules,
-            ICustomFieldScopePolicy scopePolicy)
+            ICustomFieldScopePolicy scopePolicy,
+            ITenantEncryptionKeyRepository? tenantKeys = null,
+            IKeyManagementProvider? platformKeyProvider = null)
         {
             _repository = repository;
             _fieldDefinitions = fieldDefinitions;
@@ -75,176 +64,133 @@ public sealed partial class UpdateCustomFieldCommandHandler
             _fieldRestrictions = fieldRestrictions;
             _visibilityRules = visibilityRules;
             _scopePolicy = scopePolicy;
+            _tenantKeys = tenantKeys;
+            _platformKeyProvider = platformKeyProvider;
         }
 
-        /// <summary>
-        /// Validates permissions, entity existence, immutability constraints, and scope.
-        /// </summary>
-        /// <param name="request">The incoming update command request.</param>
-        /// <param name="ct">Cancellation token.</param>
-        /// <returns>A validated context result, or an authorization/validation error.</returns>
         public async Task<Result<UpdateCustomFieldValidatedContext>> ValidateAsync(
             UpdateCustomFieldCommand request,
             CancellationToken ct)
-    {
-        if (!_currentUser.HasPermission("custom-fields.update"))
         {
-            return Error.Forbidden(ErrorCodes.Forbidden, _l["customFields.forbiddenUpdate"]);
-        }
-
-        var decrypted = _idEncryption.TryDecrypt(request.Id);
-        if (decrypted is null || decrypted == Guid.Empty)
-        {
-            return Error.NotFound(
-                ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("customField") }]);
-        }
-        var id = decrypted.Value;
-
-        var entity = await _repository.GetByIdAsync(id, ct);
-        if (entity == null || entity.IsDeleted)
-        {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customField"));
-        }
-
-        var scope = _scopePolicy.ResolveExistingScope(entity);
-        if (!scope.CanManage)
-        {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customField"));
-        }
-
-        var immutableScope = _scopePolicy.ValidateUpdateScope(
-            entity, request.Scope, request.IsGlobal);
-        if (immutableScope.IsFailure)
-        {
-            return immutableScope.Error;
-        }
-
-        var optionsError = _registry.ValidateOptionsOwnership(entity.ValueType, request.Options, _l);
-        if (optionsError is not null)
-        {
-            return optionsError;
-        }
-
-        var validatorError = ValidatorKindOwnership.ValidateValidator(
-            entity.ValueType, request.ValidatorKind, request.ValidatorParam, _l);
-        if (validatorError is not null)
-        {
-            return validatorError;
-        }
-
-        var referenceTarget = _registry.NormalizeTargetEntityType(
-            entity.ValueType, request.ReferenceTargetEntityTypeKey, _l);
-        if (referenceTarget.IsFailure)
-        {
-            return referenceTarget.Error;
-        }
-
-        Guid? resolvedFieldGroupId = null;
-        if (!string.IsNullOrEmpty(request.FieldGroupId))
-        {
-            var decryptedGroupId = _idEncryption.TryDecrypt(request.FieldGroupId);
-            if (decryptedGroupId is null || decryptedGroupId == Guid.Empty)
+            if (!_currentUser.HasPermission("custom-fields.update"))
             {
-                return Error.NotFound(
-                    ErrorCodes.InvalidId,
-                    _l["entity.invalidId", new { entity = _l.Entity("fieldGroup") }]);
+                return Error.Forbidden(ErrorCodes.Forbidden, _l["customFields.forbiddenUpdate"]);
             }
 
-            var group = await _fieldGroups.GetByIdAsync(decryptedGroupId.Value, ct);
-            if (group is null || group.IsDeleted)
+            var decrypted = _idEncryption.TryDecrypt(request.Id);
+            if (decrypted is null || decrypted == Guid.Empty)
             {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("fieldGroup"));
+                return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("customField") }]);
+            }
+            var id = decrypted.Value;
+
+            var entity = await _repository.GetByIdAsync(id, ct);
+            if (entity == null || entity.IsDeleted)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customField"));
             }
 
-            if (group.TenantId.HasValue && group.TenantId != entity.TenantId)
+            var scope = _scopePolicy.ResolveExistingScope(entity);
+            if (!scope.CanManage)
             {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("fieldGroup"));
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customField"));
             }
 
-            if (group.EntityTypeKey != entity.EntityTypeKey)
+            var immutableScope = _scopePolicy.ValidateUpdateScope(entity, request.Scope, request.IsGlobal);
+            if (immutableScope.IsFailure) return immutableScope.Error;
+
+            var optionsError = _registry.ValidateOptionsOwnership(entity.ValueType, request.Options, _l);
+            if (optionsError is not null) return optionsError;
+
+            var validatorError = ValidatorKindOwnership.ValidateValidator(
+                entity.ValueType, request.ValidatorKind, request.ValidatorParam, _l);
+            if (validatorError is not null) return validatorError;
+
+            var referenceTarget = _registry.NormalizeTargetEntityType(
+                entity.ValueType, request.ReferenceTargetEntityTypeKey, _l);
+            if (referenceTarget.IsFailure) return referenceTarget.Error;
+
+            if (request.Sensitivity >= FieldSensitivity.Confidential)
             {
-                return Error.Validation(ErrorCodes.InvalidFormat, _l["customFields.groups.entityTypeMismatch"]);
-            }
-
-            resolvedFieldGroupId = group.Id;
-        }
-
-        var twin = await _fieldDefinitions.GetByIdAsync(id, ct);
-        if (twin is null && !string.IsNullOrEmpty(request.FieldGroupId))
-        {
-            return Error.Conflict(
-                ErrorCodes.OperationConflict, _l["customFields.groups.fieldGroupRequiresDefinition"]);
-        }
-
-        if (twin is not null)
-        {
-            var versionsForLock = await _fieldVersions.GetByDefinitionIdsAsync([twin.Id], ct);
-            if (versionsForLock.Any(v => v.Status == FieldVersionStatus.Draft)
-                && versionsForLock.Any(v => v.Status == FieldVersionStatus.Published))
-            {
-                return Error.Conflict(
-                    ErrorCodes.OperationConflict, _l["customFields.versions.editBlockedByOpenDraft"]);
-            }
-        }
-
-        if (request.IsRequired)
-        {
-            var resource = _entityTypes.Get(entity.EntityTypeKey)?.PermissionResource;
-            if (resource is not null)
-            {
-                var restrictedElsewhere = await _fieldRestrictions.GetFieldsRestrictedByAnyoneAsync(
-                    resource, ct);
-                if (restrictedElsewhere.Contains(entity.Key))
+                if (entity.TenantId is { } secTenantId)
+                {
+                    if (_tenantKeys is not null)
+                    {
+                        var tenantKey = await _tenantKeys.GetByTenantIdAsync(secTenantId, ct);
+                        if (tenantKey is null || tenantKey.Status != EncryptionKeyStatus.Active)
+                        {
+                            return Error.Validation(
+                                "CUSTOM_FIELDS_ENCRYPTION_KEY_REQUIRED",
+                                _l["customFields.encryptionKeyRequired", "Tenant encryption key must be initialized and active before updating a custom field to confidential or secret sensitivity."]);
+                        }
+                    }
+                }
+                else if (_platformKeyProvider is not null && _platformKeyProvider.GetActiveKeyId() == 0)
                 {
                     return Error.Validation(
-                        ErrorCodes.ValidationFailed,
-                        _l["customFields.requiredFieldIsRestricted", new { key = entity.Key }]);
+                        "PLATFORM_ENCRYPTION_KEY_REQUIRED",
+                        _l["customFields.platformKeyRequired", "Platform encryption key must be active before creating or updating global confidential custom fields."]);
                 }
             }
-        }
 
-        var becomingRequired = request.IsRequired && !entity.IsRequired;
-        var becomingInactive = !request.IsActive && entity.IsActive;
-        if (becomingRequired || becomingInactive)
-        {
-            var siblings = await _repository.GetActiveByEntityTypeAsync(entity.EntityTypeKey, ct);
-            var rules = await _visibilityRules.LoadAsync(siblings, null, ct);
-
-            if (becomingRequired
-                && rules.Any(r => string.Equals(
-                    r.TargetFieldKey, entity.Key, StringComparison.OrdinalIgnoreCase)))
+            Guid? resolvedFieldGroupId = null;
+            if (!string.IsNullOrEmpty(request.FieldGroupId))
             {
-                return Error.Validation(
-                    ErrorCodes.ValidationFailed,
-                    _l["customFields.visibilityRules.cannotRequireRuledField", new { key = entity.Key }]);
-            }
-
-            if (becomingInactive)
-            {
-                var dependents = rules
-                    .Where(r => FieldVisibilityExpression.TryParse(r.ExpressionJson, out var expression, out _)
-                        && string.Equals(
-                            expression!.VisibleWhen.FieldKey, entity.Key, StringComparison.OrdinalIgnoreCase))
-                    .Select(r => r.TargetFieldKey)
-                    .Distinct(StringComparer.OrdinalIgnoreCase)
-                    .ToList();
-                if (dependents.Count > 0)
+                var decryptedGroupId = _idEncryption.TryDecrypt(request.FieldGroupId);
+                if (decryptedGroupId is null || decryptedGroupId == Guid.Empty)
                 {
-                    return Error.Validation(
-                        ErrorCodes.ValidationFailed,
-                        _l["customFields.visibilityRules.operandStillInUse",
-                            new { key = entity.Key, fields = string.Join(", ", dependents) }]);
+                    return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("fieldGroup") }]);
+                }
+
+                var group = await _fieldGroups.GetByIdAsync(decryptedGroupId.Value, ct);
+                if (group is null || group.IsDeleted || (group.TenantId.HasValue && group.TenantId != entity.TenantId))
+                {
+                    return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("fieldGroup"));
+                }
+
+                if (group.EntityTypeKey != entity.EntityTypeKey)
+                {
+                    return Error.Validation(ErrorCodes.InvalidFormat, _l["customFields.groups.entityTypeMismatch"]);
+                }
+
+                resolvedFieldGroupId = group.Id;
+            }
+
+            var twin = await _fieldDefinitions.GetByIdAsync(id, ct);
+            if (twin is null && !string.IsNullOrEmpty(request.FieldGroupId))
+            {
+                return Error.Conflict(ErrorCodes.OperationConflict, _l["customFields.groups.fieldGroupRequiresDefinition"]);
+            }
+
+            if (twin is not null)
+            {
+                var versionsForLock = await _fieldVersions.GetByDefinitionIdsAsync([twin.Id], ct);
+                if (versionsForLock.Any(v => v.Status == FieldVersionStatus.Draft)
+                    && versionsForLock.Any(v => v.Status == FieldVersionStatus.Published))
+                {
+                    return Error.Conflict(ErrorCodes.OperationConflict, _l["customFields.versions.editBlockedByOpenDraft"]);
                 }
             }
-        }
 
-        return new UpdateCustomFieldValidatedContext(
-            entity,
-            referenceTarget.Value,
-            twin,
-            resolvedFieldGroupId);
+            if (request.IsRequired)
+            {
+                var resource = _entityTypes.Get(entity.EntityTypeKey)?.PermissionResource;
+                if (resource is not null)
+                {
+                    var restrictedElsewhere = await _fieldRestrictions.GetFieldsRestrictedByAnyoneAsync(resource, ct);
+                    if (restrictedElsewhere.Contains(entity.Key))
+                    {
+                        return Error.Validation(
+                            ErrorCodes.ValidationFailed,
+                            _l["customFields.requiredFieldIsRestricted", new { key = entity.Key }]);
+                    }
+                }
+            }
+
+            var rulesResult = await ValidateRulesInvariantsAsync(entity, request, ct);
+            if (rulesResult.IsFailure) return rulesResult.Error;
+
+            return new UpdateCustomFieldValidatedContext(entity, referenceTarget.Value, twin, resolvedFieldGroupId);
+        }
     }
 }
-}
-

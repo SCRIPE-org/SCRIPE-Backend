@@ -84,6 +84,7 @@ public class TenantEncryptionKeyController : ControllerBase
     /// Manually triggers or resumes a rewrap migration session for the tenant.
     /// </summary>
     [HttpPost("rewrap")]
+    [HttpPost("rewrap/start")]
     [PermissionRequired("custom-fields.manage-keys")]
     [ProducesResponseType(typeof(MigrationSessionDto), StatusCodes.Status202Accepted)]
     public async Task<IActionResult> StartRewrap([FromBody] StartTenantRewrapMigrationCommand command, CancellationToken ct = default)
@@ -96,6 +97,7 @@ public class TenantEncryptionKeyController : ControllerBase
     /// Gets progress of an active or historical rewrap migration session.
     /// </summary>
     [HttpGet("rewrap/{sessionId}")]
+    [HttpGet("rewrap/{sessionId}/progress")]
     [PermissionRequired("custom-fields.manage-keys")]
     [ProducesResponseType(typeof(MigrationSessionDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetRewrapProgress([FromRoute] string sessionId, CancellationToken ct = default)

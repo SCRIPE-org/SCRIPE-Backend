@@ -42,3 +42,13 @@ public sealed record StartTenantRewrapMigrationCommand(
 public sealed record CancelTenantRewrapMigrationCommand(
     string SessionId
 ) : ICommand<bool>;
+
+/// <summary>
+/// SuperAdmin command to initiate or resume a cluster-wide rewrap migration across all tenant keys and confidential custom field values.
+/// </summary>
+public sealed record StartClusterRewrapMigrationCommand(
+    int? TargetPlatformKeyId = null,
+    int BatchSize = 250,
+    int ThrottleDelayMs = 20
+) : ICommand<MigrationSessionDto>;
+

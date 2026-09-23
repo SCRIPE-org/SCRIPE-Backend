@@ -62,6 +62,22 @@ public sealed class StartTenantRewrapMigrationCommandHandler
 
         if (tenant is null)
         {
+            if (_currentUser.IsSuperAdmin)
+            {
+                var clusterCmd = new StartClusterRewrapMigrationCommand(
+                    null,
+                    request.BatchSize,
+                    request.ThrottleDelayMs);
+                var clusterHandler = new StartClusterRewrapMigrationCommandHandler(
+                    _sessionRepo,
+                    _keyProvider,
+                    _currentUser,
+                    _idEncryption,
+                    _unitOfWork,
+                    _l);
+                return await clusterHandler.Handle(clusterCmd, ct);
+            }
+
             return Error.NotFound(ErrorCodes.NotFound, _l["customFields.tenantNotFound", "Tenant not found."]);
         }
 

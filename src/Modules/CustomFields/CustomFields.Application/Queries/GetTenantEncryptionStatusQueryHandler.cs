@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.DTOs;
+using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
 
@@ -58,34 +59,46 @@ public sealed class GetTenantEncryptionStatusQueryHandler
 
         if (tenant is null)
         {
+            if (_currentUser.IsSuperAdmin)
+            {
+                var activeKeyId = (uint)_keyProvider.GetActiveKeyId();
+                var minDec = (uint)_keyProvider.GetMinDecryptionVersion();
+                var catalog = _keyProvider.GetKeyCatalog();
+                var activePlatformSession = await _sessionRepo.GetActivePlatformSessionAsync(ct);
+
+                var platformDistribution = catalog.Select(k => new KeyDistributionItemDto(
+                    PlatformKeyId: (uint)k.Key,
+                    TenantKeyVersion: 1,
+                    Count: 0,
+                    IsActiveVersion: (uint)k.Key == activeKeyId
+                )).ToList();
+
+                var platformSessionDto = activePlatformSession != null ? MapSession(activePlatformSession) : null;
+
+                return new TenantEncryptionStatusDto(
+                    Id: "platform-root-keyring",
+                    TenantCode: "PLATFORM_ROOT",
+                    ActiveVersion: (int)activeKeyId,
+                    Status: "Active",
+                    ProviderType: _keyProvider.ProviderType.ToString(),
+                    LastRotatedAt: null,
+                    LastRotatedBy: "System Environment Configuration",
+                    TotalEncryptedValues: activePlatformSession?.TotalRecords ?? 0,
+                    UpToDateValues: activePlatformSession?.ProcessedRecords ?? 0,
+                    OutdatedValues: activePlatformSession != null ? activePlatformSession.TotalRecords - activePlatformSession.ProcessedRecords : 0,
+                    Distribution: platformDistribution,
+                    ActiveSession: platformSessionDto,
+                    IsPlatformKeyring: true,
+                    Algorithm: "AES-256-GCM + HKDF-SHA256",
+                    MinDecryptionVersion: (int)minDec);
+            }
+
             return Error.NotFound(ErrorCodes.NotFound, _l["customFields.tenantNotFound", "Tenant not found."]);
         }
 
         var key = await _keyRepo.GetByTenantIdAsync(tenant.Id, ct);
         var activeSession = await _sessionRepo.GetActiveSessionAsync(tenant.Id, ct);
-
-        MigrationSessionDto? sessionDto = null;
-        if (activeSession is not null)
-        {
-            var pct = activeSession.TotalRecords > 0
-                ? Math.Round((double)activeSession.ProcessedRecords / activeSession.TotalRecords * 100, 2)
-                : 0.0;
-
-            sessionDto = new MigrationSessionDto(
-                Id: _idEncryption.Encrypt(activeSession.Id),
-                FromPlatformKeyId: (uint)activeSession.FromPlatformKeyId,
-                ToPlatformKeyId: (uint)activeSession.ToPlatformKeyId,
-                FromTenantVersion: (ushort)activeSession.FromTenantVersion,
-                ToTenantVersion: (ushort)activeSession.ToTenantVersion,
-                TotalRecords: activeSession.TotalRecords,
-                ProcessedRecords: activeSession.ProcessedRecords,
-                FailedRecords: activeSession.FailedRecords,
-                Status: activeSession.Status.ToString(),
-                StartedAt: activeSession.StartedAt,
-                CompletedAt: activeSession.CompletedAt,
-                ErrorMessage: activeSession.ErrorMessage,
-                ProgressPercentage: pct);
-        }
+        var sessionDto = activeSession != null ? MapSession(activeSession) : null;
 
         if (key is null)
         {
@@ -125,5 +138,27 @@ public sealed class GetTenantEncryptionStatusQueryHandler
             OutdatedValues: sessionDto != null ? sessionDto.TotalRecords - sessionDto.ProcessedRecords : 0,
             Distribution: distribution,
             ActiveSession: sessionDto);
+    }
+
+    private MigrationSessionDto MapSession(CustomFieldMigrationSession session)
+    {
+        var pct = session.TotalRecords > 0
+            ? Math.Round((double)session.ProcessedRecords / session.TotalRecords * 100, 2)
+            : 0.0;
+
+        return new MigrationSessionDto(
+            Id: _idEncryption.Encrypt(session.Id),
+            FromPlatformKeyId: (uint)session.FromPlatformKeyId,
+            ToPlatformKeyId: (uint)session.ToPlatformKeyId,
+            FromTenantVersion: (ushort)session.FromTenantVersion,
+            ToTenantVersion: (ushort)session.ToTenantVersion,
+            TotalRecords: session.TotalRecords,
+            ProcessedRecords: session.ProcessedRecords,
+            FailedRecords: session.FailedRecords,
+            Status: session.Status.ToString(),
+            StartedAt: session.StartedAt,
+            CompletedAt: session.CompletedAt,
+            ErrorMessage: session.ErrorMessage,
+            ProgressPercentage: pct);
     }
 }

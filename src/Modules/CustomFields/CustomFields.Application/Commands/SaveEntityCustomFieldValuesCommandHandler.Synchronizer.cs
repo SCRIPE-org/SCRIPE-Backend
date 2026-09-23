@@ -72,14 +72,8 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
 
         if (_fieldEncryption != null && definition.Sensitivity >= CustomFields.Domain.Enums.FieldSensitivity.Confidential)
         {
-            if (efv.ValueText != null)
-            {
-                efv.ValueText = _fieldEncryption.Encrypt(efv.ValueText);
-            }
-            if (efv.ValueLongText != null)
-            {
-                efv.ValueLongText = _fieldEncryption.Encrypt(efv.ValueLongText);
-            }
+            efv.ValueText = row.ValueText;
+            efv.ValueLongText = row.ValueLongText;
         }
 
         efv.ValueOptionId = null;

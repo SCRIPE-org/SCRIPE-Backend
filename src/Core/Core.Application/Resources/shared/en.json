@@ -25,7 +25,8 @@
     "positiveNumber": "{field} must be a positive number",
     "freePlanMustHaveZeroPrice": "Free plan must have a price of zero",
     "invalidEnum": "Invalid value for {field}",
-    "futureDate": "{field} must be a future date"
+    "futureDate": "{field} must be a future date",
+    "invalidEmail": "Invalid email format"
   },
   "entity": {
     "notFound": "{entity} not found",
@@ -186,6 +187,7 @@
     "lastName": "Last Name",
     "fullName": "Full Name",
     "phone": "Phone Number",
+    "phoneNumber": "Phone Number",
     "address": "Address",
     "name": "Name",
     "nameEn": "English Name",
@@ -380,5 +382,15 @@
     "grantNotFound": "Scope grant not found.",
     "alreadyRevoked": "This scope grant has already been revoked.",
     "deviceNotFound": "Device registration not found."
+  },
+  "onboarding": {
+    "recommendation": {
+      "reason": {
+        "scale": "Matches your operational scale of {scale} with the capabilities of {edition}.",
+        "covers": "Includes full support for your priority: {priority} in {edition}.",
+        "contact_sales": "For your scale and requirements, {edition} requires consultation with our team.",
+        "general": "Best match for your organization profile is {edition}."
+      }
+    }
   }
 }

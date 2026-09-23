@@ -95,6 +95,23 @@ public abstract class CustomFieldsDbContext : BaseDbContext
         // null + false = PlatformOnly). Provider-aware because physical identifiers and
         // boolean literals differ per engine.
         ConfigureTenantScopeCheckConstraint(modelBuilder);
+
+        // Optimistic concurrency tokens for encryption keys and migration sessions:
+        // On SQL Server, native rowversion is database-managed.
+        // On PostgreSQL and Oracle, byte[] row_version has no database generator,
+        // so it must be application-managed to prevent null constraint violations.
+        if (Provider != DatabaseProvider.SqlServer)
+        {
+            modelBuilder.Entity<CustomFieldMigrationSession>()
+                .Property(e => e.RowVersion)
+                .IsConcurrencyToken()
+                .ValueGeneratedNever();
+
+            modelBuilder.Entity<CustomFieldTenantEncryptionKey>()
+                .Property(e => e.RowVersion)
+                .IsConcurrencyToken()
+                .ValueGeneratedNever();
+        }
     }
 
     /// <summary>
@@ -122,5 +139,45 @@ public abstract class CustomFieldsDbContext : BaseDbContext
 
         modelBuilder.Entity<CustomField>().ToTable(table =>
             table.HasCheckConstraint(constraintName, constraintSql));
+    }
+
+    /// <inheritdoc />
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        UpdateRowVersions();
+        return base.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public override int SaveChanges()
+    {
+        UpdateRowVersions();
+        return base.SaveChanges();
+    }
+
+    /// <summary>
+    /// Generates fresh optimistic concurrency tokens for non-SQL Server providers on add/modify.
+    /// </summary>
+    private void UpdateRowVersions()
+    {
+        if (Provider == DatabaseProvider.SqlServer)
+        {
+            return;
+        }
+
+        var entries = ChangeTracker.Entries()
+            .Where(e => e.State is EntityState.Added or EntityState.Modified);
+
+        foreach (var entry in entries)
+        {
+            if (entry.Entity is CustomFieldMigrationSession session)
+            {
+                session.RowVersion = Guid.NewGuid().ToByteArray();
+            }
+            else if (entry.Entity is CustomFieldTenantEncryptionKey key)
+            {
+                key.RowVersion = Guid.NewGuid().ToByteArray();
+            }
+        }
     }
 }

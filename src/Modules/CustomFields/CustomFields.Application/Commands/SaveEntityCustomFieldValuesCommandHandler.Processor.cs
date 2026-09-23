@@ -145,29 +145,23 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
                         tenantVersion = tKey.ActiveVersion;
                         tenantSecret = _fieldEncryption.DecryptTenantSecret(tKey.EncryptedTenantSecret);
                     }
+                    else
+                    {
+                        return Error.Validation(
+                            "CUSTOM_FIELDS_ENCRYPTION_KEY_REQUIRED",
+                            _l["customFields.encryptionKeyRequired", "Tenant encryption key must be initialized and active before encrypting confidential or secret values."]);
+                    }
                 }
 
                 if (row.ValueText != null)
                 {
                     row.ValueText = _fieldEncryption.Encrypt(
-                        row.ValueText,
-                        targetTenantId,
-                        tenantCode,
-                        ownerId,
-                        definition.Id,
-                        tenantVersion,
-                        tenantSecret);
+                        row.ValueText, targetTenantId, tenantCode, ownerId, definition.Id, tenantVersion, tenantSecret);
                 }
                 if (row.ValueLongText != null)
                 {
                     row.ValueLongText = _fieldEncryption.Encrypt(
-                        row.ValueLongText,
-                        targetTenantId,
-                        tenantCode,
-                        ownerId,
-                        definition.Id,
-                        tenantVersion,
-                        tenantSecret);
+                        row.ValueLongText, targetTenantId, tenantCode, ownerId, definition.Id, tenantVersion, tenantSecret);
                 }
             }
 
@@ -179,15 +173,8 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
             if (versionsByDefinitionId.TryGetValue(definition.Id, out var version))
             {
                 await _synchronizer.SyncDualWriteAsync(
-                    definition,
-                    row,
-                    version,
-                    validatedScalar,
-                    optionsByVersionId,
-                    existingEntityFieldValueIds,
-                    existingChildOptionsByEfvId,
-                    handler,
-                    ct);
+                    definition, row, version, validatedScalar, optionsByVersionId,
+                    existingEntityFieldValueIds, existingChildOptionsByEfvId, handler, ct);
             }
         }
 

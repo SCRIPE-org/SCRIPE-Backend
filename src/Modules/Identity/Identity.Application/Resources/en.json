@@ -1,0 +1,26 @@
+{
+  "validation": {
+    "required": "{field} is required",
+    "maxLength": "{field} must not exceed {max} characters",
+    "minLength": "{field} must be at least {min} characters"
+  },
+  "entity": {
+    "notFound": "{entity} not found",
+    "alreadyExists": "{entity} already exists",
+    "createSuccess": "{entity} created successfully",
+    "updateSuccess": "{entity} updated successfully",
+    "deleteSuccess": "{entity} deleted successfully"
+  },
+  "workspace": {
+    "keyAlreadyExists": "Workspace with key '{key}' already exists",
+    "notFound": "Workspace not found",
+    "cannotDeleteSystem": "System workspace cannot be deleted"
+  },
+  "dashboardPreset": {
+    "noThemeToSave": "No dashboard theme configured to save as a preset.",
+    "cannotDeleteSystem": "System presets cannot be deleted.",
+    "notOwner": "You can only delete presets you own.",
+    "emptyTheme": "This preset has no theme data to apply.",
+    "notVisible": "This preset is not available to your tenant."
+  }
+}
