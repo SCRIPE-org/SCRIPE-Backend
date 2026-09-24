@@ -25,11 +25,12 @@ builder.RegisterAdditionalServices();
 var app = builder.Build();
 
 app.InitializePostBuild();
-app.ConfigureMiddlewarePipeline(builder.Configuration);
 
 if (await app.ExecuteCliSeedModeAsync(args))
 {
     return;
 }
+
+app.ConfigureMiddlewarePipeline(builder.Configuration);
 
 app.Run();

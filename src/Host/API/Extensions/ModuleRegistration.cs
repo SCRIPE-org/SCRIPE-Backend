@@ -74,6 +74,8 @@ public static class ModuleRegistration
         var facilityOperationsActive = isMonolith || moduleName.Equals("FacilityOperations", StringComparison.OrdinalIgnoreCase);
         var organizationCoreActive = isMonolith || moduleName.Equals("OrganizationCore", StringComparison.OrdinalIgnoreCase);
         var mediaActive = isMonolith || moduleName.Equals("Media", StringComparison.OrdinalIgnoreCase);
+        var financeActive = isMonolith || moduleName.Equals("Finance", StringComparison.OrdinalIgnoreCase);
+        var catalogPricingActive = isMonolith || moduleName.Equals("CatalogPricing", StringComparison.OrdinalIgnoreCase);
 
         if (identityActive != customFieldsActive)
         {
@@ -116,6 +118,30 @@ public static class ModuleRegistration
                 "FATAL: FacilityOperations module is active but OrganizationCore is not. " +
                 "CreateVenueProfileCommandHandler requires OrganizationCore's ISiteReader to validate the venue's site id " +
                 $"fail-closed. Add \"OrganizationCore\" to Architecture:ServerRoles:{rawModuleName}:Services, or run monolith.");
+        }
+
+        if (catalogPricingActive && !facilityOperationsActive)
+        {
+            throw new InvalidOperationException(
+                "FATAL: CatalogPricing module is active but FacilityOperations is not. " +
+                "CatalogPricingOperationalScopeGuard requires FacilityOperations' IFacilityResourceProfileReader. " +
+                $"Add \"FacilityOperations\" to Architecture:ServerRoles:{rawModuleName}:Services, or run monolith.");
+        }
+
+        if (financeActive && !catalogPricingActive)
+        {
+            throw new InvalidOperationException(
+                "FATAL: Finance module is active but CatalogPricing is not. " +
+                "MaterializeReservationReceivableHandler requires CatalogPricing's IPriceSnapshotFinanceReader. " +
+                $"Add \"CatalogPricing\" to Architecture:ServerRoles:{rawModuleName}:Services, or run monolith.");
+        }
+
+        if (financeActive && !facilityOperationsActive)
+        {
+            throw new InvalidOperationException(
+                "FATAL: Finance module is active but FacilityOperations is not. " +
+                "FinanceOperationalScopeGuard requires FacilityOperations' IFacilityResourceProfileReader. " +
+                $"Add \"FacilityOperations\" to Architecture:ServerRoles:{rawModuleName}:Services, or run monolith.");
         }
 
         if (isMonolith || moduleName.Equals("Identity", StringComparison.OrdinalIgnoreCase))
@@ -221,6 +247,12 @@ public static class ModuleRegistration
             builder.Services.AddCatalogPricingModule(builder.Configuration);
         }
 
+        if (isMonolith || moduleName.Equals("Finance", StringComparison.OrdinalIgnoreCase))
+        {
+            mediatorAssemblies.Add(typeof(Finance.Application.DependencyInjection));
+            builder.Services.AddFinanceModule(builder.Configuration);
+        }
+
         // Register Core Application (mediator, behaviors, Domain Events, Caching)
         builder.Services.AddCoreApplication(builder.Configuration, mediatorAssemblies.ToArray());
     }
@@ -284,6 +316,18 @@ public class DynamicModuleName
             {
                 // CreateVenueProfileCommandHandler requires OrganizationCore's ISiteReader.
                 _activeServices.Add("OrganizationCore");
+            }
+            else if (rawName.Equals("CatalogPricing", StringComparison.OrdinalIgnoreCase))
+            {
+                // CatalogPricingOperationalScopeGuard requires FacilityOperations' IFacilityResourceProfileReader.
+                _activeServices.Add("FacilityOperations");
+            }
+            else if (rawName.Equals("Finance", StringComparison.OrdinalIgnoreCase))
+            {
+                // MaterializeReservationReceivableHandler requires CatalogPricing's IPriceSnapshotFinanceReader.
+                _activeServices.Add("CatalogPricing");
+                // FinanceOperationalScopeGuard requires FacilityOperations' IFacilityResourceProfileReader.
+                _activeServices.Add("FacilityOperations");
             }
         }
     }
