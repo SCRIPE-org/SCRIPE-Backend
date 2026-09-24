@@ -2,7 +2,7 @@ using Core.Application;
 using Core.Application.Abstractions;
 using Core.Application.Services;
 using Core.Domain.Events;
-using FluentAssertions;
+using AwesomeAssertions;
 using Identity.Application;
 using Microsoft.Extensions.DependencyInjection;
 

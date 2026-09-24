@@ -1,5 +1,5 @@
 using Core.Application.Abstractions;
-using FluentAssertions;
+using AwesomeAssertions;
 using Hrms.Application.Services;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Interfaces;

@@ -2,7 +2,7 @@ using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using FluentAssertions;
+using AwesomeAssertions;
 using AstraFlow.Mediator;
 using Identity.Application.Commands.IdentityProvider;
 using NSubstitute;

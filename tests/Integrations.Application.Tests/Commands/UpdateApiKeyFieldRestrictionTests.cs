@@ -3,7 +3,7 @@ using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
-using FluentAssertions;
+using AwesomeAssertions;
 using Integrations.Application.Abstractions;
 using Integrations.Application.Commands;
 using Integrations.Domain.Entities;

@@ -1,5 +1,5 @@
 using Core.Application.Services;
-using FluentAssertions;
+using AwesomeAssertions;
 using Xunit;
 
 namespace Core.Application.Tests.Services;

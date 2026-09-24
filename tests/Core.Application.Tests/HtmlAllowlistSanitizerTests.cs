@@ -1,5 +1,5 @@
 using Core.Application.Features.Html;
-using FluentAssertions;
+using AwesomeAssertions;
 using Xunit;
 
 namespace Core.Application.Tests;

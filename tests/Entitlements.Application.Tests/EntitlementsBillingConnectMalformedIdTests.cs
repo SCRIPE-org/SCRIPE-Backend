@@ -4,7 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Infrastructure.Services;
 using Entitlements.Application.Abstractions;
-using FluentAssertions;
+using AwesomeAssertions;
 using Entitlements.Application.Commands.Billing.CreatePaymentLink;
 using Entitlements.Application.Commands.Billing.SendInvoiceEmail;
 using Entitlements.Application.Commands.Connect.CreateConnectAccount;

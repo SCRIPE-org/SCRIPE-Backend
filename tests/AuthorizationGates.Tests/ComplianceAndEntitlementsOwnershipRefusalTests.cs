@@ -9,7 +9,7 @@ using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Commissions.RetryCommissionInvoiceCharge;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 using TestCommon.Authorization;
 

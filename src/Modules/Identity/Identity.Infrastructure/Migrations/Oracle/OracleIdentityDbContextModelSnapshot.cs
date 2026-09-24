@@ -3240,6 +3240,11 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(100)")
                         .HasColumnName("CODE");
 
+                    b.Property<string>("CountryCode")
+                        .HasMaxLength(2)
+                        .HasColumnType("VARCHAR2(2)")
+                        .HasColumnName("COUNTRY_CODE");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("CREATED_AT");
@@ -3324,6 +3329,11 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasMaxLength(50)
                         .HasColumnType("VARCHAR2(50)")
                         .HasColumnName("SUSPENSION_TYPE");
+
+                    b.Property<string>("TimeZone")
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("TIME_ZONE");
 
                     b.HasKey("Id");
 

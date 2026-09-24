@@ -51,6 +51,15 @@ public interface ICustomFieldRepository : IRepository<Entity, Guid>
         CancellationToken ct = default);
 
     /// <summary>
+    /// Gets active definitions for an entity type accessible either to the specified tenant or globally.
+    /// Bypasses ambient query filters so it functions correctly in unauthenticated setup token flows.
+    /// </summary>
+    Task<IReadOnlyList<Entity>> GetActiveForTenantOrGlobalAsync(
+        string entityTypeKey,
+        Guid? tenantId,
+        CancellationToken ct = default);
+
+    /// <summary>
     /// Every live (not soft-deleted) CustomField row across ALL tenants,
     /// ordered by CreatedAt for a deterministic backfill order. Deliberately
     /// does NOT additionally filter on IsActive — Wave 1 Step 1.2's Backfill

@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Core.Domain.ReferenceData;
 
 namespace Core.Domain.Tests.ReferenceData;

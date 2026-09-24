@@ -2,7 +2,7 @@ using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using FluentAssertions;
+using AwesomeAssertions;
 using Marketplace.Application.Abstractions;
 using Marketplace.Application.Commands;
 using Marketplace.Domain.Entities;

@@ -135,4 +135,25 @@ public class CustomFieldValuesController : ControllerBase
 
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
+
+    /// <summary>
+    /// Decrypts and reveals a single sensitive/restricted custom field value for an authorized user,
+    /// recording an immutable security audit trail event.
+    /// </summary>
+    [HttpPost("{entityTypeKey}/{ownerId}/reveal/{fieldKey}")]
+    [PermissionRequired("custom-fields.view-sensitive")]
+    [ProducesResponseType(typeof(RevealCustomFieldValueResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RevealValue(
+        string entityTypeKey,
+        string ownerId,
+        string fieldKey,
+        CancellationToken ct = default)
+    {
+        var command = new RevealCustomFieldValueCommand(entityTypeKey, ownerId, fieldKey);
+        var result = await _mediator.Send(command, ct);
+
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
 }

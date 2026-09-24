@@ -17,7 +17,7 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.2")
+                .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -240,6 +240,335 @@ namespace CustomFields.Infrastructure.Migrations.Oracle
                         {
                             t.HasCheckConstraint("CK_CUSTOM_FIELDS_TENANT_SCOPE", "\"TENANT_ID\" IS NULL OR \"IS_GLOBALLY_AVAILABLE\" = 0");
                         });
+                });
+
+            modelBuilder.Entity("CustomFields.Domain.Entities.CustomFieldEncryptionAuditLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("ACTION");
+
+                    b.Property<string>("ActorId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("ACTOR_ID");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<Guid>("EntityId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ENTITY_ID");
+
+                    b.Property<Guid>("FieldDefinitionId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("FIELD_DEFINITION_ID");
+
+                    b.Property<string>("IpAddress")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("IP_ADDRESS");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<int>("PlatformKeyId")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("PLATFORM_KEY_ID");
+
+                    b.Property<string>("TenantCode")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("TENANT_CODE");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.Property<int>("TenantKeyVersion")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("TENANT_KEY_VERSION");
+
+                    b.Property<DateTime>("Timestamp")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("TIMESTAMP");
+
+                    b.Property<string>("UserAgent")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("USER_AGENT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("ActorId", "Timestamp");
+
+                    b.HasIndex("TenantId", "FieldDefinitionId", "Timestamp");
+
+                    b.ToTable("CUSTOM_FIELD_ENCRYPTION_AUDIT_LOGS");
+                });
+
+            modelBuilder.Entity("CustomFields.Domain.Entities.CustomFieldMigrationSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("COMPLETED_AT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasMaxLength(2000)
+                        .HasColumnType("VARCHAR2(2000)")
+                        .HasColumnName("ERROR_MESSAGE");
+
+                    b.Property<int>("FailedRecords")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("FAILED_RECORDS");
+
+                    b.Property<int>("FromPlatformKeyId")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("FROM_PLATFORM_KEY_ID");
+
+                    b.Property<int>("FromTenantVersion")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("FROM_TENANT_VERSION");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<int>("ProcessedRecords")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("PROCESSED_RECORDS");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("RAW(8)")
+                        .HasColumnName("ROW_VERSION");
+
+                    b.Property<DateTime?>("StartedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("STARTED_AT");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("STATUS");
+
+                    b.Property<string>("TenantCode")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("TENANT_CODE");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.Property<int>("ToPlatformKeyId")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("TO_PLATFORM_KEY_ID");
+
+                    b.Property<int>("ToTenantVersion")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("TO_TENANT_VERSION");
+
+                    b.Property<int>("TotalRecords")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("TOTAL_RECORDS");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StartedAt");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "Status");
+
+                    b.ToTable("CUSTOM_FIELD_MIGRATION_SESSIONS");
+                });
+
+            modelBuilder.Entity("CustomFields.Domain.Entities.CustomFieldTenantEncryptionKey", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<int>("ActiveVersion")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("ACTIVE_VERSION");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<string>("EncryptedTenantSecret")
+                        .HasMaxLength(4000)
+                        .HasColumnType("VARCHAR2(4000)")
+                        .HasColumnName("ENCRYPTED_TENANT_SECRET");
+
+                    b.Property<string>("ExternalKeyArn")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("EXTERNAL_KEY_ARN");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<DateTime?>("LastRotatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("LAST_ROTATED_AT");
+
+                    b.Property<string>("LastRotatedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("LAST_ROTATED_BY");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<int>("ProviderType")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("PROVIDER_TYPE");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("RAW(8)")
+                        .HasColumnName("ROW_VERSION");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("STATUS");
+
+                    b.Property<string>("TenantCode")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("TENANT_CODE");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantCode");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "Status");
+
+                    b.ToTable("CUSTOM_FIELD_TENANT_ENCRYPTION_KEYS");
                 });
 
             modelBuilder.Entity("CustomFields.Domain.Entities.CustomFieldValue", b =>

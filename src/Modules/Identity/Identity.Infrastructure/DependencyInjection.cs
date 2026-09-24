@@ -253,6 +253,7 @@ public static class DependencyInjection
 
         // Register tenant settings enforcement services
         services.AddScoped<ITenantPasswordValidator, TenantPasswordValidator>();
+        services.AddScoped<IPlatformHealthService, PlatformHealthService>();
         services.AddScoped<ITenantQuotaService, TenantQuotaService>();
 
         // Cross-module permission services (used by Entitlements for edition-based permission sync)

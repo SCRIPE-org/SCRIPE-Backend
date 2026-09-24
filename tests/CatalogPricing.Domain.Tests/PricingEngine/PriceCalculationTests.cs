@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using CatalogPricing.Domain.PricingEngine;
 
 namespace CatalogPricing.Domain.Tests.PricingEngine;

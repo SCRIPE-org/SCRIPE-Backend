@@ -22,6 +22,7 @@ public sealed class DirectApplyEditionFeaturesCommandHandler
     : IRequestHandler<DirectApplyEditionFeaturesCommand, Result>
 {
     private readonly IEditionRepository _editionRepo;
+    private readonly IFeatureRepository _featureRepo;
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
@@ -34,6 +35,7 @@ public sealed class DirectApplyEditionFeaturesCommandHandler
 
     public DirectApplyEditionFeaturesCommandHandler(
         IEditionRepository editionRepo,
+        IFeatureRepository featureRepo,
         ISubscriptionRepository subscriptionRepo,
         IIdEncryptionService idEncryption,
         IEntitlementsUnitOfWork unitOfWork,
@@ -46,6 +48,7 @@ public sealed class DirectApplyEditionFeaturesCommandHandler
     )
     {
         _editionRepo = editionRepo;
+        _featureRepo = featureRepo;
         _subscriptionRepo = subscriptionRepo;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
@@ -78,6 +81,33 @@ public sealed class DirectApplyEditionFeaturesCommandHandler
         var nameToFeature = edition
             .Features.Where(f => !f.IsDeleted && f.Feature != null)
             .ToDictionary(f => f.Feature.Name, f => f);
+
+        // GAP-E1 FIX: If any requested features are not yet assigned to this edition,
+        // load active catalog features and instantiate new EditionFeature records.
+        var missingNames = request.FeatureValues.Keys.Except(nameToFeature.Keys).ToList();
+        if (missingNames.Count > 0)
+        {
+            var activeFeatures = await _featureRepo.GetAllActiveAsync(ct);
+            var featuresByName = activeFeatures.ToDictionary(f => f.Name, f => f);
+
+            foreach (var name in missingNames)
+            {
+                if (featuresByName.TryGetValue(name, out var featureDef))
+                {
+                    var newEf = new EditionFeature
+                    {
+                        Id = Guid.NewGuid(),
+                        EditionId = edition.Id,
+                        FeatureId = featureDef.Id,
+                        Feature = featureDef,
+                        Value = request.FeatureValues[name],
+                        IsActive = true
+                    };
+                    edition.Features.Add(newEf);
+                    nameToFeature[name] = newEf;
+                }
+            }
+        }
 
         // Apply each feature change
         foreach (var (featureName, value) in request.FeatureValues)

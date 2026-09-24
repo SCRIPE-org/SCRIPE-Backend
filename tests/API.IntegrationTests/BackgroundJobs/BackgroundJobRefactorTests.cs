@@ -9,7 +9,7 @@ using Core.Infrastructure.BackgroundJobs;
 using Core.Infrastructure.Services;
 using Entitlements.Infrastructure;
 using Entitlements.Infrastructure.BackgroundJobs;
-using FluentAssertions;
+using AwesomeAssertions;
 using Hangfire;
 using Identity.Infrastructure;
 using Identity.Infrastructure.BackgroundJobs;

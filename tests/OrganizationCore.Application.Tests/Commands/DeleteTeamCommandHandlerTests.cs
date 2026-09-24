@@ -2,7 +2,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Events;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 using OrganizationCore.Application.Commands;
 using OrganizationCore.Domain.Entities;

@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
-
+using Core.Application.Abstractions;
 using Core.Application.Common;
+
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
@@ -10,6 +11,13 @@ namespace Identity.Application.Commands.Auth;
 public sealed record ValidateSetupTokenQuery(
     string Token
 ) : ICommand<SetupTokenInfo>;
+
+/// <summary>
+/// Get custom fields and existing values for an account being set up (public endpoint, no auth required).
+/// </summary>
+public sealed record GetSetupAccountCustomFieldsQuery(
+    string Token
+) : ICommand<IReadOnlyList<SetupCustomFieldDto>>;
 
 /// <summary>
 /// Info returned when a setup token is validated.
@@ -23,17 +31,28 @@ public sealed record SetupTokenInfo(
     int? PasswordMinLength = null,
     bool? PasswordRequireUppercase = null,
     bool? PasswordRequireNumber = null,
-    bool? PasswordRequireSpecial = null
+    bool? PasswordRequireSpecial = null,
+    string? AdminId = null,
+    string? FirstName = null,
+    string? LastName = null,
+    string? PhoneNumber = null,
+    string? ProfileImageUrl = null,
+    Guid? TenantId = null
 );
 
 /// <summary>
-/// Activate an admin account by setting their password (public endpoint, no auth required).
+/// Activate an admin account by setting their password and saving custom fields (public endpoint, no auth required).
 /// Consumes the one-time setup token.
 /// </summary>
 public sealed record ActivateAccountCommand(
     string Token,
     string Password,
-    string ConfirmPassword
+    string ConfirmPassword,
+    string? FirstName = null,
+    string? LastName = null,
+    string? PhoneNumber = null,
+    string? ProfileImageUrl = null,
+    Dictionary<string, object?>? CustomFieldValues = null
 ) : ICommand<ActivateAccountResult>;
 
 /// <summary>

@@ -49,7 +49,9 @@ public sealed partial class UpdateCustomFieldCommandHandler : IRequestHandler<Up
         IEntityTypeRegistry entityTypes,
         IFieldRestrictionQuery fieldRestrictions,
         IFieldVisibilityRuleLoader visibilityRules,
-        ICustomFieldScopePolicy scopePolicy)
+        ICustomFieldScopePolicy scopePolicy,
+        ITenantEncryptionKeyRepository? tenantKeys = null,
+        IKeyManagementProvider? platformKeyProvider = null)
     {
         _repository = repository;
         _fieldDefinitions = fieldDefinitions;
@@ -78,7 +80,9 @@ public sealed partial class UpdateCustomFieldCommandHandler : IRequestHandler<Up
             entityTypes,
             fieldRestrictions,
             visibilityRules,
-            scopePolicy);
+            scopePolicy,
+            tenantKeys,
+            platformKeyProvider);
 
         _twinMirror = new UpdateCustomFieldTwinMirror(
             fieldDefinitions,

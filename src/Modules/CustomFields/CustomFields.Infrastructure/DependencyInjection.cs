@@ -77,6 +77,11 @@ public static class DependencyInjection
         services.AddScoped<IOptionSetVersionRepository, OptionSetVersionRepository>();
         services.AddScoped<IOptionSetItemRepository, OptionSetItemRepository>();
 
+        // Enterprise envelope encryption & key lifecycle repositories
+        services.AddScoped<ITenantEncryptionKeyRepository, TenantEncryptionKeyRepository>();
+        services.AddScoped<IMigrationSessionRepository, MigrationSessionRepository>();
+        services.AddScoped<IEncryptionAuditLogRepository, EncryptionAuditLogRepository>();
+
         // Register pure field mapping builder.
         // Scoped (not Singleton): Wave 2 Step 2.1 Task 9 injects
         // IValueTypeHandlerRegistry into this class (registry-driven
@@ -102,6 +107,11 @@ public static class DependencyInjection
         services.AddScoped<CustomFieldsSoftDeleteCleanupJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
             sp.GetRequiredService<CustomFieldsSoftDeleteCleanupJob>());
+
+        // Register tenant key rewrap background job for zero-downtime ciphertext migrations
+        services.AddScoped<TenantKeyRewrapJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<TenantKeyRewrapJob>());
 
         // Register module in the Module Registry
         services.AddSingleton<IModuleRegistration>(new CustomFieldsModuleRegistration());
@@ -139,6 +149,12 @@ public static class DependencyInjection
         // so EntityDeletedEventHandler resolves it correctly when driven from the outbox.
         services.AddScoped<CustomFields.Application.Abstractions.IEntityReferenceCleanupService,
             Services.EntityReferenceCleanupService>();
+
+        // Authenticated AES-256-GCM encryption at rest for sensitive/restricted custom fields.
+        services.AddSingleton<CustomFields.Application.Abstractions.IKeyManagementProvider,
+            Providers.LocalKeyManagementProvider>();
+        services.AddSingleton<CustomFields.Application.Abstractions.IFieldEncryptionService,
+            Services.FieldEncryptionService>();
 
         // Finding F-5: CustomFields registered NO DSR participant, so a data-subject access request
         // returned nothing from custom fields and an erasure request left every value row intact --

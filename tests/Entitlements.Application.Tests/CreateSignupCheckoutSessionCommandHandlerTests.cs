@@ -6,7 +6,7 @@ using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Billing.CreateSignupCheckoutSession;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NSubstitute;

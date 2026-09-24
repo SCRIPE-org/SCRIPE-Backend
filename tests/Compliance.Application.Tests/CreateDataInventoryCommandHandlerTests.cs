@@ -4,7 +4,7 @@ using Compliance.Domain.Entities;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 
 namespace Compliance.Application.Tests;

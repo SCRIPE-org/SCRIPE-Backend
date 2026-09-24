@@ -8,7 +8,7 @@ using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Editions.SetEditionPrices;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 

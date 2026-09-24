@@ -18,6 +18,8 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         builder.Property(t => t.Description).HasMaxLength(500);
         builder.Property(t => t.Address).HasMaxLength(500);
         builder.Property(t => t.HierarchyPath).HasMaxLength(1000);
+        builder.Property(t => t.CountryCode).HasMaxLength(2);
+        builder.Property(t => t.TimeZone).HasMaxLength(50);
 
         builder.HasIndex(t => t.Code).IsUnique();
         builder.HasIndex(t => t.ParentTenantId);

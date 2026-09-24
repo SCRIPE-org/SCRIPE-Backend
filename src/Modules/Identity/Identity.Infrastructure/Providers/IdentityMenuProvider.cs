@@ -53,7 +53,7 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                 Children: new List<MenuItemDefinition>
                 {
                     new(
-                        Slug: "home",
+                        Slug: "overview",
                         NameEn: "Overview",
                         NameAr: "نظرة عامة",
                         Route: "/overview",
@@ -62,22 +62,23 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                         Resource: "dashboard"
                     ),
                     new(
-                        Slug: "dashboard",
-                        NameEn: "System Dashboard",
-                        NameAr: "لوحة مراقبة النظام",
-                        Route: "/dashboard",
-                        Icon: "BarChart3",
-                        SortOrder: 2,
-                        Resource: "dashboard"
-                    ),
-                    new(
                         Slug: "analytics",
                         NameEn: "Analytics",
                         NameAr: "التحليلات",
                         Route: "/analytics",
                         Icon: "TrendingUp",
-                        SortOrder: 3,
+                        SortOrder: 2,
                         Resource: "analytics"
+                    ),
+                    new(
+                        Slug: "security",
+                        NameEn: "Security",
+                        NameAr: "الأمان",
+                        Route: "/security",
+                        Icon: "ShieldCheck",
+                        SortOrder: 3,
+                        Resource: "security",
+                        RequiresPlatformContext: true
                     ),
                     new(
                         Slug: "audit",
@@ -86,16 +87,18 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                         Route: "/audit",
                         Icon: "ScrollText",
                         SortOrder: 4,
-                        Resource: "audit"
+                        Resource: "audit",
+                        RequiresPlatformContext: true
                     ),
                     new(
-                        Slug: "security",
-                        NameEn: "Security",
-                        NameAr: "الأمان",
-                        Route: "/security",
-                        Icon: "ShieldCheck",
+                        Slug: "platform-health",
+                        NameEn: "Platform Health",
+                        NameAr: "صحة المنصة",
+                        Route: "/platform-health",
+                        Icon: "Activity",
                         SortOrder: 5,
-                        Resource: "security"
+                        Resource: "observability",
+                        RequiresPlatformContext: true
                     ),
                 }.AsReadOnly()
             ),

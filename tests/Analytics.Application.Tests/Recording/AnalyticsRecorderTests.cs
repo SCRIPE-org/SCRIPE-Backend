@@ -5,7 +5,7 @@ using Analytics.Application.Abstractions;
 using Analytics.Domain.Entities;
 using Analytics.Domain.Interfaces;
 using Analytics.Infrastructure.Recording;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using NSubstitute;

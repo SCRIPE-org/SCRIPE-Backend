@@ -1,5 +1,5 @@
 using Core.Application.Abstractions;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 using PartyKernel.Application.Services;
 using PartyKernel.Domain.Entities;

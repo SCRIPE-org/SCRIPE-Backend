@@ -1,5 +1,5 @@
 using Core.Application.Helpers;
-using FluentAssertions;
+using AwesomeAssertions;
 
 namespace Core.Application.Tests;
 

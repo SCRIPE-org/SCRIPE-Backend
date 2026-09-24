@@ -133,6 +133,8 @@ public static class DependencyInjection
         // one admin's field restrictions silently applied to every other admin.
         services.AddScoped<ICustomFieldRestrictionResolver, CustomFieldRestrictionResolver>();
         services.AddScoped<ICustomFieldRequiredFieldsQuery, CustomFieldRequiredFieldsQueryService>();
+        services.AddScoped<ISetupAccountCustomFieldService, SetupAccountCustomFieldService>();
+        services.AddScoped<ITenantCryptographicProvisioner, TenantCryptographicProvisioner>();
         services.AddScoped<ICustomFieldScopePolicy, CustomFieldScopePolicy>();
 
         // Wave 5 row 5.3 visibility rules. SINGLETON, and deliberately so -- the contrast with

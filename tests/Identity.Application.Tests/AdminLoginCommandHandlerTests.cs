@@ -3,12 +3,13 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
-using FluentAssertions;
+using AwesomeAssertions;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
 using Identity.Application.DTOs.Admin;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Options;
+using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using AstraFlow.Mapper;
@@ -54,6 +55,7 @@ public class AdminLoginCommandHandlerTests
     private readonly IMapper _mapper = Substitute.For<IMapper>();
     private readonly ILogger<AdminLoginCommandHandler> _logger = Substitute.For<ILogger<AdminLoginCommandHandler>>();
     private readonly IEmailSender _emailSender = Substitute.For<IEmailSender>();
+    private readonly IAccountSetupService _accountSetupService = Substitute.For<IAccountSetupService>();
 
     private readonly SecurityOptions _securityOptions = new()
     {
@@ -95,7 +97,8 @@ public class AdminLoginCommandHandlerTests
             _localizer,
             _mapper,
             _logger,
-            _emailSender
+            _emailSender,
+            _accountSetupService
         );
     }
 

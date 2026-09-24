@@ -6,7 +6,7 @@ using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using FluentAssertions;
+using AwesomeAssertions;
 using Plugins.Application.Abstractions;
 using Plugins.Application.Commands.PluginDataStore;
 using Plugins.Domain.Entities;

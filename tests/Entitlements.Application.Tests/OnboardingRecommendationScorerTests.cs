@@ -1,7 +1,7 @@
 using Core.Application.Abstractions;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Services;
-using FluentAssertions;
+using AwesomeAssertions;
 
 namespace Entitlements.Application.Tests;
 

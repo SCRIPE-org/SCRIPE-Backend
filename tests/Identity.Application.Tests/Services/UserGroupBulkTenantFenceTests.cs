@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Identity.Application.Tests.TestSupport;
 using Identity.Domain.Entities;
 using Identity.Infrastructure.Persistence.Repositories;

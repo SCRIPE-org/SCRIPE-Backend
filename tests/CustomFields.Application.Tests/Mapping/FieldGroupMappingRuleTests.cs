@@ -1,5 +1,5 @@
 using AstraFlow.Mapper;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 using CustomFields.Application.DTOs;
 using CustomFields.Application.Mapping;

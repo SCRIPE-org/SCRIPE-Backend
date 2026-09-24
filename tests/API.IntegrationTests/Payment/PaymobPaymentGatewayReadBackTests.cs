@@ -3,7 +3,7 @@ using System.Text;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
 using Entitlements.Infrastructure.Payment;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 

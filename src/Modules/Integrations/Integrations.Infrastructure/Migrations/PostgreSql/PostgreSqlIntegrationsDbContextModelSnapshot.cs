@@ -431,8 +431,7 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
 
                     b.Property<string>("Scopes")
                         .IsRequired()
-                        .HasMaxLength(4000)
-                        .HasColumnType("character varying(4000)")
+                        .HasColumnType("text")
                         .HasColumnName("scopes");
 
                     b.Property<Guid>("TenantId")
@@ -575,8 +574,7 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
 
                     b.Property<string>("NewScopes")
                         .IsRequired()
-                        .HasMaxLength(4000)
-                        .HasColumnType("character varying(4000)")
+                        .HasColumnType("text")
                         .HasColumnName("new_scopes");
 
                     b.Property<string>("Notes")
@@ -586,8 +584,7 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
 
                     b.Property<string>("PreviousScopes")
                         .IsRequired()
-                        .HasMaxLength(4000)
-                        .HasColumnType("character varying(4000)")
+                        .HasColumnType("text")
                         .HasColumnName("previous_scopes");
 
                     b.HasKey("Id");

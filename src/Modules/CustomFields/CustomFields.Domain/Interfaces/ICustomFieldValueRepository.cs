@@ -21,12 +21,30 @@ public interface ICustomFieldValueRepository : IRepository<Entity, Guid>
         CancellationToken ct = default);
 
     /// <summary>
+    /// Stored values for one owner record ignoring ambient tenant filters, tracked for mutation in-place.
+    /// Safe for use during public account setup token flows.
+    /// </summary>
+    Task<IReadOnlyList<Entity>> GetByOwnerIgnoringTenantAsync(
+        string entityTypeKey,
+        Guid ownerId,
+        CancellationToken ct = default);
+
+    /// <summary>
     /// All stored values for a page's worth of owner records in one query --
     /// backs the table-columns bulk read (one call per page, not one per row).
     /// AsNoTracking-equivalent read; callers group by OwnerEntityId themselves,
     /// same TenantId-wins-over-global convention as GetByOwnerAsync's caller.
     /// </summary>
     Task<IReadOnlyList<Entity>> GetByOwnersAsync(
+        string entityTypeKey,
+        IReadOnlyCollection<Guid> ownerIds,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Stored values for a collection of owner records ignoring ambient tenant filters.
+    /// Used for bulk custom field value queries in platform/global scope.
+    /// </summary>
+    Task<IReadOnlyList<Entity>> GetByOwnersIgnoringTenantAsync(
         string entityTypeKey,
         IReadOnlyCollection<Guid> ownerIds,
         CancellationToken ct = default);

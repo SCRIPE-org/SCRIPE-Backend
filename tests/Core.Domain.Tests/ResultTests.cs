@@ -1,6 +1,6 @@
 
 using Core.Application.Common;
-using FluentAssertions;
+using AwesomeAssertions;
 using TestCommon.Helpers;
 
 namespace Core.Domain.Tests;

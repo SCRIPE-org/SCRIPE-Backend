@@ -1,6 +1,6 @@
 using System.Text.Json;
 using CustomFields.Application.SchemaPortability;
-using FluentAssertions;
+using AwesomeAssertions;
 
 namespace CustomFields.Application.Tests.SchemaPortability;
 

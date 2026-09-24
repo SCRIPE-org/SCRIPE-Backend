@@ -1,11 +1,9 @@
-using System.Security.Cryptography;
-using System.Text;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
-using Identity.Application.Abstractions;
+using AstraFlow.Mediator;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
 
@@ -13,38 +11,37 @@ namespace Identity.Application.Commands.Auth;
 
 /// <summary>
 /// Resends the account setup email to a tenant admin.
-/// Generates a new token (invalidating the old one) and sends a fresh setup link.
-/// Requires authentication — only a system admin or the tenant creator can trigger this.
+/// Validates hierarchy permissions, enforces cooldowns & rate limits, and dispatches fresh credentials setup.
 /// </summary>
 public sealed class ResendAccountSetupEmailCommandHandler : IRequestHandler<ResendAccountSetupEmailCommand, Result>
 {
     private readonly IAdminRepository _adminRepository;
-    private readonly IIdentityUnitOfWork _unitOfWork;
-    private readonly IEmailSender _emailSender;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly ITenantUrlResolver _urlResolver;
+    private readonly ICurrentUser _currentUser;
+    private readonly ITenantHierarchyService _tenantHierarchyService;
+    private readonly IAccountSetupService _accountSetupService;
     private readonly ILogger<ResendAccountSetupEmailCommandHandler> _logger;
 
     public ResendAccountSetupEmailCommandHandler(
         IAdminRepository adminRepository,
-        IIdentityUnitOfWork unitOfWork,
-        IEmailSender emailSender,
         IIdEncryptionService idEncryption,
-        ITenantUrlResolver urlResolver,
+        ICurrentUser currentUser,
+        ITenantHierarchyService tenantHierarchyService,
+        IAccountSetupService accountSetupService,
         ILogger<ResendAccountSetupEmailCommandHandler> logger
     )
     {
         _adminRepository = adminRepository;
-        _unitOfWork = unitOfWork;
-        _emailSender = emailSender;
         _idEncryption = idEncryption;
-        _urlResolver = urlResolver;
+        _currentUser = currentUser;
+        _tenantHierarchyService = tenantHierarchyService;
+        _accountSetupService = accountSetupService;
         _logger = logger;
     }
 
     public async Task<Result> Handle(ResendAccountSetupEmailCommand request, CancellationToken ct)
     {
-        // === DECRYPT AND VALIDATE ADMIN ID ===
+        // === 1. DECRYPT AND VALIDATE ADMIN ID ===
         if (string.IsNullOrWhiteSpace(request.AdminId))
         {
             return Result.Failure(
@@ -59,99 +56,55 @@ public sealed class ResendAccountSetupEmailCommandHandler : IRequestHandler<Rese
         }
         var adminId = decryptedAdminId.Value;
 
-        // === LOAD ADMIN WITH TENANT ===
-        var admin = await _adminRepository.GetByIdAsync(adminId, ct);
+        // === 2. LOAD ADMIN WITH TENANT (bypassing ambient tenant filters for platform/parent admins) ===
+        var admin = await _adminRepository.GetByIdForAccountSetupAsync(adminId, ct);
         if (admin == null)
         {
             return Result.Failure(
                 Error.NotFound(ErrorCodes.NotFound, "Admin not found"));
         }
 
-        if (admin.IsAccountActivated)
+        // === 3. HIERARCHY & AUTHORIZATION SCOPE CHECK ===
+        // Platform admins (TenantId == null) can manage any admin across all tenants.
+        // Tenant admins can only manage admins belonging to their own tenant or descendant sub-tenants.
+        if (_currentUser.TenantId.HasValue)
+        {
+            if (!admin.TenantId.HasValue)
+            {
+                return Result.Failure(
+                    Error.Forbidden(ErrorCodes.Forbidden, "Tenant administrators cannot resend setup for platform administrators."));
+            }
+
+            var isAllowed = await _tenantHierarchyService.IsDescendantOrSameAsync(
+                _currentUser.TenantId.Value,
+                admin.TenantId.Value,
+                ct
+            );
+
+            if (!isAllowed)
+            {
+                _logger.LogWarning(
+                    "Security: Tenant {CallerTenantId} attempted unauthorized resend for admin {TargetAdminId} in tenant {TargetTenantId}",
+                    _currentUser.TenantId.Value, admin.Id, admin.TenantId.Value);
+
+                return Result.Failure(
+                    Error.Forbidden(ErrorCodes.Forbidden, "You do not have permission to manage administrators for this tenant."));
+            }
+        }
+
+        // === 4. DELEGATE RESEND (enforcing cooldown, rate limits, and secure email dispatch) ===
+        var resendResult = await _accountSetupService.ResendSetupEmailAsync(admin, ct);
+
+        if (!resendResult.Success)
         {
             return Result.Failure(
-                Error.Validation(ErrorCodes.ValidationFailed, "Account is already activated"));
+                Error.Validation(ErrorCodes.RateLimitExceeded, resendResult.Message));
         }
-
-        if (string.IsNullOrWhiteSpace(admin.Email))
-        {
-            return Result.Failure(
-                Error.Validation(ErrorCodes.ValidationFailed, "Admin does not have an email address"));
-        }
-
-        // === GENERATE NEW TOKEN (invalidates old one) ===
-        var rawToken = GenerateSecureToken();
-        var tokenHash = HashToken(rawToken);
-
-        admin.AccountSetupTokenHash = tokenHash;
-        admin.AccountSetupTokenExpiry = DateTime.UtcNow.AddHours(24);
-
-        _adminRepository.Update(admin);
-        await _unitOfWork.SaveChangesAsync(ct);
-
-        // === BUILD SETUP URL (subdomain-aware: production vs dev) ===
-        // Production: https://acme.scripe.org/setup-account?token=...
-        // Dev: http://localhost:3000/setup-account?token=...&_tenant=ACME
-        var setupPath = $"setup-account?token={Uri.EscapeDataString(rawToken)}";
-        string accountSetupUrl;
-
-        if (admin.TenantId.HasValue && admin.Tenant != null)
-        {
-            // Tenant admin — use tenant-specific URL
-            accountSetupUrl = await _urlResolver.GetTenantUrlAsync(
-                admin.TenantId.Value, admin.Tenant.Code, setupPath, ct);
-        }
-        else
-        {
-            // System admin — use platform root URL
-            accountSetupUrl = _urlResolver.GetPlatformUrl(setupPath);
-        }
-
-        // === SEND EMAIL (fire-and-forget) ===
-        var tenantName = admin.Tenant?.Name ?? "Your Organization";
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                await _emailSender.ForRole(EmailSenderRole.Support).SendTemplatedEmailAsync(
-                    admin.Email.Trim().ToLowerInvariant(),
-                    "AccountSetup",
-                    new Dictionary<string, string>
-                    {
-                        { "TenantName", tenantName },
-                        { "Username", admin.Username },
-                        { "SetupUrl", accountSetupUrl },
-                        { "ExpiryHours", "24" },
-                    },
-                    CancellationToken.None
-                );
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Failed to resend account setup email for admin {AdminId}", adminId);
-            }
-        }, CancellationToken.None);
 
         _logger.LogInformation(
-            "Resent account setup email for admin {AdminId}",
-            adminId
-        );
+            "Successfully resent account setup email for admin {AdminId} ({Email}) by caller {CallerId}",
+            admin.Id, admin.Email, _currentUser.Id);
 
         return Result.Success();
-    }
-
-    private static string GenerateSecureToken()
-    {
-        var bytes = RandomNumberGenerator.GetBytes(32);
-        return Convert.ToBase64String(bytes)
-            .Replace('+', '-')
-            .Replace('/', '_')
-            .TrimEnd('=');
-    }
-
-    private static string HashToken(string token)
-    {
-        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(token));
-        return Convert.ToBase64String(bytes);
     }
 }

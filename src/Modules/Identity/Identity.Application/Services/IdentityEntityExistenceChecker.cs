@@ -30,10 +30,9 @@ public sealed class IdentityEntityExistenceChecker(
             // targets "identity.theme" as a reference, verification must account for global visibility
             // since existence answers "does this row exist" rather than "does it belong to the caller's tenant".
             "identity.theme" => await themes.GetByIdAsync(entityId, ct) is not null,
-            // Admin: same ambient tenant-scoping story as identity.user for tenant-bound
-            // admins. Super admins have a null TenantId and sit outside any tenant filter,
-            // same caveat as the Tenant-row exclusion note in IdentityEntityTypeCatalog.
-            "identity.admin" => await admins.GetByIdAsync(entityId, ct) is not null,
+            // Admin: Uses IgnoreQueryFilters so upper/platform admins can verify existence across tenants,
+            // with explicit tenantId scoping when a tenantId is provided.
+            "identity.admin" => await admins.ExistsIgnoreFiltersAsync(entityId, tenantId, ct),
             _ => false,
         };
     }
@@ -60,8 +59,7 @@ public sealed class IdentityEntityExistenceChecker(
             // bug this method exists to fix; it is just not a single-query batch like the
             // other arms above.
             "identity.theme" => await FindExistingSequentiallyAsync(entityIds, themes.GetByIdAsync, ct),
-            "identity.admin" => (await admins.FindAsync(e => entityIds.Contains(e.Id), ct))
-                .Select(e => e.Id).ToList(),
+            "identity.admin" => await admins.GetExistingIdsIgnoreFiltersAsync(entityIds, tenantId, ct),
             _ => [],
         };
 

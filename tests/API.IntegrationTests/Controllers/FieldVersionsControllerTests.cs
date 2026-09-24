@@ -9,7 +9,7 @@ using Core.Application.Localization;
 using Core.Infrastructure.Architecture;
 using CustomFields.Application.FieldVersions;
 using CustomFields.Infrastructure.Providers;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;

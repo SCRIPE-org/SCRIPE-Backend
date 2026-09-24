@@ -1,5 +1,5 @@
 using Core.Application.Abstractions.Seeding;
-using FluentAssertions;
+using AwesomeAssertions;
 using Identity.Application.Tests.TestSupport;
 using Identity.Infrastructure.Persistence.Seeding;
 using Microsoft.EntityFrameworkCore;
@@ -73,5 +73,81 @@ public sealed class MenuItemSeederTests
 
         var updated = await context2.MenuItems.SingleAsync(m => m.Slug == "fake-item");
         updated.FeatureFlag.Should().Be("Fake.Enabled");
+    }
+
+    [Fact]
+    public async Task MigrateLegacyDashboard_ShouldRePointRolesAndOverridesAndSoftDeleteLegacyDashboard()
+    {
+        await using var context = IdentityTestDbContextFactory.Create(tenantId: null, databaseName: "dashboard-migration-test");
+        var adminWorkspace = new Identity.Domain.Entities.Workspace
+        {
+            Id = Guid.NewGuid(),
+            Key = "admin",
+            NameEn = "Administration",
+            NameAr = "الإدارة",
+            IsActive = true
+        };
+        await context.Workspaces.AddAsync(adminWorkspace);
+
+        var overviewItem = new Identity.Domain.Entities.MenuItem
+        {
+            Id = Guid.NewGuid(),
+            Slug = "overview",
+            NameEn = "Overview",
+            NameAr = "نظرة عامة",
+            WorkspaceId = adminWorkspace.Id,
+            IsSystem = true,
+            IsActive = true
+        };
+        var dashboardItem = new Identity.Domain.Entities.MenuItem
+        {
+            Id = Guid.NewGuid(),
+            Slug = "dashboard",
+            NameEn = "System Dashboard",
+            NameAr = "لوحة مراقبة النظام",
+            WorkspaceId = adminWorkspace.Id,
+            IsSystem = true,
+            IsActive = true
+        };
+        await context.MenuItems.AddRangeAsync(overviewItem, dashboardItem);
+
+        var roleId = Guid.NewGuid();
+        var roleMenuItem = new Identity.Domain.Entities.RoleMenuItem
+        {
+            Id = Guid.NewGuid(),
+            RoleId = roleId,
+            MenuItemId = dashboardItem.Id
+        };
+        await context.RoleMenuItems.AddAsync(roleMenuItem);
+
+        var tenantId = Guid.NewGuid();
+        var tenantOverride = new Identity.Domain.Entities.TenantMenuOverride
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            MenuItemId = dashboardItem.Id,
+            Scope = Identity.Domain.Entities.MenuOverrideScope.Tenant,
+            NameEnOverride = "System Dashboard",
+            IsHidden = true
+        };
+        await context.TenantMenuOverrides.AddAsync(tenantOverride);
+        await context.SaveChangesAsync();
+
+        // Act
+        await MenuItemSeeder.MigrateLegacyDashboardMenuItemAsync(context, Logger, CancellationToken.None);
+
+        // Assert
+        var migratedDashboard = await context.MenuItems.IgnoreQueryFilters().SingleAsync(m => m.Id == dashboardItem.Id);
+        migratedDashboard.IsDeleted.Should().BeTrue();
+        migratedDashboard.IsActive.Should().BeFalse();
+
+        var migratedRoleItem = await context.RoleMenuItems.IgnoreQueryFilters().SingleAsync();
+        migratedRoleItem.MenuItemId.Should().Be(overviewItem.Id);
+        migratedRoleItem.RoleId.Should().Be(roleId);
+
+        var migratedOverride = await context.TenantMenuOverrides.IgnoreQueryFilters().SingleAsync();
+        migratedOverride.MenuItemId.Should().Be(overviewItem.Id);
+        migratedOverride.NameEnOverride.Should().BeNull();
+        migratedOverride.IsHidden.Should().BeFalse();
     }
 }

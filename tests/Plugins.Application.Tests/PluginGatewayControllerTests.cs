@@ -1,7 +1,7 @@
 using API.Controllers.Plugins;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Plugins;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;

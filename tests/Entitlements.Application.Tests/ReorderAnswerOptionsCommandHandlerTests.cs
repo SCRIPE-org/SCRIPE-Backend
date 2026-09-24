@@ -3,7 +3,7 @@ using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Onboarding.ReorderAnswerOptions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 
 namespace Entitlements.Application.Tests;

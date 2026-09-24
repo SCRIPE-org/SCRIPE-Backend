@@ -12,7 +12,7 @@ using CustomFields.Application.Commands;
 using CustomFields.Application.DTOs;
 using CustomFields.Application.Queries;
 using CustomFields.Domain.Enums;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;

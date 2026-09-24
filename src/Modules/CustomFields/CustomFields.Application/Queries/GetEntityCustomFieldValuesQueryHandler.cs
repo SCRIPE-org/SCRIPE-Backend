@@ -154,10 +154,12 @@ public sealed partial class GetEntityCustomFieldValuesQueryHandler
         // save handler skips restricted keys rather than treating their absence as a
         // clear (slice 2).
         var restrictedKeys = _restrictions.GetRestrictedKeys(entityType.PermissionResource);
+        var canViewSensitive = _currentUser.IsSystemProtectedAdmin || _currentUser.HasPermission("custom-fields.view-sensitive");
         IReadOnlyList<CustomField> definitions =
-            restrictedKeys.Count == 0
-                ? allDefinitions
-                : allDefinitions.Where(d => !restrictedKeys.Contains(d.Key)).ToList();
+            allDefinitions
+                .Where(d => (restrictedKeys.Count == 0 || !restrictedKeys.Contains(d.Key))
+                         && (canViewSensitive || d.Sensitivity < FieldSensitivity.Confidential))
+                .ToList();
 
         // Grouped, not a bare ToDictionary: the global tenant filter surfaces both a
         // tenant-scoped row and a global (TenantId == null) row for the same

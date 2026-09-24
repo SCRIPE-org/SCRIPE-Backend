@@ -1,7 +1,7 @@
 using CustomFields.Application.Tests.TestSupport;
 using CustomFields.Domain.Entities;
 using CustomFields.Infrastructure.Persistence.Repositories;
-using FluentAssertions;
+using AwesomeAssertions;
 
 namespace CustomFields.Application.Tests.Repositories;
 

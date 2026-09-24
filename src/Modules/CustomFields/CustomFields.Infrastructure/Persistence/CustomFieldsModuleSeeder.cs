@@ -38,6 +38,30 @@ public class CustomFieldsModuleSeeder : IModuleSeeder
         await PlatformOptionSetSeeder.SeedAsync(
             context, clock?.UtcNow ?? DateTime.UtcNow, logger, ct);
 
+        // Backfill cryptographic keys for existing tenants that do not have one yet
+        var provisioner = scope.ServiceProvider.GetService<ITenantCryptographicProvisioner>();
+        var tenantResolver = scope.ServiceProvider.GetService<ITenantInfoResolver>();
+        if (provisioner != null && tenantResolver != null)
+        {
+            var tenants = await tenantResolver.SearchAsync(null, 1000, ct);
+            foreach (var tenant in tenants)
+            {
+                var hasKey = await context.CustomFieldTenantEncryptionKeys
+                    .IgnoreQueryFilters()
+                    .AnyAsync(k => k.TenantId == tenant.Id, ct);
+
+                if (!hasKey)
+                {
+                    logger.LogInformation(
+                        "Auto-provisioning missing encryption key for tenant {TenantCode} ({TenantId})...",
+                        tenant.Code,
+                        tenant.Id
+                    );
+                    await provisioner.ProvisionTenantKeyAsync(tenant.Id, tenant.Code, ct);
+                }
+            }
+        }
+
         logger.LogInformation("CustomFields seeding complete ✅");
     }
 

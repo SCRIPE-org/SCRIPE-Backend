@@ -3,7 +3,7 @@ using Core.Domain.Entities;
 using Core.Domain.Enums;
 using Core.Infrastructure.Database;
 using Core.Infrastructure.Persistence.Repositories;
-using FluentAssertions;
+using AwesomeAssertions;
 using Identity.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;

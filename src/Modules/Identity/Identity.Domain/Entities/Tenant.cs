@@ -29,6 +29,15 @@ public class Tenant : AuditableEntity<Guid>
     [MaxLength(500)]
     public string? Address { get; set; }
 
+    // ===== GEOGRAPHIC LOCATION & TIMEZONE (APPROACH 1) =====
+    /// <summary>ISO 3166-1 alpha-2 country code (e.g. "EG", "SA", "AE", "GB").</summary>
+    [MaxLength(2)]
+    public string? CountryCode { get; set; }
+
+    /// <summary>IANA time zone identifier (e.g. "Africa/Cairo", "Asia/Riyadh").</summary>
+    [MaxLength(50)]
+    public string? TimeZone { get; set; }
+
     // ===== SUBSCRIPTION STATUS (CACHED FROM ENTITLEMENTS) =====
     [MaxLength(100)]
     public string? EditionName { get; set; }

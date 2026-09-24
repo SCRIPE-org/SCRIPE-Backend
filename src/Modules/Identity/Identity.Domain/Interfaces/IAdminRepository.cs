@@ -24,6 +24,15 @@ public interface IAdminRepository : IRepository<Admin, Guid>
     );
     Task<Admin?> GetWithRolesAsync(Guid id, CancellationToken ct = default);
     Task<Admin?> GetByIdIgnoreFiltersAsync(Guid id, CancellationToken ct = default);
+    Task<bool> ExistsIgnoreFiltersAsync(Guid id, Guid? tenantId = null, CancellationToken ct = default);
+    Task<IReadOnlyList<Guid>> GetExistingIdsIgnoreFiltersAsync(IReadOnlyCollection<Guid> ids, Guid? tenantId = null, CancellationToken ct = default);
+
+    /// <summary>
+    /// Get an admin by ID for account setup operations, bypassing global tenant query filters
+    /// and eagerly loading Tenant information.
+    /// Tracked by change tracker so setup token updates can be saved.
+    /// </summary>
+    Task<Admin?> GetByIdForAccountSetupAsync(Guid id, CancellationToken ct = default);
 
     /// <summary>
     /// Get paginated list of admins with server-side filtering.

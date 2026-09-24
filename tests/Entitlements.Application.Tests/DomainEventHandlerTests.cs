@@ -6,7 +6,7 @@ using Core.Application.Events;
 using Entitlements.Application.EventHandlers;
 using Entitlements.Domain.Events;
 using Entitlements.Domain.Interfaces;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 

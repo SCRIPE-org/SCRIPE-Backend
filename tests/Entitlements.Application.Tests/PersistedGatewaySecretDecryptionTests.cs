@@ -8,7 +8,7 @@ using Entitlements.Application.Commands.Billing.ProcessPaymobWebhook;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Entitlements.Infrastructure.Payment;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;

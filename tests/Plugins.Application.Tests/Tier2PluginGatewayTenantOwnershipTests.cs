@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 using Plugins.Domain.Entities;
 using Plugins.Domain.Interfaces;
 using Plugins.Infrastructure.PluginHost;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 using Xunit;
 

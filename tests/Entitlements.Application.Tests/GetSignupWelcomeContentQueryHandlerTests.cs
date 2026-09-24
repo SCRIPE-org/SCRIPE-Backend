@@ -2,7 +2,7 @@ using Core.Application.Common;
 using Entitlements.Application.Queries.Onboarding.GetSignupWelcomeContent;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.Extensions.Configuration;
 using NSubstitute;
 

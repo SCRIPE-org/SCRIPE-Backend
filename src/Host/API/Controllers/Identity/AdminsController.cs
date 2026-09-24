@@ -1,4 +1,5 @@
 using API.Extensions;
+using API.Helpers;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -523,9 +524,10 @@ public class AdminsController : ControllerBase
     [HttpPost("bulk/activate")]
     [PermissionRequired("admins.update")]
     [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
-    public async Task<IActionResult> BulkActivate([FromBody] IEnumerable<Guid> ids)
+    public async Task<IActionResult> BulkActivate([FromBody] BulkIdsRequest ids)
     {
-        var command = new BulkUpdateAdminsStatusCommand(ids, true);
+        var decryptedIds = DecryptIds(ids);
+        var command = new BulkUpdateAdminsStatusCommand(decryptedIds, true);
         var result = await _mediator.Send(command);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
@@ -536,9 +538,10 @@ public class AdminsController : ControllerBase
     [HttpPost("bulk/deactivate")]
     [PermissionRequired("admins.update")]
     [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
-    public async Task<IActionResult> BulkDeactivate([FromBody] IEnumerable<Guid> ids)
+    public async Task<IActionResult> BulkDeactivate([FromBody] BulkIdsRequest ids)
     {
-        var command = new BulkUpdateAdminsStatusCommand(ids, false);
+        var decryptedIds = DecryptIds(ids);
+        var command = new BulkUpdateAdminsStatusCommand(decryptedIds, false);
         var result = await _mediator.Send(command);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
@@ -549,11 +552,21 @@ public class AdminsController : ControllerBase
     [HttpPost("bulk/delete")]
     [PermissionRequired("admins.delete")]
     [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
-    public async Task<IActionResult> BulkDelete([FromBody] IEnumerable<Guid> ids)
+    public async Task<IActionResult> BulkDelete([FromBody] BulkIdsRequest ids)
     {
-        var command = new BulkDeleteAdminsCommand(Ids: ids);
+        var decryptedIds = DecryptIds(ids);
+        var command = new BulkDeleteAdminsCommand(Ids: decryptedIds);
         var result = await _mediator.Send(command);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    private List<Guid> DecryptIds(IEnumerable<string> ids)
+    {
+        return ids
+            .Select(id => _idEncryption.TryDecrypt(id) ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty))
+            .Where(g => g != Guid.Empty)
+            .Distinct()
+            .ToList();
     }
 
     /// <summary>

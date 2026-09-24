@@ -98,5 +98,7 @@ public sealed record EntityCustomFieldValueResponse(
     /// resolution as a pinned EntityReference so a client needs one code path, not two.
     /// </para>
     /// </summary>
-    string? ReferenceTargetEntityTypeKey = null
+    string? ReferenceTargetEntityTypeKey = null,
+    FieldSensitivity Sensitivity = FieldSensitivity.None,
+    bool IsMasked = false
 );

@@ -7,7 +7,7 @@ using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
 using CustomFields.Infrastructure.Providers;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 
 namespace CustomFields.Application.Tests.Commands;

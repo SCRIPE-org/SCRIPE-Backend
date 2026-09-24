@@ -45,6 +45,8 @@ public sealed class CreateTenantCommandHandler : IRequestHandler<CreateTenantCom
     private readonly ITenantUrlResolver _urlResolver;
     private readonly IAuditService _auditService;
     private readonly ILogger<CreateTenantCommandHandler> _logger;
+    private readonly ISetupAccountCustomFieldService? _customFieldService;
+    private readonly ITenantCryptographicProvisioner? _cryptoProvisioner;
 
     public CreateTenantCommandHandler(
         ITenantRepository tenantRepository,
@@ -62,7 +64,9 @@ public sealed class CreateTenantCommandHandler : IRequestHandler<CreateTenantCom
         IOptions<TenancySettings> tenancySettings,
         ITenantUrlResolver urlResolver,
         IAuditService auditService,
-        ILogger<CreateTenantCommandHandler> logger
+        ILogger<CreateTenantCommandHandler> logger,
+        ISetupAccountCustomFieldService? customFieldService = null,
+        ITenantCryptographicProvisioner? cryptoProvisioner = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -81,6 +85,8 @@ public sealed class CreateTenantCommandHandler : IRequestHandler<CreateTenantCom
         _urlResolver = urlResolver;
         _auditService = auditService;
         _logger = logger;
+        _customFieldService = customFieldService;
+        _cryptoProvisioner = cryptoProvisioner;
     }
 
     public async Task<Result<CreateTenantResult>> Handle(CreateTenantCommand request, CancellationToken ct)
@@ -98,6 +104,8 @@ public sealed class CreateTenantCommandHandler : IRequestHandler<CreateTenantCom
             Code = request.Code.ToUpperInvariant(),
             Description = request.Description,
             Address = request.Address,
+            CountryCode = request.CountryCode?.ToUpperInvariant(),
+            TimeZone = request.TimeZone,
             IsActive = true,
             HierarchyLevel = 0,
             HierarchyPath = "/",
@@ -231,6 +239,9 @@ public sealed class CreateTenantCommandHandler : IRequestHandler<CreateTenantCom
                     Id = Guid.NewGuid(),
                     TenantId = tenant.Id,
                     CreatedBy = _currentUser.Id != Guid.Empty ? _currentUser.Id : null,
+                    CustomFeaturesJson = !string.IsNullOrWhiteSpace(request.OrganizationType)
+                        ? System.Text.Json.JsonSerializer.Serialize(new { archetype = request.OrganizationType, _schemaVersion = 1 })
+                        : null
                 };
                 tenant.Settings = tenantSettings;
 
@@ -282,14 +293,27 @@ public sealed class CreateTenantCommandHandler : IRequestHandler<CreateTenantCom
                 // Password is a random hash — admin cannot log in until account setup is complete
                 var randomPasswordHash = _passwordHasher.Hash(GenerateSecureToken());
 
+                var firstName = !string.IsNullOrWhiteSpace(request.AdminFirstName)
+                    ? request.AdminFirstName.Trim()
+                    : "Super";
+
+                var lastName = !string.IsNullOrWhiteSpace(request.AdminLastName)
+                    ? request.AdminLastName.Trim()
+                    : (!string.IsNullOrWhiteSpace(request.AdminFirstName) ? "" : "Admin");
+
+                var phoneNumber = !string.IsNullOrWhiteSpace(request.AdminPhoneNumber)
+                    ? request.AdminPhoneNumber.Trim()
+                    : null;
+
                 superAdminUser = new Identity.Domain.Entities.Admin
                 {
                     Id = Guid.NewGuid(),
                     Username = adminUsername,
                     PasswordHash = randomPasswordHash,
                     Email = request.AdminEmail.Trim().ToLowerInvariant(),
-                    FirstName = "Super",
-                    LastName = "Admin",
+                    FirstName = firstName,
+                    LastName = lastName,
+                    PhoneNumber = phoneNumber,
                     TenantId = tenant.Id,
                     IsSuperAdmin = false,
                     IsActive = true,
@@ -344,6 +368,62 @@ public sealed class CreateTenantCommandHandler : IRequestHandler<CreateTenantCom
         await _quotaService.OnResourceCreatedAsync(tenant.Id, "admin", ct);
         await _quotaService.OnResourceCreatedAsync(tenant.Id, "role", ct);
         await _quotaService.OnResourceCreatedAsync(tenant.Id, "role", ct); // x2: super admin + default
+
+        // === AUTO-PROVISION TENANT CRYPTOGRAPHIC ENVELOPE KEY ===
+        if (_cryptoProvisioner != null)
+        {
+            try
+            {
+                var provResult = await _cryptoProvisioner.ProvisionTenantKeyAsync(tenant.Id, tenant.Code, ct);
+                if (provResult.IsFailure)
+                {
+                    _logger.LogWarning(
+                        "Auto-provisioning cryptographic key for tenant {TenantId} failed: {Error}",
+                        tenant.Id,
+                        provResult.Error.Message
+                    );
+                }
+            }
+            catch (Exception provEx)
+            {
+                _logger.LogWarning(
+                    provEx,
+                    "Unexpected error during cryptographic key auto-provisioning for tenant {TenantId}",
+                    tenant.Id
+                );
+            }
+        }
+
+        // === PERSIST INITIAL ADMINISTRATOR CUSTOM FIELD VALUES ===
+        if (_customFieldService != null && request.AdminCustomFieldValues is { Count: > 0 })
+        {
+            try
+            {
+                var cfResult = await _customFieldService.SaveFieldsFromSetupAsync(
+                    "identity.admin",
+                    superAdminUser.Id,
+                    tenant.Id,
+                    request.AdminCustomFieldValues,
+                    ct
+                );
+                if (cfResult.IsFailure)
+                {
+                    _logger.LogWarning(
+                        "Failed to save administrator custom fields during tenant creation for admin {AdminId}: {Error}",
+                        superAdminUser.Id,
+                        cfResult.Error.Message
+                    );
+                }
+            }
+            catch (Exception cfEx)
+            {
+                _logger.LogError(
+                    cfEx,
+                    "Unexpected error saving administrator custom fields during tenant creation for admin {AdminId}",
+                    superAdminUser.Id
+                );
+            }
+        }
 
         // === BUILD ACCOUNT SETUP URL (subdomain-aware: production vs dev) ===
         // Production: https://acme.scripe.org/setup-account?token=...

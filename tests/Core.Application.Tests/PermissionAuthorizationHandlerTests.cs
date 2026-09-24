@@ -1,7 +1,7 @@
 using System.Security.Claims;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.AspNetCore.Authorization;
 using NSubstitute;
 using Xunit;

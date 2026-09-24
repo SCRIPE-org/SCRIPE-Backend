@@ -7,7 +7,7 @@ using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Connect.UpdateGlobalCommissionRate;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using TestCommon.Helpers;

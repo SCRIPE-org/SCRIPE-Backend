@@ -3,7 +3,7 @@ using Core.Application.Common;
 using Core.Application.Features.MessageTemplates.Commands;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 
 namespace Core.Application.Tests.Features.MessageTemplates;

@@ -1,7 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Events;
 using Core.Application.Localization;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 using Plugins.Application.Abstractions;
 using Plugins.Application.Commands.InstallPlugin;

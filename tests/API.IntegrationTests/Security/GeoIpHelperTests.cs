@@ -1,7 +1,7 @@
 using System.Net;
 using API.Helpers;
 using Core.Application.Abstractions;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Primitives;
 

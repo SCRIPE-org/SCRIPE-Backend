@@ -3,6 +3,7 @@ using Entitlements.Application.Commands.EditionVersions.CreateEditionVersion;
 using Entitlements.Application.Commands.EditionVersions.PublishEditionVersion;
 using Entitlements.Application.Commands.Editions.CreateEdition;
 using Entitlements.Application.Commands.Editions.DeleteEdition;
+using Entitlements.Application.Commands.Editions.RemoveEditionFeature;
 using Entitlements.Application.Commands.Editions.SetEditionFeature;
 using Entitlements.Application.Commands.Editions.SetEditionPrices;
 using Entitlements.Application.Commands.Editions.UpdateEdition;
@@ -313,6 +314,23 @@ public class EditionsController : ControllerBase
                 .ToDictionary(kvp => kvp.Key, kvp => (kvp.Value.En, kvp.Value.Ar));
         }
         var command = new DirectApplyEditionFeaturesCommand(editionId, request.FeatureValues, labelOverrides);
+        var result = await _mediator.Send(command, ct);
+
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>Remove a feature from an edition.</summary>
+    [HttpDelete("{editionId}/features/{featureId}")]
+    [PermissionRequired("editions.update")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RemoveEditionFeature(
+        string editionId,
+        string featureId,
+        CancellationToken ct = default
+    )
+    {
+        var command = new RemoveEditionFeatureCommand(editionId, featureId);
         var result = await _mediator.Send(command, ct);
 
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);

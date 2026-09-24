@@ -11,7 +11,7 @@ using Communication.Application.Commands.Templates;
 using Communication.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
-using FluentAssertions;
+using AwesomeAssertions;
 using Xunit;
 
 namespace Communication.Application.Tests;

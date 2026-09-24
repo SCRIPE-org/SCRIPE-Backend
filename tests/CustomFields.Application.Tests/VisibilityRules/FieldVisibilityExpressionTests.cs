@@ -1,5 +1,5 @@
 using CustomFields.Application.VisibilityRules;
-using FluentAssertions;
+using AwesomeAssertions;
 
 namespace CustomFields.Application.Tests.VisibilityRules;
 

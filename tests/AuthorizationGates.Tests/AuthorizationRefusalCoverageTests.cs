@@ -1,5 +1,5 @@
 using System.Reflection;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.AspNetCore.Mvc;
 using TestCommon.Authorization;
 
@@ -472,6 +472,8 @@ public sealed class AuthorizationRefusalCoverageTests
             "IsSystemProtectedAdmin widens the listing's tenant scope to all tenants.",
         [typeof(CustomFields.Application.Queries.GetFieldUsageQueryHandler)] =
             "IsSuperAdmin decides whether platform-owned fields appear in the usage report.",
+        [typeof(CustomFields.Application.Queries.GetTenantEncryptionStatusQueryHandler)] =
+            "IsSuperAdmin determines whether Platform Master Keyring status is returned when tenant context is null.",
         [typeof(CustomFields.Application.Commands.ImportSchemaBundleCommandHandler)] =
             "IsSuperAdmin decides whether a Global field group, or a Global field within it, may be " +
             "created from the imported bundle. Unlike the single-create handlers' own IsGlobal " +

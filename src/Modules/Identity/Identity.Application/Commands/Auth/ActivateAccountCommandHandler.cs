@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
@@ -19,18 +20,27 @@ public sealed class ActivateAccountCommandHandler : IRequestHandler<ActivateAcco
     private readonly IPasswordHasher _passwordHasher;
     private readonly ITenantPasswordValidator _passwordValidator;
     private readonly IIdentityUnitOfWork _unitOfWork;
+    private readonly ISetupAccountCustomFieldService? _customFieldService;
+    private readonly IImageService? _imageService;
+    private readonly IMediaFileRegistrar? _mediaFileRegistrar;
 
     public ActivateAccountCommandHandler(
         IAdminRepository adminRepository,
         IPasswordHasher passwordHasher,
         ITenantPasswordValidator passwordValidator,
-        IIdentityUnitOfWork unitOfWork
+        IIdentityUnitOfWork unitOfWork,
+        ISetupAccountCustomFieldService? customFieldService = null,
+        IImageService? imageService = null,
+        IMediaFileRegistrar? mediaFileRegistrar = null
     )
     {
         _adminRepository = adminRepository;
         _passwordHasher = passwordHasher;
         _passwordValidator = passwordValidator;
         _unitOfWork = unitOfWork;
+        _customFieldService = customFieldService;
+        _imageService = imageService;
+        _mediaFileRegistrar = mediaFileRegistrar;
     }
 
     public async Task<Result<ActivateAccountResult>> Handle(ActivateAccountCommand request, CancellationToken ct)
@@ -81,12 +91,108 @@ public sealed class ActivateAccountCommandHandler : IRequestHandler<ActivateAcco
             return new ActivateAccountResult(false, ErrorMessage: passwordResult.Error.Message);
         }
 
+        // === CUSTOM FIELDS PERSISTENCE ===
+        if (request.CustomFieldValues != null && request.CustomFieldValues.Count > 0 && _customFieldService != null)
+        {
+            var customFieldResult = await _customFieldService.SaveFieldsFromSetupAsync(
+                "identity.admin",
+                admin.Id,
+                admin.TenantId,
+                request.CustomFieldValues,
+                ct);
+
+            if (!customFieldResult.IsSuccess)
+            {
+                return new ActivateAccountResult(false, ErrorMessage: customFieldResult.Error.Message);
+            }
+        }
+
         // === ACTIVATE ACCOUNT ===
         admin.PasswordHash = _passwordHasher.Hash(request.Password);
         admin.PasswordLastChanged = DateTime.UtcNow;
         admin.IsAccountActivated = true;
         admin.AccountSetupTokenHash = null;    // Clear token — single use
         admin.AccountSetupTokenExpiry = null;   // Clear expiry
+
+        if (!string.IsNullOrWhiteSpace(request.FirstName))
+        {
+            admin.FirstName = request.FirstName.Trim();
+        }
+
+        if (request.LastName != null)
+        {
+            admin.LastName = request.LastName.Trim();
+        }
+
+        if (request.PhoneNumber != null)
+        {
+            admin.PhoneNumber = string.IsNullOrWhiteSpace(request.PhoneNumber) ? null : request.PhoneNumber.Trim();
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.ProfileImageUrl))
+        {
+            var rawImage = request.ProfileImageUrl.Trim();
+            if (rawImage.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase))
+            {
+                if (_imageService != null)
+                {
+                    try
+                    {
+                        var commaIdx = rawImage.IndexOf(',');
+                        var base64Data = commaIdx >= 0 ? rawImage[(commaIdx + 1)..] : rawImage;
+                        var bytes = Convert.FromBase64String(base64Data);
+                        using var stream = new MemoryStream(bytes);
+
+                        var imageUrl = await _imageService.ProcessAndSaveAsync(
+                            stream,
+                            $"{admin.Username}.png",
+                            admin.Username,
+                            "profile-image",
+                            256,
+                            2 * 1024 * 1024,
+                            ct
+                        );
+                        admin.ProfileImageUrl = imageUrl;
+
+                        if (_mediaFileRegistrar != null)
+                        {
+                            await _mediaFileRegistrar.RegisterAsync(
+                                new MediaFileRegistration(
+                                    Name: admin.Username,
+                                    FileName: Path.GetFileName(imageUrl.Split('?')[0]),
+                                    ContentType: "image/webp",
+                                    Size: bytes.Length,
+                                    StoragePath: imageUrl,
+                                    PublicUrl: imageUrl,
+                                    TenantId: admin.TenantId),
+                                ct);
+                        }
+                    }
+                    catch
+                    {
+                        // Graceful degradation: never crash account activation if avatar parsing fails
+                        admin.ProfileImageUrl = null;
+                    }
+                }
+                else
+                {
+                    // ImageService not available; avoid storing raw base64 data URL that exceeds varchar(500)
+                    admin.ProfileImageUrl = null;
+                }
+            }
+            else if (rawImage.Length <= 500)
+            {
+                admin.ProfileImageUrl = rawImage;
+            }
+            else
+            {
+                admin.ProfileImageUrl = null;
+            }
+        }
+        else if (request.ProfileImageUrl != null)
+        {
+            admin.ProfileImageUrl = null;
+        }
 
         _adminRepository.Update(admin);
         await _unitOfWork.SaveChangesAsync(ct);

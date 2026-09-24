@@ -4,7 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Communication.Application.Commands;
 using Core.Application.Abstractions;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 using Xunit;
 

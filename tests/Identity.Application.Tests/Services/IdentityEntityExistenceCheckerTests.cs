@@ -1,7 +1,7 @@
 using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 
 namespace Identity.Application.Tests.Services;
@@ -24,8 +24,9 @@ public sealed class IdentityEntityExistenceCheckerTests
     {
         var existingId = Guid.NewGuid();
         var missingId = Guid.NewGuid();
-        _admins.FindAsync(Arg.Any<System.Linq.Expressions.Expression<Func<Admin, bool>>>(), Arg.Any<CancellationToken>())
-            .Returns(new List<Admin> { new() { Id = existingId, Username = "seif" } });
+        _admins.GetExistingIdsIgnoreFiltersAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(new List<Guid> { existingId });
 
         var result = await _checker.ExistsBatchAsync(
             "identity.admin", [existingId, missingId], tenantId: null, CancellationToken.None);
@@ -40,8 +41,8 @@ public sealed class IdentityEntityExistenceCheckerTests
             "bogus.key", [Guid.NewGuid()], tenantId: null, CancellationToken.None);
 
         result.Should().BeEmpty();
-        await _admins.DidNotReceiveWithAnyArgs().FindAsync(
-            Arg.Any<System.Linq.Expressions.Expression<Func<Admin, bool>>>(), Arg.Any<CancellationToken>());
+        await _admins.DidNotReceiveWithAnyArgs().GetExistingIdsIgnoreFiltersAsync(
+            Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -50,7 +51,7 @@ public sealed class IdentityEntityExistenceCheckerTests
         var result = await _checker.ExistsBatchAsync("identity.admin", [], tenantId: null, CancellationToken.None);
 
         result.Should().BeEmpty();
-        await _admins.DidNotReceiveWithAnyArgs().FindAsync(
-            Arg.Any<System.Linq.Expressions.Expression<Func<Admin, bool>>>(), Arg.Any<CancellationToken>());
+        await _admins.DidNotReceiveWithAnyArgs().GetExistingIdsIgnoreFiltersAsync(
+            Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
     }
 }

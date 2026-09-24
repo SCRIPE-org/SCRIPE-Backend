@@ -1,7 +1,7 @@
 using Core.Application.Common;
 using Core.Application.Idempotency;
 using Core.Application.Localization;
-using FluentAssertions;
+using AwesomeAssertions;
 using Xunit;
 
 namespace Core.Application.Tests.Idempotency;

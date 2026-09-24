@@ -1,6 +1,6 @@
 using CustomFields.Application.Abstractions;
 using CustomFields.Infrastructure.Providers;
-using FluentAssertions;
+using AwesomeAssertions;
 
 namespace CustomFields.Application.Tests.Abstractions;
 

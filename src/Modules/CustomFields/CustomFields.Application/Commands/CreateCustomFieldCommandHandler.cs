@@ -54,7 +54,9 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
         ICustomFieldScopePolicy scopePolicy,
         IOptionSetRepository? sets = null,
         IOptionSetVersionRepository? setVersions = null,
-        IOptionSetItemRepository? items = null)
+        IOptionSetItemRepository? items = null,
+        ITenantEncryptionKeyRepository? tenantKeys = null,
+        IKeyManagementProvider? platformKeyProvider = null)
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -86,7 +88,9 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
             items,
             fieldGroups,
             fieldRestrictions,
-            localizer);
+            localizer,
+            tenantKeys,
+            platformKeyProvider);
 
         _twinBuilder = new CreateCustomFieldTwinBuilder(
             repository,

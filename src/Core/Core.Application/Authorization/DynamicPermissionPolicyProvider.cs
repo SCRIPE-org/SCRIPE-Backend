@@ -55,6 +55,18 @@ public class DynamicPermissionPolicyProvider : IAuthorizationPolicyProvider
 
             "Authenticated" => new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build(),
 
+            "PlatformAdminPolicy" => new AuthorizationPolicyBuilder()
+                .RequireAuthenticatedUser()
+                .RequireClaim("admin", "true")
+                .RequireAssertion(ctx =>
+                {
+                    // Global SuperAdmin must have null/empty tenant ID claim
+                    var tenantClaim = ctx.User.FindFirst("tenantId")?.Value
+                        ?? ctx.User.FindFirst("tenant_id")?.Value;
+                    return string.IsNullOrEmpty(tenantClaim);
+                })
+                .Build(),
+
             _ => await _fallbackPolicyProvider.GetPolicyAsync(policyName),
         };
     }

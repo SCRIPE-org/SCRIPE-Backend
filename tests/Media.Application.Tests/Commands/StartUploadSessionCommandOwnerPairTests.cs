@@ -7,7 +7,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
-using FluentAssertions;
+using AwesomeAssertions;
 using Media.Application.Abstractions;
 using Media.Application.Commands;
 using Media.Domain.Entities;

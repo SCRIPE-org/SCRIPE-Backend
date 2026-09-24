@@ -10,7 +10,7 @@ using CustomFields.Application.Services;
 using Microsoft.Extensions.Logging.Abstractions;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
 
@@ -894,4 +894,58 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
         result.Value.Select(v => v.Key).Should().BeEquivalentTo("status");
     }
 
+    [Fact]
+    public async Task Handle_ShouldOmitSensitiveField_WhenCallerLacksViewSensitivePermission()
+    {
+        _entityTypes.Get("party.person").Returns(PartyPersonType());
+        _currentUser.HasPermission("party-people.view").Returns(true);
+        _currentUser.HasPermission("custom-fields.view-sensitive").Returns(false);
+        _currentUser.IsSystemProtectedAdmin.Returns(false);
+
+        _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .Returns(new List<Entity>
+            {
+                new() { Id = Guid.NewGuid(), Key = "normal_field", ValueType = CustomFieldValueType.Text, Sensitivity = FieldSensitivity.None },
+                new() { Id = Guid.NewGuid(), Key = "ssn_field", ValueType = CustomFieldValueType.Text, Sensitivity = FieldSensitivity.Confidential }
+            });
+
+        var result = await _handler.Handle(
+            new GetEntityCustomFieldValuesQuery("party.person", null), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Select(v => v.Key).Should().Contain("normal_field");
+        result.Value.Select(v => v.Key).Should().NotContain("ssn_field");
+    }
+
+    [Fact]
+    public async Task Handle_ShouldIncludeSensitiveFieldWithMaskedValue_WhenCallerHasViewSensitivePermission()
+    {
+        _entityTypes.Get("party.person").Returns(PartyPersonType());
+        _currentUser.HasPermission("party-people.view").Returns(true);
+        _currentUser.HasPermission("custom-fields.view-sensitive").Returns(true);
+        _currentUser.IsSystemProtectedAdmin.Returns(false);
+
+        var ownerId = Guid.NewGuid();
+        _idEncryption.TryDecrypt("enc-owner").Returns(ownerId);
+        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("enc-field");
+        _existence.ExistsAsync("party.person", ownerId, Arg.Any<Guid?>(), Arg.Any<CancellationToken>()).Returns(true);
+
+        var sensitiveDef = new Entity { Id = Guid.NewGuid(), Key = "ssn_field", ValueType = CustomFieldValueType.Text, Sensitivity = FieldSensitivity.Confidential };
+        _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .Returns(new List<Entity> { sensitiveDef });
+
+        _values.GetByOwnerAsync("party.person", ownerId, Arg.Any<CancellationToken>())
+            .Returns(new List<ValueEntity>
+            {
+                new() { Id = Guid.NewGuid(), CustomFieldId = sensitiveDef.Id, OwnerEntityId = ownerId, ValueText = "123-45-6789" }
+            });
+
+        var result = await _handler.Handle(
+            new GetEntityCustomFieldValuesQuery("party.person", "enc-owner"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        var item = result.Value.Single(v => v.Key == "ssn_field");
+        item.Value.Should().Be("••••••••");
+        item.IsMasked.Should().BeTrue();
+    }
 }

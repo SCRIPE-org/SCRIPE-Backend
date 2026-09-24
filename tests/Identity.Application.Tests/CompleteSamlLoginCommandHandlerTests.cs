@@ -2,7 +2,7 @@ using Core.Application.Abstractions;
 using Core.Application.Localization;
 using Identity.Application.Commands.Auth;
 using Identity.Application.DTOs.Auth;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 
 namespace Identity.Application.Tests;

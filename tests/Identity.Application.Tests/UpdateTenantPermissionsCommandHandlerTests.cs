@@ -4,7 +4,7 @@ using Core.Application.Abstractions;
 using Core.Application.Events;
 using Core.Application.Localization;
 using Core.Domain.Events;
-using FluentAssertions;
+using AwesomeAssertions;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Tenant;
 using Identity.Domain.Entities;

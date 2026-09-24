@@ -1,5 +1,5 @@
 using Core.Domain.Events;
-using FluentAssertions;
+using AwesomeAssertions;
 using Identity.Application.Abstractions;
 using Identity.Application.EventHandlers;
 using Identity.Domain.Entities;

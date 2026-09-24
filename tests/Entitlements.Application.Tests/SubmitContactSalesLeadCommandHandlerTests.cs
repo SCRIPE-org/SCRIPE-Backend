@@ -7,7 +7,7 @@ using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Leads.SubmitContactSalesLead;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;

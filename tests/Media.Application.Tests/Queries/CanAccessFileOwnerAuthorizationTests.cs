@@ -1,7 +1,7 @@
 using System.Linq.Expressions;
 using Core.Application.Abstractions;
 using Core.Domain.Abstractions;
-using FluentAssertions;
+using AwesomeAssertions;
 using Media.Application.Queries;
 using Media.Domain.Entities;
 using NSubstitute;

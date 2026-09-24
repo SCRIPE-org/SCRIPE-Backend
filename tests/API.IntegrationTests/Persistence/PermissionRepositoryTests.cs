@@ -1,6 +1,6 @@
 
 using Core.Infrastructure.Database;
-using FluentAssertions;
+using AwesomeAssertions;
 using Identity.Domain.Entities;
 using Identity.Infrastructure.Persistence;
 using Identity.Infrastructure.Persistence.Repositories;

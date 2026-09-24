@@ -118,29 +118,54 @@ public sealed partial class GetBulkEntityCustomFieldValuesQueryHandler
         _registry.OwnsOptions(definition.ValueType)
             ? CustomFieldOptionsParser.ParseOptions(definition.OptionsAr)
             : null,
-        definition.SortOrder);
+        definition.SortOrder,
+        definition.Sensitivity);
 
     /// <summary>
     /// Safely projects a custom field value into a client-facing scalar representation.
     /// Uses safe lookup to prevent an invalid persisted value type from breaking the entire batch.
+    /// Masks values as "••••••••" when sensitivity is Confidential or Restricted.
     /// </summary>
     /// <param name="definition">The parent field definition.</param>
     /// <param name="value">The legacy custom field value row, if present.</param>
     /// <returns>The projected scalar value, or null if absent or unmapped.</returns>
-    private object? ToScalar(CustomField definition, CustomFieldValue? value) =>
-        value is not null && _registry.TryGet(definition.ValueType, out var handler) && handler is not null
-            ? handler.Project(value.ToReader())
-            : null;
+    private object? ToScalar(CustomField definition, CustomFieldValue? value)
+    {
+        if (value is null || !_registry.TryGet(definition.ValueType, out var handler) || handler is null)
+        {
+            return null;
+        }
+
+        var scalar = handler.Project(value.ToReader());
+        if (definition.Sensitivity >= CustomFields.Domain.Enums.FieldSensitivity.Confidential && scalar is not null && !string.IsNullOrEmpty(scalar.ToString()))
+        {
+            return "••••••••";
+        }
+
+        return scalar;
+    }
 
     /// <summary>
     /// Safely projects an entity field value into a client-facing scalar representation.
     /// Uses safe lookup to prevent an invalid persisted value type from breaking the entire batch.
+    /// Masks values as "••••••••" when sensitivity is Confidential or Restricted.
     /// </summary>
     /// <param name="definition">The parent field definition.</param>
     /// <param name="value">The entity field value row, if present.</param>
     /// <returns>The projected scalar value, or null if absent or unmapped.</returns>
-    private object? ToScalar(CustomField definition, EntityFieldValue? value) =>
-        value is not null && _registry.TryGet(definition.ValueType, out var handler) && handler is not null
-            ? handler.Project(value.ToReader())
-            : null;
+    private object? ToScalar(CustomField definition, EntityFieldValue? value)
+    {
+        if (value is null || !_registry.TryGet(definition.ValueType, out var handler) || handler is null)
+        {
+            return null;
+        }
+
+        var scalar = handler.Project(value.ToReader());
+        if (definition.Sensitivity >= CustomFields.Domain.Enums.FieldSensitivity.Confidential && scalar is not null && !string.IsNullOrEmpty(scalar.ToString()))
+        {
+            return "••••••••";
+        }
+
+        return scalar;
+    }
 }

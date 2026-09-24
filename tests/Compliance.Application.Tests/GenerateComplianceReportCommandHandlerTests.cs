@@ -5,7 +5,7 @@ using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 
 namespace Compliance.Application.Tests;

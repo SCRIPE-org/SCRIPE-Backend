@@ -17,7 +17,8 @@ public sealed record CustomFieldColumnResponse(
     /// <summary>Arabic option labels, positionally aligned with <c>Options</c>. See
     /// <c>EntityCustomFieldValueResponse.OptionsAr</c> for why this is a parallel array.</summary>
     string[]? OptionsAr,
-    int SortOrder
+    int SortOrder,
+    FieldSensitivity Sensitivity = FieldSensitivity.None
 );
 
 /// <summary>

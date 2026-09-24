@@ -12,9 +12,7 @@ public class ApiKeyConfiguration : IEntityTypeConfiguration<ApiKey>
 
         builder.Property(x => x.Name).HasMaxLength(100).IsRequired();
         builder.Property(x => x.Prefix).HasMaxLength(10).IsRequired();
-        builder.Property(x => x.KeyHash).HasMaxLength(100).IsRequired();
-
-        builder.Property(x => x.Scopes).IsRequired().HasMaxLength(4000);
+        builder.Property(x => x.Scopes).IsRequired();
 
         builder.Property(x => x.Description).HasMaxLength(500);
         builder.Property(x => x.LastUsedFromIp).HasMaxLength(50);

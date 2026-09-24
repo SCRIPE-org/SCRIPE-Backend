@@ -8,7 +8,7 @@ using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Features.DirectApplyEditionFeatures;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using TestCommon.Helpers;
@@ -30,6 +30,7 @@ namespace Entitlements.Application.Tests;
 public sealed class DirectApplyEditionFeaturesFieldRestrictionTests
 {
     private readonly IEditionRepository _editionRepo = Substitute.For<IEditionRepository>();
+    private readonly IFeatureRepository _featureRepo = Substitute.For<IFeatureRepository>();
     private readonly ISubscriptionRepository _subscriptionRepo = Substitute.For<ISubscriptionRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IEntitlementsUnitOfWork _unitOfWork = Substitute.For<IEntitlementsUnitOfWork>();
@@ -84,6 +85,7 @@ public sealed class DirectApplyEditionFeaturesFieldRestrictionTests
 
         _handler = new DirectApplyEditionFeaturesCommandHandler(
             _editionRepo,
+            _featureRepo,
             _subscriptionRepo,
             _idEncryption,
             _unitOfWork,

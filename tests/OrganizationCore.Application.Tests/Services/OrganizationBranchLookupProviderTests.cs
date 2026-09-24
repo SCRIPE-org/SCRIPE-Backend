@@ -1,7 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Localization;
 using Core.Application.Services;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using OrganizationCore.Application.Services;

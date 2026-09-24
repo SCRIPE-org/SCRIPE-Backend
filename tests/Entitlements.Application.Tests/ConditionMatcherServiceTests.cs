@@ -1,5 +1,5 @@
 using Entitlements.Application.Services;
-using FluentAssertions;
+using AwesomeAssertions;
 
 namespace Entitlements.Application.Tests;
 

@@ -1,7 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Localization;
 using Core.Application.Services;
-using FluentAssertions;
+using AwesomeAssertions;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;

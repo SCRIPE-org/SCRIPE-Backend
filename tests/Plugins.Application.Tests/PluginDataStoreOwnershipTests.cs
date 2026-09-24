@@ -7,7 +7,7 @@ using Plugins.Application.Commands.PluginDataStore;
 using Plugins.Application.Queries;
 using Plugins.Domain.Entities;
 using Plugins.Domain.Interfaces;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 using Xunit;
 

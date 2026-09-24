@@ -8,7 +8,7 @@ using Identity.Application.Abstractions;
 using Identity.Application.Commands.Tenant;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 using Xunit;
 

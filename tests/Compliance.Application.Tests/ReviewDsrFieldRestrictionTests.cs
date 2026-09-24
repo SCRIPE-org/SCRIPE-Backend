@@ -7,7 +7,7 @@ using Compliance.Application.Commands.Dsr;
 using Compliance.Domain.Entities;
 using Compliance.Domain.Enums;
 using Compliance.Domain.Interfaces;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 using TestCommon.Helpers;
 using Xunit;

@@ -1,6 +1,6 @@
 
 using AstraFlow.Mediator;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Core.Application.Tests;

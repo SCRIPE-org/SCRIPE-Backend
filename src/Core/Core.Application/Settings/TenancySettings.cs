@@ -49,4 +49,11 @@ public sealed class TenancySettings
     /// Default: "http://localhost:3000".
     /// </summary>
     public string FrontendBaseUrl { get; init; } = "http://localhost:3000";
+
+    /// <summary>
+    /// Development frontend base URL used when running in Development environment.
+    /// Default: "http://localhost:3000".
+    /// </summary>
+    public string DevFrontendBaseUrl { get; init; } = "http://localhost:3000";
 }
+

@@ -8,7 +8,7 @@ using CustomFields.Application.SchemaPortability;
 using CustomFields.Application.Services;
 using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Interfaces;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 
 namespace CustomFields.Application.Tests.Commands;

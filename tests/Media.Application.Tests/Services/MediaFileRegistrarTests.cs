@@ -3,7 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Core.Application.Abstractions;
 using Core.Domain.Abstractions;
-using FluentAssertions;
+using AwesomeAssertions;
 using Media.Application.Abstractions;
 using Media.Domain.Entities;
 using Media.Infrastructure.Services;

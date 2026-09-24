@@ -503,6 +503,18 @@ public sealed class IdentityPermissionProvider : IModulePermissionProvider
                 RequiredFeature: "Identity.Dashboard.ExportReports.Enabled",
                 PlatformOnly: true
             ),
+            // ═══ OBSERVABILITY (1 permission) ═══
+            new PermissionDefinition(
+                "observability",
+                "view",
+                "Access platform runtime diagnostics, infrastructure health, and telemetry.",
+                "الوصول إلى تشخيصات تشغيل المنصة وصحة البنية التحتية والقياس عن بعد.",
+                "View Observability",
+                "عرض مراقبة النظام",
+                "Observability",
+                RequiredFeature: "Identity.Dashboard.Enabled",
+                PlatformOnly: true
+            ),
             // ═══ SECURITY MONITORING (2 permissions) ═══
             new PermissionDefinition(
                 "security",

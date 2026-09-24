@@ -6,7 +6,7 @@ using API.Controllers;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using FluentAssertions;
+using AwesomeAssertions;
 using global::Identity.Application.DTOs.Tenant;
 using global::Identity.Application.Queries.Tenant;
 using Microsoft.AspNetCore.Authorization;
