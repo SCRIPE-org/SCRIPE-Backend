@@ -26,7 +26,9 @@ public sealed record DirectApplyEditionFeaturesCommand(
     string EditionId,
     Dictionary<string, string> FeatureValues,
     /// <summary>Optional marketing display label overrides per feature name: featureName → (en, ar).</summary>
-    Dictionary<string, (string? En, string? Ar)>? DisplayLabelOverrides = null
+    Dictionary<string, (string? En, string? Ar)>? DisplayLabelOverrides = null,
+    /// <summary>Optional highlight overrides per feature name: featureName → (isHighlight, highlightOrder).</summary>
+    Dictionary<string, (bool IsHighlight, int HighlightOrder)>? HighlightOverrides = null
 ) : ICommand, IInvalidatesCache, IBlanketRestrictedWrite
 {
     public string[] CachePrefixesToInvalidate => ["Editions:", "EditionVersions:"];

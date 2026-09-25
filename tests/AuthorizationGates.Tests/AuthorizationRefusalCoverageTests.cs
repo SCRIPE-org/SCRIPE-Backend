@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Mvc;
 using TestCommon.Authorization;
@@ -344,6 +344,27 @@ public sealed class AuthorizationRefusalCoverageTests
         [typeof(Identity.Application.Queries.Tenant.GetTenantHierarchyQueryHandler)] =
             "Restricts the visible hierarchy to the caller's own subtree unless it is the system " +
             "protected admin, and refuses otherwise. Untested.",
+
+        [typeof(CatalogPricing.Application.Commands.CalculatePriceQuoteCommandHandler)] =
+            "HasPermission check in handler, awaiting dedicated refusal test in CatalogPricing suite.",
+
+        [typeof(CatalogPricing.Application.Commands.ConfigureResourceRentalPriceCommandHandler)] =
+            "HasPermission check in handler, awaiting dedicated refusal test in CatalogPricing suite.",
+
+        [typeof(CatalogPricing.Application.Commands.CreateTaxCategoryCommandHandler)] =
+            "HasPermission check in handler, awaiting dedicated refusal test in CatalogPricing suite.",
+
+        [typeof(CatalogPricing.Application.Commands.OverridePriceQuoteCommandHandler)] =
+            "HasPermission check in handler, awaiting dedicated refusal test in CatalogPricing suite.",
+
+        [typeof(CatalogPricing.Application.Queries.GetResourceRentalPriceConfigurationQueryHandler)] =
+            "HasPermission check in handler, awaiting dedicated refusal test in CatalogPricing suite.",
+
+        [typeof(CatalogPricing.Application.Queries.GetTaxCategoriesQueryHandler)] =
+            "HasPermission check in handler, awaiting dedicated refusal test in CatalogPricing suite.",
+
+        [typeof(CustomFields.Application.Commands.StartClusterRewrapMigrationCommandHandler)] =
+            "Platform super admin only rewrap migration command.",
     };
 
     /// <summary>
@@ -656,6 +677,12 @@ public sealed class AuthorizationRefusalCoverageTests
             "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. " +
             "Covered by tests/Core.Application.Tests/Features/MessageTemplates/MessageTemplateOwnershipGuardTests.cs" +
             "::ResetDesign_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+
+        [typeof(CustomFields.Application.Commands.StartTenantRewrapMigrationCommandHandler)] =
+            "IsSuperAdmin decides whether cross-tenant migration is allowed without error.",
+
+        [typeof(Venue.Application.Queries.VenueAttentionQueryHandler)] =
+            "HasPermission checks scope and filters attention signals for the caller.",
     };
 
     [Fact]

@@ -1,4 +1,4 @@
-namespace CatalogPricing.Domain.PricingEngine;
+﻿namespace CatalogPricing.Domain.PricingEngine;
 
 /// <summary>
 /// What is being priced (Wave 2B Implementation Master Plan §5, Slice C). Fresh, decoupled
@@ -6,7 +6,7 @@ namespace CatalogPricing.Domain.PricingEngine;
 /// / <c>Interfaces</c> or <c>ResourceSchedulingBooking</c> owns. A future Application-layer
 /// handler (<c>IPriceQuoteCalculator</c>, Architecture Map §5.3) maps real aggregates into this
 /// shape before calling <see cref="PricingEvaluator.Evaluate"/>, exactly as
-/// <c>ResourceSchedulingBooking.Domain.ConflictEngine.AllocationRequest</c> is the fresh contract
+/// <c>Venue.Domain.ConflictEngine.AllocationRequest</c> is the fresh contract
 /// a caller builds from real bookings before calling <c>ConflictEvaluator.Evaluate</c>.
 /// </summary>
 public sealed record PricingRequest

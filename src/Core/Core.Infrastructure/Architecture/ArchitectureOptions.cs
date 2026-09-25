@@ -104,14 +104,10 @@ public class ArchitectureOptions
                 services.Add("CustomFields");
                 services.Add("Identity");
             }
-            else if (string.Equals(moduleName, "ResourceSchedulingBooking", StringComparison.OrdinalIgnoreCase))
+            else if (string.Equals(moduleName, "Venue", StringComparison.OrdinalIgnoreCase))
             {
-                services.Add("ResourceSchedulingBooking");
+                services.Add("Venue");
                 services.Add("PartyKernel");
-            }
-            else if (string.Equals(moduleName, "FacilityOperations", StringComparison.OrdinalIgnoreCase))
-            {
-                services.Add("FacilityOperations");
                 services.Add("OrganizationCore");
             }
             else

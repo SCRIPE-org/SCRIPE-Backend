@@ -4,10 +4,10 @@ using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Xunit;
 using AwesomeAssertions;
-using ResourceSchedulingBooking.Application.Abstractions;
-using ResourceSchedulingBooking.Domain.Entities;
-using ResourceSchedulingBooking.Domain.Interfaces;
-using ResourceSchedulingBooking.Infrastructure.BackgroundJobs;
+using Venue.Application.Abstractions;
+using Venue.Domain.Entities;
+using Venue.Domain.Interfaces;
+using Venue.Infrastructure.BackgroundJobs;
 
 namespace API.IntegrationTests.BackgroundJobs;
 

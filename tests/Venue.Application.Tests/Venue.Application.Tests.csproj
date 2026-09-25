@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>Venue.Application.Tests</RootNamespace>
+    <AssemblyName>Venue.Application.Tests</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="10.0.1" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.10.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.0" />
+    <PackageReference Include="AwesomeAssertions" Version="9.6.0" />
+    <PackageReference Include="NSubstitute" Version="6.*" />
+    <PackageReference Include="AstraFlow.Testing" Version="1.12.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.2" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.13" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Core/Core.Application/Core.Application.csproj" />
+    <ProjectReference Include="../../src/Modules/Venue/Venue.Application/Venue.Application.csproj" />
+    <ProjectReference Include="../../src/Modules/Venue/Venue.Infrastructure/Venue.Infrastructure.csproj" />
+    <ProjectReference Include="../TestCommon/TestCommon.csproj" />
+  </ItemGroup>
+
+</Project>

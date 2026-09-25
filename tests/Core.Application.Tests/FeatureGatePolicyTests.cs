@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -62,8 +62,8 @@ public sealed class FeatureGatePolicyTests
     public void AssembliesToScan_IncludesEveryCurrentlyKnownApplicationAssembly()
     {
         // The 14 assemblies the old hand-kept list carried, plus Analytics.Application
-        // (which the old list silently omitted) and FacilityOperations.Application /
-        // ResourceSchedulingBooking.Application (added at their Slice A module-creation
+        // (which the old list silently omitted) and Venue.Application /
+        // Venue.Application (added at their Slice A module-creation
         // checkpoint). If a ProjectReference is ever removed, or a module's Application
         // assembly stops ending in ".Application", this test fails immediately instead of
         // the command silently escaping the gate-policy scan.
@@ -84,8 +84,7 @@ public sealed class FeatureGatePolicyTests
             "Plugins.Application",
             "Marketplace.Application",
             "Analytics.Application",
-            "FacilityOperations.Application",
-            "ResourceSchedulingBooking.Application",
+            "Venue.Application",
             "CatalogPricing.Application",
         };
 

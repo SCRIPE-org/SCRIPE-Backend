@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Core.Application.Common;
 using Core.Application.Localization;
 using CustomFields.Domain.Entities;
@@ -22,7 +22,7 @@ namespace CustomFields.Application.ValueTypes;
 /// work). This codebase's own REPEATED convention for duration-shaped data is
 /// minutes, in two unrelated modules, both in the exact booking/scheduling
 /// domain the spec itself cites as Duration's motivating use case:
-/// <c>FacilityOperations.Domain.Entities.OperatingPolicy.SetupBufferMinutes</c>/
+/// <c>Venue.Domain.Entities.OperatingPolicy.SetupBufferMinutes</c>/
 /// <c>CleanupBufferMinutes</c>, and
 /// <c>CatalogPricing.Domain.Entities.ResourceRentalOffering.MinDurationMinutes</c>/
 /// <c>MaxDurationMinutes</c>/<c>IncrementMinutes</c>. Minutes wins on

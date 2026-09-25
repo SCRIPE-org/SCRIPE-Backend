@@ -50,10 +50,8 @@
     <ProjectReference Include="..\..\src\Modules\Marketplace\Marketplace.Infrastructure\Marketplace.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Modules\Analytics\Analytics.Application\Analytics.Application.csproj" />
     <ProjectReference Include="..\..\src\Modules\Analytics\Analytics.Infrastructure\Analytics.Infrastructure.csproj" />
-    <ProjectReference Include="..\..\src\Modules\FacilityOperations\FacilityOperations.Application\FacilityOperations.Application.csproj" />
-    <ProjectReference Include="..\..\src\Modules\FacilityOperations\FacilityOperations.Infrastructure\FacilityOperations.Infrastructure.csproj" />
-    <ProjectReference Include="..\..\src\Modules\ResourceSchedulingBooking\ResourceSchedulingBooking.Application\ResourceSchedulingBooking.Application.csproj" />
-    <ProjectReference Include="..\..\src\Modules\ResourceSchedulingBooking\ResourceSchedulingBooking.Infrastructure\ResourceSchedulingBooking.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Venue\Venue.Application\Venue.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Venue\Venue.Infrastructure\Venue.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Modules\CatalogPricing\CatalogPricing.Application\CatalogPricing.Application.csproj" />
     <ProjectReference Include="..\..\src\Modules\CatalogPricing\CatalogPricing.Infrastructure\CatalogPricing.Infrastructure.csproj" />
     <ProjectReference Include="..\TestCommon\TestCommon.csproj" />

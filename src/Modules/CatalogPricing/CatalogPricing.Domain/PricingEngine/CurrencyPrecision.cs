@@ -1,4 +1,4 @@
-namespace CatalogPricing.Domain.PricingEngine;
+﻿namespace CatalogPricing.Domain.PricingEngine;
 
 /// <summary>
 /// Currency minor-unit precision and deterministic rounding for the pricing engine.
@@ -20,7 +20,7 @@ namespace CatalogPricing.Domain.PricingEngine;
 /// <b>Minor-unit digits</b> mirror <c>CurrencyHelper</c>'s own ISO 4217 tables (zero-decimal,
 /// three-decimal, default-two-decimal), duplicated here — not referenced — because
 /// <c>CatalogPricing.Domain</c> must not reference <c>Core.Application</c> (the same dependency
-/// direction <c>ConflictReasonCode</c> documents for <c>ResourceSchedulingBooking.Domain</c>).
+/// direction <c>ConflictReasonCode</c> documents for <c>Venue.Domain</c>).
 /// Keeping the same three currency lists numerically consistent tenant-wide is a deliberate
 /// choice; keeping them in one physical class is not possible across the architecture boundary.
 /// </summary>

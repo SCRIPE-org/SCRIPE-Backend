@@ -1,13 +1,13 @@
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
-using ResourceSchedulingBooking.Application.Abstractions;
-using ResourceSchedulingBooking.Application.Authorization;
-using ResourceSchedulingBooking.Application.Commands;
-using ResourceSchedulingBooking.Domain.Interfaces;
+using Venue.Application.Abstractions;
+using Venue.Application.Authorization;
+using Venue.Application.Commands;
+using Venue.Domain.Interfaces;
 using TestCommon.Authorization;
 
 namespace AuthorizationGates.Tests;
@@ -283,7 +283,8 @@ public sealed class BookingAuthorizationRefusalTests
             Substitute.For<IResourceSchedulingBookingUnitOfWork>(),
             _l,
             caller,
-            ScopeGuard());
+            ScopeGuard(),
+            Substitute.For<IFeatureChecker>());
 
     private RequestBookingCommandHandler BuildRequestHandler(ICurrentUser caller) =>
         new(
@@ -314,7 +315,8 @@ public sealed class BookingAuthorizationRefusalTests
             _l,
             caller,
             NullLogger<CreateHoldCommandHandler>.Instance,
-            ScopeGuard());
+            ScopeGuard(),
+            Substitute.For<IFeatureChecker>());
 
     private ConfirmReservationCommandHandler BuildConfirmHandler(ICurrentUser caller) =>
         new(
@@ -331,7 +333,8 @@ public sealed class BookingAuthorizationRefusalTests
             Substitute.For<IDateTimeProvider>(),
             NullLogger<ConfirmReservationCommandHandler>.Instance,
             Substitute.For<ISchedulableResourceRepository>(),
-            ScopeGuard());
+            ScopeGuard(),
+            Substitute.For<IPriceSnapshotCaptureService>());
 
     private CancelReservationCommandHandler BuildCancelHandler(ICurrentUser caller) =>
         new(

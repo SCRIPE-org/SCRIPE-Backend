@@ -26,24 +26,6 @@ public sealed class SportsOperationsPacksFeatureProvider : IModuleFeatureProvide
 
     public IReadOnlyList<FeatureDefinition> GetFeatures() =>
     [
-        // ── Venue pack ──────────────────────────────────────────────────
-        new("Venue.Enabled", "Venue Pack", "باقة المنشآت",
-            "Enable the Venue product: facility operations, resources, scheduling and booking.",
-            "تفعيل منتج المنشآت: تشغيل المرافق والموارد والجدولة والحجز.",
-            "Boolean", "false", "Packs", 1000),
-        new("Venue.MaxFacilities", "Max Facilities", "الحد الأقصى للمرافق",
-            "Maximum facilities per tenant (-1 = unlimited, 0 = none).",
-            "الحد الأقصى للمرافق لكل مستأجر (-1 = غير محدود، 0 = لا شيء).",
-            "Numeric", "0", "Packs", 1001),
-        new("Venue.MaxBookableResources", "Max Bookable Resources", "الحد الأقصى للموارد القابلة للحجز",
-            "Maximum bookable resources per tenant (-1 = unlimited, 0 = none).",
-            "الحد الأقصى للموارد القابلة للحجز لكل مستأجر (-1 = غير محدود، 0 = لا شيء).",
-            "Numeric", "0", "Packs", 1002),
-        new("Venue.MaxReservationsPerMonth", "Max Reservations / Month", "الحد الأقصى للحجوزات شهريًا",
-            "Maximum reservations per tenant per month (-1 = unlimited, 0 = none).",
-            "الحد الأقصى للحجوزات لكل مستأجر شهريًا (-1 = غير محدود، 0 = لا شيء).",
-            "Numeric", "0", "Packs", 1003),
-
         // ── Academy pack ────────────────────────────────────────────────
         new("Academy.Enabled", "Academy Pack", "باقة الأكاديمية",
             "Enable the Multi-Sport Academy product: athletes, programs, enrollment, groups, sessions, attendance.",

@@ -1,0 +1,13 @@
+﻿namespace Venue.Application.DTOs;
+
+/// <summary>Response DTO for venueProfile details (GET by ID).</summary>
+public sealed record VenueProfileResponse(
+    string Id,
+    string SiteId,
+    string Code,
+    string Name,
+    string? Description,
+    bool IsActive,
+    DateTime CreatedAt,
+    DateTime? ModifiedAt
+);

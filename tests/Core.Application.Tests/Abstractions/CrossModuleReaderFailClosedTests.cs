@@ -43,7 +43,7 @@ public sealed class CrossModuleReaderFailClosedTests
     public void IFacilityResourceProfileReader_HasExactlyOneImplementationAndItIsNotANoOp()
     {
         AssertExactlyOneRealImplementation<IFacilityResourceProfileReader>(
-            typeof(FacilityOperations.Infrastructure.CrossModule.FacilityResourceProfileReader));
+            typeof(Venue.Infrastructure.CrossModule.FacilityResourceProfileReader));
     }
 
     [Fact]

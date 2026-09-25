@@ -11,9 +11,9 @@ using Core.Application.Services;
 using Entitlements.Application;
 using Entitlements.Application.Services;
 using Entitlements.Infrastructure.Providers;
-using FacilityOperations.Application;
-using FacilityOperations.Application.Services;
-using FacilityOperations.Infrastructure.Providers;
+using Venue.Application;
+using Venue.Application.Services;
+using Venue.Infrastructure.Providers;
 using AwesomeAssertions;
 using Hrms.Application.Services;
 using Hrms.Infrastructure.Providers;
@@ -37,9 +37,6 @@ using PartyKernel.Infrastructure.Providers;
 using Plugins.Application;
 using Plugins.Application.Services;
 using Plugins.Infrastructure.Providers;
-using ResourceSchedulingBooking.Application;
-using ResourceSchedulingBooking.Application.Services;
-using ResourceSchedulingBooking.Infrastructure.Providers;
 using WorkManagement.Application;
 using WorkManagement.Application.Services;
 using WorkManagement.Infrastructure.Providers;
@@ -87,8 +84,7 @@ public sealed class EntityExistenceRegistryCompletenessTests
         // would silently pass). Application-layer only, deliberately not the
         // Infrastructure-layer AddXModule() -- no IConfiguration, no DbContext.
         services.AddWorkManagementApplication();
-        services.AddFacilityOperationsApplication();
-        services.AddResourceSchedulingBookingApplication();
+        services.AddVenueApplication();
         services.AddIdentityApplication();
         services.AddComplianceApplication();
         services.AddIntegrationsApplication();
@@ -158,8 +154,7 @@ public sealed class EntityExistenceRegistryCompletenessTests
         new PartyKernelPermissionProvider(),
         new HrmsPermissionProvider(),
         new WorkManagementPermissionProvider(),
-        new FacilityOperationsPermissionProvider(),
-        new ResourceSchedulingBookingPermissionProvider(),
+        new VenuePermissionProvider(),
         new IdentityPermissionProvider(),
         new CompliancePermissionProvider(),
         new IntegrationsPermissionProvider(),

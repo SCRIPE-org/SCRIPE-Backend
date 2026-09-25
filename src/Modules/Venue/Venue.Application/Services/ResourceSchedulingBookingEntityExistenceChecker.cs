@@ -1,0 +1,66 @@
+﻿using Core.Application.Abstractions;
+using Venue.Domain.Interfaces;
+
+namespace Venue.Application.Services;
+
+public sealed class ResourceSchedulingBookingEntityExistenceChecker(
+    ISchedulableResourceRepository schedulableResources,
+    IReservationRepository reservations,
+    IBlackoutRepository blackouts,
+    IMaintenanceBlockRepository maintenanceBlocks,
+    IAvailabilityCalendarRepository availabilityCalendars,
+    IAvailabilityExceptionRepository availabilityExceptions
+) : IEntityExistenceChecker
+{
+    public IReadOnlyList<string> HandledKeys { get; } =
+    [
+        "resourceschedulingbooking.schedulable-resource",
+        "resourceschedulingbooking.reservation",
+        "resourceschedulingbooking.blackout",
+        "resourceschedulingbooking.maintenance-block",
+        "resourceschedulingbooking.availability-calendar",
+        "resourceschedulingbooking.availability-exception",
+    ];
+
+    public async Task<bool> ExistsAsync(string entityTypeKey, Guid entityId, Guid? tenantId, CancellationToken ct)
+    {
+        return entityTypeKey switch
+        {
+            "resourceschedulingbooking.schedulable-resource" => await schedulableResources.GetByIdAsync(entityId, ct) is not null,
+            "resourceschedulingbooking.reservation" => await reservations.GetByIdAsync(entityId, ct) is not null,
+            "resourceschedulingbooking.blackout" => await blackouts.GetByIdAsync(entityId, ct) is not null,
+            "resourceschedulingbooking.maintenance-block" => await maintenanceBlocks.GetByIdAsync(entityId, ct) is not null,
+            "resourceschedulingbooking.availability-calendar" => await availabilityCalendars.GetByIdAsync(entityId, ct) is not null,
+            "resourceschedulingbooking.availability-exception" => await availabilityExceptions.GetByIdAsync(entityId, ct) is not null,
+            _ => false,
+        };
+    }
+
+    public async Task<IReadOnlySet<Guid>> ExistsBatchAsync(
+        string entityTypeKey, IReadOnlyCollection<Guid> entityIds, Guid? tenantId, CancellationToken ct)
+    {
+        if (entityIds.Count == 0)
+        {
+            return new HashSet<Guid>();
+        }
+
+        IReadOnlyList<Guid> found = entityTypeKey switch
+        {
+            "resourceschedulingbooking.schedulable-resource" =>
+                (await schedulableResources.FindAsync(e => entityIds.Contains(e.Id), ct)).Select(e => e.Id).ToList(),
+            "resourceschedulingbooking.reservation" =>
+                (await reservations.FindAsync(e => entityIds.Contains(e.Id), ct)).Select(e => e.Id).ToList(),
+            "resourceschedulingbooking.blackout" =>
+                (await blackouts.FindAsync(e => entityIds.Contains(e.Id), ct)).Select(e => e.Id).ToList(),
+            "resourceschedulingbooking.maintenance-block" =>
+                (await maintenanceBlocks.FindAsync(e => entityIds.Contains(e.Id), ct)).Select(e => e.Id).ToList(),
+            "resourceschedulingbooking.availability-calendar" =>
+                (await availabilityCalendars.FindAsync(e => entityIds.Contains(e.Id), ct)).Select(e => e.Id).ToList(),
+            "resourceschedulingbooking.availability-exception" =>
+                (await availabilityExceptions.FindAsync(e => entityIds.Contains(e.Id), ct)).Select(e => e.Id).ToList(),
+            _ => [],
+        };
+
+        return found.ToHashSet();
+    }
+}

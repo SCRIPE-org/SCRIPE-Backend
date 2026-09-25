@@ -890,6 +890,17 @@ public sealed class IdentityPermissionProvider : IModulePermissionProvider
                 "إدارة الأجهزة",
                 "Identity Context"
             ),
+            // ═══ PLATFORM SECURITY (1 permission) ═══
+            new PermissionDefinition(
+                "system.security",
+                "manage",
+                "Manage system-wide platform encryption keys and security operations.",
+                "إدارة مفاتيح تشفير المنصة وعمليات الأمان على مستوى النظام.",
+                "Manage Platform Security",
+                "إدارة أمان المنصة",
+                "Security Management",
+                PlatformOnly: true
+            ),
         }.AsReadOnly();
     }
 }

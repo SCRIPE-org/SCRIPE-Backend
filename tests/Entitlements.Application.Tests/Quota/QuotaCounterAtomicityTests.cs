@@ -1,5 +1,5 @@
-﻿using Core.Application.Abstractions;
-using FluentAssertions;
+using Core.Application.Abstractions;
+using AwesomeAssertions;
 
 namespace Entitlements.Application.Tests.Quota;
 

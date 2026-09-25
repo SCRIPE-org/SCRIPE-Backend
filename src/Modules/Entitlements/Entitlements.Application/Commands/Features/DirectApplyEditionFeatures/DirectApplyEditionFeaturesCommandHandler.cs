@@ -1,4 +1,4 @@
-﻿using Entitlements.Application.Abstractions;
+using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.EditionVersions.PublishEditionVersion;
 using Entitlements.Application.Commands.Features.DirectApplyEditionFeatures;
 using System.Text.Json;
@@ -127,6 +127,19 @@ public sealed class DirectApplyEditionFeaturesCommandHandler
                 {
                     ef.DisplayLabelEn = string.IsNullOrWhiteSpace(labels.En) ? null : labels.En;
                     ef.DisplayLabelAr = string.IsNullOrWhiteSpace(labels.Ar) ? null : labels.Ar;
+                }
+            }
+        }
+
+        // Apply highlight overrides (if any)
+        if (request.HighlightOverrides != null)
+        {
+            foreach (var (featureName, (isHighlight, highlightOrder)) in request.HighlightOverrides)
+            {
+                if (nameToFeature.TryGetValue(featureName, out var ef))
+                {
+                    ef.IsHighlight = isHighlight;
+                    ef.HighlightOrder = highlightOrder;
                 }
             }
         }

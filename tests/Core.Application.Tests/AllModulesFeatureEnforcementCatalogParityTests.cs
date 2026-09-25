@@ -63,7 +63,7 @@ public sealed class AllModulesFeatureEnforcementCatalogParityTests
         RegexOptions.Compiled
     );
 
-    private static readonly Regex CatalogEntry = new(@"new\(\s*""([^""]+)""", RegexOptions.Compiled);
+    private static readonly Regex CatalogEntry = new(@"new\(\s*(?:Key:\s*)?""([^""]+)""", RegexOptions.Compiled);
 
     private static readonly Regex ProviderClassDeclaration = new(
         @"class\s+\w+\s*:\s*[^{]*\bIModuleFeatureProvider\b",

@@ -1,0 +1,35 @@
+using Core.Infrastructure.Architecture;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Venue.Infrastructure.Persistence;
+
+namespace Venue.Infrastructure.Persistence;
+
+/// <summary>
+/// Venue module seeder — registered via DI, invoked by the CLI seed runner.
+/// Implements IModuleSeeder so the CLI can discover and run seeders automatically.
+/// </summary>
+public class VenueModuleSeeder : IModuleSeeder
+{
+    public string ModuleName => "Venue";
+    public int Order => 100; // Runs after Identity (0) and Entitlements (10)
+
+    public async Task SeedAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
+    {
+        var logger = serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("VenueSeeder");
+
+        using var scope = serviceProvider.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<VenueDbContext>();
+
+        logger.LogInformation("Applying pending Venue migrations...");
+        await context.Database.MigrateAsync(ct);
+
+        logger.LogInformation("Venue seeding complete ✅");
+    }
+
+    public Task SeedDevAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
+    {
+        return SeedAsync(serviceProvider, ct);
+    }
+}

@@ -1,6 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Domain.Entities;
-using FluentAssertions;
+using AwesomeAssertions;
 using Identity.Domain.Entities;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;

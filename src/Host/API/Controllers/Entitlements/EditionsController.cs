@@ -313,7 +313,15 @@ public class EditionsController : ControllerBase
             labelOverrides = request.DisplayLabelOverrides
                 .ToDictionary(kvp => kvp.Key, kvp => (kvp.Value.En, kvp.Value.Ar));
         }
-        var command = new DirectApplyEditionFeaturesCommand(editionId, request.FeatureValues, labelOverrides);
+
+        Dictionary<string, (bool IsHighlight, int HighlightOrder)>? highlightOverrides = null;
+        if (request.HighlightOverrides != null && request.HighlightOverrides.Count > 0)
+        {
+            highlightOverrides = request.HighlightOverrides
+                .ToDictionary(kvp => kvp.Key, kvp => (kvp.Value.IsHighlight, kvp.Value.HighlightOrder));
+        }
+
+        var command = new DirectApplyEditionFeaturesCommand(editionId, request.FeatureValues, labelOverrides, highlightOverrides);
         var result = await _mediator.Send(command, ct);
 
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
@@ -448,8 +456,12 @@ public sealed record PublishEditionVersionRequest(
 /// <summary>Request body for direct-apply features.</summary>
 public sealed record DirectApplyFeaturesRequest(
     Dictionary<string, string> FeatureValues,
-    Dictionary<string, DisplayLabelOverrideItem>? DisplayLabelOverrides = null
+    Dictionary<string, DisplayLabelOverrideItem>? DisplayLabelOverrides = null,
+    Dictionary<string, HighlightOverrideItem>? HighlightOverrides = null
 );
 
 /// <summary>Display label override for a single feature (used in DirectApply request).</summary>
 public sealed record DisplayLabelOverrideItem(string? En = null, string? Ar = null);
+
+/// <summary>Highlight override for a single feature (used in DirectApply request).</summary>
+public sealed record HighlightOverrideItem(bool IsHighlight, int HighlightOrder = 0);

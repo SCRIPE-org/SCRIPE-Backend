@@ -18,8 +18,7 @@ using Hrms.Infrastructure;
 using CustomFields.Infrastructure;
 using WorkManagement.Infrastructure;
 using Analytics.Infrastructure;
-using FacilityOperations.Infrastructure;
-using ResourceSchedulingBooking.Infrastructure;
+using Venue.Infrastructure;
 using CatalogPricing.Infrastructure;
 using Finance.Infrastructure;
 
@@ -69,9 +68,8 @@ public static class ModuleRegistration
         // missing module, before any traffic can hit it.
         var identityActive = isMonolith || moduleName.Equals("Identity", StringComparison.OrdinalIgnoreCase);
         var customFieldsActive = isMonolith || moduleName.Equals("CustomFields", StringComparison.OrdinalIgnoreCase);
-        var resourceSchedulingBookingActive = isMonolith || moduleName.Equals("ResourceSchedulingBooking", StringComparison.OrdinalIgnoreCase);
+        var venueActive = isMonolith || moduleName.Equals("Venue", StringComparison.OrdinalIgnoreCase);
         var partyKernelActive = isMonolith || moduleName.Equals("PartyKernel", StringComparison.OrdinalIgnoreCase);
-        var facilityOperationsActive = isMonolith || moduleName.Equals("FacilityOperations", StringComparison.OrdinalIgnoreCase);
         var organizationCoreActive = isMonolith || moduleName.Equals("OrganizationCore", StringComparison.OrdinalIgnoreCase);
         var mediaActive = isMonolith || moduleName.Equals("Media", StringComparison.OrdinalIgnoreCase);
         var financeActive = isMonolith || moduleName.Equals("Finance", StringComparison.OrdinalIgnoreCase);
@@ -104,28 +102,28 @@ public static class ModuleRegistration
                 $"Architecture:ServerRoles:{rawModuleName}:Services, or run monolith.");
         }
 
-        if (resourceSchedulingBookingActive && !partyKernelActive)
+        if (venueActive && !partyKernelActive)
         {
             throw new InvalidOperationException(
-                "FATAL: ResourceSchedulingBooking module is active but PartyKernel is not. " +
+                "FATAL: Venue module is active but PartyKernel is not. " +
                 "CreateBookingDraftCommandHandler requires PartyKernel's IPartyReader to validate the booking's party id " +
                 $"fail-closed. Add \"PartyKernel\" to Architecture:ServerRoles:{rawModuleName}:Services, or run monolith.");
         }
 
-        if (facilityOperationsActive && !organizationCoreActive)
+        if (venueActive && !organizationCoreActive)
         {
             throw new InvalidOperationException(
-                "FATAL: FacilityOperations module is active but OrganizationCore is not. " +
+                "FATAL: Venue module is active but OrganizationCore is not. " +
                 "CreateVenueProfileCommandHandler requires OrganizationCore's ISiteReader to validate the venue's site id " +
                 $"fail-closed. Add \"OrganizationCore\" to Architecture:ServerRoles:{rawModuleName}:Services, or run monolith.");
         }
 
-        if (catalogPricingActive && !facilityOperationsActive)
+        if (catalogPricingActive && !venueActive)
         {
             throw new InvalidOperationException(
-                "FATAL: CatalogPricing module is active but FacilityOperations is not. " +
-                "CatalogPricingOperationalScopeGuard requires FacilityOperations' IFacilityResourceProfileReader. " +
-                $"Add \"FacilityOperations\" to Architecture:ServerRoles:{rawModuleName}:Services, or run monolith.");
+                "FATAL: CatalogPricing module is active but Venue is not. " +
+                "CatalogPricingOperationalScopeGuard requires Venue's IFacilityResourceProfileReader. " +
+                $"Add \"Venue\" to Architecture:ServerRoles:{rawModuleName}:Services, or run monolith.");
         }
 
         if (financeActive && !catalogPricingActive)
@@ -136,12 +134,12 @@ public static class ModuleRegistration
                 $"Add \"CatalogPricing\" to Architecture:ServerRoles:{rawModuleName}:Services, or run monolith.");
         }
 
-        if (financeActive && !facilityOperationsActive)
+        if (financeActive && !venueActive)
         {
             throw new InvalidOperationException(
-                "FATAL: Finance module is active but FacilityOperations is not. " +
-                "FinanceOperationalScopeGuard requires FacilityOperations' IFacilityResourceProfileReader. " +
-                $"Add \"FacilityOperations\" to Architecture:ServerRoles:{rawModuleName}:Services, or run monolith.");
+                "FATAL: Finance module is active but Venue is not. " +
+                "FinanceOperationalScopeGuard requires Venue's IFacilityResourceProfileReader. " +
+                $"Add \"Venue\" to Architecture:ServerRoles:{rawModuleName}:Services, or run monolith.");
         }
 
         if (isMonolith || moduleName.Equals("Identity", StringComparison.OrdinalIgnoreCase))
@@ -229,16 +227,10 @@ public static class ModuleRegistration
             builder.Services.AddAnalyticsModule(builder.Configuration);
         }
 
-        if (isMonolith || moduleName.Equals("FacilityOperations", StringComparison.OrdinalIgnoreCase))
+        if (isMonolith || moduleName.Equals("Venue", StringComparison.OrdinalIgnoreCase))
         {
-            mediatorAssemblies.Add(typeof(FacilityOperations.Application.DependencyInjection));
-            builder.Services.AddFacilityOperationsModule(builder.Configuration);
-        }
-
-        if (isMonolith || moduleName.Equals("ResourceSchedulingBooking", StringComparison.OrdinalIgnoreCase))
-        {
-            mediatorAssemblies.Add(typeof(ResourceSchedulingBooking.Application.DependencyInjection));
-            builder.Services.AddResourceSchedulingBookingModule(builder.Configuration);
+            mediatorAssemblies.Add(typeof(Venue.Application.DependencyInjection));
+            builder.Services.AddVenueModule(builder.Configuration);
         }
 
         if (isMonolith || moduleName.Equals("CatalogPricing", StringComparison.OrdinalIgnoreCase))
@@ -307,27 +299,24 @@ public class DynamicModuleName
                 // (the File/Image owner-pair fence).
                 _activeServices.Add("Media");
             }
-            else if (rawName.Equals("ResourceSchedulingBooking", StringComparison.OrdinalIgnoreCase))
+            else if (rawName.Equals("Venue", StringComparison.OrdinalIgnoreCase))
             {
                 // CreateBookingDraftCommandHandler requires PartyKernel's IPartyReader.
                 _activeServices.Add("PartyKernel");
-            }
-            else if (rawName.Equals("FacilityOperations", StringComparison.OrdinalIgnoreCase))
-            {
                 // CreateVenueProfileCommandHandler requires OrganizationCore's ISiteReader.
                 _activeServices.Add("OrganizationCore");
             }
             else if (rawName.Equals("CatalogPricing", StringComparison.OrdinalIgnoreCase))
             {
-                // CatalogPricingOperationalScopeGuard requires FacilityOperations' IFacilityResourceProfileReader.
-                _activeServices.Add("FacilityOperations");
+                // CatalogPricingOperationalScopeGuard requires Venue's IFacilityResourceProfileReader.
+                _activeServices.Add("Venue");
             }
             else if (rawName.Equals("Finance", StringComparison.OrdinalIgnoreCase))
             {
                 // MaterializeReservationReceivableHandler requires CatalogPricing's IPriceSnapshotFinanceReader.
                 _activeServices.Add("CatalogPricing");
-                // FinanceOperationalScopeGuard requires FacilityOperations' IFacilityResourceProfileReader.
-                _activeServices.Add("FacilityOperations");
+                // FinanceOperationalScopeGuard requires Venue's IFacilityResourceProfileReader.
+                _activeServices.Add("Venue");
             }
         }
     }

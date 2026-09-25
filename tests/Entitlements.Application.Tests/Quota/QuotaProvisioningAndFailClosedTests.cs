@@ -1,8 +1,8 @@
-﻿using System.Data.Common;
+using System.Data.Common;
 using Core.Application.Abstractions;
 using Entitlements.Domain.Interfaces;
 using Entitlements.Infrastructure.Services;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;

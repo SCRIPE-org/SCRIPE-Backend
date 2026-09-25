@@ -1,6 +1,6 @@
 using Core.Application.Abstractions;
 using Entitlements.Infrastructure.Services;
-using FluentAssertions;
+using AwesomeAssertions;
 
 namespace Entitlements.Application.Tests.Quota;
 

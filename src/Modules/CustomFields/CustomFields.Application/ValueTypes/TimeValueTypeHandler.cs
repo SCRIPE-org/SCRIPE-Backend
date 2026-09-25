@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Core.Application.Common;
 using Core.Application.Localization;
 using CustomFields.Domain.Entities;
@@ -17,7 +17,7 @@ namespace CustomFields.Application.ValueTypes;
 /// STORAGE (R3): canonical zero-padded <c>HH:mm:ss</c> text in
 /// <c>ValueText</c>. Explicitly NOT <c>TimeOnly</c> -- <c>TimeOnly</c> is
 /// already shipped in
-/// <c>FacilityOperations.Domain.Entities.OperatingPolicy.OpensAt</c>/
+/// <c>Venue.Domain.Entities.OperatingPolicy.OpensAt</c>/
 /// <c>ClosesAt</c> and already maps to <c>NVARCHAR2(48)</c> -- a LEXICAL
 /// STRING -- on Oracle (confirmed real DDL,
 /// Oracle/20260727190110_AddFacilityOperationsEntities.cs:83-84), because

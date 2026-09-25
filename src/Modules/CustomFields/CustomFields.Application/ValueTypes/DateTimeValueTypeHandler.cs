@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.Json;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -191,7 +191,7 @@ public sealed class DateTimeValueTypeHandler : IValueTypeHandler
     /// call-and-propagate shape as the one other in-repo caller that does
     /// this without rewrapping the error,
     /// FacilityResourceProfileValidation.BuildOperatingPolicy
-    /// (FacilityOperations.Application) -- including that helper's own
+    /// (Venue.Application) -- including that helper's own
     /// English-only validation text (TimeZoneContext does not route its
     /// error messages through ILocalizer). See this task's report for that
     /// as a stated, known limitation rather than a regression introduced

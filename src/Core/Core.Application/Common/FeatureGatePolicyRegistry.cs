@@ -92,7 +92,8 @@ public static class FeatureGatePolicyRegistry
         "RejectQrSessionCommand",
         "RemovePasskeyCommand",
         "RenamePasskeyCommand",
-        "ResendAccountSetupEmailCommand"
+        "ResendAccountSetupEmailCommand",
+        "GetSetupAccountCustomFieldsQuery"
     };
 
     // Category D: Provider Webhook / Internal / Subcommands / Queries (Safe & Non-billable)
@@ -338,7 +339,17 @@ public static class FeatureGatePolicyRegistry
         "DeleteRecommendationRuleCommand",
         "BulkUpdateLeadStatusCommand",
         "ApplyDashboardPresetCommand",
-        "DeleteDashboardPresetCommand"
+        "DeleteDashboardPresetCommand",
+
+        // Platform Key Management & Cryptography Administration
+        "InitializeTenantEncryptionKeyCommand",
+        "RotateTenantEncryptionKeyCommand",
+        "RevokeTenantEncryptionKeyCommand",
+        "StartTenantRewrapMigrationCommand",
+        "CancelTenantRewrapMigrationCommand",
+        "StartClusterRewrapMigrationCommand",
+        "GrantOperationalScopeCommand",
+        "RevokeOperationalScopeCommand"
     };
 
     // Category B: Handled at write boundary inside the handler (Numeric capacity features)

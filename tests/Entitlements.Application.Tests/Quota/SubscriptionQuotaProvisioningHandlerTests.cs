@@ -3,7 +3,7 @@ using Core.Application.Events;
 using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.EventHandlers;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;

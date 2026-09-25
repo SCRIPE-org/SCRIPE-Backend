@@ -1,0 +1,12 @@
+﻿namespace Venue.Application.DTOs;
+
+/// <summary>Facility detail response DTO.</summary>
+public sealed record FacilityResponse(
+    string Id,
+    string VenueProfileId,
+    string Code,
+    string Name,
+    string? Description,
+    DateTime CreatedAt,
+    DateTime? ModifiedAt
+);
