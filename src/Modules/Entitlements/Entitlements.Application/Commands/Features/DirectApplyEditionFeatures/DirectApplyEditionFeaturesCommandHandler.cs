@@ -84,7 +84,13 @@ public sealed class DirectApplyEditionFeaturesCommandHandler
 
         // GAP-E1 FIX: If any requested features are not yet assigned to this edition,
         // load active catalog features and instantiate new EditionFeature records.
-        var missingNames = request.FeatureValues.Keys.Except(nameToFeature.Keys).ToList();
+        var allTargetNames = request.FeatureValues.Keys
+            .Union(request.DisplayLabelOverrides?.Keys ?? Enumerable.Empty<string>())
+            .Union(request.HighlightOverrides?.Keys ?? Enumerable.Empty<string>())
+            .Distinct()
+            .ToList();
+
+        var missingNames = allTargetNames.Except(nameToFeature.Keys).ToList();
         if (missingNames.Count > 0)
         {
             var activeFeatures = await _featureRepo.GetAllActiveAsync(ct);
@@ -100,7 +106,7 @@ public sealed class DirectApplyEditionFeaturesCommandHandler
                         EditionId = edition.Id,
                         FeatureId = featureDef.Id,
                         Feature = featureDef,
-                        Value = request.FeatureValues[name],
+                        Value = request.FeatureValues.TryGetValue(name, out var val) ? val : featureDef.DefaultValue,
                         IsActive = true
                     };
                     edition.Features.Add(newEf);

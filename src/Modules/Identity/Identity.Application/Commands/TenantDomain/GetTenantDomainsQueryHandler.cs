@@ -78,7 +78,9 @@ public sealed class GetTenantDomainsQueryHandler
             d.IsVerified,
             d.VerificationToken,
             d.VerifiedAt,
-            d.CreatedAt
+            d.CreatedAt,
+            d.RedirectTo,
+            d.RedirectStatusCode
         )).ToList().AsReadOnly();
 
         return new TenantDomainsListResponse(domainResponses, _tenancySettings.CnameTarget, _tenancySettings.VerificationPrefix);

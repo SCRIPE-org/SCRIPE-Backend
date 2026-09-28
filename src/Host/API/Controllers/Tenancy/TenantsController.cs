@@ -74,10 +74,29 @@ public class TenantsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> AddTenantDomain(string id, [FromBody] AddTenantDomainRequest request)
     {
-        var result = await _mediator.Send(new AddTenantDomainCommand(id, request.Domain));
+        var result = await _mediator.Send(new AddTenantDomainCommand(
+            id, request.Domain, request.RedirectTo, request.RedirectStatusCode));
         return result.IsSuccess
             ? CreatedAtAction(nameof(GetTenantDomains), new { id }, result.Value)
             : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
+    /// Update custom domain settings (e.g. redirect target and HTTP status code).
+    /// </summary>
+    [HttpPut("{id}/domains/{domainId}")]
+    [PermissionRequired("tenants.update")]
+    [ProducesResponseType(typeof(TenantDomainResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> UpdateTenantDomain(
+        string id,
+        string domainId,
+        [FromBody] UpdateTenantDomainRequest request)
+    {
+        var result = await _mediator.Send(new UpdateTenantDomainCommand(
+            id, domainId, request.RedirectTo, request.RedirectStatusCode));
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>

@@ -107,7 +107,9 @@ public sealed class EntitlementsConventionProfile : ConventionMappingProfile
             .ForMember(d => d.DisplayNameAr, m => m.MapFrom(s => s.Feature.DisplayNameAr))
             .ForMember(d => d.DisplayLabelEn, m => m.MapFrom(s => s.DisplayLabelEn))
             .ForMember(d => d.DisplayLabelAr, m => m.MapFrom(s => s.DisplayLabelAr))
-            .ForMember(d => d.IsMarketingOnly, m => m.MapFrom(s => s.Feature.IsMarketingOnly));
+            .ForMember(d => d.IsMarketingOnly, m => m.MapFrom(s => s.Feature.IsMarketingOnly))
+            .ForMember(d => d.IsHighlight, m => m.MapFrom(s => s.IsHighlight))
+            .ForMember(d => d.HighlightOrder, m => m.MapFrom(s => s.HighlightOrder));
 
         // ── EditionCategory → EditionCategoryResponse ──────────────────────────
         CreateMap<EditionCategory, EditionCategoryResponse>()

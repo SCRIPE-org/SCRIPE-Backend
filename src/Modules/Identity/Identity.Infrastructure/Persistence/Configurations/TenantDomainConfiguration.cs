@@ -16,6 +16,8 @@ public class TenantDomainConfiguration : IEntityTypeConfiguration<TenantDomain>
         builder.Property(d => d.Domain).IsRequired().HasMaxLength(253);
         builder.Property(d => d.Type).IsRequired().HasMaxLength(10);
         builder.Property(d => d.VerificationToken).HasMaxLength(200);
+        builder.Property(d => d.RedirectTo).HasMaxLength(253);
+        builder.Property(d => d.RedirectStatusCode);
 
         // Globally unique domain
         builder.HasIndex(d => d.Domain).IsUnique();

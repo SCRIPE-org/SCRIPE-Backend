@@ -8,10 +8,10 @@ namespace OrganizationCore.Application.Commands;
 /// Create a new site
 /// </summary>
 public sealed record CreateSiteCommand(
-string Name,
-string BranchId,
-string? Address,
-string? TimeZone
+    string Name,
+    string? BranchId = null,
+    string? Address = null,
+    string? TimeZone = null
 ) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
     public string RequiredFeatureName => "OrganizationCore.Enabled";
@@ -24,9 +24,9 @@ string? TimeZone
 public sealed record UpdateSiteCommand(
     string Id,
     string Name,
-    string BranchId,
-    string? Address,
-    string? TimeZone
+    string? BranchId = null,
+    string? Address = null,
+    string? TimeZone = null
 ) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
 {
     /// <summary>

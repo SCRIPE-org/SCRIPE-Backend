@@ -3411,6 +3411,15 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(500)")
                         .HasColumnName("Notes");
 
+                    b.Property<int?>("RedirectStatusCode")
+                        .HasColumnType("int")
+                        .HasColumnName("RedirectStatusCode");
+
+                    b.Property<string>("RedirectTo")
+                        .HasMaxLength(253)
+                        .HasColumnType("nvarchar(253)")
+                        .HasColumnName("RedirectTo");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("TenantId");

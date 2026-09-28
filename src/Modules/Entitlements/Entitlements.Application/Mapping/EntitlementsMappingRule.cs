@@ -117,7 +117,9 @@ public sealed class EntitlementsMappingRule : IDeclaredObjectMappingRule
             src.Feature.DisplayNameAr,
             src.DisplayLabelEn,
             src.DisplayLabelAr,
-            src.Feature.IsMarketingOnly);
+            src.Feature.IsMarketingOnly,
+            src.IsHighlight,
+            src.HighlightOrder);
 
     private EditionResponse ToEdition(Edition src, IMapper mapper) =>
         new(

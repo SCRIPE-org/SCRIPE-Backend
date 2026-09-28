@@ -3411,6 +3411,15 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("NOTES");
 
+                    b.Property<int?>("RedirectStatusCode")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("REDIRECT_STATUS_CODE");
+
+                    b.Property<string>("RedirectTo")
+                        .HasMaxLength(253)
+                        .HasColumnType("VARCHAR2(253)")
+                        .HasColumnName("REDIRECT_TO");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("TENANT_ID");

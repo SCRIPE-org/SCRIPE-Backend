@@ -363,6 +363,7 @@
     "onlyVerifiedPrimary": "Only verified domains can be set as primary",
     "tenantSuspended": "This tenant's subscription has been suspended",
     "tenantDeleted": "This tenant has been deleted",
+    "platformDomainNotAllowed": "Cannot register the platform domain or platform subdomains as a custom domain",
     "noDomainsConfigured": "No domains configured for this tenant"
   },
   "stripeConnect": {

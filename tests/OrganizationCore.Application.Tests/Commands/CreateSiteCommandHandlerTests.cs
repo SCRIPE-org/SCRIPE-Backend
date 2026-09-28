@@ -16,6 +16,8 @@ public sealed class CreateSiteCommandHandlerTests
 {
     private readonly ISiteRepository _repository = Substitute.For<ISiteRepository>();
     private readonly IBranchRepository _branchRepository = Substitute.For<IBranchRepository>();
+    private readonly IBusinessUnitRepository _businessUnitRepository = Substitute.For<IBusinessUnitRepository>();
+    private readonly ILegalEntityRepository _legalEntityRepository = Substitute.For<ILegalEntityRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IOrganizationCoreUnitOfWork _unitOfWork = Substitute.For<IOrganizationCoreUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
@@ -24,7 +26,15 @@ public sealed class CreateSiteCommandHandlerTests
 
     public CreateSiteCommandHandlerTests()
     {
-        _handler = new CreateSiteCommandHandler(_repository, _branchRepository, _idEncryption, _unitOfWork, _l, _currentUser);
+        _handler = new CreateSiteCommandHandler(
+            _repository,
+            _branchRepository,
+            _businessUnitRepository,
+            _legalEntityRepository,
+            _idEncryption,
+            _unitOfWork,
+            _l,
+            _currentUser);
     }
 
     [Fact]
@@ -36,7 +46,7 @@ public sealed class CreateSiteCommandHandlerTests
 
         var branchId = Guid.NewGuid();
         var command = new CreateSiteCommand("Test Site", "encrypted-branch-id", "123 Main St", "America/New_York");
-        _idEncryption.TryDecrypt(command.BranchId).Returns(branchId);
+        _idEncryption.TryDecrypt(command.BranchId!).Returns(branchId);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
         _branchRepository.GetByIdAsync(branchId, Arg.Any<CancellationToken>())
             .Returns(new OrganizationCore.Domain.Entities.Branch { Id = branchId });
@@ -65,7 +75,7 @@ public sealed class CreateSiteCommandHandlerTests
         // Arrange
         _currentUser.TenantId.Returns(Guid.NewGuid());
         var command = new CreateSiteCommand("Test Site", "not-a-valid-id", "123 Main St", "America/New_York");
-        _idEncryption.TryDecrypt(command.BranchId).Returns((Guid?)null);
+        _idEncryption.TryDecrypt(command.BranchId!).Returns((Guid?)null);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -90,7 +100,7 @@ public sealed class CreateSiteCommandHandlerTests
 
         var branchId = Guid.NewGuid();
         var command = new CreateSiteCommand("Test Site", "encrypted-branch-id", "123 Main St", "America/New_York");
-        _idEncryption.TryDecrypt(command.BranchId).Returns(branchId);
+        _idEncryption.TryDecrypt(command.BranchId!).Returns(branchId);
         _branchRepository.GetByIdAsync(branchId, Arg.Any<CancellationToken>())
             .Returns((OrganizationCore.Domain.Entities.Branch?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");

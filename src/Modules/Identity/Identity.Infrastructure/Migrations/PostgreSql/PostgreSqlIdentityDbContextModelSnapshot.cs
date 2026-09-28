@@ -3406,6 +3406,15 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(500)")
                         .HasColumnName("notes");
 
+                    b.Property<int?>("RedirectStatusCode")
+                        .HasColumnType("integer")
+                        .HasColumnName("redirect_status_code");
+
+                    b.Property<string>("RedirectTo")
+                        .HasMaxLength(253)
+                        .HasColumnType("character varying(253)")
+                        .HasColumnName("redirect_to");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");

@@ -79,7 +79,9 @@ public sealed class VerifyTenantDomainCommandHandler
             domain.IsVerified,
             domain.VerificationToken,
             domain.VerifiedAt,
-            domain.CreatedAt
+            domain.CreatedAt,
+            domain.RedirectTo,
+            domain.RedirectStatusCode
         );
     }
 }

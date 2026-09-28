@@ -363,6 +363,7 @@
     "onlyVerifiedPrimary": "فقط النطاقات المُتحقق منها يمكن تعيينها كنطاق رئيسي",
     "tenantSuspended": "تم تعليق اشتراك هذا المستأجر",
     "tenantDeleted": "تم حذف هذا المستأجر",
+    "platformDomainNotAllowed": "لا يمكن تسجيل نطاق المنصة أو نطاقاتها الفرعية كنطاق مخصص",
     "noDomainsConfigured": "لا توجد نطاقات مُكوّنة لهذا المستأجر"
   },
   "stripeConnect": {
