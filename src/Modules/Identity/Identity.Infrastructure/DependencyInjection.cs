@@ -229,6 +229,9 @@ public static class DependencyInjection
         // Register OIDC Client service for SSO (Unified Identity System)
         services.AddHttpClient<IOidcClientService, OidcClientService>();
 
+        // Register DNS Verification service for custom tenant domains
+        services.AddHttpClient<IDnsVerificationService, DnsVerificationService>();
+
         // Register SAML Client service
         services.AddScoped<ISamlClientService, SamlClientService>();
 

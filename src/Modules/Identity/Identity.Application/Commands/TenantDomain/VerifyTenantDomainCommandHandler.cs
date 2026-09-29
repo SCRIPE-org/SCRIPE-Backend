@@ -26,18 +26,24 @@ public sealed class VerifyTenantDomainCommandHandler
     private readonly ITenantDomainRepository _domainRepo;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IDnsVerificationService _dnsVerifier;
     private readonly ILocalizer _l;
+    private readonly TenancySettings _tenancySettings;
 
     public VerifyTenantDomainCommandHandler(
         ITenantDomainRepository domainRepo,
         IIdentityUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption,
-        ILocalizer l)
+        IDnsVerificationService dnsVerifier,
+        ILocalizer l,
+        IOptions<TenancySettings> tenancySettings)
     {
         _domainRepo = domainRepo;
         _unitOfWork = unitOfWork;
         _idEncryption = idEncryption;
+        _dnsVerifier = dnsVerifier;
         _l = l;
+        _tenancySettings = tenancySettings.Value;
     }
 
     public async Task<Result<TenantDomainResponse>> Handle(
@@ -58,17 +64,20 @@ public sealed class VerifyTenantDomainCommandHandler
         // Already verified — return current state (idempotent)
         if (!domain.IsVerified)
         {
-            // NOTE: For MVP, we mark as verified when the verify endpoint is called.
-            // Production-grade DNS verification requires DnsClient.NET NuGet package:
-            //   Inject IOptions<TenancySettings> and use _tenancySettings.VerificationPrefix:
-            //   var expectedHost = $"{_tenancySettings.VerificationPrefix}.{domain.Domain}";
-            //   var result = await lookup.QueryAsync(expectedHost, QueryType.TXT, ct);
-            //   var verified = result.Answers.TxtRecords()
-            //       .Any(r => r.Text.Contains(domain.VerificationToken));
-            domain.IsVerified = true;
-            domain.VerifiedAt = DateTime.UtcNow;
-            _domainRepo.Update(domain);
-            await _unitOfWork.SaveChangesAsync(ct); // Persist verification to DB
+            var verificationResult = await _dnsVerifier.VerifyDomainAsync(
+                domain.Domain,
+                domain.VerificationToken ?? string.Empty,
+                _tenancySettings.VerificationPrefix,
+                _tenancySettings.CnameTarget,
+                ct);
+
+            if (verificationResult.IsVerified)
+            {
+                domain.IsVerified = true;
+                domain.VerifiedAt = DateTime.UtcNow;
+                _domainRepo.Update(domain);
+                await _unitOfWork.SaveChangesAsync(ct);
+            }
         }
 
         return new TenantDomainResponse(
