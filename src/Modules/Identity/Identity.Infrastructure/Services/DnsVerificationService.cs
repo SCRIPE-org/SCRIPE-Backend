@@ -86,6 +86,9 @@ public sealed class DnsVerificationService : IDnsVerificationService
     private async Task<(bool Matched, string? Value)> QueryTxtRecordAsync(
         string host, string expectedToken, CancellationToken ct)
     {
+        if (string.IsNullOrWhiteSpace(expectedToken))
+            return (false, null);
+
         // DNS Type 16 = TXT
         var response = await QueryDohAsync(host, "TXT", ct);
         if (response?.Answer is not null && response.Answer.Count > 0)
@@ -95,7 +98,7 @@ public sealed class DnsVerificationService : IDnsVerificationService
                 if (record.Type == 16 && !string.IsNullOrWhiteSpace(record.Data))
                 {
                     var cleanData = record.Data.Trim('"', ' ', '\\');
-                    if (cleanData.Contains(expectedToken, StringComparison.OrdinalIgnoreCase))
+                    if (cleanData.Contains(expectedToken.Trim(), StringComparison.OrdinalIgnoreCase))
                     {
                         return (true, cleanData);
                     }
@@ -112,6 +115,9 @@ public sealed class DnsVerificationService : IDnsVerificationService
     private async Task<(bool Matched, string? Value)> QueryCnameRecordAsync(
         string host, string expectedTarget, CancellationToken ct)
     {
+        if (string.IsNullOrWhiteSpace(expectedTarget))
+            return (false, null);
+
         // DNS Type 5 = CNAME
         var response = await QueryDohAsync(host, "CNAME", ct);
         if (response?.Answer is not null && response.Answer.Count > 0)
