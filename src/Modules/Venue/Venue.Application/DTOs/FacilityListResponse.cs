@@ -1,4 +1,4 @@
-﻿namespace Venue.Application.DTOs;
+namespace Venue.Application.DTOs;
 
 /// <summary>Facility list response DTO (used in paginated lists).</summary>
 public sealed record FacilityListResponse(
@@ -7,5 +7,7 @@ public sealed record FacilityListResponse(
     string Code,
     string Name,
     string? Description,
-    DateTime CreatedAt
+    DateTime CreatedAt,
+    string? VenueProfileName = null
 );
+

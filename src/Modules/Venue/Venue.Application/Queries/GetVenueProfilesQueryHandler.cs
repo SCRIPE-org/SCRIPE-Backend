@@ -1,4 +1,4 @@
-﻿using Core.Application.Common;
+using Core.Application.Common;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -17,15 +17,21 @@ public sealed class GetVenueProfilesQueryHandler
     private readonly IVenueProfileRepository _repository;
     private readonly IMapper _mapper;
     private readonly FacilityOperationalScopeGuard _scopeGuard;
+    private readonly ISiteReader _siteReader;
+    private readonly ICurrentUser _currentUser;
 
     public GetVenueProfilesQueryHandler(
         IVenueProfileRepository repository,
         IMapper mapper,
-        FacilityOperationalScopeGuard scopeGuard)
+        FacilityOperationalScopeGuard scopeGuard,
+        ISiteReader siteReader,
+        ICurrentUser currentUser)
     {
         _repository = repository;
         _mapper = mapper;
         _scopeGuard = scopeGuard;
+        _siteReader = siteReader;
+        _currentUser = currentUser;
     }
 
     public async Task<Result<PagedResult<VenueProfileListResponse>>> Handle(
@@ -47,8 +53,33 @@ public sealed class GetVenueProfilesQueryHandler
 
         var visible = authorized.Count == items.Count ? items : authorized;
         var dtos = _mapper.Map<List<VenueProfileListResponse>>(visible);
+
+        var distinctSitePairs = visible
+            .Select(v => (TenantId: v.TenantId ?? _currentUser.TenantId ?? Guid.Empty, v.SiteId))
+            .Where(x => x.TenantId != Guid.Empty && x.SiteId != Guid.Empty)
+            .Distinct()
+            .ToList();
+
+        var siteNames = new Dictionary<Guid, string>();
+        foreach (var (tenantId, siteId) in distinctSitePairs)
+        {
+            var siteResult = await _siteReader.GetByIdAsync(tenantId, siteId, ct);
+            if (siteResult.IsSuccess && !string.IsNullOrWhiteSpace(siteResult.Value.Name))
+            {
+                siteNames[siteId] = siteResult.Value.Name;
+            }
+        }
+
+        var enrichedDtos = dtos.Select((dto, idx) =>
+        {
+            var entity = visible[idx];
+            return siteNames.TryGetValue(entity.SiteId, out var sName)
+                ? dto with { SiteName = sName }
+                : dto;
+        }).ToList();
+
         return new PagedResult<VenueProfileListResponse>(
-            dtos,
+            enrichedDtos,
             authorized.Count == items.Count ? totalCount : authorized.Count,
             request.Page,
             request.PageSize);

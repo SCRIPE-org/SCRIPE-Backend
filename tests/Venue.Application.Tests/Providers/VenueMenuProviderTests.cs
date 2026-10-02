@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using Core.Application.Abstractions.Seeding;
 using Venue.Infrastructure.Providers;
 
 namespace Venue.Application.Tests.Providers;
@@ -26,13 +27,13 @@ public sealed class VenueMenuProviderTests
     {
         var items = _sut.GetMenuItems();
 
-        // Root dashboard
-        items.Should().Contain(i => i.Route == "/venue" && i.Slug == "venue-dashboard");
-
         // Groups exist
-        items.Should().Contain(i => i.Slug == "venue-group-schedule");
+        items.Should().Contain(i => i.Slug == "venue-group-operations");
         items.Should().Contain(i => i.Slug == "venue-group-facilities");
         items.Should().Contain(i => i.Slug == "venue-group-commercial");
         items.Should().Contain(i => i.Slug == "venue-group-settings");
+
+        var allChildren = items.SelectMany(i => i.Children ?? Array.Empty<MenuItemDefinition>()).ToList();
+        allChildren.Should().Contain(i => i.Route == "/venue" && i.Slug == "venue-dashboard");
     }
 }
