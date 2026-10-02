@@ -112,8 +112,12 @@ public sealed class AddTenantDomainCommandHandler
             }
         }
 
-        // Uniqueness check
+        // Uniqueness and soft-delete existence check
         if (await _domainRepo.DomainExistsAsync(domain, ct: ct))
+            return Error.Conflict(ErrorCodes.AlreadyExists, _l["domain.alreadyInUse", new { domain }]);
+
+        var existingDomain = await _domainRepo.GetAnyByDomainAsync(domain, ct: ct);
+        if (existingDomain != null && !existingDomain.IsDeleted)
             return Error.Conflict(ErrorCodes.AlreadyExists, _l["domain.alreadyInUse", new { domain }]);
 
         // Redirect validation and normalization
@@ -168,34 +172,70 @@ public sealed class AddTenantDomainCommandHandler
         var tokenBytes = RandomNumberGenerator.GetBytes(16);
         var verificationToken = $"{_tenancySettings.TokenPrefix}{Convert.ToBase64String(tokenBytes).TrimEnd('=')}";
 
-        var tenantDomain = new Identity.Domain.Entities.TenantDomain
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId,
-            Domain = domain,
-            Type = "custom",
-            IsPrimary = false,
-            IsVerified = false,
-            VerificationToken = verificationToken,
-            CreatedBy = _currentUser.Id != Guid.Empty ? _currentUser.Id : null,
-            RedirectTo = normalizedRedirectTo,
-            RedirectStatusCode = redirectStatusCode
-        };
+        Identity.Domain.Entities.TenantDomain targetDomain;
 
-        await _domainRepo.AddAsync(tenantDomain, ct);
-        await _unitOfWork.SaveChangesAsync(ct); // Persist to DB — audit interceptor sets CreatedAt
+        if (existingDomain != null && existingDomain.IsDeleted)
+        {
+            // Resurrect / reclaim soft-deleted domain (same tenant re-adding or reclaimed per GAP-M6)
+            existingDomain.TenantId = tenantId;
+            existingDomain.Domain = domain;
+            existingDomain.Type = "custom";
+            existingDomain.IsPrimary = false;
+            existingDomain.IsVerified = false;
+            existingDomain.VerifiedAt = null;
+            existingDomain.VerificationToken = verificationToken;
+            existingDomain.CreatedBy = _currentUser.Id != Guid.Empty ? _currentUser.Id : null;
+            existingDomain.CreatedAt = DateTime.UtcNow;
+            existingDomain.ModifiedBy = null;
+            existingDomain.ModifiedAt = null;
+            existingDomain.IsDeleted = false;
+            existingDomain.DeletedAt = null;
+            existingDomain.DeletedBy = null;
+            existingDomain.RedirectTo = normalizedRedirectTo;
+            existingDomain.RedirectStatusCode = redirectStatusCode;
+
+            _domainRepo.Update(existingDomain);
+            targetDomain = existingDomain;
+        }
+        else
+        {
+            targetDomain = new Identity.Domain.Entities.TenantDomain
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                Domain = domain,
+                Type = "custom",
+                IsPrimary = false,
+                IsVerified = false,
+                VerificationToken = verificationToken,
+                CreatedBy = _currentUser.Id != Guid.Empty ? _currentUser.Id : null,
+                RedirectTo = normalizedRedirectTo,
+                RedirectStatusCode = redirectStatusCode
+            };
+
+            await _domainRepo.AddAsync(targetDomain, ct);
+        }
+
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(ct); // Persist changes to DB
+        }
+        catch (Microsoft.EntityFrameworkCore.DbUpdateException)
+        {
+            return Error.Conflict(ErrorCodes.AlreadyExists, _l["domain.alreadyInUse", new { domain }]);
+        }
 
         return new TenantDomainResponse(
-            _idEncryption.Encrypt(tenantDomain.Id),
-            tenantDomain.Domain,
-            tenantDomain.Type,
-            tenantDomain.IsPrimary,
-            tenantDomain.IsVerified,
-            tenantDomain.VerificationToken,
-            tenantDomain.VerifiedAt,
-            tenantDomain.CreatedAt,
-            tenantDomain.RedirectTo,
-            tenantDomain.RedirectStatusCode
+            _idEncryption.Encrypt(targetDomain.Id),
+            targetDomain.Domain,
+            targetDomain.Type,
+            targetDomain.IsPrimary,
+            targetDomain.IsVerified,
+            targetDomain.VerificationToken,
+            targetDomain.VerifiedAt,
+            targetDomain.CreatedAt,
+            targetDomain.RedirectTo,
+            targetDomain.RedirectStatusCode
         );
     }
 }

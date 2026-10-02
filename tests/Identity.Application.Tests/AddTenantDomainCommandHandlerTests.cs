@@ -237,4 +237,36 @@ public sealed class AddTenantDomainCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
     }
+
+    [Fact]
+    public async Task Handle_ShouldResurrectSoftDeletedDomain()
+    {
+        var softDeleted = new TenantDomain
+        {
+            Id = Guid.NewGuid(),
+            Domain = "reclaim.com",
+            TenantId = _tenantId,
+            IsDeleted = true,
+            DeletedAt = DateTime.UtcNow.AddDays(-5),
+            IsVerified = true
+        };
+
+        _domainRepo.DomainExistsAsync("reclaim.com", ct: Arg.Any<CancellationToken>())
+            .Returns(false);
+        _domainRepo.GetAnyByDomainAsync("reclaim.com", Arg.Any<CancellationToken>())
+            .Returns(softDeleted);
+
+        var result = await _handler.Handle(
+            new AddTenantDomainCommand("encrypted-tenant-id", "reclaim.com"),
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Domain.Should().Be("reclaim.com");
+        result.Value.IsVerified.Should().BeFalse();
+        softDeleted.IsDeleted.Should().BeFalse();
+        softDeleted.DeletedAt.Should().BeNull();
+        softDeleted.IsVerified.Should().BeFalse();
+        _domainRepo.Received(1).Update(softDeleted);
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
 }

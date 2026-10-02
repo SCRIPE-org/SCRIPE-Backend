@@ -105,7 +105,7 @@ public sealed class VerifyTenantDomainCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_DomainAlreadyVerified_ReturnsVerifiedWithoutDnsCheck()
+    public async Task Handle_DomainAlreadyVerified_DnsSuccess_MaintainsVerifiedState()
     {
         // Arrange
         var domain = new TenantDomain
@@ -113,11 +113,20 @@ public sealed class VerifyTenantDomainCommandHandlerTests
             Id = _domainId,
             TenantId = _tenantId,
             Domain = "acme.com",
+            VerificationToken = "scr_12345",
             IsVerified = true,
             VerifiedAt = DateTime.UtcNow.AddDays(-1)
         };
         _domainRepo.GetByIdAsync(_domainId, ct: Arg.Any<CancellationToken>())
             .Returns(domain);
+        _dnsVerifier.VerifyDomainAsync(
+            domain.Domain,
+            domain.VerificationToken,
+            _settings.VerificationPrefix,
+            _settings.CnameTarget,
+            Arg.Any<CancellationToken>())
+            .Returns(new DnsVerificationResult(true, true, false, "scr_12345", null));
+
         var command = new VerifyTenantDomainCommand("encrypted-tenant-id", "encrypted-domain-id");
 
         // Act
@@ -126,9 +135,45 @@ public sealed class VerifyTenantDomainCommandHandlerTests
         // Assert
         result.IsSuccess.Should().BeTrue();
         result.Value.IsVerified.Should().BeTrue();
-        await _dnsVerifier.DidNotReceiveWithAnyArgs()
-            .VerifyDomainAsync(default!, default!, default!, default!, default);
-        await _unitOfWork.DidNotReceiveWithAnyArgs().SaveChangesAsync(default);
+        await _dnsVerifier.Received(1)
+            .VerifyDomainAsync(domain.Domain, domain.VerificationToken, _settings.VerificationPrefix, _settings.CnameTarget, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_DomainAlreadyVerified_DnsRecordsRemoved_RevertsToUnverified()
+    {
+        // Arrange
+        var domain = new TenantDomain
+        {
+            Id = _domainId,
+            TenantId = _tenantId,
+            Domain = "acme.com",
+            VerificationToken = "scr_12345",
+            IsVerified = true,
+            VerifiedAt = DateTime.UtcNow.AddDays(-1)
+        };
+        _domainRepo.GetByIdAsync(_domainId, ct: Arg.Any<CancellationToken>())
+            .Returns(domain);
+        _dnsVerifier.VerifyDomainAsync(
+            domain.Domain,
+            domain.VerificationToken,
+            _settings.VerificationPrefix,
+            _settings.CnameTarget,
+            Arg.Any<CancellationToken>())
+            .Returns(new DnsVerificationResult(false, false, false, null, "Record not found"));
+
+        var command = new VerifyTenantDomainCommand("encrypted-tenant-id", "encrypted-domain-id");
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.IsVerified.Should().BeFalse();
+        domain.IsVerified.Should().BeFalse();
+        domain.VerifiedAt.Should().BeNull();
+        _domainRepo.Received(1).Update(domain);
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]

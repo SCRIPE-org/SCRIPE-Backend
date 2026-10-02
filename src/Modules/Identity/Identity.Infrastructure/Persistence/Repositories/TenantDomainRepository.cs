@@ -54,6 +54,16 @@ public class TenantDomainRepository : Repository<TenantDomain, Guid>, ITenantDom
     }
 
     /// <inheritdoc />
+    public async Task<TenantDomain?> GetAnyByDomainAsync(string domain, CancellationToken ct = default)
+    {
+        var normalized = domain.Trim().ToLowerInvariant();
+        return await DbSet
+            .IgnoreQueryFilters()
+            .Where(d => d.Domain.ToLower() == normalized)
+            .FirstOrDefaultAsync(ct);
+    }
+
+    /// <inheritdoc />
     public async Task<int> CountCustomDomainsAsync(Guid tenantId, CancellationToken ct = default)
     {
         return await AsNoTrackingIgnoreFilters()

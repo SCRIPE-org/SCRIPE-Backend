@@ -61,20 +61,31 @@ public sealed class VerifyTenantDomainCommandHandler
         if (domain == null || domain.TenantId != tenantId)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("domain"));
 
-        // Already verified — return current state (idempotent)
-        if (!domain.IsVerified)
-        {
-            var verificationResult = await _dnsVerifier.VerifyDomainAsync(
-                domain.Domain,
-                domain.VerificationToken ?? string.Empty,
-                _tenancySettings.VerificationPrefix,
-                _tenancySettings.CnameTarget,
-                ct);
+        // Always execute live DNS verification via public DoH resolvers
+        var verificationResult = await _dnsVerifier.VerifyDomainAsync(
+            domain.Domain,
+            domain.VerificationToken ?? string.Empty,
+            _tenancySettings.VerificationPrefix,
+            _tenancySettings.CnameTarget,
+            ct);
 
-            if (verificationResult.IsVerified)
+        if (verificationResult.IsVerified)
+        {
+            if (!domain.IsVerified)
             {
                 domain.IsVerified = true;
                 domain.VerifiedAt = DateTime.UtcNow;
+                _domainRepo.Update(domain);
+                await _unitOfWork.SaveChangesAsync(ct);
+            }
+        }
+        else
+        {
+            // DNS records removed or misconfigured — revert verified status (Vercel-grade behavior)
+            if (domain.IsVerified)
+            {
+                domain.IsVerified = false;
+                domain.VerifiedAt = null;
                 _domainRepo.Update(domain);
                 await _unitOfWork.SaveChangesAsync(ct);
             }
