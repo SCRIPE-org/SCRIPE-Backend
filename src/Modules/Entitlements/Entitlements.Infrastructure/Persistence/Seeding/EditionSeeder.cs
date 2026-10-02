@@ -997,6 +997,9 @@ public static class EditionSeeder
             ["Venue.MaxReservationsPerMonth"] = "500",
             ["Venue.MaxActiveHolds"] = "10",
             ["Venue.MaxBookingDaysInAdvance"] = "30",
+            ["CatalogPricing.Enabled"] = "true",
+            ["CatalogPricing.DynamicRules.Enabled"] = "true",
+            ["CatalogPricing.TaxesDiscounts.Enabled"] = "true",
             // Academy and FootballIntelligence are NOT shipped modules (no directory under
             // src/Modules). They stay disabled until those modules exist, so no plan sells
             // what the product cannot deliver. Re-enable together with the module. See VEN-03.
@@ -1313,6 +1316,9 @@ public static class EditionSeeder
             ["Venue.MaxReservationsPerMonth"] = "-1",
             ["Venue.MaxActiveHolds"] = "-1",
             ["Venue.MaxBookingDaysInAdvance"] = "-1",
+            ["CatalogPricing.Enabled"] = "true",
+            ["CatalogPricing.DynamicRules.Enabled"] = "true",
+            ["CatalogPricing.TaxesDiscounts.Enabled"] = "true",
             // Academy and FootballIntelligence are NOT shipped modules (no directory under
             // src/Modules). They stay disabled until those modules exist, so no plan sells
             // what the product cannot deliver. Re-enable together with the module. See VEN-03.
