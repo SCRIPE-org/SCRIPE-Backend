@@ -107,6 +107,12 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
                 .Distinct()
                 .ToList();
 
+            // Product pack expansion: The unified Venue capability pack includes CatalogPricing
+            if (enabledModules.Contains("Venue") && !enabledModules.Contains("CatalogPricing"))
+            {
+                enabledModules.Add("CatalogPricing");
+            }
+
             var result = await _tenantPermissionManager.SyncPermissionsForModulesAsync(
                 @event.TenantId,
                 enabledModules,

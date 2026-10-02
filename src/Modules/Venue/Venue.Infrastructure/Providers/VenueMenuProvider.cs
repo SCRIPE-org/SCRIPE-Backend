@@ -120,7 +120,7 @@ public sealed class VenueMenuProvider : IModuleMenuProvider
                         Route: "/venue/resource-profiles",
                         Icon: "Layers",
                         SortOrder: 4,
-                        Resource: "schedulable-resources"
+                        Resource: "facility-resource-profiles"
                     )
                 }
             ),
@@ -142,7 +142,7 @@ public sealed class VenueMenuProvider : IModuleMenuProvider
                         Route: "/venue/pricing",
                         Icon: "Tag",
                         SortOrder: 1,
-                        Resource: "venue-dashboard"
+                        Resource: "catalog-pricing.view-commercials"
                     ),
                     new(
                         Slug: "venue-receivables",
@@ -151,7 +151,7 @@ public sealed class VenueMenuProvider : IModuleMenuProvider
                         Route: "/venue/money/receivables",
                         Icon: "Receipt",
                         SortOrder: 2,
-                        Resource: "venue-dashboard"
+                        Resource: "finance.receivables"
                     ),
                     new(
                         Slug: "venue-payments",
@@ -160,7 +160,7 @@ public sealed class VenueMenuProvider : IModuleMenuProvider
                         Route: "/venue/money/payments",
                         Icon: "CreditCard",
                         SortOrder: 3,
-                        Resource: "venue-dashboard"
+                        Resource: "finance.payments"
                     )
                 }
             ),
