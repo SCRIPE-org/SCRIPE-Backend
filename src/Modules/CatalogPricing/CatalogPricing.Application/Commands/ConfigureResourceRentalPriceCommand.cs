@@ -22,6 +22,6 @@ public sealed record ConfigureResourceRentalPriceCommand(
     string IdempotencyKey)
     : ICommand<ResourceRentalPriceConfigurationResponse>, IRequireFeature, IInvalidatesCache
 {
-    public string RequiredFeatureName => "Venue.Enabled";
+    public string RequiredFeatureName => "CatalogPricing.Enabled";
     public string[] CachePrefixesToInvalidate => ["CatalogPricing:", "PriceQuotes:"];
 }

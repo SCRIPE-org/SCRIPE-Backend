@@ -15,5 +15,5 @@ public sealed record OverridePriceQuoteCommand(
     string IdempotencyKey)
     : ICommand<PriceQuoteOverrideResponse>, IRequireFeature
 {
-    public string RequiredFeatureName => "Venue.Enabled";
+    public string RequiredFeatureName => "CatalogPricing.Enabled";
 }

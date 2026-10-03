@@ -19,5 +19,5 @@ public sealed record CalculatePriceQuoteCommand(
     string IdempotencyKey)
     : ICommand<PriceQuoteResponse>, IRequireFeature
 {
-    public string RequiredFeatureName => "Venue.Enabled";
+    public string RequiredFeatureName => "CatalogPricing.Enabled";
 }

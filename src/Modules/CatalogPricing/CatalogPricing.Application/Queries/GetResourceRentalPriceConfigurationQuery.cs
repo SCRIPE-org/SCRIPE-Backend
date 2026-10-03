@@ -9,5 +9,5 @@ namespace CatalogPricing.Application.Queries;
 public sealed record GetResourceRentalPriceConfigurationQuery(string SchedulableResourceId)
     : IQuery<Result<ResourceRentalPriceConfigurationDetailResponse>>, IRequireFeature
 {
-    public string RequiredFeatureName => "Venue.Enabled";
+    public string RequiredFeatureName => "CatalogPricing.Enabled";
 }

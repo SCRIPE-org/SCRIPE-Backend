@@ -12,5 +12,5 @@ public sealed record CreateTaxCategoryCommand(
     bool IsInclusive)
     : ICommand<TaxCategoryResponse>, IRequireFeature
 {
-    public string RequiredFeatureName => "Venue.Enabled";
+    public string RequiredFeatureName => "CatalogPricing.Enabled";
 }

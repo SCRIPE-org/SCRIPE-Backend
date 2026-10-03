@@ -521,6 +521,9 @@ public static class EditionSeeder
         values["OrganizationCore.Teams.MaxPerTenant"] = "2";
         values["Finance.Enabled"] = "true";
         values["Finance.OnlineGateways.Enabled"] = "false";
+        values["CatalogPricing.Enabled"] = "true";
+        values["CatalogPricing.DynamicRules.Enabled"] = "false";
+        values["CatalogPricing.TaxesDiscounts.Enabled"] = "false";
 
         var labels = new Dictionary<string, (string En, string Ar)>
         {
@@ -557,6 +560,9 @@ public static class EditionSeeder
         values["OrganizationCore.Teams.MaxPerTenant"] = "10";
         values["Finance.Enabled"] = "true";
         values["Finance.OnlineGateways.Enabled"] = "true";
+        values["CatalogPricing.Enabled"] = "true";
+        values["CatalogPricing.DynamicRules.Enabled"] = "true";
+        values["CatalogPricing.TaxesDiscounts.Enabled"] = "true";
 
         var labels = new Dictionary<string, (string En, string Ar)>
         {
@@ -593,6 +599,9 @@ public static class EditionSeeder
         values["OrganizationCore.Teams.MaxPerTenant"] = "25";
         values["Finance.Enabled"] = "true";
         values["Finance.OnlineGateways.Enabled"] = "true";
+        values["CatalogPricing.Enabled"] = "true";
+        values["CatalogPricing.DynamicRules.Enabled"] = "true";
+        values["CatalogPricing.TaxesDiscounts.Enabled"] = "true";
 
         var labels = new Dictionary<string, (string En, string Ar)>
         {
@@ -629,6 +638,9 @@ public static class EditionSeeder
         values["OrganizationCore.Teams.MaxPerTenant"] = "-1";
         values["Finance.Enabled"] = "true";
         values["Finance.OnlineGateways.Enabled"] = "true";
+        values["CatalogPricing.Enabled"] = "true";
+        values["CatalogPricing.DynamicRules.Enabled"] = "true";
+        values["CatalogPricing.TaxesDiscounts.Enabled"] = "true";
 
         var labels = new Dictionary<string, (string En, string Ar)>
         {
@@ -796,6 +808,11 @@ public static class EditionSeeder
             ["FootballIntelligence.Enabled"] = "false",
             ["FootballIntelligence.MaxEvaluationTemplates"] = "0",
             ["FootballIntelligence.MaxActivePositionTrials"] = "0",
+            ["CatalogPricing.Enabled"] = "false",
+            ["CatalogPricing.DynamicRules.Enabled"] = "false",
+            ["CatalogPricing.TaxesDiscounts.Enabled"] = "false",
+            ["Finance.Enabled"] = "false",
+            ["Finance.OnlineGateways.Enabled"] = "false",
 
             // ── Media (off) ──
             ["Media.Enabled"] = "false",
@@ -1022,6 +1039,8 @@ public static class EditionSeeder
             ["CatalogPricing.Enabled"] = "true",
             ["CatalogPricing.DynamicRules.Enabled"] = "true",
             ["CatalogPricing.TaxesDiscounts.Enabled"] = "true",
+            ["Finance.Enabled"] = "true",
+            ["Finance.OnlineGateways.Enabled"] = "true",
             // Academy and FootballIntelligence are NOT shipped modules (no directory under
             // src/Modules). They stay disabled until those modules exist, so no plan sells
             // what the product cannot deliver. Re-enable together with the module. See VEN-03.
@@ -1341,6 +1360,8 @@ public static class EditionSeeder
             ["CatalogPricing.Enabled"] = "true",
             ["CatalogPricing.DynamicRules.Enabled"] = "true",
             ["CatalogPricing.TaxesDiscounts.Enabled"] = "true",
+            ["Finance.Enabled"] = "true",
+            ["Finance.OnlineGateways.Enabled"] = "true",
             // Academy and FootballIntelligence are NOT shipped modules (no directory under
             // src/Modules). They stay disabled until those modules exist, so no plan sells
             // what the product cannot deliver. Re-enable together with the module. See VEN-03.
@@ -1551,6 +1572,11 @@ public static class EditionSeeder
             ["FootballIntelligence.Enabled"] = "false",
             ["FootballIntelligence.MaxEvaluationTemplates"] = "0",
             ["FootballIntelligence.MaxActivePositionTrials"] = "0",
+            ["CatalogPricing.Enabled"] = "false",
+            ["CatalogPricing.DynamicRules.Enabled"] = "false",
+            ["CatalogPricing.TaxesDiscounts.Enabled"] = "false",
+            ["Finance.Enabled"] = "false",
+            ["Finance.OnlineGateways.Enabled"] = "false",
         };
     }
 
@@ -1729,6 +1755,11 @@ public static class EditionSeeder
             ["FootballIntelligence.Enabled"] = "false",
             ["FootballIntelligence.MaxEvaluationTemplates"] = "0",
             ["FootballIntelligence.MaxActivePositionTrials"] = "0",
+            ["CatalogPricing.Enabled"] = "false",
+            ["CatalogPricing.DynamicRules.Enabled"] = "false",
+            ["CatalogPricing.TaxesDiscounts.Enabled"] = "false",
+            ["Finance.Enabled"] = "false",
+            ["Finance.OnlineGateways.Enabled"] = "false",
         };
     }
 
