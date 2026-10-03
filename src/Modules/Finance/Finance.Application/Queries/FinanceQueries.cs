@@ -11,13 +11,13 @@ public sealed record GetCustomerInvoicesQuery(
     string? ReservationId = null,
     string? PayerPartyId = null) : IQuery<Result<PagedResult<CustomerInvoiceListResponse>>>, IRequireFeature
 {
-    public string RequiredFeatureName => "Venue.Enabled";
+    public string RequiredFeatureName => "Finance.Enabled";
 }
 
 public sealed record GetCustomerInvoiceByIdQuery(string Id)
     : IQuery<Result<CustomerInvoiceResponse>>, IRequireFeature
 {
-    public string RequiredFeatureName => "Venue.Enabled";
+    public string RequiredFeatureName => "Finance.Enabled";
 }
 
 public sealed record GetRecordedPaymentsQuery(
@@ -26,17 +26,17 @@ public sealed record GetRecordedPaymentsQuery(
     string? ReservationId = null,
     string? PayerPartyId = null) : IQuery<Result<PagedResult<RecordedPaymentResponse>>>, IRequireFeature
 {
-    public string RequiredFeatureName => "Venue.Enabled";
+    public string RequiredFeatureName => "Finance.Enabled";
 }
 
 public sealed record GetRecordedPaymentByIdQuery(string Id)
     : IQuery<Result<RecordedPaymentResponse>>, IRequireFeature
 {
-    public string RequiredFeatureName => "Venue.Enabled";
+    public string RequiredFeatureName => "Finance.Enabled";
 }
 
 public sealed record GetRecordedPaymentTimelineQuery(string Id)
     : IQuery<Result<RecordedPaymentTimelineResponse>>, IRequireFeature
 {
-    public string RequiredFeatureName => "Venue.Enabled";
+    public string RequiredFeatureName => "Finance.Enabled";
 }

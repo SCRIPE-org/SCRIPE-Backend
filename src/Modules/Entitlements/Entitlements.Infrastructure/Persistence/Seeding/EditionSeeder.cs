@@ -168,7 +168,23 @@ public static class EditionSeeder
                     ex.Entries.Count, attempt, maxAttempts);
                 foreach (var entry in ex.Entries)
                 {
-                    await entry.ReloadAsync();
+                    object? idVal = null;
+                    try { idVal = entry.Property("Id")?.CurrentValue; } catch { }
+                    logger.LogWarning("EditionSeeder conflict entry: {Type}, State={State}, Id={Id}",
+                        entry.Entity.GetType().FullName, entry.State, idVal);
+                    try
+                    {
+                        await entry.ReloadAsync();
+                        if (entry.State == Microsoft.EntityFrameworkCore.EntityState.Detached)
+                        {
+                            logger.LogWarning("Entity {Type} {Id} was detached after reload.", entry.Entity.GetType().FullName, idVal);
+                        }
+                    }
+                    catch (Exception reloadEx)
+                    {
+                        logger.LogWarning(reloadEx, "Failed to reload entity {Type} {Id}", entry.Entity.GetType().FullName, idVal);
+                        entry.State = Microsoft.EntityFrameworkCore.EntityState.Detached;
+                    }
                 }
                 await Task.Delay(50 * attempt);
             }
@@ -376,7 +392,6 @@ public static class EditionSeeder
             existing.IsRetired = isRetired; // Apply the retired state
             existing.RecommendationLabels = recommendationLabels;
             existing.EditionCategoryId = category.Id;
-            repo.Update(existing);
 
             // Sync Features: without this, an edition that already exists never receives
             // Feature/quota keys registered after it was first seeded (e.g. a module whose
@@ -406,8 +421,15 @@ public static class EditionSeeder
                 }
                 else
                 {
-                    feature.EditionId = tracked.Id;
-                    tracked.Features.Add(feature);
+                    await repo.UpsertFeatureValueAsync(
+                        tracked.Id,
+                        feature.FeatureId,
+                        feature.Value,
+                        feature.DisplayLabelEn,
+                        feature.DisplayLabelAr,
+                        feature.IsHighlight,
+                        feature.HighlightOrder
+                    );
                 }
             }
 

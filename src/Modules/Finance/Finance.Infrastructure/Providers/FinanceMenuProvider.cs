@@ -20,7 +20,7 @@ public sealed class FinanceMenuProvider : IModuleMenuProvider
         ColorChroma: 0.18,
         Type: WorkspaceType.Module,
         ContextScope: WorkspaceContextScope.TenantOnly,
-        FeatureFlag: "Venue.Enabled",
+        FeatureFlag: "Finance.Enabled",
         HomeRoute: "/venue"
     );
 
