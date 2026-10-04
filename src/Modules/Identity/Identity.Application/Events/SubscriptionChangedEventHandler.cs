@@ -107,10 +107,22 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
                 .Distinct()
                 .ToList();
 
+            // Product pack expansion: The unified Venue capability pack includes CatalogPricing and Finance
+            var effectiveFeatures = new Dictionary<string, string>(@event.EffectiveFeatures, StringComparer.OrdinalIgnoreCase);
+            if (enabledModules.Contains("Venue"))
+            {
+                if (!enabledModules.Contains("CatalogPricing")) enabledModules.Add("CatalogPricing");
+                if (!enabledModules.Contains("Finance")) enabledModules.Add("Finance");
+
+                effectiveFeatures["CatalogPricing.Enabled"] = "true";
+                effectiveFeatures["CatalogPricing.DynamicRules.Enabled"] = "true";
+                effectiveFeatures["CatalogPricing.TaxesDiscounts.Enabled"] = "true";
+            }
+
             var result = await _tenantPermissionManager.SyncPermissionsForModulesAsync(
                 @event.TenantId,
                 enabledModules,
-                @event.EffectiveFeatures,
+                effectiveFeatures,
                 @event.AssignedByAdminId,
                 cancellationToken
             );

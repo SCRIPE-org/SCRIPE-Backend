@@ -1,0 +1,125 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using AstraFlow.Mediator;
+using Identity.Application.Abstractions;
+using Identity.Application.DTOs.Tenant;
+using Identity.Domain.Interfaces;
+
+namespace Identity.Application.Commands.TenantDomain;
+
+/// <summary>
+/// Executes the business operations for updating a tenant domain's configuration (e.g., redirect settings).
+/// </summary>
+public sealed class UpdateTenantDomainCommandHandler
+    : IRequestHandler<UpdateTenantDomainCommand, Result<TenantDomainResponse>>
+{
+    private readonly ITenantDomainRepository _domainRepo;
+    private readonly IIdentityUnitOfWork _unitOfWork;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly ICurrentUser _currentUser;
+    private readonly ILocalizer _l;
+
+    public UpdateTenantDomainCommandHandler(
+        ITenantDomainRepository domainRepo,
+        IIdentityUnitOfWork unitOfWork,
+        IIdEncryptionService idEncryption,
+        ICurrentUser currentUser,
+        ILocalizer l)
+    {
+        _domainRepo = domainRepo;
+        _unitOfWork = unitOfWork;
+        _idEncryption = idEncryption;
+        _currentUser = currentUser;
+        _l = l;
+    }
+
+    public async Task<Result<TenantDomainResponse>> Handle(
+        UpdateTenantDomainCommand request, CancellationToken ct)
+    {
+        var tenantIdDecrypted = _idEncryption.TryDecrypt(request.TenantId);
+        var domainIdDecrypted = _idEncryption.TryDecrypt(request.DomainId);
+        if (tenantIdDecrypted is null || tenantIdDecrypted == Guid.Empty ||
+            domainIdDecrypted is null || domainIdDecrypted == Guid.Empty)
+        {
+            return Error.NotFound(ErrorCodes.InvalidId, _l.NotFound("domain"));
+        }
+        var tenantId = tenantIdDecrypted.Value;
+        var domainId = domainIdDecrypted.Value;
+
+        if (_currentUser.TenantId.HasValue)
+        {
+            if (tenantId != _currentUser.TenantId)
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+        }
+        else if (!_currentUser.IsSystemProtectedAdmin)
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+        }
+
+        var domain = await _domainRepo.GetByIdAsync(domainId, ct: ct);
+        if (domain == null || domain.TenantId != tenantId)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("domain"));
+
+        if (domain.Type == "auto")
+            return Error.Validation(ErrorCodes.ValidationFailed, _l["domain.autoDomainCannotRedirect"]);
+
+        // Normalize and validate redirect target if provided
+        if (!string.IsNullOrWhiteSpace(request.RedirectTo))
+        {
+            var redirectTo = request.RedirectTo.Trim().ToLowerInvariant();
+            if (redirectTo.StartsWith("https://"))
+                redirectTo = redirectTo["https://".Length..];
+            else if (redirectTo.StartsWith("http://"))
+                redirectTo = redirectTo["http://".Length..];
+
+            var rSlashIndex = redirectTo.IndexOf('/');
+            if (rSlashIndex >= 0)
+                redirectTo = redirectTo[..rSlashIndex];
+
+            redirectTo = redirectTo.Trim().TrimEnd('.');
+
+            if (redirectTo.Equals(domain.Domain, StringComparison.OrdinalIgnoreCase))
+                return Error.Validation(ErrorCodes.ValidationFailed, _l["domain.cannotRedirectToSelf"]);
+
+            if (!Identity.Domain.Entities.TenantDomain.IsValidDomain(redirectTo))
+                return Error.Validation(ErrorCodes.ValidationFailed, _l["domain.invalidRedirectDomain"]);
+
+            // Circular redirect guard
+            var existingTarget = await _domainRepo.GetByDomainAsync(redirectTo, ct: ct);
+            if (existingTarget != null && !string.IsNullOrWhiteSpace(existingTarget.RedirectTo) &&
+                existingTarget.RedirectTo.Equals(domain.Domain, StringComparison.OrdinalIgnoreCase))
+            {
+                return Error.Validation(ErrorCodes.ValidationFailed, _l["domain.circularRedirectDetected"]);
+            }
+
+            domain.RedirectTo = redirectTo;
+            domain.RedirectStatusCode = request.RedirectStatusCode.HasValue &&
+                Identity.Domain.Entities.TenantDomain.IsValidRedirectStatusCode(request.RedirectStatusCode)
+                    ? request.RedirectStatusCode.Value
+                    : 308;
+        }
+        else
+        {
+            // Clear redirect configuration (direct environment connection)
+            domain.RedirectTo = null;
+            domain.RedirectStatusCode = null;
+        }
+
+        _domainRepo.Update(domain);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return new TenantDomainResponse(
+            _idEncryption.Encrypt(domain.Id),
+            domain.Domain,
+            domain.Type,
+            domain.IsPrimary,
+            domain.IsVerified,
+            domain.VerificationToken,
+            domain.VerifiedAt,
+            domain.CreatedAt,
+            domain.RedirectTo,
+            domain.RedirectStatusCode
+        );
+    }
+}

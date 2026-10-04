@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mapper;
@@ -20,19 +20,25 @@ public sealed class GetVenueProfileByIdQueryHandler
     private readonly IMapper _mapper;
     private readonly ILocalizer _l;
     private readonly FacilityOperationalScopeGuard _scopeGuard;
+    private readonly ISiteReader _siteReader;
+    private readonly ICurrentUser _currentUser;
 
     public GetVenueProfileByIdQueryHandler(
         IVenueProfileRepository repository,
         IIdEncryptionService idEncryption,
         IMapper mapper,
         ILocalizer localizer,
-        FacilityOperationalScopeGuard scopeGuard)
+        FacilityOperationalScopeGuard scopeGuard,
+        ISiteReader siteReader,
+        ICurrentUser currentUser)
     {
         _repository = repository;
         _idEncryption = idEncryption;
         _mapper = mapper;
         _l = localizer;
         _scopeGuard = scopeGuard;
+        _siteReader = siteReader;
+        _currentUser = currentUser;
     }
 
     public async Task<Result<VenueProfileResponse>> Handle(
@@ -58,6 +64,17 @@ public sealed class GetVenueProfileByIdQueryHandler
         if (!scopeResult.IsSuccess)
             return scopeResult.Error;
 
-        return _mapper.Map<VenueProfileResponse>(entity);
+        var dto = _mapper.Map<VenueProfileResponse>(entity);
+        var tenantId = entity.TenantId ?? _currentUser.TenantId;
+        if (tenantId.HasValue && entity.SiteId != Guid.Empty)
+        {
+            var siteResult = await _siteReader.GetByIdAsync(tenantId.Value, entity.SiteId, ct);
+            if (siteResult.IsSuccess && !string.IsNullOrWhiteSpace(siteResult.Value.Name))
+            {
+                dto = dto with { SiteName = siteResult.Value.Name };
+            }
+        }
+
+        return dto;
     }
 }

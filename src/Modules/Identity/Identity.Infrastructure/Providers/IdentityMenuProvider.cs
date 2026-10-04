@@ -396,12 +396,22 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                         RequiresTenantContext: true
                     ),
                     new(
+                        Slug: "tenant-domains",
+                        NameEn: "Domains",
+                        NameAr: "النطاقات",
+                        Route: "/domains",
+                        Icon: "Globe",
+                        SortOrder: 12,
+                        Resource: "tenants",
+                        RequiresTenantContext: true
+                    ),
+                    new(
                         Slug: "my-plan",
                         NameEn: "My Plan",
                         NameAr: "خطتي",
                         Route: "/my-plan",
                         Icon: "BadgeCheck",
-                        SortOrder: 12,
+                        SortOrder: 13,
                         RequiresTenantContext: true
                     ),
                 }.AsReadOnly()

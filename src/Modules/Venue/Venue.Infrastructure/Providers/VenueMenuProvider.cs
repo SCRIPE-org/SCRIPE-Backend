@@ -27,34 +27,32 @@ public sealed class VenueMenuProvider : IModuleMenuProvider
     public IReadOnlyList<MenuItemDefinition> GetMenuItems() =>
         new List<MenuItemDefinition>
         {
-            // ── 1. Root Operational Dashboard ──
+            // ── 1. Operations & Bookings Group ──
             new(
-                Slug: "venue-dashboard",
-                NameEn: "Dashboard",
-                NameAr: "لوحة التحكم",
-                Route: "/venue",
+                Slug: "venue-group-operations",
+                NameEn: "Operations & Bookings",
+                NameAr: "العمليات والحجوزات",
                 Icon: "LayoutDashboard",
-                SortOrder: 10,
-                Resource: "venue-dashboard"
-            ),
-
-            // ── 2. Schedule & Bookings Group ──
-            new(
-                Slug: "venue-group-schedule",
-                NameEn: "Schedule & Bookings",
-                NameAr: "الجدول والحجوزات",
-                Icon: "Calendar",
                 Route: null,
-                SortOrder: 20,
+                SortOrder: 10,
                 Children: new List<MenuItemDefinition>
                 {
+                    new(
+                        Slug: "venue-dashboard",
+                        NameEn: "Operations Dashboard",
+                        NameAr: "لوحة التحكم",
+                        Route: "/venue",
+                        Icon: "LayoutDashboard",
+                        SortOrder: 1,
+                        Resource: "venue-dashboard"
+                    ),
                     new(
                         Slug: "venue-calendar",
                         NameEn: "Calendar Grid",
                         NameAr: "تقويم العمليات",
                         Route: "/venue/calendar",
                         Icon: "CalendarDays",
-                        SortOrder: 1,
+                        SortOrder: 2,
                         Resource: "reservations"
                     ),
                     new(
@@ -63,7 +61,7 @@ public sealed class VenueMenuProvider : IModuleMenuProvider
                         NameAr: "حجز جديد",
                         Route: "/venue/bookings/new",
                         Icon: "CalendarPlus",
-                        SortOrder: 2,
+                        SortOrder: 3,
                         Resource: "reservations"
                     ),
                     new(
@@ -72,7 +70,7 @@ public sealed class VenueMenuProvider : IModuleMenuProvider
                         NameAr: "مركز الانتباه",
                         Route: "/venue/attention",
                         Icon: "AlertTriangle",
-                        SortOrder: 3,
+                        SortOrder: 4,
                         Resource: "venue-attention"
                     )
                 }
@@ -114,6 +112,15 @@ public sealed class VenueMenuProvider : IModuleMenuProvider
                         Icon: "Clock",
                         SortOrder: 3,
                         Resource: "availability-calendars"
+                    ),
+                    new(
+                        Slug: "venue-resource-profiles",
+                        NameEn: "Resource Profiles",
+                        NameAr: "ملفات تعريف الموارد",
+                        Route: "/venue/resource-profiles",
+                        Icon: "Layers",
+                        SortOrder: 4,
+                        Resource: "facility-resource-profiles"
                     )
                 }
             ),
@@ -135,7 +142,7 @@ public sealed class VenueMenuProvider : IModuleMenuProvider
                         Route: "/venue/pricing",
                         Icon: "Tag",
                         SortOrder: 1,
-                        Resource: "venue-dashboard"
+                        Resource: "catalog-pricing.view-commercials"
                     ),
                     new(
                         Slug: "venue-receivables",
@@ -144,7 +151,7 @@ public sealed class VenueMenuProvider : IModuleMenuProvider
                         Route: "/venue/money/receivables",
                         Icon: "Receipt",
                         SortOrder: 2,
-                        Resource: "venue-dashboard"
+                        Resource: "finance.receivables"
                     ),
                     new(
                         Slug: "venue-payments",
@@ -153,7 +160,7 @@ public sealed class VenueMenuProvider : IModuleMenuProvider
                         Route: "/venue/money/payments",
                         Icon: "CreditCard",
                         SortOrder: 3,
-                        Resource: "venue-dashboard"
+                        Resource: "finance.payments"
                     )
                 }
             ),
@@ -176,6 +183,15 @@ public sealed class VenueMenuProvider : IModuleMenuProvider
                         Icon: "Sliders",
                         SortOrder: 1,
                         Resource: "venue-profiles"
+                    ),
+                    new(
+                        Slug: "venue-sites",
+                        NameEn: "Sites & Campuses",
+                        NameAr: "المواقع والمجمعات",
+                        Route: "/venue/sites",
+                        Icon: "MapPin",
+                        SortOrder: 2,
+                        Resource: "sites"
                     )
                 }
             )

@@ -7,13 +7,29 @@ namespace Identity.Application.Commands.TenantDomain;
 
 /// <summary>
 /// Adds a custom domain to a tenant. Requires Tenancy.CustomDomain.Enabled feature.
+/// Supports optional redirection to another domain with HTTP status code (301, 302, 307, 308).
 /// </summary>
 public sealed record AddTenantDomainCommand(
     string TenantId,
-    string Domain
+    string Domain,
+    string? RedirectTo = null,
+    int? RedirectStatusCode = null
 ) : ICommand<TenantDomainResponse>, IWebhookEmitter
 {
     public string WebhookEventType => "tenant_domain.added";
+}
+
+/// <summary>
+/// Updates a domain's configuration (e.g. redirect target and HTTP status code).
+/// </summary>
+public sealed record UpdateTenantDomainCommand(
+    string TenantId,
+    string DomainId,
+    string? RedirectTo = null,
+    int? RedirectStatusCode = null
+) : ICommand<TenantDomainResponse>, IWebhookEmitter
+{
+    public string WebhookEventType => "tenant_domain.updated";
 }
 
 /// <summary>

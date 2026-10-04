@@ -51,10 +51,35 @@ public class TenantDomain : AuditableEntity<Guid>
     /// <summary>Who added this domain (admin user ID).</summary>
     public new Guid? CreatedBy { get; set; }
 
+    /// <summary>
+    /// Target domain to redirect traffic to (e.g. "seif.com" or "www.seif.com").
+    /// When null or empty, this domain directly serves the tenant workspace.
+    /// </summary>
+    [MaxLength(253)]
+    public string? RedirectTo { get; set; }
+
+    /// <summary>
+    /// HTTP redirect status code: 301, 302, 307, or 308 (default: 308 Permanent Redirect).
+    /// Only applicable when <see cref="RedirectTo"/> is set.
+    /// </summary>
+    public int? RedirectStatusCode { get; set; }
+
+    /// <summary>
+    /// Indicates whether this domain is configured to redirect to another domain.
+    /// </summary>
+    public bool IsRedirect => !string.IsNullOrWhiteSpace(RedirectTo);
+
     // ── Navigation ──
     public virtual Tenant Tenant { get; set; } = null!;
 
     // ── Domain Validation Helpers ──
+
+    /// <summary>Supported redirect HTTP status codes (301, 302, 307, 308).</summary>
+    public static readonly HashSet<int> AllowedRedirectStatusCodes = [301, 302, 307, 308];
+
+    /// <summary>Checks whether the HTTP redirect status code is supported.</summary>
+    public static bool IsValidRedirectStatusCode(int? code) =>
+        code.HasValue && AllowedRedirectStatusCodes.Contains(code.Value);
 
     /// <summary>Reserved subdomains that cannot be used as custom domains.</summary>
     public static readonly HashSet<string> ReservedPrefixes = new(StringComparer.OrdinalIgnoreCase)

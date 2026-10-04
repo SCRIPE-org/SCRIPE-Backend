@@ -13,9 +13,7 @@ public sealed class CreateSiteRequest
 
     public string Name { get; set; } = null!;
 
-    [Required]
-
-    public string BranchId { get; set; } = null!;
+    public string? BranchId { get; set; }
 
 
     [MaxLength(500)]

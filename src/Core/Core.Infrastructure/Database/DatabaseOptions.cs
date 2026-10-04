@@ -46,9 +46,11 @@ public class DatabaseOptions
     public string ConnectionString { get; set; } = "";
 
     /// <summary>
-    /// Enable retry on transient failures
+    /// Enable retry on transient failures.
+    /// NOTE: When true, EF Core configures a RetryingExecutionStrategy which blocks user-initiated
+    /// transactions (BeginTransactionAsync). Defaults to false so UnitOfWork transactions work.
     /// </summary>
-    public bool EnableRetryOnFailure { get; set; } = true;
+    public bool EnableRetryOnFailure { get; set; } = false;
 
     /// <summary>
     /// Max retry count for transient failures

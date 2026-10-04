@@ -72,22 +72,25 @@ public sealed class UpdateSiteCommandHandler : IRequestHandler<UpdateSiteCommand
                 _l["entity.accessDenied", new { entity = _l.Entity("site") }]);
         }
 
-        var branchId = _idEncryption.TryDecrypt(request.BranchId);
-        if (branchId is null || branchId == Guid.Empty)
+        if (!string.IsNullOrWhiteSpace(request.BranchId))
         {
-            return Error.Validation(
-                ErrorCodes.InvalidFormat,
-                _l["entity.invalidId", new { entity = _l.Entity("branch") }]);
-        }
+            var branchId = _idEncryption.TryDecrypt(request.BranchId);
+            if (branchId is null || branchId == Guid.Empty)
+            {
+                return Error.Validation(
+                    ErrorCodes.InvalidFormat,
+                    _l["entity.invalidId", new { entity = _l.Entity("branch") }]);
+            }
 
-        var branch = await _branchRepository.GetByIdAsync(branchId.Value, ct);
-        if (branch == null || branch.IsDeleted)
-        {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("branch"));
+            var branch = await _branchRepository.GetByIdAsync(branchId.Value, ct);
+            if (branch == null || branch.IsDeleted)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("branch"));
+            }
+            entity.BranchId = branchId.Value;
         }
 
         entity.Name = request.Name;
-        entity.BranchId = branchId.Value;
         entity.Address = request.Address;
         entity.TimeZone = request.TimeZone;
 

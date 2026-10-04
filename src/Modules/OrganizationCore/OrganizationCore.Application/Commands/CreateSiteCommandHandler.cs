@@ -16,6 +16,8 @@ public sealed class CreateSiteCommandHandler : IRequestHandler<CreateSiteCommand
 {
     private readonly ISiteRepository _repository;
     private readonly IBranchRepository _branchRepository;
+    private readonly IBusinessUnitRepository _businessUnitRepository;
+    private readonly ILegalEntityRepository _legalEntityRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IOrganizationCoreUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
@@ -24,6 +26,8 @@ public sealed class CreateSiteCommandHandler : IRequestHandler<CreateSiteCommand
     public CreateSiteCommandHandler(
         ISiteRepository repository,
         IBranchRepository branchRepository,
+        IBusinessUnitRepository businessUnitRepository,
+        ILegalEntityRepository legalEntityRepository,
         IIdEncryptionService idEncryption,
         IOrganizationCoreUnitOfWork unitOfWork,
         ILocalizer localizer,
@@ -31,6 +35,8 @@ public sealed class CreateSiteCommandHandler : IRequestHandler<CreateSiteCommand
     {
         _repository = repository;
         _branchRepository = branchRepository;
+        _businessUnitRepository = businessUnitRepository;
+        _legalEntityRepository = legalEntityRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
@@ -45,25 +51,89 @@ public sealed class CreateSiteCommandHandler : IRequestHandler<CreateSiteCommand
             return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
         }
 
-        var branchId = _idEncryption.TryDecrypt(request.BranchId);
-        if (branchId is null || branchId == Guid.Empty)
+        Guid resolvedBranchId;
+        if (!string.IsNullOrWhiteSpace(request.BranchId) && request.BranchId != "default")
         {
-            return Error.Validation(
-                ErrorCodes.InvalidFormat,
-                _l["entity.invalidId", new { entity = _l.Entity("branch") }]);
-        }
+            var branchId = _idEncryption.TryDecrypt(request.BranchId);
+            if (branchId is null || branchId == Guid.Empty)
+            {
+                return Error.Validation(
+                    ErrorCodes.InvalidFormat,
+                    _l["entity.invalidId", new { entity = _l.Entity("branch") }]);
+            }
 
-        var branch = await _branchRepository.GetByIdAsync(branchId.Value, ct);
-        if (branch == null || branch.IsDeleted)
+            var branch = await _branchRepository.GetByIdAsync(branchId.Value, ct);
+            if (branch == null || branch.IsDeleted)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("branch"));
+            }
+            resolvedBranchId = branch.Id;
+        }
+        else
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("branch"));
+            // Auto-resolve to tenant's first active branch if available
+            var (branches, total) = await _branchRepository.GetPagedAsync(1, 1, null, ct);
+            if (total > 0 && branches.Count > 0)
+            {
+                resolvedBranchId = branches[0].Id;
+            }
+            else
+            {
+                // Auto-provision default organization backbone for tenant: LegalEntity -> BusinessUnit -> Branch
+                var (bus, buCount) = await _businessUnitRepository.GetPagedAsync(1, 1, null, ct);
+                Guid buId;
+                if (buCount > 0 && bus.Count > 0)
+                {
+                    buId = bus[0].Id;
+                }
+                else
+                {
+                    var (les, leCount) = await _legalEntityRepository.GetPagedAsync(1, 1, null, ct);
+                    Guid leId;
+                    if (leCount > 0 && les.Count > 0)
+                    {
+                        leId = les[0].Id;
+                    }
+                    else
+                    {
+                        var defaultLe = new LegalEntity
+                        {
+                            TenantId = tenantId.Value,
+                            Name = "Main Organization",
+                            Country = "US",
+                            DefaultTimeZone = request.TimeZone ?? "UTC"
+                        };
+                        await _legalEntityRepository.AddAsync(defaultLe, ct);
+                        leId = defaultLe.Id;
+                    }
+
+                    var defaultBu = new BusinessUnit
+                    {
+                        TenantId = tenantId.Value,
+                        LegalEntityId = leId,
+                        Name = "Main Business Unit"
+                    };
+                    await _businessUnitRepository.AddAsync(defaultBu, ct);
+                    buId = defaultBu.Id;
+                }
+
+                var defaultBranch = new Branch
+                {
+                    TenantId = tenantId.Value,
+                    BusinessUnitId = buId,
+                    Name = "Main Branch",
+                    TimeZone = request.TimeZone ?? "UTC"
+                };
+                await _branchRepository.AddAsync(defaultBranch, ct);
+                resolvedBranchId = defaultBranch.Id;
+            }
         }
 
         var entity = new Site
         {
             TenantId = tenantId.Value,
             Name = request.Name,
-            BranchId = branchId.Value,
+            BranchId = resolvedBranchId,
             Address = request.Address,
             TimeZone = request.TimeZone,
         };

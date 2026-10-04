@@ -1,4 +1,4 @@
-﻿namespace Venue.Application.DTOs;
+namespace Venue.Application.DTOs;
 
 /// <summary>Facility detail response DTO.</summary>
 public sealed record FacilityResponse(
@@ -8,5 +8,7 @@ public sealed record FacilityResponse(
     string Name,
     string? Description,
     DateTime CreatedAt,
-    DateTime? ModifiedAt
+    DateTime? ModifiedAt,
+    string? VenueProfileName = null
 );
+

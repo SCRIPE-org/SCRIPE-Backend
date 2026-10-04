@@ -91,5 +91,9 @@ public sealed record EditionFeatureDto(
     /// <summary>Per-edition display label override (Arabic).</summary>
     string? DisplayLabelAr,
     /// <summary>If true, this feature is for marketing display only (not enforced at runtime).</summary>
-    bool IsMarketingOnly
+    bool IsMarketingOnly,
+    /// <summary>When true, this feature appears in the plan card's "top features" highlight list.</summary>
+    bool IsHighlight = false,
+    /// <summary>Sort order for highlighted features on plan cards (lower = higher priority).</summary>
+    int HighlightOrder = 0
 );

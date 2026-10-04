@@ -215,12 +215,18 @@ public sealed class IdEncryptionService : IIdEncryptionService
 
     /// <summary>
     /// AES-GCM encrypt. Output: [Nonce 12B][Tag 16B][Ciphertext].
-    /// Each encryption generates a random nonce for semantic security.
+    /// Nonce is derived deterministically from the symmetric key and plaintext bytes via HMAC-SHA256 (synthetic IV),
+    /// guaranteeing identical plaintext IDs produce identical ciphertexts across API calls
+    /// while preserving full AES-GCM authenticated encryption, confidentiality, and tamper detection.
     /// </summary>
     private byte[] EncryptBytes(byte[] plainBytes)
     {
         var nonce = new byte[NonceSize];
-        RandomNumberGenerator.Fill(nonce);
+        using (var hmac = new HMACSHA256(_key))
+        {
+            var hash = hmac.ComputeHash(plainBytes);
+            Buffer.BlockCopy(hash, 0, nonce, 0, NonceSize);
+        }
 
         var ciphertext = new byte[plainBytes.Length];
         var tag = new byte[TagSize];

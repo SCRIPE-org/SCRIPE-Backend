@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mapper;
@@ -18,11 +18,20 @@ public sealed class GetVenueProfileByIdQueryHandlerTests
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IMapper _mapper = Substitute.For<IMapper>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
+    private readonly ISiteReader _siteReader = Substitute.For<ISiteReader>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly GetVenueProfileByIdQueryHandler _handler;
 
     public GetVenueProfileByIdQueryHandlerTests()
     {
-        _handler = new GetVenueProfileByIdQueryHandler(_repository, _idEncryption, _mapper, _l, FacilityOperationalScopeGuardTestDouble.Allow());
+        _handler = new GetVenueProfileByIdQueryHandler(
+            _repository,
+            _idEncryption,
+            _mapper,
+            _l,
+            FacilityOperationalScopeGuardTestDouble.Allow(),
+            _siteReader,
+            _currentUser);
     }
 
     [Fact]

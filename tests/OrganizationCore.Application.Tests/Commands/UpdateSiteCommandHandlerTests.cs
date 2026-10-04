@@ -40,7 +40,7 @@ public sealed class UpdateSiteCommandHandlerTests
         _currentUser.TenantId.Returns(_ownTenantId);
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
-        _idEncryption.TryDecrypt(command.BranchId).Returns(newBranchId);
+        _idEncryption.TryDecrypt(command.BranchId!).Returns(newBranchId);
         _branchRepository.GetByIdAsync(newBranchId, Arg.Any<CancellationToken>())
             .Returns(new OrganizationCore.Domain.Entities.Branch { Id = newBranchId });
 
@@ -155,7 +155,7 @@ public sealed class UpdateSiteCommandHandlerTests
         _currentUser.TenantId.Returns(_ownTenantId);
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
-        _idEncryption.TryDecrypt(command.BranchId).Returns(newBranchId);
+        _idEncryption.TryDecrypt(command.BranchId!).Returns(newBranchId);
         _branchRepository.GetByIdAsync(newBranchId, Arg.Any<CancellationToken>())
             .Returns((OrganizationCore.Domain.Entities.Branch?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");

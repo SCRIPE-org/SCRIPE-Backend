@@ -46,7 +46,8 @@ public sealed class CatalogPricingPermissionProvider : IModulePermissionProvider
                 NameEn: "Create Catalog Item",
                 NameAr: "إنشاء عنصر الكتالوج",
                 Category: "CatalogPricing Management",
-                RequiredModule: "CatalogPricing"
+                RequiredModule: "CatalogPricing",
+                RequiredFeature: "CatalogPricing.Enabled"
             ),
             new(
                 Resource: "catalog-pricing.publish-offering",
@@ -56,7 +57,8 @@ public sealed class CatalogPricingPermissionProvider : IModulePermissionProvider
                 NameEn: "Publish Offering",
                 NameAr: "نشر العرض",
                 Category: "CatalogPricing Management",
-                RequiredModule: "CatalogPricing"
+                RequiredModule: "CatalogPricing",
+                RequiredFeature: "CatalogPricing.Enabled"
             ),
             new(
                 Resource: "catalog-pricing.create-price-book-version",
@@ -66,7 +68,8 @@ public sealed class CatalogPricingPermissionProvider : IModulePermissionProvider
                 NameEn: "Create Price Book Version",
                 NameAr: "إنشاء إصدار دفتر الأسعار",
                 Category: "CatalogPricing Management",
-                RequiredModule: "CatalogPricing"
+                RequiredModule: "CatalogPricing",
+                RequiredFeature: "CatalogPricing.Enabled"
             ),
             new(
                 Resource: "catalog-pricing.set-price-rule",
@@ -76,7 +79,8 @@ public sealed class CatalogPricingPermissionProvider : IModulePermissionProvider
                 NameEn: "Set Pricing Rule",
                 NameAr: "تعيين قاعدة التسعير",
                 Category: "CatalogPricing Management",
-                RequiredModule: "CatalogPricing"
+                RequiredModule: "CatalogPricing",
+                RequiredFeature: "CatalogPricing.DynamicRules.Enabled"
             ),
             new(
                 Resource: "catalog-pricing.calculate-quote",
@@ -86,7 +90,8 @@ public sealed class CatalogPricingPermissionProvider : IModulePermissionProvider
                 NameEn: "Calculate Quote",
                 NameAr: "حساب عرض السعر",
                 Category: "CatalogPricing Management",
-                RequiredModule: "CatalogPricing"
+                RequiredModule: "CatalogPricing",
+                RequiredFeature: "CatalogPricing.Enabled"
             ),
             new(
                 Resource: "catalog-pricing.apply-contract-rate",
@@ -96,7 +101,8 @@ public sealed class CatalogPricingPermissionProvider : IModulePermissionProvider
                 NameEn: "Apply Contract Rate",
                 NameAr: "تطبيق سعر العقد",
                 Category: "CatalogPricing Management",
-                RequiredModule: "CatalogPricing"
+                RequiredModule: "CatalogPricing",
+                RequiredFeature: "CatalogPricing.Enabled"
             ),
             new(
                 Resource: "catalog-pricing.validate-eligibility",
@@ -106,7 +112,8 @@ public sealed class CatalogPricingPermissionProvider : IModulePermissionProvider
                 NameEn: "Validate Pricing Eligibility",
                 NameAr: "التحقق من أهلية التسعير",
                 Category: "CatalogPricing Management",
-                RequiredModule: "CatalogPricing"
+                RequiredModule: "CatalogPricing",
+                RequiredFeature: "CatalogPricing.Enabled"
             ),
             new(
                 Resource: "catalog-pricing.apply-discount-tax",
@@ -116,7 +123,8 @@ public sealed class CatalogPricingPermissionProvider : IModulePermissionProvider
                 NameEn: "Apply Discount or Tax",
                 NameAr: "تطبيق خصم أو ضريبة",
                 Category: "CatalogPricing Management",
-                RequiredModule: "CatalogPricing"
+                RequiredModule: "CatalogPricing",
+                RequiredFeature: "CatalogPricing.TaxesDiscounts.Enabled"
             ),
             new(
                 Resource: "catalog-pricing.snapshot-price",
@@ -126,7 +134,8 @@ public sealed class CatalogPricingPermissionProvider : IModulePermissionProvider
                 NameEn: "Snapshot Price",
                 NameAr: "تجميد لقطة السعر",
                 Category: "CatalogPricing Management",
-                RequiredModule: "CatalogPricing"
+                RequiredModule: "CatalogPricing",
+                RequiredFeature: "CatalogPricing.Enabled"
             ),
             new(
                 Resource: "catalog-pricing.retire-offering",
@@ -136,7 +145,8 @@ public sealed class CatalogPricingPermissionProvider : IModulePermissionProvider
                 NameEn: "Retire Offering",
                 NameAr: "سحب العرض",
                 Category: "CatalogPricing Management",
-                RequiredModule: "CatalogPricing"
+                RequiredModule: "CatalogPricing",
+                RequiredFeature: "CatalogPricing.Enabled"
             ),
 
             // ── Sensitive capabilities (Architecture Map §10.1) — independent authorization,
@@ -149,7 +159,8 @@ public sealed class CatalogPricingPermissionProvider : IModulePermissionProvider
                 NameEn: "Override Price",
                 NameAr: "تجاوز السعر",
                 Category: "CatalogPricing Management",
-                RequiredModule: "CatalogPricing"
+                RequiredModule: "CatalogPricing",
+                RequiredFeature: "CatalogPricing.DynamicRules.Enabled"
             ),
             new(
                 Resource: "catalog-pricing.view-commercials",
@@ -159,7 +170,8 @@ public sealed class CatalogPricingPermissionProvider : IModulePermissionProvider
                 NameEn: "View Commercial Terms",
                 NameAr: "عرض الشروط التجارية",
                 Category: "CatalogPricing Management",
-                RequiredModule: "CatalogPricing"
+                RequiredModule: "CatalogPricing",
+                RequiredFeature: "CatalogPricing.Enabled"
             ),
         }.AsReadOnly();
 }
