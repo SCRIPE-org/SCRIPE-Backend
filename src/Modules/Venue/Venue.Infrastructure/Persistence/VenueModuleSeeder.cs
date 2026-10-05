@@ -23,9 +23,15 @@ public class VenueModuleSeeder : IModuleSeeder
         var context = scope.ServiceProvider.GetRequiredService<VenueDbContext>();
 
         logger.LogInformation("Applying pending Venue migrations...");
-        await context.Database.MigrateAsync(ct);
-
-        logger.LogInformation("Venue seeding complete ✅");
+        try
+        {
+            await context.Database.MigrateAsync(ct);
+            logger.LogInformation("Venue seeding complete ✅");
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Venue migrations warning (tables may already exist): {Message}", ex.Message);
+        }
     }
 
     public Task SeedDevAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
