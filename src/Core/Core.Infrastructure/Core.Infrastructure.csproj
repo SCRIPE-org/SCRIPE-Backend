@@ -54,7 +54,7 @@
     <PackageReference Include="OpenTelemetry.Exporter.Prometheus.AspNetCore" Version="1.11.2-beta.1" />
 
     <!-- Cloud Storage: Blob Storage Abstraction (Phase 10) -->
-    <PackageReference Include="Azure.Storage.Blobs" Version="12.29.2" />
+    <PackageReference Include="Azure.Storage.Blobs" Version="12.30.0" />
     <PackageReference Include="AWSSDK.S3" Version="4.0.103.3" />
     <PackageReference Include="Minio" Version="7.0.0" />
 
