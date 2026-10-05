@@ -34,6 +34,7 @@ namespace Venue.Application
             services.AddScoped<VenueOperationalScopeGuard>();
             services.AddScoped<ResourceBlockAuthoringService>();
             services.AddScoped<ISchedulableResourceReader, SchedulableResourceReader>();
+            services.AddScoped<IBookingSlotPolicyValidator, BookingSlotPolicyValidator>();
 
             return services;
         }

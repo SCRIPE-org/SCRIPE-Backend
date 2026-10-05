@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
@@ -106,6 +106,26 @@ public sealed class UpdateSchedulableResourceCommandHandler : IRequestHandler<Up
         entity.NamedUnitLabel = request.NamedUnitLabel;
         entity.UnitCount = request.IsComposite ? 0 : request.UnitCount;
         entity.Capacity = capacity;
+
+        if (request.SlotPolicy is not null)
+        {
+            if (request.SlotPolicy.SlotDurationMinutes <= 0 || request.SlotPolicy.StartIncrementMinutes <= 0)
+            {
+                return Error.Validation(ErrorCodes.Range, _l["booking.slotPolicyInvalid"]);
+            }
+            if (!string.IsNullOrWhiteSpace(request.SlotPolicy.TimeZoneId))
+            {
+                var tz = Core.Application.Scheduling.TimeZoneContext.Create(request.SlotPolicy.TimeZoneId);
+                if (!tz.IsSuccess) return tz.Error;
+            }
+            entity.SlotPolicy = new BookingSlotPolicy
+            {
+                SlotDurationMinutes = request.SlotPolicy.SlotDurationMinutes,
+                StartIncrementMinutes = request.SlotPolicy.StartIncrementMinutes,
+                TimeZoneId = request.SlotPolicy.TimeZoneId,
+                AllowMultiSlot = request.SlotPolicy.AllowMultiSlot,
+            };
+        }
 
         await _unitOfWork.SaveChangesAsync(ct);
         return Result.Success();

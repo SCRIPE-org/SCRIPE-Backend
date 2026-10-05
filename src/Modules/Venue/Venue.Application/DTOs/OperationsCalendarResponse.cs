@@ -1,4 +1,4 @@
-﻿using Venue.Domain.Entities;
+using Venue.Domain.Entities;
 
 namespace Venue.Application.DTOs;
 
@@ -10,7 +10,9 @@ public sealed record OperationsCalendarResponse(
     DateTime ToUtc,
     DateTime AsOfUtc,
     bool IsTruncated,
-    IReadOnlyList<OperationsCalendarBlockResponse> Blocks);
+    IReadOnlyList<OperationsCalendarBlockResponse> Blocks,
+    IReadOnlyList<OperationsCalendarResourceProjection>? Resources = null,
+    IReadOnlyList<OperationsCalendarClosureResponse>? Closures = null);
 
 /// <summary>One capacity-occupying reservation block. Cross-module values remain encrypted IDs.</summary>
 public sealed record OperationsCalendarBlockResponse(
@@ -23,3 +25,26 @@ public sealed record OperationsCalendarBlockResponse(
     int Quantity,
     string CustomerPartyId,
     DateTime? HoldExpiresAtUtc);
+
+/// <summary>Resource projection with authoritative booking slot policy and working windows.</summary>
+public sealed record OperationsCalendarResourceProjection(
+    string ResourceId,
+    string Name,
+    BookingSlotPolicyResponse? SlotPolicy,
+    IReadOnlyList<OperationsCalendarWorkingWindowResponse> WorkingWindows);
+
+/// <summary>A working window for a resource on the calendar.</summary>
+public sealed record OperationsCalendarWorkingWindowResponse(
+    DayOfWeek DayOfWeek,
+    TimeOnly StartLocal,
+    TimeOnly EndLocal,
+    int? CapacityOverride);
+
+/// <summary>Authoritative closure interval (blackout, maintenance, exception) on the calendar.</summary>
+public sealed record OperationsCalendarClosureResponse(
+    string ResourceId,
+    string ClosureType,
+    DateTime StartUtc,
+    DateTime EndUtc,
+    string Reason,
+    bool IsHardBlock);

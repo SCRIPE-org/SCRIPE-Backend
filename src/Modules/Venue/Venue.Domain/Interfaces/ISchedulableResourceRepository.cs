@@ -1,4 +1,4 @@
-﻿using Core.Domain.Abstractions;
+using Core.Domain.Abstractions;
 using Venue.Domain.Entities;
 
 namespace Venue.Domain.Interfaces;
@@ -42,4 +42,6 @@ public interface ISchedulableResourceRepository : IRepository<Entity, Guid>
     /// the resource to be soft-deleted first would leave a row the purge job can never remove.
     /// </summary>
     Task<bool> HasReservationsAsync(Guid schedulableResourceId, CancellationToken ct = default);
+
+    Task<IReadOnlyList<Entity>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct = default);
 }

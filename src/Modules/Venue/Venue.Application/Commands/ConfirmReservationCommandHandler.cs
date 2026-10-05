@@ -1,4 +1,4 @@
-﻿using AstraFlow.Mediator;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Idempotency;
@@ -59,6 +59,7 @@ public sealed class ConfirmReservationCommandHandler
     private readonly ISchedulableResourceRepository _resources;
     private readonly VenueOperationalScopeGuard _scope;
     private readonly IPriceSnapshotCaptureService _priceSnapshots;
+    private readonly IBookingSlotPolicyValidator? _slotPolicyValidator;
 
     public ConfirmReservationCommandHandler(
         IReservationRepository reservationRepository,
@@ -75,7 +76,8 @@ public sealed class ConfirmReservationCommandHandler
         ILogger<ConfirmReservationCommandHandler> logger,
         ISchedulableResourceRepository resources,
         VenueOperationalScopeGuard scope,
-        IPriceSnapshotCaptureService priceSnapshots)
+        IPriceSnapshotCaptureService priceSnapshots,
+        IBookingSlotPolicyValidator? slotPolicyValidator = null)
     {
         _reservationRepository = reservationRepository;
         _bookingHoldRepository = bookingHoldRepository;
@@ -92,6 +94,7 @@ public sealed class ConfirmReservationCommandHandler
         _resources = resources;
         _scope = scope;
         _priceSnapshots = priceSnapshots;
+        _slotPolicyValidator = slotPolicyValidator;
     }
 
     public async Task<Result<ConfirmReservationResult>> Handle(
@@ -154,6 +157,16 @@ public sealed class ConfirmReservationCommandHandler
         if (resource is null || resource.IsDeleted
             || !(await _scope.EnsureCanAccessAsync(resource, ct)).IsSuccess)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("reservation"));
+
+        if (_slotPolicyValidator is not null)
+        {
+            var slotValidation = await _slotPolicyValidator.ValidateSlotAsync(
+                resource, reservation.RequestedStartUtc, reservation.RequestedEndUtc, ct);
+            if (!slotValidation.IsSuccess)
+            {
+                return Result.Failure<ConfirmReservationResult>(slotValidation.Error);
+            }
+        }
 
         // Held only. The lifecycle matrix also permits PendingApproval → Confirmed, but that edge
         // belongs to T05's approval command with its own permission — accepting it here would let
