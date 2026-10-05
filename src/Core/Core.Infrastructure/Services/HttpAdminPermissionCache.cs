@@ -114,6 +114,21 @@ public class HttpAdminPermissionCache : IAdminPermissionCache
         }
     }
 
+    public async Task<Guid?> GetDefaultTenantIdAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            var response = await _httpClient.GetFromJsonAsync<Guid?>(
+                "api/v1/Permissions/internal/default-tenant-id",
+                ct);
+            return response;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     // Mutations are no-ops in non-Identity services (Identity manages the local cache itself)
     public void PrimeCache(Guid adminId, IReadOnlyList<string> roles, IReadOnlyList<string> permissions, IReadOnlyDictionary<string, List<string>>? restrictedFields = null, IReadOnlyDictionary<string, string>? permissionScopes = null, bool isSystemProtectedAdmin = false) { }
     public void InvalidateAdmin(Guid adminId) { }

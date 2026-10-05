@@ -1,4 +1,4 @@
-﻿using Venue.Infrastructure.Persistence;
+using Venue.Infrastructure.Persistence;
 using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Venue.Domain.Entities;
@@ -97,5 +97,18 @@ public class AvailabilityCalendarRepository : Repository<Entity, Guid>, IAvailab
             .ToListAsync(ct);
 
         return (items, totalCount);
+    }
+
+    public async Task<IReadOnlyList<AvailabilityCalendar>> GetActiveForResourcesAsync(
+        IReadOnlyCollection<Guid> resourceIds, DateTime instantUtc, CancellationToken ct = default)
+    {
+        if (resourceIds.Count == 0) return Array.Empty<AvailabilityCalendar>();
+        return await DbSet
+            .Include(c => c.Windows)
+            .Where(c => resourceIds.Contains(c.ResourceId)
+                && c.Status == AvailabilityCalendarStatus.Active
+                && c.EffectiveFrom <= instantUtc
+                && (c.EffectiveTo == null || c.EffectiveTo > instantUtc))
+            .ToListAsync(ct);
     }
 }

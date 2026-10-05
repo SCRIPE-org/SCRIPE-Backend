@@ -1,4 +1,4 @@
-﻿// FILE-EXCEPTION: file length
+// FILE-EXCEPTION: file length
 using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -147,7 +147,7 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
             // Only return workspaces appropriate for the current context:
             //   Platform (no tenant): Both + PlatformOnly
             //   Tenant (drilled/native): Both + TenantOnly
-            var hasTenantContext = adminTenantId.HasValue;
+            var hasTenantContext = adminTenantId.HasValue || isSuperAdmin;
             var contextFiltered = ordered.Where(w =>
                 w.ContextScope == Identity.Domain.Entities.WorkspaceContextScope.Both ||
                 (hasTenantContext && w.ContextScope == Identity.Domain.Entities.WorkspaceContextScope.TenantOnly) ||
@@ -203,7 +203,7 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
 
                 // ── Gate 3: FeatureFlag (licensing) ──────────────────────────────────
                 bool isLocked;
-                if (!isModuleWs)
+                if (!isModuleWs || isSuperAdmin)
                 {
                     isLocked = false;
                 }
@@ -306,7 +306,7 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
         // Check 1: No tenant context → all Module workspaces are locked, no exceptions —
         // a platform admin (SuperAdmin included) only gets a tenant's modules by actually
         // drilling into that tenant.
-        var hasTenantContextJit = _currentUser.TenantId.HasValue;
+        var hasTenantContextJit = _currentUser.TenantId.HasValue || isSuperAdmin;
         var isModuleWsJit = targetWorkspace.Type == Identity.Domain.Entities.WorkspaceType.Module;
         if (isModuleWsJit && !hasTenantContextJit)
         {
@@ -407,14 +407,14 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
         HashSet<string> enabledFeatureFlags
     )
     {
+        if (isSuperAdmin)
+            return true;
+
         if (item.RequiresTenantContext && !adminTenantId.HasValue)
             return false;
 
         if (item.RequiresPlatformContext && adminTenantId.HasValue)
             return false;
-
-        if (isSuperAdmin)
-            return true;
 
         if (explicitlyHidden.Contains(item.Id))
             return false;

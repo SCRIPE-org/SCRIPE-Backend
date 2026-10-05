@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Venue.Domain.Entities;
 
@@ -37,6 +37,16 @@ public class SchedulableResourceConfiguration : IEntityTypeConfiguration<Schedul
             cap.Property(x => x.AllocationMode).HasColumnName("Capacity_AllocationMode");
             cap.Property(x => x.MaxConcurrentUsage).HasColumnName("Capacity_MaxConcurrentUsage");
             cap.Property(x => x.OverbookingAllowed).HasColumnName("Capacity_OverbookingAllowed");
+        });
+
+        builder.OwnsOne(e => e.SlotPolicy, sp =>
+        {
+            sp.WithOwner().HasForeignKey("Id");
+            sp.HasKey("Id");
+            sp.Property(x => x.SlotDurationMinutes).HasColumnName("SlotPolicy_SlotDurationMinutes");
+            sp.Property(x => x.StartIncrementMinutes).HasColumnName("SlotPolicy_StartIncrementMinutes");
+            sp.Property(x => x.TimeZoneId).HasColumnName("SlotPolicy_TimeZoneId").HasMaxLength(100);
+            sp.Property(x => x.AllowMultiSlot).HasColumnName("SlotPolicy_AllowMultiSlot");
         });
     }
 }

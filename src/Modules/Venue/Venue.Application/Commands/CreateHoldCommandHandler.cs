@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 using Core.Application.Localization;
@@ -57,27 +57,8 @@ public sealed partial class CreateHoldCommandHandler : IRequestHandler<CreateHol
     private readonly ILogger<CreateHoldCommandHandler> _logger;
     private readonly VenueOperationalScopeGuard _scope;
     private readonly IFeatureChecker _featureChecker;
+    private readonly IBookingSlotPolicyValidator? _slotPolicyValidator;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="CreateHoldCommandHandler"/> class with required domain repositories and services.
-    /// </summary>
-    /// <param name="reservationRepository">Repository for managing reservations.</param>
-    /// <param name="bookingRequestRepository">Repository for accessing initial booking requests.</param>
-    /// <param name="bookingHoldRepository">Repository for persisting booking holds.</param>
-    /// <param name="idempotencyRepository">Repository for ensuring request idempotency.</param>
-    /// <param name="historyRepository">Repository for audit history logging.</param>
-    /// <param name="ledgerRepository">Repository for capacity ledger entries.</param>
-    /// <param name="resourceRepository">Repository for schedulable resources.</param>
-    /// <param name="availabilityResolver">Service for evaluating resource availability projections.</param>
-    /// <param name="capacityAllocator">Allocator executing compare-and-swap capacity locking.</param>
-    /// <param name="quotaCounterService">Cross-module client for managing tenant quotas.</param>
-    /// <param name="idEncryption">Service for encrypting and decrypting entity identifiers.</param>
-    /// <param name="unitOfWork">Unit of work coordinating transaction boundaries.</param>
-    /// <param name="localizer">String localizer for localized messages.</param>
-    /// <param name="currentUser">Context accessor for the authenticated user.</param>
-    /// <param name="logger">Structured logger instance.</param>
-    /// <param name="scope">Operational scope guard.</param>
-    /// <param name="featureChecker">Feature and quota checker.</param>
     public CreateHoldCommandHandler(
         IReservationRepository reservationRepository,
         IBookingRequestRepository bookingRequestRepository,
@@ -95,7 +76,8 @@ public sealed partial class CreateHoldCommandHandler : IRequestHandler<CreateHol
         ICurrentUser currentUser,
         ILogger<CreateHoldCommandHandler> logger,
         VenueOperationalScopeGuard scope,
-        IFeatureChecker featureChecker)
+        IFeatureChecker featureChecker,
+        IBookingSlotPolicyValidator? slotPolicyValidator = null)
     {
         _reservationRepository = reservationRepository;
         _bookingRequestRepository = bookingRequestRepository;
@@ -114,6 +96,7 @@ public sealed partial class CreateHoldCommandHandler : IRequestHandler<CreateHol
         _logger = logger;
         _scope = scope;
         _featureChecker = featureChecker;
+        _slotPolicyValidator = slotPolicyValidator;
     }
 
     /// <summary>
@@ -186,6 +169,16 @@ public sealed partial class CreateHoldCommandHandler : IRequestHandler<CreateHol
         if (resource.IsComposite || resource.Capacity is null)
         {
             return Error.Validation(ErrorCodes.ValidationFailed, _l["booking.compositeNotBookable"]);
+        }
+
+        if (_slotPolicyValidator is not null)
+        {
+            var slotValidation = await _slotPolicyValidator.ValidateSlotAsync(
+                resource, reservation.RequestedStartUtc, reservation.RequestedEndUtc, ct);
+            if (!slotValidation.IsSuccess)
+            {
+                return Result.Failure<CreateHoldResult>(slotValidation.Error);
+            }
         }
 
         var capacityPolicy = resource.Capacity;

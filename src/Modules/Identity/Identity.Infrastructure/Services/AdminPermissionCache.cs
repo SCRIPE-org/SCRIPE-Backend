@@ -208,6 +208,43 @@ public sealed class AdminPermissionCache : IAdminPermissionCache
         }
     }
 
+    public async Task<Guid?> GetDefaultTenantIdAsync(CancellationToken ct = default)
+    {
+        const string defaultTenantKey = "catalog:default_active_tenant_id";
+        if (_cache.TryGetValue(defaultTenantKey, out Guid? cached) && cached.HasValue)
+        {
+            return cached;
+        }
+
+        try
+        {
+            using var scope = _serviceProvider.CreateScope();
+            var tenantRepo = scope.ServiceProvider.GetService<ITenantRepository>();
+            if (tenantRepo != null)
+            {
+                var (tenants, total) = await tenantRepo.GetPagedAsync(
+                    page: 1,
+                    pageSize: 1,
+                    parentTenantId: null,
+                    search: null,
+                    accessibleTenantIds: null,
+                    ct: ct);
+                if (total > 0 && tenants.Count > 0)
+                {
+                    var id = tenants[0].Id;
+                    _cache.Set(defaultTenantKey, (Guid?)id, TimeSpan.FromMinutes(30));
+                    return id;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to resolve default tenant ID for superadmin fallback");
+        }
+
+        return null;
+    }
+
     public void PrimeCache(
         Guid adminId,
         IReadOnlyList<string> roles,

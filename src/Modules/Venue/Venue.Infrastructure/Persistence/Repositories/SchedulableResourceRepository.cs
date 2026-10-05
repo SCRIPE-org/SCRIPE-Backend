@@ -1,4 +1,4 @@
-﻿using Venue.Infrastructure.Persistence;
+using Venue.Infrastructure.Persistence;
 using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Venue.Domain.Entities;
@@ -92,4 +92,13 @@ public class SchedulableResourceRepository : Repository<Entity, Guid>, ISchedula
             .IgnoreQueryFilters()
             .AsNoTracking()
             .AnyAsync(r => r.ResourceId == schedulableResourceId, ct);
+
+    public async Task<IReadOnlyList<SchedulableResource>> GetByIdsAsync(
+        IReadOnlyCollection<Guid> ids, CancellationToken ct = default)
+    {
+        if (ids.Count == 0) return Array.Empty<SchedulableResource>();
+        return await DbSet
+            .Where(r => ids.Contains(r.Id) && !r.IsDeleted)
+            .ToListAsync(ct);
+    }
 }

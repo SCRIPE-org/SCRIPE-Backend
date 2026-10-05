@@ -1,10 +1,11 @@
-﻿using AstraFlow.Mediator;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Scheduling;
 using Venue.Application.DTOs;
 using Venue.Application.Authorization;
+using Venue.Domain.Entities;
 using Venue.Domain.Interfaces;
 
 namespace Venue.Application.Queries;
@@ -22,6 +23,10 @@ public sealed class GetOperationsCalendarQueryHandler
     private readonly ILocalizer _l;
     private readonly ISchedulableResourceRepository _resources;
     private readonly VenueOperationalScopeGuard _scope;
+    private readonly IAvailabilityCalendarRepository? _calendars;
+    private readonly IBlackoutRepository? _blackouts;
+    private readonly IMaintenanceBlockRepository? _maintenance;
+    private readonly IAvailabilityExceptionRepository? _exceptions;
 
     public GetOperationsCalendarQueryHandler(
         IReservationRepository reservations,
@@ -30,7 +35,11 @@ public sealed class GetOperationsCalendarQueryHandler
         IDateTimeProvider clock,
         ILocalizer localizer,
         ISchedulableResourceRepository resources,
-        VenueOperationalScopeGuard scope)
+        VenueOperationalScopeGuard scope,
+        IAvailabilityCalendarRepository? calendars = null,
+        IBlackoutRepository? blackouts = null,
+        IMaintenanceBlockRepository? maintenance = null,
+        IAvailabilityExceptionRepository? exceptions = null)
     {
         _reservations = reservations;
         _ids = ids;
@@ -39,6 +48,10 @@ public sealed class GetOperationsCalendarQueryHandler
         _l = localizer;
         _resources = resources;
         _scope = scope;
+        _calendars = calendars;
+        _blackouts = blackouts;
+        _maintenance = maintenance;
+        _exceptions = exceptions;
     }
 
     public async Task<Result<OperationsCalendarResponse>> Handle(
@@ -67,16 +80,24 @@ public sealed class GetOperationsCalendarQueryHandler
         }
 
         // Discovery input is advisory: independently resolve every supplied resource through
-        // the same direct scope guard. Omit unauthorized IDs so a mixed calendar cannot leak
-        // another site's reservation blocks or its resource existence.
-        var authorizedResourceIds = new List<Guid>(resourceIds.Count);
+        // the same direct scope guard. Batch read avoids N+1 database queries.
+        var fetchedResources = await _resources.GetByIdsAsync(resourceIds, ct);
+        var resourceMap = fetchedResources.ToDictionary(r => r.Id);
+        var authorizedResources = new List<(Guid Id, SchedulableResource Resource)>();
         foreach (var resourceId in resourceIds)
         {
-            var resource = await _resources.GetByIdAsync(resourceId, ct);
+            if (!resourceMap.TryGetValue(resourceId, out var resource))
+            {
+                resource = await _resources.GetByIdAsync(resourceId, ct);
+            }
             if (resource is not null && !resource.IsDeleted
                 && (await _scope.EnsureCanAccessAsync(resource, ct)).IsSuccess)
-                authorizedResourceIds.Add(resourceId);
+            {
+                authorizedResources.Add((resourceId, resource));
+            }
         }
+
+        var authorizedResourceIds = authorizedResources.Select(r => r.Id).ToList();
 
         var zoneResult = TimeZoneContext.Create(request.TimeZoneId);
         if (!zoneResult.IsSuccess) return zoneResult.Error;
@@ -99,6 +120,100 @@ public sealed class GetOperationsCalendarQueryHandler
             _ids.Encrypt(item.Reservation.CustomerPartyId),
             item.HoldExpiresAtUtc)).ToList();
 
+        // Batch-load active calendars for authorized resources (O(1) database queries)
+        IReadOnlyDictionary<Guid, AvailabilityCalendar> calendarByResource = new Dictionary<Guid, AvailabilityCalendar>();
+        if (_calendars is not null && authorizedResourceIds.Count > 0)
+        {
+            var activeCalendars = await _calendars.GetActiveForResourcesAsync(authorizedResourceIds, fromResult.Value, ct);
+            calendarByResource = activeCalendars
+                .GroupBy(c => c.ResourceId)
+                .ToDictionary(g => g.Key, g => g.OrderByDescending(c => c.EffectiveFrom).First());
+        }
+
+        // Batch-load closures (blackouts, maintenance, exceptions) (O(1) database queries)
+        var closures = new List<OperationsCalendarClosureResponse>();
+        if (authorizedResourceIds.Count > 0)
+        {
+            if (_blackouts is not null)
+            {
+                var blackouts = await _blackouts.GetOverlappingForResourcesAsync(authorizedResourceIds, fromResult.Value, toResult.Value, ct);
+                foreach (var b in blackouts)
+                {
+                    closures.Add(new OperationsCalendarClosureResponse(
+                        _ids.Encrypt(b.ResourceId),
+                        "Blackout",
+                        b.StartUtc,
+                        b.EndUtc,
+                        b.Reason,
+                        b.HardBlock));
+                }
+            }
+
+            if (_maintenance is not null)
+            {
+                var maintenanceList = await _maintenance.GetOverlappingForResourcesAsync(authorizedResourceIds, fromResult.Value, toResult.Value, ct);
+                foreach (var m in maintenanceList)
+                {
+                    closures.Add(new OperationsCalendarClosureResponse(
+                        _ids.Encrypt(m.ResourceId),
+                        "Maintenance",
+                        m.StartUtc,
+                        m.EndUtc,
+                        m.Reason,
+                        m.HardBlock));
+                }
+            }
+
+            if (_exceptions is not null)
+            {
+                var exceptions = await _exceptions.GetOverlappingForResourcesAsync(authorizedResourceIds, fromResult.Value, toResult.Value, ct);
+                foreach (var ex in exceptions.Where(e => e.Mode == AvailabilityExceptionMode.Closed))
+                {
+                    closures.Add(new OperationsCalendarClosureResponse(
+                        _ids.Encrypt(ex.ResourceId),
+                        "ExceptionClosed",
+                        ex.StartUtc,
+                        ex.EndUtc,
+                        ex.Reason,
+                        false));
+                }
+            }
+        }
+
+        // Authoritative resource projection with slot policy and working windows
+        var resourceProjections = new List<OperationsCalendarResourceProjection>();
+        foreach (var (resId, r) in authorizedResources)
+        {
+            BookingSlotPolicyResponse? slotPolicyDto = null;
+            if (r.SlotPolicy is not null)
+            {
+                slotPolicyDto = new BookingSlotPolicyResponse(
+                    r.SlotPolicy.SlotDurationMinutes,
+                    r.SlotPolicy.StartIncrementMinutes,
+                    r.SlotPolicy.TimeZoneId,
+                    r.SlotPolicy.AllowMultiSlot);
+            }
+
+            var workingWindows = new List<OperationsCalendarWorkingWindowResponse>();
+            if (calendarByResource.TryGetValue(resId, out var cal))
+            {
+                foreach (var w in cal.Windows)
+                {
+                    workingWindows.Add(new OperationsCalendarWorkingWindowResponse(
+                        w.DayOfWeek,
+                        w.StartLocal,
+                        w.EndLocal,
+                        w.CapacityOverride));
+                }
+            }
+
+            resourceProjections.Add(new OperationsCalendarResourceProjection(
+                _ids.Encrypt(resId),
+                r.Name,
+                slotPolicyDto,
+                workingWindows));
+        }
+
         return Result.Success(new OperationsCalendarResponse(
             request.DateLocal.Value,
             request.TimeZoneId,
@@ -106,6 +221,8 @@ public sealed class GetOperationsCalendarQueryHandler
             toResult.Value,
             asOfUtc,
             page.IsTruncated,
-            blocks));
+            blocks,
+            resourceProjections,
+            closures));
     }
 }

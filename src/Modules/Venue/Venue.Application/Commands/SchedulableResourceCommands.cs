@@ -1,6 +1,7 @@
-﻿using AstraFlow.Mediator;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
+using Venue.Application.DTOs;
 using Venue.Domain.Entities;
 
 namespace Venue.Application.Commands;
@@ -21,7 +22,8 @@ public sealed record CreateSchedulableResourceCommand(
     string? NamedUnitLabel,
     int UnitCount,
     ResourceAllocationMode AllocationMode,
-    int MaxConcurrentUsage
+    int MaxConcurrentUsage,
+    BookingSlotPolicyInput? SlotPolicy = null
 ) : ICommand<string>, IRequireFeature, IInvalidatesCache
 {
     public string RequiredFeatureName => "Venue.Enabled";
@@ -38,7 +40,8 @@ public sealed record UpdateSchedulableResourceCommand(
     string? NamedUnitLabel,
     int UnitCount,
     ResourceAllocationMode AllocationMode,
-    int MaxConcurrentUsage
+    int MaxConcurrentUsage,
+    BookingSlotPolicyInput? SlotPolicy = null
 ) : ICommand, IRequireFeature, IInvalidatesCache, IHasRestrictableFields
 {
     /// <summary>

@@ -1,4 +1,4 @@
-﻿{
+{
   "validation": {
     "required": "{field} is required",
     "maxLength": "{field} must not exceed {max} characters",
@@ -102,6 +102,10 @@
     "resourceUnavailable": "This resource is not available for the requested period.",
     "capacityPolicyMissing": "This resource has no capacity policy configured and cannot be booked.",
     "quotaExceeded": "The tenant's maximum number of reservations for this period has been reached.",
-    "capacityRetryExhausted": "This resource is under heavy contention right now. Please try again."
+    "capacityRetryExhausted": "This resource is under heavy contention right now. Please try again.",
+    "slotStartUnaligned": "The requested start time does not align with the resource's booking slot policy.",
+    "slotDurationInvalid": "The requested booking duration does not match the resource's booking slot policy.",
+    "slotPolicyTimeZoneMissing": "A valid timezone is required to validate the resource's booking slot policy.",
+    "slotPolicyInvalid": "Slot duration and start increment must be at least 1 minute."
   }
 }
