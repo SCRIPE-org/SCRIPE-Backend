@@ -220,8 +220,33 @@ public class SmtpHealthCheck : IHealthCheck
         HealthCheckContext context,
         CancellationToken cancellationToken = default)
     {
-        var host = _configuration["Email:Host"];
-        var portStr = _configuration["Email:Port"];
+        var provider = _configuration["Email:Provider"] ?? "Smtp";
+        if (string.Equals(provider, "Dev", StringComparison.OrdinalIgnoreCase))
+        {
+            return HealthCheckResult.Healthy("Email provider Dev configured");
+        }
+
+        if (string.Equals(provider, "Resend", StringComparison.OrdinalIgnoreCase))
+        {
+            var apiKey = _configuration["Email:Resend:ApiKey"];
+            if (string.IsNullOrWhiteSpace(apiKey))
+            {
+                var fallbackPass = _configuration["Email:Pass"];
+                if (!string.IsNullOrWhiteSpace(fallbackPass) && fallbackPass.StartsWith("re_", StringComparison.OrdinalIgnoreCase))
+                {
+                    apiKey = fallbackPass;
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(apiKey))
+            {
+                return HealthCheckResult.Degraded("Email provider Resend selected but API key is missing");
+            }
+            return HealthCheckResult.Healthy("Email provider Resend (HTTPS API) configured");
+        }
+
+        var host = _configuration["Email:Host"] ?? _configuration["Email:Smtp:Host"];
+        var portStr = _configuration["Email:Port"] ?? _configuration["Email:Smtp:Port"];
 
         if (string.IsNullOrEmpty(host) || string.IsNullOrEmpty(portStr))
         {

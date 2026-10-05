@@ -1,4 +1,4 @@
-﻿using API.Extensions;
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Common;
 using Core.Application.Authorization;
@@ -98,7 +98,8 @@ public class SchedulableResourcesController : ControllerBase
         request.NamedUnitLabel,
         request.UnitCount,
         request.AllocationMode,
-        request.MaxConcurrentUsage
+        request.MaxConcurrentUsage,
+        request.SlotPolicy
         );
 
         var result = await _mediator.Send(command, ct);
@@ -132,7 +133,8 @@ public class SchedulableResourcesController : ControllerBase
         request.NamedUnitLabel,
         request.UnitCount,
         request.AllocationMode,
-        request.MaxConcurrentUsage
+        request.MaxConcurrentUsage,
+        request.SlotPolicy
         );
 
         var result = await _mediator.Send(command, ct);

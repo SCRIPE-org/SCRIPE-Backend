@@ -1,4 +1,4 @@
-﻿using Core.Domain.Abstractions;
+using Core.Domain.Abstractions;
 using Core.Domain.Primitives;
 
 namespace Venue.Domain.Entities;
@@ -42,6 +42,12 @@ public class SchedulableResource : AuditableEntity<Guid>, ITenantAwareEntity
     public int UnitCount { get; set; } = 1;
 
     public virtual CapacityPolicy? Capacity { get; set; }
+
+    /// <summary>
+    /// Optional booking slot policy defining the authoritative slot duration and start grid for this resource.
+    /// When null, legacy unconstrained intervals apply.
+    /// </summary>
+    public virtual BookingSlotPolicy? SlotPolicy { get; set; }
 
     public PublicationStatus PublicationStatus { get; set; } = PublicationStatus.Draft;
 

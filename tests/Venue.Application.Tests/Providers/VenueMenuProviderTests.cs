@@ -26,6 +26,8 @@ public sealed class VenueMenuProviderTests
     public void GetMenuItems_ContainsAllCoreOperationalRoutes()
     {
         var items = _sut.GetMenuItems();
+        var allItems = items.SelectMany(i => (i.Children ?? (IReadOnlyList<MenuItemDefinition>)Array.Empty<MenuItemDefinition>()).Prepend(i)).ToList();
+
 
         // Groups exist
         items.Should().Contain(i => i.Slug == "venue-group-operations");

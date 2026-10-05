@@ -1,4 +1,4 @@
-﻿using Venue.Infrastructure.Persistence;
+using Venue.Infrastructure.Persistence;
 using Core.Infrastructure.Persistence;
 using Venue.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -18,6 +18,15 @@ public class MaintenanceBlockRepository : Repository<Entity, Guid>, IMaintenance
         await AsNoTracking()
             .Where(e => e.ResourceId == resourceId && e.StartUtc < endUtc && startUtc < e.EndUtc)
             .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<Entity>> GetOverlappingForResourcesAsync(
+        IReadOnlyCollection<Guid> resourceIds, DateTime startUtc, DateTime endUtc, CancellationToken ct = default)
+    {
+        if (resourceIds.Count == 0) return Array.Empty<Entity>();
+        return await AsNoTracking()
+            .Where(e => resourceIds.Contains(e.ResourceId) && e.StartUtc < endUtc && startUtc < e.EndUtc)
+            .ToListAsync(ct);
+    }
 
     public async Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(
         int page, int pageSize, Guid? resourceId = null, CancellationToken ct = default)
