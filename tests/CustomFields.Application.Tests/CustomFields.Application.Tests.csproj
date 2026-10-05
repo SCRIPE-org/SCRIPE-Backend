@@ -10,7 +10,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="coverlet.collector" Version="10.0.1" />
+    <PackageReference Include="coverlet.collector" Version="10.1.0" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.10.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.0" />
@@ -30,7 +30,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Core/Core.Application/Core.Application.csproj" />
     <!-- Real (non-mocked) IIdEncryptionService, used to prove the actual
-         thrown-exception behavior of malformed-id decryption end to end —
+         thrown-exception behavior of malformed-id decryption end to end ï¿½
          see CustomFieldsIdDecryptionTests.cs. -->
     <ProjectReference Include="../../src/Core/Core.Infrastructure/Core.Infrastructure.csproj" />
     <ProjectReference Include="../../src/Modules/CustomFields/CustomFields.Application/CustomFields.Application.csproj" />
